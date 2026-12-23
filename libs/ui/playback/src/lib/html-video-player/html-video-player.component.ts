@@ -38,6 +38,7 @@ import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-play
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 import { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
 import { exitOwnedFullscreen } from '../web-video-support/exit-owned-fullscreen.util';
+import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
 import {
     clearNativeVideoSources,
     resolveNativeSourceMimeType,
@@ -64,6 +65,7 @@ import {
     HtmlVideoMpegTs,
     type HtmlVideoMpegTsConfig,
 } from './html-video-mpegts';
+import { emitChannelNotReopened } from './html-video-player-diagnostics';
 import {
     HtmlVideoPlayerControlsBridge,
     type HtmlVideoControlsSource,
@@ -100,6 +102,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     readonly interactionEnabled = input(true);
     /** « Reconnexion… » shows: the film comes back, in full screen as it was. */
     readonly reconnecting = input(false);
+    /** Asked before a cut stream opens again (`PlaceBeforeRestart`). */
+    readonly askPlace = input<AskPlaceBeforeRestart | null>(null);
     readonly showCaptions = input(false);
     readonly mediaTitle = input<PlayerMediaTitle | null>(null);
     readonly upNext = input<PlayerUpNextItem | null>(null);
@@ -127,6 +131,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     @Output() nextEpisodeRequested = new EventEmitter<void>();
     /** The stream stopped on the network and starts again on the same URL. */
     @Output() playbackReconnecting = new EventEmitter<void>();
+    /** The phone app, hidden, closed the channel: its place may be taken. */
+    @Output() connectionLetGo = new EventEmitter<void>();
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
     readonly controlsAdapter = inject(WebVideoControlsAdapter);
@@ -155,6 +161,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         play: () => this.handlePlayOperation(),
         emitPlaybackIssue: (issue) => this.emitPlaybackIssue(issue),
         onReconnecting: () => this.playbackReconnecting.emit(),
+        askPlace: () => this.askPlace(),
     };
     /** hls.js, back after a fatal error (H26-5-1). */
     private readonly hls = new HtmlVideoHls(this.engineConfig);
@@ -168,8 +175,15 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             this.stopSource();
             // « Lecture » stays: it asks for a source, played or not.
             this.bindControlsSource({ kind: 'native' });
+            this.connectionLetGo.emit();
         },
+        askPlace: () => this.askPlace(),
         tune: () => this.playChannel(this.channel),
+        fail: () =>
+            emitChannelNotReopened(
+                this.channel.url + (this.channel.epgParams ?? ''),
+                (issue) => this.playbackIssue.emit(issue)
+            ),
     });
     /** Shaka session for DASH (.mpd) streams, created on first use */
     private shakaSession: ShakaVideoSession | null = null;
@@ -356,7 +370,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     private bindControlsSource(source: HtmlVideoControlsSource): void {
-        if (source.kind !== 'hls') this.hls.release();
         this.controlsSource = source;
         this.controlsBridge?.setSource(source);
         this.captionTracks?.setSource(source);
@@ -414,7 +427,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.videoSession = null;
         this.mpegTs.stop();
         this.hls.stop();
-        this.hls.release();
         this.shakaSession?.destroy();
         this.shakaSession = null;
     }

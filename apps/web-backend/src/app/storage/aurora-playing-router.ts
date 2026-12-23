@@ -37,12 +37,15 @@ const MAX_DEVICES = 16;
  * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1 (22 Dec 2026): a stream a device says
  * holds no place (`lost`: cut for somebody else, or refused) gives none back
  * when it goes — never one of the stops, which the PC takes for Hugo's.
+ * 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1 (23 Dec 2026): and the other way, the
+ * places the PC lost (`pcLost`, from its page with its stops).
  */
 export function createAuroraPlayingRouter(
     storage: ServerStorage,
     now: () => number = Date.now,
     pcStops: () => readonly AuroraElsewhereStop[] = () => [],
-    pcPlaying: () => readonly string[] = () => []
+    pcPlaying: () => readonly string[] = () => [],
+    pcLost: () => readonly AuroraElsewhereStop[] = () => []
 ): Router {
     const router = Router();
     const json = express.json({ limit: '32kb' });
@@ -92,19 +95,19 @@ export function createAuroraPlayingRouter(
                 ? []
                 : [...new Set(pcPlaying())];
         const lost = [...urls].filter((url) => !held.has(url));
+        const pcLosses =
+            except === AURORA_PLAYING_PC_DEVICE ? [] : pcLost().filter(fresh);
+        const ago = ({ url, at: then }: AuroraElsewhereStop) => ({
+            url,
+            agoMs: Math.max(0, at - then),
+        });
         return {
             urls: [...urls],
             expiresInMs: first === null ? null : first - at,
             ...(lost.length > 0 ? { lost } : {}),
             // None: the answer an older server gave.
-            ...(stops.length > 0
-                ? {
-                      stopped: stops.map((stop) => ({
-                          url: stop.url,
-                          agoMs: Math.max(0, at - stop.at),
-                      })),
-                  }
-                : {}),
+            ...(stops.length > 0 ? { stopped: stops.map(ago) } : {}),
+            ...(pcLosses.length > 0 ? { pcLost: pcLosses.map(ago) } : {}),
             // None: the PC reads nothing, or the answer an older server gave.
             ...(pc.length > 0 ? { pc } : {}),
         };

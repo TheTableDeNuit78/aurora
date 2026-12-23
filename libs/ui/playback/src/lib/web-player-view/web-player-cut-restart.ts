@@ -14,6 +14,7 @@ import type { DiagnosticCutFacts } from '../playback-diagnostic-panel/playback-d
 import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
 import { readsOverNetwork } from '../playback-diagnostic-panel/playback-offline.util';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import { filmInSight } from './film-in-sight';
 import type { PlayingStreamsService } from './playing-streams.service';
 
 /** How long each try waits before it asks for the place and starts again. */
@@ -34,13 +35,18 @@ export const CUT_RESTART_SETTLED_MS = 30_000;
 
 /**
  * « Compte plein » is on screen: the place is asked again this often, this
- * many times. One minute, not more: a film must not start by itself in a room
- * he left. Zapping cannot fool it: the provider counts a stream somebody
- * stopped 305 to 307 s more (`RELEASED_STREAM_GRACE_MS`), so a free place
- * means nobody watched for five minutes.
+ * many times — six minutes in all, as for a channel (idea 46). Zapping cannot
+ * fool it: the provider counts a stream somebody stopped 305 to 307 s more
+ * (`RELEASED_STREAM_GRACE_MS`), so a free place means nobody watched for five
+ * minutes.
+ *
+ * 3R-COMPTE-PLEIN-DIT-DE-NOUS-MEMES-F1: one minute was never enough. A film
+ * its server closed, nobody else on the account, was still counted 302 s
+ * later (measured on 23 Dec 2026 at 04:20): the place the film waits for may
+ * be its own.
  */
-export const PLACE_ASKED_AGAIN_MS = 10_000;
-export const PLACE_ASKED_AGAIN_TIMES = 6;
+export const PLACE_ASKED_AGAIN_MS = 30_000;
+export const PLACE_ASKED_AGAIN_TIMES = 12;
 
 /**
  * {@link WebPlayerCutRestart.mayGoOn}: an account that does not answer is
@@ -330,7 +336,8 @@ export class WebPlayerCutRestart {
             this.played = false;
             this.playingSince = null;
             this.blind = false;
-            this.lost = false;
+            // The same film chosen again keeps its address: its place too.
+            this.giveBack();
             this.allowed = false;
         }
         // Its own restart is already `starting`: only that one goes on.
@@ -399,13 +406,17 @@ export class WebPlayerCutRestart {
         if (!this.wait(issue)) this.stopTrying(issue, 'failed');
     }
 
-    /** « Compte plein » is up: the place asked again, for a minute. */
+    /**
+     * « Compte plein » is up: the place asked again. Not while nothing shows
+     * the film ({@link filmInSight}): none starts by itself in his pocket.
+     */
     private watchPlace(issue: PlaybackDiagnostic, left: number): void {
         if (left <= 0) return;
         this.later(PLACE_ASKED_AGAIN_MS, async (ticket) => {
-            const place = this.deps.offline()
-                ? 'unreachable'
-                : await this.askPlace();
+            const place =
+                this.deps.offline() || !filmInSight()
+                    ? 'unreachable'
+                    : await this.askPlace();
             if (ticket !== this.ticket) return;
             if (place !== 'free') return this.watchPlace(issue, left - 1);
             this.place = place;

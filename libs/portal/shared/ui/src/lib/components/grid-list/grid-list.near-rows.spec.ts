@@ -470,6 +470,79 @@ describe('GridListComponent, the rows near the screen', () => {
         expect(host.classList).not.toContain('grid-list--near-rows');
     });
 
+    /** The page of a phone, whose browser holds its place itself or not. */
+    function onPhone(anchors: boolean): void {
+        const noListener = () => undefined;
+        Object.assign(window, {
+            matchMedia: (query: string) => ({
+                matches: query === '(hover: none) and (pointer: coarse)',
+                media: query,
+                addEventListener: noListener,
+                removeEventListener: noListener,
+            }),
+            CSS: {
+                supports: (property: string) =>
+                    anchors && property === 'overflow-anchor',
+            },
+        });
+        layout.columns = 3;
+    }
+
+    describe('by touch (APK-MOBILE.md, 3.28)', () => {
+        // jsdom has neither: gone again, not left there empty.
+        afterEach(() => {
+            Reflect.deleteProperty(window, 'matchMedia');
+            Reflect.deleteProperty(window, 'CSS');
+        });
+
+        it('keeps under 45 cards once 300 titles have gone past, the page as tall as with every card', async () => {
+            onPhone(true);
+            const list = movies(300, 24_000);
+            await open(list, false);
+            const whole = total();
+            fixture.destroy();
+            TestBed.resetTestingModule();
+
+            await open(list);
+            await readAll();
+
+            expect(places().at(-1)).toBe(299);
+            expect(cards().length).toBeLessThan(45);
+            expect(total()).toBe(whole);
+
+            await scrollTo(OFFSET + 6000);
+            expect(cards().length).toBeLessThan(45);
+            expect(spacers()).toBe(2);
+            // The posters a flick reaches are already asked for.
+            const [last] = cards().slice(-1);
+            expect(last.getBoundingClientRect().bottom).toBeGreaterThan(
+                VIEWPORT + 1250
+            );
+        });
+
+        it('lets go of the focused card, the one come back to from a sheet', async () => {
+            onPhone(true);
+            await open(movies(300, 25_000));
+            await scrollTo(OFFSET + 3000);
+            const left = card(places()[12]);
+            left.focus();
+            expect(document.activeElement).toBe(left);
+
+            await scrollTo(OFFSET + 15_000);
+
+            expect(left.isConnected).toBe(false);
+            expect(cards().length).toBeLessThan(45);
+        });
+
+        it('draws every card where the browser does not hold its place', async () => {
+            onPhone(false);
+            await open(movies(120, 26_000));
+
+            expect(cards()).toHaveLength(120);
+            expect(host.classList).not.toContain('grid-list--near-rows');
+        });
+    });
+
     it('does nothing more once destroyed', async () => {
         await open(movies(300, 23_000));
         const { componentInstance } = fixture;

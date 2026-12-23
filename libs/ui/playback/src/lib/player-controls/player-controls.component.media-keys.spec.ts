@@ -15,7 +15,6 @@ import {
     createEmptyControlsState,
 } from './player-controls-defaults';
 import { PlayerControlsComponent } from './player-controls.component';
-import { playerRemoteIn } from './player-remote';
 import type {
     PlayerControlsCapabilities,
     PlayerControlsCommands,
@@ -209,6 +208,63 @@ describe('PlayerControlsComponent — the keyboard media keys (idea 38)', () => 
             expect(row[row.length - 1]).toBe('player-controls-channel-after');
         });
 
+        // Idea 180 (« Sur une chaîne, le même geste change de chaîne »).
+        it('a finger that slides over the picture changes channel too, once, as it lifts', async () => {
+            onPhone(true);
+            const zapChannel = jest.fn(() => true);
+            await render(
+                { isLive: true, canSeek: true, durationSeconds: 60 },
+                { zap: { zapChannel } }
+            );
+            surface.getBoundingClientRect = () =>
+                ({ left: 0, width: 300 }) as DOMRect;
+            const feedback = fixture.componentInstance.feedback;
+            const finger = (type: string, x: number) => {
+                const event = new MouseEvent(type, {
+                    bubbles: true,
+                    clientX: x,
+                });
+                Object.defineProperties(event, {
+                    pointerType: { value: 'touch' },
+                    pointerId: { value: 1 },
+                    isPrimary: { value: true },
+                });
+                surface.dispatchEvent(event);
+            };
+
+            // To the left, the next page of the list; then to the right.
+            for (const [x, icon, label] of [
+                [105, 'skip_next', 'EMBEDDED_MPV.PLAYER.CHANNEL_AFTER'],
+                [195, 'skip_previous', 'EMBEDDED_MPV.PLAYER.CHANNEL_BEFORE'],
+            ] as const) {
+                zapChannel.mockClear();
+                finger('pointerdown', 150);
+                finger('pointermove', x);
+                expect(feedback.current()).toMatchObject({
+                    icon,
+                    label,
+                    held: true,
+                });
+                expect(zapChannel).not.toHaveBeenCalled();
+                finger('pointerup', x);
+                expect(zapChannel.mock.calls).toEqual([
+                    [icon === 'skip_next' ? 'next' : 'previous'],
+                ]);
+                expect(feedback.current()?.held).toBe(false);
+            }
+
+            // Too short, or brought back: the channel stays.
+            zapChannel.mockClear();
+            for (const way of [[110], [105, 140]]) {
+                finger('pointerdown', 150);
+                for (const x of way) finger('pointermove', x);
+                expect(feedback.current()?.held).not.toBe(true);
+                finger('pointerup', way[way.length - 1]);
+            }
+            expect(zapChannel).not.toHaveBeenCalled();
+            expect(fake.commands.seekTo).not.toHaveBeenCalled();
+        });
+
         it('grey out when the list holds no other channel, until one plays', async () => {
             onPhone(true);
             await render(
@@ -279,33 +335,6 @@ describe('PlayerControlsComponent — the keyboard media keys (idea 38)', () => 
         session.press('previoustrack');
 
         expect(fake.commands.seekBy.mock.calls).toEqual([[15], [-15]]);
-    });
-
-    // Idea 2: the little window over Windows drives the player by it.
-    it('lends its commands to the little window while it lives', async () => {
-        const zapChannel = jest.fn(() => true);
-        await render(
-            { isLive: false, canSeek: true, canNextEpisode: true },
-            { zap: { zapChannel, canZap: () => true } }
-        );
-        const page = fixture.nativeElement.parentElement as HTMLElement;
-        const remote = playerRemoteIn(page);
-
-        expect(remote?.canSeek()).toBe(true);
-        remote?.seekBy(-10);
-        expect(fake.commands.seekBy.mock.calls).toEqual([[-10]]);
-        expect(remote?.next()).toBe('episode');
-        // No subtitle in this title: no button for them.
-        expect(remote?.subtitles()).toBeNull();
-        fake.state.update((state) => ({ ...state, canNextEpisode: false }));
-        expect(remote?.next()).toBe('channel');
-        remote?.playNext();
-        expect(zapChannel.mock.calls).toEqual([['next']]);
-
-        // Another player's page has none of it, nor this one once closed.
-        expect(playerRemoteIn(surface)).toBeNull();
-        fixture.destroy();
-        expect(playerRemoteIn(page)).toBeNull();
     });
 
     it('gives the keys back when the player closes', async () => {

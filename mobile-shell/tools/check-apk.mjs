@@ -169,6 +169,12 @@ function judgeManifest(manifest, rights) {
             'hasFragileUserData manque : Android effacerait sans demander'
         );
     }
+    const space = attributes.manageSpaceActivity?.replace(/^\./, `${id}.`);
+    if (space && !named(application.children).includes(space)) {
+        refusals.push(
+            `« Gérer l’espace » ouvre ${space}, que l’app n’a pas : Android grise le bouton`
+        );
+    }
     const unused = Object.keys(rights.permissions).filter(
         (name) => !asked.includes(name)
     );

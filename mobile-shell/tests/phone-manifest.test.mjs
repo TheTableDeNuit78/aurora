@@ -93,7 +93,12 @@ test('opens to other apps by its icon alone', () => {
     assert.match(service, /android:foregroundServiceType="mediaPlayback"/);
     const space = declared('activity-alias', '.ui.ManageSpace');
     assert.match(space, /android:targetActivity="\.ui\.MainActivity"/);
-    assert.match(manifest, /android:manageSpaceActivity="\.ui\.ManageSpace"/);
+    // In full: the build leaves this one as it is, and Android reads « .ui » under APP_ID.
+    assert.ok(
+        manifest.includes(
+            `android:manageSpaceActivity="${CODE}.ui.ManageSpace"`
+        )
+    );
 });
 
 test('stands upright, floats, and no change of the phone makes the page again', () => {
@@ -281,14 +286,17 @@ test('MainActivity calls every part', () => {
     const activity = sources.find((source) =>
         source.includes('class MainActivity ')
     );
-    const list = /List<PhonePart> parts = ([\s\S]*?);/.exec(activity)[1];
+    // What a part is given is not one of the parts called.
+    const list = /List<PhonePart> parts = ([\s\S]*?);/
+        .exec(activity)[1]
+        .replace(/\(this[^()]*\)/g, '()');
     for (const part of parts) {
-        const field = new RegExp(`(\\w+) = new ${part}\\(this\\);`).exec(
+        const field = new RegExp(`(\\w+) = new ${part}\\(this[,)]`).exec(
             activity
         )?.[1];
         assert.match(
             list,
-            new RegExp(`new ${part}\\(this\\)|\\b${field}\\b`),
+            new RegExp(`new ${part}\\(\\)|\\b${field}\\b`),
             part
         );
     }

@@ -314,6 +314,47 @@ public class PageStoreTest {
         assertEquals("the newest", "index p400", shown(pages));
     }
 
+    public void testTheUserGoesBackPageByPageDownToTheApps() throws Exception {
+        File folder = folder();
+        PageStore pages = again(folder);
+        assertTrue("nothing before the app's own", !pages.hasBefore() && !pages.goBack());
+        started(folder, 200);
+        started(folder, 300);
+        pages = again(folder);
+        assertEquals("one state, the page open, the one before", 3, folder.list().length);
+        assertTrue("there is one before", pages.hasBefore() && pages.goBack());
+        assertEquals("the one before, at once", "index p200", shown(pages));
+        assertEquals("its number", 200L, pages.shownVersion());
+
+        pages = again(folder);
+        assertTrue("no trial", !pages.choose());
+        assertEquals("still the one before", "index p200", shown(pages));
+        assertEquals("the one left is gone", 2, folder.list().length);
+        assertTrue("and never downloaded again", !pages.wants(update(300, APP, page("p300"))));
+        assertTrue("the next one is", pages.wants(update(301, APP, page("p301"))));
+
+        assertTrue("one more back", pages.hasBefore() && pages.goBack());
+        assertEquals("the app's own", "app:www/index.html", shown(pages));
+        assertTrue("nothing before it", !pages.hasBefore() && !pages.goBack());
+        assertTrue("the first one left stays given up", !pages.wants(update(300, APP, page("p300"))));
+    }
+
+    public void testGoingBackLetsTheOneThatWaitsComeAtAnotherStart() throws Exception {
+        File folder = folder();
+        started(folder, 200);
+        PageStore pages = again(folder);
+        take(pages, 300);
+        assertTrue("back", pages.goBack());
+        assertTrue("the page asked for, not the newer one", !pages.choose() && !pages.waiting());
+        assertEquals("the app's own", "app:www/index.html", shown(pages));
+
+        pages = again(folder);
+        assertTrue("then the newer one has its chance", pages.choose());
+        assertTrue("on trial, it goes back by itself", !pages.hasBefore() && !pages.goBack());
+        pages.failed();
+        assertEquals("the app's own again, not the one left", "app:www/index.html", shown(pages));
+    }
+
     public void testANewerAppTakesItsOwnPageBack() throws Exception {
         File folder = folder();
         started(folder, 200);
@@ -323,6 +364,14 @@ public class PageStoreTest {
         assertEquals("the app's own", "app:www/index.html", shown(pages));
         assertEquals("its number", 300L, pages.shownVersion());
         assertEquals("the pages are gone, the state stays", 1, folder.list().length);
+
+        folder = folder();
+        started(folder, 200);
+        started(folder, 300);
+        pages = again(folder, 250);
+        assertEquals("a page newer than the app stays", "index p300", shown(pages));
+        assertTrue("before it, the app's own: 200 is older", pages.goBack());
+        assertEquals("the app's own", 250L, pages.shownVersion());
     }
 
     public void testADamagedPageOrStateFallsBackOnTheApps() throws Exception {
@@ -332,6 +381,14 @@ public class PageStoreTest {
         PageStore pages = again(folder);
         assertEquals("the app's own", "app:www/index.html", shown(pages));
         take(pages, 200); // downloaded again
+
+        started(folder, 300);
+        started(folder, 400);
+        running.close();
+        write(new File(folder, "page-400.zip"), "damaged");
+        pages = again(folder);
+        assertEquals("the one before", "index p300", shown(pages));
+        take(pages, 400);
 
         write(new File(folder, "state.json"), "{\"proven\":");
         pages = again(folder);

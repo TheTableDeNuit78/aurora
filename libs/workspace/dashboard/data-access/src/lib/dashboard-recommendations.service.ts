@@ -2,7 +2,6 @@ import { computed, Injectable, inject, signal } from '@angular/core';
 import {
     CatalogTitleMatchService,
     TmdbEnrichmentService,
-    contentLanguageRevision,
 } from '@iptvnator/services';
 import {
     CatalogTitleMatch,
@@ -11,6 +10,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from './dashboard-data.service';
 import { hiddenTitleLookup } from './dashboard-hidden-titles.util';
+import { libraryRevision } from './dashboard-library-revision';
 import { toDateTimestamp } from './dashboard-mappers';
 import {
     DashboardTmdbLookupItem,
@@ -278,8 +278,8 @@ export class DashboardRecommendationsService {
         // titles in the previous language all session.
         // So is "Show French content only": the library matches were read
         // under the other value (Hugo, 17 Nov 2026 at 20:30: « se met a
-        // jour direct »).
-        const loadKey = `${this.enrichment.language()}//fr${contentLanguageRevision()}//${buildLoadKey(
+        // jour direct »), or, in the phone app, from older lists (3.51).
+        const loadKey = `${this.enrichment.language()}//fr${libraryRevision()}//${buildLoadKey(
             seeds,
             excluded,
             this.catalogKey()

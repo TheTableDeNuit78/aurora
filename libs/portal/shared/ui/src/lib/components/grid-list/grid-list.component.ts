@@ -260,8 +260,8 @@ export class GridListComponent {
     readonly itemPrefetch = output<{ item: GridListItem; urgent: boolean }>();
     readonly retryLoadMore = output<void>();
     /**
-     * The PC's Films and Series: only the rows near the screen stay in the
-     * page, each with its own height (`grid-near-rows.ts`).
+     * Films and Series, PC and phone: only the rows near the screen stay in
+     * the page, each with its own height (`grid-near-rows.ts`).
      */
     readonly nearRows = input(false);
     /** The rows drawn: those, the TV shell's (`grid-window.ts`), or all. */

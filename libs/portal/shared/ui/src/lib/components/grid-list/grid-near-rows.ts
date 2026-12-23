@@ -12,11 +12,22 @@ import { countColumns, GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
  * of short titles stays a line lower than the others, so each row keeps the
  * height it was drawn with, and two spacers stand for the rows not drawn.
  *
+ * By touch too (APK-MOBILE.md, 3.28; Hugo, 22 Dec 2026, #316): on a phone the
+ * same grid scrolls, and it kept every card gone past, their posters with
+ * them. Its rows go further below the screen ({@link GRID_TOUCH_AHEAD_PX}).
+ *
  * Kill switch, the TV's own: `localStorage['grid-list:windowing'] = 'off'`.
  */
 
 /** Rows drawn past each edge of the screen, however tall: a screen, or these. */
 export const GRID_NEAR_MIN_ROWS = 3;
+/**
+ * By touch, the rows drawn below the screen reach at least this far: a flick
+ * goes faster than a wheel, and Chrome asks for a lazy picture up to 1250px
+ * ahead, for a card on the page only. Above, whose posters were already
+ * there, {@link GRID_NEAR_MIN_ROWS}.
+ */
+export const GRID_TOUCH_AHEAD_PX = 1_250;
 /** As many row heights as are kept; past them, all are learnt again. */
 const KEPT_HEIGHTS = 20_000;
 /** The looks that change a card's height in the same columns. */
@@ -42,9 +53,17 @@ export interface NearRows {
     readonly end: number;
 }
 
+/** Whether a finger scrolls this page: a phone, a tablet. */
+export function isTouchPage(doc: Document | null): boolean {
+    const touch = '(hover: none) and (pointer: coarse)';
+    return !!doc?.defaultView?.matchMedia?.(touch)?.matches;
+}
+
 /**
- * Whether this page can keep the rows near the screen only: never by touch
- * (a phone's page scrolls, not its grid), nor with the kill switch.
+ * Whether this page can keep the rows near the screen only: never with the
+ * kill switch, nor by touch in a browser that does not hold its place itself
+ * (no scroll anchoring in Safari, up to 26.5): a row drawn above, shorter
+ * than guessed, would move the titles under the finger.
  */
 export function canKeepNearRows(doc: Document | null): boolean {
     const view = doc?.defaultView;
@@ -56,7 +75,9 @@ export function canKeepNearRows(doc: Document | null): boolean {
     } catch {
         // No storage to read: no switch set.
     }
-    return !view.matchMedia?.('(hover: none) and (pointer: coarse)')?.matches;
+    return (
+        !isTouchPage(doc) || !!view.CSS?.supports?.('overflow-anchor', 'auto')
+    );
 }
 
 /** A title's key, the one its card shows (`data-catalog-focus-key`). */
@@ -152,13 +173,15 @@ export function gridRowAt(tops: readonly number[], y: number): number {
 /**
  * The rows on screen, and a screen more on each side; `kept`, the row that
  * holds the focus, stays drawn with all that parts it from them: the next
- * Tab goes where it would with every card there.
+ * Tab goes where it would with every card there. By `touch`, more below and
+ * less above ({@link GRID_TOUCH_AHEAD_PX}).
  */
 export function nearGridRows(
     tops: readonly number[],
     y: number,
     viewportHeight: number,
-    kept: number | null = null
+    kept: number | null = null,
+    touch = false
 ): NearRows {
     const rows = tops.length - 1;
     if (rows <= 0 || !Number.isFinite(viewportHeight)) {
@@ -166,12 +189,16 @@ export function nearGridRows(
     }
     const first = gridRowAt(tops, y);
     const last = gridRowAt(tops, y + viewportHeight);
+    const above = touch ? 0 : viewportHeight;
+    const below = touch
+        ? Math.max(viewportHeight, GRID_TOUCH_AHEAD_PX)
+        : viewportHeight;
     let start = Math.min(
-        gridRowAt(tops, y - viewportHeight),
+        gridRowAt(tops, y - above),
         first - GRID_NEAR_MIN_ROWS
     );
     let end = Math.max(
-        gridRowAt(tops, y + 2 * viewportHeight),
+        gridRowAt(tops, y + viewportHeight + below),
         last + GRID_NEAR_MIN_ROWS
     );
     if (kept !== null && kept < rows) {

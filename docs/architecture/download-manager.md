@@ -468,10 +468,19 @@ available after restart and after the source archive expires.
   `DOWNLOAD_WAITS_FOR_PLACE`, the queue does not go on, and the account is
   asked again every 30 s. At the start, this app's own streams that stopped
   less than 6 min ago (`streams-let-go.ts`: the PC, the phone, the downloads)
-  are taken out, since the provider still counts them; after a cut, nothing
-  is. An account that does not say its places never makes a download wait; one
-  that does not answer lets a start go, and counts as a stalled attempt after
-  a cut. A clean short answer asks nothing: it is the server's own cap.
+  are taken out, since the provider still counts them — all of them when it
+  counts more than the plan, only those of the last 10 s when it says exactly
+  the plan: some accounts never say more, and an older one of ours would hide
+  whoever came since. A download leaves its place at its last byte. After a
+  cut, nothing is taken out. A connection this app relaunched because it was slow, still receiving,
+  is no cut: its own place is taken out, and no answer lets it go on. Once the
+  account was full without what is ours, somebody came: only what stops after
+  that is taken out. An account that does not say its places never makes a
+  download wait; one that does not answer lets a start go, and counts as a
+  stalled attempt after a cut. A clean short answer asks nothing: it is the
+  server's own cap. An archive without an announced size that ends before it is
+  whole counts as cut; a cut that falls between two packets cannot be told from
+  its end.
 - Retained `filePath`s recorded in the database stay usable after the user switches download folders — resume/retry of a retained row does not re-require the folder to be the current selection. Fresh downloads still authorize against the currently selected folder.
 - Startup recovery recognizes a finalization that crashed between creating the final file and committing the row (`downloading` row, no partial, final file present with the recorded size) and marks it `completed` instead of failing it and orphaning the file.
 - Pause/resume is covered end to end by `apps/electron-backend-e2e/src/downloads.e2e.ts`: a throttled Range-capable mock server verifies the paused `.part` on disk, the `Range`/`If-Range` resume request, and byte-exact assembly of the final file. Automatic reconnects are covered by `apps/electron-backend-e2e/src/download-reliability.e2e.ts`: a validator-carrying interrupting server must complete without a manual Retry via `Range`/`If-Range`, and a validator-less interrupting server must complete through the rewound overlap-verification `Range` request. Both fixtures hold the response until the test observes the exact prefix in the `.part` file, then reset the connection. A timer after the server write does not prove the prefix reached disk and makes exact resume-offset assertions nondeterministic across platforms.

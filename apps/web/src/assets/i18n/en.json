@@ -454,6 +454,8 @@
             "WIFI": "Wi-Fi, this month",
             "MOBILE": "4G and 5G, this month",
             "TROUBLE": "If it breaks",
+            "PAGE_BEFORE": "Go back to the version before",
+            "PAGE_BEFORE_HINT": "If the last update bothers you. Your accounts and settings stay, and the next update will still come.",
             "SHARE_REPORT": "Share the report",
             "SHARE_REPORT_HINT": "Without your accounts or addresses. You choose who gets it.",
             "WEB_DEBUG": "Debugging from a PC",
@@ -572,6 +574,8 @@
         "SETTINGS_RUNTIME_UPDATE_FAILED": "Settings were saved, but the running app could not apply them. Save again.",
         "SETTINGS_LOAD_FAILED": "Saved settings could not be loaded — showing defaults. Make sure no other copy of the app is running.",
         "SHOW_CAPTIONS": "Show subtitles",
+        "SUBTITLES_WHEN_MUTED": "Subtitles while the sound is off",
+        "SUBTITLES_AFTER_BACK": "Subtitles when you go back",
         "SHOW_DASHBOARD": "Show dashboard",
         "SHOW_DASHBOARD_DESCRIPTION": "Keep Dashboard available in the workspace rail. When disabled, Sources becomes the first workspace page.",
         "ADD_EPG_SOURCE": "Add EPG source",
@@ -634,6 +638,8 @@
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Maximized",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Fullscreen",
         "SHOW_CAPTIONS_DESCRIPTION": "Show or hide subtitles by default",
+        "SUBTITLES_WHEN_MUTED_DESCRIPTION": "They show while the sound is off, then leave. In your language, when the film has them.",
+        "SUBTITLES_AFTER_BACK_DESCRIPTION": "Go back 30 seconds or less, and they show up to where you were.",
         "STRIP_COUNTRY_PREFIX": "Strip country prefixes from channel names",
         "STRIP_COUNTRY_PREFIX_DESCRIPTION": "Removes country/group prefixes like \"US | \" or \"UK - \" from live channel names throughout the app.",
         "SHOW_LIVE_SECTION_TITLES": "Show Live TV section titles",
@@ -740,6 +746,7 @@
         "TRIAL_REVERT_TO": "Back to {{name}}",
         "TRIAL_REVERT": "Back",
         "OVERVIEW_SEARCH_PLACEHOLDER": "Find a setting: size, language, subtitles…",
+        "OVERVIEW_SEARCH_PLACEHOLDER_PHONE": "Find a setting: size…",
         "SECTION_SIZE_ONE": "1 setting",
         "SECTION_SIZE_COUNT": "{{count}} settings",
         "OVERVIEW_PC_LINKED": "linked",
@@ -764,6 +771,7 @@
             "FORWARD_10_SECONDS": "Forward 10 seconds",
             "LIVE_STREAM": "Live stream",
             "LIVE_BADGE": "LIVE",
+            "LIVE_HELD": "You can go back {{time}}",
             "PLAYBACK_POSITION": "Playback position",
             "TIMELINE_SEGMENT_POSITION": "{{title}} · {{time}}",
             "PROGRAMME_ON_AIR": "{{title}}, {{start}} to {{stop}}",
@@ -789,8 +797,6 @@
             "ASPECT_FILLED": "Filled",
             "ASPECT_ENLARGED": "Enlarged",
             "ASPECT_STRETCHED": "Stretched",
-            "RTX_VIDEO": "Picture improved by your card",
-            "RTX_VIDEO_NOTE": "Your RTX card can make 720p and 1080p films sharper. In the NVIDIA app, open System, then Video, and turn on “Super Resolution”; “Show status indicator on video” shows you when it is at work.",
             "ENTER_PICTURE_IN_PICTURE": "Enter picture-in-picture",
             "EXIT_PICTURE_IN_PICTURE": "Exit picture-in-picture",
             "ENTER_FULLSCREEN": "Enter fullscreen",
@@ -870,12 +876,14 @@
         },
         "ACCOUNT_FULL": {
             "TITLE": "Account full",
-            "HEADLINE": "This account is already in use on another device",
-            "DESCRIPTION": "Your playback was cut off: somebody is watching elsewhere with this account, or your provider has not given your place back yet. The app restarted nothing, so as not to cut anybody off.",
+            "HEADLINE": "No free place on your account for now",
+            "DESCRIPTION": "Your playback was cut off: somebody is watching elsewhere with this account, or your provider has not given your place back yet. So as not to cut anybody off, the app waits: it goes on by itself if a place is free within 6 minutes.",
             "RETRY_HINT": "Resumes at the same second, but may cut the other person off"
         },
         "CUT_RESTART": {
-            "RECONNECTING": "Reconnecting…"
+            "RECONNECTING": "Reconnecting…",
+            "CHANNEL_DOWN": "The channel is down, trying again",
+            "STOP": "Stop"
         },
         "ACCOUNT_IN_USE": {
             "TITLE": "Somebody is already on this account",
@@ -1429,7 +1437,7 @@
             "ERROR_TITLE": "Search could not be completed",
             "ERROR_DESCRIPTION": "Your query and filters are kept. Try searching again.",
             "INITIAL_TITLE": "Search for content",
-            "INITIAL_DESCRIPTION": "Enter the name of a channel, a movie or a series.",
+            "INITIAL_DESCRIPTION": "Enter at least 3 characters to search across live TV, movies and series.",
             "RESULTS_FOUND": "Found {{count}} results",
             "RESULTS_FOUND_ONE": "Found 1 result",
             "NO_RESULTS_FOR": "No results found for \"{{term}}\"",
@@ -1437,16 +1445,10 @@
             "STALKER_INITIAL_DESCRIPTION": "Enter a movie or series title to search this playlist.",
             "KINDS_LABEL": "Search movies or series",
             "GROUP_CATALOG": "Live TV, Movies and Series",
-            "GROUP_PEOPLE": "Actors and directors",
             "GROUP_DOWNLOADS": "Downloads",
             "GROUP_FAVORITES": "Favorites",
             "GROUP_RECENT": "Recently viewed",
             "GROUP_SOURCES": "Accounts",
-            "GROUP_TV": "On TV",
-            "TV_NOW": "{{channel}} · on now, until {{time}}",
-            "TV_TODAY": "{{channel}} · today at {{time}}",
-            "TV_TOMORROW": "{{channel}} · tomorrow at {{time}}",
-            "TV_DAY": "{{channel}} · {{day}} at {{time}}",
             "WAIT": {
                 "ASK": "Tell me when it arrives",
                 "HINT": "Aurora runs this search again at each catalog update.",
@@ -1615,6 +1617,7 @@
             "SCROLL_NEXT": "Next",
             "EPISODES": "Episodes",
             "EPISODE_SEARCH": "Search for an episode (title, S02E04)…",
+            "EPISODE_SEARCH_PHONE": "Search (title, S02E04)…",
             "EPISODE_SEARCH_NONE": "No episode matches.",
             "EPISODE_SEARCH_PARTIAL": "Seasons not loaded yet are not searched.",
             "EPISODE_NUMBER": "Episode {{episode}}",
@@ -1684,8 +1687,7 @@
         },
         "MINI_FLOAT": {
             "ALWAYS_ON_TOP": "Always on top",
-            "OPEN_APP": "Open Aurora",
-            "NEXT_CHANNEL": "Next channel"
+            "OPEN_APP": "Open Aurora"
         },
         "REQUEST_ERRORS": {
             "XTREAM": "Xtream request failed: {{message}}",
@@ -1974,7 +1976,7 @@
             "NOT_FOUND": "Your provider cannot find this file. Try again later.",
             "NOT_A_FILM": "Your provider sent a message instead of the video. Check your account, then try again.",
             "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
-            "ACCOUNT_IN_USE": "Your account is in use. It starts again on its own as soon as the place is free.",
+            "ACCOUNT_IN_USE": "Your account is in use, or still counts what you played last (some 5 min). It starts on its own.",
             "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
         },
         "ARCHIVE_RESTART_NOTE": "Archive downloads restart from the beginning after an interruption.",

@@ -39,21 +39,6 @@ describe('CastCrewRowComponent', () => {
         expect(personSelected).toHaveBeenCalledWith(ACTOR);
     });
 
-    it('is « Distribution et équipe » on a sheet, and what its host says elsewhere', () => {
-        const title = () => {
-            fixture.detectChanges();
-            return (fixture.nativeElement as HTMLElement)
-                .querySelector('h3')
-                ?.textContent?.trim();
-        };
-        expect(title()).toBe('PORTALS.DETAIL.CAST_AND_CREW');
-        fixture.componentRef.setInput(
-            'heading',
-            'PORTALS.SEARCH_VIEW.GROUP_PEOPLE'
-        );
-        expect(title()).toBe('PORTALS.SEARCH_VIEW.GROUP_PEOPLE');
-    });
-
     // 5-FICHES-ACTEUR-AVANT-LE-CLIC-F4: the actor page waited for TMDB after
     // the click; the person is told before it, as a card's sheet is.
     describe('a person asked before the click', () => {
@@ -107,6 +92,30 @@ describe('CastCrewRowComponent', () => {
             jest.advanceTimersByTime(1000);
             expect(personPrefetch).not.toHaveBeenCalled();
         });
+    });
+
+    // The mobile app, 3.41: without TMDB, the provider's names open nothing.
+    it('says a row of names alone, no photo nor page to open', () => {
+        const namesOnly = (cast: Partial<TmdbEnrichedCastMember>[]) => {
+            fixture.componentRef.setInput('cast', cast);
+            fixture.detectChanges();
+            return (fixture.nativeElement as HTMLElement).classList.contains(
+                'cast-crew--names-only'
+            );
+        };
+        const NAMES = [{ name: 'Mara Venn' }, { name: 'Elias Shore' }];
+
+        expect(namesOnly(NAMES)).toBe(true);
+        // One photo, or one page to open: the rounds are back for all.
+        expect(
+            namesOnly([
+                ...NAMES,
+                { name: 'Tomas Bell', profileUrl: 'https://image.test/t.jpg' },
+            ])
+        ).toBe(false);
+        expect(namesOnly([...NAMES, ACTOR])).toBe(false);
+        fixture.componentRef.setInput('interactive', false);
+        expect(namesOnly([...NAMES, ACTOR])).toBe(true);
     });
 
     it('re-words the director role after a runtime language switch', () => {

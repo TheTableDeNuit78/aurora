@@ -54,7 +54,6 @@ export * from './lib/portal-activity-item.interface';
 export * from './lib/portal-debug.interface';
 export * from './lib/playlist-display-label.util';
 export * from './lib/portal-playback.interface';
-export * from './lib/programme-search.interface';
 export type {
     ProviderImportCandidate,
     ProviderImportConfidence,
@@ -76,7 +75,6 @@ export * from './lib/catalog-title-match.interface';
 export * from './lib/season-marker.util';
 export * from './lib/duplicate-title-key.util';
 export * from './lib/search-text-fold.util';
-export * from './lib/short-search-term.util';
 export * from './lib/folded-text-filter.util';
 export * from './lib/title-normalization.util';
 export * from './lib/tmdb.interface';
