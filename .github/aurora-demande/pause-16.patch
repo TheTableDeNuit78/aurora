@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/paused-cut.ts b/libs/ui/playback/src/lib/web-video-support/paused-cut.ts
+index f9bf202..cfe6766 100644
+--- a/libs/ui/playback/src/lib/web-video-support/paused-cut.ts
++++ b/libs/ui/playback/src/lib/web-video-support/paused-cut.ts
+@@ -50,7 +50,6 @@ export class PausedCut {
+     /** Another channel, or the player closed: nothing waits any more. */
+     drop(): void {
+         this.wanted = null;
+-        this.placeGiven = false;
+         this.deps.video().removeEventListener('play', this.onPlay);
+     }
+ }

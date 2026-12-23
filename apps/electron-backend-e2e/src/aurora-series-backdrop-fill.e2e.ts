@@ -211,11 +211,9 @@ test.describe('Aurora: the series imported before their list backdrops get them 
                      SELECT (SELECT id FROM categories WHERE type = 'live' LIMIT 1), 900000 + i, 'Logo ' || i, 'live',
                             CASE WHEN i > 50 THEN '${logos.now}' ELSE '${logos.gone}' END || '/logos/' || i || '.png' FROM n`
                 );
-                // read once: the picture itself settles it, loaded or failed
                 expect(await shows(page, `${logos.now}/logos/1.png`)).toBe(
                     true
                 );
-                // read once: asked again, the new address could be known by then
                 expect(await shows(page, `${logos.gone}/logos/1.png`)).toBe(
                     false
                 );
@@ -321,11 +319,9 @@ test.describe('Aurora: the series imported before their list backdrops get them 
             app = await launchElectronApp(dataDir, fillOn);
             try {
                 // No search in this launch: what the last one kept.
-                // read once: a retry would let this launch find it by itself
                 expect(
                     await shows(app.mainWindow, `${logos.gone}/logos/3.png`)
                 ).toBe(true);
-                // read once: the picture itself settles it, loaded or failed
                 expect(
                     await shows(app.mainWindow, `${logos.gone}/none.png`)
                 ).toBe(false);

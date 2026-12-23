@@ -357,7 +357,7 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
             const retryAll = page.getByTestId('downloads-retry-all');
             await expect(retryAll).toHaveText('Tout réessayer');
             // The button beside the title does not push the list down.
-            await expect.poll(gap).toBeCloseTo(before, 0);
+            expect(await gap()).toBeCloseTo(before, 0);
             await page.screenshot({
                 animations: 'disabled',
                 path: test.info().outputPath('telechargements-rates.png'),

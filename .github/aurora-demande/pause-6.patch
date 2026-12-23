@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts b/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts
+index e4d2423..5ff6715 100644
+--- a/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts
+@@ -352,7 +352,6 @@ export class HlsFatalRecovery {
+         const waits = pausedCut.holds(() => {
+             if (!this.handle(data, fail)) fail();
+         }, true);
+-        if (waits) this.networkAttempts = 0;
+         return waits;
+     }
+ 

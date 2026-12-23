@@ -403,7 +403,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         this.playbackReconnecting.emit();
     }
 
-    /** The phone app is hidden: the channel gave its connection back. */
+    /** The phone app hid, or a paused channel was cut: no connection left. */
     handleConnectionLetGo(binding: PlaybackBinding): void {
         if (this.ownsBinding(binding)) this.liveReturn.letGo();
     }

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index fba97ff..b8c4f40 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -197,7 +197,7 @@ export class WebPlayerLiveReturn {
+             this.stop();
+             this.hushed = true;
+         } else if (phase === 'starting') this.cancel();
+-        else if (this.fullState()) this.dropWait();
++        else if (this.fullState()) this.dropNotice();
+     }
+ 
+     /** The network is back: no need to wait for the next try. */

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
+index 635ce92..61189d8 100644
+--- a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
++++ b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
+@@ -275,7 +275,6 @@ export class MpegTsLiveRecovery {
+             // Before the question: a try put off is not a stream that held.
+             this.playedSinceRestart = false;
+             const restart = () => {
+-                if (this.waitsForPlay(event, fail)) return;
+                 this.restartedAt = this.now();
+                 this.options.restart();
+             };

@@ -1,95 +1,932 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts b/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts
-index f6872f98..9b78bce5 100644
---- a/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts
-@@ -27,11 +27,6 @@ import { openDownloads } from './workspace-bar.helpers';
- 
- /** What the app asks before the index of a film (`download-film-end.ts`). */
- const ASKED_BEFORE_INDEX = 64 * 1024;
--/**
-- * What it asks again to go on, and compares with the disk before it adds
-- * anything: this provider names no version of its film (`download-overlap.ts`).
-- */
--const CHECKED_AGAIN = 256 * 1024;
- 
- async function vodDownloads(page: Page) {
-     return page.evaluate(async () =>
-@@ -163,13 +158,13 @@ test.describe("Films' showcase download round", () => {
-             const asked = [
-                 'whole',
-                 `bytes=${film.indexAt - ASKED_BEFORE_INDEX}-`,
--                `bytes=${film.heldFrom - CHECKED_AGAIN}-`,
-+                `bytes=${film.heldFrom}-`,
-             ];
-             await expect.poll(() => portal.mediaRanges).toEqual(asked);
- 
-             // Past what is there, it waits and says what it waits for.
-             await video.evaluate((el: HTMLVideoElement) => {
--                el.currentTime = 25;
-+                el.currentTime = 20;
-             });
-             const coming = page.getByTestId('player-rest-coming');
-             await expect(coming).toHaveText('The rest is on its way…', {
-@@ -191,7 +186,7 @@ test.describe("Films' showcase download round", () => {
-                 .toEqual([expect.objectContaining({ status: 'downloading' })]);
- 
-             portal.release();
--            await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(25);
-+            await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(20);
-             await expect(coming).toHaveCount(0);
-             await expect
-                 .poll(() => vodDownloads(page), { timeout: 20_000 })
-diff --git a/apps/electron-backend-e2e/src/support/late-index-film.fixture.ts b/apps/electron-backend-e2e/src/support/late-index-film.fixture.ts
-index 61f5bb2a..6161c2a3 100644
---- a/apps/electron-backend-e2e/src/support/late-index-film.fixture.ts
-+++ b/apps/electron-backend-e2e/src/support/late-index-film.fixture.ts
-@@ -9,22 +9,18 @@ const TABLE_BYTES = 58;
- /** Its last entry, 15 bytes, ends the table: the place of the jumps (`Cues`). */
- const CUES_ENTRY_BYTES = 15;
- const AFTER_TABLE_PADDING = 209;
--/**
-- * Its fifth group of pictures, 44 of them before it: under 5 images a second,
-- * the player reads 40 to know their pace before it opens a film.
-- */
--const PICTURES_AT_22_SECONDS = 1576;
-+const PICTURES_AT_11_SECONDS = 1030;
- const CUES_AT = 1978;
- 
- /**
-- * The same film as heavy as a real one, its first 22 seconds apart from the
-+ * The same film as heavy as a real one, its first 11 seconds apart from the
-  * others, and its index the last thing in it — as most `.mkv` are.
+diff --git a/apps/web-e2e/src/hls-live-recovery.e2e.ts b/apps/web-e2e/src/hls-live-recovery.e2e.ts
+index 1e6b650a..da2c864e 100644
+--- a/apps/web-e2e/src/hls-live-recovery.e2e.ts
++++ b/apps/web-e2e/src/hls-live-recovery.e2e.ts
+@@ -54,10 +54,9 @@ test.skip(
+  * while `state.down`, the provider does not answer at all.
   */
- export function lateIndexFilm(): {
-     readonly bytes: Buffer;
-     /** The place of its index. */
-     readonly indexAt: number;
--    /** Within what separates its first 22 seconds from the rest. */
-+    /** In the middle of what separates its first 11 seconds from the rest. */
-     readonly heldFrom: number;
- } {
-     const clip = readFileSync(
-@@ -53,20 +49,18 @@ export function lateIndexFilm(): {
-         clip.subarray(0, TABLE_AT),
-         table,
-         padding(AFTER_TABLE_PADDING - TABLE_AT - table.length),
--        clip.subarray(AFTER_TABLE_PADDING, PICTURES_AT_22_SECONDS),
-+        clip.subarray(AFTER_TABLE_PADDING, PICTURES_AT_11_SECONDS),
-     ]);
-     head.writeUIntBE(clip.length - SEGMENT_FROM + added, SEGMENT_SIZE_AT, 6);
-     return {
-         bytes: Buffer.concat([
-             head,
-             beforeRest,
--            clip.subarray(PICTURES_AT_22_SECONDS, CUES_AT),
-+            clip.subarray(PICTURES_AT_11_SECONDS, CUES_AT),
-             beforeIndex,
-             clip.subarray(CUES_AT),
-         ]),
--        // More than what the app checks again before it goes on (256 KB): less,
--        // and it would ask for the whole film to check it.
--        heldFrom: 356 * 1024,
-+        heldFrom: 100 * 1024,
-         indexAt,
-     };
+ async function routeLiveChannel(page: Page) {
+-    const state = { refuse: 0, refused: 0, down: false, asked: 0 };
++    const state = { refuse: 0, refused: 0, down: false };
+     const startedAt = Date.now();
+     await page.route(`${origin}/**`, async (route) => {
+-        state.asked++;
+         if (state.down) return route.abort('connectionrefused');
+         if (!new URL(route.request().url()).pathname.endsWith('.m3u8')) {
+             return route.fulfill({ contentType: 'video/mp2t', body: segment });
+@@ -154,7 +153,7 @@ const currentTime = (video: ReturnType<Page['locator']>) =>
+ test('@web a live channel whose playlist is refused: for a few seconds while it plays it comes back without the failure panel, before it ever played it shows it', async ({
+     page,
+ }, testInfo) => {
+-    test.setTimeout(330_000);
++    test.setTimeout(240_000);
+     const state = await routeLiveChannel(page);
+     const video = await startChannel(page);
+     const listUrl = page.url();
+@@ -239,50 +238,6 @@ test('@web a live channel whose playlist is refused: for a few seconds while it
+         });
+     });
+ 
+-    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8. jest holds its rules, its pause made
+-    // up (`html-video-player.component.hls-recovery.spec.ts`); here, a real one.
+-    await test.step('cut while he has it paused, it stays so in silence, and « Lecture » brings it back', async () => {
+-        const button = page.locator('[data-test-id="player-controls-play"]');
+-        await page
+-            .locator('app-html-video-player')
+-            .hover({ position: { x: 40, y: 40 } });
+-        await button.click();
+-        const paused = () => video.evaluate((v: HTMLVideoElement) => v.paused);
+-        await expect.poll(paused).toBe(true);
+-        const { playingAfterEmptied } = await counters(page);
+-
+-        // Its engine asks for its playlist every six seconds, and tried again
+-        // every eight at most: ten without a request, nothing tries any more.
+-        state.down = true;
+-        let asked = -1;
+-        await expect
+-            .poll(
+-                () => {
+-                    const before = asked;
+-                    asked = state.asked;
+-                    return asked === before;
+-                },
+-                { timeout: 90_000, intervals: [10_000] }
+-            )
+-            .toBe(true);
+-        state.down = false;
+-        await page.waitForTimeout(9_000);
+-        expect(state.asked).toBe(asked);
+-        expect(await paused()).toBe(true);
+-
+-        await button.click();
+-        await expect
+-            .poll(async () => (await counters(page)).playingAfterEmptied, {
+-                timeout: 30_000,
+-            })
+-            .toBeGreaterThan(playingAfterEmptied);
+-        const resumedAt = await currentTime(video);
+-        await expect
+-            .poll(() => currentTime(video), { timeout: 15_000 })
+-            .toBeGreaterThan(resumedAt + 1.5);
+-        expect((await counters(page)).failurePanelSeen).toBe(false);
+-    });
+-
+     await test.step('down for longer, it says so, and comes back by itself once the provider answers (IDEE-46)', async () => {
+         await page.evaluate(() =>
+             localStorage.setItem('iptvnator:preferred-language', 'fr')
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+index e96f2e13..1da67ac0 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+@@ -464,16 +464,13 @@ export class HtmlVideoElementSession {
+                 : report.currentTime,
+             durationSeconds: report.duration,
+             positionBuffered: isBuffered(video.buffered, video.currentTime),
+-            ...(this.pausedByHand() ? { paused: true as const } : {}),
++            // The element is paused at its end too: nobody paused it.
++            ...(this.played && video.paused && !video.ended
++                ? { paused: true as const }
++                : {}),
+         };
+     }
+ 
+-    /** The element is paused at its end too: nobody paused it. */
+-    pausedByHand(): boolean {
+-        const { video } = this.config;
+-        return this.played && video.paused && !video.ended;
+-    }
+-
+     play(): void {
+         const playPromise = this.config.video.play();
+         if (playPromise === undefined) {
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+index df0a5069..5252c490 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+@@ -2,7 +2,6 @@ import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
+ import { HlsFatalRecovery } from '../web-video-support/hls-fatal-recovery';
+ import { HLS_LIVE_HELD } from '../web-video-support/hls-live-held';
+ import { hlsWorkerConfig } from '../web-video-support/hls-worker-config';
+-import { PausedCut } from '../web-video-support/paused-cut';
+ import type { HtmlVideoMpegTsConfig } from './html-video-mpegts';
+ import {
+     emitFatalHlsPlaybackError,
+@@ -39,7 +38,6 @@ export class HtmlVideoHls {
+             play: () => this.config.play(),
+             onReconnecting: () => this.config.onReconnecting?.(),
+             askPlace: this.config.askPlace?.(),
+-            pausedCut: new PausedCut(this.config),
+         });
+         // A replaced engine's late events are not the channel's.
+         hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index 87c2612a..af0d122f 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -2,7 +2,6 @@ import mpegts from 'mpegts.js';
+ import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
+ import { secondsPlayed } from '../web-video-support/hls-fatal-recovery';
+ import { MpegTsLiveRecovery } from '../web-video-support/mpegts-live-recovery';
+-import { PausedCut } from '../web-video-support/paused-cut';
+ import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
+ import { emitMpegTsPlaybackError } from './html-video-player-diagnostics';
+ 
+@@ -16,10 +15,6 @@ export interface HtmlVideoMpegTsConfig {
+     readonly onReconnecting?: () => void;
+     /** The question before each restart, read when a channel starts. */
+     readonly askPlace?: () => AskPlaceBeforeRestart | null;
+-    /** Somebody paused what was playing ({@link PausedCut}). */
+-    readonly paused: () => boolean;
+-    /** Cut in pause, a channel gives its place up until « Lecture ». */
+-    readonly onHeld?: () => void;
  }
+ 
+ /** What a stream the provider closed for good tells the panel. */
+@@ -66,7 +61,6 @@ export class HtmlVideoMpegTs {
+             secondsPlayed: () => secondsPlayed(this.config.video()),
+             onReconnecting: () => this.config.onReconnecting?.(),
+             askPlace: this.config.askPlace?.(),
+-            pausedCut: new PausedCut(this.config),
+         });
+         this.startEngine(url, beforeLoad);
+     }
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts
+index 7131bf2d..102b0a23 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts
+@@ -47,16 +47,6 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
+         return { ...rendered, hls: hlsInstances[0], issues };
+     }
+ 
+-    /** It played, then somebody paused it: jsdom's element does neither. */
+-    function setPaused(video: HTMLVideoElement, paused: boolean): void {
+-        video.dispatchEvent(new Event('playing'));
+-        Object.defineProperty(video, 'paused', {
+-            configurable: true,
+-            get: () => paused,
+-        });
+-        video.dispatchEvent(new Event(paused ? 'pause' : 'play'));
+-    }
+-
+     it('reloads a playing live channel whose segment answered 404, without the failure panel', () => {
+         const { component, hls, issues } = playLive();
+         const reconnecting = jest.fn();
+@@ -103,146 +93,6 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
+         expect(hls.loadSource).not.toHaveBeenCalled();
+     });
+ 
+-    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
+-    describe('a channel in pause', () => {
+-        function playedLive(isLive = true) {
+-            const { fixture, component, issues } = playLive();
+-            const ask = jest.fn().mockResolvedValue('free');
+-            const letGo = jest.fn();
+-            const reconnecting = jest.fn();
+-            component.connectionLetGo.subscribe(letGo);
+-            component.playbackReconnecting.subscribe(reconnecting);
+-            fixture.componentRef.setInput('askPlace', ask);
+-            fixture.componentRef.setInput('isLive', isLive);
+-            component.playChannel(TEST_CHANNEL);
+-            const hls = hlsInstances[1];
+-            hls.emit(MockHls.Events.FRAG_BUFFERED);
+-            const video = component.videoPlayer.nativeElement;
+-            const play = jest.mocked(video.play);
+-            setPaused(video, false);
+-            hls.loadSource.mockClear();
+-            play.mockClear();
+-            const cut = () =>
+-                hls.emit(MockHls.Events.ERROR, {
+-                    type: ErrorTypes.NETWORK_ERROR,
+-                    details: ErrorDetails.LEVEL_LOAD_TIMEOUT,
+-                    fatal: true,
+-                });
+-            return {
+-                component,
+-                issues,
+-                ask,
+-                letGo,
+-                reconnecting,
+-                hls,
+-                video,
+-                play,
+-                cut,
+-            };
+-        }
+-
+-        it('cut, waits for « Lecture » in silence, its place given up; then it asks and comes back', async () => {
+-            const { ask, letGo, reconnecting, video, play, cut, hls, issues } =
+-                playedLive();
+-            setPaused(video, true);
+-            cut();
+-            cut();
+-            await jest.advanceTimersByTimeAsync(3_600_000);
+-            expect(play).not.toHaveBeenCalled();
+-            expect(hls.loadSource).not.toHaveBeenCalled();
+-            expect(ask).not.toHaveBeenCalled();
+-            // No other address either, nor « La chaîne est coupée ».
+-            expect(reconnecting).not.toHaveBeenCalled();
+-            expect(letGo).toHaveBeenCalledTimes(1);
+-            expect(issues).toEqual([]);
+-
+-            setPaused(video, false);
+-            await jest.advanceTimersByTimeAsync(0);
+-            expect(reconnecting).toHaveBeenCalledTimes(1);
+-            expect(ask).toHaveBeenCalledTimes(1);
+-            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+-            expect(play).toHaveBeenCalledTimes(1);
+-
+-            // Heard once: his next pause and « Lecture » open nothing more.
+-            setPaused(video, true);
+-            setPaused(video, false);
+-            await jest.advanceTimersByTimeAsync(60_000);
+-            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+-
+-            // Cut in another pause: the same again.
+-            setPaused(video, true);
+-            cut();
+-            expect(letGo).toHaveBeenCalledTimes(2);
+-            setPaused(video, false);
+-            await jest.advanceTimersByTimeAsync(0);
+-            expect(hls.loadSource).toHaveBeenCalledTimes(2);
+-        });
+-
+-        it('paused while a try waits, asks nothing until « Lecture », then tries at once', async () => {
+-            const { ask, letGo, video, cut, hls } = playedLive();
+-            cut();
+-            await jest.advanceTimersByTimeAsync(0);
+-            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+-            cut();
+-            setPaused(video, true);
+-            await jest.advanceTimersByTimeAsync(60_000);
+-            expect(ask).toHaveBeenCalledTimes(1);
+-            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+-            expect(letGo).toHaveBeenCalledTimes(1);
+-
+-            setPaused(video, false);
+-            await jest.advanceTimersByTimeAsync(0);
+-            expect(ask).toHaveBeenCalledTimes(2);
+-            expect(hls.loadSource).toHaveBeenCalledTimes(2);
+-        });
+-
+-        it('paused during the question, opens nothing on its answer, and asks again', async () => {
+-            const { ask, video, play, cut, hls } = playedLive();
+-            let answer: (place: string) => void = () => undefined;
+-            ask.mockImplementationOnce(
+-                () => new Promise((resolve) => (answer = resolve))
+-            );
+-            cut();
+-            await jest.advanceTimersByTimeAsync(0);
+-            setPaused(video, true);
+-            answer('free');
+-            await jest.advanceTimersByTimeAsync(60_000);
+-            expect(hls.loadSource).not.toHaveBeenCalled();
+-            expect(play).not.toHaveBeenCalled();
+-
+-            setPaused(video, false);
+-            await jest.advanceTimersByTimeAsync(0);
+-            expect(ask).toHaveBeenCalledTimes(2);
+-            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+-        });
+-
+-        it('is forgotten once another channel plays', async () => {
+-            const { component, issues, reconnecting, video, cut, hls } =
+-                playedLive();
+-            setPaused(video, true);
+-            cut();
+-            component.playChannel({
+-                ...TEST_CHANNEL,
+-                url: 'https://example.test/live/other.m3u8',
+-            });
+-            setPaused(video, false);
+-            await jest.advanceTimersByTimeAsync(60_000);
+-            expect(hls.loadSource).not.toHaveBeenCalled();
+-            expect(reconnecting).not.toHaveBeenCalled();
+-            expect(issues).toEqual([]);
+-        });
+-
+-        it('leaves a film as it was: loaded again, never played', async () => {
+-            const { letGo, video, play, cut, hls } = playedLive(false);
+-            setPaused(video, true);
+-            cut();
+-            await jest.advanceTimersByTimeAsync(0);
+-            expect(hls.startLoad).toHaveBeenCalledTimes(1);
+-            expect(play).not.toHaveBeenCalled();
+-            expect(letGo).not.toHaveBeenCalled();
+-        });
+-    });
+-
+     it('recovers a fatal decode error mid-stream (capture 3, 23:39)', () => {
+         const { hls, issues } = playLive();
+         hls.emit(MockHls.Events.FRAG_BUFFERED);
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
+index b9586e17..1aa2aed2 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
+@@ -51,16 +51,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
+         return { ...rendered, engine: mpegTsInstances[0], issues };
+     }
+ 
+-    /** It played, then somebody paused it: jsdom's element does neither. */
+-    function setPaused(video: HTMLVideoElement, paused: boolean): void {
+-        video.dispatchEvent(new Event('playing'));
+-        Object.defineProperty(video, 'paused', {
+-            configurable: true,
+-            get: () => paused,
+-        });
+-        video.dispatchEvent(new Event(paused ? 'pause' : 'play'));
+-    }
+-
+     it('starts a new engine on the same channel when the provider cuts a playing stream, without the panel', () => {
+         const { engine, issues } = playLive();
+         engine.emit('media_info');
+@@ -136,134 +126,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
+         }
+     );
+ 
+-    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
+-    it.each([
+-        ['cut', ['error', 'NetworkError', 'UnrecoverableEarlyEof', cutInfo]],
+-        ['closed', ['loading_complete']],
+-    ] as const)(
+-        'a channel %s in pause waits for « Lecture », its place given up',
+-        async (_how, [event, ...args]) => {
+-            const { component, engine, issues } = playLive();
+-            const letGo = jest.fn();
+-            const reconnecting = jest.fn();
+-            component.connectionLetGo.subscribe(letGo);
+-            component.playbackReconnecting.subscribe(reconnecting);
+-            const video = component.videoPlayer.nativeElement;
+-            engine.emit('media_info');
+-            setPaused(video, true);
+-            jest.mocked(video.play).mockClear();
+-
+-            engine.emit(event, ...args);
+-            await jest.advanceTimersByTimeAsync(3_600_000);
+-            expect(mpegTsInstances).toHaveLength(1);
+-            expect(engine.destroy).not.toHaveBeenCalled();
+-            expect(video.play).not.toHaveBeenCalled();
+-            expect(reconnecting).not.toHaveBeenCalled();
+-            expect(letGo).toHaveBeenCalledTimes(1);
+-            expect(issues).toEqual([]);
+-
+-            setPaused(video, false);
+-            await jest.advanceTimersByTimeAsync(0);
+-            expect(mpegTsInstances).toHaveLength(2);
+-            expect(video.play).toHaveBeenCalledTimes(1);
+-
+-            // Cut in another pause, then left for another channel.
+-            mpegTsInstances[1].emit('media_info');
+-            setPaused(video, true);
+-            mpegTsInstances[1].emit(event, ...args);
+-            component.playChannel(LIVE_TS);
+-            setPaused(video, false);
+-            await jest.advanceTimersByTimeAsync(60_000);
+-            expect(mpegTsInstances).toHaveLength(3);
+-            expect(issues).toEqual([]);
+-        }
+-    );
+-
+-    it('a channel paused while a try waits, or during its question, waits too', async () => {
+-        const { fixture, component, issues } = playLive();
+-        let answer: (place: string) => void = () => undefined;
+-        const ask = jest.fn(
+-            () => new Promise<string>((resolve) => (answer = resolve))
+-        );
+-        fixture.componentRef.setInput('askPlace', ask);
+-        component.playChannel(LIVE_TS);
+-        const video = component.videoPlayer.nativeElement;
+-        mpegTsInstances[1].emit('media_info');
+-        setPaused(video, false);
+-
+-        mpegTsInstances[1].emit('loading_complete');
+-        setPaused(video, true);
+-        await jest.advanceTimersByTimeAsync(60_000);
+-        expect(ask).not.toHaveBeenCalled();
+-
+-        setPaused(video, false);
+-        await jest.advanceTimersByTimeAsync(0);
+-        expect(ask).toHaveBeenCalledTimes(1);
+-        setPaused(video, true);
+-        answer('free');
+-        await jest.advanceTimersByTimeAsync(60_000);
+-        expect(mpegTsInstances).toHaveLength(2);
+-
+-        setPaused(video, false);
+-        await jest.advanceTimersByTimeAsync(0);
+-        expect(ask).toHaveBeenCalledTimes(2);
+-        answer('free');
+-        await jest.advanceTimersByTimeAsync(0);
+-        expect(mpegTsInstances).toHaveLength(3);
+-        expect(issues).toEqual([]);
+-    });
+-
+-    it('a picture broken in pause keeps its place, unless its stream closes too', async () => {
+-        const { fixture, component, issues } = playLive();
+-        const ask = jest.fn().mockResolvedValue('free');
+-        const letGo = jest.fn();
+-        fixture.componentRef.setInput('askPlace', ask);
+-        component.connectionLetGo.subscribe(letGo);
+-        component.playChannel(LIVE_TS);
+-        const video = component.videoPlayer.nativeElement;
+-        const breaks = (engine: (typeof mpegTsInstances)[number]) =>
+-            engine.emit('error', 'MediaError', 'MediaMSEError', {});
+-
+-        mpegTsInstances[1].emit('media_info');
+-        setPaused(video, true);
+-        breaks(mpegTsInstances[1]);
+-        await jest.advanceTimersByTimeAsync(60_000);
+-        expect(mpegTsInstances).toHaveLength(2);
+-        expect(letGo).not.toHaveBeenCalled();
+-        setPaused(video, false);
+-        await jest.advanceTimersByTimeAsync(0);
+-        expect(mpegTsInstances).toHaveLength(3);
+-        expect(ask).not.toHaveBeenCalled();
+-
+-        mpegTsInstances[2].emit('media_info');
+-        setPaused(video, true);
+-        breaks(mpegTsInstances[2]);
+-        mpegTsInstances[2].emit('loading_complete');
+-        breaks(mpegTsInstances[2]);
+-        await jest.advanceTimersByTimeAsync(60_000);
+-        expect(letGo).toHaveBeenCalledTimes(1);
+-        setPaused(video, false);
+-        await jest.advanceTimersByTimeAsync(0);
+-        expect(ask).toHaveBeenCalledTimes(1);
+-        expect(mpegTsInstances).toHaveLength(4);
+-        expect(issues).toEqual([]);
+-    });
+-
+-    it('a channel at its end is not one he paused: it comes back by itself', () => {
+-        const { component, engine } = playLive();
+-        const video = component.videoPlayer.nativeElement;
+-        engine.emit('media_info');
+-        setPaused(video, true);
+-        Object.defineProperty(video, 'ended', {
+-            configurable: true,
+-            value: true,
+-        });
+-
+-        engine.emit('loading_complete');
+-        jest.runOnlyPendingTimers();
+-        expect(mpegTsInstances).toHaveLength(2);
+-    });
+-
+     it('shows the failure of a channel the provider closes again and again', () => {
+         const { issues } = playLive();
+         for (let closed = 0; closed < 31; closed++) {
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index 3fd67bc5..f294384d 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -131,7 +131,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+     @Output() nextEpisodeRequested = new EventEmitter<void>();
+     /** The stream stopped on the network and starts again on the same URL. */
+     @Output() playbackReconnecting = new EventEmitter<void>();
+-    /** The phone app hid, or a paused channel was cut: its place may go. */
++    /** The phone app, hidden, closed the channel: its place may be taken. */
+     @Output() connectionLetGo = new EventEmitter<void>();
+ 
+     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
+@@ -162,8 +162,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+         emitPlaybackIssue: (issue) => this.emitPlaybackIssue(issue),
+         onReconnecting: () => this.playbackReconnecting.emit(),
+         askPlace: () => this.askPlace(),
+-        paused: () => this.getVideoSession().pausedByHand(),
+-        onHeld: () => this.connectionLetGo.emit(),
+     };
+     /** hls.js, back after a fatal error (H26-5-1). */
+     private readonly hls = new HtmlVideoHls(this.engineConfig);
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index a47f3847..7fc34de4 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -319,11 +319,6 @@ export class WebPlayerCutRestart {
+         return true;
+     }
+ 
+-    /** Aurora paused what plays: « Compte plein » starts no film after it. */
+-    appPaused(): void {
+-        if (this.fullState()) this.dropWait();
+-    }
+-
+     /** « Réessayer », or the network back: his start, not this one's. */
+     startedByHand(): void {
+         this.cancel();
+@@ -350,7 +345,9 @@ export class WebPlayerCutRestart {
+     }
+ 
+     cancel(): void {
+-        this.dropWait();
++        this.ticket += 1;
++        if (this.timer !== null) clearTimeout(this.timer);
++        this.timer = null;
+         this.silent = false;
+         this.taken = false;
+         this.held = null;
+@@ -360,12 +357,6 @@ export class WebPlayerCutRestart {
+         this.finish('left');
+     }
+ 
+-    private dropWait(): void {
+-        this.ticket += 1;
+-        if (this.timer !== null) clearTimeout(this.timer);
+-        this.timer = null;
+-    }
+-
+     private wasCut(issue: PlaybackDiagnostic): boolean {
+         return (
+             this.played &&
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+index 783af44f..f0b7bd82 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+@@ -1,10 +1,4 @@
+-import {
+-    computed,
+-    DestroyRef,
+-    effect,
+-    inject,
+-    type Signal,
+-} from '@angular/core';
++import { computed, effect, type Signal } from '@angular/core';
+ import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
+ import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+ import { dropHeldPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
+@@ -55,11 +49,6 @@ export function createWebPlayerCutReturns(
+     effect(() => {
+         if (!reconnecting()) dropHeldPictureInPicture();
+     });
+-    const unsubscribe = window.electron?.onWindowHiddenToTray?.(() => {
+-        film.appPaused();
+-        channel.appPaused();
+-    });
+-    if (unsubscribe) inject(DestroyRef).onDestroy(unsubscribe);
+     return {
+         film,
+         channel,
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index fba97ff5..efe7af53 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -90,8 +90,6 @@ export class WebPlayerLiveReturn {
+     /** The first picture since the engine opened it again; null before it. */
+     private backAt: number | null | undefined;
+     private issue: PlaybackDiagnostic | null = null;
+-    /** Stopped by {@link appPaused}: the network back starts nothing either. */
+-    private hushed = false;
+     /** One per wait: an answer that comes after it was dropped does nothing. */
+     private ticket = 0;
+     private timer: ReturnType<typeof setTimeout> | null = null;
+@@ -115,10 +113,7 @@ export class WebPlayerLiveReturn {
+      * those of a channel he closes himself.
+      */
+     letGo(): void {
+-        if (!this.deps.isLive()) return;
+-        // Paused while its engine tried: nothing tries any more.
+-        this.dropNotice();
+-        if (this.lost) return;
++        if (!this.deps.isLive() || this.lost) return;
+         this.lost = true;
+         this.ownStop = true;
+         this.deps.places.letGo(this.deps.notedUrl());
+@@ -186,23 +181,8 @@ export class WebPlayerLiveReturn {
+         this.cancel();
+     }
+ 
+-    /**
+-     * 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8: hidden in the notification area, the
+-     * PC locked or asleep, Aurora paused what plays. A channel still awaited
+-     * would speak by itself hours later, on the account's only place.
+-     */
+-    appPaused(): void {
+-        const phase = this.phaseState();
+-        if (phase === 'waiting') {
+-            this.stop();
+-            this.hushed = true;
+-        } else if (phase === 'starting') this.cancel();
+-        else if (this.fullState()) this.dropWait();
+-    }
+-
+     /** The network is back: no need to wait for the next try. */
+     online(): boolean {
+-        if (this.hushed) return true;
+         if (this.phaseState() !== 'waiting') return false;
+         this.later(0, (ticket) => this.tryAgain(ticket));
+         return true;
+@@ -236,8 +216,9 @@ export class WebPlayerLiveReturn {
+     }
+ 
+     cancel(): void {
+-        this.dropWait();
+-        this.hushed = false;
++        this.ticket += 1;
++        if (this.timer !== null) clearTimeout(this.timer);
++        this.timer = null;
+         this.issue = null;
+         this.engineFull = false;
+         this.phaseState.set(null);
+@@ -245,12 +226,6 @@ export class WebPlayerLiveReturn {
+         this.dropNotice();
+     }
+ 
+-    private dropWait(): void {
+-        this.ticket += 1;
+-        if (this.timer !== null) clearTimeout(this.timer);
+-        this.timer = null;
+-    }
+-
+     private noticeSoon(): void {
+         if (!this.played) return;
+         if (this.noticeTimer !== null || this.noticeState()) return;
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
+index 23e1220a..92a40d05 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
+@@ -37,7 +37,6 @@ const page = window as unknown as {
+         onFilmRedemand: (
+             asked: (url: string, cut: boolean) => Promise<boolean>
+         ) => void;
+-        onWindowHiddenToTray: (heard: () => void) => () => void;
+     };
+ };
+ 
+@@ -55,9 +54,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+     let notes: PlaybackCut[];
+     /** What the PC asks before Chromium's own request leaves. */
+     let redemand: (url: string, cut?: boolean) => Promise<boolean>;
+-    /** Aurora hidden, the PC locked or asleep: what plays was paused. */
+-    let appPaused: () => void;
+-    const forgetsAppPaused = jest.fn();
+     const {
+         player,
+         stage,
+@@ -89,13 +85,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+         page.electron = {
+             onFilmRedemand: (asked) =>
+                 (redemand = (url, cut = true) => asked(url, cut)),
+-            onWindowHiddenToTray: (heard) => {
+-                appPaused = () => {
+-                    heard();
+-                    fixture.detectChanges();
+-                };
+-                return forgetsAppPaused;
+-            },
+         };
+         await TestBed.configureTestingModule({
+             deferBlockBehavior: DeferBlockBehavior.Playthrough,
+@@ -443,25 +432,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+     });
+ 
+     // Its own place is still counted 302 s after the server closed it.
+-    it('« Compte plein » asks no more once Aurora paused what plays', async () => {
+-        place = 'full';
+-        plays(5);
+-        cut();
+-        await after(1_000);
+-        expect(component.accountFull()).toBe(true);
+-        ask.mockClear();
+-        appPaused();
+-        place = 'free';
+-        await after(600_000);
+-        expect(ask).not.toHaveBeenCalled();
+-        expect(component.reloadToken()).toBe(0);
+-        expect(component.accountFull()).toBe(true);
+-
+-        forgetsAppPaused.mockClear();
+-        fixture.destroy();
+-        expect(forgetsAppPaused).toHaveBeenCalledTimes(1);
+-    });
+-
+     it('asks six minutes, longer than its own place is counted; « Réessayer » stays his', async () => {
+         place = 'full';
+         plays(2918);
+@@ -1051,50 +1021,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+             expect(component.reloadToken()).toBe(0);
+         });
+ 
+-        // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
+-        it('is awaited no more once Aurora paused what plays, « Réessayer » his', async () => {
+-            cut({ sourceUrl: CHANNEL });
+-            appPaused();
+-            expect(shown()).toEqual({ round: false, panel: true });
+-            await after(3_600_000);
+-            // Awake again, the PC has its network back.
+-            window.dispatchEvent(new Event('online'));
+-            await after(60_000);
+-            expect(ask).not.toHaveBeenCalled();
+-            expect(component.reloadToken()).toBe(0);
+-
+-            component.retryPlayback();
+-            await after(0);
+-            plays(5);
+-            expect(component.reloadToken()).toBe(1);
+-            // His again: awaited as before.
+-            cut({ sourceUrl: CHANNEL });
+-            window.dispatchEvent(new Event('online'));
+-            await after(0);
+-            expect(component.reloadToken()).toBe(2);
+-        });
+-
+-        it('opened again as Aurora paused it, is not opened once more', async () => {
+-            cut({ sourceUrl: CHANNEL });
+-            await after(30_000);
+-            expect(component.reloadToken()).toBe(1);
+-            appPaused();
+-            await after(120_000);
+-            expect(component.reloadToken()).toBe(1);
+-            expect(shown()).toEqual({ round: false, panel: false });
+-        });
+-
+-        it('its taken place is asked for no more once Aurora paused what plays', async () => {
+-            place = 'full';
+-            cut({ sourceUrl: CHANNEL });
+-            await after(30_000);
+-            appPaused();
+-            place = 'free';
+-            await after(360_000);
+-            expect(ask).toHaveBeenCalledTimes(1);
+-            expect(component.accountFull()).toBe(true);
+-        });
+-
+         it('starts nothing while somebody holds the place, and says « Compte plein »', async () => {
+             place = 'full';
+             cut({ sourceUrl: CHANNEL });
+@@ -1344,16 +1270,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+                 );
+             });
+ 
+-            it('paused while its engine tried, no longer says it tries', async () => {
+-                await cutTwice();
+-                await after(5_000);
+-                expect(words()).toBe('CHANNEL_DOWN');
+-                player().connectionLetGo.emit();
+-                await after(60_000);
+-                expect(shown()).toEqual({ round: false, panel: false });
+-                expect(places.lostUrls()).toEqual([CHANNEL]);
+-            });
+-
+             it('says « Compte plein » when somebody took it, then comes back by itself', async () => {
+                 place = 'full';
+                 player().connectionLetGo.emit();
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+index 2a0a1a63..088306ec 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+@@ -403,7 +403,7 @@ export class WebPlayerViewComponent implements OnDestroy {
+         this.playbackReconnecting.emit();
+     }
+ 
+-    /** The phone app hid, or a paused channel was cut: no connection left. */
++    /** The phone app is hidden: the channel gave its connection back. */
+     handleConnectionLetGo(binding: PlaybackBinding): void {
+         if (this.ownsBinding(binding)) this.liveReturn.letGo();
+     }
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts b/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts
+index e4d24236..6c482090 100644
+--- a/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts
+@@ -1,6 +1,5 @@
+ import Hls, { ErrorDetails, ErrorTypes, type ErrorData } from 'hls.js';
+ import { isServerBusyHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
+-import type { PausedCut } from './paused-cut';
+ import {
+     PlaceBeforeRestart,
+     type AskPlaceBeforeRestart,
+@@ -215,8 +214,6 @@ export interface HlsFatalRecoveryOptions {
+      * opens the stream again ({@link PlaceBeforeRestart}).
+      */
+     readonly askPlace?: AskPlaceBeforeRestart | null;
+-    /** A channel cut in pause waits for « Lecture » ({@link PausedCut}). */
+-    readonly pausedCut?: PausedCut;
+     readonly now?: () => number;
+     readonly setTimer?: (callback: () => void, delayMs: number) => unknown;
+     readonly clearTimer?: (handle: unknown) => void;
+@@ -306,17 +303,12 @@ export class HlsFatalRecovery {
+                 this.hls.recoverMediaError();
+                 return true;
+             case 'reload':
+-                if (this.waitsForPlay(data, fail)) return true;
+                 this.networkAttempts += 1;
+                 this.timer = this.setTimer(() => {
+                     this.timer = null;
+                     if (this.disposed) return;
+-                    // Paused since: here, or during the question.
+-                    if (this.waitsForPlay(data, fail)) return;
+                     this.place.before({
+-                        restart: () => {
+-                            if (!this.waitsForPlay(data, fail)) this.reload();
+-                        },
++                        restart: () => this.reload(),
+                         tryLater: () => this.handle(data, fail),
+                         fail,
+                     });
+@@ -331,7 +323,6 @@ export class HlsFatalRecovery {
+     dispose(): void {
+         this.disposed = true;
+         this.place.drop();
+-        this.options.pausedCut?.drop();
+         if (this.timer !== null) {
+             this.clearTimer(this.timer);
+             this.timer = null;
+@@ -339,23 +330,6 @@ export class HlsFatalRecovery {
+         this.hls.off(Hls.Events.FRAG_BUFFERED, this.onFragBuffered);
+     }
+ 
+-    /**
+-     * True for a channel in pause: « Lecture » takes this cut in charge, as if
+-     * it had just come. A film reloads without playing.
+-     */
+-    private waitsForPlay(
+-        data: Parameters<HlsFatalRecovery['handle']>[0],
+-        fail: () => void
+-    ): boolean {
+-        const { isLive, pausedCut } = this.options;
+-        if (!isLive() || !pausedCut) return false;
+-        const waits = pausedCut.holds(() => {
+-            if (!this.handle(data, fail)) fail();
+-        }, true);
+-        if (waits) this.networkAttempts = 0;
+-        return waits;
+-    }
+-
+     /** Nothing has played, and the provider keeps refusing the segments. */
+     private refusedTooLong(
+         data: Pick<ErrorData, 'details' | 'response' | 'errorAction'>
+diff --git a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
+index 635ce927..2da025a5 100644
+--- a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
++++ b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
+@@ -7,7 +7,6 @@ import {
+     MEDIA_RECOVERY_WINDOW_MS,
+     REFUSED_SOURCE_MAX_ATTEMPTS,
+ } from './hls-fatal-recovery';
+-import type { PausedCut } from './paused-cut';
+ import {
+     PlaceBeforeRestart,
+     type AskPlaceBeforeRestart,
+@@ -140,8 +139,6 @@ export interface MpegTsLiveRecoveryOptions {
+      * opens the stream again ({@link PlaceBeforeRestart}).
+      */
+     readonly askPlace?: AskPlaceBeforeRestart | null;
+-    /** A channel cut in pause waits for « Lecture » ({@link PausedCut}). */
+-    readonly pausedCut?: PausedCut;
+     readonly now?: () => number;
+     readonly setTimer?: (callback: () => void, delayMs: number) => unknown;
+     readonly clearTimer?: (handle: unknown) => void;
+@@ -212,7 +209,6 @@ export class MpegTsLiveRecovery {
+     dispose(): void {
+         this.disposed = true;
+         this.place.drop();
+-        this.options.pausedCut?.drop();
+         if (this.timer !== null) {
+             this.clearTimer(this.timer);
+             this.timer = null;
+@@ -257,9 +253,6 @@ export class MpegTsLiveRecovery {
+         if (action.kind === 'give-up') {
+             return false;
+         }
+-        if (this.waitsForPlay(event, fail)) {
+-            return true;
+-        }
+         const media = event.type === MEDIA_ERROR;
+         if (media) {
+             this.mediaRestarts.push(now);
+@@ -268,14 +261,12 @@ export class MpegTsLiveRecovery {
+         }
+         this.timer = this.setTimer(() => {
+             this.timer = null;
+-            // Paused since: here, or during the question.
+-            if (this.disposed || this.waitsForPlay(event, fail)) {
++            if (this.disposed) {
+                 return;
+             }
+             // Before the question: a try put off is not a stream that held.
+             this.playedSinceRestart = false;
+             const restart = () => {
+-                if (this.waitsForPlay(event, fail)) return;
+                 this.restartedAt = this.now();
+                 this.options.restart();
+             };
+@@ -296,22 +287,6 @@ export class MpegTsLiveRecovery {
+         return true;
+     }
+ 
+-    /**
+-     * True for a channel in pause: « Lecture » takes this event in charge, as
+-     * if it had just come.
+-     */
+-    private waitsForPlay(
+-        event: Parameters<MpegTsLiveRecovery['handle']>[0],
+-        fail: () => void
+-    ): boolean {
+-        const waits =
+-            this.options.pausedCut?.holds(() => {
+-                if (!this.handle(event, fail)) fail();
+-            }, event.type !== MEDIA_ERROR) ?? false;
+-        if (waits) this.attempts = 0;
+-        return waits;
+-    }
+-
+     private now(): number {
+         return this.options.now?.() ?? Date.now();
+     }

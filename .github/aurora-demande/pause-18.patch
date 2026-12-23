@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+index e96f2e1..5aafa78 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+@@ -471,7 +471,7 @@ export class HtmlVideoElementSession {
+     /** The element is paused at its end too: nobody paused it. */
+     pausedByHand(): boolean {
+         const { video } = this.config;
+-        return this.played && video.paused && !video.ended;
++        return this.played && video.paused;
+     }
+ 
+     play(): void {

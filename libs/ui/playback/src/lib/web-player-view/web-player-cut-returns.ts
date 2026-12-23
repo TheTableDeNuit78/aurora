@@ -1,4 +1,10 @@
-import { computed, effect, type Signal } from '@angular/core';
+import {
+    computed,
+    DestroyRef,
+    effect,
+    inject,
+    type Signal,
+} from '@angular/core';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import { dropHeldPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
@@ -49,6 +55,11 @@ export function createWebPlayerCutReturns(
     effect(() => {
         if (!reconnecting()) dropHeldPictureInPicture();
     });
+    const unsubscribe = window.electron?.onWindowHiddenToTray?.(() => {
+        film.appPaused();
+        channel.appPaused();
+    });
+    if (unsubscribe) inject(DestroyRef).onDestroy(unsubscribe);
     return {
         film,
         channel,

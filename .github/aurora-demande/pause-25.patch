@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index a47f384..c5784f7 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -321,7 +321,7 @@ export class WebPlayerCutRestart {
+ 
+     /** Aurora paused what plays: « Compte plein » starts no film after it. */
+     appPaused(): void {
+-        if (this.fullState()) this.dropWait();
++        if (!this.fullState()) this.dropWait();
+     }
+ 
+     /** « Réessayer », or the network back: his start, not this one's. */

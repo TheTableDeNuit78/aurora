@@ -37,6 +37,7 @@ const page = window as unknown as {
         onFilmRedemand: (
             asked: (url: string, cut: boolean) => Promise<boolean>
         ) => void;
+        onWindowHiddenToTray: (heard: () => void) => () => void;
     };
 };
 
@@ -54,6 +55,9 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
     let notes: PlaybackCut[];
     /** What the PC asks before Chromium's own request leaves. */
     let redemand: (url: string, cut?: boolean) => Promise<boolean>;
+    /** Aurora hidden, the PC locked or asleep: what plays was paused. */
+    let appPaused: () => void;
+    const forgetsAppPaused = jest.fn();
     const {
         player,
         stage,
@@ -85,6 +89,13 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
         page.electron = {
             onFilmRedemand: (asked) =>
                 (redemand = (url, cut = true) => asked(url, cut)),
+            onWindowHiddenToTray: (heard) => {
+                appPaused = () => {
+                    heard();
+                    fixture.detectChanges();
+                };
+                return forgetsAppPaused;
+            },
         };
         await TestBed.configureTestingModule({
             deferBlockBehavior: DeferBlockBehavior.Playthrough,
@@ -432,6 +443,25 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
     });
 
     // Its own place is still counted 302 s after the server closed it.
+    it('« Compte plein » asks no more once Aurora paused what plays', async () => {
+        place = 'full';
+        plays(5);
+        cut();
+        await after(1_000);
+        expect(component.accountFull()).toBe(true);
+        ask.mockClear();
+        appPaused();
+        place = 'free';
+        await after(600_000);
+        expect(ask).not.toHaveBeenCalled();
+        expect(component.reloadToken()).toBe(0);
+        expect(component.accountFull()).toBe(true);
+
+        forgetsAppPaused.mockClear();
+        fixture.destroy();
+        expect(forgetsAppPaused).toHaveBeenCalledTimes(1);
+    });
+
     it('asks six minutes, longer than its own place is counted; « Réessayer » stays his', async () => {
         place = 'full';
         plays(2918);
@@ -1021,6 +1051,50 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
             expect(component.reloadToken()).toBe(0);
         });
 
+        // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
+        it('is awaited no more once Aurora paused what plays, « Réessayer » his', async () => {
+            cut({ sourceUrl: CHANNEL });
+            appPaused();
+            expect(shown()).toEqual({ round: false, panel: true });
+            await after(3_600_000);
+            // Awake again, the PC has its network back.
+            window.dispatchEvent(new Event('online'));
+            await after(60_000);
+            expect(ask).not.toHaveBeenCalled();
+            expect(component.reloadToken()).toBe(0);
+
+            component.retryPlayback();
+            await after(0);
+            plays(5);
+            expect(component.reloadToken()).toBe(1);
+            // His again: awaited as before.
+            cut({ sourceUrl: CHANNEL });
+            window.dispatchEvent(new Event('online'));
+            await after(0);
+            expect(component.reloadToken()).toBe(2);
+        });
+
+        it('opened again as Aurora paused it, is not opened once more', async () => {
+            cut({ sourceUrl: CHANNEL });
+            await after(30_000);
+            expect(component.reloadToken()).toBe(1);
+            appPaused();
+            await after(120_000);
+            expect(component.reloadToken()).toBe(1);
+            expect(shown()).toEqual({ round: false, panel: false });
+        });
+
+        it('its taken place is asked for no more once Aurora paused what plays', async () => {
+            place = 'full';
+            cut({ sourceUrl: CHANNEL });
+            await after(30_000);
+            appPaused();
+            place = 'free';
+            await after(360_000);
+            expect(ask).toHaveBeenCalledTimes(1);
+            expect(component.accountFull()).toBe(true);
+        });
+
         it('starts nothing while somebody holds the place, and says « Compte plein »', async () => {
             place = 'full';
             cut({ sourceUrl: CHANNEL });
@@ -1268,6 +1342,16 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
                 expect(ask).toHaveBeenLastCalledWith(
                     expect.objectContaining({ letGo: false })
                 );
+            });
+
+            it('paused while its engine tried, no longer says it tries', async () => {
+                await cutTwice();
+                await after(5_000);
+                expect(words()).toBe('CHANNEL_DOWN');
+                player().connectionLetGo.emit();
+                await after(60_000);
+                expect(shown()).toEqual({ round: false, panel: false });
+                expect(places.lostUrls()).toEqual([CHANNEL]);
             });
 
             it('says « Compte plein » when somebody took it, then comes back by itself', async () => {

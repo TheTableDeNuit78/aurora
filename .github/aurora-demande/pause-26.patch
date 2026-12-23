@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+index 783af44..bf45c95 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+@@ -56,8 +56,6 @@ export function createWebPlayerCutReturns(
+         if (!reconnecting()) dropHeldPictureInPicture();
+     });
+     const unsubscribe = window.electron?.onWindowHiddenToTray?.(() => {
+-        film.appPaused();
+-        channel.appPaused();
+     });
+     if (unsubscribe) inject(DestroyRef).onDestroy(unsubscribe);
+     return {

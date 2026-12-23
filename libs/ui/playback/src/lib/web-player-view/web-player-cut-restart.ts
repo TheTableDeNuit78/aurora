@@ -319,6 +319,11 @@ export class WebPlayerCutRestart {
         return true;
     }
 
+    /** Aurora paused what plays: « Compte plein » starts no film after it. */
+    appPaused(): void {
+        if (this.fullState()) this.dropWait();
+    }
+
     /** « Réessayer », or the network back: his start, not this one's. */
     startedByHand(): void {
         this.cancel();
@@ -345,9 +350,7 @@ export class WebPlayerCutRestart {
     }
 
     cancel(): void {
-        this.ticket += 1;
-        if (this.timer !== null) clearTimeout(this.timer);
-        this.timer = null;
+        this.dropWait();
         this.silent = false;
         this.taken = false;
         this.held = null;
@@ -355,6 +358,12 @@ export class WebPlayerCutRestart {
         this.phaseState.set(null);
         this.fullState.set(false);
         this.finish('left');
+    }
+
+    private dropWait(): void {
+        this.ticket += 1;
+        if (this.timer !== null) clearTimeout(this.timer);
+        this.timer = null;
     }
 
     private wasCut(issue: PlaybackDiagnostic): boolean {

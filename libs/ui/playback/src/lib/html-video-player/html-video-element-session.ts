@@ -464,11 +464,14 @@ export class HtmlVideoElementSession {
                 : report.currentTime,
             durationSeconds: report.duration,
             positionBuffered: isBuffered(video.buffered, video.currentTime),
-            // The element is paused at its end too: nobody paused it.
-            ...(this.played && video.paused && !video.ended
-                ? { paused: true as const }
-                : {}),
+            ...(this.pausedByHand() ? { paused: true as const } : {}),
         };
+    }
+
+    /** The element is paused at its end too: nobody paused it. */
+    pausedByHand(): boolean {
+        const { video } = this.config;
+        return this.played && video.paused && !video.ended;
     }
 
     play(): void {

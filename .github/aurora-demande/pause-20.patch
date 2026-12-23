@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index fba97ff..45579b9 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -194,8 +194,6 @@ export class WebPlayerLiveReturn {
+     appPaused(): void {
+         const phase = this.phaseState();
+         if (phase === 'waiting') {
+-            this.stop();
+-            this.hushed = true;
+         } else if (phase === 'starting') this.cancel();
+         else if (this.fullState()) this.dropWait();
+     }
