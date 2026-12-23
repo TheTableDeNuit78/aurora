@@ -1,0 +1,14 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts
+index 66a6148..6096688 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts
+@@ -61,8 +61,7 @@ export class InlinePlayerPull implements PictureSlide {
+             !shell ||
+             !this.lock.available() ||
+             this.lock.locked() ||
+-            document.fullscreenElement ||
+-            window.innerHeight <= window.innerWidth
++            document.fullscreenElement
+         ) {
+             return false;
+         }

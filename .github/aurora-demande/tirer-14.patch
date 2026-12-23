@@ -1,0 +1,15 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts
+index 66a6148..3438f92 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts
+@@ -42,9 +42,7 @@ export class InlinePlayerPull implements PictureSlide {
+         const detach = new ControlsPictureSlide({
+             down: true,
+             onPicture: (event) =>
+-                (event.target as Element | null)?.closest(
+-                    '.html-video-player-picture'
+-                ) != null,
++                event !== null,
+             slide: this,
+         }).attach(root);
+         this.root = root;

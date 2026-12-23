@@ -111,14 +111,6 @@ The PC serves `index.html` with `Cache-Control: no-cache`
 (`hosted-web-app.ts`): each opening asks for the current page, and no notice
 says that a new version is ready. Without its PC, the web app does not open.
 
-The page's other files leave through `hosted-web-files.ts`: scripts, styles and
-JSON gzip (compressed once, then kept in memory), each with an ETag made of its
-content. Never go back to `express.static` there: its ETag is the file's date,
-and Electron gives every file of its archive the time Aurora started, so each
-start made the phone download the whole page again. Only `chunk-*.js` and
-`media/` are kept without asking (`immutable`). `main-*.js` is not: Angular
-names it before its chunk optimizer writes what is in it.
-
 A worker an older version left in a browser asks for `ngsw.json` when the app
 opens: the server's 404 makes it empty its caches and unregister itself
 (Angular's `fetchLatestManifest`), and the opening after is on the current

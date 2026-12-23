@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
+index 5bc7f80..3306241 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
+@@ -433,7 +433,7 @@ export class PortalInlinePlayerComponent {
+             if (element && this.phone.active()) {
+                 const stopPhone = this.phone.watch(element);
+                 const stopLock = this.lock.watch(element);
+-                const stopPull = this.pull.watch(element);
++                const stopPull = () => undefined;
+                 onCleanup(() => {
+                     stopPhone();
+                     stopLock();

@@ -1,412 +1,740 @@
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts
-index 06df5be..c2edc96 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts
-@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
- import { provideRouter } from '@angular/router';
- import { TranslateModule } from '@ngx-translate/core';
- import { SettingsStore } from '@iptvnator/services';
--import { WorkspaceScrollMemoryService } from '@iptvnator/workspace/shell/util';
- import { readFileSync } from 'node:fs';
- import { resolve } from 'node:path';
+diff --git a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
+index 306afd4..5c3edbe 100644
+--- a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
+@@ -18,13 +18,6 @@ import {
+  * pas un bouton pour la page (la carte l'est) : elle se mesure aussi. Un essai
+  * dit d'un coup tous ses écrans, et celui qui ne s'est pas ouvert.
+  *
+- * Et chaque écran tient avec les gros caractères du téléphone (3.36) : l'app les
+- * suit jusqu'à 130 % (`TextSize.java`). La page grossit ici par
+- * `text-size-adjust`, le même calcul dans Chromium (`font_builder.cc`,
+- * `style_builder_converter.cc`) : le texte et ses lignes, jamais les cadres.
+- * Ne compte que ce que cette taille abîme : un mot coupé, deux textes l'un sur
+- * l'autre, un bouton hors de l'écran, un bouton qui finit par « … ».
+- *
+  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-doigt`.
+  */
+ 
+@@ -32,7 +25,6 @@ const LANGUE = 'iptvnator:preferred-language';
+ const COMPTE = { username: 'marketing', password: 'marketing' };
+ const DEBOUT = { width: 390, height: 844 };
+ const DOIGT = 48;
+-const GROS = 130;
+ const CHARGE = { timeout: 20_000 };
+ 
+ /** Les boutons trop petits sous le doigt, dans toute la page ouverte. */
+@@ -123,192 +115,6 @@ async function tropPetits(page: Page): Promise<string[]> {
+     }, DOIGT);
+ }
+ 
+-/** Ce qui ne tient pas dans la page ouverte, telle qu'elle est. */
+-async function abime(page: Page): Promise<string[]> {
+-    return page.evaluate(() => {
+-        type Zone = { g: number; d: number; h: number; b: number };
+-        const BOUTON =
+-            'button, a[href], select, [role="button"], [role="tab"], ' +
+-            '[role="radio"], [role="switch"], [role="menuitem"]';
+-        const CARTE = 'mat-card, app-content-card, li, .poster';
+-        const nom = (e: Element) =>
+-            [e, e.parentElement]
+-                .map(
+-                    (x) =>
+-                        `${x?.tagName.toLowerCase()}.${[...(x?.classList ?? [])]
+-                            .filter((c) => !/^(ng|cdk|mat-mdc)-/.test(c))
+-                            .slice(0, 2)
+-                            .join('.')}`
+-                )
+-                .join(' dans ');
+-        const visible = (e: Element) =>
+-            e.checkVisibility({
+-                opacityProperty: true,
+-                visibilityProperty: true,
+-            });
+-        /** Ce qui reste d'une zone sous les cadres qui coupent, et ce qui en est coupé. */
+-        const tenir = (e: Element, zone: Zone) => {
+-            const vue = { ...zone };
+-            let [suitX, suitY] = [true, true];
+-            let coupe = '';
+-            let calque: Element | null = null;
+-            for (let a: Element | null = e; a; a = a.parentElement) {
+-                const s = getComputedStyle(a);
+-                const r = a.getBoundingClientRect();
+-                const [x, y] = [s.overflowX, s.overflowY];
+-                if (x !== 'visible') {
+-                    if (/auto|scroll/.test(x)) suitX = false;
+-                    else if (
+-                        suitX &&
+-                        (zone.d > r.right + 1 || zone.g < r.left - 1)
+-                    )
+-                        coupe ||= `coupé de côté par ${nom(a)}`;
+-                    vue.g = Math.max(vue.g, r.left);
+-                    vue.d = Math.min(vue.d, r.right);
+-                }
+-                if (y !== 'visible') {
+-                    if (/auto|scroll/.test(y)) suitY = false;
+-                    else if (
+-                        suitY &&
+-                        (zone.b > r.bottom + 1 || zone.h < r.top - 1)
+-                    )
+-                        coupe ||= `coupé en hauteur par ${nom(a)}`;
+-                    vue.h = Math.max(vue.h, r.top);
+-                    vue.b = Math.min(vue.b, r.bottom);
+-                }
+-                if (/fixed|sticky/.test(s.position)) {
+-                    calque = a;
+-                    if (s.position === 'fixed') break;
+-                }
+-            }
+-            if (suitX && (zone.d > innerWidth + 1 || zone.g < -1))
+-                coupe ||= 'hors de l’écran, de côté';
+-            if (suitY && (zone.b > innerHeight + 1 || zone.h < -1))
+-                coupe ||= 'hors de l’écran, en hauteur';
+-            return { vue, coupe, calque };
+-        };
+-        const dit = new Set<string>();
+-        const textes: Array<{
+-            e: Element;
+-            texte: string;
+-            vue: Zone;
+-            calque: Element | null;
+-        }> = [];
+-        const marche = document.createTreeWalker(
+-            document.body,
+-            NodeFilter.SHOW_TEXT
+-        );
+-        for (let n = marche.nextNode(); n; n = marche.nextNode()) {
+-            const texte = (n.textContent ?? '').trim().replace(/\s+/g, ' ');
+-            const e = n.parentElement;
+-            if (!texte || !e || /^(SCRIPT|STYLE)$/.test(e.tagName)) continue;
+-            if (!visible(e)) continue;
+-            const portee = document.createRange();
+-            portee.selectNodeContents(n);
+-            const r = portee.getBoundingClientRect();
+-            const cadre = e.getBoundingClientRect();
+-            // Un texte pour les lecteurs d'écran tient dans un point.
+-            if (!r.width || cadre.width <= 1 || cadre.height <= 1) continue;
+-            const s = getComputedStyle(e);
+-            const lettre = parseFloat(s.fontSize);
+-            const quoi = `« ${texte.slice(0, 40)} », ${nom(e)}`;
+-            const bouton = e.closest(BOUTON);
+-            const finit =
+-                s.textOverflow === 'ellipsis' || s.webkitLineClamp !== 'none';
+-            if (finit) {
+-                // Un titre qui finit par « … » est voulu ; un bouton, non.
+-                if (
+-                    bouton &&
+-                    !bouton.closest(CARTE) &&
+-                    (e.scrollWidth > e.clientWidth + 1 ||
+-                        e.scrollHeight > e.clientHeight + 2)
+-                )
+-                    dit.add(`${quoi} : un bouton qui finit par « … »`);
+-            }
+-            // L'encre, sans le blanc du dessus et du dessous des lettres.
+-            const zone = {
+-                g: finit ? Math.max(r.left, cadre.left) : r.left,
+-                d: finit ? Math.min(r.right, cadre.right) : r.right,
+-                h: r.top + lettre * 0.25,
+-                b:
+-                    (finit ? Math.min(r.bottom, cadre.bottom) : r.bottom) -
+-                    lettre * 0.1,
+-            };
+-            const { vue, coupe, calque } = tenir(e, zone);
+-            if (coupe) dit.add(`${quoi} : ${coupe}`);
+-            if (vue.d - vue.g > 1 && vue.b - vue.h > 1)
+-                textes.push({ e, texte: quoi, vue, calque });
+-        }
+-        textes.forEach((un, rang) => {
+-            for (const deux of textes.slice(rang + 1)) {
+-                if (un.calque !== deux.calque || un.e === deux.e) continue;
+-                const large =
+-                    Math.min(un.vue.d, deux.vue.d) -
+-                    Math.max(un.vue.g, deux.vue.g);
+-                const haut =
+-                    Math.min(un.vue.b, deux.vue.b) -
+-                    Math.max(un.vue.h, deux.vue.h);
+-                if (large > 2 && haut > 2)
+-                    dit.add(`${un.texte} : sur ${deux.texte}`);
+-            }
+-        });
+-        for (const e of document.querySelectorAll(BOUTON)) {
+-            const r = e.getBoundingClientRect();
+-            if (!r.width || !r.height || !visible(e)) continue;
+-            const { coupe } = tenir(e.parentElement ?? e, {
+-                g: r.left,
+-                d: r.right,
+-                h: r.top,
+-                b: r.bottom,
+-            });
+-            if (coupe)
+-                dit.add(
+-                    `le bouton ${e.getAttribute('data-test-id') ?? nom(e)} : ${coupe}`
+-                );
+-        }
+-        return [...dit];
+-    });
+-}
+-
+-/**
+- * Les lettres à cette taille, en % ; rend la hauteur d'une ligne de 100 points
+- * dans un cadre de 200, qui ne doit pas bouger.
+- */
+-async function grossir(page: Page, taille: number): Promise<string> {
+-    return page.evaluate(async (t) => {
+-        document.documentElement.style.setProperty(
+-            'text-size-adjust',
+-            t === 100 ? '' : `${t}%`
+-        );
+-        const essai = document.createElement('div');
+-        essai.style.cssText =
+-            'position:fixed;visibility:hidden;width:200px;font-size:100px;line-height:1';
+-        essai.textContent = 'a';
+-        document.body.append(essai);
+-        // Ce que la page refait quand ses cadres changent de hauteur.
+-        await new Promise((fait) => setTimeout(fait, 400));
+-        const { width, height } = essai.getBoundingClientRect();
+-        essai.remove();
+-        return `${Math.round(width)} × ${Math.round(height)}`;
+-    }, taille);
+-}
+-
+-/** Ce que les gros caractères abîment sur l'écran ouvert, et son image. */
+-async function abimeEnGros(page: Page, nom: string): Promise<string[]> {
+-    const avant = new Set(await abime(page));
+-    const lettres = await grossir(page, GROS);
+-    const maux = (await abime(page)).filter((mal) => !avant.has(mal));
+-    await page.screenshot({
+-        path: test
+-            .info()
+-            .outputPath(`gros-${nom.replace(/[^\p{L}\d]+/gu, '-')}.png`),
+-    });
+-    await grossir(page, 100);
+-    // Sans cette ligne, une page restée à 100 % serait toujours juste.
+-    if (lettres !== `200 × ${GROS}`) maux.push(`lettres de ${lettres}`);
+-    return maux;
+-}
+-
+ /** Son nom, et comment il s'ouvre depuis l'écran d'avant. */
+ type Ecran = [nom: string, ouvre: () => Promise<unknown>];
+ 
+@@ -322,14 +128,12 @@ async function juger(page: Page, ecrans: Ecran[]): Promise<void> {
+             await page.waitForTimeout(1_000);
+             for (const petit of await tropPetits(page))
+                 dits.push(`${nom} — ${petit}`);
+-            for (const mal of await abimeEnGros(page, nom))
+-                dits.push(`${nom}, à ${GROS} % — ${mal}`);
+         } catch (erreur) {
+             const [ligne] = String(erreur).split('\n');
+             dits.push(`${nom} — PAS MESURÉ : ${ligne} (${page.url()})`);
+         }
+     }
+-    expect(dits, 'trop petits sous le doigt, ou abîmés à 130 %').toEqual([]);
++    expect(dits, 'trop petits sous le doigt').toEqual([]);
+ }
+ 
+ /** Le compte, un film dans ses favoris et son historique, l'app en français. */
+@@ -406,7 +210,7 @@ test.beforeEach(async ({ page, request }) => {
+     await interceptXtreamRequests(page);
+ });
+ 
+-test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte tient à 130 %', () => {
++test.describe('@telephone chaque bouton se touche sur 48 points', () => {
+     test.skip(
+         ({ browserName }) => browserName !== 'chromium',
+         'Touch-screen emulation (isMobile) targets Chromium'
+diff --git a/apps/web-e2e/src/aurora-telephone-mini.e2e.ts b/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
+index 8ba574c..906e353 100644
+--- a/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
+@@ -14,8 +14,7 @@ import {
+  * en plein écran le met en petit, en bas à droite, sans couper le film ; le
+  * 2e retour quitte la fiche et le mini reste ; « en grand » ramène la fiche
+  * gardée telle quelle, même après une autre fiche ouverte entre-temps ; ✕
+- * ferme. L'image tirée vers le bas fait comme ‹ (idée 179). Sur le PC, rien
+- * ne change : « Fermer le lecteur » ferme.
++ * ferme. Sur le PC, rien ne change : « Fermer le lecteur » ferme.
+  *
+  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-mini`
+  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
+@@ -110,39 +109,6 @@ async function reduire(page: Page): Promise<void> {
+     }).toPass({ timeout: 15_000 });
+ }
+ 
+-/**
+- * Un doigt qui tire l'image vers le bas, de `part` de sa hauteur (idée 179) :
+- * de vrais touchers, que Chromium peut prendre pour lui (`touch-action`).
+- */
+-async function tirer(
+-    page: Page,
+-    part: number,
+-    avantDeLacher?: () => Promise<void>
+-): Promise<void> {
+-    const b = await page.locator('video').boundingBox();
+-    expect(b).not.toBeNull();
+-    if (!b) return;
+-    const doigt = await page.context().newCDPSession(page);
+-    const envoyer = (type: 'touchStart' | 'touchMove', fait: number) =>
+-        doigt.send('Input.dispatchTouchEvent', {
+-            type,
+-            touchPoints: [
+-                {
+-                    x: b.x + b.width / 2,
+-                    y: b.y + b.height * (0.25 + part * fait),
+-                },
+-            ],
+-        });
+-    await envoyer('touchStart', 0);
+-    for (const fait of [0.3, 0.6, 1]) await envoyer('touchMove', fait);
+-    await avantDeLacher?.();
+-    await doigt.send('Input.dispatchTouchEvent', {
+-        type: 'touchEnd',
+-        touchPoints: [],
+-    });
+-    await doigt.detach();
+-}
+-
+ /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
+ async function boutonDuMini(page: Page, testId: string) {
+     const bouton = page.locator(`[data-testid="${testId}"]`);
+@@ -265,25 +231,8 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
+                 JSON.stringify({ x: 12, y: 600, width: 366 })
+             )
+         );
+-        // L'idée 179 : tirée un peu, l'image remonte ; plus loin, elle suit le
+-        // doigt et devient la petite vidéo, le même film.
+-        const haut = async () =>
+-            Math.round((await lecteur(page).boundingBox())?.y ?? -1);
+-        await tirer(page, 0.07, async () => {
+-            await expect.poll(haut).toBe(Math.round(DEBOUT.height * 0.07));
+-        });
+-        await expect.poll(haut).toBe(0);
+-        await expect(mini(page)).toHaveCount(0);
+-        await tirer(page, 0.4, async () => {
+-            await expect.poll(haut).toBe(Math.round(DEBOUT.height * 0.4));
+-            await page.screenshot({
+-                path: testInfo.outputPath('tirer-vers-le-bas.png'),
+-            });
+-        });
++        await reduire(page);
+         await expect(mini(page)).toBeVisible();
+-        await expect(page.locator('video[data-marque="le-film"]')).toHaveCount(
+-            1
+-        );
+         await expect.poll(() => largeursDuMilieu(page)).toEqual([48, 56, 48]);
+         await page.screenshot({
+             path:
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.scss b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.scss
+index a058d6a..fb1604c 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.scss
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.scss
+@@ -21,12 +21,6 @@
+     touch-action: pan-y pinch-zoom;
+ }
+ 
+-// A phone's big player covers the page: the way down is the player's too
+-// (`InlinePlayerPull`), and the browser neither scrolls nor reloads the page.
+-:host-context(.player-shell--phone) .html-video-player-picture {
+-    touch-action: pinch-zoom;
+-}
+-
+ #video-player {
+     width: 100%;
+     height: 100%;
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts
+index 9570c01..5fd4fb3 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts
+@@ -14,7 +14,6 @@ import {
+ import { InlinePlayerLock } from '../portal-inline-player/inline-player-lock';
+ import { InlinePlayerMiniLink } from '../portal-inline-player/inline-player-mini-link';
+ import { InlinePlayerPhone } from '../portal-inline-player/inline-player-phone';
+-import { InlinePlayerPull } from '../portal-inline-player/inline-player-pull';
+ import { segmentsEnd } from '../player-controls/controls-timeline';
+ import type { PlayerTimelineSegment } from '../player-controls/player-controls.model';
  import {
-@@ -185,132 +184,6 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
-         expect(cards(row())).toHaveLength(13);
+@@ -163,7 +162,6 @@ export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
+      * falls in the mini, on close and on the error card; the channel plays on.
+      */
+     readonly lock = new InlinePlayerLock(() => this.active() && !this.mini());
+-    private readonly pull = new InlinePlayerPull(this.lock, () => this.back());
+ 
+     private readonly now = signal(Date.now());
+     private readonly reading = signal<LivePlayerReading | null>(null);
+@@ -187,11 +185,9 @@ export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
+             if (this.active()) {
+                 const stopPhone = this.phone.watch(this.miniLink.element);
+                 const stopLock = this.lock.watch(this.miniLink.element);
+-                const stopPull = this.pull.watch(this.miniLink.element);
+                 onCleanup(() => {
+                     stopPhone();
+                     stopLock();
+-                    stopPull();
+                 });
+             }
+         });
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
+index 8d6f5d1..a0eeec8 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
+@@ -480,45 +480,6 @@ describe('Direct’s player on a phone: big, then the mini', () => {
+         await historySettled();
      });
  
--    // The lock of the cause: a Home opened again built the cards of every
--    // row under the window before its first image.
--    describe('a row the window opens above (5-ACCUEIL-RANGEES-SOUS-L-ECRAN-F4)', () => {
--        const scope = globalThis as unknown as {
--            IntersectionObserver?: unknown;
--        };
--        const windowHeight = window.innerHeight;
--        let page: HTMLElement;
--        let watched: Set<Element>;
--        let notice: IntersectionObserverCallback;
--        let openingTop: jest.SpyInstance;
--
--        beforeEach(() => {
--            page = document.createElement('section');
--            page.className = 'rails-page';
--            document.body.append(page);
--            watched = new Set();
--            scope.IntersectionObserver = class {
--                constructor(
--                    callback: IntersectionObserverCallback,
--                    private readonly options?: IntersectionObserverInit
--                ) {
--                    // A row watches its own cards too, in its own track.
--                    if (!options) notice = callback;
--                }
--                observe(element: Element): void {
--                    if (!this.options) watched.add(element);
--                }
--                unobserve(element: Element): void {
--                    if (!this.options) watched.delete(element);
--                }
--                disconnect = jest.fn();
--            };
--            openingTop = jest
--                .spyOn(
--                    TestBed.inject(WorkspaceScrollMemoryService),
--                    'openingTop'
--                )
--                .mockReturnValue(0);
--            setHeight(700);
--        });
--
--        afterEach(() => {
--            delete scope.IntersectionObserver;
--            page.remove();
--            setHeight(windowHeight);
--        });
--
--        function setHeight(value: number): void {
--            Object.defineProperty(window, 'innerHeight', {
--                configurable: true,
--                writable: true,
--                value,
--            });
--            window.dispatchEvent(new Event('resize'));
--        }
--
--        /** A visit: the row stood `top` px down the page, itself scrolled. */
--        function visit(testId: string, top: number, scrolled = 0): void {
--            const fixture = TestBed.createComponent(DashboardRailComponent);
--            page.append(host(fixture));
--            fixture.componentRef.setInput('label', 'Films');
--            fixture.componentRef.setInput('items', FILMS);
--            fixture.componentRef.setInput('testId', testId);
+-    // Idea 179; the gesture: `portal-inline-player-fullscreen-lock.spec.ts`.
+-    it('goes small too, pulled down by its picture; taken by the phone on the way, stays big', async () => {
+-        const { innerWidth, innerHeight } = window;
+-        Object.assign(window, { innerWidth: 390, innerHeight: 800 });
+-        mount(true);
+-        const element = player();
+-        const picture = element.querySelector('.picture');
+-        picture?.classList.add('html-video-player-picture');
+-        jest.spyOn(element, 'getBoundingClientRect').mockReturnValue({
+-            width: 390,
+-            height: 800,
+-        } as DOMRect);
+-        const pullThen = (last: string) => {
+-            for (const [type, clientY] of [
+-                ['pointerdown', 100],
+-                ['pointermove', 300],
+-                [last, 300],
+-            ] as const) {
+-                const event = new MouseEvent(type, { bubbles: true, clientY });
+-                Object.defineProperties(event, {
+-                    pointerType: { value: 'touch' },
+-                    pointerId: { value: 1 },
+-                    isPrimary: { value: true },
+-                });
+-                picture?.dispatchEvent(event);
+-            }
 -            fixture.detectChanges();
--            expect([...watched]).toEqual([host(fixture)]);
--            const pageTop = 60 - scrolled;
--            jest.spyOn(page, 'getBoundingClientRect').mockReturnValue({
--                top: pageTop,
--            } as DOMRect);
--            notice(
--                [
--                    {
--                        target: host(fixture),
--                        boundingClientRect: { top: pageTop + top },
--                    } as unknown as IntersectionObserverEntry,
--                ],
--                {} as IntersectionObserver
--            );
--            fixture.destroy();
--            // Nothing is watched for a page that is gone.
--            expect(watched.size).toBe(0);
--        }
--
--        it('builds one card first, the room of the others kept, and the others once the first image is drawn', () => {
--            visit('under', 700);
--            const fixture = row(FILMS, 'under');
--            const first = cards(fixture);
--            expect(first).toHaveLength(1);
--            expect(room(fixture)).toBe(
--                'calc(23 * (var(--rail-card-width) + var(--rail-gap)) - var(--rail-gap))'
--            );
--
--            drawFirstImage(fixture);
--            expect(cards(fixture)).toHaveLength(24);
--            expect(cards(fixture)[0]).toBe(first[0]);
--            expect(room(fixture)).toBeUndefined();
--        });
--
--        it('builds what the window shows of a row that stood in it, or was never seen', () => {
--            visit('under', 700);
--            visit('in', 699);
--            expect(cards(row(FILMS, 'in'))).toHaveLength(SHOWN);
--            expect(cards(row(FILMS, 'new'))).toHaveLength(SHOWN);
--        });
--
--        it('counts from where the page opens: a Back opens it further down', () => {
--            // Told while the page was scrolled: the same place all the same.
--            visit('middle', 1500, 900);
--            expect(cards(row(FILMS, 'middle'))).toHaveLength(1);
--            openingTop.mockReturnValue(900);
--            expect(cards(row(FILMS, 'middle'))).toHaveLength(SHOWN);
--        });
--
--        it('follows a window made taller', () => {
--            visit('under', 700);
--            setHeight(1000);
--            expect(cards(row(FILMS, 'under'))).toHaveLength(SHOWN);
--        });
--
--        it('builds « Reprendre » whole on a PC, wherever it stood', () => {
--            visit('resume', 2000);
--            expect(cards(row(FILMS, 'resume', true))).toHaveLength(24);
--        });
+-        };
+-        pullThen('pointercancel');
+-        expect(element.style.transform).toBe('none');
+-        expect(service.state()).toBe('full');
+-        pullThen('pointerup');
+-        expect(element.style.transform).toBe('');
+-        expect(service.state()).toBe('mini');
+-        expect(host.closed).not.toHaveBeenCalled();
+-        Object.assign(window, { innerWidth, innerHeight });
+-        await historySettled();
 -    });
 -
-     it('leaves nothing behind when its page goes before the first image', () => {
-         const cancelled = jest.spyOn(window, 'cancelAnimationFrame');
-         const early = row();
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
-index 21c450d..5bfe272 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
-@@ -3,7 +3,6 @@ import {
-     afterNextRender,
-     computed,
-     DestroyRef,
--    ElementRef,
-     inject,
-     Injectable,
-     signal,
-@@ -11,7 +10,6 @@ import {
- } from '@angular/core';
- import { SettingsStore } from '@iptvnator/services';
- import type { CoverSize } from '@iptvnator/shared/interfaces';
--import { WorkspaceScrollMemoryService } from '@iptvnator/workspace/shell/util';
- import type {
-     DashboardRailCard,
-     DashboardRailLayout,
-@@ -84,82 +82,24 @@ export function dashboardRailShownCards(
+     it('in the mini, a channel that failed: one short line, no pause; big again, the card (3R-TEL-MINI-ERREUR-DEBORDE-F5)', async () => {
+         mount(true);
+         const card = document.createElement('app-playback-diagnostic-panel');
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts b/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
+index 60e2391..435f27e 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
+@@ -12,14 +12,11 @@ import type { PlayerChannelZapDirection } from './player-channel-zap';
+  */
+ const SLIDE_SLOP = 16;
+ 
+-/** What a finger sliding over the picture does. */
++/** What a finger sliding sideways over the picture does. */
+ export interface PictureSlide {
+     /** It starts to slide; false: nothing to do here. */
+     start(): boolean;
+-    /**
+-     * `share`: how far, over the picture's width; to the left, below 0.
+-     * Pulled down, over its height; back above its start, below 0.
+-     */
++    /** `share`: how far, over the picture's width; to the left, below 0. */
+     move(share: number): void;
+     /** Lifted there: the one moment something happens. */
+     end(): void;
+@@ -31,22 +28,20 @@ export interface ControlsPictureSlideHandlers {
+     /** Whether the finger is on the bare picture, nothing open over it. */
+     readonly onPicture: (event: PointerEvent) => boolean;
+     /** This finger is no touch any more: called as it slides, then lifts. */
+-    readonly noTouch?: () => void;
++    readonly noTouch: () => void;
+     readonly slide?: PictureSlide;
+-    /** Pulled down (idea 179), not slid sideways. */
+-    readonly down?: true;
  }
  
  /**
-- * What the rows share: the window's size, read once and at each resize (a
-+ * What the rows share: the window's width, read once and at each resize (a
-  * phone's browser lays the page out to answer `innerWidth`: never in the
-- * middle of the page's first render), the rows left scrolled sideways, and
-- * where each row stood in its page at the last visit.
-+ * middle of the page's first render), and the rows left scrolled sideways.
+- * Idea 180: one finger sliding sideways over the picture; or idea 179, pulling
+- * it down. The direction is told once, a few pixels in; a finger that goes
+- * another way is left alone, and `touch-action`
+- * (`html-video-player.component.scss`) keeps the browser from taking this one.
++ * Idea 180: one finger sliding sideways over the picture. The direction is
++ * told once, a few pixels in; a finger that goes up or down is left alone,
++ * and `touch-action` (`html-video-player.component.scss`) keeps the browser
++ * from taking the sideways one.
   */
- @Injectable({ providedIn: 'root' })
- export class DashboardRailWindow {
-     readonly view = inject(DOCUMENT).defaultView;
-     readonly leftScrolled = new Set<string>();
-     width = this.view?.innerWidth ?? 0;
--    private height = this.view?.innerHeight ?? 0;
--    private readonly scrollMemory = inject(WorkspaceScrollMemoryService);
--    /** From the page's top to each row's, in CSS pixels, by `testId`. */
--    private readonly tops = new Map<string, number>();
--    private readonly rows = new Map<
--        Element,
--        { readonly page: Element; readonly id: () => string | null }
--    >();
--    private observer?: IntersectionObserver;
+ export class ControlsPictureSlide {
+     private finger: { id: number; x: number; y: number } | null = null;
+-    /** The picture's width, or height: read once as the finger starts. */
+-    private size = 0;
++    /** The picture's width, read once as the finger starts to slide. */
++    private width = 0;
+     private sliding = false;
  
-     constructor() {
-         const view = this.view;
-         if (!view) return;
--        const read = () => {
--            this.width = view.innerWidth;
--            this.height = view.innerHeight;
--        };
-+        const read = () => (this.width = view.innerWidth);
-         view.addEventListener('resize', read, { passive: true });
--        inject(DestroyRef).onDestroy(() => {
--            view.removeEventListener('resize', read);
--            this.observer?.disconnect();
--        });
--    }
--
--    /**
--     * Notes where a row stands once the browser has laid it out, then each
--     * time it enters or leaves the window: nothing is read during a render.
--     */
--    watch(row: Element, id: () => string | null): () => void {
--        const page = row.closest('.rails-page');
--        if (!page || typeof IntersectionObserver === 'undefined')
--            return () => undefined;
--        this.observer ??= new IntersectionObserver((entries) =>
--            this.note(entries)
-+        inject(DestroyRef).onDestroy(() =>
-+            view.removeEventListener('resize', read)
-         );
--        this.rows.set(row, { page, id });
--        this.observer.observe(row);
--        return () => {
--            this.rows.delete(row);
--            this.observer?.unobserve(row);
--        };
--    }
--
--    /**
--     * Whether the window will open above this row: its place at the last
--     * visit against the page's opening place, a Back's included. A row never
--     * seen laid out counts as shown.
--     */
--    opensAbove(id: string | null): boolean {
--        const top = id === null ? undefined : this.tops.get(id);
--        return (
--            top !== undefined &&
--            top >= this.scrollMemory.openingTop() + this.height
--        );
--    }
--
--    private note(entries: readonly IntersectionObserverEntry[]): void {
--        for (const { target, boundingClientRect } of entries) {
--            const row = this.rows.get(target);
--            const id = row?.id();
--            if (!row || !id) continue;
--            this.tops.set(
--                id,
--                boundingClientRect.top - row.page.getBoundingClientRect().top
--            );
--        }
+     constructor(private readonly handlers: ControlsPictureSlideHandlers) {}
+@@ -84,27 +79,23 @@ export class ControlsPictureSlide {
+     private onMove(event: PointerEvent, surface: HTMLElement): void {
+         const { finger, handlers } = this;
+         if (!finger || event.pointerId !== finger.id) return;
+-        const { down } = handlers;
+         const across = event.clientX - finger.x;
+-        const along = event.clientY - finger.y;
+-        const way = down ? along : across;
+         if (!this.sliding) {
++            const along = event.clientY - finger.y;
+             if (Math.hypot(across, along) < SLIDE_SLOP) return;
+-            const { width, height } = surface.getBoundingClientRect();
+-            this.size = down ? height : width;
++            this.width = surface.getBoundingClientRect().width;
+             if (
+-                Math.abs(way) <= Math.abs(down ? across : along) ||
+-                (down && way < 0) ||
+-                !this.size ||
++                Math.abs(across) <= Math.abs(along) ||
++                !this.width ||
+                 !handlers.slide?.start()
+             ) {
+                 this.finger = null;
+                 return;
+             }
+             this.sliding = true;
+-            handlers.noTouch?.();
++            handlers.noTouch();
+         }
+-        handlers.slide?.move(way / this.size);
++        handlers.slide?.move(across / this.width);
+     }
+ 
+     private onUp(event: PointerEvent): void {
+@@ -112,7 +103,7 @@ export class ControlsPictureSlide {
+         this.finger = null;
+         if (!this.sliding) return;
+         this.sliding = false;
+-        this.handlers.noTouch?.();
++        this.handlers.noTouch();
+         this.handlers.slide?.end();
+     }
+ 
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss b/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
+index ec705ed..42f148a 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
++++ b/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
+@@ -212,3 +212,15 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+         display: none;
      }
  }
++
++// Idea 180: the time a sliding finger aims at, in large, and how far it is
++// beside it. In no query: whatever the screen, only a finger slides. Darker
++// than the other feedbacks: upright, the white round of Play may be under it.
++.player-controls__feedback--aim {
++    background: rgba(0, 0, 0, 0.8);
++    font-size: 2rem;
++
++    small {
++        font-size: 1rem;
++    }
++}
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.scss b/libs/ui/playback/src/lib/player-controls/player-controls.component.scss
+index 3d4eea2..e7d4642 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.scss
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.scss
+@@ -81,18 +81,6 @@
+     color: #ffffff;
+ }
  
-@@ -171,11 +111,6 @@ export class DashboardRailWindow {
-  *
-  * A row left scrolled sideways builds them all at once: a Back puts it where
-  * it was (`WorkspaceScrollMemoryService`), among the cards that would wait.
-- *
-- * 5-ACCUEIL-RANGEES-SOUS-L-ECRAN-F4: a row under the window builds one card
-- * first, which alone gives it its height. A Home opened again still built
-- * 1,367 elements before its first image, most of them out of sight: 54 to
-- * 61 ms of script and 22 to 28 ms of styles (traces of 23 Dec 2026).
-  */
- export function dashboardRailFirstCards(
-     rail: DashboardRailShown
-@@ -184,16 +119,13 @@ export function dashboardRailFirstCards(
-     const settings = inject(SettingsStore);
-     const destroyRef = inject(DestroyRef);
-     const view = shared.view;
--    const row = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-     const painted = signal(!view);
-     if (view) {
-         let frame = 0;
-         let timer = 0;
--        let unwatch: (() => void) | undefined;
-         // The frame's own callback runs before it is drawn; the task after
-         // it, once it is.
-         afterNextRender(() => {
--            unwatch = shared.watch(row, rail.testId);
-             frame = view.requestAnimationFrame(() => {
-                 timer = view.setTimeout(() => painted.set(true));
-             });
-@@ -201,7 +133,6 @@ export function dashboardRailFirstCards(
-         destroyRef.onDestroy(() => {
-             view.cancelAnimationFrame(frame);
-             view.clearTimeout(timer);
--            unwatch?.();
-         });
-     }
-     destroyRef.onDestroy(() => {
-@@ -222,9 +153,7 @@ export function dashboardRailFirstCards(
-             rail.resume(),
-             settings.coverSize?.()
-         );
--        // « Reprendre » on a PC has no height of its own: whole wherever it is.
--        const first = shown !== Infinity && shared.opensAbove(id) ? 1 : shown;
--        return all.length <= first ? all : all.slice(0, first);
-+        return all.length <= shown ? all : all.slice(0, shown);
-     });
-     const waiting = computed(() => rail.items().length - built().length);
-     return {
-diff --git a/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts b/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts
-index 2bfb7a8..940420e 100644
---- a/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts
-+++ b/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts
-@@ -105,12 +105,7 @@ describe('WorkspaceScrollMemoryService', () => {
-                         get routerState() {
-                             return {
-                                 snapshot: {
--                                    root: {
--                                        firstChild: {
--                                            data: leafData,
--                                            firstChild: null,
--                                        },
--                                    },
-+                                    root: { firstChild: { data: leafData, firstChild: null } },
-                                 },
-                             };
-                         },
-@@ -118,9 +113,10 @@ describe('WorkspaceScrollMemoryService', () => {
-                 },
-             ],
-         });
--        TestBed.inject(WorkspaceScrollMemoryService).attach(() => container, {
--            onDestroy: (callback: () => void) => callbacks.push(callback),
--        } as unknown as DestroyRef);
-+        TestBed.inject(WorkspaceScrollMemoryService).attach(
-+            () => container,
-+            { onDestroy: (callback: () => void) => callbacks.push(callback) } as unknown as DestroyRef
-+        );
-     });
- 
-     afterEach(() => {
-@@ -209,32 +205,6 @@ describe('WorkspaceScrollMemoryService', () => {
-         expect(memory.holdsRail('recently-added')).toBe(false);
-     });
- 
--    // 5-ACCUEIL-RANGEES-SOUS-L-ECRAN-F4: home builds first what its window
--    // will show, so it asks before anything is laid out.
--    it('tells from the start of a navigation how far down the page will open', () => {
--        const memory = TestBed.inject(WorkspaceScrollMemoryService);
--        const start = (restoredId: number | null) =>
--            events.next(
--                new NavigationStart(
--                    nextId++,
--                    '/home',
--                    restoredId === null ? 'imperative' : 'popstate',
--                    restoredId === null ? null : { navigationId: restoredId }
--                )
--            );
--        container.scrollTop = 300;
--        leaveHomeForDetail();
--        expect(memory.openingTop()).toBe(0);
+-// Idea 180: the time a sliding finger aims at, in large, and how far it is
+-// beside it. In no query: whatever the screen, only a finger slides. Darker
+-// than the other feedbacks: upright, the white round of Play may be under it.
+-.player-controls__feedback--aim {
+-    background: rgba(0, 0, 0, 0.8);
+-    font-size: 2rem;
 -
--        start(1);
--        expect(memory.openingTop()).toBe(1200);
--        // An entry whose place is no longer kept, then a new visit.
--        start(99);
--        expect(memory.openingTop()).toBe(0);
--        start(null);
--        expect(memory.openingTop()).toBe(0);
--    });
--
-     it('opens home at the top on a new visit, wherever another page left the scroller', () => {
-         navigate({});
-         container.scrollTop = 1200;
-diff --git a/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts b/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts
-index f1bc777..00401ae 100644
---- a/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts
-+++ b/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts
-@@ -34,12 +34,7 @@ export const WORKSPACE_SCROLL_HOLD_MS = 1000;
- const KEPT_ENTRIES = 50;
- 
- /** What ends a restore at once: the user moving the page, or acting on it. */
--const USER_GESTURES = [
--    'wheel',
--    'touchstart',
--    'keydown',
--    'pointerdown',
--] as const;
-+const USER_GESTURES = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
- 
- export type WorkspaceScrollPosition = {
-     top: number;
-@@ -121,17 +116,6 @@ export class WorkspaceScrollMemoryService {
-         return key !== null && (this.restoring?.holdsRail(key) ?? false);
-     }
- 
--    /**
--     * How far down the page being opened will stand: where a Back puts it, or
--     * its top. Known from the navigation's start, so a page can tell what its
--     * window will show before anything is laid out.
--     */
--    openingTop(): number {
--        return this.popstate
--            ? (this.positions.get(this.restoredId)?.top ?? 0)
--            : 0;
+-    small {
+-        font-size: 1rem;
 -    }
+-}
 -
-     private remember(id: number, position: WorkspaceScrollPosition): void {
-         this.positions.delete(id);
-         this.positions.set(id, position);
-@@ -142,8 +126,7 @@ export class WorkspaceScrollMemoryService {
-     }
- 
-     private keepsScrollOnBack(): boolean {
--        let route: ActivatedRouteSnapshot =
--            this.router.routerState.snapshot.root;
-+        let route: ActivatedRouteSnapshot = this.router.routerState.snapshot.root;
-         while (route.firstChild) route = route.firstChild;
-         return route.data[WORKSPACE_KEEP_SCROLL_ON_BACK] === true;
-     }
+ @keyframes player-controls-feedback {
+     0% {
+         opacity: 0;
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts
+index a1753bb..620803b 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts
+@@ -11,8 +11,7 @@ import { MiniPlayerService } from './mini-player.service';
+  * The phone's lock in fullscreen and against Android's back (Hugo, 8 Dec
+  * 2026 at 14:35, on his phone: « je n'ai pas le bouton cadenas » in
+  * fullscreen; « les boutons en bas ils ne sont pas verrouillés »):
+- * 3R-TEL-CADENAS-PLEIN-ECRAN-F5 and 3R-TEL-CADENAS-BOUTONS-F5. And the
+- * picture pulled down (idea 179), which both hold still.
++ * 3R-TEL-CADENAS-PLEIN-ECRAN-F5 and 3R-TEL-CADENAS-BOUTONS-F5.
+  *
+  * jsdom has no Fullscreen API: the document lends a `fullscreenElement`
+  * (its type, `Element | null`) and `fullscreenchange` is fired by hand, as
+@@ -360,130 +359,4 @@ describe('the phone’s lock in fullscreen and against back', () => {
+             expect(state?.['auroraMiniPlayerFull']).not.toBe(true);
+         });
+     });
+-
+-    // Idea 179 (« tu tires l'image vers le bas : elle devient la petite vidéo
+-    // du coin […] l'image suit le doigt ; lâchée trop tôt, elle remonte »).
+-    // Here for what holds it still: the lock and fullscreen.
+-    describe('the picture pulled down (idea 179)', () => {
+-        const { innerWidth, innerHeight } = window;
+-        let shell: HTMLElement;
+-        let picture: HTMLElement;
+-        let clock: jest.SpyInstance<number>;
+-
+-        /** jsdom's own window lies down (1024 × 768). */
+-        function hold(width: number, height: number): void {
+-            Object.assign(window, { innerWidth: width, innerHeight: height });
+-        }
+-
+-        beforeEach(async () => {
+-            hold(390, 800);
+-            await mount(true);
+-            picture = document.createElement('div');
+-            picture.className = 'html-video-player-picture';
+-            webPlayer()?.append(picture, document.createElement('button'));
+-            shell = q('.player-shell') as HTMLElement;
+-            jest.spyOn(
+-                q('.player-shell__viewport') as Element,
+-                'getBoundingClientRect'
+-            ).mockReturnValue({ width: 390, height: 800 } as DOMRect);
+-            clock = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+-        });
+-
+-        afterEach(() => {
+-            clock.mockRestore();
+-            hold(innerWidth, innerHeight);
+-        });
+-
+-        function finger(
+-            type: string,
+-            down: number,
+-            { on = picture as Element, across = 0 } = {}
+-        ): void {
+-            const event = new MouseEvent(type, {
+-                bubbles: true,
+-                clientX: 100 + across,
+-                clientY: 100 + down,
+-            });
+-            Object.defineProperties(event, {
+-                pointerType: { value: 'touch' },
+-                pointerId: { value: 1 },
+-                isPrimary: { value: true },
+-            });
+-            on.dispatchEvent(event);
+-            fixture.detectChanges();
+-        }
+-
+-        /** `down` px in `ms`, the finger still on the glass. */
+-        function pull(down: number, ms: number, options = {}): void {
+-            finger('pointerdown', 0);
+-            finger('pointermove', down / 2, options);
+-            clock.mockReturnValue(Date.now() + ms);
+-            finger('pointermove', down, options);
+-        }
+-
+-        const small = () =>
+-            host.classList.contains('portal-inline-player--mini');
+-
+-        it('follows the finger; let go too soon, goes back up and leaves no trace', async () => {
+-            // Slowly, then thrown, but by a hair.
+-            for (const [down, ms, there] of [
+-                [120, 1000, 'translateY(15%)'],
+-                [40, 20, 'translateY(5%)'],
+-            ] as const) {
+-                pull(down, ms);
+-                expect(shell.style.transform).toBe(there);
+-                expect(shell.style.transition).toBe('');
+-                finger('pointerup', down);
+-                expect(shell.style.transform).toBe('none');
+-                expect(shell.style.transition).toContain('200ms');
+-                await new Promise((resolve) => setTimeout(resolve, 250));
+-                expect(shell.style).toHaveLength(0);
+-                expect(small()).toBe(false);
+-            }
+-        });
+-
+-        it.each([
+-            ['far enough, however slowly', 200, 10_000],
+-            ['thrown', 100, 100],
+-        ])('%s: small, as from ‹', async (_how, down, ms) => {
+-            const closed = jest.fn();
+-            fixture.componentInstance.closed.subscribe(closed);
+-            pull(down, ms);
+-            expect(small()).toBe(false);
+-            finger('pointerup', down);
+-            expect(small()).toBe(true);
+-            expect(shell.style.transform).toBe('');
+-            expect(closed).not.toHaveBeenCalled();
+-            // The mini has its own finger.
+-            pull(200, 100);
+-            expect(shell.style.transform).toBe('');
+-            await historySettled();
+-        });
+-
+-        it('stays where it is pulled up, slid, held lying down, in fullscreen, by a button, locked', () => {
+-            const still = (down: number, options = {}) => {
+-                pull(down, 100, options);
+-                expect(shell.style.transform).toBe('');
+-                finger('pointerup', down, options);
+-                expect(small()).toBe(false);
+-            };
+-            still(-200);
+-            still(200, { across: 300 });
+-            hold(800, 390);
+-            still(200);
+-            hold(390, 800);
+-            fullscreen(webPlayer());
+-            still(200);
+-            fullscreen(null);
+-            const button = picture.nextElementSibling as Element;
+-            finger('pointerdown', 0, { on: button });
+-            finger('pointermove', 200, { on: button });
+-            finger('pointerup', 200, { on: button });
+-            expect(small()).toBe(false);
+-            lockButton()?.click();
+-            fixture.detectChanges();
+-            expect(locked()).toBe(true);
+-            still(200);
+-        });
+-    });
+ });
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
+index 5bc7f80..0df26a5 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
+@@ -65,7 +65,6 @@ import type { UpNextRailItem } from './up-next-rail.util';
+ import { IdleControlsVisibility } from './idle-controls-visibility';
+ import { InlinePlayerPhone } from './inline-player-phone';
+ import { InlinePlayerLock } from './inline-player-lock';
+-import { InlinePlayerPull } from './inline-player-pull';
+ import { InlinePlayerFullscreen } from './inline-player-fullscreen';
+ import { InlinePlayerMiniComponent } from './inline-player-mini.component';
+ import { InlinePlayerMiniDesktopComponent } from './inline-player-mini-desktop.component';
+@@ -199,9 +198,6 @@ export class PortalInlinePlayerComponent {
+     protected readonly lock = new InlinePlayerLock(
+         () => this.phone.active() && !this.miniLink.mini() && this.hasPlayback()
+     );
+-    private readonly pull = new InlinePlayerPull(this.lock, () =>
+-        this.onClose()
+-    );
+     private readonly fullscreenLock =
+         viewChild<TemplateRef<unknown>>('fullscreenLock');
+     private readonly lockAnchor = viewChild('lockAnchor', {
+@@ -433,11 +429,9 @@ export class PortalInlinePlayerComponent {
+             if (element && this.phone.active()) {
+                 const stopPhone = this.phone.watch(element);
+                 const stopLock = this.lock.watch(element);
+-                const stopPull = this.pull.watch(element);
+                 onCleanup(() => {
+                     stopPhone();
+                     stopLock();
+-                    stopPull();
+                 });
+             }
+         });

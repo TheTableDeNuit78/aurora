@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts
+index 66a6148..d7f1748 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts
+@@ -96,7 +96,7 @@ export class InlinePlayerPull implements PictureSlide {
+             `transform ${RISE_MS}ms ease-out`
+         );
+         this.place('none');
+-        this.rising = setTimeout(() => this.settle(), RISE_MS);
++        
+     }
+ 
+     private place(transform: string): void {

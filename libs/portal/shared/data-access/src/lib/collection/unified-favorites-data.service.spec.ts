@@ -842,18 +842,19 @@ describe('UnifiedFavoritesDataService', () => {
         }
     );
 
+    const row = (xtreamId: number): UnifiedCollectionItem => ({
+        uid: `xtream::xtream-1::movie:${xtreamId}`,
+        name: `Movie ${xtreamId}`,
+        contentType: 'movie',
+        sourceType: 'xtream',
+        playlistId: 'xtream-1',
+        playlistName: 'Xtream One',
+        xtreamId,
+    });
+
     // 3R-HISTORIQUE-DEUX-ETOILES-F1: each click wrote back the hearts it had
     // read, so the last write to end took the other one's away.
     it('keeps both hearts when a second row is clicked before the first is saved', async () => {
-        const row = (xtreamId: number): UnifiedCollectionItem => ({
-            uid: `xtream::xtream-1::movie:${xtreamId}`,
-            name: `Movie ${xtreamId}`,
-            contentType: 'movie',
-            sourceType: 'xtream',
-            playlistId: 'xtream-1',
-            playlistName: 'Xtream One',
-            xtreamId,
-        });
         const collection = TestBed.inject(UnifiedCollectionDataService);
         const clickBoth = async (write: 'addFavorite' | 'removeFavorite') => {
             let endFirst: () => void = () => undefined;
@@ -878,21 +879,12 @@ describe('UnifiedFavoritesDataService', () => {
         expect(collection.favoriteUidSet().size).toBe(0);
     });
 
-    it('shows the history before its hearts are read, draws none meanwhile, and never takes off a favorite not shown', async () => {
-        const item: UnifiedCollectionItem = {
-            uid: 'xtream::xtream-1::live:101',
-            name: 'Recent channel',
-            contentType: 'live',
-            sourceType: 'xtream',
-            playlistId: 'xtream-1',
-            playlistName: 'Xtream One',
-            xtreamId: 101,
-            contentId: 42,
-        };
+    it('shows the history before its hearts are read, draws none meanwhile, and never takes off a favorite not shown; then turns one at the click, a double click written once each way', async () => {
+        const item = { ...row(101), contentId: 42 };
         let answer: (rows: UnifiedCollectionItem[]) => void = () => undefined;
-        jest.spyOn(service, 'getFavorites').mockReturnValue(
-            new Promise((resolve) => (answer = resolve))
-        );
+        const saved = jest
+            .spyOn(service, 'getFavorites')
+            .mockReturnValue(new Promise((resolve) => (answer = resolve)));
         jest.spyOn(
             TestBed.inject(UnifiedRecentDataService),
             'getRecentItems'
@@ -916,12 +908,61 @@ describe('UnifiedFavoritesDataService', () => {
         await collection.load({ mode: 'recent', scope: 'all' });
         expect(collection.shownHearts()?.has(item.uid)).toBe(true);
         // Another list: the hearts of the last one say nothing of its rows.
-        await collection.load({
+        const list = {
             mode: 'recent',
             scope: 'playlist',
             playlistId: 'xtream-1',
-        });
+        } as const;
+        await collection.load(list);
         expect(collection.shownHearts()).toBeNull();
+
+        // 5-GESTES-F1: the heart waited for its write, and a double click
+        // wrote the same thing twice.
+        await collection.heartsRead();
+        const shown = () => collection.shownHearts()?.has(item.uid);
+        const turn = () => new Promise((resolve) => setTimeout(resolve));
+        let end: () => void = () => undefined;
+        const remove = jest
+            .spyOn(service, 'removeFavorite')
+            .mockImplementation(
+                () => new Promise((resolve) => (end = resolve))
+            );
+        const add = jest.spyOn(service, 'addFavorite').mockResolvedValue();
+        const off = collection.toggleFavorite(item);
+        expect(shown()).toBe(false);
+        const on = collection.toggleFavorite(item);
+        expect(shown()).toBe(true);
+        await turn();
+        end();
+        await off;
+        expect(shown()).toBe(true);
+        await on;
+        expect(remove).toHaveBeenCalledTimes(1);
+        expect(add).toHaveBeenCalledTimes(1);
+        expect(shown()).toBe(true);
+
+        // Refused: the heart comes back, and the click that asked for just
+        // that has nothing left to write, nor to say.
+        remove.mockRejectedValueOnce(new Error('busy'));
+        const refused = collection.toggleFavorite(item);
+        const back = collection.toggleFavorite(item);
+        await expect(refused).rejects.toThrow('busy');
+        await back;
+        expect(shown()).toBe(true);
+        expect(add).toHaveBeenCalledTimes(1);
+
+        // The hearts read again while it is written are from before it.
+        const again = collection.toggleFavorite(item);
+        await turn();
+        saved
+            .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+            .mockResolvedValueOnce([]);
+        await collection.load(list);
+        end();
+        await again;
+        answer([item]);
+        await collection.heartsRead();
+        expect(shown()).toBe(false);
     });
 
     it('passes the rendered PWA identity to status, add and stale-heart removal', async () => {

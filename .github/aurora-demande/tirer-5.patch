@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts
+index 66a6148..366b569 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts
+@@ -8,7 +8,7 @@ import type { InlinePlayerLock } from './inline-player-lock';
+ const SMALL_SHARE = 0.25;
+ 
+ /** Thrown, at half the height a second or more, a shorter way does. */
+-const THROWN_SHARE = 0.08;
++const THROWN_SHARE = 0.01;
+ const THROWN_SHARE_PER_MS = 0.5 / 1000;
+ 
+ const RISE_MS = 200;

@@ -38,10 +38,14 @@ export function grouper(liste, reglage) {
     for (const sorte of Object.keys(SORTES)) {
         const rangs = liste.map((x, i) => [x, i]).filter(([x]) => x.sorte === sorte).map(([, i]) => i);
         if (!rangs.length) continue;
+        // « machine: 2 » : à part, sur la sienne (36 morceaux d'images par machine ; la 2, 23 déc. 2026).
+        for (const m of new Set(rangs.map((i) => liste[i].machine).filter(Boolean)))
+            groupes.push({ nom: `${SORTES[sorte]} à part ${m}`, sorte, rangs: rangs.filter((i) => liste[i].machine === m) });
+        const communs = rangs.filter((i) => !liste[i].machine);
         const [par, max] = reglage[sorte];
-        const n = Math.min(max, Math.ceil(rangs.length / par));
+        const n = Math.min(max, Math.ceil(communs.length / par));
         for (let k = 0; k < n; k++)
-            groupes.push({ nom: `${SORTES[sorte]} ${k + 1}/${n}`, sorte, rangs: rangs.filter((_, i) => i % n === k) });
+            groupes.push({ nom: `${SORTES[sorte]} ${k + 1}/${n}`, sorte, rangs: communs.filter((_, i) => i % n === k) });
     }
     return groupes;
 }
@@ -53,10 +57,12 @@ export function verifier(d) {
     if (faux) throw new Error(`essai refusé : ${JSON.stringify(faux).slice(0, 200)}`);
     const id = d.fausses.find((x) => !/^[\w-]+$/.test(x.id));
     if (id) throw new Error(`nom de défaut refusé : ${JSON.stringify(id.id)}`);
-    const image = [...d.verts, ...d.fausses].flatMap((x) => x.images ?? []).find((f) => !/^[\w-]+\.png$/.test(f));
+    const image = [...d.verts, ...d.fausses].flatMap((x) => x.images ?? []).find((f) => !/^[\p{L}\w-]+\.png$/u.test(f));
     if (image !== undefined) throw new Error(`nom d'image refusé : ${JSON.stringify(image)}`);
     const cap = [...d.verts, ...d.fausses].find((x) => x.captures !== undefined && !/^(avant|apres)$/.test(x.captures));
     if (cap) throw new Error(`captures refusées : ${JSON.stringify(cap.captures)}`);
+    const seul = [...d.verts, ...d.fausses].find((x) => x.machine !== undefined && ![1, 2, 3, 4, 5, 6].includes(x.machine));
+    if (seul) throw new Error(`machine refusée : ${JSON.stringify(seul.machine)}`);
     const entier = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
     const tour = (d.tours ?? []).find((x) => !bon(x) || !entier(x.ligne, 1e5) || !entier(x.fois, 100) || !entier(x.workers, 8));
     if (tour) throw new Error(`tours refusés : ${JSON.stringify(tour).slice(0, 200)}`);

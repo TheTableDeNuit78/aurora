@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts
+index 66a6148..ad0fa7a 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts
+@@ -74,7 +74,7 @@ export class InlinePlayerPull implements PictureSlide {
+ 
+     move(share: number): void {
+         this.share = Math.max(0, share);
+-        this.place(`translateY(${this.share * 100}%)`);
++        
+     }
+ 
+     end(): void {

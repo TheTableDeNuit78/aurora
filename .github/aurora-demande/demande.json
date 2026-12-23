@@ -1,164 +1,395 @@
 {
- "source": "61a1c7c07f8a34ed2ba71a4bad453c843985db69",
+ "source": "b361f27a318e17d24cd67ab43d7f7510c23a1ab6",
  "lots": [
-  "f4",
-  "accueil-dessous.json"
+  "f6",
+  "lot-tirer.json"
  ],
- "base": "0c66309a44fe0b5bcede1447f974fadad6cdb3b9",
- "copie": "f4",
- "verts": [],
+ "base": "47dfd9b8318c84d3e4520edac4d9676c65cf6cd3",
+ "copie": "f6",
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "tirer-vers-le-bas.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-verrou.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "deux-touchers-15.png",
+    "deux-touchers-10.png",
+    "glisser-le-doigt.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "gros-Accueil.png",
+    "gros-Films.png",
+    "gros-Films-une-fiche.png",
+    "gros-Séries.png",
+    "gros-Séries-une-fiche.png",
+    "gros-Direct.png",
+    "gros-Recherche-avant.png"
+   ],
+   "machine": 1
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "gros-Recherche-ses-résultats.png",
+    "gros-Favoris.png",
+    "gros-Historique.png",
+    "gros-Comptes.png",
+    "gros-Réglages-le-sommaire.png",
+    "gros-Réglages-general.png",
+    "gros-Réglages-appearance.png"
+   ],
+   "machine": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "gros-Réglages-playback.png",
+    "gros-Réglages-tmdb.png",
+    "gros-Réglages-server.png",
+    "gros-Ajoute-ton-abonnement.png",
+    "gros-Ajoute-ton-abonnement-M3U.png",
+    "gros-Le-lecteur.png",
+    "gros-Le-mini-lecteur.png"
+   ],
+   "machine": 3
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-history-removal.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-mappers.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-navigation.util.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.util.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-present-sources.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-provider-status.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-recently-added.util.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-series-continuation.util.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-series-episodes.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-series-identity.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-tmdb-lookup.util.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-watched-movies.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-xtream-favorite.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-cleared-toast.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-draw.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slide-fields.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.utils.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-styles.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-vignette.directive.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-empty.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-texts.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg-clock.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.presenter.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.utils.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-new-title.utils.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-new-titles-link.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-offline-rail.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pictures-kept.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-playing-streams-entry.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-progress-colour.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-provider-notice.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-countries.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen-badge.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-sheet-prefetch.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeleton.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-recently-added-reload.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-skeleton-grace.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-title-display.util.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-lines.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.known-length.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.reach.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-legacy-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture-rewrap.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-read-sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/phone-live-connection.spec.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.spec.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/catchup-timeline-segments.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-caption-lift.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-chrome-interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-end-time.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-feedback.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-format.utils.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.orientation.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-layout.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-selection.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-pause-screen.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-phone-app.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-sounds-heard.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-label.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-segments.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-up-next.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-visibility.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-volume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/legacy-player-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/picture-format.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-defaults.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-phone-chips.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.ends-at.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.jumps-refused.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-title.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.pause.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.timeline.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-phone-above-dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-progress.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-settings-panel.a11y.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-timeline-phone.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-up-next-card.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/pointer-focus-release.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/preferred-language.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/subtitle-style.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/subtitle-track-names.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-player-controls.flag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.events.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.quality.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.track-commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/app-away.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/history.spec-helpers.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/idle-controls-visibility.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-heading.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-lock.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-pause.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-box.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-app.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-aspect.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-pause.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-up-next.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts"
   ],
   "fausses": [
    {
-    "id": "accueil-dessous-00",
+    "id": "tirer-1",
     "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts"
     ],
-    "tombe": "builds one card first, the room of the others kept, and the others once the first image is drawn",
+    "tombe": "follows the finger; let go too soon",
     "dit": ""
    },
    {
-    "id": "accueil-dessous-01",
+    "id": "tirer-2",
     "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts"
     ],
-    "tombe": "builds one card first, the room of the others kept, and the others once the first image is drawn",
+    "tombe": "follows the finger; let go too soon",
     "dit": ""
    },
    {
-    "id": "accueil-dessous-02",
+    "id": "tirer-3",
     "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts"
     ],
-    "tombe": "builds « Reprendre » whole on a PC, wherever it stood",
+    "tombe": "far enough, however slowly",
     "dit": ""
    },
    {
-    "id": "accueil-dessous-03",
+    "id": "tirer-4",
     "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts"
     ],
-    "tombe": "counts from where the page opens: a Back opens it further down",
+    "tombe": "thrown",
     "dit": ""
    },
    {
-    "id": "accueil-dessous-04",
+    "id": "tirer-5",
     "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts"
     ],
-    "tombe": "counts from where the page opens: a Back opens it further down",
+    "tombe": "follows the finger; let go too soon",
     "dit": ""
    },
    {
-    "id": "accueil-dessous-05",
+    "id": "tirer-6",
     "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts"
     ],
-    "tombe": "follows a window made taller",
+    "tombe": "follows the finger; let go too soon",
     "dit": ""
    },
    {
-    "id": "accueil-dessous-06",
+    "id": "tirer-7",
     "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts"
     ],
-    "tombe": "builds what the window shows of a row that stood in it, or was never seen",
+    "tombe": "follows the finger; let go too soon",
     "dit": ""
    },
    {
-    "id": "accueil-dessous-07",
+    "id": "tirer-8",
     "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts"
     ],
-    "tombe": "builds one card first, the room of the others kept, and the others once the first image is drawn",
+    "tombe": "small, as from ‹",
     "dit": ""
    },
    {
-    "id": "accueil-dessous-08",
+    "id": "tirer-9",
     "specs": [
-     "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts"
     ],
-    "tombe": "tells from the start of a navigation how far down the page will open",
+    "tombe": "small, as from ‹",
+    "dit": ""
+   },
+   {
+    "id": "tirer-10",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts"
+    ],
+    "tombe": "stays where it is pulled up",
+    "dit": ""
+   },
+   {
+    "id": "tirer-11",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts"
+    ],
+    "tombe": "stays where it is pulled up",
+    "dit": ""
+   },
+   {
+    "id": "tirer-12",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts"
+    ],
+    "tombe": "stays where it is pulled up",
+    "dit": ""
+   },
+   {
+    "id": "tirer-13",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts"
+    ],
+    "tombe": "small, as from ‹",
+    "dit": ""
+   },
+   {
+    "id": "tirer-14",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts"
+    ],
+    "tombe": "stays where it is pulled up",
+    "dit": ""
+   },
+   {
+    "id": "tirer-15",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts"
+    ],
+    "tombe": "stays where it is pulled up",
+    "dit": ""
+   },
+   {
+    "id": "tirer-16",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts"
+    ],
+    "tombe": "stays where it is pulled up",
+    "dit": ""
+   },
+   {
+    "id": "tirer-17",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts"
+    ],
+    "tombe": "follows the finger; let go too soon",
+    "dit": ""
+   },
+   {
+    "id": "tirer-18",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts"
+    ],
+    "tombe": "up or down, from a button, under an open menu",
+    "dit": ""
+   },
+   {
+    "id": "tirer-19",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts"
+    ],
+    "tombe": "follows the finger; let go too soon",
+    "dit": ""
+   },
+   {
+    "id": "tirer-20",
+    "specs": [
+     "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
+    ],
+    "tombe": "goes small too, pulled down by its picture",
+    "dit": ""
+   },
+   {
+    "id": "tirer-21",
+    "specs": [
+     "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
+    ],
+    "tombe": "goes small too, pulled down by its picture",
     "dit": ""
    }
   ],
   "formes": [
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts",
-   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts"
+   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.scss",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-phone.scss",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.scss",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts"
   ]
  }
 }

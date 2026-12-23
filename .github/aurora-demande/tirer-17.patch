@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts b/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
+index 60e2391..3b7df51 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
+@@ -91,7 +91,7 @@ export class ControlsPictureSlide {
+         if (!this.sliding) {
+             if (Math.hypot(across, along) < SLIDE_SLOP) return;
+             const { width, height } = surface.getBoundingClientRect();
+-            this.size = down ? height : width;
++            this.size = width;
+             if (
+                 Math.abs(way) <= Math.abs(down ? across : along) ||
+                 (down && way < 0) ||

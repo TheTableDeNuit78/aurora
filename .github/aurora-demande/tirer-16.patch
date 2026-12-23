@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts b/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
+index 60e2391..a32140d 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
+@@ -93,7 +93,7 @@ export class ControlsPictureSlide {
+             const { width, height } = surface.getBoundingClientRect();
+             this.size = down ? height : width;
+             if (
+-                Math.abs(way) <= Math.abs(down ? across : along) ||
++                Math.abs(way) <= 0 ||
+                 (down && way < 0) ||
+                 !this.size ||
+                 !handlers.slide?.start()

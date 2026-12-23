@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts
+index 66a6148..f198b33 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pull.ts
+@@ -81,7 +81,7 @@ export class InlinePlayerPull implements PictureSlide {
+         const { share } = this;
+         const speed = share / Math.max(1, Date.now() - this.startedAt);
+         const thrown = share >= THROWN_SHARE && speed >= THROWN_SHARE_PER_MS;
+-        if (share < SMALL_SHARE && !thrown) {
++        if (!thrown) {
+             this.cancel();
+             return;
+         }
