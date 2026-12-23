@@ -1,7 +1,8 @@
 /** Films played by Android under the page (FilmPlayer.java, PhoneFilm.java; the page's half: phone-video.ts), on a
  * simulated phone: what the page is told, the picture seen through it, a jump, the sounds and the subtitles, a film
  * the phone cannot read, a film cut that nobody asks for again, one left while its provider is silent, the app
- * hidden.
+ * hidden. Then from its own page in the app: the big player, a call, the full screen, the small player, Android's
+ * small window.
  * Requires the installed app and ffmpeg-static.
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-film.mjs emulator-5554
  * SHOTS=/a/folder keeps an image of the screen.
@@ -42,6 +43,8 @@ const adb = async (...args) =>
     ).stdout.trim();
 
 const SECONDS = 30;
+/** The one of the app's own pages: long enough for all that is done there. */
+const LONG_SECONDS = 150;
 const folder = mkdtempSync(join(tmpdir(), 'film-'));
 /** Every request the provider received, by its film, and its headers; and its connections still open. */
 const asked = [];
@@ -64,19 +67,77 @@ const tenBits = ['-pix_fmt', 'yuv420p10le', '-profile:v', 'high10'];
 async function makeFilms() {
     const lines = join(folder, 'lines.srt');
     writeFileSync(lines, LINES);
-    await run(ffmpeg, [
-        ...[...quiet, ...picture, ...tone(440), ...tone(660), '-i', lines],
-        ...['-map', '0:v', '-map', '1:a', '-map', '2:a', '-map', '3:s'],
-        ...[...h264, '-c:a', 'dca', '-strict', '-2', '-ac', '2', '-c:s', 'srt'],
-        ...['-metadata:s:a:0', 'language=eng'],
-        ...['-metadata:s:a:1', 'language=fre'],
-        ...['-metadata:s:s:0', 'language=fre'],
-        ...['-t', `${SECONDS}`, join(folder, 'film.mkv')],
-    ]);
+    const films = { film: SECONDS, long: LONG_SECONDS };
+    for (const [name, seconds] of Object.entries(films))
+        await run(ffmpeg, [
+            ...[...quiet, ...picture, ...tone(440), ...tone(660), '-i', lines],
+            ...['-map', '0:v', '-map', '1:a', '-map', '2:a', '-map', '3:s'],
+            ...[
+                ...h264,
+                '-c:a',
+                'dca',
+                '-strict',
+                '-2',
+                '-ac',
+                '2',
+                '-c:s',
+                'srt',
+            ],
+            ...['-metadata:s:a:0', 'language=eng'],
+            ...['-metadata:s:a:1', 'language=fre'],
+            ...['-metadata:s:s:0', 'language=fre'],
+            ...['-t', `${seconds}`, join(folder, `${name}.mkv`)],
+        ]);
     await run(ffmpeg, [
         ...[...quiet, ...picture, ...tone(440), ...h264, ...tenBits],
         ...['-c:a', 'ac3', '-t', '5', join(folder, 'tenbits.mkv')],
     ]);
+}
+
+/** An account of a single film, its sound announced as one no page reads. */
+const ACCOUNT = { username: 'synthetic-account', password: 'synthetic-secret' };
+const FILM = {
+    ...{ num: 1, name: 'Synthetic film', stream_type: 'movie' },
+    ...{ stream_id: 20001, stream_icon: '', rating: '7.5', rating_5based: 3.8 },
+    ...{ added: '1700000000', category_id: '201', custom_sid: '' },
+    ...{ container_extension: 'mkv', direct_source: '' },
+};
+function answer(action) {
+    const now = Math.floor(Date.now() / 1000);
+    switch (action) {
+        case 'get_vod_categories':
+            return [
+                { category_id: '201', category_name: 'Films', parent_id: 0 },
+            ];
+        case 'get_vod_streams':
+            return [FILM];
+        case 'get_vod_info':
+            return {
+                info: {
+                    ...{ plot: 'A synthetic film.', duration: '00:02:30' },
+                    audio: { codec_name: 'dts', channels: 2 },
+                    video: { codec_name: 'h264', width: 320, height: 180 },
+                },
+                movie_data: FILM,
+            };
+        case null:
+        case 'get_account_info':
+            return {
+                user_info: {
+                    ...{ ...ACCOUNT, auth: 1, status: 'Active', message: '' },
+                    ...{ exp_date: String(now + 86400 * 365), is_trial: '0' },
+                    ...{ active_cons: '0', max_connections: '1' },
+                    created_at: String(now - 86400 * 365),
+                    allowed_output_formats: ['m3u8', 'ts'],
+                },
+                server_info: {
+                    ...{ url: '127.0.0.1', port, server_protocol: 'http' },
+                    ...{ timezone: 'UTC', timestamp_now: now },
+                },
+            };
+        default:
+            return [];
+    }
 }
 
 /**
@@ -84,8 +145,18 @@ async function makeFilms() {
  * never answers.
  */
 const server = createServer((req, res) => {
-    const name = req.url.slice(1);
-    if (!/^(film|tenbits|cut|mute)\.mkv$/.test(name)) {
+    const { pathname, searchParams } = new URL(req.url, 'http://provider');
+    if (pathname === '/player_api.php') {
+        res.writeHead(200, {
+            'Content-Type': 'application/json',
+            'Access-Control-Allow-Origin': '*',
+        }).end(JSON.stringify(answer(searchParams.get('action'))));
+        return;
+    }
+    const name = pathname.startsWith('/movie/')
+        ? 'long.mkv'
+        : pathname.slice(1);
+    if (!/^(film|long|tenbits|cut|mute)\.mkv$/.test(name)) {
         res.writeHead(404).end();
         return;
     }
@@ -115,6 +186,7 @@ const server = createServer((req, res) => {
 
 let page;
 let port;
+/** Null: the app's own page numbers its films and its orders. */
 let film = 0;
 let order = 0;
 
@@ -141,7 +213,8 @@ async function hears(right, what, seconds = 25) {
     let last;
     for (let tries = 0; tries < seconds * 5; tries++) {
         last = await page.evaluate(() => window.filmReports.at(-1));
-        const ours = last?.film === film && last.order === order;
+        const ours =
+            last && (!film || (last.film === film && last.order === order));
         if (ours && right(last)) return last;
         await wait(200);
     }
@@ -338,17 +411,13 @@ async function checkHidden() {
     return { at: back.at };
 }
 
-let failed = 0;
-let phone;
-try {
-    await makeFilms();
-    server.listen(0, '127.0.0.1');
-    await once(server, 'listening');
-    port = await adb('reverse', 'tcp:0', `tcp:${server.address().port}`);
-    await adb('shell', 'am', 'start', '-W', '-n', PAGE);
-    const phones = await _android.devices({ omitDriverInstall: true });
-    phone = phones.find((one) => one.serial() === serial);
-    page = await (await phone.webView({ pkg: APP })).page();
+const FILMS_PAGE = 'app-grid-list .grid-list__grid > mat-card';
+const id = `synthetic-${Date.now()}`;
+/** Where the page starts on the screen, below Android's bar. */
+let corner = { x: 0, y: 0 };
+
+/** Every report of Android's player, from now on; lost with the page. */
+async function listen() {
     await page.waitForFunction(
         () => window.AuroraPhone && !document.getElementById('initial-splash'),
         null,
@@ -362,6 +431,230 @@ try {
             window.filmReports.push({ ...detail.args[0], heard });
         });
     });
+}
+
+/** The player as the page has it: big, mini or alone, its `<video>`, its place. */
+const player = () =>
+    page.evaluate(() => {
+        const video = document.querySelector('video[data-phone-film-glass]');
+        const box = video?.getBoundingClientRect();
+        return {
+            how: document.documentElement.getAttribute('data-phone-film'),
+            paused: video?.paused,
+            at: video?.currentTime,
+            box: box && { x: box.x, y: box.y, w: box.width, h: box.height },
+            full: document.fullscreenElement !== null,
+            small: window.AuroraPhone.small,
+        };
+    });
+async function sees(right, what, seconds = 20) {
+    let last;
+    for (let tries = 0; tries < seconds * 5; tries++) {
+        last = await player();
+        if (right(last)) return last;
+        await wait(200);
+    }
+    assert.fail(`${what}: ${JSON.stringify(last)}`);
+}
+/** Hidden or not: the buttons go by themselves while it plays. */
+const press = (selector) =>
+    page
+        .locator(selector)
+        .first()
+        .evaluate((one) => one.click());
+
+/** It plays, by Android, and the page's own clock goes with it. */
+async function goesOn(what) {
+    await hears(plays, what);
+    const { at } = await player();
+    await sees((one) => !one.paused && one.at > at + 1, `${what}, its clock`);
+}
+/** The middle of the film's picture, where the page has it: many colours, whatever lies over it. */
+async function pictureIn(name, from = corner) {
+    await wait(1000);
+    const { box } = await player();
+    const file = await screenshot(name);
+    const scale = await page.evaluate(() => devicePixelRatio);
+    const dots = (value) => Math.round(value * scale);
+    const kinds = await colours(file, {
+        x: from.x + dots(box.x + box.w * 0.1),
+        y: from.y + dots(box.y + box.h / 2 - box.w * 0.1),
+        ...{ w: dots(box.w * 0.8), h: dots(box.w * 0.2) },
+    });
+    assert.ok(kinds >= 6, `${name}: no picture there, ${kinds} colours`);
+    return kinds;
+}
+
+/** As the app's own form keeps an account, then its list of films. */
+async function openAccount() {
+    await page.evaluate(
+        (playlist) =>
+            new Promise((resolve, reject) => {
+                const base = indexedDB.open('iptvnator', 1);
+                base.onerror = () => reject(base.error);
+                base.onsuccess = () => {
+                    const write = base.result.transaction(
+                        'playlists',
+                        'readwrite'
+                    );
+                    write.objectStore('playlists').put(playlist);
+                    write.oncomplete = () => resolve(base.result.close());
+                    write.onabort = () => reject(write.error);
+                };
+            }),
+        {
+            ...{ _id: id, title: 'Synthetic account', ...ACCOUNT },
+            serverUrl: `http://127.0.0.1:${port}`,
+            xtreamContentTypes: ['movie'],
+            importDate: new Date().toISOString(),
+        }
+    );
+    await page.goto(new URL(`/workspace/xtreams/${id}/vod`, page.url()).href);
+    await listen();
+    await page.locator(FILMS_PAGE).first().waitFor({ timeout: 60000 });
+    await wait(2000);
+    // Android says where things are of a still screen only.
+    const file = '/sdcard/aurora-film.xml';
+    const look = `rm -f ${file}; uiautomator dump ${file} >/dev/null 2>&1; cat ${file} 2>/dev/null || true`;
+    for (let tries = 0; tries < 8; tries++) {
+        const found =
+            /class="android\.webkit\.WebView"[^>]* bounds="\[(\d+),(\d+)\]/.exec(
+                await adb('shell', look)
+            );
+        if (found) {
+            corner = { x: Number(found[1]), y: Number(found[2]) };
+            return;
+        }
+        await wait(1000);
+    }
+    assert.fail('Android does not say where the page is');
+}
+
+/** « Lire » on its page: Android plays it from the start, the page never tries. */
+async function checkFiche() {
+    film = null;
+    await openAccount();
+    const before = heads.length;
+    await page.locator(FILMS_PAGE).first().click({ timeout: 20000 });
+    await press('[data-testid="vod-primary-action"]');
+    await sees(({ how }) => how === 'big', 'the big player', 30);
+    await goesOn('the film of its page');
+    const byThePage = heads
+        .slice(before)
+        .filter((head) => head['sec-fetch-dest'] === 'video');
+    assert.deepEqual(byThePage, [], 'the page tried it first');
+    const kinds = await pictureIn(
+        '96 le film d’Android dans le grand lecteur.png'
+    );
+    return { corner, colours: kinds };
+}
+
+/** C643: after a call, it stays in pause until « Lecture ». */
+async function checkCall() {
+    await adb('emu', 'gsm', 'call', '5550100');
+    try {
+        await hears((one) => !one.wanted && !one.moving, 'the phone rings');
+        await sees(({ paused }) => paused, 'the page does not say the pause');
+    } finally {
+        await adb('emu', 'gsm', 'cancel', '5550100');
+    }
+    await wait(3000);
+    const { paused } = await player();
+    assert.ok(paused, 'it plays again by itself after the call');
+    await press('[data-test-id="player-controls-play"]');
+    await goesOn('« Lecture » after the call');
+    return { paused };
+}
+
+const FULL = '.player-controls__button mat-icon[data-mat-icon-name="fullscreen';
+async function checkFull() {
+    await press(`${FULL}"]`);
+    await sees(({ full }) => full, 'the full screen');
+    await goesOn('the film in full screen');
+    const name = '97 le film d’Android en plein écran.png';
+    const kinds = await pictureIn(name, { x: 0, y: 0 });
+    await press(`${FULL}_exit"]`);
+    await sees(({ full, how }) => !full && how === 'big', 'out of it');
+    await goesOn('the film, out of the full screen');
+    return { colours: kinds };
+}
+
+async function checkMini() {
+    await press('[data-testid="inline-player-phone-back"]');
+    const { box } = await sees(({ how }) => how === 'mini', 'the small player');
+    await goesOn('the film in the small player');
+    const kinds = await pictureIn(
+        '98 le film d’Android dans le petit lecteur.png'
+    );
+    // Its buttons come with a touch, and go by themselves.
+    const expand = '[data-testid="mini-expand"]';
+    if (!(await page.locator(expand).count()))
+        await page.locator('app-inline-player-mini').click();
+    await press(expand);
+    await sees(({ how }) => how === 'big', 'the big player again');
+    await goesOn('the film, big again');
+    return { width: Math.round(box.w), colours: kinds };
+}
+
+/** HOME while it plays: Android's small window has the picture, and nothing of the page over it. */
+async function checkSmallWindow() {
+    await adb('shell', 'input', 'keyevent', 'HOME');
+    const alone = ({ small, how }) => small && how === 'alone';
+    await sees(alone, 'Android’s small window');
+    await goesOn('the film in the small window');
+    await wait(1000);
+    const file = await screenshot(
+        '99 le film d’Android dans la petite fenêtre.png'
+    );
+    const said = await adb('shell', 'dumpsys', 'activity', 'activities');
+    const place =
+        /mode=pinned[\s\S]*?[bB]ounds=(?:Rect\()?\[?(\d+), ?(\d+)(?: - |\]\[)(\d+), ?(\d+)/.exec(
+            said
+        );
+    assert.ok(place, 'Android does not say where its small window is');
+    const [left, top, right, bottom] = place.slice(1).map(Number);
+    const inside = { x: left + 20, y: top + 20 };
+    const size = { w: right - left - 40, h: bottom - top - 40 };
+    const kinds = await colours(file, { ...inside, ...size });
+    assert.ok(kinds >= 6, `no picture in the small window: ${kinds} colours`);
+    await adb('shell', 'am', 'start', '-W', '-n', PAGE);
+    await sees(({ small, how }) => !small && how === 'big', 'the app again');
+    await goesOn('the film, back in the app');
+    return { colours: kinds };
+}
+
+/** The next test finds the phone as this one did. */
+const forgetAccount = () =>
+    page.evaluate(
+        (account) =>
+            new Promise((resolve) => {
+                const base = indexedDB.open('iptvnator', 1);
+                base.onerror = resolve;
+                base.onsuccess = () => {
+                    const write = base.result.transaction(
+                        'playlists',
+                        'readwrite'
+                    );
+                    write.objectStore('playlists').delete(account);
+                    write.oncomplete = write.onabort = () =>
+                        resolve(base.result.close());
+                };
+            }),
+        id
+    );
+
+let failed = 0;
+let phone;
+try {
+    await makeFilms();
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    port = await adb('reverse', 'tcp:0', `tcp:${server.address().port}`);
+    await adb('shell', 'am', 'start', '-W', '-n', PAGE);
+    const phones = await _android.devices({ omitDriverInstall: true });
+    phone = phones.find((one) => one.serial() === serial);
+    page = await (await phone.webView({ pkg: APP })).page();
+    await listen();
     const checks = [
         ['a film Android alone can read', checkPlays],
         ['its picture, through the page', checkPicture],
@@ -370,6 +663,11 @@ try {
         ['a film cut by its provider', checkCut],
         ['a film left before its provider answers', checkLeft],
         ['the app hidden, and back', checkHidden],
+        ['from its page in the app, the big player', checkFiche],
+        ['a call', checkCall],
+        ['the full screen', checkFull],
+        ['the small player', checkMini],
+        ['Android’s small window', checkSmallWindow],
     ];
     for (const [name, one] of checks) {
         try {
@@ -383,6 +681,10 @@ try {
         }
     }
 } finally {
+    await forgetAccount().catch(() => {});
+    // Hidden once more: the app's own copy of the accounts is made again, without this one.
+    await adb('shell', 'input', 'keyevent', 'HOME').catch(() => {});
+    await wait(3000);
     await phone?.close();
     await adb('shell', 'am', 'force-stop', APP).catch(() => {});
     if (port) await adb('reverse', '--remove', `tcp:${port}`).catch(() => {});
