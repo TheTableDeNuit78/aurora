@@ -78,7 +78,7 @@ describe('what Aurora loads before its window', () => {
         const { files, packages } = loadedBeforeTheWindow();
 
         // The walk is a real one: it goes through our files to the settings.
-        expect(files.size).toBeGreaterThan(50);
+        expect(files.size).toBeGreaterThan(40);
         expect(packages.get('electron-conf/main')).toBe(
             'apps/electron-backend/src/app/services/store.service.ts'
         );
@@ -89,5 +89,14 @@ describe('what Aurora loads before its window', () => {
                 )
             )
         ).toEqual([]);
+    });
+
+    it('takes its few names where they are written, not the whole shared library', () => {
+        // Its index alone brings 148 files, for a name or two each time.
+        const { files } = loadedBeforeTheWindow();
+
+        expect([...files]).not.toContain(
+            join(ROOT, 'libs/shared/interfaces/src/index.ts')
+        );
     });
 });

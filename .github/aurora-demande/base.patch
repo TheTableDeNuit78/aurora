@@ -1,3 +1,68 @@
+diff --git a/apps/electron-backend/src/app/events/playlist-open.events.ts b/apps/electron-backend/src/app/events/playlist-open.events.ts
+index d348443c..6f21799d 100644
+--- a/apps/electron-backend/src/app/events/playlist-open.events.ts
++++ b/apps/electron-backend/src/app/events/playlist-open.events.ts
+@@ -14,7 +14,7 @@ import {
+     ACKNOWLEDGE_PLAYLIST_OPEN_REQUEST,
+     ANNOUNCE_PLAYLIST_OPEN_LISTENER,
+     OPEN_FILE,
+-} from '@iptvnator/shared/interfaces/ipc-commands';
++} from '@iptvnator/shared/interfaces';
+ import { playlistOpenRequests } from '../services/playlist-open-request';
+ 
+ export default class PlaylistOpenEvents {
+diff --git a/apps/electron-backend/src/app/events/window.events.ts b/apps/electron-backend/src/app/events/window.events.ts
+index a1383e6a..53cfc06a 100644
+--- a/apps/electron-backend/src/app/events/window.events.ts
++++ b/apps/electron-backend/src/app/events/window.events.ts
+@@ -11,7 +11,7 @@ import {
+     WINDOW_MINI_FLOAT_ON_TOP,
+     WINDOW_SET_NATIVE_THEME,
+     WINDOW_TOGGLE_FULLSCREEN,
+-} from '@iptvnator/shared/interfaces/ipc-commands';
++} from '@iptvnator/shared/interfaces';
+ import { setMiniFloatOnTop } from '../services/mini-float-window';
+ import { toggleFullScreen } from '../services/native-fullscreen-transitions';
+ import { focusExistingWindow } from '../services/single-instance';
+diff --git a/apps/electron-backend/src/app/services/application-menu.ts b/apps/electron-backend/src/app/services/application-menu.ts
+index 8392c1a5..658f45cc 100644
+--- a/apps/electron-backend/src/app/services/application-menu.ts
++++ b/apps/electron-backend/src/app/services/application-menu.ts
+@@ -7,15 +7,13 @@ import {
+ } from 'electron';
+ import { readFileSync } from 'node:fs';
+ import { join } from 'node:path';
+-import type { ElectronBridgeAppMenuAction } from '@iptvnator/shared/interfaces';
+ import {
+     APP_MENU_ACTION,
+     APP_MENU_OPEN,
+-} from '@iptvnator/shared/interfaces/ipc-commands';
+-import {
+     DEFAULT_APP_LANGUAGE,
+     normalizeAppLanguage,
+-} from '@iptvnator/shared/interfaces/language';
++    type ElectronBridgeAppMenuAction,
++} from '@iptvnator/shared/interfaces';
+ import { appTranslationDirectory } from './app-icon';
+ 
+ /*
+diff --git a/apps/electron-backend/src/app/services/close-to-tray.service.ts b/apps/electron-backend/src/app/services/close-to-tray.service.ts
+index 8236f782..e36f7a66 100644
+--- a/apps/electron-backend/src/app/services/close-to-tray.service.ts
++++ b/apps/electron-backend/src/app/services/close-to-tray.service.ts
+@@ -27,8 +27,10 @@
+ 
+ import { app, Menu, powerMonitor, Tray } from 'electron';
+ import { readFileSync } from 'node:fs';
+-import { WINDOW_HIDDEN_TO_TRAY } from '@iptvnator/shared/interfaces/ipc-commands';
+-import { DEFAULT_APP_LANGUAGE } from '@iptvnator/shared/interfaces/language';
++import {
++    DEFAULT_APP_LANGUAGE,
++    WINDOW_HIDDEN_TO_TRAY,
++} from '@iptvnator/shared/interfaces';
+ import { appTranslationDirectory, windowIconPath } from './app-icon';
+ import { localeTranslationFile } from './application-menu';
+ import { focusExistingWindow } from './single-instance';
 diff --git a/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts b/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts
 index 1981717a..deb736ee 100644
 --- a/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts
@@ -24,6 +89,74 @@ index ac76fd31..c867e5cc 100644
  import { resolveAuroraProfile } from './aurora-profile';
  import { keepSeenImages } from './seen-images-cache';
  
+diff --git a/apps/electron-backend/src/app/services/media-redemand-gate.ts b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+index 299b6391..1e6c3d43 100644
+--- a/apps/electron-backend/src/app/services/media-redemand-gate.ts
++++ b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+@@ -1,10 +1,10 @@
+ import { ipcMain, session } from 'electron';
+-import { AURORA_PLAYING_STOPPED_MS } from '@iptvnator/shared/interfaces/aurora-playing';
+ import {
++    AURORA_PLAYING_STOPPED_MS,
+     PLAYBACK_FILMS_RESTED,
+     PLAYBACK_REDEMAND_ANSWERED,
+     PLAYBACK_REDEMAND_ASKED,
+-} from '@iptvnator/shared/interfaces/ipc-commands';
++} from '@iptvnator/shared/interfaces';
+ import { beforeRequestsOf } from './before-request';
+ 
+ /**
+diff --git a/apps/electron-backend/src/app/services/mini-float-window.ts b/apps/electron-backend/src/app/services/mini-float-window.ts
+index 6bc36de0..9839bfcb 100644
+--- a/apps/electron-backend/src/app/services/mini-float-window.ts
++++ b/apps/electron-backend/src/app/services/mini-float-window.ts
+@@ -28,7 +28,7 @@ import {
+     MINI_FLOAT_HEIGHT,
+     MINI_FLOAT_WIDTH,
+     WINDOW_MINI_FLOAT_POINTER,
+-} from '@iptvnator/shared/interfaces/ipc-commands';
++} from '@iptvnator/shared/interfaces';
+ import type {
+     BrowserWindowConstructorOptions,
+     Rectangle,
+diff --git a/apps/electron-backend/src/app/services/native-strings.ts b/apps/electron-backend/src/app/services/native-strings.ts
+index bce979bf..a5a88d43 100644
+--- a/apps/electron-backend/src/app/services/native-strings.ts
++++ b/apps/electron-backend/src/app/services/native-strings.ts
+@@ -1,6 +1,6 @@
+ import { readFileSync } from 'node:fs';
+ import { join } from 'node:path';
+-import { DEFAULT_APP_LANGUAGE } from '@iptvnator/shared/interfaces/language';
++import { DEFAULT_APP_LANGUAGE } from '@iptvnator/shared/interfaces';
+ import { appTranslationDirectory } from './app-icon';
+ 
+ /**
+diff --git a/apps/electron-backend/src/app/services/renderer-reload-fallback.ts b/apps/electron-backend/src/app/services/renderer-reload-fallback.ts
+index c234a652..fb9bbcf6 100644
+--- a/apps/electron-backend/src/app/services/renderer-reload-fallback.ts
++++ b/apps/electron-backend/src/app/services/renderer-reload-fallback.ts
+@@ -26,7 +26,7 @@
+  * whose dev server already falls back to the index.
+  */
+ 
+-import { RENDERER_RESTORE_ROUTE_QUERY_PARAM } from '@iptvnator/shared/interfaces/renderer-reload-route';
++import { RENDERER_RESTORE_ROUTE_QUERY_PARAM } from '@iptvnator/shared/interfaces';
+ import { dirname, isAbsolute, relative, resolve, sep } from 'path';
+ import { fileURLToPath } from 'url';
+ import { isWindowTraceEnabled, trace } from './debug-trace';
+diff --git a/apps/electron-backend/src/app/services/startup-window-mode.ts b/apps/electron-backend/src/app/services/startup-window-mode.ts
+index ec79eadb..401adfee 100644
+--- a/apps/electron-backend/src/app/services/startup-window-mode.ts
++++ b/apps/electron-backend/src/app/services/startup-window-mode.ts
+@@ -1,7 +1,7 @@
+ import {
+     normalizeStartupWindowMode,
+     StartupWindowMode,
+-} from '@iptvnator/shared/interfaces/settings';
++} from '@iptvnator/shared/interfaces';
+ 
+ /**
+  * Command-line switch that forces one fullscreen launch:
 diff --git a/apps/electron-backend/src/app/services/store.service.ts b/apps/electron-backend/src/app/services/store.service.ts
 index aced80ee..3315c8ff 100644
 --- a/apps/electron-backend/src/app/services/store.service.ts
@@ -34,6 +167,33 @@ index aced80ee..3315c8ff 100644
 +import { getElectronConfigDirectory } from '@iptvnator/shared/database';
  import type { StartupWindowMode } from '@iptvnator/shared/interfaces';
  import type { NativeThemeMode } from './native-title-bar';
+ 
+diff --git a/apps/electron-backend/src/app/services/window-back-gestures.ts b/apps/electron-backend/src/app/services/window-back-gestures.ts
+index 9f53b51a..7132268e 100644
+--- a/apps/electron-backend/src/app/services/window-back-gestures.ts
++++ b/apps/electron-backend/src/app/services/window-back-gestures.ts
+@@ -1,5 +1,7 @@
+-import type { ElectronBridgeBackGestureSource } from '@iptvnator/shared/interfaces';
+-import { WINDOW_BACK_REQUESTED } from '@iptvnator/shared/interfaces/ipc-commands';
++import {
++    ElectronBridgeBackGestureSource,
++    WINDOW_BACK_REQUESTED,
++} from '@iptvnator/shared/interfaces';
+ 
+ /** `app-command` for mouse Back buttons and the Browser Back key. */
+ const APP_COMMAND_BACK = 'browser-backward';
+diff --git a/apps/electron-backend/src/app/services/window-close-guard.service.ts b/apps/electron-backend/src/app/services/window-close-guard.service.ts
+index 0e574cc3..859fc2a7 100644
+--- a/apps/electron-backend/src/app/services/window-close-guard.service.ts
++++ b/apps/electron-backend/src/app/services/window-close-guard.service.ts
+@@ -20,7 +20,7 @@ import {
+     WINDOW_CLOSE_REQUESTED,
+     WINDOW_CONFIRM_CLOSE,
+     WINDOW_SET_CLOSE_GUARD,
+-} from '@iptvnator/shared/interfaces/ipc-commands';
++} from '@iptvnator/shared/interfaces';
+ 
+ type CloseIntent = 'close' | 'quit';
  
 diff --git a/apps/electron-backend/src/app/startup/deferred-events.spec.ts b/apps/electron-backend/src/app/startup/deferred-events.spec.ts
 index b5ed6d84..81cf121d 100644
@@ -209,11 +369,24 @@ index 673a8a18..0126968f 100644
      // A running ffmpeg would outlive Aurora on Windows.
      shutdownAudioRelay();
      // The TV's relays too; its last second was written before (will-quit).
+diff --git a/apps/electron-backend/src/app/util/network-defaults.ts b/apps/electron-backend/src/app/util/network-defaults.ts
+index be0504bf..54276a74 100644
+--- a/apps/electron-backend/src/app/util/network-defaults.ts
++++ b/apps/electron-backend/src/app/util/network-defaults.ts
+@@ -1,7 +1,7 @@
+ import {
+     applyDefaultAutoSelectFamilyAttemptTimeout,
+     AUTO_SELECT_FAMILY_ATTEMPT_TIMEOUT_FLAG,
+-} from '@iptvnator/shared/host-health/network-family-autoselection';
++} from '@iptvnator/shared/host-health';
+ 
+ /**
+  * Raises Node's happy-eyeballs per-attempt connection budget from 250 ms to
 diff --git a/apps/electron-backend/src/main.spec.ts b/apps/electron-backend/src/main.spec.ts
-index 9abafa6d..c2c7bb31 100644
+index 4e135a57..c2c7bb31 100644
 --- a/apps/electron-backend/src/main.spec.ts
 +++ b/apps/electron-backend/src/main.spec.ts
-@@ -1,93 +1,183 @@
+@@ -1,102 +1,183 @@
  /**
 - * What Aurora loads before its window (5-LANCEMENT-PAQUETS-APRES-LA-FENETRE-F4,
 - * 23 Dec 2026): everything main.ts imports at once is read and run while
@@ -419,46 +592,23 @@ index 9abafa6d..c2c7bb31 100644
 +        mockLoadMainWindow.mockResolvedValue(undefined);
 +        mockFinishStartup.mockResolvedValue(undefined);
 +    });
-+
+ 
+-describe('what Aurora loads before its window', () => {
+-    it('holds no network client, no database and no ffmpeg', () => {
+-        const { files, packages } = loadedBeforeTheWindow();
 +    it("loads the page, then finishes, while the phone's server is still starting", async () => {
 +        mockRestoreHostedServer.mockReturnValue(new Promise(() => undefined));
-+
+ 
+-        // The walk is a real one: it goes through our files to the settings.
+-        expect(files.size).toBeGreaterThan(40);
+-        expect(packages.get('electron-conf/main')).toBe(
+-            'apps/electron-backend/src/app/services/store.service.ts'
 +        await startAurora(true);
 +
 +        expect(mockRestoreHostedServer).toHaveBeenCalledTimes(1);
 +        expect(mockLoadMainWindow).toHaveBeenCalledTimes(1);
 +        expect(mockLoadMainWindow.mock.invocationCallOrder[0]).toBeLessThan(
 +            mockRestoreHostedServer.mock.invocationCallOrder[0]
-+        );
-+        expect(mockFinishStartup).toHaveBeenCalledTimes(1);
-+    });
- 
--describe('what Aurora loads before its window', () => {
--    it('holds no network client, no database and no ffmpeg', () => {
--        const { files, packages } = loadedBeforeTheWindow();
-+    it("starts the phone's server while the page is still loading", async () => {
-+        mockLoadMainWindow.mockReturnValue(new Promise(() => undefined));
-+        mockRestoreHostedServer.mockResolvedValue({ state: 'running' });
- 
--        // The walk is a real one: it goes through our files to the settings.
--        expect(files.size).toBeGreaterThan(50);
--        expect(packages.get('electron-conf/main')).toBe(
--            'apps/electron-backend/src/app/services/store.service.ts'
-+        await startAurora(true);
-+
-+        expect(mockRestoreHostedServer).toHaveBeenCalledTimes(1);
-+    });
-+
-+    it("finishes the start, and says it, when the phone's server fails", async () => {
-+        const said = jest.spyOn(console, 'error').mockImplementation();
-+        const failure = new Error('no process');
-+        mockRestoreHostedServer.mockRejectedValue(failure);
-+
-+        await startAurora(true);
-+
-+        expect(said).toHaveBeenCalledWith(
-+            "The phone's server could not start:",
-+            failure
          );
 -        expect(
 -            [...packages].filter(([name]) =>
@@ -467,6 +617,34 @@ index 9abafa6d..c2c7bb31 100644
 -                )
 -            )
 -        ).toEqual([]);
++        expect(mockFinishStartup).toHaveBeenCalledTimes(1);
++    });
++
++    it("starts the phone's server while the page is still loading", async () => {
++        mockLoadMainWindow.mockReturnValue(new Promise(() => undefined));
++        mockRestoreHostedServer.mockResolvedValue({ state: 'running' });
++
++        await startAurora(true);
++
++        expect(mockRestoreHostedServer).toHaveBeenCalledTimes(1);
+     });
+ 
+-    it('takes its few names where they are written, not the whole shared library', () => {
+-        // Its index alone brings 148 files, for a name or two each time.
+-        const { files } = loadedBeforeTheWindow();
++    it("finishes the start, and says it, when the phone's server fails", async () => {
++        const said = jest.spyOn(console, 'error').mockImplementation();
++        const failure = new Error('no process');
++        mockRestoreHostedServer.mockRejectedValue(failure);
++
++        await startAurora(true);
+ 
+-        expect([...files]).not.toContain(
+-            join(ROOT, 'libs/shared/interfaces/src/index.ts')
++        expect(said).toHaveBeenCalledWith(
++            "The phone's server could not start:",
++            failure
+         );
 +        expect(mockFinishStartup).toHaveBeenCalledTimes(1);
 +        said.mockRestore();
 +    });
@@ -527,35 +705,3 @@ index 5ceb9475..19e76623 100644
              deferredEvents?.module?.shutdownDeferredServices();
          },
          onWindowCreated: (listener) =>
-diff --git a/libs/shared/interfaces/src/lib/phone-network.ts b/libs/shared/interfaces/src/lib/phone-network.ts
-index 5674bf2c..e6507a31 100644
---- a/libs/shared/interfaces/src/lib/phone-network.ts
-+++ b/libs/shared/interfaces/src/lib/phone-network.ts
-@@ -6,17 +6,8 @@ interface BrowserConnection {
-     readonly saveData?: boolean;
- }
- 
--/** The PC's own server reads this library too: it has no `navigator` type. */
--interface BrowserNetwork {
--    readonly onLine?: boolean;
--    readonly connection?: BrowserConnection;
--}
--
--const browserNetwork = (): BrowserNetwork | undefined =>
--    (globalThis as { navigator?: BrowserNetwork }).navigator;
--
- const browserConnection = (): BrowserConnection | undefined =>
--    browserNetwork()?.connection;
-+    (navigator as Navigator & { connection?: BrowserConnection }).connection;
- 
- /**
-  * What is heavy and can wait does, never what he asks for himself. The phone
-@@ -36,7 +27,7 @@ export function heavyWaits(): boolean {
-  */
- export function lacksInternet(): boolean {
-     return (
--        browserNetwork()?.onLine === false ||
-+        globalThis.navigator?.onLine === false ||
-         phoneApp()?.network?.state === 'signIn'
-     );
- }

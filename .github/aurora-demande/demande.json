@@ -1,147 +1,149 @@
 {
- "source": "4d9398d5da7e708961874e26d866431f8361f2e1",
+ "source": "716f106ad6a8e6504d37da4ee785d0c17cab557c",
  "lots": [
   "commit",
-  "paquets.json",
-  "paquets-e2e.json"
+  "index.json"
  ],
  "base": "5a6a68a6ed6c060562a58cc77b573ec00a1a4b02",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/hosted-server.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/app.spec.ts",
-   "apps/electron-backend/src/app/events/epg-guide.events.spec.ts",
-   "apps/electron-backend/src/app/events/epg-mapping.events.spec.ts",
-   "apps/electron-backend/src/app/events/epg.events.spec.ts",
-   "apps/electron-backend/src/app/events/settings.events.spec.ts",
+   "apps/electron-backend/src/app/events/playlist-open.events.spec.ts",
    "apps/electron-backend/src/app/events/window.events.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.spec.ts",
-   "apps/electron-backend/src/app/services/aurora-profile.spec.ts",
-   "apps/electron-backend/src/app/services/compile-cache.spec.ts",
-   "apps/electron-backend/src/app/services/debug-trace.spec.ts",
-   "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-access-code.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-catalog-push.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-categories-relay.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-lan-address-change.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-mirror-home-hidden.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-mirror-signal.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-recent-push.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-server-activity-db.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-server-activity-mirror.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-server-mirror-runner.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-server-mirror.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-tv-relay.spec.ts",
+   "apps/electron-backend/src/app/services/application-menu.spec.ts",
+   "apps/electron-backend/src/app/services/close-to-tray.service.spec.ts",
+   "apps/electron-backend/src/app/services/database-damage-check.spec.ts",
+   "apps/electron-backend/src/app/services/database-set-aside-notice.spec.ts",
    "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
-   "apps/electron-backend/src/app/services/moved-pictures.spec.ts",
-   "apps/electron-backend/src/app/services/quit-hold.spec.ts",
-   "apps/electron-backend/src/app/startup/deferred-bootstrap.spec.ts",
-   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
-   "apps/electron-backend/src/main.entry.spec.ts",
-   "apps/electron-backend/src/main.spec.ts",
-   "libs/shared/database/src/lib/path-utils.spec.ts"
+   "apps/electron-backend/src/app/services/mini-float-window.spec.ts",
+   "apps/electron-backend/src/app/services/native-strings.spec.ts",
+   "apps/electron-backend/src/app/services/renderer-reload-fallback.spec.ts",
+   "apps/electron-backend/src/app/services/startup-window-mode.spec.ts",
+   "apps/electron-backend/src/app/services/window-back-gestures.spec.ts",
+   "apps/electron-backend/src/app/services/window-close-guard.service.spec.ts",
+   "apps/electron-backend/src/app/workers/epg-parser.worker.spec.ts",
+   "apps/electron-backend/src/main.spec.ts"
   ],
   "fausses": [
    {
-    "id": "paquets-base-par-le-profil",
+    "id": "index-application-menu",
     "specs": [
      "apps/electron-backend/src/main.spec.ts"
     ],
-    "tombe": "holds no network client, no database and no ffmpeg",
+    "tombe": "takes its few names where they are written, not the whole shared library",
     "dit": ""
    },
    {
-    "id": "paquets-base-par-les-reglages",
+    "id": "index-playlist-open-events",
     "specs": [
      "apps/electron-backend/src/main.spec.ts"
     ],
-    "tombe": "holds no network client, no database and no ffmpeg",
+    "tombe": "takes its few names where they are written, not the whole shared library",
     "dit": ""
    },
    {
-    "id": "paquets-serveur-dans-main",
+    "id": "index-media-redemand-gate",
     "specs": [
      "apps/electron-backend/src/main.spec.ts"
     ],
-    "tombe": "holds no network client, no database and no ffmpeg",
+    "tombe": "takes its few names where they are written, not the whole shared library",
     "dit": ""
    },
    {
-    "id": "paquets-serveur-oublie",
+    "id": "index-window-events",
     "specs": [
-     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+     "apps/electron-backend/src/main.spec.ts"
     ],
-    "tombe": "starts the phone’s server on a PC that shares its library, once every handler exists, and waits for it nowhere",
+    "tombe": "takes its few names where they are written, not the whole shared library",
     "dit": ""
    },
    {
-    "id": "paquets-serveur-trop-tot",
+    "id": "index-window-close-guard-service",
     "specs": [
-     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+     "apps/electron-backend/src/main.spec.ts"
     ],
-    "tombe": "starts the phone’s server on a PC that shares its library, once every handler exists, and waits for it nowhere",
+    "tombe": "takes its few names where they are written, not the whole shared library",
     "dit": ""
    },
    {
-    "id": "paquets-serveur-toujours",
+    "id": "index-close-to-tray-service",
     "specs": [
-     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+     "apps/electron-backend/src/main.spec.ts"
     ],
-    "tombe": "starts no phone’s server on a PC that does not share its library, its commands there all the same; the quit stops it first",
+    "tombe": "takes its few names where they are written, not the whole shared library",
     "dit": ""
    },
    {
-    "id": "paquets-fenetre-figee",
+    "id": "index-renderer-reload-fallback",
     "specs": [
-     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+     "apps/electron-backend/src/main.spec.ts"
     ],
-    "tombe": "starts the phone’s server on a PC that shares its library, once every handler exists, and waits for it nowhere",
+    "tombe": "takes its few names where they are written, not the whole shared library",
     "dit": ""
    },
    {
-    "id": "paquets-echec-tu",
+    "id": "index-startup-window-mode",
     "specs": [
-     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+     "apps/electron-backend/src/main.spec.ts"
     ],
-    "tombe": "says a phone’s server that could not start, and goes on",
+    "tombe": "takes its few names where they are written, not the whole shared library",
     "dit": ""
    },
    {
-    "id": "paquets-commandes-oubliees",
+    "id": "index-mini-float-window",
     "specs": [
-     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+     "apps/electron-backend/src/main.spec.ts"
     ],
-    "tombe": "starts no phone’s server on a PC that does not share its library, its commands there all the same; the quit stops it first",
+    "tombe": "takes its few names where they are written, not the whole shared library",
     "dit": ""
    },
    {
-    "id": "paquets-arret-oublie",
+    "id": "index-window-back-gestures",
     "specs": [
-     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+     "apps/electron-backend/src/main.spec.ts"
     ],
-    "tombe": "starts no phone’s server on a PC that does not share its library, its commands there all the same; the quit stops it first",
+    "tombe": "takes its few names where they are written, not the whole shared library",
+    "dit": ""
+   },
+   {
+    "id": "index-native-strings",
+    "specs": [
+     "apps/electron-backend/src/main.spec.ts"
+    ],
+    "tombe": "takes its few names where they are written, not the whole shared library",
+    "dit": ""
+   },
+   {
+    "id": "index-network-defaults",
+    "specs": [
+     "apps/electron-backend/src/main.spec.ts"
+    ],
+    "tombe": "takes its few names where they are written, not the whole shared library",
     "dit": ""
    }
   ],
   "formes": [
+   "apps/electron-backend/src/app/events/playlist-open.events.ts",
+   "apps/electron-backend/src/app/events/window.events.ts",
+   "apps/electron-backend/src/app/services/application-menu.ts",
+   "apps/electron-backend/src/app/services/close-to-tray.service.ts",
    "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts",
    "apps/electron-backend/src/app/services/electron-profile-bootstrap.ts",
+   "apps/electron-backend/src/app/services/media-redemand-gate.ts",
+   "apps/electron-backend/src/app/services/mini-float-window.ts",
+   "apps/electron-backend/src/app/services/native-strings.ts",
+   "apps/electron-backend/src/app/services/renderer-reload-fallback.ts",
+   "apps/electron-backend/src/app/services/startup-window-mode.ts",
    "apps/electron-backend/src/app/services/store.service.ts",
+   "apps/electron-backend/src/app/services/window-back-gestures.ts",
+   "apps/electron-backend/src/app/services/window-close-guard.service.ts",
    "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
    "apps/electron-backend/src/app/startup/deferred-events.ts",
+   "apps/electron-backend/src/app/util/network-defaults.ts",
    "apps/electron-backend/src/main.spec.ts",
-   "apps/electron-backend/src/main.ts",
-   "libs/shared/interfaces/src/lib/phone-network.ts"
+   "apps/electron-backend/src/main.ts"
   ]
  }
 }
