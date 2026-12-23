@@ -10,40 +10,8 @@ import {
     type CutStream,
     type PlaceAfterCut,
 } from '@iptvnator/services';
-import {
-    readAccountUserInfo,
-    type AccountPlanTarget,
-} from './account-user-info';
-
-/** What comes before the user name and the password in an Xtream address. */
-const STREAM_KINDS = new Set(['movie', 'series', 'timeshift', 'live']);
-
-/**
- * The account a film's, an episode's or a replay's address plays on:
- * `<server>/movie/<user>/<password>/<stream>`, a server under a path
- * included. Read from the address rather than from the page, so that a copy
- * from another account, a replay of Direct and an M3U film of an Xtream
- * server are asked about too. `null`: another kind of address.
- */
-export function xtreamAccountOfStream(
-    stream: CutStream
-): AccountPlanTarget | null {
-    try {
-        const { protocol, origin, pathname } = new URL(stream.streamUrl);
-        if (!/^https?:$/.test(protocol)) return null;
-        const segments = pathname.split('/').filter(Boolean);
-        const kind = segments.findIndex((part) => STREAM_KINDS.has(part));
-        if (kind < 0 || segments.length < kind + 4) return null;
-        return {
-            serverUrl: [origin, ...segments.slice(0, kind)].join('/'),
-            username: decodeURIComponent(segments[kind + 1]),
-            password: decodeURIComponent(segments[kind + 2]),
-            userAgent: stream.userAgent,
-        };
-    } catch {
-        return null;
-    }
-}
+import { xtreamAccountOfStream } from '@iptvnator/shared/interfaces';
+import { readAccountUserInfo } from './account-user-info';
 
 /**
  * 3R-FILM-COUPE-REPART-SEUL-F1 (C647 B, Hugo, 22 Dec 2026 at 21:35): whether

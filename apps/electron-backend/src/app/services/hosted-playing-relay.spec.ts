@@ -13,6 +13,7 @@ import {
     PLAYING_RELAY_RETRY_MS,
     type PlayingRelayDeps,
 } from './hosted-playing-relay';
+import { streamsLetGo } from './streams-let-go';
 
 const TV = 'http://provider.test/live/u/p/1.ts';
 const FILM = 'http://provider.test/movie/u/p/2.mp4';
@@ -300,6 +301,10 @@ describe('createPlayingRelay (T3, step 5: « le téléphone lit »)', () => {
                     { url: TV, at: START - 5_000 },
                 ],
             ]);
+            // Nor does a download that starts take them for somebody else's.
+            expect(streamsLetGo({ username: 'u', password: 'p' }, START)).toBe(
+                2
+            );
         });
 
         it('an older server says none: none set', async () => {

@@ -73,10 +73,4 @@ app-live-list-search {
     .catalog-toolbar__sizes {
         display: none;
     }
-
-    // Its 220px, or what its hint takes in the phone's larger letters.
-    app-live-list-search {
-        flex-basis: max-content;
-        min-width: 220px;
-    }
 }

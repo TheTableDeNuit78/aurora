@@ -221,11 +221,6 @@ export interface XtreamOperationOptions {
     sessionId?: string;
     onEvent?: (event: DbOperationEvent) => void;
     onPhaseChange?: (phase: string) => void;
-    /**
-     * `getContent` off the desktop database: the titles « Show French content
-     * only » leaves out as well — for a favorite of one (3.38), never a list.
-     */
-    everyLanguage?: boolean;
 }
 
 /**
@@ -422,9 +417,8 @@ export interface IXtreamDataSource {
 
     /**
      * 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the phone's only — the newest films and
-     * series its PC's Home reads, or, in the phone app without a PC, those of
-     * the provider's lists (3.42), « French only » ticked (`french`) or not;
-     * `null`: a plain web page, or nothing put. Never throws.
+     * series its PC's Home reads, « French only » ticked (`french`) or not;
+     * `null` without a PC to ask, or none put. Never throws.
      */
     getPcRecentlyAdded?(french: boolean): Promise<AuroraRecentLists | null>;
 
