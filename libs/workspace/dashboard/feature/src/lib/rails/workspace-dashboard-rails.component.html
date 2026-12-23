@@ -59,301 +59,235 @@
             </div>
         }
 
-        <!-- Idea 195: the rows, written below in their order of origin, stand
-             in the one he chose in Settings; the page itself is in that
-             order, for the keyboard and a screen reader too. The skeleton of
-             what to resume holds the place of the row it waits for. -->
-        <ng-template #continueWatching>
-            <!-- Continue watching (movies + series) -->
-            @if (
-                dashboardRails().continueWatching &&
-                continueWatchingCards().length > 0
-            ) {
-                <lib-dashboard-rail
-                    [label]="
-                        'WORKSPACE.DASHBOARD.CONTINUE_WATCHING' | translate
-                    "
-                    [items]="continueWatchingCards()"
-                    [totalCount]="data.continueWatchingItems().length"
-                    [seeAllLink]="['/workspace/global-recent']"
-                    [seeAllState]="continueWatchingSeeAllState()"
-                    [testId]="'dashboard-continue-watching-rail'"
-                    [reserveMetaLine]="true"
-                    aspectRatio="16 / 9"
-                    [resume]="true"
-                    [clearAllLabel]="
-                        'WORKSPACE.DASHBOARD.CLEAR_ROW' | translate
-                    "
-                    [clearAllHint]="
-                        'WORKSPACE.DASHBOARD.CLEAR_CONTINUE_WATCHING_HINT'
-                            | translate
-                    "
-                    (actionSelected)="onContinueWatchingActionSelected($event)"
-                    (clearAllRequested)="
-                        confirmClearRecentRail('continue-watching')
-                    "
-                />
-            } @else if (
-                railSkeletons.recentContent() &&
-                recentContentRail() === 'continueWatching'
-            ) {
-                <lib-dashboard-rail-skeleton
-                    layout="cover"
-                    testId="dashboard-recent-content-rail-skeleton"
-                />
-            }
-        </ng-template>
-
-        <ng-template #recentlyWatchedLive>
-            <!-- What to resume, all of it at the top: the films and series
-                 above, then the channels watched last (Hugo, 17 Nov 2026 at
-                 20:22: « les trucs reprendre(direct , film et series ) il
-                 faudrait le smettres tout en haut »). -->
-            @if (
-                dashboardRails().recentlyWatchedLive &&
-                recentLiveCardsEnriched().length > 0
-            ) {
-                <lib-dashboard-rail
-                    [label]="liveRailTitleKeyForSource('recent') | translate"
-                    [items]="recentLiveCardsEnriched()"
-                    [totalCount]="data.globalRecentLiveItems().length"
-                    [seeAllLink]="['/workspace/global-recent']"
-                    [seeAllState]="liveSeeAllState"
-                    layout="channel"
-                    [testId]="'dashboard-recent-live-rail'"
-                    [clearAllLabel]="
-                        'WORKSPACE.DASHBOARD.CLEAR_ROW' | translate
-                    "
-                    [clearAllHint]="
-                        'WORKSPACE.DASHBOARD.CLEAR_LIVE_HINT' | translate
-                    "
-                    (actionSelected)="onRecentLiveActionSelected($event)"
-                    (clearAllRequested)="confirmClearRecentRail('live')"
-                    (visibleCardsChanged)="
-                        liveEpg.setVisibleCards('recent', $event)
-                    "
-                />
-            } @else if (
-                railSkeletons.recentContent() &&
-                recentContentRail() === 'recentlyWatchedLive'
-            ) {
-                <lib-dashboard-rail-skeleton
-                    layout="channel"
-                    testId="dashboard-recent-content-rail-skeleton"
-                />
-            }
-        </ng-template>
-
-        <ng-template #upcomingEpisodes>
-            <!-- Idea 77: the next episodes of the series he watches, by day,
-                 right under what he resumes. -->
-            @if (upcoming.cards().length > 0) {
-                <lib-dashboard-rail
-                    [label]="
-                        'WORKSPACE.DASHBOARD.UPCOMING_EPISODES' | translate
-                    "
-                    [items]="upcoming.cards()"
-                    [totalCount]="upcoming.cards().length"
-                    [testId]="'dashboard-upcoming-rail'"
-                    [reserveMetaLine]="true"
-                />
-            } @else if (railSkeletons.upcomingEpisodes()) {
-                <lib-dashboard-rail-skeleton
-                    testId="dashboard-upcoming-rail-skeleton"
-                    [metaLine]="true"
-                />
-            }
-
-            <!-- Idea 137: on the phone, what is downloaded on its PC. No
-                 setting of its own: it follows the row above. -->
-            @if (pcFilmCards().length > 0) {
-                <lib-dashboard-rail
-                    [label]="'DOWNLOADS.ON_PC' | translate"
-                    [items]="pcFilmCards()"
-                    [totalCount]="pcFilmCards().length"
-                    testId="dashboard-pc-films-rail"
-                />
-            }
-        </ng-template>
-
-        <ng-template #liveFavorites>
-            <!-- Live favorites: no fallback. Recently watched live gets its own rail. -->
-            @if (
-                dashboardRails().liveFavorites &&
-                !showLiveFavoritesSkeleton() &&
-                liveFavoriteCardsEnriched().length > 0
-            ) {
-                <lib-dashboard-rail
-                    [label]="liveRailTitleKeyForSource('favorites') | translate"
-                    [items]="liveFavoriteCardsEnriched()"
-                    [totalCount]="data.globalFavoriteLiveItems().length"
-                    [seeAllLink]="['/workspace/global-favorites']"
-                    [seeAllState]="liveSeeAllState"
-                    layout="channel"
-                    [testId]="'dashboard-live-favorites-rail'"
-                    (visibleCardsChanged)="
-                        liveEpg.setVisibleCards('favorites', $event)
-                    "
-                />
-            } @else if (railSkeletons.liveFavorites()) {
-                <lib-dashboard-rail-skeleton
-                    layout="channel"
-                    testId="dashboard-live-favorites-rail-skeleton"
-                />
-            }
-        </ng-template>
-
-        <ng-template #favoriteMoviesAndSeries>
-            <!-- The old Aurora's order: Resume (films and series, then the
-                 channels watched last), favourite channels, favourite films and
-                 series, then what is new; IPTVnator's TMDB rails follow. Never
-                 the sources used lately (Hugo, 17 Nov 2026 at 21:13: « dans
-                 accueil ne jamais montre les sources recement »): they keep
-                 their own page, « Comptes ». -->
-            @if (
-                dashboardRails().favoriteMoviesAndSeries &&
-                favoriteMoviesAndSeriesCards().length > 0
-            ) {
-                <lib-dashboard-rail
-                    [label]="
-                        'WORKSPACE.DASHBOARD.FAVORITE_MOVIES_AND_SERIES'
-                            | translate
-                    "
-                    [items]="favoriteMoviesAndSeriesCards()"
-                    [totalCount]="
-                        data.globalFavoriteItems().length -
-                        data.globalFavoriteLiveItems().length
-                    "
-                    [seeAllLink]="['/workspace/global-favorites']"
-                    [seeAllState]="favoriteMoviesAndSeriesSeeAllState()"
-                    [testId]="'dashboard-favorite-vod-rail'"
-                    [favoriteKeys]="data.xtreamFavoriteKeys()"
-                    [seenKeys]="data.xtreamWatchedMovieKeys()"
-                    (favoriteToggled)="onRailFavoriteToggled($event)"
-                />
-            }
-        </ng-template>
-
-        <ng-template #xtreamRecentlyAdded>
-            <!-- Xtream recently-added rails (only relevant if there are Xtream
-                 playlists): the old Aurora's « Nouveautés » films, then
-                 « Nouvelles séries », each with « Tout voir › » (choice C48 A).
-                 One setting and one skeleton gate cover the pair. -->
-            @if (
-                dashboardRails().xtreamRecentlyAdded &&
-                xtreamRecentlyAddedCards().length > 0
-            ) {
-                @if (xtreamRecentMovieCards().length > 0) {
-                    <lib-dashboard-rail
-                        [label]="
-                            'WORKSPACE.DASHBOARD.XTREAM_RECENTLY_ADDED'
-                                | translate
-                        "
-                        [items]="xtreamRecentMovieCards()"
-                        [totalCount]="data.xtreamRecentlyAddedMovies().length"
-                        [seeAllLink]="xtreamRecentMoviesSeeAllLink()"
-                        [newTitlesLink]="newTitlesLink()"
-                        [testId]="'dashboard-xtream-recently-added-rail'"
-                        [favoriteKeys]="data.xtreamFavoriteKeys()"
-                        [seenKeys]="data.xtreamWatchedMovieKeys()"
-                        (favoriteToggled)="onRailFavoriteToggled($event)"
-                        [reserveMetaLine]="recentlyAddedShowsAccount()"
-                    />
-                }
-                @if (xtreamRecentSeriesCards().length > 0) {
-                    <lib-dashboard-rail
-                        [label]="
-                            'WORKSPACE.DASHBOARD.XTREAM_RECENT_SERIES'
-                                | translate
-                        "
-                        [items]="xtreamRecentSeriesCards()"
-                        [totalCount]="data.xtreamRecentlyAddedSeries().length"
-                        [seeAllLink]="xtreamRecentSeriesSeeAllLink()"
-                        [newTitlesLink]="newTitlesLink()"
-                        [testId]="'dashboard-xtream-recent-series-rail'"
-                        [favoriteKeys]="data.xtreamFavoriteKeys()"
-                        [seenKeys]="data.xtreamWatchedMovieKeys()"
-                        (favoriteToggled)="onRailFavoriteToggled($event)"
-                        [reserveMetaLine]="recentlyAddedShowsAccount()"
-                    />
-                }
-            } @else if (railSkeletons.xtreamRecentlyAdded()) {
-                <lib-dashboard-rail-skeleton
-                    testId="dashboard-xtream-recently-added-rail-skeleton"
-                    [metaLine]="recentlyAddedShowsAccount()"
-                />
-                <lib-dashboard-rail-skeleton
-                    testId="dashboard-xtream-recent-series-rail-skeleton"
-                    [metaLine]="recentlyAddedShowsAccount()"
-                />
-            }
-        </ng-template>
-
-        <ng-template #tmdbRecommendations>
-            <!-- TMDB recommendations rail ("Because you watched"; opt-in; the PC, and a
-                 phone its PC serves: 3R-TEL-ACCUEIL-TMDB-F5).
-                 Both TMDB rails show the name alone under the poster: the year
-                 and the rating stay on the title's page (Hugo, 17 Nov 2026 at
-                 20:26); the account line only with more than one account. -->
-
-            @if (
-                dashboardRails().tmdbRecommendations &&
-                recommendationCards().length > 0
-            ) {
-                <lib-dashboard-rail
-                    [label]="recommendationsRailLabel()"
-                    [items]="recommendationCards()"
-                    [totalCount]="recommendationCards().length"
-                    [testId]="'dashboard-tmdb-recommendations-rail'"
-                    [favoriteKeys]="data.xtreamFavoriteKeys()"
-                    [seenKeys]="data.xtreamWatchedMovieKeys()"
-                    (favoriteToggled)="onRailFavoriteToggled($event)"
-                    [reserveMetaLine]="recentlyAddedShowsAccount()"
-                />
-            } @else if (railSkeletons.tmdbRecommendations()) {
-                <lib-dashboard-rail-skeleton
-                    testId="dashboard-tmdb-recommendations-rail-skeleton"
-                    [metaLine]="recentlyAddedShowsAccount()"
-                />
-            }
-        </ng-template>
-
-        <ng-template #tmdbTrending>
-            <!-- TMDB trending rail (opt-in; needs title matching: the PC, or a phone
-                 its PC serves) -->
-            @if (dashboardRails().tmdbTrending && trendingCards().length > 0) {
-                <lib-dashboard-rail
-                    [label]="'WORKSPACE.DASHBOARD.TMDB_TRENDING' | translate"
-                    [items]="trendingCards()"
-                    [totalCount]="trendingCards().length"
-                    [testId]="'dashboard-tmdb-trending-rail'"
-                    [favoriteKeys]="data.xtreamFavoriteKeys()"
-                    [seenKeys]="data.xtreamWatchedMovieKeys()"
-                    (favoriteToggled)="onRailFavoriteToggled($event)"
-                    [reserveMetaLine]="recentlyAddedShowsAccount()"
-                />
-            } @else if (railSkeletons.tmdbTrending()) {
-                <lib-dashboard-rail-skeleton
-                    testId="dashboard-tmdb-trending-rail-skeleton"
-                    [metaLine]="recentlyAddedShowsAccount()"
-                />
-            }
-        </ng-template>
-
-        @for (rail of railOrder(); track rail) {
-            <ng-container
-                [ngTemplateOutlet]="
-                    {
-                        continueWatching,
-                        recentlyWatchedLive,
-                        upcomingEpisodes,
-                        liveFavorites,
-                        favoriteMoviesAndSeries,
-                        xtreamRecentlyAdded,
-                        tmdbRecommendations,
-                        tmdbTrending,
-                    }[rail]
+        <!-- Continue watching (movies + series) -->
+        @if (
+            dashboardRails().continueWatching &&
+            continueWatchingCards().length > 0
+        ) {
+            <lib-dashboard-rail
+                [label]="'WORKSPACE.DASHBOARD.CONTINUE_WATCHING' | translate"
+                [items]="continueWatchingCards()"
+                [totalCount]="data.continueWatchingItems().length"
+                [seeAllLink]="['/workspace/global-recent']"
+                [seeAllState]="continueWatchingSeeAllState()"
+                [testId]="'dashboard-continue-watching-rail'"
+                [reserveMetaLine]="true"
+                aspectRatio="16 / 9"
+                [resume]="true"
+                [clearAllLabel]="'WORKSPACE.DASHBOARD.CLEAR_ROW' | translate"
+                [clearAllHint]="
+                    'WORKSPACE.DASHBOARD.CLEAR_CONTINUE_WATCHING_HINT'
+                        | translate
                 "
+                (actionSelected)="onContinueWatchingActionSelected($event)"
+                (clearAllRequested)="
+                    confirmClearRecentRail('continue-watching')
+                "
+            />
+        }
+
+        <!-- What to resume, all of it at the top: the films and series
+             above, then the channels watched last (Hugo, 17 Nov 2026 at
+             20:22: « les trucs reprendre(direct , film et series ) il
+             faudrait le smettres tout en haut »). -->
+        @if (
+            dashboardRails().recentlyWatchedLive &&
+            recentLiveCardsEnriched().length > 0
+        ) {
+            <lib-dashboard-rail
+                [label]="liveRailTitleKeyForSource('recent') | translate"
+                [items]="recentLiveCardsEnriched()"
+                [totalCount]="data.globalRecentLiveItems().length"
+                [seeAllLink]="['/workspace/global-recent']"
+                [seeAllState]="liveSeeAllState"
+                layout="channel"
+                [testId]="'dashboard-recent-live-rail'"
+                [clearAllLabel]="'WORKSPACE.DASHBOARD.CLEAR_ROW' | translate"
+                [clearAllHint]="
+                    'WORKSPACE.DASHBOARD.CLEAR_LIVE_HINT' | translate
+                "
+                (actionSelected)="onRecentLiveActionSelected($event)"
+                (clearAllRequested)="confirmClearRecentRail('live')"
+                (visibleCardsChanged)="
+                    liveEpg.setVisibleCards('recent', $event)
+                "
+            />
+        }
+
+        <!-- Holds the place of the resume rail it waits for, where that
+             rail will appear. -->
+        @if (railSkeletons.recentContent()) {
+            <lib-dashboard-rail-skeleton
+                [layout]="recentContentSkeletonLayout()"
+                testId="dashboard-recent-content-rail-skeleton"
+            />
+        }
+
+        <!-- Idea 77: the next episodes of the series he watches, by day,
+             right under what he resumes. -->
+        @if (upcoming.cards().length > 0) {
+            <lib-dashboard-rail
+                [label]="'WORKSPACE.DASHBOARD.UPCOMING_EPISODES' | translate"
+                [items]="upcoming.cards()"
+                [totalCount]="upcoming.cards().length"
+                [testId]="'dashboard-upcoming-rail'"
+                [reserveMetaLine]="true"
+            />
+        } @else if (railSkeletons.upcoming()) {
+            <lib-dashboard-rail-skeleton
+                testId="dashboard-upcoming-rail-skeleton"
+                [metaLine]="true"
+            />
+        }
+
+        <!-- Live favorites: no fallback. Recently watched live gets its own rail. -->
+        @if (
+            dashboardRails().liveFavorites &&
+            !showLiveFavoritesSkeleton() &&
+            liveFavoriteCardsEnriched().length > 0
+        ) {
+            <lib-dashboard-rail
+                [label]="liveRailTitleKeyForSource('favorites') | translate"
+                [items]="liveFavoriteCardsEnriched()"
+                [totalCount]="data.globalFavoriteLiveItems().length"
+                [seeAllLink]="['/workspace/global-favorites']"
+                [seeAllState]="liveSeeAllState"
+                layout="channel"
+                [testId]="'dashboard-live-favorites-rail'"
+                (visibleCardsChanged)="
+                    liveEpg.setVisibleCards('favorites', $event)
+                "
+            />
+        } @else if (railSkeletons.liveFavorites()) {
+            <lib-dashboard-rail-skeleton
+                layout="channel"
+                testId="dashboard-live-favorites-rail-skeleton"
+            />
+        }
+
+        <!-- The old Aurora's order: Resume (films and series, then the
+             channels watched last), favourite channels, favourite films and
+             series, then what is new; IPTVnator's TMDB rails follow. Never
+             the sources used lately (Hugo, 17 Nov 2026 at 21:13: « dans
+             accueil ne jamais montre les sources recement »): they keep
+             their own page, « Comptes ». -->
+        @if (
+            dashboardRails().favoriteMoviesAndSeries &&
+            favoriteMoviesAndSeriesCards().length > 0
+        ) {
+            <lib-dashboard-rail
+                [label]="
+                    'WORKSPACE.DASHBOARD.FAVORITE_MOVIES_AND_SERIES' | translate
+                "
+                [items]="favoriteMoviesAndSeriesCards()"
+                [totalCount]="
+                    data.globalFavoriteItems().length -
+                    data.globalFavoriteLiveItems().length
+                "
+                [seeAllLink]="['/workspace/global-favorites']"
+                [seeAllState]="favoriteMoviesAndSeriesSeeAllState()"
+                [testId]="'dashboard-favorite-vod-rail'"
+                [favoriteKeys]="data.xtreamFavoriteKeys()"
+                [seenKeys]="data.xtreamWatchedMovieKeys()"
+                (favoriteToggled)="onRailFavoriteToggled($event)"
+            />
+        }
+
+        <!-- Xtream recently-added rails (only relevant if there are Xtream
+             playlists): the old Aurora's « Nouveautés » films, then
+             « Nouvelles séries », each with « Tout voir › » (choice C48 A).
+             One setting and one skeleton gate cover the pair. -->
+        @if (
+            dashboardRails().xtreamRecentlyAdded &&
+            xtreamRecentlyAddedCards().length > 0
+        ) {
+            @if (xtreamRecentMovieCards().length > 0) {
+                <lib-dashboard-rail
+                    [label]="
+                        'WORKSPACE.DASHBOARD.XTREAM_RECENTLY_ADDED' | translate
+                    "
+                    [items]="xtreamRecentMovieCards()"
+                    [totalCount]="data.xtreamRecentlyAddedMovies().length"
+                    [seeAllLink]="xtreamRecentMoviesSeeAllLink()"
+                    [newTitlesLink]="newTitlesLink()"
+                    [testId]="'dashboard-xtream-recently-added-rail'"
+                    [favoriteKeys]="data.xtreamFavoriteKeys()"
+                    [seenKeys]="data.xtreamWatchedMovieKeys()"
+                    (favoriteToggled)="onRailFavoriteToggled($event)"
+                    [reserveMetaLine]="recentlyAddedShowsAccount()"
+                />
+            }
+            @if (xtreamRecentSeriesCards().length > 0) {
+                <lib-dashboard-rail
+                    [label]="
+                        'WORKSPACE.DASHBOARD.XTREAM_RECENT_SERIES' | translate
+                    "
+                    [items]="xtreamRecentSeriesCards()"
+                    [totalCount]="data.xtreamRecentlyAddedSeries().length"
+                    [seeAllLink]="xtreamRecentSeriesSeeAllLink()"
+                    [newTitlesLink]="newTitlesLink()"
+                    [testId]="'dashboard-xtream-recent-series-rail'"
+                    [favoriteKeys]="data.xtreamFavoriteKeys()"
+                    [seenKeys]="data.xtreamWatchedMovieKeys()"
+                    (favoriteToggled)="onRailFavoriteToggled($event)"
+                    [reserveMetaLine]="recentlyAddedShowsAccount()"
+                />
+            }
+        } @else if (railSkeletons.xtreamRecentlyAdded()) {
+            <lib-dashboard-rail-skeleton
+                testId="dashboard-xtream-recently-added-rail-skeleton"
+                [metaLine]="recentlyAddedShowsAccount()"
+            />
+            <lib-dashboard-rail-skeleton
+                testId="dashboard-xtream-recent-series-rail-skeleton"
+                [metaLine]="recentlyAddedShowsAccount()"
+            />
+        }
+
+        <!-- TMDB recommendations rail ("Because you watched"; opt-in; the PC, and a
+             phone its PC serves: 3R-TEL-ACCUEIL-TMDB-F5).
+             Both TMDB rails show the name alone under the poster: the year
+             and the rating stay on the title's page (Hugo, 17 Nov 2026 at
+             20:26); the account line only with more than one account. -->
+
+        @if (
+            dashboardRails().tmdbRecommendations &&
+            recommendationCards().length > 0
+        ) {
+            <lib-dashboard-rail
+                [label]="recommendationsRailLabel()"
+                [items]="recommendationCards()"
+                [totalCount]="recommendationCards().length"
+                [testId]="'dashboard-tmdb-recommendations-rail'"
+                [favoriteKeys]="data.xtreamFavoriteKeys()"
+                [seenKeys]="data.xtreamWatchedMovieKeys()"
+                (favoriteToggled)="onRailFavoriteToggled($event)"
+                [reserveMetaLine]="recentlyAddedShowsAccount()"
+            />
+        } @else if (railSkeletons.tmdbRecommendations()) {
+            <lib-dashboard-rail-skeleton
+                testId="dashboard-tmdb-recommendations-rail-skeleton"
+                [metaLine]="recentlyAddedShowsAccount()"
+            />
+        }
+
+        <!-- TMDB trending rail (opt-in; needs title matching: the PC, or a phone
+             its PC serves) -->
+        @if (dashboardRails().tmdbTrending && trendingCards().length > 0) {
+            <lib-dashboard-rail
+                [label]="'WORKSPACE.DASHBOARD.TMDB_TRENDING' | translate"
+                [items]="trendingCards()"
+                [totalCount]="trendingCards().length"
+                [testId]="'dashboard-tmdb-trending-rail'"
+                [favoriteKeys]="data.xtreamFavoriteKeys()"
+                [seenKeys]="data.xtreamWatchedMovieKeys()"
+                (favoriteToggled)="onRailFavoriteToggled($event)"
+                [reserveMetaLine]="recentlyAddedShowsAccount()"
+            />
+        } @else if (railSkeletons.tmdbTrending()) {
+            <lib-dashboard-rail-skeleton
+                testId="dashboard-tmdb-trending-rail-skeleton"
+                [metaLine]="recentlyAddedShowsAccount()"
             />
         }
     }

@@ -138,8 +138,7 @@ describe('TMDB through the PC (3R-TEL-ACTEUR-TMDB-F5)', () => {
                 '/tmdb/3/person/abc',
                 '/tmdb/3/person/-1',
                 '/tmdb/3/movie/1/account_states',
-                '/tmdb/3/search/person/31',
-                '/tmdb/3/search/company',
+                '/tmdb/3/search/person',
                 '/tmdb/3',
                 '/tmdb/4/list/1',
                 '/tmdb/30/person/31',
@@ -278,15 +277,9 @@ describe('TMDB through the PC (3R-TEL-ACTEUR-TMDB-F5)', () => {
         try {
             const api = new TmdbApiClient();
             const k = 'key';
-            const page = { providers: [8, 1796], region: 'FR', page: 1 };
             const calls: Promise<unknown>[] = [
-                api.getPlatforms('movie', 'FR', 'fr-FR', k),
-                api.getPlatforms('tv', 'FR', 'fr-FR', k),
-                api.getPlatformTitles('movie', page, 'fr-FR', k),
-                api.getPlatformTitles('tv', page, 'fr-FR', k),
                 api.searchMovie('Alien', 1979, 'fr-FR', k),
                 api.searchTv('Lost', null, 'fr-FR', k),
-                api.searchPerson('Jason Statham', 'fr-FR', k),
                 api.getMovieDetails(603, 'fr-FR', k),
                 api.getTvDetails(1399, 'fr-FR', k),
                 api.getMovieWithCredits(603, k),
@@ -308,7 +301,7 @@ describe('TMDB through the PC (3R-TEL-ACTEUR-TMDB-F5)', () => {
         } finally {
             spy.mockRestore();
         }
-        expect(asked.length).toBeGreaterThanOrEqual(23);
+        expect(asked.length).toBeGreaterThanOrEqual(18);
         for (const url of asked) {
             const { origin, pathname } = new URL(url);
             expect(`${origin}/3`).toBe(TMDB_UPSTREAM);

@@ -378,66 +378,6 @@ describe('HostedAudioRelay (C329 a, the phone asks the PC)', () => {
         expect(worker.postMessage).toHaveBeenCalledTimes(1);
     });
 
-    it("attach: tells its phone the PC's downloads, and opens one (idea 137)", async () => {
-        const { hosted } = setUp();
-        const film = {
-            id: 17,
-            playlistId: 'remote-1',
-            contentType: 'vod' as const,
-            xtreamId: 11,
-            categoryId: 101,
-            title: 'Synthetic Film',
-        };
-        const url = 'http://127.0.0.1:5000/film/tok/film.mkv';
-        const pcFilms = {
-            list: jest.fn().mockResolvedValue([film]),
-            open: jest.fn().mockResolvedValue(url),
-        };
-        const worker = Object.assign(new EventEmitter(), {
-            postMessage: jest.fn(),
-        });
-        hosted.attach(worker, pcFilms);
-
-        worker.emit('message', { audioRelayRequest: { id: 1, kind: 'films' } });
-        worker.emit('message', {
-            audioRelayRequest: { id: 2, kind: 'film', film: 17 },
-        });
-        await flush();
-
-        expect(worker.postMessage.mock.calls).toEqual([
-            [{ audioRelayAnswer: { id: 1, kind: 'films', films: [film] } }],
-            [{ audioRelayAnswer: { id: 2, kind: 'film', url } }],
-        ]);
-        expect(pcFilms.open.mock.calls).toEqual([[17]]);
-    });
-
-    it.each([
-        [
-            'they cannot be read',
-            {
-                list: () => Promise.reject(new Error('database is locked')),
-                open: () => Promise.reject(new Error('disk taken out')),
-            },
-        ],
-        ['it has none to give', undefined],
-    ])(
-        'tells its phone of no download when %s, and never throws (idea 137)',
-        async (_said, pcFilms) => {
-            const { hosted } = setUp();
-
-            expect(
-                await hosted.answer({ id: 1, kind: 'films' }, pcFilms)
-            ).toEqual({ id: 1, kind: 'films', films: [] });
-            expect(
-                await hosted.answer({ id: 2, kind: 'film', film: 17 }, pcFilms)
-            ).toEqual({ id: 2, kind: 'film', url: null });
-            for (const film of ['17', 1.5, undefined])
-                expect(
-                    parseHostedAudioRelayRequest({ id: 3, kind: 'film', film })
-                ).toBeNull();
-        }
-    );
-
     it('reads a missing or broken `after` as 0', () => {
         expect(
             parseHostedAudioRelayRequest({

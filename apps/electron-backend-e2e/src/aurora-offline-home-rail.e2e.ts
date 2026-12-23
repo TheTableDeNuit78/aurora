@@ -178,9 +178,9 @@ test('Aurora offline: the home page heads with what is downloaded, one click pla
         await cards.nth(0).click();
         await expect(player).toBeVisible();
         expect(page.url()).toContain('/workspace/downloads/2');
-        await expect
-            .poll(() => playedFiles(app))
-            .toEqual(['/fictional/downloads/city-lights.mp4']);
+        expect(await playedFiles(app)).toEqual([
+            '/fictional/downloads/city-lights.mp4',
+        ]);
         await page.getByTestId('workspace-header-back').click();
         await expect(cards).toHaveCount(2);
         expect(page.url()).toBe(url);
@@ -188,12 +188,10 @@ test('Aurora offline: the home page heads with what is downloaded, one click pla
         await cards.nth(1).focus();
         await page.keyboard.press('Enter');
         await expect(player).toBeVisible();
-        await expect
-            .poll(() => playedFiles(app))
-            .toEqual([
-                '/fictional/downloads/city-lights.mp4',
-                '/fictional/downloads/observatory.mp4',
-            ]);
+        expect(await playedFiles(app)).toEqual([
+            '/fictional/downloads/city-lights.mp4',
+            '/fictional/downloads/observatory.mp4',
+        ]);
         await page.getByTestId('workspace-header-back').click();
         await expect(cards).toHaveCount(2);
 

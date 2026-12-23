@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { PcFilmsService } from '@iptvnator/services';
 import { ContentHeroComponent } from '@iptvnator/ui/components';
 import { SerialDetailsComponent } from './serial-details.component';
 import {
@@ -108,29 +107,6 @@ describe('SerialDetailsComponent — the head drawn from the list (C141 a)', () 
             host().querySelector('[data-test-id="episodes-skeleton-section"]')
         ).toBeNull();
         expect(host().querySelector('app-season-container')).not.toBeNull();
-    });
-
-    it('says, on the phone, that one of its episodes is on its PC (idea 137)', () => {
-        const films = TestBed.inject(PcFilmsService)['list'];
-        const episodeOf = (xtreamId: number, playlistId = 'xtream-1') => ({
-            id: 41,
-            playlistId,
-            contentType: 'episode' as const,
-            xtreamId: 1001,
-            categoryId: 3,
-            title: 'E1',
-            series: { xtreamId, title: 'Series' },
-        });
-        stubs.selectedItem.set(loadedSeries());
-        const chip = () => {
-            fixture.detectChanges();
-            return host().querySelector('[data-test-id="detail-on-pc"]');
-        };
-
-        films.set([episodeOf(104), episodeOf(103, 'xtream-2')]);
-        expect(chip()).toBeNull();
-        films.set([episodeOf(103)]);
-        expect(chip()?.textContent).toContain('DOWNLOADS.ON_PC');
     });
 
     // Hugo, 27 Nov 2026 at 16:58 (« B »): a series whose poster breaks tries

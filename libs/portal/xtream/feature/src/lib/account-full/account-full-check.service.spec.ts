@@ -31,7 +31,6 @@ import {
 } from './account-full-check.service';
 import { AccountFullSheetComponent } from './account-full-sheet.component';
 import { ACCOUNT_AHEAD_FRESH_MS } from './account-place-ahead';
-import { CONNECTION_AHEAD_FRESH_MS } from './connection-ahead';
 import { PlaybackDownloadPauseService } from './playback-download-pause.service';
 
 const ACCOUNT = {
@@ -755,14 +754,6 @@ describe('AccountFullCheckService (compte plein)', () => {
                 DownloadItem[]
             >;
         beforeEach(() => jest.useFakeTimers());
-        /** Idea 172: the connections the page asks its browser to open ahead. */
-        const hints = () =>
-            Array.from(
-                document.head.querySelectorAll<HTMLLinkElement>(
-                    'link[rel="preconnect"]'
-                )
-            );
-        afterEach(() => hints().forEach((hint) => hint.remove()));
         /** A fiche looked at, its account's answer there. */
         const looked = async (...args: Parameters<typeof setup>) => {
             const app = setup(...args);
@@ -872,39 +863,6 @@ describe('AccountFullCheckService (compte plein)', () => {
             streams.begin(MY_FILM);
             service.askAhead(PLAYLIST);
             expect(getAccountInfo).not.toHaveBeenCalled();
-            expect(hints()).toEqual([]);
-        });
-
-        it('opens the connection to the provider too, the account not named; again before it closes, or for another provider (idea 172)', () => {
-            const { service } = setup(FREE);
-            /** The connection asked for once a fiche of this provider is looked at. */
-            const looksAt = (serverUrl: string) => {
-                service.askAhead({ ...PLAYLIST, serverUrl });
-                // One in the page: those before it ask nothing more.
-                expect(hints()).toHaveLength(1);
-                return hints()[0];
-            };
-            const mine = ' http://u:p@x.example:8080/get.php?username=u ';
-            const first = looksAt(mine);
-            expect(first.href).toBe('http://x.example:8080/');
-
-            jest.advanceTimersByTime(CONNECTION_AHEAD_FRESH_MS - 1);
-            expect(looksAt(mine)).toBe(first);
-            jest.advanceTimersByTime(1);
-            const second = looksAt(mine);
-            expect(second).not.toBe(first);
-            expect(second.href).toBe(first.href);
-
-            const other = looksAt('https://y.example');
-            expect(other.href).toBe('https://y.example/');
-            // The PC's clock set back an hour: that one is not kept for it.
-            jest.setSystemTime(Date.now() - 3_600_000);
-            expect(looksAt('https://y.example')).not.toBe(other);
-
-            // Nothing to connect to: the last one stays.
-            const last = hints()[0];
-            expect(looksAt('file:///C:/film.mp4')).toBe(last);
-            expect(looksAt('no address')).toBe(last);
         });
 
         it('pauses this app’s download as a start that asked does (C226 b)', async () => {

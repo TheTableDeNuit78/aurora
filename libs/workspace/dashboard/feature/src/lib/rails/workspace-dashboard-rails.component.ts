@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -8,7 +7,6 @@ import {
     untracked,
 } from '@angular/core';
 import {
-    normalizeDashboardRailOrder,
     normalizeDashboardRailsSettings,
     playlistDisplayLabel,
 } from '@iptvnator/shared/interfaces';
@@ -82,7 +80,6 @@ import { DashboardPortalLiveEpgPresenter } from './dashboard-portal-live-epg.pre
 import { DashboardHeroComponent } from './dashboard-hero.component';
 import { DashboardProviderNoticeComponent } from './dashboard-provider-notice.component';
 import { DashboardOfflineRailComponent } from './dashboard-offline-rail.component';
-import { injectPcFilmCards } from './dashboard-pc-film-cards';
 import { buildLiveEpgCardsForEnabledRails } from './dashboard-live-epg.utils';
 import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
 import { DashboardLiveEpgClock } from './dashboard-live-epg-clock';
@@ -100,7 +97,7 @@ import {
     CONTINUE_WATCHING_RAIL_LIMIT,
     liveRailTitleKeyForSource,
     RAIL_ITEM_LIMIT,
-    recentContentSkeletonRail,
+    recentContentSkeletonLayout,
     recentlyAddedSeeAllLink,
     shouldShowLiveFavoritesSkeleton,
     shouldShowRecentContentSkeleton,
@@ -127,7 +124,6 @@ export const CLEAR_RECENT_UNDO_MS = 10_000;
         DashboardRailSkeletonComponent,
         EmptyStateComponent,
         MatIcon,
-        NgTemplateOutlet,
         RouterLink,
         TranslatePipe,
     ],
@@ -173,10 +169,6 @@ export class WorkspaceDashboardRailsComponent {
     readonly liveRailTitleKeyForSource = liveRailTitleKeyForSource;
     readonly dashboardRails = computed(() =>
         normalizeDashboardRailsSettings(this.settingsStore.dashboardRails?.())
-    );
-    /** The rows' order, his own once chosen (idea 195). */
-    readonly railOrder = computed(() =>
-        normalizeDashboardRailOrder(this.settingsStore.dashboardRailOrder?.())
     );
 
     readonly continueWatchingBaseCards = computed<DashboardRailCard[]>(() => {
@@ -232,9 +224,8 @@ export class WorkspaceDashboardRailsComponent {
         )
     );
 
-    /** The row that skeleton waits for: it stands in that row's place. */
-    readonly recentContentRail = computed(() =>
-        recentContentSkeletonRail(
+    readonly recentContentSkeletonLayout = computed(() =>
+        recentContentSkeletonLayout(
             this.dashboardRails(),
             this.recentContentLoading()
         )
@@ -333,9 +324,6 @@ export class WorkspaceDashboardRailsComponent {
     /** « Nouveautés › » on both rows while a list is kept (3R-NOUVEAUTES-ECRAN). */
     readonly newTitlesLink = injectNewTitlesLink();
 
-    /** Idea 137: on the phone, what is downloaded on its PC. */
-    readonly pcFilmCards = injectPcFilmCards();
-
     readonly xtreamRecentSeriesSeeAllLink = computed(() =>
         recentlyAddedSeeAllLink(this.data.xtreamRecentlyAddedSeries(), 'series')
     );
@@ -396,7 +384,6 @@ export class WorkspaceDashboardRailsComponent {
             hasPlaylists: this.hasPlaylists(),
             // Each as its block in the template decides it.
             railsShown: [
-                () => this.pcFilmCards().length > 0,
                 () =>
                     rails.continueWatching &&
                     this.continueWatchingCards().length > 0,

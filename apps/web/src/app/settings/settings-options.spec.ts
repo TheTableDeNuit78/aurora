@@ -92,6 +92,24 @@ describe('buildSettingsSectionNavItems', () => {
         }
     });
 
+    // The phone app reads the Firebase backup itself (the mobile app, 4.2);
+    // a phone's browser still has no Backup (C395 c).
+    it('offers Backup in the phone app, held upright too, never in a phone’s browser', () => {
+        const app = globalThis as { AuroraPhone?: unknown };
+        const offered = () =>
+            buildSettingsSectionNavItems({
+                supportsEpg: true,
+                supportsPcLayout: false,
+            }).find((item) => item.id === 'backup')?.visible;
+        expect(offered()).toBe(false);
+        app.AuroraPhone = { tell: jest.fn() };
+        try {
+            expect(offered()).toBe(true);
+        } finally {
+            delete app.AuroraPhone;
+        }
+    });
+
     it('every nav id renders a section page in the settings template', () => {
         const navIds = new Set(
             buildSettingsSectionNavItems({

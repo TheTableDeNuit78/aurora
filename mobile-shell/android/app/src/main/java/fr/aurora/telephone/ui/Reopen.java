@@ -70,7 +70,7 @@ final class Reopen extends PhonePart {
         String film;
     }
 
-    /** The files, never on the screen's thread, one after the other ({@link SettingsCopy}'s too). */
+    /** The files, never on the screen's thread, one after the other ({@link SettingsCopy}'s and {@link Vault}'s too). */
     static final ExecutorService DISK = Executors.newSingleThreadExecutor();
     /** Of the app, not of its screen: another one takes over when the page's process dies. */
     private static Kept kept = new Kept();

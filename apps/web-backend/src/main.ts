@@ -9,7 +9,6 @@ import { createParentAudioRelayLink } from './app/audio-relay/parent-audio-relay
 import { createHostedWebApp } from './app/hosted-web-app';
 import { listenHosted } from './app/hosted-listener';
 import { closeGracefully } from './app/graceful-shutdown';
-import { createHostedPcFilms } from './app/pc-films/hosted-pc-films';
 import { createWebBackendApp } from './app/web-backend-app';
 import { createParentTmdbKey } from './app/tmdb-proxy/parent-tmdb-key';
 import { createParentPcStops } from './app/storage/parent-pc-stops';
@@ -89,26 +88,20 @@ async function start(): Promise<void> {
         );
         let stopping = false;
         try {
-            // Idea 137: what is downloaded on the PC, watched on its phone.
-            const pcFilms = createHostedPcFilms({
-                accessToken: config.accessToken,
-                link: relayLink,
-            });
             // T3 (C245 b): a device's write, for the PC to take at once.
             const hostedApp = createHostedWebApp(
                 app,
                 hostedAssets,
                 (path) => parentPort!.postMessage({ changed: path }),
                 [
-                    pcFilms.router,
                     createHostedAudioRelayRouter({
                         accessToken: config.accessToken,
-                        link: pcFilms.link,
+                        link: relayLink,
                     }),
                     // C510 B: the phone's probe, asked of the PC's own.
                     createHostedStreamProbeRouter({
                         accessToken: config.accessToken,
-                        link: pcFilms.link,
+                        link: relayLink,
                     }),
                 ]
             );

@@ -322,13 +322,6 @@ async function twoSecondsPlayed(
     return { frames, rate: frames / (after.time - before.time) };
 }
 
-/** The film's own second, as the little window writes it (« 0:12 / 0:30 »). */
-async function secondShown(float: Page): Promise<number> {
-    const shown = await floatPart(float, 'mini-float-time').innerText();
-    const [minutes, seconds] = shown.split(' / ')[0].split(':').map(Number);
-    return minutes * 60 + seconds;
-}
-
 /** What the main process sees of the little window and of Aurora's. */
 interface FloatSeen {
     readonly onTop: boolean;
@@ -358,54 +351,6 @@ async function floatSeen(app: LaunchedElectronApp): Promise<FloatSeen> {
             auroraReduced: aurora.isMinimized(),
         };
     });
-}
-
-/**
- * The little window pulled to 640 px wide, a few pixels too high, then let go
- * (Electron's own event: the tests hold no real edge). Gives its size then.
- */
-async function pullFloatBigger(app: LaunchedElectronApp): Promise<Rect> {
-    const inFloat = (step: 'pull' | 'let go') =>
-        app.electronApp.evaluate(({ BrowserWindow }, what) => {
-            const float = BrowserWindow.getAllWindows().find(
-                (win) => win.webContents.getURL() === 'about:blank'
-            );
-            if (!float) {
-                throw new Error('no little window');
-            }
-            const { x, y } = float.getBounds();
-            if (what === 'pull') {
-                float.setBounds({
-                    x: x - 240,
-                    y: y - 140,
-                    width: 640,
-                    height: 456,
-                });
-            } else {
-                float.emit('resized');
-            }
-        }, step);
-    await inFloat('pull');
-    await expect
-        .poll(async () => (await floatSeen(app)).bounds.width)
-        .toBe(640);
-    await inFloat('let go');
-    await expect
-        .poll(async () => (await floatSeen(app)).bounds.height)
-        .toBe(449);
-    return (await floatSeen(app)).bounds;
-}
-
-/** The main process tells Aurora's page where the mouse is (idea 2). */
-async function tellPointer(
-    app: LaunchedElectronApp,
-    over: boolean
-): Promise<void> {
-    await app.electronApp.evaluate(({ BrowserWindow }, told) => {
-        BrowserWindow.getAllWindows()
-            .find((win) => win.webContents.getURL() !== 'about:blank')
-            ?.webContents.send('WINDOW:MINI_FLOAT_POINTER', told);
-    }, over);
 }
 
 /** Aurora's own window (the one that is not about:blank) is reduced. */
@@ -846,22 +791,6 @@ test.describe("The PC's mini-player (4b-1)", () => {
                     test.info().outputPath('mini-pc-flottant.png'),
             });
 
-            // Idea 2: on its picture, ten seconds back and on, while the
-            // mouse is over it; a film alone has nothing after it, and this
-            // one no subtitles.
-            const forward = floatPart(float, 'mini-float-forward');
-            const extras = forward.locator('..');
-            await expect(extras).toHaveCSS('opacity', '0');
-            await tellPointer(app, true);
-            await expect(extras).toHaveCSS('opacity', '1');
-            await expect(floatPart(float, 'mini-float-next')).toBeHidden();
-            await expect(floatPart(float, 'mini-float-subtitles')).toBeHidden();
-            await float.screenshot({
-                path: test.info().outputPath('mini-pc-flottant-souris.png'),
-            });
-            await tellPointer(app, false);
-            await expect(extras).toHaveCSS('opacity', '0');
-
             // The pin: let go behind the other windows, then on top again.
             const pin = floatPart(float, 'mini-float-pin');
             await expect(pin).toHaveAttribute('aria-pressed', 'true');
@@ -920,56 +849,6 @@ test.describe("The PC's mini-player (4b-1)", () => {
             await expect.poll(async () => (await video()).muted).toBe(true);
             await expect(sound).toHaveAttribute('aria-pressed', 'true');
 
-            // Idea 2 — ten seconds on, then back, in Aurora's own film, by
-            // the time the little window writes: the clip has no sound, so the
-            // PC's relay plays the film, and each jump starts its <video>
-            // again from 0.
-            const at = () => secondShown(float);
-            await page.evaluate(() => {
-                const own = document.querySelector<HTMLVideoElement>(
-                    'video[data-e2e-mini="same"]'
-                );
-                if (own) own.currentTime = 1;
-            });
-            await expect.poll(at).toBeLessThan(5);
-            const start = await at();
-            await forward.click();
-            await expect
-                .poll(at, { timeout: 15_000 })
-                .toBeGreaterThanOrEqual(start + 10);
-            const further = await at();
-            await floatPart(float, 'mini-float-back').click();
-            await expect
-                .poll(at, { timeout: 15_000 })
-                .toBeLessThan(further - 5);
-            // Its sound cut and Aurora reduced, the film goes on from there.
-            await expect
-                .poll(async () => (await played(page)).time, {
-                    timeout: 15_000,
-                })
-                .toBeGreaterThan(3);
-            // The two jumps loaded it again; from here on, nothing may.
-            await page.evaluate(() => Reflect.set(window, '__e2eEmptied', 0));
-            // Pulled bigger: the picture alone grows, whole; the top and the
-            // row stay as drawn.
-            const pulled = await pullFloatBigger(app);
-            const drawn = async () =>
-                Promise.all(
-                    [
-                        float.locator('.haut'),
-                        floatPart(float, 'mini-float-picture'),
-                        float.locator('.rangee'),
-                    ].map(async (part) =>
-                        Math.round((await rectOf(part)).height)
-                    )
-                );
-            await expect.poll(drawn).toEqual([38, 353, 56]);
-            await forward.hover();
-            await expect(extras).toHaveCSS('opacity', '1');
-            await float.screenshot({
-                path: test.info().outputPath('mini-pc-flottant-640.png'),
-            });
-
             // « Open Aurora »: Aurora back in front, the little window gone,
             // the mini back in the app, the same film going on.
             const gone = float.waitForEvent('close');
@@ -984,8 +863,6 @@ test.describe("The PC's mini-player (4b-1)", () => {
             // mini left. Its own test before, from the same film in the mini:
             // one launch less (the hunt for tests, 22 Dec 2026).
             const again = await reduceAurora(app);
-            // Idea 2: as big as he left it, and where.
-            expect((await floatSeen(app)).bounds).toEqual(pulled);
             const closed = again.waitForEvent('close');
             await floatPart(again, 'mini-float-close').click();
             await closed;

@@ -51,9 +51,9 @@ export function readAudioTracks(value: unknown): AudioRelayAudioTrack[] | null {
 const MAX_SUBTITLE_TRACKS = 16;
 
 /**
- * 3R-TEL-SOUS-TITRES-EMBLEE-F5: the film's subtitle tracks as the server gives
- * them; null for anything else — one wrong entry and none is trusted. Their
- * index counts those it cannot show too (`-map 0:s:N`): any place.
+ * 3R-TEL-SOUS-TITRES-EMBLEE-F5: the film's text subtitle tracks as the server
+ * gives them; null for anything else — one wrong entry and none is trusted.
+ * Their index counts the picture ones too (`-map 0:s:N`): any place.
  */
 export function readSubtitleTracks(
     value: unknown
@@ -63,10 +63,7 @@ export function readSubtitleTracks(
     const tracks: AudioRelaySubtitleTrack[] = [];
     for (const entry of value as unknown[]) {
         if (!entry || typeof entry !== 'object') return null;
-        const { index, language, title, picture } = entry as Record<
-            string,
-            unknown
-        >;
+        const { index, language, title } = entry as Record<string, unknown>;
         if (
             typeof index !== 'number' ||
             !Number.isInteger(index) ||
@@ -75,13 +72,7 @@ export function readSubtitleTracks(
             typeof title !== 'string'
         )
             return null;
-        tracks.push({
-            index,
-            language,
-            title,
-            // Idea 17: a Blu-ray's or a DVD's, which are pictures.
-            ...(picture === 'bluray' || picture === 'dvd' ? { picture } : {}),
-        });
+        tracks.push({ index, language, title });
     }
     return tracks;
 }

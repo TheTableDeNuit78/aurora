@@ -89,13 +89,6 @@ export class PlayingAnywhereService {
         return there.length ? [...here, ...there] : here;
     });
 
-    /** {@link playingNow} without this app's films asleep (IDEE-160). */
-    readonly connectedNow: Signal<readonly string[]> = computed(() => {
-        const here = this.streams.connectedNow();
-        const there = this.elsewhere();
-        return there.length ? [...here, ...there] : here;
-    });
-
     constructor() {
         if (typeof window === 'undefined') return;
         const take = () => {

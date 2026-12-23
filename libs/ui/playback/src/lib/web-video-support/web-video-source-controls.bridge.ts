@@ -77,7 +77,6 @@ export class WebVideoSourceControlsBridge {
         }
 
         this.subtitleStyle.attach(this.config.video);
-        this.passDialogueOnly();
         this.config.adapter.attach(this.config.video, {
             isLive: this.config.isLive,
             getDuration: () => this.readDuration(),
@@ -90,14 +89,8 @@ export class WebVideoSourceControlsBridge {
             setSubtitleDelay: (seconds) =>
                 this.tracks.setSubtitleDelay(seconds),
             canAdjustSubtitleDelay: () => this.tracks.canAdjustSubtitleDelay(),
-            getSubtitleFrameRate: () => this.tracks.getSubtitleFrameRate(),
-            setSubtitleFrameRate: (rate) =>
-                this.tracks.setSubtitleFrameRate(rate),
             getSubtitleStyle: () => this.subtitleStyle.current(),
-            setSubtitleStyle: (style) => {
-                this.subtitleStyle.set(style);
-                this.passDialogueOnly();
-            },
+            setSubtitleStyle: (style) => this.subtitleStyle.set(style),
             getQualityLevels: () => this.tracks.getQualityLevels(),
             setQualityLevel: (id) => this.tracks.setQualityLevel(id),
             isAutoQualityEnabled: () => this.tracks.isAutoQualityEnabled(),
@@ -156,13 +149,6 @@ export class WebVideoSourceControlsBridge {
             this.attached = false;
         }
         this.destroyed = true;
-    }
-
-    /** Idea 18: the one part of the style that is not a `::cue` rule. */
-    private passDialogueOnly(): void {
-        this.tracks.setDialogueOnly(
-            this.subtitleStyle.current().dialogueOnly === true
-        );
     }
 
     private pickExternalSubtitle(): void {
