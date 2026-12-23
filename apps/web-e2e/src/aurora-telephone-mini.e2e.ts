@@ -14,8 +14,7 @@ import {
  * en plein écran le met en petit, en bas à droite, sans couper le film ; le
  * 2e retour quitte la fiche et le mini reste ; « en grand » ramène la fiche
  * gardée telle quelle, même après une autre fiche ouverte entre-temps ; ✕
- * ferme. L'image tirée vers le bas fait comme ‹ (idée 179). Sur le PC, rien
- * ne change : « Fermer le lecteur » ferme.
+ * ferme. Sur le PC, rien ne change : « Fermer le lecteur » ferme.
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-mini`
  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
@@ -108,39 +107,6 @@ async function reduire(page: Page): Promise<void> {
         }
         await retour(page).click({ timeout: 1_500 });
     }).toPass({ timeout: 15_000 });
-}
-
-/**
- * Un doigt qui tire l'image vers le bas, de `part` de sa hauteur (idée 179) :
- * de vrais touchers, que Chromium peut prendre pour lui (`touch-action`).
- */
-async function tirer(
-    page: Page,
-    part: number,
-    avantDeLacher?: () => Promise<void>
-): Promise<void> {
-    const b = await page.locator('video').boundingBox();
-    expect(b).not.toBeNull();
-    if (!b) return;
-    const doigt = await page.context().newCDPSession(page);
-    const envoyer = (type: 'touchStart' | 'touchMove', fait: number) =>
-        doigt.send('Input.dispatchTouchEvent', {
-            type,
-            touchPoints: [
-                {
-                    x: b.x + b.width / 2,
-                    y: b.y + b.height * (0.25 + part * fait),
-                },
-            ],
-        });
-    await envoyer('touchStart', 0);
-    for (const fait of [0.3, 0.6, 1]) await envoyer('touchMove', fait);
-    await avantDeLacher?.();
-    await doigt.send('Input.dispatchTouchEvent', {
-        type: 'touchEnd',
-        touchPoints: [],
-    });
-    await doigt.detach();
 }
 
 /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
@@ -265,25 +231,8 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
                 JSON.stringify({ x: 12, y: 600, width: 366 })
             )
         );
-        // L'idée 179 : tirée un peu, l'image remonte ; plus loin, elle suit le
-        // doigt et devient la petite vidéo, le même film.
-        const haut = async () =>
-            Math.round((await lecteur(page).boundingBox())?.y ?? -1);
-        await tirer(page, 0.07, async () => {
-            await expect.poll(haut).toBe(Math.round(DEBOUT.height * 0.07));
-        });
-        await expect.poll(haut).toBe(0);
-        await expect(mini(page)).toHaveCount(0);
-        await tirer(page, 0.4, async () => {
-            await expect.poll(haut).toBe(Math.round(DEBOUT.height * 0.4));
-            await page.screenshot({
-                path: testInfo.outputPath('tirer-vers-le-bas.png'),
-            });
-        });
+        await reduire(page);
         await expect(mini(page)).toBeVisible();
-        await expect(page.locator('video[data-marque="le-film"]')).toHaveCount(
-            1
-        );
         await expect.poll(() => largeursDuMilieu(page)).toEqual([48, 56, 48]);
         await page.screenshot({
             path:

@@ -57,7 +57,7 @@ const SEARCH_JOINERS_REGEXP = /['’‘ʼ`´\-‐‑]/g;
  */
 const SIGNS_AND_SPACES_REGEXP = /[\s.,:;!?()[\]{}"«»“”„|/\\_]+/g;
 /** More than `toLowerCase()`: marks, joiners, signs, double spaces. */
-const NEEDS_FULL_FOLD_REGEXP = /[^ -~]|['`.,:;!?()[\]{}"|/\\_-]| {2}/;
+export const NEEDS_FULL_FOLD_REGEXP = /[^ -~]|['`.,:;!?()[\]{}"|/\\_-]| {2}/;
 /**
  * « œ » and « æ », letters of their own to Unicode, two to whoever types
  * them; the Greek final « ς », which `toLowerCase()` writes for a « Σ » that

@@ -127,7 +127,6 @@ describe('PlayerControlsComponent dock', () => {
                     LIVE_BADGE: 'LIVE',
                     DURATION_UNKNOWN: 'Duration unknown',
                     PROGRAMME_ON_AIR: '{{title}}, {{start}} to {{stop}}',
-                    LIVE_HELD: 'You can go back {{time}}',
                 },
             },
         });
@@ -342,63 +341,6 @@ describe('PlayerControlsComponent dock', () => {
                 expect(clock('start')).toBe('10:00 PM');
                 expect(clock('stop')).toBe('10:20 PM');
                 expect(filled()).toBe('50%');
-            });
-
-            // Idea 43: a mark as far back as one can go; once one went back, a
-            // point where the picture is. An hour is 3,600 s: 36 s are 1 %.
-            it('marks how far back one can go, and where the picture is, nothing to drag', () => {
-                const left = (part: string) =>
-                    query(`.player-controls__timeline-${part}`)?.style.left;
-                fake.commands.seekBy.mockImplementation((step) =>
-                    fake.state.update((current) => ({
-                        ...current,
-                        positionSeconds: current.positionSeconds + step,
-                        liveHeld: { behindSeconds: 54, aheadSeconds: 38 },
-                    }))
-                );
-                setCapabilities({ seek: false, liveBack: true });
-                setState({
-                    canSeek: false,
-                    isLive: true,
-                    status: 'playing',
-                    positionSeconds: 100,
-                    liveHeld: { behindSeconds: 90, aheadSeconds: 2 },
-                });
-                fixture.detectChanges();
-                expect(left('marker')).toBe('22.5%');
-                expect(filled()).toBe('25%');
-                expect(query('.player-controls__timeline-knob')).toBeNull();
-
-                component.seekBy(-36);
-                fixture.detectChanges();
-                expect(left('marker')).toBe('22.5%');
-                expect(left('knob')).toBe('24%');
-                expect(filled()).toBe('24%');
-                expect(
-                    query('.player-controls__timeline-ahead')?.style.width
-                ).toBe('1%');
-                expect(query('.player-controls__slider--timeline')).toBeNull();
-
-                // Held since before the programme began: its start.
-                onAir.set({
-                    title: 'Météo',
-                    startMs: Date.now() - 36_000,
-                    stopMs: Date.now() + 3_564_000,
-                });
-                fixture.detectChanges();
-                expect(left('marker')).toBe('0%');
-
-                // Without a programme, the bar is the last three minutes.
-                onAir.set(null);
-                fixture.detectChanges();
-                const held = query(
-                    '[data-test-id="player-controls-live-held"]'
-                );
-                expect(held?.getAttribute('aria-label')).toBe(
-                    'You can go back 0:54'
-                );
-                expect(left('marker')).toBe('50%');
-                expect(left('knob')).toBe('80%');
             });
 
             it('leaves LIVE alone without a programme, and a film, an archive still loading or a seekable stream its own bar', () => {

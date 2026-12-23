@@ -1,313 +1,1664 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts
-index 0d96b674..ad019e5e 100644
---- a/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts
-@@ -365,9 +365,7 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
-             expect(derniere.y + derniere.height).toBeLessThanOrEqual(onglet.y);
+diff --git a/apps/electron-backend-e2e/src/aurora-library-disk-removal.e2e.ts b/apps/electron-backend-e2e/src/aurora-library-disk-removal.e2e.ts
+index 8c6ea328..44ecda53 100644
+--- a/apps/electron-backend-e2e/src/aurora-library-disk-removal.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-library-disk-removal.e2e.ts
+@@ -1,5 +1,5 @@
+-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'fs';
+-import { basename, join } from 'path';
++import { existsSync, mkdirSync, rmSync } from 'fs';
++import { join } from 'path';
+ import type { Page } from '@playwright/test';
+ import {
+     addXtreamPortal,
+@@ -7,7 +7,6 @@ import {
+     createMutableTextServer,
+     expect,
+     launchElectronApp,
+-    type LaunchedElectronApp,
+     resetMockServers,
+     test,
+     waitForXtreamWorkspaceReady,
+@@ -25,10 +24,6 @@ import {
+  * its size, then the files deleted from the disk for good and their rows
+  * gone; a file that cannot go stays, and the message says why. Everything on
+  * a throwaway folder under the test's own data directory.
+- *
+- * Idea 145 (Hugo's pick): the two files left then — one lost, « Find the
+- * file… », one on the disk, « Move to… » — for real on the disk. jest holds
+- * the copy to another disk; here, only what it shows.
+  */
  
-             // Chaque bouton se touche sur 48 points (l'app mobile, 3.31).
--            await expect
--                .poll(() => tropPetits(page), { message: 'trop petits' })
--                .toEqual([]);
-+            expect(await tropPetits(page), 'trop petits').toEqual([]);
-         });
+ async function getPlaylistId(page: Page, title: string): Promise<string> {
+@@ -85,61 +80,6 @@ async function finishedPaths(
+     return paths;
+ }
+ 
+-/** Windows' own dialog answers `path`. */
+-async function dialogAnswers(
+-    app: LaunchedElectronApp,
+-    path: string
+-): Promise<void> {
+-    await app.electronApp.evaluate(({ dialog }, chosen) => {
+-        dialog.showOpenDialog = async () =>
+-            ({
+-                canceled: false,
+-                filePaths: [chosen],
+-            }) as Awaited<ReturnType<typeof dialog.showOpenDialog>>;
+-    }, path);
+-}
+-
+-/**
+- * Windows' folder dialog stays open while the main process tells a copy to
+- * another disk: the machine may have one disk, where a move is instant.
+- * Returns what closes it, no folder chosen.
+- */
+-async function dialogHeldDuringCopy(
+-    app: LaunchedElectronApp,
+-    downloadId: number
+-): Promise<() => Promise<void>> {
+-    await app.electronApp.evaluate(({ BrowserWindow, dialog }, id) => {
+-        const main = globalThis as typeof globalThis & {
+-            e2eCloseDialog?: () => void;
+-        };
+-        dialog.showOpenDialog = () =>
+-            new Promise<Awaited<ReturnType<typeof dialog.showOpenDialog>>>(
+-                (resolve) => {
+-                    main.e2eCloseDialog = () =>
+-                        resolve({ canceled: true, filePaths: [] });
+-                    for (const { webContents } of BrowserWindow.getAllWindows())
+-                        webContents.send('DOWNLOADS_RELOCATE_PROGRESS', {
+-                            downloadId: id,
+-                            movedBytes: 1_200_000_000,
+-                            totalBytes: 3_100_000_000,
+-                        });
+-                }
+-            );
+-    }, downloadId);
+-    return () =>
+-        app.electronApp.evaluate(() =>
+-            (
+-                globalThis as typeof globalThis & {
+-                    e2eCloseDialog?: () => void;
+-                }
+-            ).e2eCloseDialog?.()
+-        );
+-}
+-
+-function said(page: Page, words: string | RegExp) {
+-    return page.locator('mat-snack-bar-container').filter({ hasText: words });
+-}
+-
+ /** The box and the snack bar fade in: a capture waits for their end. */
+ async function settled(page: Page): Promise<void> {
+     await page.evaluate(() =>
+@@ -196,7 +136,13 @@ test.describe('Library list: « Retirer du disque » (C66 3 B)', () => {
+             const downloadFolder = join(dataDir, 'e2e-library-disk-removal');
+             mkdirSync(downloadFolder, { recursive: true });
+             await openDownloads(page);
+-            await dialogAnswers(app, downloadFolder);
++            await app.electronApp.evaluate(({ dialog }, folder) => {
++                dialog.showOpenDialog = async () =>
++                    ({
++                        canceled: false,
++                        filePaths: [folder],
++                    }) as Awaited<ReturnType<typeof dialog.showOpenDialog>>;
++            }, downloadFolder);
+             await page.getByRole('button', { name: 'Change Folder' }).click();
+             await expect(page.getByTestId('downloads-folder')).toContainText(
+                 'e2e-library-disk-removal'
+@@ -358,89 +304,6 @@ test.describe('Library list: « Retirer du disque » (C66 3 B)', () => {
+             await expect(
+                 page.getByTestId('downloads-history-section')
+             ).toContainText('File not found');
+-
+-            // Moved by hand, it is found again: never downloaded once more.
+-            const elsewhere = join(dataDir, 'e2e-library-elsewhere');
+-            mkdirSync(elsewhere, { recursive: true });
+-            const found = join(elsewhere, basename(fileOf('Les Cartographes')));
+-            writeFileSync(found, 'S'.repeat(1000));
+-            await dialogAnswers(app, found);
+-            const findFile = page.getByRole('button', {
+-                name: 'Find the file of Les Cartographes',
+-            });
+-            await expect(findFile).toBeVisible();
+-            await settled(page);
+-            await page.screenshot({
+-                path: test
+-                    .info()
+-                    .outputPath('telechargements-retrouver-le-fichier.png'),
+-            });
+-            await findFile.click();
+-            await expect(
+-                said(page, 'File found: it is in “On disk”')
+-            ).toBeVisible();
+-            await expect(findFile).toHaveCount(0);
+-
+-            // A copy to another disk: the film named, the bytes, « Stop ».
+-            await openDownloadsDisk(page);
+-            await page.getByTestId('downloads-disk-view-list').click();
+-            await expect(row(page, 'Les Cartographes')).toHaveCount(1);
+-            await row(page, 'Haute Marée')
+-                .getByTestId('library-list-check')
+-                .check();
+-            const moving = await page.evaluate(
+-                async ({ id, path }) =>
+-                    (
+-                        (await window.electron?.downloadsGetList?.(id)) ?? []
+-                    ).find((item) => item.filePath === path)?.id ?? 0,
+-                { id: playlistId, path: fileOf('Haute Marée') }
+-            );
+-            const closeDialog = await dialogHeldDuringCopy(app, moving);
+-            await page.getByTestId('library-list-relocate-chosen').click();
+-            const strip = page.getByTestId('downloads-relocation');
+-            await expect(strip).toContainText('Moving “Haute Marée”');
+-            await expect(
+-                page.getByTestId('downloads-relocation-bytes')
+-            ).toHaveText(/^\s*\d[\d.,]*\sGB of \d[\d.,]*\sGB\s*$/);
+-            await expect(strip.getByRole('progressbar')).toHaveAttribute(
+-                'aria-valuenow',
+-                '38'
+-            );
+-            await settled(page);
+-            await page.screenshot({
+-                path: test
+-                    .info()
+-                    .outputPath('telechargements-disque-deplacement.png'),
+-            });
+-            await closeDialog();
+-            await expect(strip).toHaveCount(0);
+-            expect(existsSync(fileOf('Haute Marée'))).toBe(true);
+-
+-            // For real, from a poster's own menu: the file goes, its row stays.
+-            await page.getByTestId('downloads-disk-view-posters').click();
+-            await page
+-                .getByRole('button', { name: 'More actions: Haute Marée' })
+-                .click();
+-            const moveTo = page.getByTestId('download-library-relocate');
+-            await expect(moveTo).toHaveText(/^\s*Move to…\s*$/);
+-            await settled(page);
+-            await page.screenshot({
+-                path: test
+-                    .info()
+-                    .outputPath('telechargements-disque-deplacer-vers.png'),
+-            });
+-            await dialogAnswers(app, elsewhere);
+-            await moveTo.click();
+-            await expect(
+-                said(page, /1 file moved to .*e2e-library-elsewhere/)
+-            ).toBeVisible();
+-            expect(existsSync(fileOf('Haute Marée'))).toBe(false);
+-            expect(
+-                existsSync(join(elsewhere, basename(fileOf('Haute Marée'))))
+-            ).toBe(true);
+-            await expect(
+-                page.getByRole('button', { name: 'More actions: Haute Marée' })
+-            ).toBeVisible();
+         } finally {
+             await closeElectronApp(app);
+             await Promise.all([big.close(), small.close()]);
+diff --git a/apps/electron-backend-e2e/src/performance/journey-renderer-probe.spec.ts b/apps/electron-backend-e2e/src/performance/journey-renderer-probe.spec.ts
+index 0604b003..d3a30a79 100644
+--- a/apps/electron-backend-e2e/src/performance/journey-renderer-probe.spec.ts
++++ b/apps/electron-backend-e2e/src/performance/journey-renderer-probe.spec.ts
+@@ -35,7 +35,7 @@ const PAGE = `<!doctype html><html><head></head><body class="mat-app-background"
+ <div id="initial-splash" role="status" aria-label="Loading Aurora"><span class="splash-mark">Aurora</span></div>
+ <app-root><main class="workspace-content"></main></app-root></body></html>`;
+ 
+-/** Short settle timers so the launch fixtures do not wait 1.5 s each. */
++/** Short settle timers so the launch fixtures do not wait 500 ms each. */
+ const FAST_SETTLE = {
+     capMs: 1_000,
+     quietMs: 30,
+@@ -762,9 +762,7 @@ test('launch options target the dashboard first card and the shared sentinel', (
+         quietMs: JOURNEY_SETTLE_QUIET_MS,
+         rootSelector: 'main.workspace-content',
      });
+-    // 5-LANCEMENT-COMPTEURS-REMONTES-F2: with 500 ms, the end of a launch was
+-    // counted at rest in one launch out of five.
+-    assert.equal(JOURNEY_SETTLE_QUIET_MS, 1_500);
++    assert.equal(JOURNEY_SETTLE_QUIET_MS, 500);
+     assert.equal(JOURNEY_SETTLE_CAP_MS, 3_000);
  });
-diff --git a/apps/web-e2e/src/aurora-telephone-films-rangees.e2e.ts b/apps/web-e2e/src/aurora-telephone-films-rangees.e2e.ts
-index 361ce832..ce1ee58b 100644
---- a/apps/web-e2e/src/aurora-telephone-films-rangees.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-films-rangees.e2e.ts
-@@ -161,16 +161,13 @@ async function descendreAuDoigt(page: Page): Promise<Descente> {
-         coups += 1;
-         await doigt('touchStart', 760);
-         for (let y = 700; y >= 160; y -= 60) {
--            // eslint-disable-next-line playwright/no-wait-for-timeout -- le rythme du doigt
-             await page.waitForTimeout(12);
-             await doigt('touchMove', y);
-         }
-         await doigt('touchEnd');
--        // eslint-disable-next-line playwright/no-wait-for-timeout -- la liste court sur sa lancée
-         await page.waitForTimeout(120);
-         if (!(await auBout())) continue;
-         // Le bout de ce qui est chargé, ou de la liste ?
--        // eslint-disable-next-line playwright/no-wait-for-timeout -- la suite a ce temps pour arriver
-         await page.waitForTimeout(400);
-         if (await auBout()) break;
-     }
-@@ -273,7 +270,7 @@ test.describe('@telephone Films : au doigt, les rangées proches seules (3.28)',
-             expect(descente.titres, vu).toBeGreaterThanOrEqual(300);
-             expect(descente.cartesAuPlus, vu).toBeLessThan(45);
-             expect(descente.vides, vu).toBeLessThanOrEqual(2);
--            await expect.poll(() => places(page)).toEqual(avant);
-+            expect(await places(page)).toEqual(avant);
-         });
  
-         await test.step('une fiche ouverte au milieu, puis Retour : le même titre au même endroit', async () => {
-@@ -314,11 +311,9 @@ test.describe('@telephone Films : au doigt, les rangées proches seules (3.28)',
+diff --git a/apps/electron-backend-e2e/src/performance/journey-renderer-probe.ts b/apps/electron-backend-e2e/src/performance/journey-renderer-probe.ts
+index f8c61166..130d61d2 100644
+--- a/apps/electron-backend-e2e/src/performance/journey-renderer-probe.ts
++++ b/apps/electron-backend-e2e/src/performance/journey-renderer-probe.ts
+@@ -120,12 +120,7 @@ export interface JourneyRendererProbeMediaOptions {
+     readonly phaseEvents: readonly string[];
+ }
  
-             await expect(grille).toBeVisible({ timeout: 20_000 });
-             await expect.poll(carteAuMilieu).toEqual(quittee);
--            await expect
--                .poll(() =>
--                    grille.locator('.grid-list__grid > mat-card').count()
--                )
--                .toBeLessThan(45);
-+            expect(
-+                await grille.locator('.grid-list__grid > mat-card').count()
-+            ).toBeLessThan(45);
-         });
+-/**
+- * Longer than any pause between two parts of a launch: the showcase's poster,
+- * decoded apart, landed 0.9 s after the change before it (23 Dec 2026), and
+- * with 500 ms it was counted at rest. Well under the showcase's own 6 s turn.
+- */
+-export const JOURNEY_SETTLE_QUIET_MS = 1_500;
++export const JOURNEY_SETTLE_QUIET_MS = 500;
+ export const JOURNEY_SETTLE_CAP_MS = 3_000;
+ /** The workspace shell's content pane; the rail and header stay outside. */
+ export const JOURNEY_SETTLE_ROOT_SELECTOR = 'main.workspace-content';
+diff --git a/apps/electron-backend/src/app/api/main.preload.spec.ts b/apps/electron-backend/src/app/api/main.preload.spec.ts
+index 3088f515..e66a4e58 100644
+--- a/apps/electron-backend/src/app/api/main.preload.spec.ts
++++ b/apps/electron-backend/src/app/api/main.preload.spec.ts
+@@ -479,36 +479,6 @@ describe('main preload DB IPC contract', () => {
+         );
      });
- });
-diff --git a/apps/web-e2e/src/aurora-telephone-haut.e2e.ts b/apps/web-e2e/src/aurora-telephone-haut.e2e.ts
-index 7a3f8512..25694f28 100644
---- a/apps/web-e2e/src/aurora-telephone-haut.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-haut.e2e.ts
-@@ -129,15 +129,6 @@ test.describe('@telephone le haut des écrans, téléphone tenu debout', () => {
-             expect(
-                 await grille.evaluate((g) => g.scrollHeight - g.clientHeight)
-             ).toBeGreaterThanOrEqual(100);
--            // La page entre en montant de 6 px (220 ms, `live-page-fade-up`) :
--            // lue pendant, sa place donnait 102 px pour 100.
--            await expect
--                .poll(() =>
--                    page
--                        .locator('app-live-stream-layout')
--                        .evaluate((direct) => direct.getAnimations().length)
--                )
--                .toBe(0);
-             const avant = await boite(haut);
-             await grille.evaluate((g) => g.scrollTo({ top: 100 }));
-             await expect
-diff --git a/apps/web-e2e/src/aurora-telephone-langue.e2e.ts b/apps/web-e2e/src/aurora-telephone-langue.e2e.ts
-index fed11cf2..b43bff3b 100644
---- a/apps/web-e2e/src/aurora-telephone-langue.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-langue.e2e.ts
-@@ -293,7 +293,6 @@ test.describe('@telephone « Français seul » au téléphone', () => {
-         await page.getByTestId('bottom-tab-movies').tap();
-         await expect(page).toHaveURL(/\/vod/);
-         await toutRevient(page);
--        // read once: filmsTrouves attend les films, ou « rien »
-         expect(
-             await filmsTrouves(page, portail, mots, 'recherche-decoche.png')
-         ).toBeGreaterThan(0);
-@@ -302,7 +301,6 @@ test.describe('@telephone « Français seul » au téléphone', () => {
  
-         await francaisSeul(page, true);
-         await seulementLeFrancais(page);
--        // read once: filmsTrouves attend les films, ou « rien »
-         expect(
-             await filmsTrouves(page, portail, mots, 'recherche-coche.png')
-         ).toBe(0);
-diff --git a/apps/web-e2e/src/aurora-telephone-verrou.e2e.ts b/apps/web-e2e/src/aurora-telephone-verrou.e2e.ts
-index 6272a4b5..36bf97ac 100644
---- a/apps/web-e2e/src/aurora-telephone-verrou.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-verrou.e2e.ts
-@@ -379,10 +379,10 @@ test.describe('@telephone le cadenas du lecteur au téléphone', () => {
-         }
-         await toucherLaVue(page, 0.5, 0.3);
-         await toucherLaVue(page, 0.5, 0.3);
--        await expect.poll(() => enPause(page)).toBe(false);
--        await expect
--            .poll(() => page.evaluate(() => !!document.fullscreenElement))
--            .toBe(true);
-+        expect(await enPause(page)).toBe(false);
-+        expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(
-+            true
-+        );
+-    it('asks Windows for a folder, a stop or the lost file, and hears the copy until told not to (idea 145)', async () => {
+-        const api = getExposedApi();
+-        mockIpcRenderer.invoke.mockClear();
+-        await api.downloadsRelocateFiles?.([1, 2]);
+-        await api.downloadsStopRelocation?.();
+-        await api.downloadsFindFile?.(3);
+-        expect(mockIpcRenderer.invoke.mock.calls).toEqual([
+-            ['DOWNLOADS_RELOCATE_FILES', [1, 2]],
+-            ['DOWNLOADS_STOP_RELOCATION'],
+-            ['DOWNLOADS_FIND_FILE', 3],
+-        ]);
+-
+-        const heard: unknown[] = [];
+-        const off = api.onDownloadsRelocateProgress?.((progress) =>
+-            heard.push(progress)
+-        );
+-        const [channel, handler] = mockIpcRenderer.on.mock.calls.at(-1) as [
+-            string,
+-            (event: unknown, progress: unknown) => void,
+-        ];
+-        const progress = { downloadId: 1, movedBytes: 2, totalBytes: 4 };
+-        handler({}, progress);
+-        expect(heard).toEqual([progress]);
+-        off?.();
+-        expect([channel, mockIpcRenderer.off.mock.calls.at(-1)]).toEqual([
+-            'DOWNLOADS_RELOCATE_PROGRESS',
+-            ['DOWNLOADS_RELOCATE_PROGRESS', handler],
+-        ]);
+-    });
+-
+     it('forwards the folder the folder dialog opens on, and undefined without one', async () => {
+         const api = getExposedApi();
+         mockIpcRenderer.invoke.mockClear();
+diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
+index 99305597..fe865487 100644
+--- a/apps/electron-backend/src/app/api/main.preload.ts
++++ b/apps/electron-backend/src/app/api/main.preload.ts
+@@ -67,7 +67,6 @@ import type {
+     ElectronBridgeDbOperationEvent,
+     ElectronBridgeDownloadStartPayload,
+     ElectronDownloadMovePlacement,
+-    ElectronDownloadRelocationProgress,
+     ElectronBridgeCurrentProgramsOptions,
+     ElectronBridgeEpgGuideWindow,
+     ElectronBridgeEpgLookupOptions,
+@@ -1223,22 +1222,6 @@ const electronApi: ElectronBridgeApi = {
+         ipcRenderer.invoke('DOWNLOADS_SPEED_TEST_CANCEL'),
+     downloadsDeleteFiles: (downloadIds: number[]) =>
+         ipcRenderer.invoke('DOWNLOADS_DELETE_FILES', downloadIds),
+-    downloadsRelocateFiles: (downloadIds: number[]) =>
+-        ipcRenderer.invoke('DOWNLOADS_RELOCATE_FILES', downloadIds),
+-    downloadsStopRelocation: () =>
+-        ipcRenderer.invoke('DOWNLOADS_STOP_RELOCATION'),
+-    downloadsFindFile: (downloadId: number) =>
+-        ipcRenderer.invoke('DOWNLOADS_FIND_FILE', downloadId),
+-    onDownloadsRelocateProgress: (
+-        callback: (progress: ElectronDownloadRelocationProgress) => void
+-    ) => {
+-        const handler = (
+-            _event: unknown,
+-            progress: ElectronDownloadRelocationProgress
+-        ) => callback(progress);
+-        ipcRenderer.on('DOWNLOADS_RELOCATE_PROGRESS', handler);
+-        return () => ipcRenderer.off('DOWNLOADS_RELOCATE_PROGRESS', handler);
+-    },
+     downloadsRemoveFile: (downloadId: number, mode: 'trash' | 'permanent') =>
+         ipcRenderer.invoke('DOWNLOADS_REMOVE_FILE', downloadId, mode),
+     downloadsRedownloadFile: (downloadId: number) =>
+diff --git a/apps/electron-backend/src/app/events/database.events.ts b/apps/electron-backend/src/app/events/database.events.ts
+index 609bd12b..54c15c51 100644
+--- a/apps/electron-backend/src/app/events/database.events.ts
++++ b/apps/electron-backend/src/app/events/database.events.ts
+@@ -7,7 +7,6 @@ import { ipcMain } from 'electron';
  
-         // Idée 180 (« tu glisses le doigt vers la droite ou la gauche, n'importe
-         // où sur l'image ; l'heure visée s'affiche en grand, et le film y va
-diff --git a/apps/web-e2e/src/hls-live-recovery.e2e.ts b/apps/web-e2e/src/hls-live-recovery.e2e.ts
-index da2c864e..703e9c8c 100644
---- a/apps/web-e2e/src/hls-live-recovery.e2e.ts
-+++ b/apps/web-e2e/src/hls-live-recovery.e2e.ts
-@@ -198,7 +198,7 @@ test('@web a live channel whose playlist is refused: for a few seconds while it
+ import './database/category.events';
+ import './database/content.events';
+-import './database/download-relocate.events';
+ import './database/downloads.events';
+ import './database/epg-db.events';
+ import './database/favorites.events';
+diff --git a/apps/electron-backend/src/app/events/database/download-catchup-journal.ts b/apps/electron-backend/src/app/events/database/download-catchup-journal.ts
+index 51fdac46..aad04de6 100644
+--- a/apps/electron-backend/src/app/events/database/download-catchup-journal.ts
++++ b/apps/electron-backend/src/app/events/database/download-catchup-journal.ts
+@@ -107,15 +107,6 @@ function writeArchiveProof(
+         });
+ }
  
-         await late.click();
-         await expect(late).toHaveCount(0);
--        await expect.poll(() => currentTime(video)).toBeGreaterThan(before);
-+        expect(await currentTime(video)).toBeGreaterThan(before);
-         // Nothing was opened again at the provider.
-         expect((await counters(page)).emptied).toBe(emptied);
-     });
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
-index 92a40d05..efdeb36b 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
-@@ -3,10 +3,12 @@ import {
-     DeferBlockBehavior,
-     TestBed,
- } from '@angular/core/testing';
-+import { By } from '@angular/platform-browser';
- import { StorageMap } from '@ngx-pwa/local-storage';
- import { TranslateModule } from '@ngx-translate/core';
+-/** The file is at another place now (idea 145): in the row's transaction. */
+-export function moveArchiveProof(
+-    db: Pick<DownloadsDatabase, 'insert'>,
+-    downloadId: number,
+-    proof: ArchiveFinalizationProof
+-): void {
+-    writeArchiveProof(db, downloadId, proof).run();
+-}
+-
+ /** Commit the recovery pointer synchronously before a public entry is captured. */
+ export function recordArchiveCleanupPath(
+     db: DownloadsDatabase,
+diff --git a/apps/electron-backend/src/app/events/database/download-disk-space.ts b/apps/electron-backend/src/app/events/database/download-disk-space.ts
+index 68904c1e..46f73205 100644
+--- a/apps/electron-backend/src/app/events/database/download-disk-space.ts
++++ b/apps/electron-backend/src/app/events/database/download-disk-space.ts
+@@ -21,7 +21,7 @@ const RESERVE_BYTES = 512 * MIB;
+ const RESERVE_SHARE = 0.02;
+ const CHECK_EVERY_MS = 2_000;
+ /** The heaviest file of a FAT32 disk, the format of many USB sticks. */
+-export const FAT32_FILE_LIMIT = 2 ** 32 - 1;
++const FAT32_FILE_LIMIT = 2 ** 32 - 1;
+ /** Windows calls a file too heavy for the format a full disk (fastfat). */
+ const TOO_LARGE_CODES = new Set(['EFBIG', 'EINVAL', 'ENOSPC']);
+ 
+@@ -116,7 +116,7 @@ export async function refuseWithoutRoom(
+  * (3 ms on NTFS): a FAT32 disk refuses at once, whatever its letter or share.
+  * The room was just checked, so a refusal is about the format.
+  */
+-export async function takesLargeFiles(partialPath: string): Promise<boolean> {
++async function takesLargeFiles(partialPath: string): Promise<boolean> {
+     try {
+         await truncate(partialPath, FAT32_FILE_LIMIT + 1);
+         await truncate(partialPath, 0);
+diff --git a/apps/electron-backend/src/app/events/database/download-file-deletion.ts b/apps/electron-backend/src/app/events/database/download-file-deletion.ts
+index d9c2f511..10a6a6e7 100644
+--- a/apps/electron-backend/src/app/events/database/download-file-deletion.ts
++++ b/apps/electron-backend/src/app/events/database/download-file-deletion.ts
+@@ -12,7 +12,6 @@ import {
+     verifiedArchiveSize,
+ } from './download-catchup-journal';
+ import { isDownloadMediaFile } from './download-media-file';
+-import { isFileOnTheWay } from './download-relocate-journal';
+ import { removeDownloadRequest } from './download-removal-requests';
  import {
-     PlaybackDiagnosticCode,
-+    PlaybackDiagnosticSource,
-     type PlaybackDiagnostic,
- } from '@iptvnator/playback/util';
- import {
-@@ -18,13 +20,13 @@ import {
- } from '@iptvnator/services';
- import type { PlaybackCut } from '@iptvnator/shared/interfaces';
- import { of } from 'rxjs';
-+import { FILM_WANTED, type FilmWanted } from '../player-controls/film-wanted';
- import { PictureInPictureTestEnvironment } from '../player-controls/picture-in-picture.spec-helpers';
- import { releaseVideoPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
- import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
- import { ElectronStreamHeadersService } from './electron-stream-headers.service';
- import { noteMiniOut } from './film-in-sight';
- import { PlayingStreamsService } from './playing-streams.service';
--import { cutFilmScreen, FILM, issue } from './web-player-cut.spec-helpers';
- import { WebPlayerReconnectingComponent } from './web-player-reconnecting.component';
- import {
-     StubFullscreenChannelPanelComponent,
-@@ -32,6 +34,7 @@ import {
- } from './web-player-view.spec-stubs';
- import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
- 
-+const FILM = 'https://example.com/movie/u/p/42.mkv';
- const page = window as unknown as {
-     electron?: {
-         onFilmRedemand: (
-@@ -54,19 +57,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-     let notes: PlaybackCut[];
-     /** What the PC asks before Chromium's own request leaves. */
-     let redemand: (url: string, cut?: boolean) => Promise<boolean>;
--    const {
--        player,
--        stage,
--        plays,
--        cut,
--        cutInPause,
--        pressPlay,
--        wants,
--        panel,
--        words,
--        stopButton,
--        shown,
--    } = cutFilmScreen(() => fixture);
-     const ask = jest.fn(() =>
-         place instanceof Error ? Promise.reject(place) : Promise.resolve(place)
+     decodeDownloadSubtitles,
+@@ -279,9 +278,30 @@ export async function readDeletableRows(
      );
-@@ -1369,8 +1359,120 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         fixture.detectChanges();
+     const rows = new Map<number, DeletableDownload>();
+     for (const row of found) {
+-        const shared = row.filePath
+-            ? await isPathClaimed(row.filePath, row.id)
+-            : false;
++        let shared = false;
++        if (row.filePath) {
++            // Both sides through SQLite's lower(): it folds ASCII only, so
++            // a JS toLowerCase() on one side would miss « É » == « É ».
++            const path = row.filePath;
++            const [otherDownload] = await db
++                .select({ id: schema.downloads.id })
++                .from(schema.downloads)
++                .where(
++                    and(
++                        sql`lower(${schema.downloads.filePath}) = lower(${path})`,
++                        ne(schema.downloads.id, row.id)
++                    )
++                )
++                .limit(1);
++            const [recording] = await db
++                .select({ id: schema.recordings.id })
++                .from(schema.recordings)
++                .where(
++                    sql`lower(${schema.recordings.filePath}) = lower(${path})`
++                )
++                .limit(1);
++            shared = Boolean(otherDownload || recording);
++        }
+         rows.set(row.id, {
+             id: row.id,
+             status: row.status,
+@@ -293,39 +313,9 @@ export async function readDeletableRows(
+                     : (positiveOrNull(row.bytesDownloaded) ??
+                       positiveOrNull(row.totalBytes)),
+             shared,
+-            busy:
+-                hasRuntimeDownload(row.id) ||
+-                isDownloadCommitting(row.id) ||
+-                isFileOnTheWay(row.id),
++            busy: hasRuntimeDownload(row.id) || isDownloadCommitting(row.id),
+             subtitles: decodeDownloadSubtitles(row.subtitles).written,
+         });
+     }
+     return rows;
+ }
+-
+-/** Another download, or a recording, says this file is its own. */
+-export async function isPathClaimed(
+-    path: string,
+-    exceptId: number
+-): Promise<boolean> {
+-    const db = await getDatabase();
+-    // Both sides through SQLite's lower(): it folds ASCII only, so a JS
+-    // toLowerCase() on one side would miss « É » == « É ».
+-    const [otherDownload] = await db
+-        .select({ id: schema.downloads.id })
+-        .from(schema.downloads)
+-        .where(
+-            and(
+-                sql`lower(${schema.downloads.filePath}) = lower(${path})`,
+-                ne(schema.downloads.id, exceptId)
+-            )
+-        )
+-        .limit(1);
+-    if (otherDownload) return true;
+-    const [recording] = await db
+-        .select({ id: schema.recordings.id })
+-        .from(schema.recordings)
+-        .where(sql`lower(${schema.recordings.filePath}) = lower(${path})`)
+-        .limit(1);
+-    return Boolean(recording);
+-}
+diff --git a/apps/electron-backend/src/app/services/native-strings.ts b/apps/electron-backend/src/app/services/native-strings.ts
+index f83ffaaa..d964f2b8 100644
+--- a/apps/electron-backend/src/app/services/native-strings.ts
++++ b/apps/electron-backend/src/app/services/native-strings.ts
+@@ -13,9 +13,6 @@ import { appTranslationDirectory } from './app-icon';
+  */
+ export interface NativeStrings {
+     selectDownloadFolder: string;
+-    /** Idea 145: the folder the films go to, then the lost file (`{{name}}`). */
+-    moveDownloads: string;
+-    findDownload: string;
+     playlistFiles: string;
+     allFiles: string;
+     localEpgTitle: string;
+@@ -60,8 +57,6 @@ export interface NativeStrings {
+ /** The texts IPTVnator wrote in the code: the fallback of a missing key. */
+ export const ENGLISH_NATIVE_STRINGS: NativeStrings = {
+     selectDownloadFolder: 'Select Download Folder',
+-    moveDownloads: 'Move to which folder?',
+-    findDownload: 'Find “{{name}}”',
+     playlistFiles: 'Playlists',
+     allFiles: 'All Files',
+     localEpgTitle: 'Allow local EPG file?',
+diff --git a/apps/electron-backend/src/app/startup/deferred-events.spec.ts b/apps/electron-backend/src/app/startup/deferred-events.spec.ts
+index 11c70b93..6ae9f9d1 100644
+--- a/apps/electron-backend/src/app/startup/deferred-events.spec.ts
++++ b/apps/electron-backend/src/app/startup/deferred-events.spec.ts
+@@ -44,9 +44,6 @@ jest.mock('../database/connection', () => ({
+ jest.mock('../events/database.events', () =>
+     mockEvents('bootstrapDatabaseEvents')
+ );
+-jest.mock('../events/database/download-relocate-journal', () => ({
+-    settleLeftMoves: jest.fn(async () => undefined),
+-}));
+ jest.mock('../events/database/downloads.events', () => ({
+     resetStaleDownloads: jest.fn(),
+     setMainWindow: jest.fn(),
+@@ -558,35 +555,6 @@ describe('deferred startup without automatic updates', () => {
+         );
+     });
+ 
+-    it('ends a move the last session left half-done once the downloads are reset, never waited for (idea 145)', async () => {
+-        const deferred = require('./deferred-events');
+-        const downloads = require('../events/database/downloads.events');
+-        const {
+-            settleLeftMoves,
+-        } = require('../events/database/download-relocate-journal');
+-        const logged = jest.spyOn(console, 'error').mockImplementation();
+-        downloads.resetStaleDownloads.mockClear();
+-        settleLeftMoves.mockClear();
+-
+-        // A sleeping disk: it answers later, or never.
+-        settleLeftMoves.mockReturnValueOnce(new Promise(() => undefined));
+-        await deferred.finishStartupAfterFirstLoad();
+-        expect(settleLeftMoves).toHaveBeenCalledTimes(1);
+-        expect(settleLeftMoves.mock.invocationCallOrder[0]).toBeGreaterThan(
+-            downloads.resetStaleDownloads.mock.invocationCallOrder[0]
+-        );
+-
+-        // A disk unplugged since: said, and the start goes on.
+-        settleLeftMoves.mockRejectedValueOnce(new Error('unplugged'));
+-        await deferred.finishStartupAfterFirstLoad();
+-        await new Promise((resolve) => setImmediate(resolve));
+-        expect(logged).toHaveBeenCalledWith(
+-            '[Downloads] A cut move could not be ended:',
+-            expect.objectContaining({ message: 'unplugged' })
+-        );
+-        logged.mockRestore();
+-    });
+-
+     it('a base that could not be opened: no rebuilt box, no weekly check (4-24 c)', async () => {
+         const deferred = require('./deferred-events');
+         const notice = require('../services/database-set-aside-notice');
+diff --git a/apps/electron-backend/src/app/startup/deferred-events.ts b/apps/electron-backend/src/app/startup/deferred-events.ts
+index e1466c6d..667ba3c4 100644
+--- a/apps/electron-backend/src/app/startup/deferred-events.ts
++++ b/apps/electron-backend/src/app/startup/deferred-events.ts
+@@ -33,7 +33,6 @@ import {
+     scheduleWeeklyDatabaseCheck,
+ } from '../services/database-damage-check';
+ import DatabaseEvents from '../events/database.events';
+-import { settleLeftMoves } from '../events/database/download-relocate-journal';
+ import {
+     resetStaleDownloads,
+     setMainWindow as setDownloadsMainWindow,
+@@ -170,12 +169,6 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
+ 
+     traceStartupPhase('reset-stale-downloads:done');
+ 
+-    // Idea 145: a file the last session left between two folders. Not waited
+-    // for: a sleeping disk must not hold the start.
+-    void settleLeftMoves().catch((error: unknown) =>
+-        console.error('[Downloads] A cut move could not be ended:', error)
+-    );
+-
+     // 4-24 c: once a week, well after the start, the base is read whole
+     // off the main process; a damage found is mended at the next start.
+     scheduleWeeklyDatabaseCheck();
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index 8527781f..d2f0538f 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -1851,7 +1851,7 @@
+                 "REASON": {
+                     "NOT_FOUND": "already off the list",
+                     "NOT_FINISHED": "download not finished",
+-                    "BUSY": "download or move running",
++                    "BUSY": "download running",
+                     "NOT_MEDIA": "not a video or audio file",
+                     "SHARED_PATH": "also used by another download or a recording",
+                     "MISSING": "file already gone from the disk",
+@@ -1866,36 +1866,6 @@
+             "EMPTY_TITLE": "Nothing on the disk yet",
+             "EMPTY_BODY": "A downloaded film or episode shows up here as soon as it is finished."
+         },
+-        "RELOCATE": {
+-            "ACTION": "Move to…",
+-            "MOVING": "Moving “{{title}}”",
+-            "STOP": "Stop",
+-            "MOVED_ONE": "1 file moved to {{folder}}",
+-            "MOVED_OTHER": "{{count}} files moved to {{folder}}",
+-            "LEFTOVER": "the old file is open in a player: Aurora deletes it at its next start",
+-            "UNMOVED_ONE": "1 file left where it was: {{reasons}}",
+-            "UNMOVED_OTHER": "{{count}} files left where they were: {{reasons}}",
+-            "NO_ROOM": "Nothing moved: this disk needs {{needed}} free, it has {{free}}",
+-            "BUSY": "Files are already being moved",
+-            "FOLDER_REFUSED": "Nothing moved: Windows refuses to write in this folder",
+-            "UNAVAILABLE": "The files could not be moved",
+-            "REASON": {
+-                "SAME_FOLDER": "already in this folder",
+-                "NO_ROOM": "no room left on the disk",
+-                "TOO_LARGE": "this disk refuses files over 4 GB",
+-                "STOPPED": "you stopped it",
+-                "FAILED": "Windows refused the move"
+-            }
+-        },
+-        "FIND_FILE": {
+-            "ACTION": "Find the file…",
+-            "ARIA": "Find the file of {{title}}",
+-            "FOUND_ONE": "File found: it is in “On disk”",
+-            "FOUND_OTHER": "{{count}} files found: they are in “On disk”",
+-            "REFUSED": "This is not the right file: {{reason}}",
+-            "SIZE_CHANGED": "it does not have the size of the downloaded file",
+-            "UNAVAILABLE": "The file could not be found"
+-        },
+         "BYTES_OF": "{{done}} of {{total}}",
+         "THROUGHPUT": {
+             "TITLE": "Throughput",
+@@ -2827,8 +2797,6 @@
+         "PENDING": "Queued history changes: {{count}}"
+     },
+     "NATIVE": {
+-        "MOVE_DOWNLOADS": "Move to which folder?",
+-        "FIND_DOWNLOAD": "Find “{{name}}”",
+         "SELECT_DOWNLOAD_FOLDER": "Select Download Folder",
+         "PLAYLIST_FILES": "Playlists",
+         "ALL_FILES": "All Files",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index cfc335af..93d1165c 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -1851,7 +1851,7 @@
+                 "REASON": {
+                     "NOT_FOUND": "déjà retiré de la liste",
+                     "NOT_FINISHED": "téléchargement pas fini",
+-                    "BUSY": "téléchargement ou déplacement en cours",
++                    "BUSY": "téléchargement en cours",
+                     "NOT_MEDIA": "pas un fichier vidéo ou audio",
+                     "SHARED_PATH": "utilisé aussi par un autre téléchargement ou un enregistrement",
+                     "MISSING": "fichier déjà absent du disque",
+@@ -1866,36 +1866,6 @@
+             "EMPTY_TITLE": "Rien sur le disque pour l’instant",
+             "EMPTY_BODY": "Un film ou un épisode téléchargé arrive ici dès qu’il est fini."
+         },
+-        "RELOCATE": {
+-            "ACTION": "Déplacer vers…",
+-            "MOVING": "Déplacement de « {{title}} »",
+-            "STOP": "Arrêter",
+-            "MOVED_ONE": "1 fichier déplacé dans {{folder}}",
+-            "MOVED_OTHER": "{{count}} fichiers déplacés dans {{folder}}",
+-            "LEFTOVER": "l’ancien fichier est ouvert dans un lecteur : Aurora l’effacera à son prochain lancement",
+-            "UNMOVED_ONE": "1 fichier resté à sa place : {{reasons}}",
+-            "UNMOVED_OTHER": "{{count}} fichiers restés à leur place : {{reasons}}",
+-            "NO_ROOM": "Rien n’a bougé : il faut {{needed}} libres sur ce disque, il en reste {{free}}",
+-            "BUSY": "Un déplacement est déjà en cours",
+-            "FOLDER_REFUSED": "Rien n’a bougé : Windows refuse d’écrire dans ce dossier",
+-            "UNAVAILABLE": "Le déplacement n’a pas pu se faire",
+-            "REASON": {
+-                "SAME_FOLDER": "déjà dans ce dossier",
+-                "NO_ROOM": "plus de place sur le disque",
+-                "TOO_LARGE": "ce disque refuse les fichiers de plus de 4 Go",
+-                "STOPPED": "tu as arrêté",
+-                "FAILED": "Windows a refusé le déplacement"
+-            }
+-        },
+-        "FIND_FILE": {
+-            "ACTION": "Retrouver le fichier…",
+-            "ARIA": "Retrouver le fichier de {{title}}",
+-            "FOUND_ONE": "Fichier retrouvé : il est dans « Sur le disque »",
+-            "FOUND_OTHER": "{{count}} fichiers retrouvés : ils sont dans « Sur le disque »",
+-            "REFUSED": "Ce n’est pas le bon fichier : {{reason}}",
+-            "SIZE_CHANGED": "il n’a pas la taille du fichier téléchargé",
+-            "UNAVAILABLE": "Le fichier n’a pas pu être retrouvé"
+-        },
+         "BYTES_OF": "{{done}} sur {{total}}",
+         "THROUGHPUT": {
+             "TITLE": "Débit",
+@@ -2828,8 +2798,6 @@
+     },
+     "NATIVE": {
+         "SELECT_DOWNLOAD_FOLDER": "Choisir le dossier des téléchargements",
+-        "MOVE_DOWNLOADS": "Déplacer vers quel dossier ?",
+-        "FIND_DOWNLOAD": "Retrouver « {{name}} »",
+         "PLAYLIST_FILES": "Playlists",
+         "ALL_FILES": "Tous les fichiers",
+         "LOCAL_EPG_TITLE": "Autoriser ce fichier de guide ?",
+diff --git a/libs/portal/downloads/feature/src/lib/download-library.component.html b/libs/portal/downloads/feature/src/lib/download-library.component.html
+index 79ab7346..ecb11bbf 100644
+--- a/libs/portal/downloads/feature/src/lib/download-library.component.html
++++ b/libs/portal/downloads/feature/src/lib/download-library.component.html
+@@ -250,22 +250,6 @@
+                 <mat-icon aria-hidden="true" svgIcon="video_library" />
+                 <span>{{ 'DOWNLOADS.OPEN_EPISODES' | translate }}</span>
+             </button>
+-            @if (canRelocate()) {
+-                <button
+-                    mat-menu-item
+-                    type="button"
+-                    data-test-id="download-library-relocate"
+-                    [attr.aria-label]="
+-                        ('DOWNLOADS.RELOCATE.ACTION' | translate) +
+-                        ': ' +
+-                        entity.title
+-                    "
+-                    (click)="relocateMany.emit(entity.members)"
+-                >
+-                    <mat-icon aria-hidden="true" svgIcon="drive_file_move" />
+-                    <span>{{ 'DOWNLOADS.RELOCATE.ACTION' | translate }}</span>
+-                </button>
+-            }
+         </mat-menu>
+     </article>
+ </ng-template>
+@@ -374,28 +358,6 @@
+                     <mat-icon aria-hidden="true" svgIcon="folder_open" />
+                     <span>{{ 'DOWNLOADS.REVEAL' | translate }}</span>
+                 </button>
+-                @if (canRelocate()) {
+-                    <button
+-                        mat-menu-item
+-                        type="button"
+-                        data-test-id="download-library-relocate"
+-                        [disabled]="isPending(entity.item)"
+-                        [attr.aria-label]="
+-                            ('DOWNLOADS.RELOCATE.ACTION' | translate) +
+-                            ': ' +
+-                            entity.item.title
+-                        "
+-                        (click)="relocateMany.emit([entity.item])"
+-                    >
+-                        <mat-icon
+-                            aria-hidden="true"
+-                            svgIcon="drive_file_move"
+-                        />
+-                        <span>{{
+-                            'DOWNLOADS.RELOCATE.ACTION' | translate
+-                        }}</span>
+-                    </button>
+-                }
+                 <button
+                     mat-menu-item
+                     type="button"
+diff --git a/libs/portal/downloads/feature/src/lib/download-library.component.ts b/libs/portal/downloads/feature/src/lib/download-library.component.ts
+index bdb509f0..547dd0e4 100644
+--- a/libs/portal/downloads/feature/src/lib/download-library.component.ts
++++ b/libs/portal/downloads/feature/src/lib/download-library.component.ts
+@@ -74,9 +74,6 @@ export class DownloadLibraryComponent {
+     readonly itemAction = output<DownloadItemAction>();
+     readonly openRequested = output<DownloadItem>();
+     readonly episodesOpened = output<DownloadSeriesCardViewModel>();
+-    /** « Déplacer vers… » in each ⋮ (idea 145): a series, all its files. */
+-    readonly canRelocate = input(false);
+-    readonly relocateMany = output<readonly DownloadItem[]>();
+     /** The addresses that failed: the next picture is tried. */
+     readonly failedArtwork = signal<ReadonlySet<string>>(new Set());
+     private readonly translate = inject(TranslateService);
+diff --git a/libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts b/libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts
+index 20a78a23..90a4b793 100644
+--- a/libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts
++++ b/libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts
+@@ -9,18 +9,11 @@ import {
+     DownloadFileDeletionService,
+     DownloadsService,
+ } from '@iptvnator/services';
+-import type {
+-    ElectronDownloadFileDeletionResult,
+-    ElectronDownloadFoundFile,
+-    ElectronDownloadRelocationProgress,
+-    ElectronDownloadRelocationResult,
+-} from '@iptvnator/shared/interfaces';
++import type { ElectronDownloadFileDeletionResult } from '@iptvnator/shared/interfaces';
+ import { DialogService } from '@iptvnator/ui/components';
+ import { Subject } from 'rxjs';
+ import { DownloadManagerActionsService } from './download-manager-actions.service';
+-import { DownloadRelocationActionsService } from './download-relocation-actions.service';
+ import { DownloadDiskRemovalDialogComponent } from './library/download-disk-removal-dialog.component';
+-import { deferred } from './testing/download-item.fixture';
+ 
+ // C66 3 B (Hugo, 18 Nov 2026 at 12:55): the Library bar's « Retirer du
+ // disque » — one confirmation that lists each file with its size, then the
+@@ -210,218 +203,3 @@ describe('DownloadManagerActionsService.removeFromDisk', () => {
+         expect([...service.pendingIds()]).toEqual([2]);
+     });
+ });
+-
+-// Idea 145: « Déplacer vers… » and « Retrouver le fichier… », the real service
+-// over a stand-in for the PC side.
+-describe('DownloadRelocationActionsService', () => {
+-    const bridge = window as unknown as { electron?: unknown };
+-    const before = bridge.electron;
+-    let tell: (progress: ElectronDownloadRelocationProgress) => void;
+-    let stopListening: jest.Mock;
+-    let move: jest.Mock;
+-    let find: jest.Mock;
+-    let stop: jest.Mock;
+-    let snack: jest.Mock;
+-    let service: DownloadRelocationActionsService;
+-    let actions: DownloadManagerActionsService;
+-
+-    /** Each message with the time it stays. */
+-    const said = () =>
+-        snack.mock.calls.map(([text, , { duration }]) => [text, duration]);
+-
+-    beforeEach(() => {
+-        stopListening = jest.fn();
+-        move = jest.fn();
+-        find = jest.fn();
+-        stop = jest.fn(async () => undefined);
+-        snack = jest.fn();
+-        bridge.electron = {
+-            downloadsRelocateFiles: move,
+-            downloadsFindFile: find,
+-            downloadsStopRelocation: stop,
+-            onDownloadsRelocateProgress: (callback: typeof tell) => {
+-                tell = callback;
+-                return stopListening;
+-            },
+-        };
+-        TestBed.configureTestingModule({
+-            imports: [TranslateModule.forRoot()],
+-            providers: [
+-                DownloadManagerActionsService,
+-                DownloadRelocationActionsService,
+-                {
+-                    provide: DownloadsService,
+-                    useValue: {
+-                        isAvailable: () => true,
+-                        downloads: () => [item(1), item(2)],
+-                    },
+-                },
+-                { provide: DialogService, useValue: {} },
+-                { provide: MatSnackBar, useValue: { open: snack } },
+-                { provide: MatDialog, useValue: {} },
+-                { provide: DownloadFileDeletionService, useValue: {} },
+-            ],
+-        });
+-        const translate = TestBed.inject(TranslateService);
+-        translate.setTranslation('fr', FR);
+-        translate.use('fr');
+-        service = TestBed.inject(DownloadRelocationActionsService);
+-        actions = TestBed.inject(DownloadManagerActionsService);
+-    });
+-
+-    afterEach(() => {
+-        bridge.electron = before;
+-    });
+-
+-    it('moves the chosen files, busy until the PC answers, the film on its way named, one lot at a time', async () => {
+-        const answer = deferred<ElectronDownloadRelocationResult>();
+-        move.mockReturnValueOnce(answer.promise);
+-        const moving = service.relocate([item(1), item(2), item(1)]);
+-        expect(move).toHaveBeenCalledWith([1, 2]);
+-        expect([...actions.pendingIds()]).toEqual([1, 2]);
+-        expect([service.progress(), service.title()]).toEqual([null, '']);
+-        tell({ downloadId: 2, movedBytes: 5, totalBytes: 10 });
+-        expect(service.title()).toBe('Film 2');
+-
+-        await service.relocate([item(3)]);
+-        expect(said()).toEqual([['Un déplacement est déjà en cours', 8000]]);
+-        expect(move).toHaveBeenCalledTimes(1);
+-        expect(stopListening).not.toHaveBeenCalled();
+-        expect(service.title()).toBe('Film 2');
+-
+-        service.stop();
+-        expect(stop).toHaveBeenCalledTimes(1);
+-        answer.resolve({
+-            outcome: 'done',
+-            folder: 'E:\\Films',
+-            results: [
+-                { id: 1, moved: true },
+-                { id: 2, moved: true },
+-            ],
+-        });
+-        await moving;
+-        expect(said()[1]).toEqual(['2 fichiers déplacés dans E:\\Films', 4000]);
+-        expect(stopListening).toHaveBeenCalledTimes(1);
+-        expect(service.progress()).toBeNull();
+-        expect(actions.pendingIds().size).toBe(0);
+-    });
+-
+-    it.each<[string, ElectronDownloadRelocationResult, unknown[]]>([
+-        [
+-            'what moved, the old file still held, what stayed and why',
+-            {
+-                outcome: 'done',
+-                folder: 'E:\\Films',
+-                results: [
+-                    { id: 1, moved: true, leftover: true },
+-                    { id: 2, moved: false, reason: 'in-use' },
+-                    { id: 3, moved: false, reason: 'stopped' },
+-                    { id: 4, moved: false, reason: 'in-use' },
+-                ],
+-            },
+-            [
+-                [
+-                    '1 fichier déplacé dans E:\\Films · l’ancien fichier est ' +
+-                        `ouvert dans un lecteur${NBSP}: Aurora l’effacera à ` +
+-                        'son prochain lancement · 3 fichiers restés à leur ' +
+-                        `place${NBSP}: ouvert dans un lecteur, tu as arrêté`,
+-                    8000,
+-                ],
+-            ],
+-        ],
+-        [
+-            'the room a disk lacks',
+-            {
+-                outcome: 'no-room',
+-                neededBytes: 3_200_000_000,
+-                freeBytes: 2_400_000_000,
+-            },
+-            [
+-                [
+-                    `Rien n’a bougé${NBSP}: il faut 3${NBSP}Go libres sur ce ` +
+-                        `disque, il en reste 2,2${NBSP}Go`,
+-                    8000,
+-                ],
+-            ],
+-        ],
+-        [
+-            'a folder Windows refuses',
+-            { outcome: 'folder-refused' },
+-            [
+-                [
+-                    `Rien n’a bougé${NBSP}: Windows refuse d’écrire dans ce dossier`,
+-                    8000,
+-                ],
+-            ],
+-        ],
+-        ['nothing when no folder is chosen', { outcome: 'canceled' }, []],
+-    ])('says %s', async (_what, result, expected) => {
+-        move.mockResolvedValueOnce(result);
+-        await service.relocate([item(1)]);
+-        expect(said()).toEqual(expected);
+-    });
+-
+-    it.each<[string, ElectronDownloadFoundFile, unknown[]]>([
+-        [
+-            'the lost file is back',
+-            { outcome: 'found', count: 1 },
+-            [
+-                [
+-                    `Fichier retrouvé${NBSP}: il est dans «${NBSP}Sur le disque${NBSP}»`,
+-                    4000,
+-                ],
+-            ],
+-        ],
+-        [
+-            'how many came back with it',
+-            { outcome: 'found', count: 3 },
+-            [
+-                [
+-                    `3 fichiers retrouvés${NBSP}: ils sont dans «${NBSP}Sur le disque${NBSP}»`,
+-                    4000,
+-                ],
+-            ],
+-        ],
+-        [
+-            'why a shown file is refused',
+-            { outcome: 'refused', reason: 'size-changed' },
+-            [
+-                [
+-                    `Ce n’est pas le bon fichier${NBSP}: il n’a pas la taille du fichier téléchargé`,
+-                    8000,
+-                ],
+-            ],
+-        ],
+-        ['nothing when no file is shown', { outcome: 'canceled' }, []],
+-    ])('says %s', async (_what, result, expected) => {
+-        find.mockResolvedValueOnce(result);
+-        await service.findFile(item(2));
+-        expect(find).toHaveBeenCalledWith(2);
+-        expect(said()).toEqual(expected);
+-        expect(actions.pendingIds().size).toBe(0);
+-    });
+-
+-    it('offers nothing without the PC side, and says a bridge that fails', async () => {
+-        const failed = [
+-            ['Le déplacement n’a pas pu se faire', 8000],
+-            ['Le fichier n’a pas pu être retrouvé', 8000],
+-        ];
+-        const logged = jest.spyOn(console, 'error').mockImplementation();
+-        move.mockRejectedValueOnce(new Error('ipc closed'));
+-        find.mockRejectedValueOnce(new Error('ipc closed'));
+-        await service.relocate([item(1)]);
+-        await service.findFile(item(1));
+-        expect(said()).toEqual(failed);
+-        expect(logged).toHaveBeenCalledTimes(2);
+-        logged.mockRestore();
+-
+-        // An older Aurora, or the web version.
+-        bridge.electron = {};
+-        snack.mockClear();
+-        expect(service.canRelocate()).toBe(false);
+-        await service.relocate([item(1)]);
+-        await service.findFile(item(1));
+-        expect(said()).toEqual(failed);
+-        expect(actions.pendingIds().size).toBe(0);
+-    });
+-});
+diff --git a/libs/portal/downloads/feature/src/lib/download-manager-actions.service.ts b/libs/portal/downloads/feature/src/lib/download-manager-actions.service.ts
+index c313caf6..e9ac5f24 100644
+--- a/libs/portal/downloads/feature/src/lib/download-manager-actions.service.ts
++++ b/libs/portal/downloads/feature/src/lib/download-manager-actions.service.ts
+@@ -153,10 +153,22 @@ export class DownloadManagerActionsService {
+             });
      }
  
-+    function player(): StubHtmlVideoPlayerComponent {
-+        return fixture.debugElement.query(
-+            By.directive(StubHtmlVideoPlayerComponent)
-+        ).componentInstance as StubHtmlVideoPlayerComponent;
-+    }
-+
-+    /** Where its `<video>` stands. */
-+    function stage(): HTMLElement {
-+        return fixture.debugElement.query(
-+            By.css('[data-test-id="stub-html-player"]')
-+        ).nativeElement;
-+    }
-+
-+    function plays(currentTime: number): void {
-+        player().timeUpdate.emit({
-+            currentTime,
-+            duration: 8861,
-+            playing: true,
+-    private performRemoveFromDisk(
++    private async performRemoveFromDisk(
+         items: readonly DownloadItem[]
+     ): Promise<void> {
+-        return this.withAllPending(items, async (ids) => {
++        // A file taken by another action since the confirmation stays out.
++        const ids = items
++            .map((item) => item.id)
++            .filter((id) => !this.pendingIds().has(id));
++        if (ids.length === 0) {
++            return;
++        }
++        this.pendingIds.update((pending) => {
++            const next = new Set(pending);
++            for (const id of ids) next.add(id);
++            return next;
 +        });
-+        fixture.detectChanges();
-+    }
-+
-+    function cut(change: Partial<PlaybackDiagnostic> = {}): void {
-+        player().playbackIssue.emit({ ...issue(), ...change });
-+        fixture.detectChanges();
-+    }
-+
-+    function cutInPause(): void {
-+        cut({
-+            moment: {
-+                phase: 'play',
-+                positionSeconds: 60,
-+                durationSeconds: 8861,
-+                positionBuffered: false,
-+                paused: true,
-+            },
-+        });
-+    }
-+
-+    /** « Lecture », as the `<video>` says it: the event does not bubble. */
-+    function pressPlay(): void {
-+        stage().dispatchEvent(new Event('play'));
-+        fixture.detectChanges();
-+    }
-+
-+    /** A button wants the film on: true, it may move at once. */
-+    function wants(
-+        go: () => void,
-+        closed: PlaybackDiagnostic | null = issue()
-+    ): boolean {
-+        const wanted = new CustomEvent<FilmWanted>(FILM_WANTED, {
-+            bubbles: true,
-+            cancelable: true,
-+            detail: { go, ...(closed ? { closed } : {}) },
-+        });
-+        const goes = stage().dispatchEvent(wanted);
-+        fixture.detectChanges();
-+        return goes;
-+    }
-+
-     /** Each cut noted: its end, the account's last answer, the tries. */
-     function ends(): unknown[] {
-         return notes.map(({ end, place, attempts }) => [end, place, attempts]);
++        try {
+             const result = await this.fileDeletion.deleteFiles(ids);
+             if (!result.success) {
+                 this.showActionError(result.error);
+@@ -169,28 +181,6 @@ export class DownloadManagerActionsService {
+                     duration: kept ? 8000 : 4000,
+                 });
+             }
+-        });
+-    }
+-
+-    /** Work on several files at once: each is busy until it ends. */
+-    async withAllPending(
+-        items: readonly DownloadItem[],
+-        work: (ids: number[]) => Promise<void>
+-    ): Promise<void> {
+-        // A file taken by another action since it was chosen stays out.
+-        const ids = [...new Set(items.map((item) => item.id))].filter(
+-            (id) => !this.pendingIds().has(id)
+-        );
+-        if (ids.length === 0) {
+-            return;
+-        }
+-        this.pendingIds.update((pending) => {
+-            const next = new Set(pending);
+-            for (const id of ids) next.add(id);
+-            return next;
+-        });
+-        try {
+-            await work(ids);
+         } finally {
+             this.pendingIds.update((pending) => {
+                 const next = new Set(pending);
+diff --git a/libs/portal/downloads/feature/src/lib/download-queue.component.html b/libs/portal/downloads/feature/src/lib/download-queue.component.html
+index da96066c..de5751e1 100644
+--- a/libs/portal/downloads/feature/src/lib/download-queue.component.html
++++ b/libs/portal/downloads/feature/src/lib/download-queue.component.html
+@@ -175,28 +175,6 @@
+                                         | translate
+                                 }}
+                             </span>
+-                            @if (canFindFile()) {
+-                                <button
+-                                    type="button"
+-                                    class="download-queue__btn"
+-                                    data-test-action="find-file"
+-                                    [disabled]="isPending(row.item.id)"
+-                                    [attr.aria-label]="
+-                                        'DOWNLOADS.FIND_FILE.ARIA'
+-                                            | translate
+-                                                : { title: row.item.title }
+-                                    "
+-                                    (click)="findRequested.emit(row.item)"
+-                                >
+-                                    <mat-icon
+-                                        aria-hidden="true"
+-                                        svgIcon="search"
+-                                    />
+-                                    {{
+-                                        'DOWNLOADS.FIND_FILE.ACTION' | translate
+-                                    }}
+-                                </button>
+-                            }
+                             <button
+                                 type="button"
+                                 class="download-queue__btn download-queue__recover"
+diff --git a/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts b/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts
+index 8d2ddbae..bdd488fa 100644
+--- a/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts
++++ b/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts
+@@ -39,10 +39,6 @@ const TEST_TRANSLATIONS = {
+         REVEAL: 'Show in Folder',
+         OPEN_FOLDER: 'Open folder',
+         REDOWNLOAD_FILE: 'Download this file again',
+-        FIND_FILE: {
+-            ACTION: 'Find the file…',
+-            ARIA: 'Find the file of {{title}}',
+-        },
+         REMOVE_FROM_LIST: 'Remove from list',
+         DELETE_FROM_LIST: 'Delete from list',
+         COPY_URL: 'Copy download URL',
+@@ -356,28 +352,6 @@ describe('DownloadQueueComponent', () => {
+         expect(words(actionButton(host, 'redownload'))).toBe(
+             'refresh Download again'
+         );
+-        // Idea 145: where the PC can look for it, that comes first.
+-        const lost: DownloadItem[] = [];
+-        fixture.componentInstance.findRequested.subscribe((item) =>
+-            lost.push(item)
+-        );
+-        fixture.componentRef.setInput('canFindFile', true);
+-        render([], [viewModel]);
+-        expect(visibleActions(host)).toEqual([
+-            'find-file',
+-            'redownload',
+-            'remove',
+-        ]);
+-        const find = actionButton(host, 'find-file');
+-        expect(words(find)).toBe('search Find the file…');
+-        expect(find.getAttribute('aria-label')).toBe(
+-            'Find the file of Download 8'
+-        );
+-        find.click();
+-        expect(lost).toEqual([viewModel.item]);
+-        render([], [viewModel], new Set([8]));
+-        expect(find.disabled).toBe(true);
+-        render([], [viewModel]);
+         expect(words(actionButton(host, 'remove'))).toBe('Remove from list');
+         expect(host.querySelector('[data-test-action="play"]')).toBeNull();
+         expect(host.querySelector('[data-test-action="reveal"]')).toBeNull();
+diff --git a/libs/portal/downloads/feature/src/lib/download-queue.component.ts b/libs/portal/downloads/feature/src/lib/download-queue.component.ts
+index be61875e..c30d1b1c 100644
+--- a/libs/portal/downloads/feature/src/lib/download-queue.component.ts
++++ b/libs/portal/downloads/feature/src/lib/download-queue.component.ts
+@@ -110,9 +110,6 @@ export class DownloadQueueComponent {
+     readonly rateOf = input<DownloadRateReader | null>(null);
+     /** 4-22: ↑ ↓ and « Télécharger en premier » on each waiting line. */
+     readonly canMove = input(false);
+-    /** « Retrouver le fichier… » on a file that left its place (idea 145). */
+-    readonly canFindFile = input(false);
+-    readonly findRequested = output<DownloadItem>();
+     /**
+      * 4-22: put first, these wait for the running download (its id), whose
+      * server cannot resume (`DownloadManagerActionsService`).
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.html b/libs/portal/downloads/feature/src/lib/downloads.component.html
+index e636e0db..071622a9 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.html
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.html
+@@ -141,28 +141,17 @@
+         </div>
      }
-+
-+    function panel(): PlaybackDiagnosticPanelComponent {
-+        return fixture.debugElement.query(
-+            By.directive(PlaybackDiagnosticPanelComponent)
-+        ).componentInstance as PlaybackDiagnosticPanelComponent;
-+    }
-+
-+    function words(): string | undefined {
-+        return (fixture.nativeElement as HTMLElement)
-+            .querySelector('.web-player-reconnecting__text')
-+            ?.textContent?.trim()
-+            .split('.')
-+            .pop();
-+    }
-+
-+    function stopButton(): HTMLButtonElement | null {
-+        return (fixture.nativeElement as HTMLElement).querySelector(
-+            '[data-test-id="player-reconnecting-stop"]'
-+        );
-+    }
-+
-+    function shown(): { round: boolean; panel: boolean } {
-+        const host = fixture.nativeElement as HTMLElement;
-+        return {
-+            round: !!host.querySelector('[data-test-id="player-reconnecting"]'),
-+            panel: !!host.querySelector(
-+                '[data-test-id="playback-diagnostic-banner"]'
-+            ),
-+        };
-+    }
- });
-+
-+/** What his phone reported on 22 Dec 2026 at 21:24 (#2622). */
-+function issue(): PlaybackDiagnostic {
-+    return {
-+        code: PlaybackDiagnosticCode.NetworkError,
-+        source: PlaybackDiagnosticSource.Native,
-+        sourceUrl: FILM,
-+        container: 'mkv',
-+        player: 'html5',
-+        audioCodecs: [],
-+        videoCodecs: [],
-+        nativeErrorCode: 2,
-+        nativeErrorMessage: 'PIPELINE_ERROR_READ',
-+        sourceReadBefore: true,
-+        moment: {
-+            phase: 'play',
-+            positionSeconds: 2918.4,
-+            durationSeconds: 8861,
-+            positionBuffered: false,
-+        },
-+    };
-+}
+ 
+-    <!-- Idea 145: a copy to another disk, seen from both tabs. -->
+-    @if (relocation.progress(); as moving) {
+-        <app-download-relocation-bar
+-            [progress]="moving"
+-            [title]="relocation.title()"
+-            (stopped)="relocation.stop()"
+-        />
+-    }
+-
+     @if (diskTab() && isAvailable()) {
+         <app-download-disk-tab
+             [entities]="model().disk"
+             [loaded]="libraryLoaded()"
+             [pendingIds]="pendingIds()"
+             [rescanState]="rescanState()"
+-            [canRelocate]="relocation.canRelocate()"
+             (itemAction)="runAction($event)"
+             (openRequested)="openOfflineDetail($event)"
+             (episodesOpened)="openDownloadedSeries($event)"
+             (rescanRequested)="rescanLibrary()"
+             (removeMany)="removeLibraryItems($event)"
+-            (relocateMany)="relocation.relocate($event)"
+         />
+     } @else {
+         <div
+@@ -333,12 +322,10 @@
+                         [pendingIds]="pendingIds()"
+                         [rateOf]="rateOf"
+                         [canMove]="canMove()"
+-                        [canFindFile]="relocation.canRelocate()"
+                         [waitsBehindActive]="waitsBehindActive()"
+                         (itemAction)="runAction($event)"
+                         (openRequested)="openInLibrary($event)"
+                         (offlineRequested)="openOfflineDetail($event)"
+-                        (findRequested)="relocation.findFile($event)"
+                     />
+                 }
+             </main>
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts b/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
+index d2c13cec..52add736 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
+@@ -38,13 +38,11 @@ import { BehaviorSubject, NEVER, type Observable, Subject } from 'rxjs';
+ import { DownloadLibraryNavigationService } from './download-library-navigation.service';
+ import type { DownloadActionResult } from './download-actions';
+ import { DownloadManagerActionsService } from './download-manager-actions.service';
+-import { DownloadRelocationActionsService } from './download-relocation-actions.service';
+ import type { DownloadSeriesCardViewModel } from './download-manager.viewmodel';
+ import { DownloadsComponent } from './downloads.component';
+ import { LIBRARY_RESCAN_MIN_MS } from './library/library-rescan';
+ import { deferred, download } from './testing/download-item.fixture';
+ import { registerOpeningCases } from './testing/downloads-opening.cases';
+-import { registerRelocationCases } from './testing/downloads-relocation.cases';
+ import type { ThroughputPanelData } from './throughput/download-throughput-panel.component';
+ 
+ interface ConfirmConfig {
+@@ -295,7 +293,6 @@ describe('DownloadsComponent', () => {
+                             useFactory: () => listSearch,
+                         },
+                         DownloadManagerActionsService,
+-                        DownloadRelocationActionsService,
+                     ],
+                 },
+             })
+@@ -1236,7 +1233,7 @@ describe('DownloadsComponent', () => {
+         expect(dialogActionUnsubscribe).toHaveBeenCalledTimes(1);
+     });
+ 
+-    const suite = () => ({
++    registerOpeningCases(() => ({
+         fixture,
+         component,
+         downloads,
+@@ -1247,9 +1244,7 @@ describe('DownloadsComponent', () => {
+         activatedRoute,
+         routeParams,
+         queryParams,
+-    });
+-    registerOpeningCases(suite);
+-    registerRelocationCases(suite);
++    }));
+ 
+     it('renders one scroll owner with fixed controls and the two lists of rows', () => {
+         downloads.set([download(14, { status: 'downloading' }), download(15)]);
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.ts b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+index a6880163..54930561 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+@@ -47,7 +47,6 @@ import { DownloadLibraryNavigationService } from './download-library-navigation.
+ import { splitDownloadFolder } from './download-folder-path';
+ import { injectFreeBytes, LOW_SPACE_BYTES } from './download-free-space';
+ import { DownloadManagerActionsService } from './download-manager-actions.service';
+-import { DownloadRelocationActionsService } from './download-relocation-actions.service';
+ import { reloadListsOnTabOrFocus } from './downloads-list-refresh';
+ import { type DownloadsTab, DownloadsTabs } from './downloads-tabs';
+ import {
+@@ -56,7 +55,6 @@ import {
+     normalizeDownloadFilter,
+ } from './download-manager.viewmodel';
+ import { DownloadDiskTabComponent } from './library/download-disk-tab.component';
+-import { DownloadRelocationBarComponent } from './library/download-relocation-bar.component';
+ import {
+     type LibraryRescanState,
+     runLibraryRescan,
+@@ -84,12 +82,10 @@ const FILTER_KEYS = {
+     providers: [
+         DownloadLibraryNavigationService,
+         DownloadManagerActionsService,
+-        DownloadRelocationActionsService,
+     ],
+     imports: [
+         DownloadDiskTabComponent,
+         DownloadQueueComponent,
+-        DownloadRelocationBarComponent,
+         DownloadThroughputPanelComponent,
+         DownloadSpeedTestComponent,
+         EmptyStateComponent,
+@@ -108,8 +104,6 @@ export class DownloadsComponent {
+     private readonly dialog = inject(MatDialog);
+     private readonly navigation = inject(DownloadLibraryNavigationService);
+     private readonly actions = inject(DownloadManagerActionsService);
+-    /** « Déplacer vers… » and « Retrouver le fichier… » (idea 145). */
+-    readonly relocation = inject(DownloadRelocationActionsService);
+     private readonly translate = inject(TranslateService);
+     private readonly shellActions = inject(PORTAL_SHELL_ACTIONS);
+     private readonly destroyRef = inject(DestroyRef);
+diff --git a/libs/portal/downloads/feature/src/lib/library/download-disk-removal.ts b/libs/portal/downloads/feature/src/lib/library/download-disk-removal.ts
+index 340adb18..9cdf7138 100644
+--- a/libs/portal/downloads/feature/src/lib/library/download-disk-removal.ts
++++ b/libs/portal/downloads/feature/src/lib/library/download-disk-removal.ts
+@@ -15,7 +15,7 @@ import type { TranslateService } from '@ngx-translate/core';
+ const NO_BREAK_SPACE = '\u00a0';
+ 
+ /** Every key written out, so the i18n usage check sees each of them. */
+-export const KEPT_REASON_KEYS: Readonly<
++const KEPT_REASON_KEYS: Readonly<
+     Record<ElectronDownloadFileKeptReason, string>
+ > = {
+     'not-found': 'DOWNLOADS.LIBRARY.DISK_RESULT.REASON.NOT_FOUND',
+diff --git a/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.html b/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.html
+index 83e631ef..73792bd2 100644
+--- a/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.html
++++ b/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.html
+@@ -173,8 +173,6 @@
+                 (openRequested)="openRequested.emit($event)"
+                 (episodesOpened)="episodesOpened.emit($event)"
+                 (removeMany)="removeMany.emit($event)"
+-                [canRelocate]="canRelocate()"
+-                (relocateMany)="relocateMany.emit($event)"
+             />
+         } @else {
+             <app-download-library
+@@ -183,8 +181,6 @@
+                 (itemAction)="itemAction.emit($event)"
+                 (openRequested)="openRequested.emit($event)"
+                 (episodesOpened)="episodesOpened.emit($event)"
+-                [canRelocate]="canRelocate()"
+-                (relocateMany)="relocateMany.emit($event)"
+             />
+         }
+     </div>
+diff --git a/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.spec.ts b/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.spec.ts
+index 0688bd00..6e117a5d 100644
+--- a/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.spec.ts
++++ b/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.spec.ts
+@@ -1,6 +1,5 @@
+ import { readFileSync } from 'node:fs';
+ import { join } from 'node:path';
+-import { OverlayContainer } from '@angular/cdk/overlay';
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+ import { TranslateModule, TranslateService } from '@ngx-translate/core';
+@@ -383,52 +382,6 @@ describe('DownloadDiskTabComponent', () => {
+         }
+     });
+ 
+-    it('moves a film, a whole series or the ticked rows to another folder (idea 145)', async () => {
+-        const moved: number[][] = [];
+-        fixture.componentInstance.relocateMany.subscribe((items) =>
+-            moved.push(items.map(({ id }) => id).sort((a, b) => a - b))
+-        );
+-        const click = async (element: Element | null | undefined) => {
+-            (element as HTMLElement).click();
+-            await fixture.whenStable();
+-        };
+-        const openMenuOf = (title: string) =>
+-            click(
+-                fixture.nativeElement.querySelector(
+-                    `.download-library__more[aria-label$=": ${title}"]`
+-                )
+-            );
+-        const inMenu = () =>
+-            TestBed.inject(OverlayContainer)
+-                .getContainerElement()
+-                .querySelector('[data-test-id="download-library-relocate"]');
+-
+-        // Without the PC side, nowhere.
+-        await openMenuOf('Orbite Basse');
+-        expect(inMenu()).toBeNull();
+-        fixture.componentRef.setInput('canRelocate', true);
+-        await fixture.whenStable();
+-        expect(text(inMenu())).toContain('Déplacer vers…');
+-        await click(inMenu());
+-        await openMenuOf('Canal Saint-Ours');
+-        await click(inMenu());
+-
+-        await click(byTestId('downloads-disk-view-list'));
+-        for (const key of [SERIES.key, OTHER_MOVIE.key])
+-            await click(
+-                byTestId(`library-list-row-${key}`)?.querySelector(
+-                    '[data-test-id="library-list-check"]'
+-                )
+-            );
+-        await click(byTestId('library-list-relocate-chosen'));
+-        expect(moved).toEqual([[9], [11, 12], [10, 11, 12]]);
+-
+-        fixture.componentRef.setInput('canRelocate', false);
+-        await fixture.whenStable();
+-        expect(byTestId('library-list-bar')).not.toBeNull();
+-        expect(byTestId('library-list-relocate-chosen')).toBeNull();
+-    });
+-
+     it('shows neither total nor pills before the list is read', async () => {
+         fixture.componentRef.setInput('loaded', false);
+         await fixture.whenStable();
+diff --git a/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.ts b/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.ts
+index 366001ba..37612836 100644
+--- a/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.ts
++++ b/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.ts
+@@ -147,9 +147,6 @@ export class DownloadDiskTabComponent {
+     readonly rescanRequested = output<void>();
+     /** The list's bar: the chosen files to delete from the disk (C66 3 B). */
+     readonly removeMany = output<readonly DownloadItem[]>();
+-    /** « Déplacer vers… » (idea 145), where the app's PC side knows it. */
+-    readonly canRelocate = input(false);
+-    readonly relocateMany = output<readonly DownloadItem[]>();
+ 
+     readonly query = signal('');
+     readonly kind = signal<LibraryKindFilter>('all');
+diff --git a/libs/portal/downloads/feature/src/lib/library/download-library-list.component.html b/libs/portal/downloads/feature/src/lib/library/download-library-list.component.html
+index b5b31500..4111fbdf 100644
+--- a/libs/portal/downloads/feature/src/lib/library/download-library-list.component.html
++++ b/libs/portal/downloads/feature/src/lib/library/download-library-list.component.html
+@@ -257,17 +257,6 @@
+         >
+             {{ 'DOWNLOADS.LIBRARY.UNCHECK_ALL' | translate }}
+         </button>
+-        @if (canRelocate()) {
+-            <button
+-                type="button"
+-                class="library-list__bar-clear library-list__bar-relocate"
+-                data-test-id="library-list-relocate-chosen"
+-                (click)="relocateChosen()"
+-            >
+-                <mat-icon aria-hidden="true" svgIcon="drive_file_move" />
+-                {{ 'DOWNLOADS.RELOCATE.ACTION' | translate }}
+-            </button>
+-        }
+         <button
+             type="button"
+             class="library-list__bar-remove"
+diff --git a/libs/portal/downloads/feature/src/lib/library/download-library-list.component.scss b/libs/portal/downloads/feature/src/lib/library/download-library-list.component.scss
+index 70198089..4cc01196 100644
+--- a/libs/portal/downloads/feature/src/lib/library/download-library-list.component.scss
++++ b/libs/portal/downloads/feature/src/lib/library/download-library-list.component.scss
+@@ -184,18 +184,6 @@
+     }
+ }
+ 
+-// Beside « Tout décocher », which alone takes the free room (idea 145).
+-.library-list__bar-relocate {
+-    margin-left: 0;
+-
+-    mat-icon {
+-        width: 15px;
+-        height: 15px;
+-        font-size: 15px;
+-        line-height: 15px;
+-    }
+-}
+-
+ // The mock-up's `.danger`: a red line at 45 %, red ink, its 8 % fill.
+ .library-list__bar-remove {
+     border: 1px solid
+diff --git a/libs/portal/downloads/feature/src/lib/library/download-library-list.component.ts b/libs/portal/downloads/feature/src/lib/library/download-library-list.component.ts
+index acc58769..381a3ee4 100644
+--- a/libs/portal/downloads/feature/src/lib/library/download-library-list.component.ts
++++ b/libs/portal/downloads/feature/src/lib/library/download-library-list.component.ts
+@@ -97,9 +97,6 @@ export class DownloadLibraryListComponent {
+      * rows (a series: its episodes), to delete after a confirmation.
+      */
+     readonly removeMany = output<readonly DownloadItem[]>();
+-    /** The bar's « Déplacer vers… » (idea 145): the same files. */
+-    readonly canRelocate = input(false);
+-    readonly relocateMany = output<readonly DownloadItem[]>();
+ 
+     readonly sort = signal<LibrarySort>(DEFAULT_LIBRARY_SORT);
+     /** The ticked rows, by key; a row filtered out is no longer chosen. */
+@@ -190,24 +187,13 @@ export class DownloadLibraryListComponent {
+     }
+ 
+     protected removeChosen(): void {
+-        const items = this.chosenItems();
+-        if (items.length > 0) this.removeMany.emit(items);
+-    }
+-
+-    protected relocateChosen(): void {
+-        const items = this.chosenItems();
+-        if (items.length > 0) this.relocateMany.emit(items);
+-    }
+-
+-    /** Every file of the ticked rows. */
+-    private chosenItems(): DownloadItem[] {
+         // No `flatMap`: the app's TypeScript target predates ES2019.
+         const items: DownloadItem[] = [];
+         for (const entity of this.chosen()) {
+             if (entity.kind === 'series') items.push(...entity.members);
+             else items.push(entity.item);
+         }
+-        return items;
++        if (items.length > 0) this.removeMany.emit(items);
+     }
+ 
+     protected sortBy(key: LibrarySortKey): void {
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
+index 215df8a7..55030403 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
+@@ -21,7 +21,6 @@ import {
+ import { RouterTestingHarness } from '@angular/router/testing';
+ import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
+ import { Observable } from 'rxjs';
+-import { rehearseSheet } from './sheet-rehearsal.component';
+ import {
+     createXtreamRoutes,
+     warmXtreamSheets,
+@@ -29,8 +28,6 @@ import {
+     xtreamSpaceWarmLoaders,
+ } from './xtream-feature.routes';
+ 
+-jest.mock('./sheet-rehearsal.component', () => ({ rehearseSheet: jest.fn() }));
+-
+ @Component({ template: '<router-outlet />', imports: [RouterOutlet] })
+ class ContentGateStubComponent {}
+ 
+@@ -234,30 +231,18 @@ describe('createXtreamRoutes', () => {
+                 TestBed.inject(EnvironmentInjector)
+             );
+             const loaders = xtreamSpaceWarmLoaders(injector);
+-            expect(loaders).toHaveLength(XTREAM_SHEET_LOADERS.length + 2);
++            expect(loaders).toHaveLength(XTREAM_SHEET_LOADERS.length + 1);
+             expect(loaders.slice(0, XTREAM_SHEET_LOADERS.length)).toEqual([
+                 ...XTREAM_SHEET_LOADERS,
+             ]);
+             expect(made).not.toHaveBeenCalled();
+ 
+-            await loaders[XTREAM_SHEET_LOADERS.length]();
++            await loaders[loaders.length - 1]();
+             expect(made).toHaveBeenCalledTimes(1);
+             expect(prefetch.warmSheetCode).toHaveBeenCalledTimes(1);
+             injector.destroy();
+         });
+ 
+-        // 3R-VERROUS-VITESSE-APRES-G22-F4: loaded, the code had never run,
+-        // and the first sheet of the session took twice the time of the next.
+-        it('then draws a sheet once, outside the page, with the space’s own injector', async () => {
+-            const space = TestBed.inject(EnvironmentInjector);
+-            const loaders = xtreamSpaceWarmLoaders(space);
+-            expect(rehearseSheet).not.toHaveBeenCalled();
+-
+-            await loaders[loaders.length - 1]();
+-            expect(rehearseSheet).toHaveBeenCalledTimes(1);
+-            expect(rehearseSheet).toHaveBeenCalledWith(space);
+-        });
+-
+         it("starts with the account space's injector, not when the routes are made", () => {
+             jest.useFakeTimers();
+             try {
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
+index 0cd71300..23234c95 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
+@@ -1,9 +1,4 @@
+-import {
+-    EnvironmentInjector,
+-    inject,
+-    Injector,
+-    provideEnvironmentInitializer,
+-} from '@angular/core';
++import { inject, Injector, provideEnvironmentInitializer } from '@angular/core';
+ import { Route, UrlMatcher } from '@angular/router';
+ import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
+ import { firstValueFrom, isObservable } from 'rxjs';
+@@ -109,9 +104,7 @@ type CodeLoader = () => unknown;
+  * sheet's own step that draws the provider's answer — a chunk its first
+  * opening fetched after the click, even with the route's code warm (the e2e
+  * `aurora-sheet-code-warm` named it, 27 Nov 2026). The sheet prefetch is
+- * asked for only when the warm-up runs, not when the space opens. Last, a
+- * sheet drawn once outside the page (`rehearseSheet`): loaded, the code had
+- * still never run, and the first click paid for it.
++ * asked for only when the warm-up runs, not when the space opens.
+  */
+ export function xtreamSpaceWarmLoaders(
+     injector: Injector
+@@ -119,10 +112,6 @@ export function xtreamSpaceWarmLoaders(
+     return [
+         ...XTREAM_SHEET_LOADERS,
+         () => injector.get(XtreamSheetPrefetch).warmSheetCode(),
+-        () =>
+-            import('./sheet-rehearsal.component').then(({ rehearseSheet }) =>
+-                rehearseSheet(injector.get(EnvironmentInjector))
+-            ),
+     ];
+ }
+ 
+diff --git a/libs/services/src/index.ts b/libs/services/src/index.ts
+index dd2f276b..42b31ddd 100644
+--- a/libs/services/src/index.ts
++++ b/libs/services/src/index.ts
+@@ -12,7 +12,6 @@ export * from './lib/downloads.service';
+ export * from './lib/download-speed-test.service';
+ export * from './lib/download-file-deletion.service';
+ export * from './lib/download-queue-order.service';
+-export * from './lib/download-relocation.service';
+ export * from './lib/download-place.service';
+ export * from './lib/download-speed-verdict';
+ export * from './lib/playback-position-runtime-bridge.service';
+diff --git a/libs/shared/interfaces/src/index.ts b/libs/shared/interfaces/src/index.ts
+index 5639295d..ccf86278 100644
+--- a/libs/shared/interfaces/src/index.ts
++++ b/libs/shared/interfaces/src/index.ts
+@@ -17,7 +17,6 @@ export * from './lib/channel-frames.util';
+ export * from './lib/content-metadata.interface';
+ export * from './lib/dev-logger.util';
+ export * from './lib/download-metadata.interface';
+-export * from './lib/download-relocation.interface';
+ export * from './lib/download-space-wait';
+ export * from './lib/subtitle-style.util';
+ export * from './lib/electron-api.interface';
+diff --git a/libs/shared/interfaces/src/lib/electron-api.interface.ts b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+index ab3617c2..fe70b3fa 100644
+--- a/libs/shared/interfaces/src/lib/electron-api.interface.ts
++++ b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+@@ -25,11 +25,6 @@ import type {
+ } from './catchup-download.interface';
+ import { ContentMetadataPatch } from './content-metadata.interface';
+ import { DownloadMetadataSnapshot } from './download-metadata.interface';
+-import type {
+-    ElectronDownloadFoundFile,
+-    ElectronDownloadRelocationProgress,
+-    ElectronDownloadRelocationResult,
+-} from './download-relocation.interface';
+ import type { ElectronDownloadDiskSpace } from './download-space-wait';
+ import { EpgChannelMetadata } from './epg-channel-metadata.model';
+ import { EpgProgram } from './epg-program.model';
+@@ -1725,21 +1720,6 @@ export interface ElectronBridgeApi
+      * anything else `false`; older preloads lack it (this PC's folder stays).
+      */
+     downloadsFolderExists?: (folder: string) => Promise<boolean>;
+-    /**
+-     * Idea 145: Windows' own dialog opens, then these downloads' files go to
+-     * the chosen folder and their rows follow; for a lost file, its row takes
+-     * the one shown there. Older preloads lack them.
+-     */
+-    downloadsRelocateFiles?: (
+-        downloadIds: number[]
+-    ) => Promise<ElectronDownloadRelocationResult>;
+-    downloadsStopRelocation?: () => Promise<void>;
+-    downloadsFindFile?: (
+-        downloadId: number
+-    ) => Promise<ElectronDownloadFoundFile>;
+-    onDownloadsRelocateProgress?: (
+-        callback: (progress: ElectronDownloadRelocationProgress) => void
+-    ) => () => void;
+     /**
+      * Idea 132: the free space of the download folder's disk, and the
+      * downloads waiting for room that fit again. Older preloads lack it.
+diff --git a/libs/ui/icons/src/lib/aurora-icons.spec.ts b/libs/ui/icons/src/lib/aurora-icons.spec.ts
+index 07572e0d..e2c5d80c 100644
+--- a/libs/ui/icons/src/lib/aurora-icons.spec.ts
++++ b/libs/ui/icons/src/lib/aurora-icons.spec.ts
+@@ -98,11 +98,9 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
+         // its drawing, which only the channels not checked yet wore
+         // (3R-ENLEVER-NE-REPONDENT-PAS-F4); then link_off, push_pin and
+         // radio_button_unchecked, with their drawings, which only
+-        // IPTVnator's TMDB match dialog and sources list drew; then
+-        // drive_file_move and its drawing (folder-input), « Déplacer vers… »
+-        // of a downloaded film (idea 145).
+-        expect(AURORA_ICON_NAMES).toHaveLength(193);
+-        expect(new Set(Object.values(MATERIAL_TO_LUCIDE)).size).toBe(158);
++        // IPTVnator's TMDB match dialog and sources list drew.
++        expect(AURORA_ICON_NAMES).toHaveLength(192);
++        expect(new Set(Object.values(MATERIAL_TO_LUCIDE)).size).toBe(157);
+         expect(MATERIAL_TO_LUCIDE['autorenew']).toBe(
+             MATERIAL_TO_LUCIDE['refresh']
+         );
+diff --git a/libs/ui/icons/src/lib/lucide-icon-bodies.ts b/libs/ui/icons/src/lib/lucide-icon-bodies.ts
+index d45b1714..dcc1d760 100644
+--- a/libs/ui/icons/src/lib/lucide-icon-bodies.ts
++++ b/libs/ui/icons/src/lib/lucide-icon-bodies.ts
+@@ -131,8 +131,6 @@ export const LUCIDE_ICON_BODIES = {
+     'file-up':
+         '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 12v6"/><path d="m15 15-3-3-3 3"/>',
+     folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+-    'folder-input':
+-        '<path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1"/><path d="M2 13h10"/><path d="m9 16 3-3-3-3"/>',
+     'folder-open':
+         '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+     'folder-sync':
+diff --git a/libs/ui/icons/src/lib/material-icon-names.ts b/libs/ui/icons/src/lib/material-icon-names.ts
+index 799c4290..5022dd4b 100644
+--- a/libs/ui/icons/src/lib/material-icon-names.ts
++++ b/libs/ui/icons/src/lib/material-icon-names.ts
+@@ -63,7 +63,6 @@ export const MATERIAL_TO_LUCIDE: Readonly<Record<string, LucideIconName>> = {
+     download_for_offline: 'circle-arrow-down',
+     downloading: 'cloud-download', // no « in progress » open circle
+     drag_indicator: 'grip-vertical',
+-    drive_file_move: 'folder-input',
+     edit: 'pencil',
+     edit_note: 'notebook-pen',
+     equalizer: 'audio-lines',

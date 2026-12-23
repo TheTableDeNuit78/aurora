@@ -263,11 +263,6 @@ html {
             min-height: 36px;
             padding: 0 10px;
             border-radius: 6px;
-
-            // A finger's row, as a menu's (controls.menu-panel).
-            @media (hover: none) and (pointer: coarse) {
-                min-height: 48px;
-            }
         }
     }
 

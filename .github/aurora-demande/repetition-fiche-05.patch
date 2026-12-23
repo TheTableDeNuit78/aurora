@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.ts b/libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.ts
+--- a/libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.ts
++++ b/libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.ts
+@@ -183,7 +183,6 @@ export function rehearseSheet(
+         } catch {
+             // Nobody waits for it.
+         }
+-        sheet?.destroy();
+     };
+     whenIdle(drawNext);
+ }

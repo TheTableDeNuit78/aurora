@@ -1,89 +1,160 @@
 {
- "source": "4abd64ed44ae23901329cdc2de3f88a6fc9040c3",
+ "source": "179288029c61f29c7bb0aba1ec3628dd5b13c8c4",
  "lots": [
-  "commit",
-  "web-player-view.component.cut-restart.spec.ts",
-  "e2e.json"
+  "f4",
+  "repetition-fiche.json",
+  "deplacer-icones.json"
  ],
- "base": "c777a3e984f39910148c480f46ed70ea5b68f13e",
- "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films-rangees.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-verrou.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "haut-lente-sans",
-   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "l'entrée de Direct ralentie, l'attente neutralisée",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
-    "de": 143,
-    "a": 145
-   }
-  },
-  {
-   "id": "haut-lente-avec",
-   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "l'entrée de Direct ralentie, l'attente gardée : DOIT PASSER",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
-    "de": 143,
-    "a": 145
-   }
-  }
- ],
+ "base": "b541de9c82ee696a3e9e35e48bf10525eefcf1f1",
+ "copie": "f4",
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+   "apps/web/src/app/global-collection-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts",
+   "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
+   "libs/ui/icons/src/lib/aurora-icons.spec.ts",
+   "libs/ui/icons/src/lib/icon-templates.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "repetition-fiche-00",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts"
+    ],
+    "tombe": "is never in the page, takes no focus and claims neither its Back nor its top",
+    "dit": ""
+   },
+   {
+    "id": "repetition-fiche-01",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts"
+    ],
+    "tombe": "is never in the page, takes no focus and claims neither its Back nor its top",
+    "dit": ""
+   },
+   {
+    "id": "repetition-fiche-02",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts"
+    ],
+    "tombe": "is never in the page, takes no focus and claims neither its Back nor its top",
+    "dit": ""
+   },
+   {
+    "id": "repetition-fiche-03",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts"
+    ],
+    "tombe": "waits for the page to be idle, and again before each of its three parts",
+    "dit": ""
+   },
+   {
+    "id": "repetition-fiche-04",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts"
+    ],
+    "tombe": "waits for the page to be idle, and again before each of its three parts",
+    "dit": ""
+   },
+   {
+    "id": "repetition-fiche-05",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts"
+    ],
+    "tombe": "is thrown away once drawn: no listener nor observer is left",
+    "dit": ""
+   },
+   {
+    "id": "repetition-fiche-06",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts"
+    ],
+    "tombe": "drops a failure half-way, and throws away what was drawn",
+    "dit": ""
+   },
+   {
+    "id": "repetition-fiche-07",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts"
+    ],
+    "tombe": "drops a failure half-way, and throws away what was drawn",
+    "dit": ""
+   },
+   {
+    "id": "repetition-fiche-08",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts"
+    ],
+    "tombe": "draws every part of a film’s sheet, and fetches nothing",
+    "dit": ""
+   },
+   {
+    "id": "repetition-fiche-09",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
+    ],
+    "tombe": "then draws a sheet once, outside the page, with the space’s own injector",
+    "dit": ""
+   }
+  ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-films-rangees.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-verrou.e2e.ts",
-   "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+   "apps/electron-backend-e2e/src/aurora-library-disk-removal.e2e.ts",
+   "apps/electron-backend-e2e/src/performance/journey-renderer-probe.spec.ts",
+   "apps/electron-backend-e2e/src/performance/journey-renderer-probe.ts",
+   "apps/electron-backend/src/app/api/main.preload.spec.ts",
+   "apps/electron-backend/src/app/api/main.preload.ts",
+   "apps/electron-backend/src/app/events/database.events.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-journal.ts",
+   "apps/electron-backend/src/app/events/database/download-disk-space.ts",
+   "apps/electron-backend/src/app/events/database/download-file-deletion.ts",
+   "apps/electron-backend/src/app/events/database/download-find-file.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate-copy.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate-files.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate-journal.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate-row.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate.events.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate.spec.ts",
+   "apps/electron-backend/src/app/services/native-strings.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/downloads/feature/src/lib/download-library.component.html",
+   "libs/portal/downloads/feature/src/lib/download-library.component.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.service.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.html",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.ts",
+   "libs/portal/downloads/feature/src/lib/download-relocation-actions.service.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.html",
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-removal.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.html",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-library-list.component.html",
+   "libs/portal/downloads/feature/src/lib/library/download-library-list.component.scss",
+   "libs/portal/downloads/feature/src/lib/library/download-library-list.component.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-relocation-bar.component.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-relocation.ts",
+   "libs/portal/downloads/feature/src/lib/testing/downloads-relocation.cases.ts",
+   "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts",
+   "libs/services/src/index.ts",
+   "libs/services/src/lib/download-relocation.service.ts",
+   "libs/shared/interfaces/src/index.ts",
+   "libs/shared/interfaces/src/lib/download-relocation.interface.ts",
+   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
+   "libs/ui/icons/src/lib/aurora-icons.spec.ts",
+   "libs/ui/icons/src/lib/lucide-icon-bodies.ts",
+   "libs/ui/icons/src/lib/material-icon-names.ts"
   ]
- },
- "tours": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 103,
-   "fois": 20,
-   "workers": 3
-  }
- ]
+ }
 }

@@ -310,24 +310,7 @@ export class PlayingStreamsService {
         this.markPlace(url, (id) => this.lostIds.delete(id));
     }
 
-    /**
-     * APK-MOBILE.md, 3.19: the phone app, hidden, closed the channel a player
-     * still shows. It holds no place any more — the next start asks for one —,
-     * and its stop counts from now as any other. {@link placeBack}: the player
-     * opens it again.
-     */
-    letGo(url: string, nowMs: number = Date.now()): void {
-        this.markPlace(url, (id) => {
-            if (!this.holdsPlace(id)) return;
-            this.stopped.push({ url, at: nowMs });
-            this.lostIds.add(id);
-        });
-    }
-
-    /**
-     * The addresses the players show now without a place ({@link placeLost},
-     * {@link letGo}).
-     */
+    /** The addresses the players show now without a place ({@link placeLost}). */
     lostUrls(): string[] {
         return [...this.playing]
             .filter(([id]) => this.lostIds.has(id))

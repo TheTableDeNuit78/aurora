@@ -6,7 +6,6 @@ export * from './controls-resume';
 export * from './controls-pause-screen';
 export * from './controls-sounds-heard';
 export * from './controls-title-memory';
-export * from './controls-help-subtitles';
 export * from './preferred-language';
 export * from './player-start-over';
 export * from './controls-waiting-round';

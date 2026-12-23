@@ -62,9 +62,8 @@ function open(body, { inApp = true, copied = [] } = {}) {
     window.eval(SCRIPT);
     // First of all: what the page before it had said to Android is void (PhoneScreen, PhoneBack).
     if (inApp) {
-        assert.deepEqual(told.splice(0, 6), [
+        assert.deepEqual(told.splice(0, 5), [
             ['player', false],
-            ['lock', false],
             ['takesBack', false],
             ['keepEdges'],
             ['media', null],

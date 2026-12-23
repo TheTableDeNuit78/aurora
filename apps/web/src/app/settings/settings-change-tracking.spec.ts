@@ -53,13 +53,7 @@ describe('settings change tracking', () => {
     it('maps a changed path to the page it is edited on', () => {
         expect(sectionOfSettingsPath('dashboardRails.hero')).toBe('dashboard');
         expect(sectionOfSettingsPath('tmdb.apiKey')).toBe('tmdb');
-        for (const control of [
-            'showCaptions',
-            'subtitlesWhenMuted',
-            'subtitlesAfterBack',
-        ]) {
-            expect(sectionOfSettingsPath(control)).toBe('playback');
-        }
+        expect(sectionOfSettingsPath('showCaptions')).toBe('playback');
         for (const control of ['coverSize', 'showCoverTitles', 'barOrder']) {
             expect(sectionOfSettingsPath(control)).toBe('appearance');
         }

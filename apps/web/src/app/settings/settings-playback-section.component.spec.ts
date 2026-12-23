@@ -220,8 +220,7 @@ describe('SettingsPlaybackSectionComponent', () => {
         ).not.toBeNull();
     });
 
-    // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no mouse nor C key. Idea 16:
-    // nor a sound button in the player.
+    // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no mouse nor C key.
     it('says how the fullscreen list opens: the mouse on the PC, the finger on a phone', () => {
         const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
         const said = (phone: boolean) => {
@@ -241,27 +240,19 @@ describe('SettingsPlaybackSectionComponent', () => {
             own.componentRef.setInput('form', form);
             own.componentRef.setInput('streamFormatEnum', StreamFormat);
             own.detectChanges();
-            const page = own.nativeElement as HTMLElement;
-            const text = page
+            const text = (own.nativeElement as HTMLElement)
                 .querySelector('[data-setting-id="fullscreen-channel-panel"] p')
                 ?.textContent?.trim();
-            const help = Array.from(
-                page.querySelectorAll('[data-setting-id^="subtitles-"]'),
-                (row) => row.getAttribute('data-setting-id')
-            );
             own.destroy();
-            return [text, ...help];
+            return text;
         };
         try {
-            expect(said(true)).toEqual([
-                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION_PHONE',
-                'subtitles-after-back',
-            ]);
-            expect(said(false)).toEqual([
-                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION',
-                'subtitles-when-muted',
-                'subtitles-after-back',
-            ]);
+            expect(said(true)).toBe(
+                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION_PHONE'
+            );
+            expect(said(false)).toBe(
+                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION'
+            );
         } finally {
             if (kept) Object.defineProperty(globalThis, 'matchMedia', kept);
             else delete (globalThis as Partial<typeof globalThis>).matchMedia;
@@ -278,32 +269,6 @@ describe('SettingsPlaybackSectionComponent', () => {
 
         expect(queryByTestId('fullscreen-channel-panel-setting')).toBeNull();
         expect(queryByTestId('player-up-next-card-setting')).toBeNull();
-        expect(queryByTestId('subtitles-when-muted-setting')).toBeNull();
-        expect(queryByTestId('subtitles-after-back-setting')).toBeNull();
-    });
-
-    // Idea 16: each switch drives its own setting.
-    it('turns each of the help subtitles off on its own', () => {
-        const form = createForm();
-        form.controls['webPlayerSharedControls'].setValue(true);
-        fixture.componentRef.setInput('form', form);
-        fixture.detectChanges();
-        const click = (id: string) =>
-            queryByTestId(`${id}-toggle`)
-                ?.querySelector<HTMLButtonElement>('button[role="switch"]')
-                ?.click();
-
-        click('subtitles-when-muted');
-        expect(form.value).toMatchObject({
-            subtitlesWhenMuted: false,
-            subtitlesAfterBack: true,
-        });
-        click('subtitles-when-muted');
-        click('subtitles-after-back');
-        expect(form.value).toMatchObject({
-            subtitlesWhenMuted: true,
-            subtitlesAfterBack: false,
-        });
     });
 });
 
@@ -313,8 +278,6 @@ function createForm(player = VideoPlayer.Html5Player): FormGroup {
         webPlayerSharedControls: new FormControl(false),
         detailTrailerBackdrop: new FormControl(false),
         showCaptions: new FormControl(false),
-        subtitlesWhenMuted: new FormControl(true),
-        subtitlesAfterBack: new FormControl(true),
         playerUpNextRail: new FormControl(true),
         seriesAutoplay: new FormControl(true),
         playerUpNextCard: new FormControl(true),
@@ -323,5 +286,8 @@ function createForm(player = VideoPlayer.Html5Player): FormGroup {
         vodAutoFailover: new FormControl(false),
         preferredAudioLanguage: new FormControl(''),
         preferredSubtitleLanguage: new FormControl(''),
+        filmPictureFormat: new FormControl('no'),
+        seriesPictureFormat: new FormControl('no'),
+        channelPictureFormat: new FormControl('no'),
     });
 }

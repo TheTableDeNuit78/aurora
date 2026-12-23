@@ -250,9 +250,6 @@ It owns only transient presentation behavior:
   group-availability rule);
 - `app-player-settings-panel` — the panel / bottom sheet presentation,
   whose radio groups use `settings-radio-group.directive.ts`;
-- `ControlsHelpSubtitles` — the subtitles that come by themselves while the
-  sound is cut and after a jump back of 30 s or less, never remembered as
-  chosen for the title;
 - `ControlsUpNext` and `app-player-up-next-card` — the "Up next" card's
   gate and presentation; and
 - `controls-view-model.ts` — derived display state.
@@ -474,7 +471,8 @@ the panel the moment the last group disappears.
   and fullscreen stays.
 - **Compact dock, and wide docks below 960px**: no chips; `tune` carries one
   **state dot** (5px, violet on a dark ring) when subtitles are on or the
-  audio track, speed, aspect or quality differ from their default, and the panel
+  audio track, speed, aspect or quality differ from their default (the aspect's:
+  the one the settings give films, series or channels), and the panel
   opens as a **bottom sheet** (`--sheet` modifier: grip, two-column rows,
   24px segmented items) that replaces the dock while open. Picture-in-
   picture stays in the compact dock — the mock shows only `tune` +

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.ts b/libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.ts
+--- a/libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.ts
++++ b/libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.ts
+@@ -121,7 +121,7 @@ export class SheetRehearsalComponent {
+         {
+             key: 'with-poster',
+             title: 'FR - Aurora (2026)',
+-            posterUrl: NO_PICTURE,
++            posterUrl: 'https://image.tmdb.org/t/p/w500/a.jpg',
+             year: 2026,
+         },
+         { key: 'without', title: 'Aurora', posterUrl: null, year: null },

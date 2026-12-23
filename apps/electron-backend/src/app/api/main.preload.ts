@@ -67,6 +67,7 @@ import type {
     ElectronBridgeDbOperationEvent,
     ElectronBridgeDownloadStartPayload,
     ElectronDownloadMovePlacement,
+    ElectronDownloadRelocationProgress,
     ElectronBridgeCurrentProgramsOptions,
     ElectronBridgeEpgGuideWindow,
     ElectronBridgeEpgLookupOptions,
@@ -1222,6 +1223,22 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DOWNLOADS_SPEED_TEST_CANCEL'),
     downloadsDeleteFiles: (downloadIds: number[]) =>
         ipcRenderer.invoke('DOWNLOADS_DELETE_FILES', downloadIds),
+    downloadsRelocateFiles: (downloadIds: number[]) =>
+        ipcRenderer.invoke('DOWNLOADS_RELOCATE_FILES', downloadIds),
+    downloadsStopRelocation: () =>
+        ipcRenderer.invoke('DOWNLOADS_STOP_RELOCATION'),
+    downloadsFindFile: (downloadId: number) =>
+        ipcRenderer.invoke('DOWNLOADS_FIND_FILE', downloadId),
+    onDownloadsRelocateProgress: (
+        callback: (progress: ElectronDownloadRelocationProgress) => void
+    ) => {
+        const handler = (
+            _event: unknown,
+            progress: ElectronDownloadRelocationProgress
+        ) => callback(progress);
+        ipcRenderer.on('DOWNLOADS_RELOCATE_PROGRESS', handler);
+        return () => ipcRenderer.off('DOWNLOADS_RELOCATE_PROGRESS', handler);
+    },
     downloadsRemoveFile: (downloadId: number, mode: 'trash' | 'permanent') =>
         ipcRenderer.invoke('DOWNLOADS_REMOVE_FILE', downloadId, mode),
     downloadsRedownloadFile: (downloadId: number) =>
@@ -1241,6 +1258,7 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DOWNLOADS_GET_DEFAULT_FOLDER'),
     downloadsFolderExists: (folder: string) =>
         ipcRenderer.invoke('DOWNLOADS_FOLDER_EXISTS', folder),
+    downloadsDiskSpace: () => ipcRenderer.invoke('DOWNLOADS_DISK_SPACE'),
     downloadsSelectFolder: (defaultPath?: string) =>
         ipcRenderer.invoke('DOWNLOADS_SELECT_FOLDER', defaultPath),
     downloadsRevealFile: (filePath: string) =>

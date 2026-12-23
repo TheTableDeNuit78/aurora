@@ -173,16 +173,6 @@ app-dialog-shell {
             hover-state-layer-opacity: var(--app-dialog-close-hover-layer, 0.08),
         )
     );
-
-    // Under a finger, Material's unseen 48px box, which the kit's small
-    // buttons turn off (the mobile app, 3.31): the drawing stays.
-    @media (hover: none) and (pointer: coarse) {
-        @include mat.icon-button-overrides(
-            (
-                touch-target-display: block,
-            )
-        );
-    }
 }
 
 .app-dialog__footer {

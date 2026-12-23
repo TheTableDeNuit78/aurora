@@ -287,9 +287,8 @@ $_sizes: (
 }
 
 /// The `mat-menu` panel; `styles.scss` applies it to every menu.
-/// Items: 36px (48px under a finger), 13px, 16px icons in the body colour;
-/// destructive items carry `app-menu-item--danger` and sit after a
-/// `<mat-divider>`; a
+/// Items: 36px, 13px, 16px icons in the body colour; destructive items
+/// carry `app-menu-item--danger` and sit after a `<mat-divider>`; a
 /// keyboard hint is a trailing `kbd.app-menu-item__kbd`. A long list stays
 /// on screen and scrolls inside the panel.
 @mixin menu-panel {
@@ -335,11 +334,6 @@ $_sizes: (
     .mat-mdc-menu-item {
         min-height: 36px;
         border-radius: 6px;
-
-        // A finger's row (the mobile app, 3.31).
-        @media (hover: none) and (pointer: coarse) {
-            min-height: 48px;
-        }
 
         .mat-icon {
             font-size: 16px;

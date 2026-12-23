@@ -172,9 +172,9 @@ The settle window opens at the first-card cutoff. A second
 `MutationObserver` watches `main.workspace-content`, the workspace shell's
 content pane (the document element if it is missing, reported in
 `evidence.settle.observedTarget`). The window closes when nothing in that
-subtree has mutated for 500 ms, or 3 s after the cutoff, whichever comes
+subtree has mutated for 1.5 s, or 3 s after the cutoff, whichever comes
 first. The settle point is the deadline the firing timer was scheduled for
-(the last mutation plus 500 ms, or the cutoff plus 3 s), or the moment it
+(the last mutation plus 1.5 s, or the cutoff plus 3 s), or the moment it
 ran if that is earlier, so a timer delayed by a busy main thread does not
 let later shifts in. Every entry that starts at or before the settle point
 counts, including entries still queued in the observer. Why this point:
@@ -185,10 +185,12 @@ counts, including entries still queued in the observer. Why this point:
   and header stay outside the watched subtree, so their own updates neither
   keep the window open nor hide a shift in the content, which still counts
   wherever it happens.
-- 500 ms is many frames and well above the round trips to the local mock,
-  so startup data that is already on its way lands inside the window. On the
-  J1 profile the content pane goes quiet within about 110 ms of the first
-  card, so the window closes about 520-610 ms after it.
+- 1.5 s is well above the round trips to the local mock and the decodes a
+  launch leaves for last, so what is already on its way lands inside the
+  window. It was 500 ms until 23 Dec 2026: the showcase's poster, decoded
+  apart, could land 0.9 s after the change before it (run 51261019063), and
+  that one tick was then counted at rest, 6 for 5, in about one launch out
+  of five. The showcase turns every 6 s, so the pane does go quiet.
 - The 3 s cap bounds each iteration when something keeps mutating (an
   animation, a ticking label). A capped window can end in the middle of that
   activity, so `evidence.settle.reason` (`quiet` or `cap`) is recorded for
@@ -1887,10 +1889,9 @@ Five entries of J1 and J3 moved on 23 Dec 2026 (run 51248434780), each with
 its reason in its note: `launch/renderer.ipcCallsToFirstCard` up to 19 (the
 two reads of the Firebase backup), `launch/renderer.cdTicksToFirstCard` down
 to 7, `launch/renderer.domMutationsToFirstCard` down to 809,
-`playback/renderer.domMutationsToPlaying` up to 1,189, slack 40 (one waiting
-ring, drawn in some iterations only: 1,191 + 37 = 1,228), and
-`playback/renderer.layoutShiftScore` up to 0.321 (the guide ribbon under the
-player).
+`playback/renderer.domMutationsToPlaying` up to 1,189, slack 37 (one waiting
+ring), and `playback/renderer.layoutShiftScore` up to 0.321 (the guide ribbon
+under the player).
 
 Being deterministic is not the same as being validated. Principle 3 of the
 plan promotes a counter to a guardrail once a PR has shown that lowering it

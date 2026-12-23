@@ -483,7 +483,6 @@
     window.AuroraPhone = { tell: tell, receive: receive, calm: false };
     // A page read again: what the one before it had asked of Android is void, its player gone.
     tell('player', false);
-    tell('lock', false);
     tell('takesBack', false);
     tell('keepEdges');
     tell('media', null);
