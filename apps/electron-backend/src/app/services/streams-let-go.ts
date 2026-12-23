@@ -16,14 +16,7 @@ const said: Record<'pc' | 'phone', readonly AuroraElsewhereStop[]> = {
     pc: [],
     phone: [],
 };
-let downloads: readonly DownloadEnd[] = [];
-/** The downloads cut that wait for their place, when each was. */
-let cuts: readonly AuroraElsewhereStop[] = [];
-
-interface DownloadEnd extends AuroraElsewhereStop {
-    /** Cut or refused by the provider: the place is whoever took it's. */
-    lost: boolean;
-}
+let downloads: readonly AuroraElsewhereStop[] = [];
 
 export function noteStops(
     device: 'pc' | 'phone',
@@ -32,69 +25,26 @@ export function noteStops(
     said[device] = stops;
 }
 
-export function noteDownloadStop(
-    url: string,
-    lost = false,
-    at = Date.now()
-): void {
+export function noteDownloadStop(url: string, at = Date.now()): void {
     downloads = [
         ...downloads.filter((stop) => isRecent(stop, at)),
-        { url, lost, at },
+        { url, at },
     ];
 }
 
-/**
- * How many of them the provider may still count on this account. Those from
- * before a download lost its place there count no more: the provider keeps the
- * newest connection, so what it counts since is whoever cut that download.
- */
-export function streamsLetGo(account: Account, now = Date.now()): number {
-    const lostAt = lastLoss(account, now);
-    return [...said.pc, ...said.phone, ...downloads].filter(
-        (stop) => isRecent(stop, now) && stop.at > lostAt && isOn(account, stop)
-    ).length;
-}
-
-/** Cut, a download waits for its place: the page hears of it before its end. */
-export function noteDownloadCut(url: string, at = Date.now()): void {
-    cuts = [...cuts.filter((cut) => isRecent(cut, at)), { url, at }];
-}
-
-/**
- * The places the downloads lost a moment ago, for the page: its own stops
- * from before hide whoever took them (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
- */
-export function downloadsCut(now = Date.now()): AuroraElsewhereStop[] {
-    return [...cuts, ...downloads.filter(({ lost }) => lost)]
-        .filter((cut) => isRecent(cut, now))
-        .map(({ url, at }) => ({ url, at }));
-}
-
-/** A download has just lost its place there: somebody may still have it. */
-export function placeLostLately(account: Account, now = Date.now()): boolean {
-    return lastLoss(account, now) > 0;
-}
-
-type Account = Pick<StreamAccount, 'username' | 'password'>;
-
-/** 0 without any. */
-function lastLoss(account: Account, now: number): number {
-    return Math.max(
-        0,
-        ...downloads
-            .filter(
-                (stop) =>
-                    stop.lost && isRecent(stop, now) && isOn(account, stop)
-            )
-            .map((stop) => stop.at)
-    );
-}
-
-function isOn(account: Account, { url }: AuroraElsewhereStop): boolean {
-    const its = xtreamAccountOfStream({ streamUrl: url });
-    return (
-        its?.username === account.username && its.password === account.password
-    );
+/** How many of them the provider may still count on this account. */
+export function streamsLetGo(
+    account: Pick<StreamAccount, 'username' | 'password'>,
+    now = Date.now()
+): number {
+    return [...said.pc, ...said.phone, ...downloads].filter((stop) => {
+        if (!isRecent(stop, now)) return false;
+        const its = xtreamAccountOfStream({ streamUrl: stop.url });
+        return (
+            its?.username === account.username &&
+            its.password === account.password
+        );
+    }).length;
 }
 
 function isRecent({ at }: AuroraElsewhereStop, now: number): boolean {

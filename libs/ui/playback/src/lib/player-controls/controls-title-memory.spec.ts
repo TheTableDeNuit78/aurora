@@ -304,17 +304,19 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
         expect(calls).toEqual(['speed 0.75']);
     });
 
-    it('carries the tracks to the next episode, but not the subtitle delay', () => {
+    it('carries the tracks to the next episode, subtitles turned off too (3.35), but not the subtitle delay', () => {
         const store = memoryStore();
         const first = player(store, EPISODE_1);
-        playing(first.state);
+        playing(first.state, { subtitlesEnabled: true });
         first.memory.controller().commands.setAudioTrack(1);
+        first.memory.controller().commands.setSubtitleTrack(-1);
         first.memory.controller().commands.setSubtitleDelay(1);
 
+        // The next one opens with its subtitles on, as its file asks.
         const second = player(store, EPISODE_2);
-        playing(second.state);
+        playing(second.state, { subtitlesEnabled: true });
 
-        expect(second.calls).toEqual(['audio 1']);
+        expect(second.calls).toEqual(['audio 1', 'subtitles -1']);
     });
 
     it('starts over for each title the player moves to', () => {

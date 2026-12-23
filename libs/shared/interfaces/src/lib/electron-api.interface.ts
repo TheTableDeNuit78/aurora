@@ -903,13 +903,12 @@ export interface ElectronBridgeApi
      * C407 D: the PC page's own stops (its players', its probes'), kept in
      * memory by the main process for its server's phone; and what its
      * players read now (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2:
-     * left out when they read nothing). Answers the downloads the provider
-     * cut a moment ago, and when (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
+     * left out when they read nothing).
      */
     hostedServerPcStops?: (
         stops: import('./aurora-playing').AuroraElsewhereStop[],
         playing?: string[]
-    ) => Promise<import('./aurora-playing').AuroraElsewhereStop[]>;
+    ) => Promise<void>;
     /** T3 (C245 b): accounts the phone added or changed on the PC's server. */
     onHostedMirrorIncoming?: (
         callback: (
@@ -1342,10 +1341,21 @@ export interface ElectronBridgeApi
     dbTitlesToldApartByCountry?: (
         playlistId: string
     ) => Promise<{ movie: string[]; series: string[] }>;
-    dbGetContent: (
-        playlistId: string,
-        type: string
-    ) => Promise<ElectronBridgeXtreamContent[]>;
+    /**
+     * A whole list. `'columns'`: as one text (`xtreamContentFromColumns`), not
+     * copied row by row on its way (5-TRAJET-DES-LISTES-F3).
+     */
+    dbGetContent: {
+        (
+            playlistId: string,
+            type: string
+        ): Promise<ElectronBridgeXtreamContent[]>;
+        (
+            playlistId: string,
+            type: string,
+            form: 'columns'
+        ): Promise<string | ElectronBridgeXtreamContent[]>;
+    };
     dbSaveContent: (
         playlistId: string,
         streams: ElectronBridgeXtreamContentStream[],

@@ -221,6 +221,11 @@ export interface XtreamOperationOptions {
     sessionId?: string;
     onEvent?: (event: DbOperationEvent) => void;
     onPhaseChange?: (phase: string) => void;
+    /**
+     * `getContent` off the desktop database: the titles « Show French content
+     * only » leaves out as well — for a favorite of one (3.38), never a list.
+     */
+    everyLanguage?: boolean;
 }
 
 /**
@@ -373,6 +378,12 @@ export interface IXtreamDataSource {
         types: string[],
         excludeHidden?: boolean
     ): Promise<XtreamContentItem[]>;
+
+    /**
+     * The search page is open on lists already read: the phone folds their
+     * titles ahead. Absent on the PC, whose database has its own index.
+     */
+    prepareSearch?(playlistId: string): void;
 
     // =========================================================================
     // Favorites Operations

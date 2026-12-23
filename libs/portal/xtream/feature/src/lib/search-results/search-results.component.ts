@@ -524,6 +524,14 @@ export class SearchResultsComponent implements AfterViewInit {
             untracked(() => this.layout()?.restoreResultsScrollTop(0));
         });
 
+        // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: the lists are read, so their
+        // titles get ready while the page is idle, before the first letter.
+        effect(() => {
+            if (this.isCatalogReady()) {
+                untracked(() => this.xtreamStore.prepareSearch());
+            }
+        });
+
         // "Show French content only" changed: the results on screen were
         // read under the other value, so the same search runs again (Hugo,
         // 17 Nov 2026 at 20:30: « totu les trucs etrangers se cache direct » ;

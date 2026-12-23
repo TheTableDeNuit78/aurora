@@ -3,6 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { SettingsStore } from '@iptvnator/services';
+import { PosterTwins } from '@iptvnator/ui/components';
+import { WorkspaceScrollMemoryService } from '@iptvnator/workspace/shell/util';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
@@ -165,6 +167,17 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
         expect(cards(row(FILMS, 'resume', true))).toHaveLength(2);
     });
 
+    // 3.23: a phone asks TMDB for the size its cards draw.
+    it('asks for its pictures at the width of a poster, « Reprendre » at its own', () => {
+        const asked = jest.spyOn(TestBed.inject(PosterTwins), 'cardAddresses');
+        const imageUrl = 'http://img.test/a.jpg';
+        row([film(1, { imageUrl })]);
+        expect(asked).toHaveBeenCalledWith(imageUrl, undefined);
+        asked.mockClear();
+        row([film(1, { imageUrl })], 'resume', true);
+        expect(asked).toHaveBeenCalledWith(imageUrl, 252);
+    });
+
     it('builds a row left scrolled sideways whole when it comes back, and no other', () => {
         const left = row();
         left.componentInstance.canScrollLeft.set(true);
@@ -184,6 +197,132 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
         expect(cards(row())).toHaveLength(13);
     });
 
+    // The lock of the cause: a Home opened again built the cards of every
+    // row under the window before its first image.
+    describe('a row the window opens above (5-ACCUEIL-RANGEES-SOUS-L-ECRAN-F4)', () => {
+        const scope = globalThis as unknown as {
+            IntersectionObserver?: unknown;
+        };
+        const windowHeight = window.innerHeight;
+        let page: HTMLElement;
+        let watched: Set<Element>;
+        let notice: IntersectionObserverCallback;
+        let openingTop: jest.SpyInstance;
+
+        beforeEach(() => {
+            page = document.createElement('section');
+            page.className = 'rails-page';
+            document.body.append(page);
+            watched = new Set();
+            scope.IntersectionObserver = class {
+                constructor(
+                    callback: IntersectionObserverCallback,
+                    private readonly options?: IntersectionObserverInit
+                ) {
+                    // A row watches its own cards too, in its own track.
+                    if (!options) notice = callback;
+                }
+                observe(element: Element): void {
+                    if (!this.options) watched.add(element);
+                }
+                unobserve(element: Element): void {
+                    if (!this.options) watched.delete(element);
+                }
+                disconnect = jest.fn();
+            };
+            openingTop = jest
+                .spyOn(
+                    TestBed.inject(WorkspaceScrollMemoryService),
+                    'openingTop'
+                )
+                .mockReturnValue(0);
+            setHeight(700);
+        });
+
+        afterEach(() => {
+            delete scope.IntersectionObserver;
+            page.remove();
+            setHeight(windowHeight);
+        });
+
+        function setHeight(value: number): void {
+            Object.defineProperty(window, 'innerHeight', {
+                configurable: true,
+                writable: true,
+                value,
+            });
+            window.dispatchEvent(new Event('resize'));
+        }
+
+        /** A visit: the row stood `top` px down the page, itself scrolled. */
+        function visit(testId: string, top: number, scrolled = 0): void {
+            const fixture = TestBed.createComponent(DashboardRailComponent);
+            page.append(host(fixture));
+            fixture.componentRef.setInput('label', 'Films');
+            fixture.componentRef.setInput('items', FILMS);
+            fixture.componentRef.setInput('testId', testId);
+            fixture.detectChanges();
+            expect([...watched]).toEqual([host(fixture)]);
+            const pageTop = 60 - scrolled;
+            jest.spyOn(page, 'getBoundingClientRect').mockReturnValue({
+                top: pageTop,
+            } as DOMRect);
+            notice(
+                [
+                    {
+                        target: host(fixture),
+                        boundingClientRect: { top: pageTop + top },
+                    } as unknown as IntersectionObserverEntry,
+                ],
+                {} as IntersectionObserver
+            );
+            fixture.destroy();
+            // Nothing is watched for a page that is gone.
+            expect(watched.size).toBe(0);
+        }
+
+        it('builds one card first, the room of the others kept, and the others once the first image is drawn', () => {
+            visit('under', 700);
+            const fixture = row(FILMS, 'under');
+            const first = cards(fixture);
+            expect(first).toHaveLength(1);
+            expect(room(fixture)).toBe(
+                'calc(23 * (var(--rail-card-width) + var(--rail-gap)) - var(--rail-gap))'
+            );
+
+            drawFirstImage(fixture);
+            expect(cards(fixture)).toHaveLength(24);
+            expect(cards(fixture)[0]).toBe(first[0]);
+            expect(room(fixture)).toBeUndefined();
+        });
+
+        it('builds what the window shows of a row that stood in it, or was never seen', () => {
+            visit('under', 700);
+            visit('in', 699);
+            expect(cards(row(FILMS, 'in'))).toHaveLength(SHOWN);
+            expect(cards(row(FILMS, 'new'))).toHaveLength(SHOWN);
+        });
+
+        it('counts from where the page opens: a Back opens it further down', () => {
+            // Told while the page was scrolled: the same place all the same.
+            visit('middle', 1500, 900);
+            expect(cards(row(FILMS, 'middle'))).toHaveLength(1);
+            openingTop.mockReturnValue(900);
+            expect(cards(row(FILMS, 'middle'))).toHaveLength(SHOWN);
+        });
+
+        it('follows a window made taller', () => {
+            visit('under', 700);
+            setHeight(1000);
+            expect(cards(row(FILMS, 'under'))).toHaveLength(SHOWN);
+        });
+
+        it('builds « Reprendre » whole on a PC, wherever it stood', () => {
+            visit('resume', 2000);
+            expect(cards(row(FILMS, 'resume', true))).toHaveLength(24);
+        });
+    });
+
     it('leaves nothing behind when its page goes before the first image', () => {
         const cancelled = jest.spyOn(window, 'cancelAnimationFrame');
         const early = row();
@@ -201,6 +340,47 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
         expect(wait).toHaveBeenCalledTimes(1);
         late.destroy();
         expect(stop).toHaveBeenCalledWith(wait.mock.results[0].value);
+    });
+
+    // 5-MOUVEMENT-REFAIT-TOUT-F8: a template `(scroll)` redrew every card of
+    // the row, and the page around it, at each frame of a scroll.
+    it('scrolls without redrawing a card, its arrows still following', () => {
+        const fixture = row(FILMS.slice(0, 2));
+        const track = host(fixture).querySelector('.rail__track') as Element;
+        Object.defineProperties(track, {
+            clientWidth: { value: 1000 },
+            scrollWidth: { value: 2000 },
+        });
+        const scroll = (left: number) => {
+            track.scrollLeft = left;
+            track.dispatchEvent(new Event('scroll'));
+            fixture.detectChanges();
+        };
+        const arrows = () =>
+            ['left', 'right'].filter((side) =>
+                host(fixture).querySelector(
+                    `.rail__chev--${side}.rail__chev--visible`
+                )
+            );
+
+        scroll(0);
+        expect(arrows()).toEqual(['right']);
+        scroll(100);
+        expect(arrows()).toEqual(['left', 'right']);
+
+        const drawn = jest.spyOn(
+            fixture.componentInstance as unknown as {
+                cardTitle(card: DashboardRailCard): string;
+            },
+            'cardTitle'
+        );
+        for (const left of [200, 300, 400]) scroll(left);
+        expect(drawn).not.toHaveBeenCalled();
+
+        // An arrow that changes is drawn, and the count above does count.
+        scroll(1000);
+        expect(arrows()).toEqual(['left']);
+        expect(drawn).toHaveBeenCalled();
     });
 
     it.each([

@@ -221,26 +221,6 @@ describe('AccountFullCheckService (compte plein)', () => {
         );
     });
 
-    // 3R-PLACE-PERDUE-ARRETS-D-AVANT-F1: a film closed three minutes before the
-    // cut hid whoever cut the next one, and the start after it cut them.
-    it('takes no stop from before a cut for the place counted since', async () => {
-        const { service, streams, open } = setup(FULL);
-        streams.begin(MY_FILM, () => Date.now() - 3 * 60_000)();
-        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(true);
-
-        const next = 'http://x.example/series/u/p/10.mkv';
-        const close = streams.begin(next);
-        streams.placeLost(next);
-        close();
-        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
-        expect(open).toHaveBeenCalledTimes(1);
-
-        // He starts anyway, then closes: his own place again.
-        streams.begin(MY_FILM, () => Date.now() + 1)();
-        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(true);
-        expect(open).toHaveBeenCalledTimes(1);
-    });
-
     describe('the place Hugo’s phone just let go (C407 D)', () => {
         afterEach(() => {
             delete page[AURORA_ELSEWHERE_LOST_GLOBAL];

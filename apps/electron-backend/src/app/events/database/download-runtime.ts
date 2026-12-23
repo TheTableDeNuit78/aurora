@@ -335,6 +335,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
     broadcastDownloadUpdate();
 
     let reservation: ReservedPartialDownloadFile | undefined;
+    let opened = false;
     try {
         if (await settleStop(db, task)) return;
 
@@ -383,6 +384,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
         await waitForPlaceToStart(db, task);
         if (await settleStop(db, task)) return;
 
+        opened = true;
         const progress = await (task.catchup
             ? transferCatchupToPartialFile(db, task, reservation)
             : transferWithReconnects(db, task, reservation));
@@ -394,7 +396,8 @@ async function startDownload(task: DownloadTask): Promise<void> {
 
         await handleDownloadFailure(db, task, reservation, error);
     } finally {
-        if (task.place) noteDownloadStop(task.url, task.place === 'lost');
+        // Not one that was waiting: its place went to whoever cut it.
+        if (opened && !task.waitsForPlace) noteDownloadStop(task.url);
         task.abortController = undefined;
         finishTask(task);
     }

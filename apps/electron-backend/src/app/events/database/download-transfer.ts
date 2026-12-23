@@ -214,7 +214,6 @@ export async function transferToPartialFile(
         abandonAnswer(readable);
         throw error;
     }
-    task.place = 'held';
 
     if (probingEof && effectiveOffset === resumeOffset) {
         // The EOF probe found MORE bytes at the offset the previous verified
