@@ -15,6 +15,8 @@ import androidx.media3.exoplayer.Renderer;
 final class ShiftedLines extends ForwardingRenderer {
 
     private static final int SHIFT = Renderer.MSG_CUSTOM_BASE + 1;
+    /** What a subtitle is, its line, the next one: enough for it to be on at once. */
+    private static final int READS_IN_PAUSE = 4;
     private long shiftUs;
 
     ShiftedLines(Renderer text) {
@@ -37,9 +39,14 @@ final class ShiftedLines extends ForwardingRenderer {
         else super.handleMessage(type, message);
     }
 
+    /**
+     * Media3's text reads one thing at a time, and in pause it is asked once a second only (ExoPlayerImplInternal,
+     * READY_MAXIMUM_INTERVAL_MS): a subtitle picked there would come a second later at least. It then reads on at once.
+     */
     @Override
     public void render(long positionUs, long elapsedRealtimeUs) throws ExoPlaybackException {
-        super.render(positionUs - shiftUs, elapsedRealtimeUs);
+        int reads = getState() == STATE_STARTED ? 1 : READS_IN_PAUSE;
+        for (int i = 0; i < reads; i++) super.render(positionUs - shiftUs, elapsedRealtimeUs);
     }
 
     /**
