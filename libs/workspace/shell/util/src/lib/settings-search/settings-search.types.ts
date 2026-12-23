@@ -21,6 +21,12 @@ export type SettingsSearchRequirement =
      */
     | 'pc-layout'
     /**
+     * Backup's page: `pc-layout`, or the phone app, which reads the Firebase
+     * backup there itself (the mobile app, 4.2). « Remove all » keeps
+     * `pc-layout`.
+     */
+    | 'backup-page'
+    /**
      * Not a phone touched by the finger alone (`FINGER_PHONE_MEDIA`): the
      * row changes only what a pointer that hovers shows (C395 c).
      */

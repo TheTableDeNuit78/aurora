@@ -422,12 +422,13 @@ export class VodDetailsHeroPresenter {
             : null
     );
 
-    openTrailer(): void {
-        const embedUrl = this.trailerEmbedUrl();
-        const title = this.info()?.name;
-        if (embedUrl) {
-            this.trailerDialog.open({ embedUrl, title: title ?? '' });
-        }
+    /** The trailer, or YouTube's search for it, by the sheet's own heading. */
+    openTrailer(title?: string | null, year?: string | null): void {
+        this.trailerDialog.show({
+            embedUrl: this.trailerEmbedUrl(),
+            title: title ?? this.info()?.name ?? '',
+            year,
+        });
     }
 
     openSimilarRailItem(item: SimilarRailItem): void {

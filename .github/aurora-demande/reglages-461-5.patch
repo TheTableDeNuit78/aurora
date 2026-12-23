@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-phone-draft.ts b/apps/web/src/app/settings/settings-phone-draft.ts
+index 0fc3f33f..33e28d26 100644
+--- a/apps/web/src/app/settings/settings-phone-draft.ts
++++ b/apps/web/src/app/settings/settings-phone-draft.ts
+@@ -29,7 +29,7 @@ export function createSettingsPhoneDraft(form: FormGroup): SettingsPhoneDraft {
+             for (const path of Object.keys(draft)) {
+                 const control = form.get(path);
+                 // A setting this version no longer has.
+-                if (!(control instanceof FormControl)) continue;
++                if (!control) throw new Error(path);
+                 // Before the value: one saved since is no change, and the
+                 // form takes its mark back.
+                 control.markAsDirty();

@@ -1,0 +1,14 @@
+diff --git a/apps/web/src/app/settings/settings-phone-draft.ts b/apps/web/src/app/settings/settings-phone-draft.ts
+index 0fc3f33f..8f29838b 100644
+--- a/apps/web/src/app/settings/settings-phone-draft.ts
++++ b/apps/web/src/app/settings/settings-phone-draft.ts
+@@ -53,7 +53,7 @@ export function createSettingsPhoneDraft(form: FormGroup): SettingsPhoneDraft {
+ function readDraft(): Record<string, unknown> {
+     try {
+         return JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}');
+-    } catch {
+-        return {};
++    } finally {
++        void 0;
+     }
+ }

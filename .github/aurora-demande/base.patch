@@ -1,215 +1,278 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts b/apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts
-index ae12db17..9698854c 100644
---- a/apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts
-@@ -813,210 +813,4 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
-             await page.context().close();
-         }
-     });
+diff --git a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
+index e6bb6510..6dd42df2 100644
+--- a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
+@@ -747,36 +747,6 @@ test.describe('au téléphone tenu debout', () => {
+         await expect(champ('email-field')).toHaveValue(PHONE_BACKUP.email);
+         await expect(champ('password')).toHaveValue('');
+         await image(page, 'tel-firebase-coffre-perdu');
 -
--    test('la fiche, puis le lecteur, se montrent dès le toucher, sans un instant vide ; le compte pris : « Compte plein » d’abord', async ({
--        browser,
--    }, testInfo) => {
--        test.setTimeout(150_000);
--        const { page } = await telephone(browser, []);
--        const compte = await compterLesPlaces(page);
--        const clip = makeSoundClip({ indexFirst: true });
--        let films = 0;
--        await page.route(
--            (url) =>
--                url.origin === MOCK_SERVER &&
--                url.pathname.startsWith('/movie/'),
--            (route) => {
--                films++;
--                return fulfillBytes(route, clip);
--            }
--        );
--        await page.route(
--            `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/audio-relay**`,
--            (route) => route.fulfill({ status: 404 })
--        );
--        const cdp = await page.context().newCDPSession(page);
--        let ecrans: { quand: number; donnees: string }[] = [];
--        cdp.on('Page.screencastFrame', (image) => {
--            ecrans.push({
--                quand: (image.metadata.timestamp ?? 0) * 1000,
--                donnees: image.data,
--            });
--            void cdp
--                .send('Page.screencastFrameAck', { sessionId: image.sessionId })
--                .catch(() => undefined);
+-        // 4.61 (Hugo, 23 déc. 2026, #2704 : « faudrait adapter le pc aux
+-        // mobiles ») : le PC pose sa question avant de fermer, Android ferme
+-        // l'app sans rien demander.
+-        await test.step('l’app rouverte par Android : le réglage changé, pas enregistré, est encore là', async () => {
+-            await page.goto('/workspace/settings/playback');
+-            const reglage = page.locator('[data-setting-id="show-captions"]');
+-            const bouton = reglage.getByRole('switch');
+-            const barre = page.getByTestId('settings-unsaved-bar');
+-            await expect(bouton).toBeChecked({ checked: false });
+-            await bouton.tap();
+-            await expect(barre).toBeVisible();
+-
+-            await page.reload();
+-            await expect(bouton).toBeVisible({ timeout: 30_000 });
+-            await expect.soft(bouton).toBeChecked();
+-            await reglage.evaluate((e) =>
+-                e.scrollIntoView({ block: 'center' })
+-            );
+-            await pictureForCase(page, 'tel-reglage-pas-enregistre');
+-            await expect(barre).toBeVisible();
+-
+-            // « Annuler » : la page d'après ne le ramène pas.
+-            await page.getByTestId('discard-settings').tap();
+-            await expect(barre).toHaveCount(0);
+-            await page.reload();
+-            await expect(bouton).toBeVisible({ timeout: 30_000 });
+-            await expect(bouton).toBeChecked({ checked: false });
+-            await expect(barre).toHaveCount(0);
 -        });
--        /** Ce qui se voit à chaque image de l'écran, et les vraies images, du toucher jusqu'à `fini`. */
--        const toucher = async (
--            nom: string,
--            sel: string,
--            fini: () => Promise<unknown>
--        ) => {
--            ecrans = [];
--            await cdp.send('Page.startScreencast', {
--                format: 'jpeg',
--                quality: 80,
--                maxWidth: 195,
--                maxHeight: 422,
--                everyNthFrame: 1,
--            });
--            await page.evaluate(() => {
--                const vu = (selecteur: string) =>
--                    [...document.querySelectorAll(selecteur)].some((e) => {
--                        const r = e.getBoundingClientRect();
--                        if (r.width < 40 || r.height < 12) return false;
--                        if (r.bottom <= 0 || r.top >= innerHeight) return false;
--                        let opacite = 1;
--                        for (
--                            let x: Element | null = e;
--                            x;
--                            x = x.parentElement
--                        ) {
--                            const style = getComputedStyle(x);
--                            if (
--                                style.display === 'none' ||
--                                style.visibility === 'hidden'
--                            )
--                                return false;
--                            opacite *= Number(style.opacity);
--                        }
--                        return opacite > 0.05;
--                    });
--                const suivi = {
--                    clic: 0,
--                    fini: false,
--                    images: [] as { ms: number; vu: string }[],
--                };
--                Object.assign(window, { __suivi: suivi });
--                document.addEventListener(
--                    'click',
--                    () => (suivi.clic ||= Date.now()),
--                    { capture: true, once: true }
--                );
--                const image = () => {
--                    if (suivi.clic) {
--                        const la = [
--                            vu('app-grid-list mat-card') && 'liste',
--                            vu('app-content-hero .details__title') && 'fiche',
--                            vu('app-portal-inline-player .player-shell') &&
--                                'lecteur',
--                        ].filter(Boolean);
--                        suivi.images.push({
--                            ms: Date.now() - suivi.clic,
--                            vu: la.join('+') || 'VIDE',
--                        });
--                    }
--                    if (!suivi.fini) requestAnimationFrame(image);
--                };
--                requestAnimationFrame(image);
--            });
--            await page.waitForTimeout(400);
--            await page.locator(sel).first().tap();
--            await fini();
--            await page.waitForTimeout(700);
--            const { clic, images } = await page.evaluate(() => {
--                const suivi = (
--                    window as unknown as {
--                        __suivi: {
--                            clic: number;
--                            fini: boolean;
--                            images: { ms: number; vu: string }[];
--                        };
--                    }
--                ).__suivi;
--                suivi.fini = true;
--                return suivi;
--            });
--            await cdp.send('Page.stopScreencast');
--            const changements = images.filter(
--                (x, i) => x.vu !== images[i - 1]?.vu
--            );
--            const vides = images.filter((x) => x.vu === 'VIDE');
--            const suite = changements
--                .map((x) => `${x.ms} ms ${x.vu}`)
--                .join(' → ');
--            const dit = `${nom} : ${suite} ; ${images.length} images, ${vides.length} vides`;
--            // Huit vraies images de l'écran : la dernière peinte à chaque instant.
--            const planche = await browser.newPage({
--                viewport: { width: 560, height: 610 },
--            });
--            const vignettes = [0, 30, 60, 100, 150, 220, 320, 600].map((t) => {
--                const image = ecrans.filter((x) => x.quand - clic <= t).at(-1);
--                const peinte = image ? Math.round(image.quand - clic) : '—';
--                return `<figure><img src="data:image/jpeg;base64,${image?.donnees ?? ''}"><figcaption>${t} ms (peinte à ${peinte})</figcaption></figure>`;
--            });
--            await planche.setContent(
--                `<style>body{margin:4px;background:#fff;font:10px sans-serif}p{margin:0 0 4px}div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}figure{margin:0}img{width:130px;height:270px;object-fit:contain;background:#f0f}</style><p>${dit}</p><div>${vignettes.join('')}</div>`
--            );
--            await planche.screenshot({
--                path: testInfo.outputPath(`fiche-lecteur-${nom}.png`),
--            });
--            await planche.close();
--            return { dit, images, vides };
--        };
--        const fiche = page.locator('app-content-hero .details__title').first();
--        const lire = '[data-testid="vod-primary-action"]';
--        const video = page.locator('app-portal-inline-player video').first();
--        try {
--            compte.prises = 1;
--            await joindreLePc(page);
--            await page.goto(`/workspace/xtreams/${PORTAIL.id}/vod`);
--            const carte = 'app-grid-list mat-card';
--            await expect(page.locator(carte).first()).toBeVisible({
--                timeout: 30_000,
--            });
--            await page.waitForTimeout(2_500);
--
--            const versLaFiche = await toucher('la-fiche', carte, async () => {
--                await expect(fiche).toBeVisible({ timeout: 20_000 });
--                await expect(page.locator(lire).first()).toBeVisible({
--                    timeout: 20_000,
--                });
--            });
--
--            // Le compte est pris ailleurs : la feuille d'abord, aucun film demandé.
--            await page.waitForTimeout(1_500);
--            await page.locator(lire).first().tap();
--            await expect(feuille(page)).toBeVisible({ timeout: 15_000 });
--            await expect(feuille(page)).toContainText('Compte plein');
--            await page.screenshot({
--                animations: 'disabled',
--                path: testInfo.outputPath('fiche-lecteur-compte-plein.png'),
--            });
--            expect(films).toBe(0);
--            await feuille(page)
--                .locator('[data-test-id="account-full-cancel"]')
--                .tap();
--            await expect(feuille(page)).toHaveCount(0);
--            await expect(fiche).toBeVisible();
--
--            // Rendue ; la place lue avant ne vaut plus au bout de 10 s.
--            compte.prises = 0;
--            await page.waitForTimeout(11_000);
--            const versLeLecteur = await toucher('le-lecteur', lire, () =>
--                expect
--                    .poll(
--                        () =>
--                            video.evaluate(
--                                (media: HTMLVideoElement) => media.currentTime
--                            ),
--                        { timeout: 30_000 }
--                    )
--                    .toBeGreaterThan(0.2)
--            );
--            await expect(feuille(page)).toHaveCount(0);
--
--            expect(versLaFiche.images.at(-1)?.vu, versLaFiche.dit).toContain(
--                'fiche'
--            );
--            expect(versLaFiche.vides, versLaFiche.dit).toEqual([]);
--            expect(
--                versLeLecteur.images.at(-1)?.vu,
--                versLeLecteur.dit
--            ).toContain('lecteur');
--            expect(versLeLecteur.vides, versLeLecteur.dit).toEqual([]);
--        } finally {
--            await page.context().close();
--        }
--    });
+         expect(ecritures).toEqual([]);
+     });
  });
+diff --git a/apps/web/src/app/settings/settings-form.facade.ts b/apps/web/src/app/settings/settings-form.facade.ts
+index 1e96d077..87130be5 100644
+--- a/apps/web/src/app/settings/settings-form.facade.ts
++++ b/apps/web/src/app/settings/settings-form.facade.ts
+@@ -8,7 +8,7 @@ import {
+     untracked,
+ } from '@angular/core';
+ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+-import { FormArray, FormBuilder } from '@angular/forms';
++import { FormArray, FormBuilder, FormControl, FormGroup } from '@angular/forms';
+ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
+ import {
+     announceContentLanguageChange,
+@@ -25,6 +25,7 @@ import {
+     normalizeBarOrder,
+     normalizeDashboardRailOrder,
+     normalizeXtreamUpdatePeriod,
++    type XtreamUpdatePeriod,
+ } from '@iptvnator/shared/interfaces';
+ import { FrenchOnlySwitchService } from './french-only-switch';
+ import {
+@@ -46,9 +47,22 @@ import {
+     createSettingsForm,
+     createSettingsFromFormValue,
+     SettingsForm,
+-    withXtreamUpdatePeriod,
+ } from './settings-form.utils';
+-import { createSettingsPhoneDraft } from './settings-phone-draft';
++
++/**
++ * « Nouveautés » (3R-NOUVEAUTES-REGLAGE, C369 1 d) beside
++ * `createSettingsForm`'s controls: staged, discarded, counted and saved like
++ * them (`save`). Outside that form's type, which the page and its sections
++ * share: read by its name.
++ */
++function withXtreamUpdatePeriod(form: SettingsForm): SettingsForm {
++    (form as FormGroup).addControl(
++        'xtreamUpdatePeriod',
++        new FormControl<XtreamUpdatePeriod>('1h', { nonNullable: true }),
++        { emitEvent: false }
++    );
++    return form;
++}
+ 
+ type SettingsFormPatch = Parameters<SettingsForm['patchValue']>[0];
+ 
+@@ -121,9 +135,6 @@ export class SettingsFormFacade {
+      */
+     readonly epgUrl = this.form.get('epgUrl') as FormArray;
+ 
+-    /** The changes Android may close the phone's app on (4.61). */
+-    readonly phoneDraft = createSettingsPhoneDraft(this.form);
+-
+     /**
+      * Dotted paths of the staged values that differ from the saved ones.
+      * Drives the save bar's change count and the dirty marks in the nav;
+@@ -498,9 +509,7 @@ export class SettingsFormFacade {
+ 
+     private refreshChangedPaths(): void {
+         const staged = this.form.getRawValue();
+-        const changed = diffSettingsValues(staged, this.savedSnapshot);
+-        this.changedPaths.set(changed);
+-        this.phoneDraft.keep(changed);
++        this.changedPaths.set(diffSettingsValues(staged, this.savedSnapshot));
+         this.defaultChangedPaths.set(
+             diffSettingsValues(staged, this.defaultsSnapshot)
+         );
+diff --git a/apps/web/src/app/settings/settings-form.utils.ts b/apps/web/src/app/settings/settings-form.utils.ts
+index b9f98ef3..14729a49 100644
+--- a/apps/web/src/app/settings/settings-form.utils.ts
++++ b/apps/web/src/app/settings/settings-form.utils.ts
+@@ -3,7 +3,6 @@ import {
+     FormArray,
+     FormBuilder,
+     FormControl,
+-    FormGroup,
+     Validators,
+ } from '@angular/forms';
+ import {
+@@ -30,7 +29,6 @@ import {
+     StreamFormat,
+     validateEpgSourceReferenceControl,
+     VideoPlayer,
+-    type XtreamUpdatePeriod,
+ } from '@iptvnator/shared/interfaces';
+ 
+ /**
+@@ -148,21 +146,6 @@ export function createSettingsForm(
+ 
+ export type SettingsForm = ReturnType<typeof createSettingsForm>;
+ 
+-/**
+- * « Nouveautés » (3R-NOUVEAUTES-REGLAGE, C369 1 d) beside
+- * `createSettingsForm`'s controls: staged, discarded, counted and saved like
+- * them (`save`). Outside that form's type, which the page and its sections
+- * share: read by its name.
+- */
+-export function withXtreamUpdatePeriod(form: SettingsForm): SettingsForm {
+-    (form as FormGroup).addControl(
+-        'xtreamUpdatePeriod',
+-        new FormControl<XtreamUpdatePeriod>('1h', { nonNullable: true }),
+-        { emitEvent: false }
+-    );
+-    return form;
+-}
+-
+ export function applyEpgUrlsToFormArray(
+     epgUrl: FormArray,
+     epgUrls: string[] | string
+diff --git a/apps/web/src/app/settings/settings.component.form.spec.ts b/apps/web/src/app/settings/settings.component.form.spec.ts
+index be6fef60..4c591729 100644
+--- a/apps/web/src/app/settings/settings.component.form.spec.ts
++++ b/apps/web/src/app/settings/settings.component.form.spec.ts
+@@ -1101,111 +1101,6 @@ describe('SettingsComponent form', () => {
+         });
+     });
+ 
+-    // The mobile app, 4.61: Android closes the app without asking.
+-    describe('in the phone app, closed by Android', () => {
+-        const page = globalThis as { AuroraPhone?: unknown };
+-        const DRAFT = 'aurora.settings.draft';
+-
+-        /** The page closed, then a new one. */
+-        const reopen = async () => {
+-            fixture.destroy();
+-            fixture = TestBed.createComponent(SettingsComponent);
+-            component = fixture.componentInstance;
+-            fixture.detectChanges();
+-            await fixture.whenStable();
+-        };
+-        const stage = (path: string, value: unknown) => {
+-            component.settingsForm.get(path)?.markAsDirty();
+-            component.settingsForm.get(path)?.setValue(value);
+-        };
+-        const captions = () => component.settingsForm.value.showCaptions;
+-
+-        beforeEach(async () => {
+-            page.AuroraPhone = { tell: jest.fn() };
+-            await reopen();
+-        });
+-
+-        afterEach(() => {
+-            delete page.AuroraPhone;
+-            localStorage.removeItem(DRAFT);
+-        });
+-
+-        it('finds again what was changed and not saved', async () => {
+-            const changes = {
+-                showCaptions: !captions(),
+-                showDashboard: false,
+-                'dashboardRails.hero': false,
+-                'tmdb.apiKey': 'a-key',
+-            };
+-            for (const [path, value] of Object.entries(changes))
+-                stage(path, value);
+-            // A setting another version had.
+-            localStorage.setItem(
+-                DRAFT,
+-                JSON.stringify({
+-                    'gone.away': 1,
+-                    ...JSON.parse(localStorage.getItem(DRAFT) ?? '{}'),
+-                })
+-            );
+-
+-            await reopen();
+-
+-            expect([...component.form.changedPaths()].sort()).toEqual(
+-                Object.keys(changes).sort()
+-            );
+-            for (const [path, value] of Object.entries(changes))
+-                expect(component.settingsForm.get(path)?.value).toBe(value);
+-            expect(component.settingsForm.dirty).toBe(true);
+-            expect(component.settingsForm.get('dashboardRails')?.disabled).toBe(
+-                true
+-            );
+-
+-            // A browser has its own question on closing, and keeps nothing.
+-            delete page.AuroraPhone;
+-            await reopen();
+-            expect(component.settingsForm.pristine).toBe(true);
+-            localStorage.removeItem(DRAFT);
+-            stage('showCaptions', !captions());
+-            expect(localStorage.getItem(DRAFT)).toBeNull();
+-        });
+-
+-        it('opens and counts on, whatever its storage does', async () => {
+-            localStorage.setItem(DRAFT, '{');
+-            await reopen();
+-            expect(component.settingsForm.pristine).toBe(true);
+-
+-            const full = jest
+-                .spyOn(Storage.prototype, 'setItem')
+-                .mockImplementation(() => {
+-                    throw new Error('QuotaExceededError');
+-                });
+-            stage('showCaptions', !captions());
+-            full.mockRestore();
+-            expect(component.form.changedPaths()).toEqual(['showCaptions']);
+-        });
+-
+-        it.each<[string, () => unknown]>([
+-            ['saved', () => component.onSubmit()],
+-            ['discarded', () => component.discardChanges()],
+-            ['put back by hand', () => stage('showCaptions', !captions())],
+-            [
+-                'saved just before the app closed',
+-                () => settingsStore._setSettings({ showCaptions: captions() }),
+-            ],
+-        ])('brings back nothing once %s', async (_, settle) => {
+-            stage('showCaptions', !captions());
+-            expect(localStorage.getItem(DRAFT)).not.toBeNull();
+-
+-            settle();
+-            await fixture.whenStable();
+-            await reopen();
+-
+-            expect(component.form.changedPaths()).toEqual([]);
+-            expect(component.settingsForm.pristine).toBe(true);
+-            expect(localStorage.getItem(DRAFT)).toBeNull();
+-        });
+-    });
+-
+     describe('Saving', () => {
+         it('shows the save confirmation snackbar at the bottom center with the settings offset class', async () => {
+             jest.spyOn(translate, 'instant').mockReturnValue('Settings saved');
+diff --git a/apps/web/src/app/settings/settings.component.ts b/apps/web/src/app/settings/settings.component.ts
+index d6598c80..b0965062 100644
+--- a/apps/web/src/app/settings/settings.component.ts
++++ b/apps/web/src/app/settings/settings.component.ts
+@@ -387,7 +387,6 @@ export class SettingsComponent
+         await this.form.loadSettings();
+         this.form.hydrateFromStore();
+         this.form.bindDashboardControlsEnabledState();
+-        this.form.phoneDraft.restore();
+         this.formReady.set(true);
+         // No app version and no update status: Aurora has no automatic
+         // updates (Hugo #434) and shows no version (17 Nov 2026 at 03:51).

@@ -172,11 +172,13 @@ export class StalkerSeriesHeroPresenter {
             : null
     );
 
+    /** The trailer, or YouTube's search for it. */
     openTrailer(): void {
-        const embedUrl = this.trailerEmbedUrl();
-        if (embedUrl) {
-            this.trailerDialog.open({ embedUrl, title: this.hero.title() });
-        }
+        this.trailerDialog.show({
+            embedUrl: this.trailerEmbedUrl(),
+            title: this.hero.title(),
+            year: this.hero.year(),
+        });
     }
 
     openSimilarRailItem(item: SimilarRailItem): void {

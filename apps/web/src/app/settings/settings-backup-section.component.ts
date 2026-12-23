@@ -15,11 +15,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
-import { SOURCE_TYPE_ICONS } from '@iptvnator/shared/interfaces';
+import { phoneApp, SOURCE_TYPE_ICONS } from '@iptvnator/shared/interfaces';
 import type { PlaylistBackupImportSummary } from '@iptvnator/services/playlist-backup';
+import { touchPhone } from '@iptvnator/workspace/shell/util';
 import { SettingsPlaylistDeleteSummary } from './settings.models';
 import { SettingChangedDirective } from './setting-changed.directive';
 import { SettingsFirebaseBackupComponent } from './settings-firebase-backup.component';
+import { SettingsFirebasePhoneComponent } from './settings-firebase-phone.component';
 
 /**
  * Backup & data: import/export plus the one destructive reset action, which
@@ -34,6 +36,7 @@ import { SettingsFirebaseBackupComponent } from './settings-firebase-backup.comp
         MatProgressSpinnerModule,
         TranslateModule,
         SettingsFirebaseBackupComponent,
+        SettingsFirebasePhoneComponent,
     ],
     templateUrl: './settings-backup-section.component.html',
     encapsulation: ViewEncapsulation.None,
@@ -42,6 +45,9 @@ import { SettingsFirebaseBackupComponent } from './settings-firebase-backup.comp
 })
 export class SettingsBackupSectionComponent {
     readonly sourceIcons = SOURCE_TYPE_ICONS;
+    readonly isPhoneApp = phoneApp() !== null;
+    /** A phone held upright: no « remove all » there (C395 c). */
+    readonly phone = touchPhone();
     readonly unavailable = input(false);
     readonly isRemovingAllPlaylists = input(false);
     readonly isExportingData = input(false);

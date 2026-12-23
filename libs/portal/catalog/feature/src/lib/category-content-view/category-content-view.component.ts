@@ -57,6 +57,7 @@ import { createCatalogTopTitleReturn } from './catalog-top-title-return';
 import { createStalkerCatalogHandoff } from './stalker-catalog-handoff';
 import { createCategoryContentShowcase } from './category-content-showcase';
 import { createCatalogShowcaseToolbar } from './catalog-showcase-toolbar';
+import { createCatalogPhoneRefinements } from './catalog-phone-refinements';
 import { createCatalogPhoneSheets } from './catalog-phone-sheets';
 import { type CategoryContentItem } from './category-content-item';
 import { createCatalogListPlace } from './catalog-list-place';
@@ -266,6 +267,10 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         this.listKey,
         this.catalog
     );
+    /** Closed by Android, the phone app opens the list as narrowed as it was. */
+    private readonly phoneRefinements = createCatalogPhoneRefinements(
+        this.catalog
+    );
     private readonly routeCategory = signal<{ id: string | null } | null>(null);
     private initializedRoute: {
         category: { id: string | null };
@@ -305,6 +310,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
                     this.catalog.clearSelectedItem();
                 } else {
                     this.catalog.initialize(category.id);
+                    this.phoneRefinements.listOpened();
                     this.catalog.setSearchQuery?.(this.routeTerm());
                 }
                 this.stalkerHandoff.open(
