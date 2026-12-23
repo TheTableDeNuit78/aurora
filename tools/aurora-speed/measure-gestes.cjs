@@ -713,12 +713,10 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                 );
                 await pause(1200);
             }
-            const r = await page
-                .evaluate(gesteDansLaPage, e)
-                .catch((x) => ({
-                    ecran: e.geste,
-                    erreur: String(x.message).split('\n')[0].slice(0, 200),
-                }));
+            const r = await page.evaluate(gesteDansLaPage, e).catch((x) => ({
+                ecran: e.geste,
+                erreur: String(x.message).split('\n')[0].slice(0, 200),
+            }));
             if (r.absent && e.facultatif) {
                 delete r.erreur;
                 r.passe = 'absent à cette taille de fenêtre';

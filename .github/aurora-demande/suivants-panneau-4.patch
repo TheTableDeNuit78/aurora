@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts b/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
+index da7323b6..41a67f39 100644
+--- a/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
++++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
+@@ -150,7 +150,7 @@ function holdsInPlace(list: ScrollBox): () => void {
+ 
+         // The same row at the same place until the list is scrolled: what the
+         // pixel rounds off for one lot is not added to the next one's.
+-        if (!held?.row.isConnected || held.scrollTop !== box.scrollTop) {
++        if (!held?.row.isConnected || held.scrollTop === -1) {
+             const rows = Array.from(box.querySelectorAll('[data-episode-id]'));
+             const row =
+                 rows.find((one) => topOf(one) + one.clientHeight > 0) ??

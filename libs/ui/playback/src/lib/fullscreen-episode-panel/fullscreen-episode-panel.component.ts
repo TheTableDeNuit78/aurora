@@ -1,11 +1,9 @@
-import { DOCUMENT } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
     ElementRef,
     afterRenderEffect,
     computed,
-    inject,
     input,
     linkedSignal,
     output,
@@ -106,19 +104,15 @@ export class FullscreenEpisodePanelComponent {
             );
         }
     );
-    private readonly view = inject(DOCUMENT).defaultView;
     /**
      * The rows to build now: those in sight, then the whole season. A summary
-     * makes a row taller than the room kept for it: the browser holds the rows
-     * in sight where they are as those above arrive. One that does not (Safari)
-     * gets them all at once, as before.
+     * makes a row taller than the room kept for it: the list holds the rows in
+     * sight where they are as those above arrive.
      */
     protected readonly rows = episodeRowsNearPlaying(
         computed(() => this.selectedSeason()?.episodes ?? []),
-        (windowHeight) =>
-            this.view?.CSS?.supports?.('overflow-anchor', 'auto')
-                ? windowHeight
-                : Infinity
+        (windowHeight) => windowHeight,
+        this.list
     );
     private readonly shownSeasonKey = computed(
         () => this.selectedSeason()?.key ?? null

@@ -491,7 +491,7 @@ test.describe('@xtream inline series player', () => {
 
         // 5-EPISODE-SUIVANTS-SOUS-L-ECRAN-F7: the whole season was built before
         // the first image of the panel. Rows with a summary are taller than the
-        // room kept for them: only a real browser holds the list in place.
+        // room kept for them: the list holds its own place, image after image.
         await test.step('opens on the playing episode of a long season, which stays where it is while the others are built', async () => {
             await page.goto(seriesUrl);
             await page
@@ -525,7 +525,7 @@ test.describe('@xtream inline series player', () => {
                                 return;
                             }
                             // It tells the image as drawn; a box measured in a
-                            // frame is that of before the browser holds it.
+                            // frame's own callback is that of the one before.
                             new IntersectionObserver(
                                 ([entry], observer) => {
                                     observer.disconnect();
@@ -554,9 +554,10 @@ test.describe('@xtream inline series player', () => {
             const tops = seen.map(({ top }) => top);
 
             expect(seen[0].rows).toBeLessThan(120);
-            expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(
-                1
-            );
+            expect(
+                Math.max(...tops) - Math.min(...tops),
+                seen.map(({ rows, top }) => `${rows}: ${top}`).join(', ')
+            ).toBeLessThanOrEqual(1);
             await expect(
                 page.locator(
                     '[data-test-id="fullscreen-episode-panel-list"] [aria-current="true"]'

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.ts
+index 93ee5eee..f21c0008 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.ts
+@@ -673,7 +673,6 @@ export class UnifiedFavoritesDataService {
+             logo: ct === 'live' ? (row.poster_url ?? null) : null,
+             posterUrl: ct !== 'live' ? (row.poster_url ?? null) : null,
+             xtreamId: row.xtream_id,
+-            epgChannelId: row.epg_channel_id ?? undefined,
+             categoryId: row.category_id ?? undefined,
+             tvgId: ct === 'live' ? String(row.xtream_id) : undefined,
+             rating: row.rating ?? undefined,

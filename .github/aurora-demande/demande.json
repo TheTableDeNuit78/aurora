@@ -1,165 +1,72 @@
 {
- "source": "0f8755df687c3b353251c6323679dbdb62d18a83",
+ "source": "714dd0e03cb8414259dbc9d36a15e4b6a0864c41",
  "lots": [
   "commit",
-  "suivants-sous-l-ecran.cjs",
   "suivants-panneau.cjs",
-  "suivants-sous-l-ecran-e2e.json",
-  "suivants-panneau-e2e.json"
+  "favoris-en-cours.cjs",
+  "suivants-panneau-e2e.json",
+  "favoris-en-cours-e2e.json"
  ],
- "base": "011593f8b04558dc0822eccd84e5d406d526fb8b",
+ "base": "0e4361a989f2da2bc81527510fcc86996bcb5475",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-up-next-keeps-earlier.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/xtream-series-playback.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "images": []
   },
   {
-   "e2e": "apps/web-e2e/src/xtream-series-playback.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": []
+   "e2e": "apps/electron-backend-e2e/src/aurora-favorites-look.e2e.ts"
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-history-look.e2e.ts"
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-epg.e2e.ts"
   }
  ],
  "fausses": [
   {
-   "id": "suivants-panneau-sans-ancre",
+   "id": "suivants-panneau-sans-tenue",
    "e2e": "apps/web-e2e/src/xtream-series-playback.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "images": [],
-   "nom": "le navigateur ne tient plus la liste : les lignes sautent quand celles du dessus arrivent",
+   "nom": "la liste ne tient plus sa place : les lignes sautent quand celles du dessus arrivent",
    "lieu": {
     "fichier": "apps/web-e2e/src/xtream-series-playback.e2e.ts",
-    "de": 556,
-    "a": 559
+    "de": 557,
+    "a": 561
    }
   }
  ],
  "petits": {
   "verts": [
+   "apps/electron-backend/src/app/database/operations/favorites.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/recently-viewed.operations.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.catchup.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.drm.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.epg-offset.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-source-capability.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-loading.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.channels-for-list.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.open-in-playlist.spec.ts",
+   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-panel-look.spec.ts",
    "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts",
    "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-up-next.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts",
    "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts"
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.spec.ts"
   ],
   "fausses": [
-   {
-    "id": "suivants-sous-l-ecran-1",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "toute la saison d’un coup, comme avant"
-   },
-   {
-    "id": "suivants-sous-l-ecran-2",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le reste ne vient jamais"
-   },
-   {
-    "id": "suivants-sous-l-ecran-3",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "pas de place gardée au-dessus"
-   },
-   {
-    "id": "suivants-sous-l-ecran-4",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "pas de place gardée en dessous"
-   },
-   {
-    "id": "suivants-sous-l-ecran-5",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "toujours bâtie depuis le premier"
-   },
-   {
-    "id": "suivants-sous-l-ecran-6",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "l’épisode 5 centré : un trou en haut"
-   },
-   {
-    "id": "suivants-sous-l-ecran-7",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le dernier épisode : un trou au-dessus de lui"
-   },
-   {
-    "id": "suivants-sous-l-ecran-8",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une avance du film recommence tout"
-   },
-   {
-    "id": "suivants-sous-l-ecran-9",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "l’épisode suivant perd les lignes déjà là"
-   },
-   {
-    "id": "suivants-sous-l-ecran-10",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une autre saison : trop peu de lignes si la liste n’a pas bougé"
-   },
-   {
-    "id": "suivants-sous-l-ecran-11",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la télé, par lots elle aussi"
-   },
-   {
-    "id": "suivants-sous-l-ecran-12",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le lecteur fermé, la suite encore en route"
-   },
-   {
-    "id": "suivants-sous-l-ecran-13",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une ligne comptée 81 px"
-   },
-   {
-    "id": "suivants-sous-l-ecran-14",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le lecteur compté plus petit qu’il n’est"
-   },
    {
     "id": "suivants-panneau-1",
     "specs": [
@@ -174,20 +81,256 @@
      "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts"
     ],
     "tombe": null,
-    "dit": "par lots même là où le navigateur ne tient pas la liste"
+    "dit": "la liste ne tient plus sa place"
+   },
+   {
+    "id": "suivants-panneau-3",
+    "specs": [
+     "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "ce que le pixel arrondit s’ajoute de lot en lot"
+   },
+   {
+    "id": "suivants-panneau-4",
+    "specs": [
+     "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la liste ramène celui qui vient de défiler"
+   },
+   {
+    "id": "favoris-en-cours-1",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le guide du PC jamais montré"
+   },
+   {
+    "id": "favoris-en-cours-2",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le guide du PC montré seulement à la fin"
+   },
+   {
+    "id": "favoris-en-cours-3",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une question par chaîne"
+   },
+   {
+    "id": "favoris-en-cours-4",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "les lignes vides demandées en dernier"
+   },
+   {
+    "id": "favoris-en-cours-5",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un fournisseur muet efface le guide du PC"
+   },
+   {
+    "id": "favoris-en-cours-6",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la réponse du fournisseur attend les autres"
+   },
+   {
+    "id": "favoris-en-cours-7",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une réponse pareille redessine la liste"
+   },
+   {
+    "id": "favoris-en-cours-8",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Préférer le guide importé » oublié dans la liste"
+   },
+   {
+    "id": "favoris-en-cours-9",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une chaîne associée à la main redemandée au fournisseur"
+   },
+   {
+    "id": "favoris-en-cours-10",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "Stalker : la chaîne associée à la main ignorée"
+   },
+   {
+    "id": "favoris-en-cours-11",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "M3U : une chaîne sans programme oubliée"
+   },
+   {
+    "id": "favoris-en-cours-12",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "M3U : montré seulement à la fin"
+   },
+   {
+    "id": "favoris-en-cours-13",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.epg-offset.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une émission finie à la seconde même reste"
+   },
+   {
+    "id": "favoris-en-cours-14",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.epg-offset.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "l’heure du PC au lieu de celle du guide"
+   },
+   {
+    "id": "favoris-en-cours-15",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une chaîne ouverte : le PC passe devant le fournisseur"
+   },
+   {
+    "id": "favoris-en-cours-16",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une chaîne ouverte : « Préférer le guide importé » oublié"
+   },
+   {
+    "id": "favoris-en-cours-17",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une chaîne ouverte : un fournisseur muet la laisse sans guide"
+   },
+   {
+    "id": "favoris-en-cours-18",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/favorites.operations.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la base ne donne plus l’identifiant (Favoris)"
+   },
+   {
+    "id": "favoris-en-cours-19",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/recently-viewed.operations.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la base ne donne plus l’identifiant (Historique, tout)"
+   },
+   {
+    "id": "favoris-en-cours-20",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/recently-viewed.operations.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la base ne donne plus l’identifiant (Historique, un compte)"
+   },
+   {
+    "id": "favoris-en-cours-21",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la ligne de Favoris le perd (tous les comptes)"
+   },
+   {
+    "id": "favoris-en-cours-22",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la ligne de Favoris le perd (sans la base)"
+   },
+   {
+    "id": "favoris-en-cours-23",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la ligne d’Historique le perd (tous les comptes)"
+   },
+   {
+    "id": "favoris-en-cours-24",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la ligne d’Historique le perd (sans la base)"
+   },
+   {
+    "id": "favoris-en-cours-25",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "ce qui arrive efface ce qui est montré"
+   },
+   {
+    "id": "favoris-en-cours-26",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le guide éteint se rallume"
    }
   ],
   "formes": [
+   "apps/electron-backend/src/app/database/operations/favorite-queries.ts",
+   "apps/electron-backend/src/app/database/operations/favorites.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/recently-viewed.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts",
    "apps/web-e2e/src/xtream-series-playback.e2e.ts",
-   "apps/web-e2e/src/xtream-series-playback.fixture.ts",
+   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.epg-offset.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-epg-map.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts",
+   "libs/portal/shared/util/src/lib/collection/collection-helpers.ts",
+   "libs/portal/shared/util/src/lib/collection/unified-collection-item.interface.ts",
    "libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts",
-   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.html",
+   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.scss",
    "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.html",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts"
+   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts"
   ]
  }
 }

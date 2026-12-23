@@ -1,13 +1,11 @@
 diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts b/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
-index b79f48c2..082e7a27 100644
 --- a/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
 +++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
-@@ -98,7 +98,7 @@ export function episodeRowsNearPlaying<T extends EpisodeRow>(
-     effect((onCleanup) => {
-         const { from, to } = range();
-         const { count } = place();
--        if (!view || (from === 0 && to >= count)) return;
-+        if (!view || count) return;
+@@ -110,7 +110,6 @@ export function episodeRowsNearPlaying<T extends EpisodeRow>(
+         if (!view || (from === 0 && to >= count)) return;
          onCleanup(
-             afterTheImage(view, () =>
+             afterTheImage(view, () => {
+-                if (from > 0) holdInPlace?.();
                  range.set({
+                     from: Math.max(0, from - LOT),
+                     to: Math.min(count, to + LOT),

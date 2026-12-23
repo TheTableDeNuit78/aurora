@@ -25,6 +25,20 @@ module.exports = [
         sur: 'aside.context-panel .resize-handle',
         tire: 160,
     },
+    // 28 (14:20) : revenir de Séries à Films triés par nom, le plafond de 5-FILMS-RETOUR-TRI-GARDE-F1 (avant elle, 107 000 films retriés à chaque
+    // retour). Seule une carte de film porte « data-poster-flight » (grid-poster-flight.ts:32). Le tri d'avant est remis après.
+    { prepare: 'films-par-nom' },
+    {
+        va: onglet('series'),
+        jusqua: 'app-grid-list mat-card:not(.grid-card--tile)',
+    },
+    {
+        geste: 'films-retour-par-nom',
+        ligne: 28,
+        sur: onglet('movies'),
+        vu: 'app-grid-list mat-card[data-poster-flight]',
+    },
+    { prepare: 'films-par-date' },
 
     { va: onglet('m3u'), jusqua: 'app-source-row' },
     { geste: 'sources-tri-ouvrir', ligne: 129, sur: '.sort-trigger', vu: MENU },

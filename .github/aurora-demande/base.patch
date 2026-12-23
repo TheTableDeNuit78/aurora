@@ -1,349 +1,1523 @@
-diff --git a/apps/web-e2e/src/xtream-series-playback.e2e.ts b/apps/web-e2e/src/xtream-series-playback.e2e.ts
-index b4808506..ab00040a 100644
---- a/apps/web-e2e/src/xtream-series-playback.e2e.ts
-+++ b/apps/web-e2e/src/xtream-series-playback.e2e.ts
-@@ -80,7 +80,7 @@ test.describe('@xtream inline series player', () => {
-         expect(plot.length).toBeGreaterThan(10);
- 
-         await routeEpisodeClip(page);
--        await rewriteSeriesEpisodesToMp4(page, {}, 120);
-+        await rewriteSeriesEpisodesToMp4(page);
-         // The HTML5 engine, the one inline player (C318 c), chosen first.
-         await selectWebPlayer(page, 'HTML5 video player');
-         const { playerView, video } = await playFirstSeriesEpisode(
-@@ -488,81 +488,6 @@ test.describe('@xtream inline series player', () => {
-             });
-             expect(await fullscreenOwner()).not.toBeNull();
-         });
--
--        // 5-EPISODE-SUIVANTS-SOUS-L-ECRAN-F7: the whole season was built before
--        // the first image of the panel. Rows with a summary are taller than the
--        // room kept for them: only a real browser holds the list in place.
--        await test.step('opens on the playing episode of a long season, which stays where it is while the others are built', async () => {
--            await page.goto(seriesUrl);
--            await page
--                .locator('app-season-container .season-tabs__pill')
--                .nth(2)
--                .click();
--            await targets.nth(59).click();
--            await expect(episode).toContainText('S03E60');
--            await waitForMetadata();
--            await playerView.hover();
--            await playerView
--                .getByRole('button', { name: 'Enter fullscreen' })
--                .click();
--            await expect
--                .poll(() => page.evaluate(() => !!document.fullscreenElement))
--                .toBe(true);
--
--            const images = page.evaluate(
--                () =>
--                    new Promise<{ rows: number; top: number }[]>((done) => {
--                        const seen: { rows: number; top: number }[] = [];
--                        const next = () => {
--                            const list = document.querySelector(
--                                '[data-test-id="fullscreen-episode-panel-list"]'
--                            );
--                            const playing = list?.querySelector(
--                                '[aria-current="true"]'
--                            );
--                            if (!list || !playing) {
--                                requestAnimationFrame(next);
--                                return;
--                            }
--                            // It tells the image as drawn; a box measured in a
--                            // frame is that of before the browser holds it.
--                            new IntersectionObserver(
--                                ([entry], observer) => {
--                                    observer.disconnect();
--                                    seen.push({
--                                        rows: list.querySelectorAll(
--                                            '.episode-panel__row'
--                                        ).length,
--                                        top:
--                                            entry.boundingClientRect.top -
--                                            (entry.rootBounds?.top ?? 0),
--                                    });
--                                    const whole = seen.filter(
--                                        ({ rows }) => rows === 120
--                                    );
--                                    if (whole.length > 1) done(seen);
--                                    else requestAnimationFrame(next);
--                                },
--                                { root: list }
--                            ).observe(playing);
--                        };
--                        next();
--                    })
--            );
--            await page.keyboard.press('c');
--            const seen = await images;
--            const tops = seen.map(({ top }) => top);
--
--            expect(seen[0].rows).toBeLessThan(120);
--            expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(
--                1
--            );
--            await expect(
--                page.locator(
--                    '[data-test-id="fullscreen-episode-panel-list"] [aria-current="true"]'
--                )
--            ).toBeInViewport();
--        });
+diff --git a/apps/electron-backend/src/app/database/operations/favorite-queries.ts b/apps/electron-backend/src/app/database/operations/favorite-queries.ts
+index c019cdde..71e8365c 100644
+--- a/apps/electron-backend/src/app/database/operations/favorite-queries.ts
++++ b/apps/electron-backend/src/app/database/operations/favorite-queries.ts
+@@ -35,7 +35,6 @@ export function selectFavoriteRows(db: AppDatabase, playlistId?: string) {
+             >`CASE WHEN ${favoriteSnapshotMatchesContent()} THEN COALESCE(NULLIF(TRIM(${schema.content.originalTitle}), ''), ${schema.favorites.originalTitle}) ELSE ${schema.favorites.originalTitle} END`,
+             xtream_id: schema.favorites.xtreamId,
+             type: schema.favorites.type,
+-            epg_channel_id: schema.content.epgChannelId,
+             tv_archive: schema.content.tvArchive,
+             tv_archive_duration: schema.content.tvArchiveDuration,
+             playlist_id: schema.playlists.id,
+diff --git a/apps/electron-backend/src/app/database/operations/favorites.operations.spec.ts b/apps/electron-backend/src/app/database/operations/favorites.operations.spec.ts
+index 9208f444..57105fc0 100644
+--- a/apps/electron-backend/src/app/database/operations/favorites.operations.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/favorites.operations.spec.ts
+@@ -117,8 +117,6 @@ describe('favorites.operations', () => {
+             expect.objectContaining({
+                 tv_archive: schema.content.tvArchive,
+                 tv_archive_duration: schema.content.tvArchiveDuration,
+-                // The guide of this PC is read by it, before the provider.
+-                epg_channel_id: schema.content.epgChannelId,
+             })
+         );
      });
- });
- 
-diff --git a/apps/web-e2e/src/xtream-series-playback.fixture.ts b/apps/web-e2e/src/xtream-series-playback.fixture.ts
-index 02347c56..4c9313d2 100644
---- a/apps/web-e2e/src/xtream-series-playback.fixture.ts
-+++ b/apps/web-e2e/src/xtream-series-playback.fixture.ts
-@@ -157,13 +157,11 @@ async function routePlaybackClip(
- /**
-  * The mock's episodes are .mkv, which the HTML5 player would hand to hls.js;
-  * get_series_info is rewritten to .mp4 — the extension the player gives to
-- * the native source path. `lastSeason`: the last season grown to that many
-- * episodes.
-+ * the native source path.
-  */
- export async function rewriteSeriesEpisodesToMp4(
-     page: Page,
--    info: { name?: string; plot?: string } = {},
--    lastSeason = 0
-+    info: { name?: string; plot?: string } = {}
- ): Promise<void> {
-     await page.route('**/localhost:3000/xtream**', async (route) => {
-         const original = new URL(route.request().url());
-@@ -184,25 +182,12 @@ export async function rewriteSeriesEpisodesToMp4(
-                 episodes?: Record<
-                     string,
-                     Array<{
--                        id: string;
--                        episode_num: number;
--                        title: string;
-                         container_extension: string;
-                         info?: Record<string, unknown>;
-                     }>
-                 >;
-             };
-         };
--        const last = Object.values(body.payload.episodes ?? {}).pop() ?? [];
--        for (let n = last.length + 1; n <= lastSeason; n++) {
--            const like = last[n % 8];
--            last.push({
--                ...like,
--                id: String(Number(like.id) + 1_000_000 + n),
--                episode_num: n,
--                title: like.title.replace(/E\d+$/, `E${n}`),
--            });
--        }
-         // The caller's own texts of the series, in place of the mock's; its
-         // summary for each episode too: the player shows an episode's first.
-         for (const episodes of Object.values(body.payload.episodes ?? {})) {
-diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.html b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.html
-index f769958d..1035aad8 100644
---- a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.html
-+++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.html
-@@ -96,16 +96,7 @@
-                         <span>{{ 'PORTALS.SEASON_EMPTY' | translate }}</span>
-                     </li>
-                 } @else {
--                    <!-- The place of the rows built right after the
--                         first image. -->
--                    @if (rows.above(); as room) {
--                        <li
--                            class="episode-panel__room"
--                            aria-hidden="true"
--                            [style.height.px]="room"
--                        ></li>
--                    }
--                    @for (item of rows.built(); track item.id) {
-+                    @for (item of season.episodes; track item.id) {
-                         <li class="episode-panel__row">
-                             <button
-                                 type="button"
-@@ -213,13 +204,6 @@
-                             </button>
-                         </li>
-                     }
--                    @if (rows.below(); as room) {
--                        <li
--                            class="episode-panel__room"
--                            aria-hidden="true"
--                            [style.height.px]="room"
--                        ></li>
--                    }
-                 }
-             }
-         </ul>
-diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts
-index 623588f0..ec2b6e83 100644
---- a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts
-+++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts
-@@ -529,54 +529,6 @@ describe('FullscreenEpisodePanelComponent', () => {
-         expect(list.scrollTop).toBe(0);
-     });
- 
--    // 5-EPISODE-SUIVANTS-SOUS-L-ECRAN-F7: the rail's own spec holds the rest
--    // of the rule, and the web e2e the rows staying where they are.
--    it.each([
--        // jsdom's window is 768 px high: 5 rows on each side, 80 px or more.
--        ['the rows in sight', true, 55, 65],
--        [
--            'all of them where the browser does not hold its place',
--            false,
--            1,
--            120,
--        ],
--    ])('builds first %s', (_name, anchors, first, last) => {
--        const own = Object.getOwnPropertyDescriptor(window, 'CSS');
--        Object.defineProperty(window, 'CSS', {
--            configurable: true,
--            value: {
--                supports: (property: string) =>
--                    anchors && property === 'overflow-anchor',
--            },
--        });
--        try {
--            fixture.destroy();
--            fixture = TestBed.createComponent(FullscreenEpisodePanelComponent);
--            const episodes = Array.from({ length: 120 }, (_, index) =>
--                item(1000 + index, '1', index + 1, { isPlaying: index === 59 })
--            );
--            fixture.componentRef.setInput('seasons', [
--                { key: '1', loadState: 'loaded', episodes },
--            ]);
--            fixture.detectChanges();
--
--            const codes = rows().map((row) =>
--                row.querySelector('.episode-panel__code')?.textContent?.trim()
--            );
--            expect(codes).toHaveLength(last - first + 1);
--            expect(codes[0]).toBe(`E${String(first).padStart(2, '0')}`);
--            const rooms: HTMLElement[] = Array.from(
--                fixture.nativeElement.querySelectorAll('.episode-panel__room')
--            );
--            expect(rooms.map((room) => room.style.height)).toEqual(
--                anchors ? [`${54 * 80}px`, `${55 * 80}px`] : []
--            );
--        } finally {
--            if (own) Object.defineProperty(window, 'CSS', own);
--            else delete (window as { CSS?: unknown }).CSS;
--        }
--    });
--
-     it('leaves the list where it is when the playing row is already fully visible', () => {
-         fixture.componentRef.setInput('seasons', seasons(12));
-         fixture.componentRef.setInput('open', false);
-diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts
-index 7110c9b9..9fb8768f 100644
---- a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts
-+++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts
-@@ -1,11 +1,9 @@
--import { DOCUMENT } from '@angular/common';
- import {
-     ChangeDetectionStrategy,
-     Component,
-     ElementRef,
-     afterRenderEffect,
-     computed,
--    inject,
-     input,
-     linkedSignal,
-     output,
-@@ -17,7 +15,6 @@ import { MatIconModule } from '@angular/material/icon';
- import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
- import { TranslateModule } from '@ngx-translate/core';
- import { SeasonTabsComponent } from '@iptvnator/ui/components';
--import { episodeRowsNearPlaying } from './episode-rows-near-playing';
- import type {
-     FullscreenEpisodePanelItem,
-     FullscreenEpisodePanelSeason,
-@@ -106,20 +103,6 @@ export class FullscreenEpisodePanelComponent {
+@@ -134,7 +132,6 @@ describe('favorites.operations', () => {
+                 expect.objectContaining({
+                     tv_archive: schema.content.tvArchive,
+                     tv_archive_duration: schema.content.tvArchiveDuration,
+-                    epg_channel_id: schema.content.epgChannelId,
+                 })
              );
          }
-     );
--    private readonly view = inject(DOCUMENT).defaultView;
--    /**
--     * The rows to build now: those in sight, then the whole season. A summary
--     * makes a row taller than the room kept for it: the browser holds the rows
--     * in sight where they are as those above arrive. One that does not (Safari)
--     * gets them all at once, as before.
--     */
--    protected readonly rows = episodeRowsNearPlaying(
--        computed(() => this.selectedSeason()?.episodes ?? []),
--        (windowHeight) =>
--            this.view?.CSS?.supports?.('overflow-anchor', 'auto')
--                ? windowHeight
--                : Infinity
--    );
-     private readonly shownSeasonKey = computed(
-         () => this.selectedSeason()?.key ?? null
-     );
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.html b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.html
-index a52d57c1..64856a26 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.html
-+++ b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.html
-@@ -1,15 +1,7 @@
- <aside class="up-next" [attr.aria-label]="'PORTALS.UP_NEXT' | translate">
-     <h4 class="up-next__heading">{{ 'PORTALS.UP_NEXT' | translate }}</h4>
-     <div #list class="up-next__list" role="list">
--        <!-- The place of the rows built right after the first image. -->
--        @if (rows.above(); as room) {
--            <div
--                class="up-next__room"
--                aria-hidden="true"
--                [style.height.px]="room"
--            ></div>
--        }
--        @for (item of rows.built(); track item.id) {
-+        @for (item of items(); track item.id) {
-             <button
-                 type="button"
-                 role="listitem"
-@@ -80,12 +72,5 @@
-                 </span>
-             </button>
-         }
--        @if (rows.below(); as room) {
--            <div
--                class="up-next__room"
--                aria-hidden="true"
--                [style.height.px]="room"
--            ></div>
--        }
-     </div>
- </aside>
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts
-index 5ae373e1..1decafa2 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts
-@@ -3,13 +3,9 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
- import { UpNextRailComponent } from './up-next-rail.component';
- import type { UpNextRailItem } from './up-next-rail.util';
+diff --git a/apps/electron-backend/src/app/database/operations/recently-viewed.operations.spec.ts b/apps/electron-backend/src/app/database/operations/recently-viewed.operations.spec.ts
+index 94ea269c..dea5e0fd 100644
+--- a/apps/electron-backend/src/app/database/operations/recently-viewed.operations.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/recently-viewed.operations.spec.ts
+@@ -59,7 +59,6 @@ describe('recently-viewed.operations', () => {
+                 expect.objectContaining({
+                     tv_archive: schema.content.tvArchive,
+                     tv_archive_duration: schema.content.tvArchiveDuration,
+-                    epg_channel_id: schema.content.epgChannelId,
+                 })
+             );
+         });
+@@ -84,7 +83,6 @@ describe('recently-viewed.operations', () => {
+                 expect.objectContaining({
+                     tv_archive: schema.content.tvArchive,
+                     tv_archive_duration: schema.content.tvArchiveDuration,
+-                    epg_channel_id: schema.content.epgChannelId,
+                 })
+             );
+         });
+diff --git a/apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts b/apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts
+index 40c3048c..28e91219 100644
+--- a/apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts
+@@ -23,7 +23,6 @@ export async function getRecentlyViewed(db: AppDatabase) {
+             original_title: schema.content.originalTitle,
+             xtream_id: schema.content.xtreamId,
+             type: schema.content.type,
+-            epg_channel_id: schema.content.epgChannelId,
+             tv_archive: schema.content.tvArchive,
+             tv_archive_duration: schema.content.tvArchiveDuration,
+             playlist_id: schema.categories.playlistId,
+@@ -76,7 +75,6 @@ export async function getRecentItems(
+             original_title: schema.content.originalTitle,
+             xtream_id: schema.content.xtreamId,
+             type: schema.content.type,
+-            epg_channel_id: schema.content.epgChannelId,
+             tv_archive: schema.content.tvArchive,
+             tv_archive_duration: schema.content.tvArchiveDuration,
+             viewed_at: schema.recentlyViewed.viewedAt,
+diff --git a/apps/web-e2e/src/xtream-series-playback.e2e.ts b/apps/web-e2e/src/xtream-series-playback.e2e.ts
+index bdba406a..b4808506 100644
+--- a/apps/web-e2e/src/xtream-series-playback.e2e.ts
++++ b/apps/web-e2e/src/xtream-series-playback.e2e.ts
+@@ -491,7 +491,7 @@ test.describe('@xtream inline series player', () => {
  
--function items(
--    count: number,
--    playingIndex: number,
--    firstId = 100
--): UpNextRailItem[] {
-+function items(count: number, playingIndex: number): UpNextRailItem[] {
-     return Array.from({ length: count }, (_, index) => ({
--        id: firstId + index,
-+        id: 100 + index,
-         label: `S01E${String(index + 1).padStart(2, '0')}`,
-         episodeNumber: index + 1,
-         title: `Some Show - Episode ${index + 1}`,
-@@ -18,7 +14,7 @@ function items(
-         progressPercent: null,
-         watched: false,
-         isPlaying: index === playingIndex,
--        episode: { id: firstId + index },
-+        episode: { id: 100 + index },
-     }));
+         // 5-EPISODE-SUIVANTS-SOUS-L-ECRAN-F7: the whole season was built before
+         // the first image of the panel. Rows with a summary are taller than the
+-        // room kept for them: the list holds its own place, image after image.
++        // room kept for them: only a real browser holds the list in place.
+         await test.step('opens on the playing episode of a long season, which stays where it is while the others are built', async () => {
+             await page.goto(seriesUrl);
+             await page
+@@ -525,7 +525,7 @@ test.describe('@xtream inline series player', () => {
+                                 return;
+                             }
+                             // It tells the image as drawn; a box measured in a
+-                            // frame's own callback is that of the one before.
++                            // frame is that of before the browser holds it.
+                             new IntersectionObserver(
+                                 ([entry], observer) => {
+                                     observer.disconnect();
+@@ -554,10 +554,9 @@ test.describe('@xtream inline series player', () => {
+             const tops = seen.map(({ top }) => top);
+ 
+             expect(seen[0].rows).toBeLessThan(120);
+-            expect(
+-                Math.max(...tops) - Math.min(...tops),
+-                seen.map(({ rows, top }) => `${rows}: ${top}`).join(', ')
+-            ).toBeLessThanOrEqual(1);
++            expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(
++                1
++            );
+             await expect(
+                 page.locator(
+                     '[data-test-id="fullscreen-episode-panel-list"] [aria-current="true"]'
+diff --git a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.epg-offset.spec.ts b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.epg-offset.spec.ts
+index b384c560..5d05d991 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.epg-offset.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.epg-offset.spec.ts
+@@ -23,12 +23,10 @@ import { StreamResolverService } from './stream-resolver.service';
+ describe('StreamResolverService EPG display offset', () => {
+     let service: StreamResolverService;
+     let xtreamApi: { getShortEpg: jest.Mock; getFullEpg: jest.Mock };
+-    let getCurrentProgramsBatch: jest.Mock;
+     let epgOffsetMinutes = 0;
+ 
+     beforeEach(() => {
+         epgOffsetMinutes = 0;
+-        getCurrentProgramsBatch = jest.fn().mockResolvedValue({});
+         xtreamApi = { getShortEpg: jest.fn(), getFullEpg: jest.fn() };
+ 
+         TestBed.configureTestingModule({
+@@ -63,7 +61,6 @@ describe('StreamResolverService EPG display offset', () => {
+                     provide: EpgRuntimeBridgeService,
+                     useValue: {
+                         getChannelPrograms: jest.fn(),
+-                        getCurrentProgramsBatch,
+                         getEpgMapping: jest.fn().mockResolvedValue(null),
+                         getEpgMappingsBatch: jest.fn().mockResolvedValue(null),
+                         supportsProgramLookup: true,
+@@ -141,53 +138,6 @@ describe('StreamResolverService EPG display offset', () => {
+         ).toBe('Really on air');
+     });
+ 
+-    it('asks this PC’s guide at the provider clock and drops what has just ended there', async () => {
+-        const nowMs = Date.now();
+-        const row = (xtreamId: number, epgChannelId: string) =>
+-            ({
+-                uid: `xtream::xtream-1::${xtreamId}`,
+-                name: `Live ${xtreamId}`,
+-                contentType: 'live',
+-                sourceType: 'xtream',
+-                playlistId: 'xtream-1',
+-                playlistName: 'Xtream',
+-                xtreamId,
+-                epgChannelId,
+-            }) satisfies UnifiedCollectionItem;
+-        epgOffsetMinutes = 60;
+-        // The guide counts a programme in its very last second: the second
+-        // one ends at the instant asked for.
+-        getCurrentProgramsBatch.mockImplementation(
+-            async (_ids: string[], options: { nowMs: number }) => ({
+-                'on.air': {
+-                    channel: 'on.air',
+-                    title: 'On air there',
+-                    start: new Date(options.nowMs - 60_000).toISOString(),
+-                    stop: new Date(options.nowMs + 60_000).toISOString(),
+-                },
+-                ended: {
+-                    channel: 'ended',
+-                    title: 'Just ended',
+-                    start: new Date(options.nowMs - 60_000).toISOString(),
+-                    stop: new Date(options.nowMs).toISOString(),
+-                },
+-            })
+-        );
+-        xtreamApi.getFullEpg.mockResolvedValue([]);
+-
+-        const epgMap = await service.loadEpgForItems([
+-            row(1, 'on.air'),
+-            row(2, 'ended'),
+-        ]);
+-
+-        const askedAt = getCurrentProgramsBatch.mock.calls[0][1].nowMs;
+-        expect(Math.abs(askedAt - (nowMs - 60 * 60_000))).toBeLessThan(60_000);
+-        expect([...epgMap.values()].map((program) => program?.title)).toEqual(
+-            expect.arrayContaining(['On air there', undefined])
+-        );
+-        expect(epgMap.size).toBe(2);
+-    });
+-
+     it('widens Stalker collection previews under a negative offset and picks the entry covering the provider clock', async () => {
+         TestBed.inject(PlaylistsService).getPlaylistById = jest.fn(() =>
+             of({
+diff --git a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts
+index abd5332b..f6827cca 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts
+@@ -13,7 +13,7 @@ import {
+     RuntimeCapabilitiesService,
+     SettingsStore,
+ } from '@iptvnator/services';
+-import { EpgItem, EpgProgram, Playlist } from '@iptvnator/shared/interfaces';
++import { Playlist } from '@iptvnator/shared/interfaces';
+ import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
+ import { StreamResolverService } from './stream-resolver.service';
+ 
+@@ -36,10 +36,11 @@ describe('StreamResolverService provider EPG', () => {
+         tvgId: 'xtream.tv',
+         logo: 'xtream.png',
+     } satisfies UnifiedCollectionItem;
++    // Rows carry the provider's XMLTV id at runtime, outside the interface.
+     const xtreamXmltvItem = {
+         ...xtreamItem,
+         epgChannelId: 'xtream.xmltv',
+-    } satisfies UnifiedCollectionItem;
++    } as UnifiedCollectionItem;
+     const stalkerItem = {
+         uid: 'stalker::stalker-1::77',
+         name: 'Stalker Channel',
+@@ -88,14 +89,6 @@ describe('StreamResolverService provider EPG', () => {
+         start_timestamp: String(nowSeconds - 60),
+         stop_timestamp: String(nowSeconds + 60),
+     });
+-    const programOnThisPc = (channel: string, title: string) => ({
+-        start: new Date((nowSeconds - 60) * 1000).toISOString(),
+-        stop: new Date((nowSeconds + 60) * 1000).toISOString(),
+-        channel,
+-        title,
+-        desc: null,
+-        category: null,
+-    });
+     const stalkerShortEpg = {
+         js: [
+             {
+@@ -116,21 +109,17 @@ describe('StreamResolverService provider EPG', () => {
+     let epgBridge: {
+         supportsProgramLookup: boolean;
+         getChannelPrograms: jest.Mock;
+-        getCurrentProgramsBatch: jest.Mock;
+         getEpgMapping: jest.Mock;
+         getEpgMappingsBatch: jest.Mock;
+     };
+-    let preferUploaded: boolean;
+     let xtreamApi: { getShortEpg: jest.Mock; getFullEpg: jest.Mock };
+     let dataService: { sendIpcEvent: jest.Mock };
+ 
+     beforeEach(() => {
+         runtime = { supportsProviderEpg: true };
+-        preferUploaded = false;
+         epgBridge = {
+             supportsProgramLookup: false,
+             getChannelPrograms: jest.fn().mockResolvedValue([]),
+-            getCurrentProgramsBatch: jest.fn().mockResolvedValue({}),
+             getEpgMapping: jest.fn().mockResolvedValue(null),
+             getEpgMappingsBatch: jest.fn().mockResolvedValue(null),
+         };
+@@ -179,10 +168,7 @@ describe('StreamResolverService provider EPG', () => {
+                 { provide: DataService, useValue: dataService },
+                 {
+                     provide: SettingsStore,
+-                    useValue: {
+-                        resolvedEpgOffsetMinutes: () => 0,
+-                        preferUploadedEpgOverXtream: () => preferUploaded,
+-                    },
++                    useValue: { resolvedEpgOffsetMinutes: () => 0 },
+                 },
+                 { provide: EpgRuntimeBridgeService, useValue: epgBridge },
+                 { provide: RuntimeCapabilitiesService, useValue: runtime },
+@@ -430,158 +416,32 @@ describe('StreamResolverService provider EPG', () => {
+     it('loads M3U rows from XMLTV and asks no portal without a portal transport', async () => {
+         runtime.supportsProviderEpg = false;
+         epgBridge.supportsProgramLookup = true;
+-        epgBridge.getCurrentProgramsBatch.mockResolvedValue({
+-            'news.tv': programOnThisPc('news.tv', 'M3U Now'),
+-        });
+-        const heard = jest.fn();
++        epgBridge.getChannelPrograms.mockResolvedValue([
++            {
++                start: new Date((nowSeconds - 60) * 1000).toISOString(),
++                stop: new Date((nowSeconds + 60) * 1000).toISOString(),
++                channel: 'news.tv',
++                title: 'M3U Now',
++                desc: null,
++                category: null,
++            },
++        ]);
+ 
+-        const epgMap = await service.loadEpgForItems(
+-            [
+-                m3uItem,
+-                { ...m3uItem, uid: 'm3u::m3u-1::sport', tvgId: 'sport.tv' },
+-                xtreamXmltvItem,
+-                stalkerItem,
+-            ],
+-            heard
+-        );
++        const epgMap = await service.loadEpgForItems([
++            m3uItem,
++            xtreamXmltvItem,
++            stalkerItem,
++        ]);
+ 
+         expect(epgMap.get('news.tv')?.title).toBe('M3U Now');
+-        expect(epgMap.get('sport.tv')).toBeNull();
+-        expect(epgMap.size).toBe(2);
+-        // One question for every row, never a channel's whole schedule.
+-        expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
+-        expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledWith(
+-            ['news.tv', 'sport.tv'],
+-            { nowMs: expect.any(Number) }
+-        );
+-        expect(epgBridge.getChannelPrograms).not.toHaveBeenCalled();
+-        expect([...heard.mock.calls[0][0].keys()]).toEqual(['news.tv']);
++        expect(epgMap.size).toBe(1);
++        expect(epgBridge.getChannelPrograms).toHaveBeenCalledTimes(1);
+         expect(epgBridge.getEpgMappingsBatch).not.toHaveBeenCalled();
+         expect(xtreamApi.getShortEpg).not.toHaveBeenCalled();
+         expect(xtreamApi.getFullEpg).not.toHaveBeenCalled();
+         expect(dataService.sendIpcEvent).not.toHaveBeenCalled();
+     });
+ 
+-    describe('with a guide on this PC', () => {
+-        const row = (xtreamId: number, epgChannelId?: string) =>
+-            ({
+-                ...xtreamItem,
+-                uid: `xtream::xtream-1::${xtreamId}`,
+-                xtreamId,
+-                epgChannelId,
+-            }) satisfies UnifiedCollectionItem;
+-        const rows = [row(1, 'one.xmltv'), row(2, 'two.xmltv'), row(3)];
+-        const idOf = (key: string) => Number(JSON.parse(key)[2]);
+-        const titles = (programs: ReadonlyMap<string, EpgProgram | null>) =>
+-            [...programs]
+-                .map(([key, program]) => [idOf(key), program?.title ?? null])
+-                .sort(([a], [b]) => Number(a) - Number(b));
+-        const settle = async () => {
+-            for (let i = 0; i < 50; i++) await Promise.resolve();
+-        };
+-
+-        beforeEach(() => {
+-            epgBridge.supportsProgramLookup = true;
+-            epgBridge.getCurrentProgramsBatch.mockResolvedValue({
+-                'one.xmltv': programOnThisPc('one.xmltv', 'PC one'),
+-                'two.xmltv': programOnThisPc('two.xmltv', 'PC two'),
+-            });
+-        });
+-
+-        it('shows it in one question, before any provider answer, then lets the provider correct it', async () => {
+-            const answer = new Map<number, (items: EpgItem[]) => void>();
+-            xtreamApi.getShortEpg.mockImplementation(
+-                (_credentials: unknown, streamId: number) =>
+-                    new Promise((resolve) => answer.set(streamId, resolve))
+-            );
+-            const heard: unknown[] = [];
+-            const load = service.loadEpgForItems(rows, (known) =>
+-                heard.push(titles(known))
+-            );
+-            await settle();
+-
+-            // Nothing has answered yet, and two rows are already readable.
+-            expect(heard).toEqual([
+-                [
+-                    [1, 'PC one'],
+-                    [2, 'PC two'],
+-                ],
+-            ]);
+-            expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
+-            expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledWith(
+-                ['one.xmltv', 'two.xmltv'],
+-                { nowMs: expect.any(Number) }
+-            );
+-            // The row with nothing to show is asked for first.
+-            expect([...answer.keys()]).toEqual([3, 1, 2]);
+-
+-            answer.get(3)?.([xtreamListing('Provider three')]);
+-            await settle();
+-            expect(heard[1]).toEqual([[3, 'Provider three']]);
+-            answer.get(1)?.([xtreamListing('Provider one')]);
+-            // A provider with nothing to say leaves this PC's guide.
+-            answer.get(2)?.([]);
+-
+-            expect(titles(await load)).toEqual([
+-                [1, 'Provider one'],
+-                [2, 'PC two'],
+-                [3, 'Provider three'],
+-            ]);
+-            expect(heard).toHaveLength(3);
+-        });
+-
+-        it('redraws nothing for an answer that says the same', async () => {
+-            xtreamApi.getShortEpg.mockResolvedValue([xtreamListing('PC one')]);
+-            const heard = jest.fn();
+-
+-            await service.loadEpgForItems([rows[0]], heard);
+-
+-            expect(xtreamApi.getShortEpg).toHaveBeenCalledTimes(1);
+-            expect(heard).toHaveBeenCalledTimes(1);
+-        });
+-
+-        it('asks the provider only for the rest when the uploaded guide is preferred', async () => {
+-            preferUploaded = true;
+-
+-            const programs = await service.loadEpgForItems(rows);
+-
+-            expect(
+-                xtreamApi.getShortEpg.mock.calls.map(([, streamId]) => streamId)
+-            ).toEqual([3]);
+-            expect(titles(programs)).toEqual([
+-                [1, 'PC one'],
+-                [2, 'PC two'],
+-                [3, 'Xtream Now'],
+-            ]);
+-        });
+-
+-        it('opens a channel on the provider guide, unless this PC is preferred or alone', async () => {
+-            epgBridge.getChannelPrograms.mockResolvedValue([
+-                programOnThisPc('xtream.xmltv', 'On this PC'),
+-            ]);
+-            xtreamApi.getFullEpg.mockResolvedValue([xtreamListing('Provider')]);
+-            const open = async () =>
+-                (await service.loadEpgItems(xtreamXmltvItem)).map(
+-                    (item) => item.title
+-                );
+-
+-            expect(await open()).toEqual(['Provider']);
+-            expect(epgBridge.getChannelPrograms).not.toHaveBeenCalled();
+-
+-            preferUploaded = true;
+-            expect(await open()).toEqual(['On this PC']);
+-            expect(xtreamApi.getFullEpg).toHaveBeenCalledTimes(1);
+-
+-            preferUploaded = false;
+-            xtreamApi.getFullEpg.mockResolvedValue([]);
+-            xtreamApi.getShortEpg.mockResolvedValue([]);
+-            expect(await open()).toEqual(['On this PC']);
+-            expect(epgBridge.getChannelPrograms).toHaveBeenLastCalledWith(
+-                'xtream.xmltv'
+-            );
+-        });
+-    });
+-
+     it('asks no portal for EPG without a portal transport', async () => {
+         runtime.supportsProviderEpg = false;
+         epgBridge.supportsProgramLookup = true;
+diff --git a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts
+index 39b66a60..8e5afc2d 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts
+@@ -462,15 +462,15 @@ describe('StreamResolverService', () => {
+         epgBridge.getEpgMappingsBatch = jest.fn().mockResolvedValue({
+             'xtream:xtream-1:7': 'mapped.channel.id',
+         });
+-        epgBridge.getCurrentProgramsBatch = jest.fn().mockResolvedValue({
+-            'mapped.channel.id': {
++        epgBridge.getChannelPrograms = jest.fn().mockResolvedValue([
++            {
+                 channel: 'mapped.channel.id',
+                 title: 'Mapped Program',
+                 desc: 'From uploaded XMLTV',
+                 start: new Date(nowMs - 60_000).toISOString(),
+                 stop: new Date(nowMs + 60_000).toISOString(),
+             },
+-        });
++        ]);
+ 
+         const epgMap = await service.loadEpgForItems([
+             {
+@@ -488,8 +488,6 @@ describe('StreamResolverService', () => {
+         expect(epgBridge.getEpgMappingsBatch).toHaveBeenCalledWith(
+             expect.arrayContaining(['xtream:xtream-1:7', 'Mapped Channel'])
+         );
+-        expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
+-        expect(epgBridge.getChannelPrograms).not.toHaveBeenCalled();
+         // The mapping resolved via XMLTV, so no provider EPG call is needed.
+         expect(xtreamApi.getShortEpg).not.toHaveBeenCalled();
+         expect(
+@@ -513,15 +511,15 @@ describe('StreamResolverService', () => {
+         epgBridge.getEpgMappingsBatch = jest.fn().mockResolvedValue({
+             'stalker:stalker-1:77': 'mapped.channel.id',
+         });
+-        epgBridge.getCurrentProgramsBatch = jest.fn().mockResolvedValue({
+-            'mapped.channel.id': {
++        epgBridge.getChannelPrograms = jest.fn().mockResolvedValue([
++            {
+                 channel: 'mapped.channel.id',
+                 title: 'Mapped Stalker Program',
+                 desc: 'From uploaded XMLTV',
+                 start: new Date(nowMs - 60_000).toISOString(),
+                 stop: new Date(nowMs + 60_000).toISOString(),
+             },
+-        });
++        ]);
+ 
+         const epgMap = await service.loadEpgForItems([
+             {
+@@ -543,8 +541,6 @@ describe('StreamResolverService', () => {
+         ).toMatchObject({
+             title: 'Mapped Stalker Program',
+         });
+-        expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
+-        expect(epgBridge.getChannelPrograms).not.toHaveBeenCalled();
+         // The mapped channel resolves from uploaded XMLTV — the portal
+         // short-EPG request must be skipped entirely.
+         expect(dataService.sendIpcEvent).not.toHaveBeenCalled();
+diff --git a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts
+index cbdedfae..4e8ff000 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts
+@@ -98,9 +98,6 @@ interface EpgLoadClock {
+     nowMs: number;
  }
  
-@@ -36,10 +32,7 @@ describe('UpNextRailComponent (S2-8)', () => {
-         fixture = TestBed.createComponent(UpNextRailComponent);
+-/** Hears one part of a guide load, by row key, as soon as it is known. */
+-export type KnownProgramsListener = (known: Map<string, EpgProgram>) => void;
+-
+ @Injectable({ providedIn: 'root' })
+ export class StreamResolverService {
+     private readonly playlistsService = inject(PlaylistsService);
+@@ -163,11 +160,6 @@ export class StreamResolverService {
+         );
+     }
+ 
+-    /** « Prefer the uploaded guide »: what this PC knows is not asked for. */
+-    private get prefersUploadedEpg(): boolean {
+-        return this.settingsStore.preferUploadedEpgOverXtream?.() ?? false;
+-    }
+-
+     private async getElectronPlaylist(
+         playlistId: string
+     ): Promise<Playlist | undefined> {
+@@ -241,15 +233,8 @@ export class StreamResolverService {
+         );
+     }
+ 
+-    /**
+-     * What is on now for each live row. No row waits for the slowest answer:
+-     * `onKnown` hears this PC's guide first, in one question per playlist,
+-     * then each provider answer, which keeps the last word like in Live TV
+-     * (5-FAVORIS-EN-COURS-SANS-TOUT-LE-PROGRAMME-F7).
+-     */
+     async loadEpgForItems(
+-        items: UnifiedCollectionItem[],
+-        onKnown?: KnownProgramsListener
++        items: UnifiedCollectionItem[]
+     ): Promise<Map<string, EpgProgram | null>> {
+         const epgMap = new Map<string, EpgProgram | null>();
+         if (!this.epgPreferences.enabled()) return epgMap;
+@@ -265,6 +250,7 @@ export class StreamResolverService {
+         // The rows stay raw and the list shifts them for display; every
+         // decision below is made against this one snapshot.
+         const clock = this.epgLoadClock();
++        const now = clock.nowMs;
+         const xtreamByPlaylist = new Map<string, UnifiedCollectionItem[]>();
+         const stalkerByPlaylist = new Map<string, UnifiedCollectionItem[]>();
+ 
+@@ -294,10 +280,14 @@ export class StreamResolverService {
+ 
+         const tasks: Promise<void>[] = [];
+ 
+-        if (loadsM3u) {
+-            tasks.push(
+-                this.loadM3uEpgBatch(items, epgMap, clock.nowMs, onKnown)
+-            );
++        for (const item of items) {
++            if (
++                loadsM3u &&
++                item.sourceType === 'm3u' &&
++                item.contentType === 'live'
++            ) {
++                tasks.push(this.loadM3uEpg(item, epgMap, now));
++            }
+         }
+ 
+         for (const [playlistId, playlistItems] of xtreamByPlaylist.entries()) {
+@@ -306,8 +296,7 @@ export class StreamResolverService {
+                     playlistId,
+                     playlistItems,
+                     epgMap,
+-                    clock,
+-                    onKnown
++                    clock
+                 )
+             );
+         }
+@@ -318,8 +307,7 @@ export class StreamResolverService {
+                     playlistId,
+                     playlistItems,
+                     epgMap,
+-                    clock,
+-                    onKnown
++                    clock
+                 )
+             );
+         }
+@@ -716,30 +704,36 @@ export class StreamResolverService {
+                 return [];
+             }
+ 
+-            // 1) The channel mapped by hand (playlist-scoped Xtream key →
+-            // epgChannelId).
+-            const mapping = this.supportsProgramLookup
+-                ? await this.epgBridge
+-                      .getEpgMapping(
+-                          buildXtreamEpgMappingKey(
+-                              item.playlistId,
+-                              item.xtreamId
+-                          )
+-                      )
+-                      .catch(() => null)
+-                : null;
+-            const mapped = await this.programsOnThisPc(mapping?.epgChannelId);
+-            if (mapped.length > 0) {
+-                return mapped;
++            // 1) Check uploaded XMLTV EPG via the provider's epg_channel_id.
++            // The field is populated at runtime from the content table's
++            // epg_channel_id column but is not declared on the TS interface.
++            const epgKey = (
++                item as unknown as Record<string, string | undefined | null>
++            )['epgChannelId']?.trim();
++            if (this.supportsProgramLookup && epgKey) {
++                const uploaded = await this.epgBridge
++                    .getChannelPrograms(epgKey)
++                    .catch(() => null);
++                if (uploaded && uploaded.length > 0) {
++                    return this.mapProgramsToEpgItems(uploaded);
++                }
+             }
+ 
+-            // 2) This PC's guide goes before the provider only when the user
+-            // prefers it, as in Live TV; else it answers last (4).
+-            const prefersUploaded = this.prefersUploadedEpg;
+-            if (prefersUploaded) {
+-                const uploaded = await this.programsOnThisPc(item.epgChannelId);
+-                if (uploaded.length > 0) {
+-                    return uploaded;
++            // 2) Fall back to the manual mapping table (playlist-scoped
++            // Xtream key → epgChannelId).
++            if (this.supportsProgramLookup && item.xtreamId) {
++                const mapping = await this.epgBridge
++                    .getEpgMapping(
++                        buildXtreamEpgMappingKey(item.playlistId, item.xtreamId)
++                    )
++                    .catch(() => null);
++                if (mapping?.epgChannelId) {
++                    const mapped = await this.epgBridge
++                        .getChannelPrograms(mapping.epgChannelId)
++                        .catch(() => null);
++                    if (mapped && mapped.length > 0) {
++                        return this.mapProgramsToEpgItems(mapped);
++                    }
+                 }
+             }
+ 
+@@ -760,17 +754,12 @@ export class StreamResolverService {
+             }
+ 
+             // Fall back to the short-EPG endpoint with a generous limit.
+-            const shortEpg = await this.fetchXtreamEpgItems(
++            return await this.fetchXtreamEpgItems(
+                 item.playlistId,
+                 creds,
+                 item.xtreamId,
+                 50
+             );
+-
+-            // 4) A provider with nothing to say leaves this PC's guide.
+-            return shortEpg.length > 0 || prefersUploaded
+-                ? shortEpg
+-                : await this.programsOnThisPc(item.epgChannelId);
+         } catch {
+             return [];
+         }
+@@ -804,9 +793,13 @@ export class StreamResolverService {
+                     buildStalkerEpgMappingKey(item.playlistId, channelId)
+                 )
+                 .catch(() => null);
+-            const mapped = await this.programsOnThisPc(mapping?.epgChannelId);
+-            if (mapped.length > 0) {
+-                return mapped;
++            if (mapping?.epgChannelId) {
++                const mapped = await this.epgBridge
++                    .getChannelPrograms(mapping.epgChannelId)
++                    .catch(() => null);
++                if (mapped && mapped.length > 0) {
++                    return this.mapProgramsToEpgItems(mapped);
++                }
+             }
+         }
+ 
+@@ -872,31 +865,18 @@ export class StreamResolverService {
+         }
+     }
+ 
+-    /** M3U rows only have this PC's guide: one question for them all. */
+-    private async loadM3uEpgBatch(
+-        items: UnifiedCollectionItem[],
++    private async loadM3uEpg(
++        item: UnifiedCollectionItem,
+         epgMap: Map<string, EpgProgram | null>,
+-        nowMs: number,
+-        onKnown?: KnownProgramsListener
++        now: number
+     ): Promise<void> {
+-        const keys = new Set<string>();
+-        for (const item of items) {
+-            const key =
+-                item.sourceType === 'm3u' && item.contentType === 'live'
+-                    ? collectionEpgKey(item)
+-                    : null;
+-            if (key) keys.add(key);
++        const epgLookupKey = collectionEpgKey(item);
++        if (!epgLookupKey) {
++            return;
+         }
+ 
+-        const known = await this.withFallbackTimeout(
+-            this.currentOnThisPc(keys, nowMs),
+-            this.m3uEpgTimeoutMs,
+-            new Map<string, EpgProgram>()
+-        );
+-        for (const key of keys) {
+-            epgMap.set(key, known.get(key) ?? null);
+-        }
+-        if (known.size > 0) onKnown?.(known);
++        const programs = await this.fetchM3uPrograms(epgLookupKey);
++        epgMap.set(epgLookupKey, this.findCurrentProgram(programs, now));
+     }
+ 
+     private async buildM3uDetail(
+@@ -977,121 +957,128 @@ export class StreamResolverService {
+         playlistId: string,
+         channels: UnifiedCollectionItem[],
+         epgMap: Map<string, EpgProgram | null>,
+-        clock: EpgLoadClock,
+-        onKnown?: KnownProgramsListener
++        clock: EpgLoadClock
+     ): Promise<void> {
+-        const nowSeconds = Math.floor(clock.nowMs / 1000);
+-        // Prefetch manual EPG mappings for the whole batch in one IPC
+-        // round-trip — a per-channel lookup would issue O(N × candidates)
+-        // IPC calls on every list load.
+-        const [creds, mappingByKey] = await Promise.all([
+-            this.getXtreamCredentials(playlistId),
+-            this.prefetchEpgMappings(playlistId, channels),
+-        ]);
++        const now = clock.nowMs;
++        const creds = await this.getXtreamCredentials(playlistId);
+         if (!creds) {
+             return;
+         }
+ 
+-        const rows: {
+-            readonly key: string;
+-            readonly streamId: number;
+-            readonly mappedIds: string[];
+-            readonly guideId: string;
+-        }[] = [];
+-        for (const channel of channels) {
+-            const key = collectionEpgKey(channel);
+-            if (!channel.xtreamId || !key) continue;
+-            rows.push({
+-                key,
+-                streamId: channel.xtreamId,
+-                mappedIds: this.mappedGuideIds(
+-                    playlistId,
+-                    channel,
+-                    mappingByKey
+-                ),
+-                guideId: channel.epgChannelId?.trim() ?? '',
+-            });
+-        }
+-
+-        // This PC's guide first, for every row at once: a channel mapped by
+-        // hand, then the one the provider names.
+-        const guideIds: string[] = [];
+-        for (const row of rows) guideIds.push(...row.mappedIds, row.guideId);
+-        const onThisPc = await this.currentOnThisPc(guideIds, clock.nowMs);
+-        const known = new Map<string, EpgProgram>();
+-        const unanswered: typeof rows = [];
+-        const toConfirm: typeof rows = [];
+-        for (const row of rows) {
+-            const mappedId = row.mappedIds.find((id) => onThisPc.has(id));
+-            const program = onThisPc.get(mappedId ?? row.guideId);
+-            if (!program) {
+-                unanswered.push(row);
+-                continue;
+-            }
+-            const [item] = this.mapProgramsToEpgItems([program]);
+-            known.set(row.key, this.toXtreamProgram(item, row.streamId));
+-            if (!mappedId && !this.prefersUploadedEpg) toConfirm.push(row);
+-        }
+-        for (const [key, program] of known) epgMap.set(key, program);
+-        if (known.size > 0) onKnown?.(known);
++        // Prefetch manual EPG mappings for the whole batch in one IPC
++        // round-trip — a per-channel lookup would issue O(N × candidates)
++        // IPC calls on every list load.
++        const mappingByKey = await this.prefetchEpgMappings(
++            playlistId,
++            channels
++        );
+ 
+-        // Then the provider, for the rows with nothing to show first. Limit
+-        // concurrency to avoid overwhelming it with simultaneous EPG
+-        // requests when loading a large channel list.
++        // Limit concurrency to avoid overwhelming the provider with
++        // simultaneous EPG requests when loading a large channel list.
+         const concurrency = 3;
+         const pending: Promise<void>[] = [];
+-        const queue = [...unanswered, ...toConfirm].values();
++        const iterator = channels.entries();
++
++        const enqueueNext = async (): Promise<void> => {
++            for (;;) {
++                const entry = iterator.next();
++                if (entry.done) return;
++                const [, channel] = entry.value;
++                if (!channel.xtreamId) continue;
+ 
+-        const askNext = async (): Promise<void> => {
+-            for (const { key, streamId } of queue) {
+-                let program: EpgProgram | null = null;
+                 try {
+-                    const items = await this.fetchXtreamEpgItems(
+-                        playlistId,
+-                        creds,
+-                        streamId,
+-                        5,
+-                        clock
+-                    );
+-                    const current = items.find(
+-                        (item) =>
+-                            Number(item.start_timestamp) <= nowSeconds &&
+-                            nowSeconds < Number(item.stop_timestamp)
++                    const nowSeconds = Math.floor(now / 1000);
++                    let currentItem: EpgItem | null = null;
++
++                    // 1) Try uploaded XMLTV EPG via the provider's epg_channel_id.
++                    const epgChannelKey = (
++                        channel as unknown as Record<
++                            string,
++                            string | undefined | null
++                        >
++                    )['epgChannelId']?.trim();
++                    if (this.supportsProgramLookup && epgChannelKey) {
++                        currentItem = await this.findCurrentInXmltv(
++                            epgChannelKey,
++                            nowSeconds
++                        );
++                    }
++
++                    // 2) Fall back to manual mapping (epg_channel_mappings
++                    // table), using the batch-prefetched map. Candidate key
++                    // order matches how mappings can be saved: the
++                    // playlist-scoped Xtream key (portal/favorites dialogs),
++                    // then tvgId and name (M3U dialogs).
++                    if (!currentItem && this.supportsProgramLookup) {
++                        for (const key of this.mappingCandidateKeys(
++                            playlistId,
++                            channel
++                        )) {
++                            const mappedId = mappingByKey.get(key);
++                            if (!mappedId) continue;
++                            currentItem = await this.findCurrentInXmltv(
++                                mappedId,
++                                nowSeconds
++                            );
++                            if (currentItem) break;
++                        }
++                    }
++
++                    if (!currentItem) {
++                        const items = await this.fetchXtreamEpgItems(
++                            playlistId,
++                            creds,
++                            channel.xtreamId,
++                            5,
++                            clock
++                        );
++                        currentItem =
++                            items.find(
++                                (item) =>
++                                    Number(item.start_timestamp) <=
++                                        nowSeconds &&
++                                    nowSeconds < Number(item.stop_timestamp)
++                            ) ?? null;
++                    }
++                    const epgKey = collectionEpgKey(channel);
++
++                    if (!epgKey) {
++                        continue;
++                    }
++
++                    epgMap.set(
++                        epgKey,
++                        currentItem
++                            ? {
++                                  start: new Date(
++                                      Number(currentItem.start_timestamp) * 1000
++                                  ).toISOString(),
++                                  stop: new Date(
++                                      Number(currentItem.stop_timestamp) * 1000
++                                  ).toISOString(),
++                                  channel: String(channel.xtreamId),
++                                  title: currentItem.title,
++                                  desc: currentItem.description ?? null,
++                                  category: null,
++                              }
++                            : null
+                     );
+-                    program = current
+-                        ? this.toXtreamProgram(current, streamId)
+-                        : null;
+                 } catch {
+-                    program = null;
+-                }
+-
+-                const shown = epgMap.get(key) ?? null;
+-                // A provider with nothing to say leaves this PC's guide.
+-                epgMap.set(key, program ?? shown);
+-                if (program && !isSameAiring(shown, program)) {
+-                    onKnown?.(new Map([[key, program]]));
++                    const epgKey = collectionEpgKey(channel);
++                    if (epgKey) {
++                        epgMap.set(epgKey, null);
++                    }
+                 }
+             }
+         };
+ 
+         // Start limited concurrent workers.
+         for (let i = 0; i < concurrency; i++) {
+-            pending.push(askNext());
++            pending.push(enqueueNext());
+         }
+         await Promise.all(pending);
+     }
+ 
+-    private toXtreamProgram(item: EpgItem, streamId: number): EpgProgram {
+-        return {
+-            start: new Date(Number(item.start_timestamp) * 1000).toISOString(),
+-            stop: new Date(Number(item.stop_timestamp) * 1000).toISOString(),
+-            channel: String(streamId),
+-            title: item.title,
+-            desc: item.description ?? null,
+-            category: null,
+-        };
+-    }
+-
+     private getXtreamEpgCacheKey(
+         playlistId: string,
+         streamId: number,
+@@ -1205,8 +1192,7 @@ export class StreamResolverService {
+         playlistId: string,
+         channels: UnifiedCollectionItem[],
+         epgMap: Map<string, EpgProgram | null>,
+-        clock: EpgLoadClock,
+-        onKnown?: KnownProgramsListener
++        clock: EpgLoadClock
+     ): Promise<void> {
+         const now = clock.nowMs;
+         const playlist = (await firstValueFrom(
+@@ -1223,7 +1209,7 @@ export class StreamResolverService {
+             playlistId,
+             channels
+         );
+-        const onThisPc = await this.currentOnThisPc(mappingByKey.values(), now);
++        const nowSeconds = Math.floor(now / 1000);
+ 
+         await Promise.all(
+             channels.map(async (channel) => {
+@@ -1235,23 +1221,38 @@ export class StreamResolverService {
+                 }
+ 
+                 try {
+-                    const mappedId = this.mappedGuideIds(
++                    for (const key of this.mappingCandidateKeys(
+                         playlistId,
+-                        channel,
+-                        mappingByKey
+-                    ).find((id) => onThisPc.has(id));
+-                    const mapped = mappedId ? onThisPc.get(mappedId) : null;
++                        channel
++                    )) {
++                        const mappedId = mappingByKey.get(key);
++                        if (!mappedId) continue;
++                        const mappedItem = await this.findCurrentInXmltv(
++                            mappedId,
++                            nowSeconds
++                        );
++                        if (mappedItem) {
++                            epgMap.set(
++                                epgKey,
++                                this.toPreviewProgram(
++                                    mappedItem,
++                                    channelId,
++                                    now
++                                )
++                            );
++                            return;
++                        }
++                    }
++
+                     // The short EPG starts at the portal's own "now"; under a
+                     // negative display offset the programme on air lies
+                     // further ahead, so the window is widened and the entry
+                     // covering the provider clock is picked, not the first.
+-                    const items = mapped
+-                        ? this.mapProgramsToEpgItems([mapped])
+-                        : await this.fetchStalkerShortEpg(
+-                              playlist,
+-                              channelId,
+-                              shortEpgWindowSize(clock.offsetMinutes, 1)
+-                          );
++                    const items = await this.fetchStalkerShortEpg(
++                        playlist,
++                        channelId,
++                        shortEpgWindowSize(clock.offsetMinutes, 1)
++                    );
+                     let preview: EpgProgram | null = null;
+                     for (const item of items) {
+                         preview = this.toPreviewProgram(item, channelId, now);
+@@ -1260,7 +1261,6 @@ export class StreamResolverService {
+                         }
+                     }
+                     epgMap.set(epgKey, preview);
+-                    if (preview) onKnown?.(new Map([[epgKey, preview]]));
+                 } catch {
+                     epgMap.set(epgKey, null);
+                 }
+@@ -1461,17 +1461,6 @@ export class StreamResolverService {
+         ].filter((key): key is string => Boolean(key));
+     }
+ 
+-    /** The guide channels mapped by hand to this row, the closest key first. */
+-    private mappedGuideIds(
+-        playlistId: string,
+-        channel: UnifiedCollectionItem,
+-        mappingByKey: ReadonlyMap<string, string>
+-    ): string[] {
+-        return this.mappingCandidateKeys(playlistId, channel)
+-            .map((key) => mappingByKey.get(key))
+-            .filter((id): id is string => Boolean(id));
+-    }
+-
+     /**
+      * Resolve the manual EPG mappings for every candidate key in the batch
+      * with a single IPC call. Returns an empty map when program lookup or
+@@ -1514,51 +1503,27 @@ export class StreamResolverService {
+         return result;
+     }
+ 
+-    /** What this PC's guide has on air for these guide channels, in one question. */
+-    private async currentOnThisPc(
+-        guideIds: Iterable<string>,
+-        nowMs: number
+-    ): Promise<Map<string, EpgProgram>> {
+-        const current = new Map<string, EpgProgram>();
+-        const ids = [...new Set(guideIds)].filter((id) => id.length > 0);
+-        if (!this.supportsProgramLookup || ids.length === 0) return current;
+-
+-        const rows = await this.epgBridge
+-            .getCurrentProgramsBatch(ids, { nowMs })
+-            .catch(() => null);
+-        for (const id of ids) {
+-            const program = rows?.[id];
+-            // The guide still counts a programme in its very last second.
+-            if (program && this.findCurrentProgram([program], nowMs)) {
+-                current.set(id, program);
+-            }
+-        }
+-        return current;
+-    }
+-
+-    /** The whole schedule this PC has for a guide channel; empty when none. */
+-    private async programsOnThisPc(
+-        guideId: string | null | undefined
+-    ): Promise<EpgItem[]> {
+-        const id = guideId?.trim();
+-        if (!this.supportsProgramLookup || !id) return [];
++    /** Look up the current program for an EPG channel ID from uploaded XMLTV. */
++    private async findCurrentInXmltv(
++        epgChannelId: string,
++        nowSeconds: number
++    ): Promise<EpgItem | null> {
++        if (!this.supportsProgramLookup || !epgChannelId) return null;
+         const programs = await this.epgBridge
+-            .getChannelPrograms(id)
++            .getChannelPrograms(epgChannelId)
+             .catch(() => null);
+-        return this.mapProgramsToEpgItems(programs ?? []);
++        if (!programs || programs.length === 0) return null;
++        const items = this.mapProgramsToEpgItems(programs);
++        return (
++            items.find(
++                (item) =>
++                    Number(item.start_timestamp) <= nowSeconds &&
++                    nowSeconds < Number(item.stop_timestamp)
++            ) ?? null
++        );
+     }
+ }
+ 
+-/** The same programme on screen: its title and both its ends. */
+-function isSameAiring(shown: EpgProgram | null, next: EpgProgram): boolean {
+-    return (
+-        shown !== null &&
+-        shown.title === next.title &&
+-        shown.start === next.start &&
+-        shown.stop === next.stop
+-    );
+-}
+-
+ /** Epoch ms of a portal EPG boundary: unix seconds when present, else the ISO text. */
+ function epgBoundaryMs(
+     timestamp: string | number | null | undefined,
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts b/libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts
+index abc131a1..b4ee7bea 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts
+@@ -307,7 +307,6 @@ describe('UnifiedFavoritesDataService', () => {
+                 poster_url: 'live.png',
+                 tv_archive: 1,
+                 tv_archive_duration: 7,
+-                epg_channel_id: 'live-one.fr',
+                 added_at: '2026-03-26T09:00:00.000Z',
+                 position: 0,
+             },
+@@ -350,7 +349,6 @@ describe('UnifiedFavoritesDataService', () => {
+                     // survive the global favorites mapping for catch-up.
+                     tvArchive: 1,
+                     tvArchiveDuration: 7,
+-                    epgChannelId: 'live-one.fr',
+                 }),
+                 expect.objectContaining({
+                     name: 'Movie One',
+@@ -390,7 +388,6 @@ describe('UnifiedFavoritesDataService', () => {
+                 type: 'movie',
+                 poster_url: 'movie.png',
+                 xtream_id: 202,
+-                epg_channel_id: 'guide.fr',
+                 added_at: '2026-05-21T12:00:00.000Z',
+             },
+         ]);
+@@ -411,7 +408,6 @@ describe('UnifiedFavoritesDataService', () => {
+                 name: 'Movie One',
+                 playlistName: 'Xtream PWA',
+                 posterUrl: 'movie.png',
+-                epgChannelId: 'guide.fr',
+             }),
+         ]);
+     });
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.ts
+index 93ee5eee..c35c2014 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.ts
+@@ -673,7 +673,6 @@ export class UnifiedFavoritesDataService {
+             logo: ct === 'live' ? (row.poster_url ?? null) : null,
+             posterUrl: ct !== 'live' ? (row.poster_url ?? null) : null,
+             xtreamId: row.xtream_id,
+-            epgChannelId: row.epg_channel_id ?? undefined,
+             categoryId: row.category_id ?? undefined,
+             tvgId: ct === 'live' ? String(row.xtream_id) : undefined,
+             rating: row.rating ?? undefined,
+@@ -704,7 +703,6 @@ export class UnifiedFavoritesDataService {
+             logo: ct === 'live' ? (item.poster_url ?? null) : null,
+             posterUrl: ct !== 'live' ? (item.poster_url ?? null) : null,
+             xtreamId: item.xtream_id,
+-            epgChannelId: item.epg_channel_id ?? undefined,
+             categoryId: item.category_id ?? undefined,
+             tvgId: ct === 'live' ? String(item.xtream_id) : undefined,
+             rating: item.rating ?? undefined,
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts b/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts
+index 8fe18f96..7279b309 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts
+@@ -492,7 +492,6 @@ describe('UnifiedRecentDataService', () => {
+                 type: 'live',
+                 tv_archive: 1,
+                 tv_archive_duration: 3,
+-                epg_channel_id: 'live.fr',
+                 viewed_at: '2026-04-21T20:42:27.000Z',
+             },
+             {
+@@ -522,7 +521,6 @@ describe('UnifiedRecentDataService', () => {
+                     // survive the recent mapping for catch-up.
+                     tvArchive: 1,
+                     tvArchiveDuration: 3,
+-                    epgChannelId: 'live.fr',
+                 }),
+                 expect.objectContaining({
+                     uid: 'xtream::xtream-1::series:290',
+@@ -559,7 +557,6 @@ describe('UnifiedRecentDataService', () => {
+                     poster_url: 'movie.png',
+                     backdrop_url: 'backdrop.png',
+                     xtream_id: 202,
+-                    epg_channel_id: 'guide.fr',
+                     viewed_at: '2026-05-21T12:00:00.000Z',
+                 },
+             ]);
+@@ -583,7 +580,6 @@ describe('UnifiedRecentDataService', () => {
+                     name: 'Movie One',
+                     playlistName: 'Xtream PWA',
+                     posterUrl: 'movie.png',
+-                    epgChannelId: 'guide.fr',
+                     viewedAt: '2026-05-21T12:00:00.000Z',
+                 }),
+             ]);
+@@ -893,7 +889,6 @@ describe('UnifiedRecentDataService', () => {
+                 type: 'live',
+                 tv_archive: 1,
+                 tv_archive_duration: 3,
+-                epg_channel_id: 'live.fr',
+                 playlist_id: 'xtream-1',
+                 playlist_name: 'Xtream One',
+                 viewed_at: '2026-04-21 20:42:27',
+@@ -919,7 +914,6 @@ describe('UnifiedRecentDataService', () => {
+                     name: 'Live With Archive',
+                     tvArchive: 1,
+                     tvArchiveDuration: 3,
+-                    epgChannelId: 'live.fr',
+                 }),
+             ])
+         );
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts
+index babfe2d0..869630dd 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts
+@@ -456,7 +456,6 @@ export class UnifiedRecentDataService {
+                 posterUrl:
+                     row.type !== 'live' ? (row.poster_url ?? null) : null,
+                 xtreamId: row.xtream_id,
+-                epgChannelId: row.epg_channel_id ?? undefined,
+                 categoryId: row.category_id,
+                 tvgId: row.type === 'live' ? String(row.xtream_id) : undefined,
+                 tvArchive: row.tv_archive ?? null,
+@@ -501,7 +500,6 @@ export class UnifiedRecentDataService {
+                 posterUrl:
+                     row.type !== 'live' ? (row.poster_url ?? null) : null,
+                 xtreamId: row.xtream_id,
+-                epgChannelId: row.epg_channel_id ?? undefined,
+                 categoryId: row.category_id,
+                 tvgId: row.type === 'live' ? String(row.xtream_id) : undefined,
+                 tvArchive: row.tv_archive ?? null,
+@@ -566,7 +564,6 @@ export class UnifiedRecentDataService {
+             posterUrl:
+                 contentType !== 'live' ? (item.poster_url ?? null) : null,
+             xtreamId: item.xtream_id,
+-            epgChannelId: item.epg_channel_id ?? undefined,
+             categoryId: item.category_id,
+             tvgId: contentType === 'live' ? String(item.xtream_id) : undefined,
+             tvArchive: item.tv_archive ?? null,
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts
+index 1465443e..38545cee 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts
+@@ -401,10 +401,7 @@ describe('UnifiedFavoritesFamiliesComponent (« Tout », T14 F4)', () => {
+         fixture.detectChanges();
+ 
+         // Only the channels are asked for, as the rail asks.
+-        expect(loadEpgForItems).toHaveBeenCalledWith(
+-            [arte, bfm],
+-            expect.any(Function)
+-        );
++        expect(loadEpgForItems).toHaveBeenCalledWith([arte, bfm]);
+         const programs = grid()?.tilePrograms();
+         expect([...(programs?.keys() ?? [])]).toEqual([arte.uid]);
+         expect(programs?.get(arte.uid)?.program).toBe(onAir);
+@@ -413,51 +410,6 @@ describe('UnifiedFavoritesFamiliesComponent (« Tout », T14 F4)', () => {
+         expect(progress).toBeLessThanOrEqual(51);
+     });
+ 
+-    it('puts each programme on its tile as soon as it is known, the others left as they are', async () => {
+-        const arte = channel('Arte');
+-        const bfm = channel('BFM');
+-        const onAir = (item: UnifiedCollectionItem) =>
+-            [
+-                collectionEpgKey(item),
+-                {
+-                    start: new Date(Date.now() - 60_000).toISOString(),
+-                    stop: new Date(Date.now() + 60_000).toISOString(),
+-                    channel: item.name,
+-                    title: `Sur ${item.name}`,
+-                    desc: null,
+-                    category: null,
+-                },
+-            ] as const;
+-        let finish!: (programs: Map<string | null, EpgProgram>) => void;
+-        loadEpgForItems.mockReturnValue(
+-            new Promise((resolve) => {
+-                finish = resolve;
+-            })
+-        );
+-        const shown = () => {
+-            fixture.detectChanges();
+-            return [...(grid()?.tilePrograms()?.keys() ?? [])];
+-        };
+-        show([arte, bfm]);
+-        const onKnown = loadEpgForItems.mock.calls[0][1];
+-
+-        onKnown(new Map([onAir(bfm)]));
+-        expect(shown()).toEqual([bfm.uid]);
+-        onKnown(new Map([onAir(arte)]));
+-        expect(shown()).toEqual([arte.uid, bfm.uid]);
+-
+-        // The whole answer has the last word.
+-        finish(new Map([onAir(arte)]));
+-        await fixture.whenStable();
+-        expect(shown()).toEqual([arte.uid]);
+-
+-        // An answer landing after the guides were turned off shows nothing.
+-        epgEnabled.set(false);
+-        fixture.detectChanges();
+-        onKnown(new Map([onAir(bfm)]));
+-        expect(shown()).toEqual([]);
+-    });
+-
+     it('asks for no guide while the guides are off', async () => {
+         epgEnabled.set(false);
+         show([channel('Arte')]);
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-epg-map.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-epg-map.ts
+index 83bca2ff..bafff720 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-epg-map.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-epg-map.ts
+@@ -38,17 +38,11 @@ export function createUnifiedLiveEpgMap(options: {
+             programs.set(new Map());
+             return;
+         }
+-        const isCurrent = () =>
+-            preferences.enabled() && currentRequestId === requestId;
+-        void streamResolver
+-            .loadEpgForItems(items, (known) => {
+-                if (!isCurrent()) return;
+-                // Added to what is shown: no other row goes blank meanwhile.
+-                programs.update((shown) => new Map([...shown, ...known]));
+-            })
+-            .then((epgMap) => {
+-                if (isCurrent()) programs.set(epgMap);
+-            });
++        void streamResolver.loadEpgForItems(items).then((epgMap) => {
++            if (preferences.enabled() && currentRequestId === requestId) {
++                programs.set(epgMap);
++            }
++        });
+     };
+ 
+     // A changed display offset reloads the map; the request id above drops
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts
+index 9b87061c..3460edc4 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts
+@@ -266,10 +266,7 @@ describe('UnifiedLiveTabComponent', () => {
+         fixture.detectChanges();
+         await fixture.whenStable();
+ 
+-        expect(streamResolver.loadEpgForItems).toHaveBeenCalledWith(
+-            [item],
+-            expect.any(Function)
+-        );
++        expect(streamResolver.loadEpgForItems).toHaveBeenCalledWith([item]);
+         expect(streamResolver.loadM3uProgramsForItem).not.toHaveBeenCalled();
+         const list = fixture.debugElement.query(
+             By.directive(StubGlobalFavoritesListComponent)
+@@ -808,10 +805,7 @@ describe('UnifiedLiveTabComponent', () => {
+         await fixture.whenStable();
+ 
+         expect(streamResolver.loadEpgItems).toHaveBeenCalledWith(item);
+-        expect(streamResolver.loadEpgForItems).toHaveBeenCalledWith(
+-            [item],
+-            expect.any(Function)
+-        );
++        expect(streamResolver.loadEpgForItems).toHaveBeenCalledWith([item]);
+         const timeline = fixture.debugElement.query(
+             By.directive(StubEpgTimelineComponent)
+         ).componentInstance as StubEpgTimelineComponent;
+diff --git a/libs/portal/shared/util/src/lib/collection/collection-helpers.ts b/libs/portal/shared/util/src/lib/collection/collection-helpers.ts
+index fe6ecd80..2e713bd1 100644
+--- a/libs/portal/shared/util/src/lib/collection/collection-helpers.ts
++++ b/libs/portal/shared/util/src/lib/collection/collection-helpers.ts
+@@ -14,7 +14,6 @@ export interface XtreamFavoriteRow {
+     readonly type: string;
+     readonly poster_url?: string | null;
+     readonly rating?: string | null;
+-    readonly epg_channel_id?: string | null;
+     readonly tv_archive?: number | null;
+     readonly tv_archive_duration?: number | null;
+     readonly added_at?: string | null;
+diff --git a/libs/portal/shared/util/src/lib/collection/unified-collection-item.interface.ts b/libs/portal/shared/util/src/lib/collection/unified-collection-item.interface.ts
+index 0bfd174a..4d11f74d 100644
+--- a/libs/portal/shared/util/src/lib/collection/unified-collection-item.interface.ts
++++ b/libs/portal/shared/util/src/lib/collection/unified-collection-item.interface.ts
+@@ -57,9 +57,6 @@ export interface UnifiedCollectionItem {
+     /** Xtream numeric stream ID */
+     xtreamId?: number;
+ 
+-    /** The guide channel the Xtream provider names for this stream */
+-    epgChannelId?: string;
+-
+     /** Xtream DB content id — used for reorder / remove IPC */
+     contentId?: number;
+     /** Durable favorite identity, usable even after its catalog row is gone. */
+diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts b/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
+index da7323b6..b79f48c2 100644
+--- a/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
++++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
+@@ -1,12 +1,9 @@
+ import { DOCUMENT } from '@angular/common';
+ import {
+-    afterNextRender,
+     computed,
+     effect,
+     inject,
+-    Injector,
+     linkedSignal,
+-    type ElementRef,
+     type Signal,
+ } from '@angular/core';
+ import { afterTheImage } from '@iptvnator/ui/components';
+@@ -21,8 +18,6 @@ interface EpisodeRow {
+     readonly isPlaying: boolean;
+ }
+ 
+-type ScrollBox = Signal<ElementRef<HTMLElement> | undefined>;
+-
+ export interface EpisodeRowsNearPlaying<T> {
+     /** The episodes whose rows are built: those in sight first, then all. */
+     readonly built: Signal<readonly T[]>;
+@@ -41,15 +36,11 @@ export interface EpisodeRowsNearPlaying<T> {
+  *
+  * `tallest` is the most of the list the window can show, in px. A list no row
+  * of which plays has no place to open on: it is built at once, as before.
+- * `list` is the scroll box of rows that can be taller than the room kept for
+- * them: those in sight are held where they are.
+  */
+ export function episodeRowsNearPlaying<T extends EpisodeRow>(
+     episodes: Signal<readonly T[]>,
+-    tallest: (windowHeight: number) => number,
+-    list?: ScrollBox
++    tallest: (windowHeight: number) => number
+ ): EpisodeRowsNearPlaying<T> {
+-    const holdInPlace = list && holdsInPlace(list);
+     const document = inject(DOCUMENT);
+     const view = document.defaultView;
+     // The TV shell draws them all, as before.
+@@ -109,13 +100,12 @@ export function episodeRowsNearPlaying<T extends EpisodeRow>(
+         const { count } = place();
+         if (!view || (from === 0 && to >= count)) return;
+         onCleanup(
+-            afterTheImage(view, () => {
+-                if (from > 0) holdInPlace?.();
++            afterTheImage(view, () =>
+                 range.set({
+                     from: Math.max(0, from - LOT),
+                     to: Math.min(count, to + LOT),
+-                });
+-            })
++                })
++            )
+         );
+     });
+ 
+@@ -131,45 +121,3 @@ export function episodeRowsNearPlaying<T extends EpisodeRow>(
+         ),
+     };
+ }
+-
+-/**
+- * What to call right before rows are added above those in sight: once they are
+- * there, and before the image, the list is scrolled by what they pushed. Left
+- * to the browser (`overflow-anchor`), the rows jumped by 705 px in Chrome: the
+- * list turns it off, or both would move it.
+- */
+-function holdsInPlace(list: ScrollBox): () => void {
+-    const injector = inject(Injector);
+-    let held: { row: Element; top: number; scrollTop: number } | undefined;
+-
+-    return () => {
+-        const box = list()?.nativeElement;
+-        if (!box) return;
+-        const topOf = (row: Element): number =>
+-            row.getBoundingClientRect().top - box.getBoundingClientRect().top;
+-
+-        // The same row at the same place until the list is scrolled: what the
+-        // pixel rounds off for one lot is not added to the next one's.
+-        if (!held?.row.isConnected || held.scrollTop !== box.scrollTop) {
+-            const rows = Array.from(box.querySelectorAll('[data-episode-id]'));
+-            const row =
+-                rows.find((one) => topOf(one) + one.clientHeight > 0) ??
+-                rows[rows.length - 1];
+-            if (!row) return;
+-            held = { row, top: topOf(row), scrollTop: box.scrollTop };
+-        }
+-
+-        const now = held;
+-        afterNextRender(
+-            {
+-                earlyRead: () =>
+-                    now.row.isConnected ? topOf(now.row) - now.top : 0,
+-                write: (pushed) => {
+-                    box.scrollTop += pushed;
+-                    now.scrollTop = box.scrollTop;
+-                },
+-            },
+-            { injector }
+-        );
+-    };
+-}
+diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.scss b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.scss
+index 56271c7b..23764b87 100644
+--- a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.scss
++++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.scss
+@@ -72,8 +72,6 @@
+ 
+ .episode-panel__list {
+     @include row.list;
+-    // The list holds its own place (`episode-rows-near-playing.ts`).
+-    overflow-anchor: none;
+ }
+ 
+ .episode-panel__row {
+diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts
+index 536dc7c3..623588f0 100644
+--- a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts
++++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts
+@@ -88,10 +88,7 @@ describe('FullscreenEpisodePanelComponent', () => {
+         component = fixture.componentInstance;
      });
  
 -    afterEach(() => {
@@ -352,281 +1526,160 @@ index 5ae373e1..1decafa2 100644
 -    });
 +    afterEach(() => fixture.destroy());
  
-     const list = (): HTMLElement =>
-         fixture.nativeElement.querySelector('.up-next__list');
-@@ -49,30 +42,21 @@ describe('UpNextRailComponent (S2-8)', () => {
-                 '[data-testid="up-next-episode"]'
-             )
-         );
--    /** The room of the rows still to build, in px; 80 for a row. */
--    const tall = (child: Element): number =>
--        child.classList.contains('up-next__room')
--            ? parseFloat((child as HTMLElement).style.height)
--            : 80;
--    /** jsdom has no layout: 80 px rows, under what is above them. */
--    function layOut(listHeight = 240): void {
--        jest.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(
--            listHeight
--        );
--        jest.spyOn(
--            HTMLElement.prototype,
--            'offsetHeight',
--            'get'
--        ).mockReturnValue(80);
--        jest.spyOn(
--            HTMLElement.prototype,
--            'offsetTop',
--            'get'
--        ).mockImplementation(function (this: HTMLElement) {
--            const all = Array.from(this.parentElement?.children ?? []);
--            return all
--                .slice(0, all.indexOf(this))
--                .reduce((top, child) => top + tall(child), 0);
-+    /** jsdom has no layout: 80 px rows in a 240 px list. */
-+    function layOut(): void {
-+        Object.defineProperty(list(), 'clientHeight', {
-+            configurable: true,
-+            value: 240,
-+        });
-+        rows().forEach((row, index) => {
-+            Object.defineProperty(row, 'offsetTop', {
-+                configurable: true,
-+                value: index * 80,
-+            });
-+            Object.defineProperty(row, 'offsetHeight', {
-+                configurable: true,
-+                value: 80,
-+            });
-         });
-     }
- 
-@@ -138,136 +122,6 @@ describe('UpNextRailComponent (S2-8)', () => {
-         expect(selected.map((item) => item.label)).toEqual(['S01E01']);
+     it('opens on the playing episode’s season and renders its rows with still, fallback numeral, marker and progress', () => {
+         fixture.componentRef.setInput('seasons', seasons(12));
+@@ -533,17 +530,26 @@ describe('FullscreenEpisodePanelComponent', () => {
      });
  
--    // 5-EPISODE-SUIVANTS-SOUS-L-ECRAN-F7 — the lock of the cause: a click on
--    // an episode built the rows of its whole season before its first image.
--    // jsdom's window is 768 px high: 70% of it shows 7 rows.
--    describe('the rows it builds first', () => {
--        let frames: Map<number, FrameRequestCallback>;
--
--        beforeEach(() => {
--            let asked = 0;
--            frames = new Map();
+     // 5-EPISODE-SUIVANTS-SOUS-L-ECRAN-F7: the rail's own spec holds the rest
+-    // of the rule, and the web e2e the rows as a real browser draws them.
++    // of the rule, and the web e2e the rows staying where they are.
+     it.each([
+-        ['left alone', 0],
+-        ['scrolled by the user meanwhile', 300],
+-    ])(
+-        'builds the rows in sight first, then the others above and below a list %s, which stays where it is',
+-        async (_name, scrolledUp) => {
+-            const frames: FrameRequestCallback[] = [];
 -            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
--                (callback) => {
--                    frames.set(++asked, callback);
--                    return asked;
+-                (callback) => frames.push(callback)
+-            );
++        // jsdom's window is 768 px high: 5 rows on each side, 80 px or more.
++        ['the rows in sight', true, 55, 65],
++        [
++            'all of them where the browser does not hold its place',
++            false,
++            1,
++            120,
++        ],
++    ])('builds first %s', (_name, anchors, first, last) => {
++        const own = Object.getOwnPropertyDescriptor(window, 'CSS');
++        Object.defineProperty(window, 'CSS', {
++            configurable: true,
++            value: {
++                supports: (property: string) =>
++                    anchors && property === 'overflow-anchor',
++            },
++        });
++        try {
+             fixture.destroy();
+             fixture = TestBed.createComponent(FullscreenEpisodePanelComponent);
+             const episodes = Array.from({ length: 120 }, (_, index) =>
+@@ -554,66 +560,22 @@ describe('FullscreenEpisodePanelComponent', () => {
+             ]);
+             fixture.detectChanges();
+ 
+-            // jsdom's window is 768 px high: 5 rows on each side, 80 px or more.
+-            const built = () =>
+-                rows().map((row) => Number(row.dataset['episodeId']) - 999);
+-            expect(built()).toEqual(
+-                Array.from({ length: 11 }, (_, index) => 55 + index)
++            const codes = rows().map((row) =>
++                row.querySelector('.episode-panel__code')?.textContent?.trim()
+             );
++            expect(codes).toHaveLength(last - first + 1);
++            expect(codes[0]).toBe(`E${String(first).padStart(2, '0')}`);
+             const rooms: HTMLElement[] = Array.from(
+                 fixture.nativeElement.querySelectorAll('.episode-panel__room')
+             );
+-            expect(rooms.map((room) => room.style.height)).toEqual([
+-                `${54 * 80}px`,
+-                `${55 * 80}px`,
+-            ]);
+-
+-            // A summary makes a row 109.4 px high; a scroll lands on a pixel.
+-            const list = rows()[0].closest('ul') as HTMLElement;
+-            let scrolled = 4700;
+-            Object.defineProperty(list, 'scrollTop', {
+-                get: () => scrolled,
+-                set: (top: number) => (scrolled = Math.round(top)),
+-            });
+-            const tall = (line: Element): number =>
+-                parseFloat((line as HTMLElement).style.height) || 109.4;
+-            jest.spyOn(
+-                Element.prototype,
+-                'getBoundingClientRect'
+-            ).mockImplementation(function (this: Element) {
+-                const lines = Array.from(list.children);
+-                const line = lines.indexOf(this.closest('li') as Element);
+-                const above = lines.slice(0, Math.max(0, line));
+-                return {
+-                    top:
+-                        line < 0
+-                            ? 0
+-                            : above.reduce((sum, one) => sum + tall(one), 0) -
+-                              scrolled,
+-                } as DOMRect;
+-            });
+-            const playingTop = (): number =>
+-                rows()
+-                    .find((row) => row.getAttribute('aria-current') === 'true')
+-                    ?.getBoundingClientRect().top ?? NaN;
+-
+-            let top = playingTop();
+-            const seen: number[] = [];
+-            for (let lot = 0; lot < 3; lot++) {
+-                frames.splice(0).forEach((frame) => frame(0));
+-                await new Promise((done) => setTimeout(done, 0));
+-                fixture.detectChanges();
+-                seen.push(rows().length);
+-                // Half a pixel at most, and never one lot's on the next one's.
+-                expect(Math.abs(playingTop() - top)).toBeLessThan(0.501);
+-                if (lot === 0 && scrolledUp) {
+-                    list.scrollTop -= scrolledUp;
+-                    top = playingTop();
 -                }
--            );
--            jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(
--                (frame) => {
--                    frames.delete(frame);
--                }
--            );
--            layOut(537);
--        });
--
--        afterEach(() => document.documentElement.classList.remove('tv-shell'));
--
--        /** A rail just docked beside the episode that starts. */
--        function open(count: number, playing: number): void {
--            fixture.destroy();
--            fixture = TestBed.createComponent(UpNextRailComponent);
--            show(items(count, playing));
--        }
--        function show(season: UpNextRailItem[]): void {
--            fixture.componentRef.setInput('items', season);
--            fixture.detectChanges();
--        }
--
--        /** The first and the last episode built; the others keep their room. */
--        function built(): [number, number] {
--            fixture.detectChanges();
--            const all = Array.from(list().children);
--            const numbers = rows().map((row) =>
--                Number(/E(\d+)/.exec(row.textContent ?? '')?.[1])
--            );
--            const first = numbers[0];
--            expect(numbers).toEqual(numbers.map((_, index) => first + index));
--            expect(rows()[0].offsetTop).toBe((first - 1) * 80);
--            expect(all.reduce((height, child) => height + tall(child), 0)).toBe(
--                fixture.componentInstance.items().length * 80
--            );
--            return [first, numbers[numbers.length - 1]];
--        }
--
--        /** The frame's callbacks, which run before the image is drawn. */
--        function runFrame(): void {
--            const due = [...frames.values()];
--            frames.clear();
--            due.forEach((frame) => frame(0));
--        }
--        const settle = () => new Promise((done) => setTimeout(done, 0));
--        async function drawImage(): Promise<void> {
--            runFrame();
--            await settle();
--            fixture.detectChanges();
--        }
--
--        it('those in sight around the one that plays, then the others a few at a time, each lot after an image', async () => {
--            open(300, 149);
--            expect(built()).toEqual([147, 153]);
--            // Centred at once, on the room of the rows above.
--            const centred = 149 * 80 - 537 / 2 + 80 / 2;
--            expect(list().scrollTop).toBe(centred);
--            const inSight = rows();
--
--            runFrame();
--            expect(built()).toEqual([147, 153]);
--            // The film moves on before the others come: nothing starts again.
--            show(
--                items(300, 149).map((item) =>
--                    item.isPlaying ? { ...item, progressPercent: 40 } : item
--                )
--            );
--            await settle();
--            expect(built()).toEqual([123, 177]);
--            await drawImage();
--            expect(built()).toEqual([99, 201]);
--
--            for (let lot = 0; lot < 5; lot++) await drawImage();
--            expect(built()).toEqual([1, 300]);
--            expect(list().children).toHaveLength(300);
--            // The rows in sight are still the ones first drawn, where they were.
--            const kept = rows().slice(146, 153);
--            expect(kept.map((row, index) => row === inSight[index])).toEqual(
--                Array(7).fill(true)
--            );
--            expect(list().scrollTop).toBe(centred);
--            await drawImage();
--            expect(frames.size).toBe(0);
--        });
--
--        it('leaves no hole at either end of the season, nor when another episode or season plays', async () => {
--            // In sight from the top, where the list stays.
--            open(300, 4);
--            expect(list().scrollTop).toBe(0);
--            expect(built()).toEqual([1, 8]);
--            open(300, 299);
--            expect(built()).toEqual([294, 300]);
--
--            open(300, 149);
--            await drawImage();
--            show(items(300, 150));
--            // The same season keeps the rows it has.
--            expect(built()).toEqual([123, 177]);
--            // Another one: a screenful on each side, since the list stays where
--            // it is when the row is in sight there.
--            show(items(40, 19, 900));
--            expect(built()).toEqual([13, 27]);
--
--            // The player closed: nothing left on its way.
--            fixture.destroy();
--            await settle();
--            expect(frames.size).toBe(0);
--        });
--
--        it('the TV draws them all at once', () => {
--            document.documentElement.classList.add('tv-shell');
--            open(300, 149);
--            expect(built()).toEqual([1, 300]);
--        });
--    });
--
-     // 3R-ECRANS-IPTVNATOR (Hugo, 19 Dec 2026 at 01:12): the rows of the
-     // fullscreen list, on the series sheet's own.
-     describe('a row is the fullscreen list’s', () => {
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.ts b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.ts
-index d4900dd7..bbb65a73 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.ts
-@@ -12,13 +12,8 @@ import {
- } from '@angular/core';
- import { MatIconModule } from '@angular/material/icon';
- import { TranslateModule } from '@ngx-translate/core';
--import { episodeRowsNearPlaying } from '../fullscreen-episode-panel/episode-rows-near-playing';
- import type { UpNextRailItem } from './up-next-rail.util';
- 
--/** The most of the window the stage takes (`.player-shell__viewport`): the rail is no taller. */
--export const upNextRailTallest = (windowHeight: number): number =>
--    Math.min(windowHeight * 0.7, 720);
--
- /**
-  * "Up Next" side rail shown next to the inline series player when the
-  * theater stage is wider than 16:9 (Netflix/Plex pattern). Purely
-@@ -36,12 +31,6 @@ export class UpNextRailComponent {
- 
-     readonly episodeSelected = output<UpNextRailItem>();
- 
--    /** The rows to build now: those in sight, then the whole season. */
--    protected readonly rows = episodeRowsNearPlaying(
--        this.items,
--        upNextRailTallest
+-            }
+-            expect(seen).toEqual([59, 107, 120]);
++            expect(rooms.map((room) => room.style.height)).toEqual(
++                anchors ? [`${54 * 80}px`, `${55 * 80}px`] : []
++            );
++        } finally {
++            if (own) Object.defineProperty(window, 'CSS', own);
++            else delete (window as { CSS?: unknown }).CSS;
+         }
 -    );
--
-     /** Stills that failed to load; their rows fall back to the number. */
-     readonly failedStills = signal<ReadonlySet<number>>(new Set());
++    });
  
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts
-index ae24d42f..1a8dbb23 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts
-@@ -1,8 +1,6 @@
- import { readFileSync } from 'node:fs';
- import { createRequire } from 'node:module';
- import { resolve } from 'node:path';
--import { EPISODE_ROW_STEP } from '../fullscreen-episode-panel/episode-rows-near-playing';
--import { upNextRailTallest } from './up-next-rail.component';
- 
- // 3R-ECRANS-IPTVNATOR (Hugo, 19 Dec 2026 at 01:12): the player's two lists of
- // episodes, the « Up next » rail beside it and the fullscreen panel, are one
-@@ -25,9 +23,6 @@ const compiled = (path: string): string =>
-     }).css.replace(/\/\*[\s\S]*?\*\//g, '');
- 
- const rail = compiled('portal-inline-player/up-next-rail.component.scss');
--const stage = compiled(
--    'portal-inline-player/portal-inline-player.component.scss'
--);
- const list = compiled(
-     'fullscreen-episode-panel/fullscreen-episode-panel.component.scss'
- );
-@@ -52,8 +47,6 @@ function rule(css: string, selector: string): string[] {
- }
- const only = (lines: string[], ...names: string[]): string[] =>
-     lines.filter((line) => names.includes(line.split(':')[0]));
--const px = (lines: string[], name: string): number =>
--    parseFloat(only(lines, name)[0]?.split(': ')[1] ?? '');
- const without = (lines: string[], name: string): string[] =>
-     lines.filter((line) => line.split(':')[0] !== name);
- 
-@@ -92,29 +85,6 @@ describe('the « Up next » rail wears the fullscreen list', () => {
-         ]);
-     });
- 
--    // 5-EPISODE-SUIVANTS-SOUS-L-ECRAN-F7: what the rail keeps for a row it has
--    // not built yet, and how many it builds first, are the sheets' own.
--    it('a row and the stage are as tall as the rail counts them', () => {
--        const row = rule(rail, '.up-next__item');
--        const still = px(row, 'grid-template-columns');
--        const [width, height] = (
--            only(rule(rail, '.up-next__thumb'), 'aspect-ratio')[0] ?? ''
--        )
--            .replace('aspect-ratio: ', '')
--            .split('/')
--            .map(Number);
--
--        expect(
--            2 * px(row, 'padding') +
--                (still * height) / width +
--                px(row, 'border-bottom')
--        ).toBe(EPISODE_ROW_STEP);
--        expect(
--            only(rule(stage, '.player-shell__viewport'), 'max-height')
--        ).toEqual(['max-height: min(70vh, 720px)']);
--        expect([800, 2000].map(upNextRailTallest)).toEqual([560, 720]);
--    });
--
-     it('the same frame and the same title as the fullscreen panel', () => {
-         const box = ['border', 'border-radius', 'background', 'color'];
-         expect(only(rule(rail, '.up-next'), ...box)).toEqual(
+     it('leaves the list where it is when the playing row is already fully visible', () => {
+         fixture.componentRef.setInput('seasons', seasons(12));
+diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts
+index 3c27519e..7110c9b9 100644
+--- a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts
++++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts
+@@ -1,9 +1,11 @@
++import { DOCUMENT } from '@angular/common';
+ import {
+     ChangeDetectionStrategy,
+     Component,
+     ElementRef,
+     afterRenderEffect,
+     computed,
++    inject,
+     input,
+     linkedSignal,
+     output,
+@@ -104,15 +106,19 @@ export class FullscreenEpisodePanelComponent {
+             );
+         }
+     );
++    private readonly view = inject(DOCUMENT).defaultView;
+     /**
+      * The rows to build now: those in sight, then the whole season. A summary
+-     * makes a row taller than the room kept for it: the list holds the rows in
+-     * sight where they are as those above arrive.
++     * makes a row taller than the room kept for it: the browser holds the rows
++     * in sight where they are as those above arrive. One that does not (Safari)
++     * gets them all at once, as before.
+      */
+     protected readonly rows = episodeRowsNearPlaying(
+         computed(() => this.selectedSeason()?.episodes ?? []),
+-        (windowHeight) => windowHeight,
+-        this.list
++        (windowHeight) =>
++            this.view?.CSS?.supports?.('overflow-anchor', 'auto')
++                ? windowHeight
++                : Infinity
+     );
+     private readonly shownSeasonKey = computed(
+         () => this.selectedSeason()?.key ?? null

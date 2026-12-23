@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts
+index cbdedfae..97e16775 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts
+@@ -1068,7 +1068,7 @@ export class StreamResolverService {
+                 const shown = epgMap.get(key) ?? null;
+                 // A provider with nothing to say leaves this PC's guide.
+                 epgMap.set(key, program ?? shown);
+-                if (program && !isSameAiring(shown, program)) {
++                if (program && (streamId > 0 || !isSameAiring(shown, program))) {
+                     onKnown?.(new Map([[key, program]]));
+                 }
+             }

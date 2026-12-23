@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-epg-map.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-epg-map.ts
+index 83bca2ff..f90b22df 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-epg-map.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-epg-map.ts
+@@ -44,7 +44,7 @@ export function createUnifiedLiveEpgMap(options: {
+             .loadEpgForItems(items, (known) => {
+                 if (!isCurrent()) return;
+                 // Added to what is shown: no other row goes blank meanwhile.
+-                programs.update((shown) => new Map([...shown, ...known]));
++                programs.update((shown) => new Map([...shown, ...known].slice(-known.size)));
+             })
+             .then((epgMap) => {
+                 if (isCurrent()) programs.set(epgMap);

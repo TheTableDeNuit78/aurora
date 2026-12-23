@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts
+index cbdedfae..1b88fde4 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts
+@@ -1240,7 +1240,7 @@ export class StreamResolverService {
+                         channel,
+                         mappingByKey
+                     ).find((id) => onThisPc.has(id));
+-                    const mapped = mappedId ? onThisPc.get(mappedId) : null;
++                    const mapped = mappedId === '-' ? onThisPc.get(mappedId) : null;
+                     // The short EPG starts at the portal's own "now"; under a
+                     // negative display offset the programme on air lies
+                     // further ahead, so the window is widened and the entry

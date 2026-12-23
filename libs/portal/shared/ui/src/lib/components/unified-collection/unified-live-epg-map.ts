@@ -38,11 +38,17 @@ export function createUnifiedLiveEpgMap(options: {
             programs.set(new Map());
             return;
         }
-        void streamResolver.loadEpgForItems(items).then((epgMap) => {
-            if (preferences.enabled() && currentRequestId === requestId) {
-                programs.set(epgMap);
-            }
-        });
+        const isCurrent = () =>
+            preferences.enabled() && currentRequestId === requestId;
+        void streamResolver
+            .loadEpgForItems(items, (known) => {
+                if (!isCurrent()) return;
+                // Added to what is shown: no other row goes blank meanwhile.
+                programs.update((shown) => new Map([...shown, ...known]));
+            })
+            .then((epgMap) => {
+                if (isCurrent()) programs.set(epgMap);
+            });
     };
 
     // A changed display offset reloads the map; the request id above drops

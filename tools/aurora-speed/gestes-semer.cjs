@@ -47,14 +47,12 @@ function fiche(genre, p, episode) {
         backdropUrl: image('w1280', p.backdrop_path),
         tmdbId: p.id,
         providerCategoryId: '1',
-        cast: (p.credits?.cast || [])
-            .slice(0, 20)
-            .map((a) => ({
-                tmdbPersonId: a.id,
-                name: a.name,
-                role: a.character || undefined,
-                profileUrl: image('w185', a.profile_path),
-            })),
+        cast: (p.credits?.cast || []).slice(0, 20).map((a) => ({
+            tmdbPersonId: a.id,
+            name: a.name,
+            role: a.character || undefined,
+            profileUrl: image('w185', a.profile_path),
+        })),
         episode,
         enrichedAt: new Date(Date.now() - 3600000).toISOString(),
     });
@@ -232,7 +230,17 @@ async function preparer(page, profil, quoi) {
             localStorage.setItem('aurora-hidden-titles', JSON.stringify(noms));
             dispatchEvent(new Event('aurora-lists-taken'));
         });
-    else throw new Error(`rien à préparer sous ce nom : ${quoi}`);
+    // (la 1, 23 déc., 14:20) Le tri de Films, choisi dans sa liste comme à la souris ; il se garde dans la copie seulement.
+    else if (quoi === 'films-par-nom' || quoi === 'films-par-date') {
+        await page
+            .locator('[data-test-id="catalog-sort-select"]')
+            .first()
+            .selectOption(quoi === 'films-par-nom' ? 'name-asc' : 'date-desc');
+        await page
+            .locator('app-grid-list mat-card[data-poster-flight]')
+            .first()
+            .waitFor({ state: 'visible', timeout: 20000 });
+    } else throw new Error(`rien à préparer sous ce nom : ${quoi}`);
     await new Promise((r) => setTimeout(r, 700));
 }
 
