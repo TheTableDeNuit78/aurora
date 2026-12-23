@@ -2,6 +2,7 @@ package fr.aurora.telephone.decodertest;
 
 import android.content.Context;
 import android.net.Uri;
+import android.net.http.HttpEngine;
 import android.util.SparseArray;
 import android.webkit.WebSettings;
 
@@ -9,8 +10,9 @@ import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.util.TimestampAdjuster;
 import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DefaultDataSource;
-import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.HttpEngineDataSource;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -35,13 +37,15 @@ final class PhonePlayer {
 
     /** Longer than the page waits before it says so itself. */
     private static final int PATIENCE_MS = 30_000;
+    /** One for the whole app, as Android asks. */
+    private static HttpEngine engine;
 
     private PhonePlayer() {
     }
 
     /** For the trial: Media3 asks again for what was cut, as it does by itself. */
     static ExoPlayer create(Context context) {
-        return create(context, new DefaultLoadErrorHandlingPolicy(), DefaultHttpDataSource.DEFAULT_READ_TIMEOUT_MILLIS);
+        return create(context, new DefaultLoadErrorHandlingPolicy(), HttpEngineDataSource.DEFAULT_READ_TIMEOUT_MILLIS);
     }
 
     /** For the page: it is the one to say that an answer takes too long, and to ask for a film again (4.19). */
@@ -50,12 +54,18 @@ final class PhonePlayer {
     }
 
     private static ExoPlayer create(Context context, LoadErrorHandlingPolicy onCut, int patienceMs) {
-        // The page's own identity, and a provider that sends from https to http is followed: refused by default.
-        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-            .setUserAgent(WebSettings.getDefaultUserAgent(context))
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(patienceMs)
-            .setReadTimeoutMs(patienceMs);
+        // The page's own identity, and its own network: a provider that sends from https to http is followed, and a film
+        // that is left gives its connection back at once. DefaultHttpDataSource keeps it until its provider speaks again
+        // or its patience ends, and the account may allow a single one.
+        String page = WebSettings.getDefaultUserAgent(context);
+        DataSource.Factory http = () -> new HttpEngineDataSource.Factory(engine(context), Runnable::run)
+            .setUserAgent(page)
+            // Compressed, a film would not say its length: no jump in it.
+            .setDefaultRequestProperties(Map.of("Accept-Encoding", "identity"))
+            .setConnectionTimeoutMs(patienceMs)
+            .setResetTimeoutOnRedirects(true)
+            .setReadTimeoutMs(patienceMs)
+            .createDataSource();
         // ON: the phone's decoders first, ours only for a sound it lacks. PREFER would cost battery for nothing.
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(context)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
@@ -70,6 +80,12 @@ final class PhonePlayer {
             .setAudioAttributes(film, /* handleAudioFocus= */ true)
             .setHandleAudioBecomingNoisy(true)
             .build();
+    }
+
+    /** Made when the first film loads, on Media3's thread: the app does not wait for it. */
+    private static synchronized HttpEngine engine(Context context) {
+        if (engine == null) engine = new HttpEngine.Builder(context.getApplicationContext()).build();
+        return engine;
     }
 
     /**

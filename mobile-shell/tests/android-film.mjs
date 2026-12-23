@@ -1,6 +1,7 @@
 /** Films played by Android under the page (FilmPlayer.java, PhoneFilm.java; the page's half: phone-video.ts), on a
  * simulated phone: what the page is told, the picture seen through it, a jump, the sounds and the subtitles, a film
- * the phone cannot read, a film cut that nobody asks for again, the app hidden.
+ * the phone cannot read, a film cut that nobody asks for again, one left while its provider is silent, the app
+ * hidden.
  * Requires the installed app and ffmpeg-static.
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-film.mjs emulator-5554
  * SHOTS=/a/folder keeps an image of the screen.
@@ -42,8 +43,9 @@ const adb = async (...args) =>
 
 const SECONDS = 30;
 const folder = mkdtempSync(join(tmpdir(), 'film-'));
-/** Every request the provider received, by its film; and its connections still open. */
+/** Every request the provider received, by its film, and its headers; and its connections still open. */
 const asked = [];
+const heads = [];
 const open = new Set();
 
 const LINES = '1\n00:00:00,000 --> 00:00:30,000\nBonjour\n';
@@ -77,16 +79,21 @@ async function makeFilms() {
     ]);
 }
 
-/** As a provider does: whole, or from where it is asked. `cut.mkv` is the same film, which stops halfway. */
+/**
+ * As a provider does: whole, or from where it is asked. `cut.mkv` is the same film, which stops halfway; `mute.mkv`
+ * never answers.
+ */
 const server = createServer((req, res) => {
     const name = req.url.slice(1);
-    if (!/^(film|tenbits|cut)\.mkv$/.test(name)) {
+    if (!/^(film|tenbits|cut|mute)\.mkv$/.test(name)) {
         res.writeHead(404).end();
         return;
     }
     asked.push(name);
+    heads.push(req.headers);
     open.add(res);
     res.on('close', () => open.delete(res));
+    if (name === 'mute.mkv') return;
     const file = join(folder, name === 'cut.mkv' ? 'film.mkv' : name);
     const { size } = statSync(file);
     const from = Number(
@@ -194,7 +201,13 @@ async function checkPlays() {
     assert.equal(seen.captions[0].language, 'fr');
     assert.equal(seen.captions[0].picture, false);
     const later = await hears(({ at }) => at > seen.at + 1, 'it stands still');
-    return { at: later.at, sounds: languages };
+    // The provider sees the page, and sends nothing compressed: a film would not say its length.
+    const agent = await page.evaluate(() => navigator.userAgent);
+    for (const head of heads) {
+        const said = [head['user-agent'], head['accept-encoding']];
+        assert.deepEqual(said, [agent, 'identity']);
+    }
+    return { at: later.at, sounds: languages, requests: heads.length };
 }
 
 async function checkPicture() {
@@ -283,6 +296,23 @@ async function checkCut() {
     return seen.error;
 }
 
+/** Left for another before its provider said a word: its connection goes at once, the account may allow only one. */
+async function checkLeft() {
+    await start('mute.mkv');
+    for (let tries = 0; tries < 50 && asked.at(-1) !== 'mute.mkv'; tries++)
+        await wait(100);
+    assert.equal(asked.at(-1), 'mute.mkv', 'the provider is not asked');
+    const silent = [...open].at(-1);
+    const since = performance.now();
+    await start('film.mkv');
+    await tell('play');
+    while (open.has(silent) && performance.now() - since < 3000) await wait(50);
+    assert.ok(!open.has(silent), 'its connection is still open 3 s after');
+    const gone = Math.round(performance.now() - since);
+    await hears(plays, 'the film after it');
+    return { gone };
+}
+
 /** Hidden, it gives its connection back; seen again, it is in pause where it was. */
 async function checkHidden() {
     // With a picture that plays in the page, HOME would open the small window: the app would still be seen.
@@ -338,6 +368,7 @@ try {
         ['the page’s orders', checkOrders],
         ['a picture nobody reads', checkUnread],
         ['a film cut by its provider', checkCut],
+        ['a film left before its provider answers', checkLeft],
         ['the app hidden, and back', checkHidden],
     ];
     for (const [name, one] of checks) {
