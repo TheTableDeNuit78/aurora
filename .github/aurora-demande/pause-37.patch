@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index ca99590..a85e777 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -1276,7 +1276,7 @@ export class LiveStreamLayoutComponent
+             this.panelCatchupProgram() ||
+             // The PC locked or asleep, its window hidden: another version
+             // would speak by itself (3R-DIRECT-EN-PAUSE-REPART-SEUL-F8).
+-            this.inlinePlayer()?.pausedByAurora()
++            false
+         ) {
+             // Nothing takes over: the spinner kept since « Compte plein »
+             // goes (3R-CASE-ROND-SONDE).

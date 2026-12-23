@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index 9ec9884..79170de 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -158,7 +158,7 @@ export class WebPlayerLiveReturn {
+             this.dropNotice();
+             this.phaseState.set(null);
+             this.fullState.set(true);
+-            if (!this.hushed()) this.watchPlace(LIVE_RETURN_FULL_TIMES);
++            this.watchPlace(LIVE_RETURN_FULL_TIMES);
+             return false;
+         }
+         if (!this.isOutage(issue)) {

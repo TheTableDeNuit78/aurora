@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+index 5100a72..69db736 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+@@ -71,8 +71,6 @@ export function createWebPlayerCutReturns(
+     const unsubscribe = window.electron?.onWindowHiddenToTray?.(() => {
+         // First: the failure they may show starts nothing either.
+         paused = true;
+-        film.appPaused();
+-        channel.appPaused();
+     });
+     if (unsubscribe) inject(DestroyRef).onDestroy(unsubscribe);
+     return {

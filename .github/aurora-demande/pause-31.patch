@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 846b6e6..8da6a9e 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -330,7 +330,7 @@ export class WebPlayerCutRestart {
+      * pause: it waits for his « Lecture ».
+      */
+     appPaused(): void {
+-        if (this.fullState()) return this.dropWait();
++        if (this.fullState()) return;
+         const phase = this.phaseState();
+         if (phase === null) return;
+         this.dropWait();

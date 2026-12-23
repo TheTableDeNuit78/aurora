@@ -1,0 +1,15 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index 9ec9884..ffce552 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -167,10 +167,6 @@ export class WebPlayerLiveReturn {
+         }
+         this.lose();
+         // Opened again as Aurora paused it, and failed since: his to start.
+-        if (this.hushed()) {
+-            this.cancel();
+-            return false;
+-        }
+         this.issue = issue;
+         this.wait();
+         return true;

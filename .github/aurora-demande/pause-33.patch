@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 846b6e6..f172ee2 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -195,7 +195,7 @@ export class WebPlayerCutRestart {
+             // The silent connection closed at last: its panel is up already.
+             if (this.silent) return true;
+         }
+-        if (issue.moment?.paused || this.hushed()) {
++        if (issue.moment?.paused) {
+             this.hold(issue);
+             return true;
+         }

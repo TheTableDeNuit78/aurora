@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index 9ec9884..03a2f89 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -119,7 +119,6 @@ export class WebPlayerLiveReturn {
+     letGo(): void {
+         if (!this.deps.isLive()) return;
+         // Paused while its engine tried: nothing tries any more.
+-        this.dropNotice();
+         if (this.lost) return;
+         this.lost = true;
+         this.ownStop = true;
