@@ -320,6 +320,12 @@ export function titleTwinKey(title: string): string {
 export const HEARD_FRENCH_PREFIX = 'aurora:heard-french:';
 
 /**
+ * What the phone app listened to itself in an account (the mobile app, 4.8),
+ * whatever the verdict, until a PC has read it: `aurora:phone-listened:<playlistId>`.
+ */
+export const PHONE_LISTENED_PREFIX = 'aurora:phone-listened:';
+
+/**
  * « Aussi en français »: the category, first in Films and in Séries, that
  * gathers the titles heard in French whose own category stays hidden for
  * its language. Never a database row: far above any real category id.

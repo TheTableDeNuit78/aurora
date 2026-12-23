@@ -65,7 +65,7 @@ public final class LockService extends AccessibilityService {
     private boolean listen(int sources) {
         AccessibilityServiceInfo info = getServiceInfo();
         if (info == null) return false;
-        info.setMotionEventSources(0);
+        info.setMotionEventSources(sources);
         setServiceInfo(info);
         return true;
     }

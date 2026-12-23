@@ -1,5 +1,6 @@
 import { inject, signal } from '@angular/core';
 import { TmdbCardPostersService } from '@iptvnator/services';
+import { phoneApp } from '@iptvnator/shared/interfaces';
 import { PosterTwins } from '@iptvnator/ui/components';
 import { DASHBOARD_RAIL_PHONE_RESUME_WIDTH } from './dashboard-rail-first-cards';
 import type { DashboardRailCard } from './dashboard-rail.component';
@@ -19,8 +20,11 @@ export class DashboardRailPictures {
     private readonly tmdbPosters = inject(TmdbCardPostersService);
     private readonly broken = signal<ReadonlySet<string>>(new Set());
 
-    /** `resume`: the row's cards are wide. */
-    constructor(private readonly resume: () => boolean) {}
+    /** `resume`: the row's cards are wide; `near`: those the window shows. */
+    constructor(
+        private readonly resume: () => boolean,
+        private readonly near: () => ReadonlySet<DashboardRailCard>
+    ) {}
 
     /**
      * The picture a card draws: its own; once that failed to load, its
@@ -40,6 +44,8 @@ export class DashboardRailPictures {
         const alive = (urls: readonly (string | undefined)[]) =>
             urls.find((url) => url && !broken.has(url)) ?? null;
         if (!catalog) return alive([card.imageUrl, card.fallbackImageUrl]);
+        if (phoneApp() && this.near().has(card))
+            this.tmdbPosters.drawn(card.title, type, card.imageUrl);
         return (
             alive([
                 ...addresses(card.imageUrl),

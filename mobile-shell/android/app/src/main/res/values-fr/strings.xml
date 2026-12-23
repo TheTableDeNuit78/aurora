@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Aurora</string>
     <string name="file_picker_unavailable">Ton téléphone n’a aucune app pour choisir un fichier.</string>
+    <string name="file_not_saved">Ton téléphone manquait de mémoire\u00a0: le fichier n’est pas enregistré. Recommence.</string>
     <string name="loading">Aurora s’ouvre</string>
     <string name="load_error_title">Aurora n’a pas pu s’ouvrir</string>
     <string name="load_error">Erreur\u00a0: %1$s (code %2$s)</string>
@@ -33,7 +34,7 @@
     <string name="update_download">Télécharger</string>
     <string name="update_later">Plus tard</string>
     <string name="playback_channel">Lecture en cours</string>
-    <string name="touch_to_resume">Touche ici pour reprendre</string>
+    <string name="touch_to_resume">En pause. Touche pour rouvrir Aurora et continuer.</string>
     <string name="small_window_blocked">Ton téléphone n’autorise pas la petite fenêtre pour Aurora\u00a0: ça se change dans ses réglages.</string>
     <string name="last_end">Dernière fermeture\u00a0: %1$s, %2$s</string>
     <string name="last_end_memory">(Aurora prenait %1$d\u00a0Mo)</string>

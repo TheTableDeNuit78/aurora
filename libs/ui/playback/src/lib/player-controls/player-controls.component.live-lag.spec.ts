@@ -38,15 +38,18 @@ function createFakeController(withGoToLive: boolean, liveBack: boolean) {
         togglePictureInPicture: jest.fn(),
         ...(withGoToLive ? { goToLive } : {}),
     } as jest.Mocked<PlayerControlsCommands>;
-    const controller: PlayerController = {
-        capabilities: signal<PlayerControlsCapabilities>({
-            ...DEFAULT_PLAYER_CAPABILITIES,
-            liveBack,
-        }),
+    const capabilities = signal<PlayerControlsCapabilities>({
+        ...DEFAULT_PLAYER_CAPABILITIES,
+        liveBack,
+    });
+    const controller: PlayerController = { capabilities, state, commands };
+    return {
+        controller,
+        capabilities,
         state,
-        commands,
+        goToLive,
+        seekBy: commands.seekBy,
     };
-    return { controller, state, goToLive, seekBy: commands.seekBy };
 }
 
 describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () => {
@@ -109,11 +112,26 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () => 
         fixture.detectChanges();
     }
 
+    /** The place and what is held around it, as the adapter reads them. */
+    function moveInWhatIsHeld(): void {
+        fake.seekBy.mockImplementation((step) =>
+            fake.state.update((current) => ({
+                ...current,
+                positionSeconds: current.positionSeconds + step,
+                liveHeld: current.liveHeld && {
+                    behindSeconds: current.liveHeld.behindSeconds + step,
+                    aheadSeconds: current.liveHeld.aheadSeconds - step,
+                },
+            }))
+        );
+    }
+
     beforeEach(() => localStorage.removeItem('volume'));
 
     afterEach(() => {
         fixture?.destroy();
         surface?.remove();
+        Reflect.deleteProperty(document, 'exitFullscreen');
         jest.useRealTimers();
     });
 
@@ -173,17 +191,7 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () => 
     // Idea 43: a channel goes back in the minutes the player still holds.
     it('goes back 10 s in what is held, says how late it is, and comes back no nearer than it was', async () => {
         await render(true, true);
-        // The place and what is held around it, as the adapter reads them.
-        fake.seekBy.mockImplementation((step) =>
-            fake.state.update((current) => ({
-                ...current,
-                positionSeconds: current.positionSeconds + step,
-                liveHeld: current.liveHeld && {
-                    behindSeconds: current.liveHeld.behindSeconds + step,
-                    aheadSeconds: current.liveHeld.aheadSeconds - step,
-                },
-            }))
-        );
+        moveInWhatIsHeld();
         const click = (way: 'BACK' | 'FORWARD') => {
             jump(way).click();
             fixture.detectChanges();
@@ -216,6 +224,53 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () => 
         expect(fake.seekBy.mock.calls).toEqual([[-10], [-3], [10], [3]]);
         expect(jump('FORWARD').disabled).toBe(true);
         expect(liveBadge()?.textContent).toContain('DIRECT');
+    });
+
+    // 3.56 (Hugo, 23 Dec 2026, on his phone: ±10 s work on a channel, two
+    // touches on the picture did not).
+    it('two touches on a side go back or forward in what is held, up to its end; with nothing held, fullscreen as before', async () => {
+        await render(true, true);
+        moveInWhatIsHeld();
+        fake.capabilities.update((all) => ({ ...all, fullscreen: true }));
+        const requestFullscreen = jest.fn(async () => undefined);
+        surface.requestFullscreen = requestFullscreen;
+        // jsdom has none, and without one the player offers no fullscreen.
+        Object.assign(document, { exitFullscreen: jest.fn() });
+        surface.getBoundingClientRect = () =>
+            ({ left: 0, width: 300 }) as DOMRect;
+        /** So many touches in a row, and what the bubble says at the last. */
+        const touch = (x: number, times: number) => {
+            for (let detail = 1; detail <= times; detail += 1) {
+                const click = new MouseEvent('click', {
+                    bubbles: true,
+                    clientX: x,
+                    detail,
+                });
+                Object.defineProperty(click, 'pointerType', { value: 'touch' });
+                surface.dispatchEvent(click);
+                wait(0.2);
+            }
+            const said = fixture.componentInstance.feedback.current()?.label;
+            wait(2);
+            return said;
+        };
+        const [left, right] = [10, 290];
+
+        update({ status: 'playing', positionSeconds: 30 });
+        touch(left, 2);
+        expect(requestFullscreen).toHaveBeenCalledTimes(1);
+
+        // At the broadcast: something behind, nothing ahead.
+        update({ liveHeld: { behindSeconds: 13, aheadSeconds: 1 } });
+        touch(right, 2);
+        expect(requestFullscreen).toHaveBeenCalledTimes(2);
+        expect(fake.seekBy).not.toHaveBeenCalled();
+
+        // The fourth and fifth touches find nothing left: no fullscreen.
+        expect(touch(left, 5)).toBe('-13s');
+        expect(touch(right, 2)).toBe('+10s');
+        expect(fake.seekBy.mock.calls).toEqual([[-10], [-3], [10]]);
+        expect(requestFullscreen).toHaveBeenCalledTimes(2);
     });
 
     it('keeps ← for itself on such a channel, even with nothing to go back to', async () => {

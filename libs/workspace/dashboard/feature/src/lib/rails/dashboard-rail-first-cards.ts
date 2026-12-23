@@ -30,6 +30,11 @@ export interface DashboardRailShown {
 export interface DashboardRailFirstCards {
     /** The cards to build now: those the window can show, then all of them. */
     readonly built: Signal<readonly DashboardRailCard[]>;
+    /**
+     * The cards the window can show, all of them once the row was scrolled:
+     * those the phone app names (4.32). Read there alone.
+     */
+    readonly near: Signal<ReadonlySet<DashboardRailCard>>;
     /** The width of the cards that wait for the first image; null: none. */
     readonly room: Signal<string | null>;
     /**
@@ -234,17 +239,19 @@ export function dashboardRailFirstCards(
         else shared.leftScrolled.delete(id);
     });
 
-    const built = computed(() => {
-        const all = rail.items();
-        const id = rail.testId();
-        if (painted() || (id !== null && shared.leftScrolled.has(id)))
-            return all;
-        const shown = dashboardRailShownCards(
+    const shownCards = () =>
+        dashboardRailShownCards(
             shared.width,
             rail.layout(),
             rail.resume(),
             settings.coverSize?.()
         );
+    const built = computed(() => {
+        const all = rail.items();
+        const id = rail.testId();
+        if (painted() || (id !== null && shared.leftScrolled.has(id)))
+            return all;
+        const shown = shownCards();
         // « Reprendre » on a PC has no height of its own: whole wherever it is.
         const first = shown !== Infinity && shared.opensAbove(id) ? 1 : shown;
         return all.length <= first ? all : all.slice(0, first);
@@ -252,6 +259,12 @@ export function dashboardRailFirstCards(
     const waiting = computed(() => rail.items().length - built().length);
     return {
         built,
+        near: computed(() => {
+            const all = rail.items();
+            return new Set(
+                rail.canScrollLeft() ? all : all.slice(0, shownCards())
+            );
+        }),
         // The track's own gap stands before it, as before any card.
         room: computed(() =>
             waiting() > 0

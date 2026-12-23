@@ -1,8 +1,9 @@
 import { Injectable, signal } from '@angular/core';
-import type {
-    StreamProbeHeaders,
-    StreamProbeOptions,
-    VodSourceProbeResult,
+import {
+    phoneApp,
+    type StreamProbeHeaders,
+    type StreamProbeOptions,
+    type VodSourceProbeResult,
 } from '@iptvnator/shared/interfaces';
 import { redactSensitiveData } from '@iptvnator/shared/logging';
 import {
@@ -17,8 +18,8 @@ import {
  * host is CORS-blocked, and `no-cors` returns an opaque response in which 200,
  * 403 and 404 are indistinguishable. So in the PWA `isAvailable` is false and
  * every source stays honestly "unchecked" rather than being guessed at — save
- * what the player asks after a failure on the phone, which its PC answers
- * (C510 B, `probeOnDemand`).
+ * what the player asks after a failure on the phone, which the phone app
+ * (4.29), or its PC (C510 B), answers (`probeOnDemand`).
  *
  * Probing is explicitly user-triggered — this is not a background pinger.
  */
@@ -97,21 +98,28 @@ export class StreamProbeService {
     private readonly asked = new Set<string>();
     private readonly answersHeard = signal(0);
 
+    /**
+     * The PC's own probe, or the phone app's (4.34, over 4.29): the app asks
+     * the provider itself, so « Vérifier » works there without a PC. A phone's
+     * browser linked to its PC keeps only {@link onDemandAvailable}.
+     */
     get isAvailable(): boolean {
         return (
             typeof window !== 'undefined' &&
-            typeof window.electron?.probeStreamUrl === 'function'
+            (typeof window.electron?.probeStreamUrl === 'function' ||
+                (phoneApp() !== null && hostedStreamProbeBridge() !== null))
         );
     }
 
     /**
      * C510 B (Hugo, 11 Dec 2026 at 15:51: « 510. On fait ton avis »): whether
      * {@link probeOnDemand} can ask — on the PC by its own probe, on the phone
-     * by its PC, through the server it came from (`hostedStreamProbeBridge`).
+     * by the phone app, or its PC through the server it came from
+     * (`hostedStreamProbeBridge`).
      * Only for what the player says after a failure: « Ton fournisseur ne
      * répond pas », and the server's answer in the copied diagnostic. The
-     * other sources of a film keep {@link isAvailable}: the phone never asks
-     * the provider about them through its PC.
+     * other sources of a film keep {@link isAvailable}: a phone's browser
+     * never asks its PC about them.
      */
     get onDemandAvailable(): boolean {
         return this.isAvailable || hostedStreamProbeBridge() !== null;
@@ -174,15 +182,17 @@ export class StreamProbeService {
             // Not "offline" — we are simply unable to find out.
             return { status: 'unknown' };
         }
-        return this.askOnce(url, method, headers, options);
+        // Null on the PC, whose probe is `window.electron`'s.
+        const bridge = hostedStreamProbeBridge() ?? undefined;
+        return this.askOnce(url, method, headers, options, bridge);
     }
 
     /**
      * {@link probe}, for what {@link onDemandAvailable} names: the PC's own
-     * probe on the PC; on the phone, its PC's, through the server — with the
+     * probe on the PC; on the phone, the app's or its PC's — with the
      * same cache, the same facts kept (`isUnreachable`, `lastAnswer`,
-     * `openedWithin`: the PC opened the stream on this very account). The
-     * PC's probe ends within its own wait (10 s).
+     * `openedWithin`: it opened the stream on this very account). The
+     * probe ends within its own wait (10 s).
      */
     async probeOnDemand(
         url: string,
@@ -347,7 +357,7 @@ export class StreamProbeService {
         let answeredBy = method;
         // Without an option, the bridge is asked exactly as before.
         const ask = (asked: 'GET' | 'HEAD') =>
-            // C510 B: the phone's probe, asked of its PC.
+            // C510 B, 4.29: the phone's probe, asked of its PC or its app.
             bridge
                 ? bridge.probeStreamUrl(url, asked, headers, options)
                 : options?.detectEmptyBody === true

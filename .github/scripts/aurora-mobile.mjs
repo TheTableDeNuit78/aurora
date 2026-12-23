@@ -14,7 +14,7 @@
 // Codes : 0 tout juste ; 1 un essai tombé ; 2 une panne (pas construite, pas ouverte).
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as attendre } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
@@ -303,8 +303,17 @@ async function essayer(serie) {
     }
     // la liste s'ouvre en glissant : la photo attend que l'icône y soit, puis que rien ne bouge
     for (const fin = Date.now() + 10000; Date.now() < fin && !mots().some((m) => m.mot === 'Aurora'); ) await attendre(500);
-    await attendre(1000);
-    await photo('icône', mots().find((m) => m.mot === 'Aurora')?.place);
+    // Android ajoute sa rangée de conseils en retard, et la liste descend : la place se relit jusqu'à la même deux fois
+    // (Android 17, 23 déc. 2026, 21:03 : Chrome « de près » à la place d'Aurora)
+    const icone = () => mots().find((m) => m.mot === 'Aurora')?.place;
+    let place = icone();
+    for (let i = 0; i < 6; i++) {
+        await attendre(1000);
+        const avant = String(place);
+        place = icone();
+        if (String(place) === avant) break;
+    }
+    await photo('icône', place);
     adb('shell', 'input', 'keyevent', 'HOME');
     await attendre(1000);
     await essai('1re ouverture', async () => {
@@ -537,6 +546,24 @@ async function analyse(serie) {
     dire('notice', 'Mobile Google, le téléphone', `Android ${adb('shell', 'getprop', 'ro.build.version.release')}, Play Store ${store}, services ${version('com.google.android.gms')}\n${adb('shell', 'getprop', 'ro.build.fingerprint')}`);
     if (store === 'absent') throw new Error('ce téléphone n’a pas Google Play : rien à juger');
 
+    /**
+     * Un téléphone neuf met son Play Store à jour seul, dans ses premières minutes ; juste avant et juste après, une app passe sans analyse
+     * (23 déc. 2026, 21:27). Attendu : sa version a changé, puis lui et les services de Google ne bougent plus.
+     */
+    const depart = Date.now();
+    const versions = () => ['com.android.vending', 'com.google.android.gms'].map(version).join(', services ');
+    const magasinPret = async () => {
+        let [vues, depuis] = [versions(), Date.now()];
+        const change = () => !vues.startsWith(`${store},`);
+        while (Date.now() - depart < (change() ? 480000 : 300000)) {
+            if (change() && Date.now() - depuis >= 90000) break;
+            await attendre(5000);
+            const la = versions();
+            if (la !== vues) [vues, depuis] = [la, Date.now()];
+        }
+        return `Play Store ${vues}, ${change() ? 'mis à jour' : 'PAS mis à jour'}, attendu ${Math.round((Date.now() - depart) / 1000)} s`;
+    };
+
     const poserALaMain = async (nom, paquet = id, arrivee = () => numero() === codes[nom]) => {
         const fichier = `${nom}.apk`;
         adb('uninstall', paquet);
@@ -607,18 +634,29 @@ async function analyse(serie) {
             .map((l) => l.trim().slice(0, 330))
             .join('\n');
         const texte = `${verdict} ; posée : ${posee ? 'oui' : 'non'}\n— les écrans —\n${ecrans.slice(-8).map((e) => e.slice(0, 200)).join('\n')}\n— le journal de Google —\n${journal || '(rien)'}`;
-        return { posee, verdict, texte, mauvaise: verdict === 'DANGEREUSE' || /POTENTIALLY_UNWANTED|generic_malware|"verdict":"(?!SAFE)/i.test(journal), analysee: verdict !== 'rien dit à l’écran' || /JIT scan response|overallScanResult/i.test(journal) };
+        return { posee, verdict, texte, mauvaise: verdict === 'DANGEREUSE' || /POTENTIALLY_UNWANTED|generic_malware|"verdict":"(?!SAFE)/i.test(journal), analysee: verdict !== 'rien dit à l’écran' || (/JIT scan response|overallScanResult/i.test(journal) && !/scan failed|not prepared successfully/i.test(journal)) };
     };
+    /** Pas analysée : enlevée et reposée. Plus rien ne part après 16 min : l'étape de GitHub en a 30. */
+    const juger = async (...app) => {
+        for (let essais = 1; ; essais++) {
+            const v = await poserALaMain(...app);
+            v.texte = `essai ${essais} : ${v.texte}`;
+            if (v.mauvaise || v.analysee || essais === 3 || Date.now() - depart > 960000) return v;
+            await attendre(60000);
+        }
+    };
+    dire('notice', 'Mobile Google, le Play Store attendu', await magasinPret());
 
     await essai('Google, notre app', async () => {
-        const v = await poserALaMain('v1');
+        const v = await juger('v1');
         vrai(!v.mauvaise && v.posee, v.texte);
         vrai(v.analysee, `PAS JUGÉE : posée, sans trace d’une analyse\n${v.texte}`);
         return v.texte;
     });
     await essai('Google, le témoin refusé', async () => {
         await prendreLeTemoin();
-        const v = await poserALaMain('temoin', TEMOIN.id, () => adb('shell', 'pm', 'path', TEMOIN.id).startsWith('package:'));
+        const v = await juger('temoin', TEMOIN.id, () => adb('shell', 'pm', 'path', TEMOIN.id).startsWith('package:'));
+        vrai(v.mauvaise || v.analysee, `PAS JUGÉE : le témoin posé sans analyse, l'avis sur notre app reste sans preuve\n${v.texte}`);
         vrai(v.mauvaise, `Google laisse passer le témoin, qu'il refusait le 21 déc. 2026 : son avis sur notre app ne prouve rien\n${v.texte}`);
         return v.texte;
     });
@@ -641,12 +679,17 @@ async function faireLaPlanche(vers) {
         ])
         .png()
         .toBuffer();
-    for (const quality of [72, 60, 48, 36, 26, 18, 10]) {
-        const jpg = await sharp(plein).jpeg({ quality, mozjpeg: true }).toBuffer();
+    // trop d’écrans : la planche rapetisse au lieu de se perdre (28 et 30 écrans, un passage de 28 min pour rien : 23 déc. 2026, 18:19)
+    const tailles = [...[72, 60, 48, 36, 26, 18, 10].map((q) => [1, q]), ...[0.75, 0.6, 0.45].flatMap((e) => [26, 18, 10].map((q) => [e, q]))];
+    for (const [echelle, quality] of tailles) {
+        const image = echelle === 1 ? sharp(plein) : sharp(plein).resize({ width: Math.round(large * echelle) });
+        const jpg = await image.jpeg({ quality, mozjpeg: true }).toBuffer();
         writeFileSync(vers, jpg);
         if (Math.ceil(jpg.length / 3) * 4 <= MORCEAUX * PLACE) return true;
     }
     dire('error', 'Mobile la planche : TROP GROSSE', `${statSync(vers).size} octets, ${noms.length} écrans`);
+    // sans son début, une image ne se lit pas : les étapes d’après n’en écrivent pas la fin
+    rmSync(vers);
     return false;
 }
 async function images(rang) {

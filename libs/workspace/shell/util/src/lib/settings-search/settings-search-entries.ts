@@ -1,4 +1,5 @@
 import { GENERAL_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-general';
+import { PHONE_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-phone';
 import { PLAYBACK_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-playback';
 import { SETTINGS_SERVER_PHONE_LABEL_KEY } from './settings-search-sections';
 import { SettingsSearchEntry } from './settings-search.types';
@@ -214,72 +215,28 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         descriptionKey: 'SETTINGS.TMDB_CACHE_DESCRIPTION',
         keywords: ['tmdb', 'cache', 'clear', 'storage'],
     },
-    // Backup's rows are not offered on a phone held upright, and « Serveur »
-    // is « Connexion au PC » there (see the sections).
+    // Backup's rows are not offered on a phone held upright, save the phone
+    // app's (it imports, it exports nothing yet), and « Serveur » is
+    // « Connexion au PC » there (see the sections).
+    {
+        id: 'firebase-backup',
+        section: 'backup',
+        labelKey: 'SETTINGS.FIREBASE_BACKUP.TITLE',
+        descriptionKey: 'SETTINGS.PHONE_FIREBASE.DESCRIPTION',
+        requires: ['phone-app'],
+        keywords: ['firebase', 'backup', 'restore', 'cloud', 'compte'],
+    },
     {
         id: 'import-export-data',
         section: 'backup',
         labelKey: 'SETTINGS.IMPORT_EXPORT_DATA',
+        phoneLabelKey: 'SETTINGS.IMPORT_DATA',
         descriptionKey: 'SETTINGS.IMPORT_EXPORT_DATA_DESCRIPTION',
-        requires: ['pc-layout'],
+        phoneDescriptionKey: 'SETTINGS.IMPORT_DATA_DESCRIPTION',
+        requires: ['backup-page'],
         keywords: ['backup', 'restore', 'import', 'export', 'migrate'],
     },
-    {
-        id: 'phone-small-window',
-        section: 'phone-app',
-        labelKey: 'SETTINGS.PHONE_APP.SMALL_WINDOW',
-        keywords: ['small window', 'picture in picture', 'pip'],
-        requires: ['phone-app'],
-    },
-    {
-        id: 'phone-whole-lock',
-        section: 'phone-app',
-        labelKey: 'SETTINGS.PHONE_APP.WHOLE_LOCK',
-        keywords: ['lock', 'verrou', 'pin', 'child', 'accessibility'],
-        requires: ['phone-app'],
-    },
-    {
-        id: 'phone-other-player',
-        section: 'phone-app',
-        labelKey: 'SETTINGS.PHONE_APP.OTHER_PLAYER',
-        keywords: ['vlc', 'player', 'external'],
-        requires: ['phone-app'],
-    },
-    {
-        id: 'phone-player',
-        section: 'phone-app',
-        labelKey: 'SETTINGS.PHONE_APP.PLAYER',
-        keywords: ['vlc', 'player', 'external'],
-        requires: ['phone-app'],
-    },
-    {
-        id: 'phone-space',
-        section: 'phone-app',
-        labelKey: 'SETTINGS.PHONE_APP.SPACE',
-        keywords: ['storage', 'cache', 'images', 'space', 'clear'],
-        requires: ['phone-app'],
-    },
-    {
-        id: 'phone-log',
-        section: 'phone-app',
-        labelKey: 'SETTINGS.PHONE_APP.LOG',
-        keywords: ['version', 'memory', 'data', 'wifi', '4g', '5g'],
-        requires: ['phone-app'],
-    },
-    {
-        id: 'phone-trouble',
-        section: 'phone-app',
-        labelKey: 'SETTINGS.PHONE_APP.TROUBLE',
-        keywords: ['crash', 'report', 'diagnostics', 'debug', 'update'],
-        requires: ['phone-app'],
-    },
-    {
-        id: 'phone-clear-data',
-        section: 'phone-app',
-        labelKey: 'SETTINGS.PHONE_APP.CLEAR_DATA',
-        keywords: ['reset', 'delete', 'erase', 'wipe'],
-        requires: ['phone-app'],
-    },
+    ...PHONE_SETTINGS_SEARCH_ENTRIES,
     // The PC shares its library and never joins another server (C572 A): its
     // row is its own server; the phone’s is the address and the code.
     {

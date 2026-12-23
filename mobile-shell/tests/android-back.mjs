@@ -2,17 +2,7 @@
  * installed (PhoneBack.java, PhoneLock.java, LockService.java):
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-back.mjs emulator-5554
  */
-import strict from 'node:assert/strict';
-const reds = [];
-const soft = (name) => (...args) => {
-    try {
-        strict[name](...args);
-    } catch (error) {
-        reds.push(error.message.split('\n')[0]);
-        console.log('ROUGE ' + error.message.split('\n')[0]);
-    }
-};
-const assert = Object.fromEntries(['ok', 'equal', 'deepEqual', 'fail'].map((name) => [name, soft(name)]));
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -92,7 +82,6 @@ async function until(read, right, message) {
     assert.fail(
         `${message} Last read: ${JSON.stringify(value)}. ${keysGoTo()}`
     );
-    return value;
 }
 
 const before = navigation();
@@ -344,7 +333,6 @@ try {
         'The phone must ask again.'
     );
     assert.ok(!button('later')(shown), 'Our own window must come once only.');
-    if (button('later')(shown)) await answer('later');
     assert.ok(asks(), "The name of Android's window must be the right one.");
     await answer('ok');
     await until(
@@ -369,7 +357,6 @@ try {
 
     // The film can end under the question: « OK » said then holds nothing.
     await lock(true);
-    if (button('later')(await until(asked, (nodes) => button('ok')(nodes) || button('later')(nodes), 'The phone must ask.'))) await answer('later');
     await question('ok');
     await lock(false);
     await answer('ok');
@@ -490,6 +477,8 @@ try {
     // « refused », and the lock, closed all along, holds with it.
     await tell('player', true);
     await lock(true);
+    await answer('cancel');
+    await tell('lockSettings');
     await answer('settings');
     await until(inFront, (on) => !on, "Android's settings must open.");
     await delay(2000);
@@ -501,7 +490,6 @@ try {
     await until(runs, Boolean, 'Android must start our service.');
     await delay(1500);
     assert.ok(!(await leaves()), 'Just switched on, the lock must hold.');
-    if (!inFront()) await reopen('It must come back.');
     await lock(false);
     await tell('player', false);
     console.log('PASS our service: switched on, the lock holds at once');
@@ -524,7 +512,6 @@ try {
     assert.ok(!(await pullsDown()), 'Locked, no notifications.');
     assert.ok(!(await leaves()), 'Locked, no finger may go home.');
     assert.equal(await backs(), count + 1, 'Locked, the edge is not Back.');
-    if (reds.length) throw new Error(`${reds.length} ROUGES : ${reds.join(' | ')}`);
     console.log('PASS our service: nothing asked, and no finger leaves');
 
     /**
@@ -627,7 +614,6 @@ try {
     assert.ok(adb('shell', 'pidof', 'aurora.app:lock').trim(), 'Not both.');
     assert.ok(await pullsDown(), 'The app dead, the phone must be given back.');
     console.log('PASS our service: the app dead, the phone is given back');
-    if (reds.length) throw new Error(`${reds.length} ROUGES : ${reds.join(' | ')}`);
 } finally {
     adb('shell', 'settings', 'delete', 'secure', SERVICES);
     adb('shell', 'settings', 'delete', 'global', 'hide_error_dialogs');

@@ -396,6 +396,11 @@ export class VodMultiSourceHostService {
         });
     }
 
+    /** `VOD_SOURCE_AHEAD`: a phone's browser has no way to ask a server. */
+    get canCheck(): boolean {
+        return this.probes.isAvailable;
+    }
+
     /**
      * 5-FICHES-AUTRE-VERSION-AVANT-LE-CLIC-F4 (`VOD_SOURCE_AHEAD`): « Play
      * here » reached, its account is asked before the click. Never at the

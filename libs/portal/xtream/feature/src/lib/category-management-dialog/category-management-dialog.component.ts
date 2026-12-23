@@ -284,9 +284,14 @@ export class CategoryManagementDialogComponent implements OnInit {
         this.search('');
     }
 
-    getItemCount(category: CategoryWithSelection): number {
-        const categoryId = Number(category.id);
-        return this.data.itemCounts.get(categoryId) ?? 0;
+    /**
+     * Null when unknown: the titles of a category off the screen (hidden, or
+     * another language's) are not loaded, and « (0) » said it was empty.
+     */
+    getItemCount(category: CategoryWithSelection): number | null {
+        const count = this.data.itemCounts.get(Number(category.id));
+        if (count !== undefined) return count;
+        return category.hidden || category.foreign ? null : 0;
     }
 
     private getDbType(): 'live' | 'movies' | 'series' {
