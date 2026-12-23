@@ -64,7 +64,7 @@ export class PlayingStreamsService {
     private readonly playing = new Map<number, string>();
     private readonly reading = signal<readonly string[]>([]);
     private readonly withoutPlace = signal<readonly string[]>([], {
-        equal: sameUrls,
+        equal: (a, b) => a.join('\n') === b.join('\n'),
     });
     /** By address, when a player last failed on it after an answer. */
     private readonly answers = new Map<string, number>();
@@ -75,11 +75,6 @@ export class PlayingStreamsService {
     private readonly refusedIds = new Map<number, number | null>();
     /** The players whose place the provider took back ({@link placeLost}). */
     private readonly lostIds = new Set<number>();
-    /** Of those, the films asleep in a long pause ({@link placeRested}). */
-    private readonly restingIds = new Set<number>();
-    private readonly connected = signal<readonly string[]>([], {
-        equal: sameUrls,
-    });
     /** The places lost a moment ago, wherever: {@link noteLoss}. */
     readonly losses = new PlaceLosses();
     /** This app's stops, the last run's included: read once, at the start. */
@@ -108,17 +103,6 @@ export class PlayingStreamsService {
      */
     readonly withoutPlaceNow: Signal<readonly string[]> =
         this.withoutPlace.asReadonly();
-
-    /** {@link playingNow} without the films asleep ({@link placeRested}). */
-    readonly connectedNow: Signal<readonly string[]> =
-        this.connected.asReadonly();
-
-    /**
-     * IDEE-160: of {@link playingNow}, what keeps a paused download waiting.
-     * Written by the downloads' pause, read by the player: a film in a long
-     * pause gives its place back only when something waits for it.
-     */
-    readonly awaited = signal<readonly string[]>([], { equal: sameUrls });
 
     constructor() {
         // C319 b: what was read goes back at once as it was kept (a time in
@@ -249,7 +233,6 @@ export class PlayingStreamsService {
             // A refused address opened no place, and a lost one went to
             // somebody else: nothing to count after either.
             const lost = this.lostIds.delete(id);
-            this.restingIds.delete(id);
             if (!this.refusedIds.delete(id) && !lost) {
                 this.stopped.push({ url, at: now() });
                 this.stopCount.update((count) => count + 1);
@@ -265,11 +248,6 @@ export class PlayingStreamsService {
     }
 
     private tellPlaces(): void {
-        this.connected.set(
-            [...this.playing]
-                .filter(([id]) => !this.restingIds.has(id))
-                .map(([, url]) => url)
-        );
         const held = this.placesHeld();
         this.withoutPlace.set([
             ...new Set(
@@ -329,25 +307,7 @@ export class PlayingStreamsService {
     }
 
     placeBack(url: string): void {
-        this.markPlace(url, (id) => {
-            this.lostIds.delete(id);
-            this.restingIds.delete(id);
-        });
-    }
-
-    /**
-     * IDEE-160: the film a player shows on `url` is asleep in a long pause,
-     * its connection closed at `at`. Told as a place lost, never as a stop of
-     * ours: somebody may have taken it while he had paused, and nothing says
-     * so. What starts next on the account asks for it, and waits until the
-     * provider counts nobody. {@link placeBack}: he plays it again.
-     */
-    placeRested(url: string, at: number): void {
-        this.markPlace(url, (id) => {
-            this.lostIds.add(id);
-            this.restingIds.add(id);
-        });
-        this.noteLoss(url, at);
+        this.markPlace(url, (id) => this.lostIds.delete(id));
     }
 
     /** The addresses the players show now without a place ({@link placeLost}). */
@@ -532,8 +492,4 @@ export function notePlayingStream(
     // the page that hears the failure reads the answer at once — the
     // effect comes after.
     return () => untracked(note);
-}
-
-function sameUrls(a: readonly string[], b: readonly string[]): boolean {
-    return a.join('\n') === b.join('\n');
 }

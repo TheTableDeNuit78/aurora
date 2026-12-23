@@ -1,28 +1,14 @@
-import {
-    createServer,
-    request as forwardRequest,
-    type IncomingMessage,
-    type ServerResponse,
-} from 'node:http';
+import { createServer, request as forwardRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { xtreamMockServer } from '../electron-test-fixtures';
 
 /** Delay, in ms, per Xtream `action` (`get_live_streams`, `get_series`…). */
 export type XtreamActionDelays = Partial<Record<string, number>>;
 
-/** Changes an answer in place, before it is sent on. */
+/** Changes a detail's answer in place, before it is sent on. */
 export type XtreamDetailChange = (body: {
     info: Record<string, unknown>;
-    /** The account itself, asked without an `action`. */
-    user_info: Record<string, unknown>;
 }) => void;
-
-/** Every film of the portal: this file, sent slowly enough to be paused. */
-export interface TrickledFilm {
-    readonly file: Buffer;
-    readonly type: string;
-    readonly bytesPerSecond: number;
-}
 
 export interface SlowXtreamPortal {
     /** The server URL to give the account instead of the mock's. */
@@ -39,8 +25,6 @@ export interface SlowXtreamPortal {
      * on arrival, before the delay (3B-COMPTE-NEUF-DL-E2E).
      */
     asked(action: string): number;
-    /** How many connections read a {@link TrickledFilm} now. */
-    filmsRead(): number;
     close(): Promise<void>;
 }
 
@@ -51,28 +35,17 @@ export interface SlowXtreamPortal {
  * gets to see it.
  */
 export async function startSlowXtreamPortal(
-    initialDelays: XtreamActionDelays = {},
-    film?: TrickledFilm
+    initialDelays: XtreamActionDelays = {}
 ): Promise<SlowXtreamPortal> {
     let delays = { ...initialDelays };
     const changes = new Map<string, XtreamDetailChange>();
     const arrived = new Map<string, number>();
-    const films = new Set<ServerResponse>();
     const upstream = new URL(xtreamMockServer);
     const server = createServer((request, response) => {
         const url = new URL(request.url ?? '/', 'http://proxy.invalid');
-        if (film && url.pathname.startsWith('/movie/')) {
-            films.add(response);
-            response.on('close', () => films.delete(response));
-            trickle(film, request, response);
-            return;
-        }
         const action = url.searchParams.get('action') ?? '';
         arrived.set(action, (arrived.get(action) ?? 0) + 1);
-        const change =
-            url.pathname === '/player_api.php'
-                ? changes.get(action)
-                : undefined;
+        const change = changes.get(action);
         const headers = { ...request.headers, host: upstream.host };
         // An answer to rewrite is read here: never compressed.
         if (change) delete headers['accept-encoding'];
@@ -126,40 +99,10 @@ export async function startSlowXtreamPortal(
             else changes.delete(action);
         },
         asked: (action) => arrived.get(action) ?? 0,
-        filmsRead: () => films.size,
         close: () =>
             new Promise<void>((resolve) => {
                 server.closeAllConnections();
                 server.close(() => resolve());
             }),
     };
-}
-
-function trickle(
-    { file, type, bytesPerSecond }: TrickledFilm,
-    request: IncomingMessage,
-    response: ServerResponse
-): void {
-    const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '');
-    const start = range ? Number(range[1]) : 0;
-    const last = file.length - 1;
-    const end = range?.[2] ? Math.min(Number(range[2]), last) : last;
-    response.writeHead(range ? 206 : 200, {
-        'content-type': type,
-        'accept-ranges': 'bytes',
-        'content-length': end - start + 1,
-        ...(range
-            ? { 'content-range': `bytes ${start}-${end}/${file.length}` }
-            : {}),
-    });
-    let sent = start;
-    const tick = setInterval(() => {
-        const next = Math.min(sent + bytesPerSecond / 10, end + 1);
-        response.write(file.subarray(sent, next));
-        sent = next;
-        if (sent <= end) return;
-        clearInterval(tick);
-        response.end();
-    }, 100);
-    response.on('close', () => clearInterval(tick));
 }

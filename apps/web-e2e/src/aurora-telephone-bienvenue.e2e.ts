@@ -24,6 +24,21 @@ async function bienvenue(page: Page, adresse = '/workspace/dashboard') {
     await page.goto(adresse);
     const bloc = page.getByTestId('welcome-account');
     await expect(bloc).toBeVisible({ timeout: 30_000 });
+    // Elle monte pendant 380 ms (empty-state.component.scss) : une boîte lue
+    // avant la fin tombe à côté (43,99998 px pour 44).
+    await page
+        .locator('app-empty-state')
+        .first()
+        .evaluate(async (racine) => {
+            const finies = racine
+                .getAnimations({ subtree: true })
+                .filter((a) =>
+                    Number.isFinite(
+                        Number(a.effect?.getComputedTiming().endTime)
+                    )
+                );
+            await Promise.all(finies.map((a) => a.finished.catch(() => null)));
+        });
     return bloc;
 }
 
