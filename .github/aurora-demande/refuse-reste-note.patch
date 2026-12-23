@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+index 3a6ec56..cc5607b 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+@@ -267,7 +267,7 @@ export class UnifiedCollectionDataService {
+                 mode === 'favorites'
+                     ? this.favoritesData.removeFavorite(item)
+                     : this.recentData.removeRecentItem(item)
+-            ).finally(noted);
++            ).then(() => noted?.());
+         } catch (error) {
+             const back = this.leaving.refused(item.uid);
+             if (back) this.allItems.update(back);

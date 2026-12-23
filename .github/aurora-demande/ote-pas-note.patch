@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+index 3a6ec56..c2f2218 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+@@ -260,7 +260,7 @@ export class UnifiedCollectionDataService {
+         // show the last visit's rows, this one among them.
+         noteCollectionWrite(mode);
+         const noted =
+-            mode === 'favorites' ? this.noteStar(item, false) : undefined;
++            undefined;
+         try {
+             await this.saved(
+                 mode,
