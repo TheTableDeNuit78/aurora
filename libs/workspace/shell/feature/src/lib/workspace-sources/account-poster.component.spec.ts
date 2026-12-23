@@ -67,6 +67,11 @@ const FACTS: Record<string, AccountFacts> = {
     },
     bureau: ok(NOW / 1000 + 224.5 * DAY, 0, 3, 90),
     down: { ...CHECKING_FACTS, reach: 'unreachable' },
+    // Asked, not answered yet: the date is the one read last time.
+    asked: {
+        ...CHECKING_FACTS,
+        expiresAtSeconds: Date.UTC(2027, 1, 1, 12) / 1000,
+    },
     garage: { ...ok(NOW / 1000 + 30 * DAY, 0, 1, 80), disabled: true },
 };
 
@@ -156,6 +161,25 @@ describe('AccountPosterComponent (T19 Comptes)', () => {
         expect(q('.cards')).toBeNull();
         expect(read(q('.add-row__add'))).toBe('Ajouter un second compte');
         expect(q('.add-row__hint')).toBeNull();
+    });
+
+    it('shows the date read last time while the provider is asked: « Vérification… », no connections or server yet', () => {
+        const asked = account('asked', 'Mon abonnement');
+        const { element } = render({ account: asked, others: [SALON, asked] });
+        const q = (selector: string) => element.querySelector(selector);
+
+        expect(read(q('.poster__big'))).toBe('2 mois.');
+        expect(read(q('.poster__sentence b'))).toBe('1er février 2027');
+        expect(read(q('.state'))).toBe('Vérification…');
+        expect(q('.state')?.classList).toContain('state--neutral');
+        expect(read(element)).toContain('mesure en cours…');
+
+        // Its card too: its days, and its place, are there from the start.
+        const cards = [...element.querySelectorAll('.card')].map(read);
+        expect(cards).toHaveLength(2);
+        expect(cards[0]).toContain('Salon');
+        expect(cards[1]).toContain('74 jours');
+        expect(cards[1]).toContain('Vérification…');
     });
 
     it('sets the other accounts as cards, the most urgent first, a click opening one', () => {
@@ -451,6 +475,53 @@ describe('AccountPosterComponent (T19 Comptes)', () => {
         fixture.componentInstance.clean.subscribe(() => heard++);
         clean.click();
         expect(heard).toBe(1);
+    });
+
+    it('offers to take over from the other Xtream accounts, the one ending first at the head, once its catalogue is there (idea 159)', () => {
+        const stalker = { _id: 'mac', title: 'Mac', macAddress: '00' };
+        const inputs = {
+            account: OPEN,
+            others: [SALON, CHALET, stalker],
+            canTakeOver: true,
+        };
+        const takeover = (element: HTMLElement) =>
+            element.querySelector<HTMLButtonElement>(
+                '[data-test-id="account-takeover"]'
+            );
+        // No other Xtream account, an open one that is not, or a phone's app,
+        // which prepares its catalogue too but has no base to write in: nothing.
+        for (const none of [
+            { ...inputs, others: [stalker] },
+            { ...inputs, canTakeOver: false, canPrepare: true },
+        ])
+            expect(takeover(render(none).element)).toBeNull();
+
+        const { fixture, element } = render(inputs);
+        const button = takeover(element) as HTMLButtonElement;
+        expect(read(button)).toBe('Reprendre depuis un autre compte');
+        const ready = (catalogue: unknown, busy = false) => {
+            fixture.componentRef.setInput('catalogue', catalogue);
+            fixture.componentRef.setInput('busy', busy);
+            fixture.detectChanges();
+            return !button.disabled;
+        };
+        const full = { movies: 0, series: 0, live: 1 };
+        expect(ready(null)).toBe(false);
+        expect(ready('unknown')).toBe(false);
+        expect(ready({ movies: 0, series: 0, live: 0 })).toBe(false);
+        expect(ready(full, true)).toBe(false);
+        expect(button.title).toBe(
+            'Disponible dès que le catalogue de ce compte est prêt'
+        );
+        expect(ready(full)).toBe(true);
+        expect(button.title).toBe('');
+
+        const heard: string[][] = [];
+        fixture.componentInstance.takeOver.subscribe((from) =>
+            heard.push(from.map(({ _id }) => _id))
+        );
+        button.click();
+        expect(heard).toEqual([['chalet', 'salon']]);
     });
 
     it('opens an expired account with its date, no timeline, and no connections, as its card', () => {

@@ -11,6 +11,8 @@ import { Injectable } from '@angular/core';
 import {
     getXtreamPendingRestoreStorageKey,
     normalizeContentMetadataPatch,
+    XTREAM_CONTENT_AS_COLUMNS,
+    xtreamContentFromColumns,
 } from '@iptvnator/shared/interfaces';
 import { sourceProfileStorageKey } from './source-sync/source-profile-storage';
 import type {
@@ -53,6 +55,8 @@ export interface XtreamContent {
     added_at?: string;
     viewed_at?: string;
     position?: number | null;
+    /** Idea 115: found in spite of a typo, nothing holding the term as typed. */
+    nearMatch?: boolean;
 }
 
 export interface XtreamPlaylist {
@@ -542,7 +546,15 @@ export class DatabaseService {
         playlistId: string,
         type: 'live' | 'movie' | 'series'
     ): Promise<XtreamContent[]> {
-        return await window.electron.dbGetContent(playlistId, type);
+        const answer = await window.electron.dbGetContent(
+            playlistId,
+            type,
+            XTREAM_CONTENT_AS_COLUMNS
+        );
+        // Rows: from a bridge that does not know the text.
+        return typeof answer === 'string'
+            ? xtreamContentFromColumns<XtreamContent>(answer)
+            : answer;
     }
 
     /**
@@ -662,19 +674,22 @@ export class DatabaseService {
     }
 
     /**
-     * Search content within a playlist
+     * Search content within a playlist. `nearly`: when nothing holds the
+     * term as typed, the titles nearest to it (idea 115).
      */
     async searchXtreamContent(
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden?: boolean
+        excludeHidden?: boolean,
+        nearly?: boolean
     ): Promise<XtreamContent[]> {
         return await window.electron.dbSearchContent(
             playlistId,
             searchTerm,
             types,
-            excludeHidden
+            excludeHidden,
+            nearly
         );
     }
 
@@ -1067,6 +1082,35 @@ export class DatabaseService {
             console.error('Error getting content by xtream ID:', error);
             return null;
         }
+    }
+
+    /**
+     * Several titles of one kind in one request, in the order asked: null for
+     * one that is gone. The request refused, each title is read on its own, so
+     * that one unreadable title never takes the others away. Never rejects.
+     */
+    async getContentByXtreamIds(
+        xtreamIds: readonly number[],
+        playlistId: string,
+        contentType: 'live' | 'movie' | 'series'
+    ): Promise<(XtreamContent | null)[]> {
+        if (xtreamIds.length === 0) return [];
+        if (typeof window.electron?.dbGetContentByXtreamIds === 'function') {
+            try {
+                return await window.electron.dbGetContentByXtreamIds(
+                    [...xtreamIds],
+                    playlistId,
+                    contentType
+                );
+            } catch (error) {
+                console.error('Error getting content by xtream IDs:', error);
+            }
+        }
+        return Promise.all(
+            xtreamIds.map((xtreamId) =>
+                this.getContentByXtreamId(xtreamId, playlistId, contentType)
+            )
+        );
     }
 }
 

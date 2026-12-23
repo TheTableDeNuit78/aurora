@@ -24,13 +24,29 @@
                      tell no channel apart (Aurora's live cards). -->
                 <span class="channel-logo-fallback">{{ initials() }}</span>
             }
-            @if (logo()) {
+            <!-- One picture per address: a list that reuses its rows (M3U)
+                 kept the last channel's logo under the new name until the new
+                 one came, and a failed one hid all that followed. -->
+            @for (address of logoAddresses(); track address) {
                 <img
+                    appLogoLoaded
                     class="channel-logo"
-                    [src]="logo()"
-                    (error)="onLogoError($event)"
+                    [src]="address"
+                    [style.display]="logoFailed() ? 'none' : null"
+                    (error)="logoFailed.set(true)"
                     alt=""
                 />
+                @if (!logoFailed()) {
+                    <!-- Under the logo until it has painted, as on the tiles:
+                         a site that no longer answers left an empty square for
+                         21 s. Drawn from data-initials: as text, the row would
+                         say them. -->
+                    <span
+                        class="channel-logo-waiting"
+                        data-test-id="channel-logo-waiting"
+                        [attr.data-initials]="initials()"
+                    ></span>
+                }
             }
             @if (starting()) {
                 <!-- 3R-CASE-ROND-SONDE: it starts — over the logo, as on its
@@ -45,6 +61,15 @@
         <div class="channel-details">
             <div class="channel-name-row">
                 <div class="channel-name">{{ displayName() }}</div>
+                @if (showEpg() ? null : seenQuality(); as seen) {
+                    <!-- The guide off, the row has this line only. -->
+                    <span
+                        class="epg-time epg-seen"
+                        data-test-id="channel-seen-quality"
+                        [attr.title]="'CHANNELS.SEEN_QUALITY' | translate"
+                        >{{ seen }}</span
+                    >
+                }
                 @if (showEpg() && catchupAvailable()) {
                     <mat-icon
                         class="catchup-badge"
@@ -68,7 +93,20 @@
                     <div class="epg-title epg-title--now">
                         {{ program.title }}
                     </div>
-                    <div class="epg-timeline">
+                    <div
+                        class="epg-timeline"
+                        [class.epg-timeline--seen]="seenQuality()"
+                    >
+                        @if (seenQuality(); as seen) {
+                            <span
+                                class="epg-time epg-seen"
+                                data-test-id="channel-seen-quality"
+                                [attr.title]="
+                                    'CHANNELS.SEEN_QUALITY' | translate
+                                "
+                                >{{ seen }}</span
+                            >
+                        }
                         <span class="epg-time">{{
                             programDisplayMs(
                                 program.start,
@@ -92,6 +130,16 @@
                     </div>
                 } @else {
                     <div class="epg-placeholder">
+                        @if (seenQuality(); as seen) {
+                            <span
+                                class="epg-seen"
+                                data-test-id="channel-seen-quality"
+                                [attr.title]="
+                                    'CHANNELS.SEEN_QUALITY' | translate
+                                "
+                                >{{ seen }}</span
+                            >
+                        }
                         {{ 'EPG.NO_PROGRAM_INFO' | translate }}
                     </div>
                 }

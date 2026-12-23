@@ -8,9 +8,23 @@
  */
 import {
     foldSearchIndexLetters,
-    foldSearchLetters,
     titleLanguageLabel,
 } from '@iptvnator/shared/interfaces';
+import {
+    hasWordJoiner,
+    normalizeGluedSearchText,
+    normalizeSearchMatchText,
+    scoreFoldedTitle,
+    scoreNormalizedSearchText,
+} from '@iptvnator/shared/interfaces/title-search';
+
+// The rule itself is shared with the search of the web and the phone (3.47).
+export {
+    hasWordJoiner,
+    normalizeGluedSearchText,
+    normalizeSearchMatchText,
+    scoreNormalizedSearchText,
+};
 
 /** Minimum length the trigram FTS index can match (trigram = 3 chars). */
 const MIN_COMPOUND_WORD_LENGTH = 3;
@@ -57,61 +71,6 @@ function getCaseVariants(value: string): string[] {
     }
 
     return [...variants];
-}
-
-// Search case folding is deliberately locale-invariant (toLowerCase, not
-// toLocaleLowerCase). Under a Turkish or Azeri locale toLocaleLowerCase maps
-// ASCII "I" to the dotless "ı" and folds the dotted "İ" its own way, so the
-// same title would be found or missed depending on the user's OS locale, and
-// the query would not line up with the SQLite FTS index, which folds
-// locale-invariantly. Issue #609: "İnş" and "inş" returned different results.
-//
-// 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5 (window 5, 12 Dec 2026): the letters no
-// accent comes off are folded too (`foldSearchLetters`: « Cœur » → "coeur",
-// « Białystok » → "bialystok", the Greek final « ς » → "σ"), as the index
-// reads its titles — the ranking (`scoreSearchTextMatch`) dropped every title
-// the index found through them. The same fold on both sides keeps each match.
-export function normalizeSearchMatchText(value: unknown): string {
-    return typeof value === 'string'
-        ? foldSearchLetters(
-              value
-                  .normalize('NFKD')
-                  .replace(/[\u0300-\u036f]/g, '')
-                  .toLowerCase()
-          )
-              .replace(/[^\p{L}\p{N}]+/gu, ' ')
-              .trim()
-              .replace(/\s+/g, ' ')
-        : '';
-}
-
-/**
- * The signs that join two parts of one word — apostrophes (« l'homme »,
- * « l’homme », « Grey's ») and hyphens (« Spider-Man ») — between two
- * letters or digits. Typed without them (« lhomme », « spiderman »), the word
- * is their glued form (3R-RECHERCHE-SANS-ACCENTS-F5, Hugo, 9 Dec 2026).
- */
-const WORD_JOINER_REGEXP =
-    /(?<=[\p{L}\p{N}\p{M}])['’‘ʼ`´\-‐‑](?=[\p{L}\p{N}])/gu;
-const WORD_JOINER_CHARACTER_REGEXP = /['’‘ʼ`´\-‐‑]/u;
-
-/**
- * `normalizeSearchMatchText` with the word joiners taken out first: « À
- * l’homme » → "a lhomme", « Spider-Man » → "spiderman".
- */
-export function normalizeGluedSearchText(value: unknown): string {
-    return typeof value === 'string'
-        ? // The joiners before NFKD, which turns « ´ » into a space and a
-          // mark; a decomposed « é » keeps its mark before the joiner.
-          normalizeSearchMatchText(value.replace(WORD_JOINER_REGEXP, ''))
-        : '';
-}
-
-/** Whether the glued form of `value` can differ from its normal one. */
-export function hasWordJoiner(value: unknown): boolean {
-    return (
-        typeof value === 'string' && WORD_JOINER_CHARACTER_REGEXP.test(value)
-    );
 }
 
 function normalizeSqlSearchText(value: unknown): string {
@@ -253,6 +212,36 @@ export function buildFoldedWordFtsMatchQuery(
  */
 export function buildGluedCompoundFtsMatchQuery(word: string): string {
     return buildFtsMatchQueryFromTokenGroups([getGluedWordSpellings(word)]);
+}
+
+/** The match query for a joined word intact (« a&e »), or glued. */
+export function buildIntactCompoundFtsMatchQuery(word: string): string {
+    return buildFtsMatchQueryFromTokenGroups([
+        [...getCompoundWordVariants(word), ...getGluedWordSpellings(word)],
+    ]);
+}
+
+/**
+ * The match query that gives every title either pass of the search finds by
+ * one word of the term (5-RECHERCHE-FILTRES-F3), and some more: a plain word
+ * as the folded pass asks for it; a joined one by its own words of 3 letters
+ * or more (« l'homme » → "homme"), intact or glued. '' when it has no such
+ * word: the index alone does not give them all (« l'ho » also finds « LAT -
+ * Shoes », which starts with its « l »). A word with a spelling under 3
+ * letters is left out too: the index is never asked for that one.
+ */
+export function buildHeldWordFtsMatchQuery({
+    compound,
+    tokenGroups,
+}: SearchWordPlan): string {
+    const indexed = tokenGroups.filter((tokens) =>
+        tokens.every((token) => [...token].length >= MIN_COMPOUND_WORD_LENGTH)
+    );
+    if (compound === null || indexed.length === 0) {
+        return indexed.map(buildFoldedWordFtsMatchQuery).join(' AND ');
+    }
+    const ownWords = buildFtsMatchQueryFromTokenGroups(indexed);
+    return `((${ownWords}) OR ${buildIntactCompoundFtsMatchQuery(compound)})`;
 }
 
 /**
@@ -401,6 +390,23 @@ export function buildLabelledTitleLikePatterns(token: string): string[] {
     );
 }
 
+/** What `titleLanguageLabel` reads between a two-letter label and the name. */
+const LABEL_HEAD_ENDS = [' -*', '- *', ': *', ' : *', '|*', ' |*', '  *'];
+
+/**
+ * GLOB patterns (they keep the case) of the titles a term of two letters
+ * meets by their language label alone: « fr » and « FR - DAZN 1 », tens of
+ * thousands, would hide « France 2 » (idea 117). « It - Chapter 2 » is a
+ * name. [] for letters that are no label (« up », « M6 »).
+ */
+export function buildLabelHeadGlobPatterns(searchTerm: string): string[] {
+    const label = normalizeSearchMatchText(searchTerm).toUpperCase();
+    return /^[A-Z]{2}$/.test(label) &&
+        titleLanguageLabel(`${label} - a`).language !== null
+        ? LABEL_HEAD_ENDS.map((end) => `${label}${end}`)
+        : [];
+}
+
 /**
  * One whitespace-delimited search word with its token groups. `compound` is
  * the intact word when it contains internal punctuation (see
@@ -492,98 +498,8 @@ function scoreSearchTextForm(
     searchTerm: string,
     normalize: (text: unknown) => string
 ): number | null {
-    const searchText = normalize(searchTerm);
-    const score = scoreNormalizedSearchText(normalize(value), searchText);
-    if (
-        score === 0 ||
-        typeof value !== 'string' ||
-        !searchText ||
-        // The name is a piece of the title: missed by the whole title, it
-        // can only be reached by a short first word, anchored to its start.
-        (score === null && searchText.split(' ')[0].length > 2)
-    ) {
-        return score;
-    }
-
-    // A provider's language label is not part of the name the cards show
-    // (window 5, 22 Nov 2026): "FR - Up (2009)" is found by "up", a short
-    // first word staying anchored to the start of the name; and "FR - Le
-    // Parrain (1972)" ranks as a name starting with "le parrain", above
-    // "FR - Get Gotti : Le parrain doit tomber", which only contains it.
-    const { name, language } = titleLanguageLabel(value);
-    if (language === null) {
-        return score;
-    }
-    const nameScore = scoreNormalizedSearchText(normalize(name), searchText);
-    if (nameScore === null) {
-        return score;
-    }
-    return score === null ? nameScore : Math.min(score, nameScore);
-}
-
-/** Exported for the French names of S1-7, folded once (`tmdb-card-titles`). */
-export function scoreNormalizedSearchText(
-    candidateText: string,
-    searchText: string
-): number | null {
-    if (!candidateText || !searchText) {
-        return null;
-    }
-
-    const searchTokens = searchText.split(' ');
-    const candidateTokens = candidateText.split(' ');
-    const firstSearchToken = searchTokens[0];
-
-    if (
-        firstSearchToken.length <= 2 &&
-        !candidateText.startsWith(firstSearchToken)
-    ) {
-        // Short first tokens stay prefix-anchored to keep one-letter noise
-        // out, but a multi-token phrase ("a e" from "A&E") may still match as
-        // a whole word sequence anywhere in the title ("US: A&E").
-        if (
-            searchTokens.length > 1 &&
-            ` ${candidateText} `.includes(` ${searchText} `)
-        ) {
-            return 40;
-        }
-        return null;
-    }
-
-    if (candidateText === searchText) {
-        return 0;
-    }
-
-    if (
-        candidateText.startsWith(searchText) &&
-        (searchTokens.length > 1 || firstSearchToken.length <= 2)
-    ) {
-        return 10;
-    }
-
-    if (candidateTokens.some((token) => token.startsWith(searchText))) {
-        return 20;
-    }
-
-    if (
-        searchTokens.every((searchToken) =>
-            candidateTokens.some((candidateToken) =>
-                candidateToken.startsWith(searchToken)
-            )
-        )
-    ) {
-        return 30;
-    }
-
-    if (candidateText.includes(searchText)) {
-        return 40;
-    }
-
-    if (
-        searchTokens.every((searchToken) => candidateText.includes(searchToken))
-    ) {
-        return 50;
-    }
-
-    return null;
+    return scoreFoldedTitle(normalize(value), normalize(searchTerm), () => {
+        const { name, language } = titleLanguageLabel(value);
+        return language === null ? null : normalize(name);
+    });
 }

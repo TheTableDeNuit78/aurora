@@ -5,6 +5,7 @@ import {
     accountServerLine,
     AccountFacts,
     accountInitials,
+    accountPill,
     accountState,
     accountTimeLeft,
     accountTimeline,
@@ -95,6 +96,22 @@ describe('account poster (T19 Comptes)', () => {
         );
         expect(down).toEqual({ kind: 'unreachable' });
         expect(accountState(down)).toBe('ko');
+    });
+
+    it('counts from the date read last time while the provider is asked, its pill still grey; a date gone by since says nothing', () => {
+        const waiting = { ...CHECKING_FACTS, expiresAtSeconds: MARCH_20 };
+        const left = accountTimeLeft(waiting, NOW);
+        expect(left).toEqual({
+            kind: 'active',
+            days: 121,
+            ends: new Date(MARCH_20 * 1000),
+        });
+        expect(accountState(accountPill(waiting, left))).toBe('neutral');
+        const answered = facts({ expiresAtSeconds: MARCH_20 });
+        expect(accountState(accountPill(answered, left))).toBe('ok');
+        expect(
+            accountTimeLeft({ ...CHECKING_FACTS, expiresAtSeconds: NOV_2 }, NOW)
+        ).toEqual({ kind: 'checking' });
     });
 
     it('writes months from 60 days on (« 4 mois. »), days below', () => {

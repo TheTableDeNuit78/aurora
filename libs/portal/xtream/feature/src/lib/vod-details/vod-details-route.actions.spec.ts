@@ -5,6 +5,8 @@ import {
     output,
     signal,
     ChangeDetectionStrategy,
+    afterEveryRender,
+    Injector,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -69,7 +71,9 @@ class StubPortalInlinePlayerComponent {
     readonly sourcePinRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
     readonly playbackFailed = output<unknown>();
-    readonly timeUpdate = output<unknown>();
+    readonly hearTime = input<
+        ((event: { currentTime: number; duration: number }) => void) | null
+    >(null);
     readonly closed = output<void>();
     readonly backClicked = output<void>();
     readonly streamUrlCopied = output<void>();
@@ -301,6 +305,8 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                         }),
                         revealFile,
                         playDownload,
+                        // Idea 130: a format the app does not read.
+                        openDownloadHere: async () => ({ success: false }),
                     },
                 },
                 {
@@ -469,6 +475,28 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         expect(
             host.querySelector('app-portal-detail-shell')?.classList
         ).toContain('shell-host--watch');
+
+        // 5-FILM-TEMPS-REVERIFIE-LA-FICHE-F1: the sheet hears each second of
+        // its film, and is not checked for it.
+        const hears = jest.spyOn(
+            fixture.componentInstance['msUi'],
+            'handleInlineTimeUpdate'
+        );
+        const plays = async (currentTime: number) => {
+            inlinePlayer.hearTime()?.({ currentTime, duration: 5_400 });
+            await new Promise((resolve) => setTimeout(resolve, 30));
+        };
+        await plays(8);
+        let checks = 0;
+        afterEveryRender(() => checks++, {
+            injector: TestBed.inject(Injector),
+        });
+        // The counter asks for a first check itself.
+        await plays(9);
+        checks = 0;
+        await plays(10);
+        expect(hears).toHaveBeenCalledTimes(3);
+        expect(checks).toBe(0);
     });
     // The old sheet's row (fiche-film.md « La rangée des boutons »): Lire ·
     // Télécharger · ☆ · ⋯ — IPTVnator's « watched » toggle kept before ⋯.
@@ -492,9 +520,20 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             '[data-testid="vod-download-start"]'
         );
         expect(download?.classList).toContain('play-btn--secondary');
-        expect(
-            download?.querySelector('.play-btn__label')?.textContent?.trim()
-        ).toBeTruthy();
+        const label = () =>
+            host
+                .querySelector(
+                    '[data-testid="vod-download-start"] .play-btn__label'
+                )
+                ?.textContent?.trim();
+        expect(label()).toBe('DOWNLOADS.DOWNLOAD');
+        // Idea 133: its size too, when the provider scanned the file.
+        selectedItem.set({
+            ...sparseItem(),
+            info: { bitrate: 6251, duration: '02:09:04' },
+        } as unknown as XtreamVodDetails);
+        fixture.detectChanges();
+        expect(label()).toBe('DOWNLOADS.DOWNLOAD_ABOUT');
         expect(
             host
                 .querySelector('[data-testid="vod-favorite-toggle"] mat-icon')

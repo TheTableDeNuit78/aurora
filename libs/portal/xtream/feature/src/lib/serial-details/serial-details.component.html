@@ -110,6 +110,10 @@
                     {{ status }}
                 </app-meta-chip>
             }
+            <app-pc-film-chip
+                [seriesId]="selectedItem()?.series_id"
+                [playlistId]="currentPlaylistId()"
+            />
             <app-age-rating-chip [certifications]="info.tmdb_certifications" />
             @for (country of hero.countryChips(); track country.label) {
                 <app-meta-chip>{{ country.label }}</app-meta-chip>
@@ -140,7 +144,7 @@
                 [providerSilent]="titleFailure.providerSilent()"
                 (playbackFailed)="handleInlinePlaybackFailed()"
                 (playbackStarted)="handleInlinePlaybackStarted($event)"
-                (timeUpdate)="handleInlineTimeUpdate($event)"
+                [hearTime]="handleInlineTimeUpdate"
                 (closed)="closeInlinePlayer()"
                 (streamUrlCopied)="showCopyNotification()"
                 [castAvailable]="tvCast.available"

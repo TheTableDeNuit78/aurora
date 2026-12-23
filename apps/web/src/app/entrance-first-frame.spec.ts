@@ -54,9 +54,60 @@ const LATER: Record<string, string> = {
         'the rows come one after the other, the first at once',
     'workspace-dashboard-rails.component.scss 184ms':
         'the same, from the sixth row on',
-    'catalog-card-menu.component.ts 0s': 'the menu leaves, at once',
+    'styles.scss 0s': 'a closed menu or list leaves, at once',
     'styles.scss opacity 1s step-end':
         'a closed dialog’s veil holds until the next one’s is there',
+};
+/** What may move without end: it is gone once the thing is there, or over. */
+const WITHOUT_END: Record<string, string> = {
+    'initial-splash-spin': 'the page is not there yet',
+    'startup-pass': 'the app starts',
+    'startup-turn': 'the same',
+    'aurora-loading-turn': 'an account is read',
+    'aurora-loading-beat': 'the same',
+    'workspace-loading-overlay-pass': 'the same, from the add dialog',
+    'workspace-loading-overlay-beat': 'the same',
+    'welcome-spin': 'the account typed is checked',
+    'skeleton-shimmer': 'a list is on its way',
+    'context-skeleton-shimmer': 'the categories are',
+    'context-item-count-shimmer': 'their counts are',
+    'grid-ghost-shimmer': 'the next cards are',
+    'downloads-shimmer': 'the downloads are',
+    'rail-now-placeholder-shimmer': 'what is on now is',
+    'epg-timeline-shimmer': 'the guide is',
+    'epg-list-shimmer': 'the same',
+    'catalog-toolbar-spin': 'a catalogue is read again',
+    'header-work-ring-turn': 'the same, said in the bar',
+    'vod-source-spin': 'a film’s other sources are looked for',
+    'speed-test-spin': 'the speed is measured',
+    'download-ring-spin': 'a film is being downloaded',
+    'player-download-turn': 'the same, in the player’s bar',
+    'throughput-monte': 'the same, its speed',
+    'play-btn-launch': 'another player starts',
+};
+/**
+ * What may blur the page behind it: its file, its blur. Each stands once on the
+ * screen, or stays still. Never a card's own tag: there is one per card.
+ */
+const MAY_BLUR: Record<string, string> = {
+    'styles.scss blur(6px)': 'the veil behind a sheet, the page still under it',
+    'styles.scss var(--app-dialog-backdrop-filter, blur(6px))':
+        'the same, behind a dialog',
+    'account-full-sheet.component.scss blur(5px)': 'the same, a full account',
+    'workspace-shell-rail.component.scss var(--app-bar-under-filter, none)':
+        'the bar, over what scrolls under it (Hugo, 23 Dec 2026: it stays)',
+    'workspace-shell-rail.component.scss var(--bar-round-filter, none)':
+        'its rounds, over a sheet’s image on a phone',
+    'workspace-shell-header.component.scss var(--bar-round-filter, none)':
+        'the same',
+    '_detail-view-actions.scss blur(8px)': 'the rounds of the open sheet',
+    'dashboard-hero.component.scss blur(8px)': 'the showcase’s buttons',
+    'dashboard-rail.component.scss blur(12px)':
+        'the arrows of the one row under the mouse',
+    'series-playback-navigation-controls.component.scss blur(16px)':
+        'the player’s two buttons',
+    'unified-favorites-families-phone.scss blur(8px)':
+        'the star of a favourite on a phone, until it is measured',
 };
 /** The opening film plays by itself: no click before it. */
 const NOT_AN_ANSWER = 'apps/web/src/app/intro/startup-intro.ts';
@@ -286,5 +337,66 @@ describe('what enters after a click', () => {
         expect(empty).toEqual([]);
         expect(fades).toBeGreaterThan(50);
         expect([...met].sort()).toEqual(Object.keys(LATER).sort());
+    });
+});
+
+/*
+ * Nothing draws while nothing happens (the phone app, 3.20): one small dot
+ * that beats without end keeps the whole screen drawing, and a phone from
+ * slowing its own down. « Live », an account's dot, an empty page's star beat
+ * a few times, then stay as they are.
+ */
+describe('what moves without end', () => {
+    it('is only what loads, starts or comes in, and goes with it', () => {
+        const others: string[] = [];
+        const met = new Set<string>();
+        for (const [file, text] of app) {
+            for (const [, value] of text.matchAll(/\banimation:\s*([^;]+);/g)) {
+                for (const one of eachOf(value)) {
+                    const words = one.split(' ');
+                    if (!words.includes('infinite')) continue;
+                    const name = words.find((word) => word in WITHOUT_END);
+                    if (name) met.add(name);
+                    else others.push(`${file}: ${one}`);
+                }
+            }
+            for (const [found] of text.matchAll(
+                /\banimation-iteration-count:[^;]*\binfinite\b|\biterations:\s*Infinity\b/g
+            )) {
+                others.push(`${file}: ${found}`);
+            }
+        }
+
+        expect(others).toEqual([]);
+        // It did read them, and no exception outlives its animation.
+        expect([...met].sort()).toEqual(Object.keys(WITHOUT_END).sort());
+    });
+});
+
+/*
+ * A blur is made again at each image that moves under it. A card's « 4K »,
+ * « VF » or watched tag had one, under a ground that hides it: a full grid
+ * made dozens of them again at each image of a scroll.
+ */
+describe('what blurs the page behind it', () => {
+    it('stands once on the screen, never on each card', () => {
+        const others: string[] = [];
+        const met = new Set<string>();
+        for (const [file, text] of app) {
+            for (const [, value] of text.matchAll(
+                /(?<![\w-])(?:-webkit-)?backdrop-filter:\s*([^;]+);/g
+            )) {
+                if (/^none\b/.test(value)) continue;
+                const blur = `${file.split('/').pop()} ${value.replace(/\s+/g, ' ')}`;
+                if (blur in MAY_BLUR) met.add(blur);
+                else others.push(`${file}: ${value}`);
+            }
+            // Set by the code: none today.
+            if (/\bbackdropFilter\b/.test(text)) others.push(file);
+        }
+
+        expect(others).toEqual([]);
+        // It did read them, and no exception outlives its blur.
+        expect([...met].sort()).toEqual(Object.keys(MAY_BLUR).sort());
     });
 });

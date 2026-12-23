@@ -46,8 +46,8 @@ export function upNextOf(controls: UpNextControls): ControlsUpNextDeps {
 
 /**
  * When the "Up next" card shows: a series host supplied the next episode
- * (possibly the first of the following season, which the transport's
- * season-local `canNextEpisode` does not cover), the engine plays series,
+ * (possibly the first one after the extras, which the transport's
+ * `canNextEpisode` does not cover), the engine plays series,
  * the episode has a known length, and its last 30 seconds are reached. Live
  * streams and open-ended VOD never qualify because they have no remaining time
  * to count down. The viewer can dismiss the card for the episode it points to,

@@ -12,7 +12,7 @@ export default [
                 'error',
                 {
                     type: 'attribute',
-                    prefix: 'lib',
+                    prefix: ['app', 'lib'],
                     style: 'camelCase',
                 },
             ],

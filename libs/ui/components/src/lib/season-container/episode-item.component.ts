@@ -14,6 +14,7 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
+    episodeFileBytes,
     getPortalPlaybackProgressPercent,
     isPortalPlaybackInProgress,
     isPortalPlaybackWatched,
@@ -23,6 +24,7 @@ import {
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
 import { episodeOwnName } from '@iptvnator/shared/m3u-utils';
+import { PosterTwins } from '../content-hero/poster-twins.service';
 import { episodeTimeLabel, formatEpisodeAirDate } from './episode-meta.util';
 import {
     EPISODE_DOWNLOAD_ACTIONS,
@@ -73,6 +75,7 @@ export type EpisodeItemLayout = 'list' | 'grid';
 })
 export class EpisodeItemComponent {
     private readonly translate = inject(TranslateService);
+    private readonly twins = inject(PosterTwins);
     readonly downloadPresenter = inject(SeasonDownloadPresenter);
 
     readonly episode = input.required<XtreamSerieEpisode>();
@@ -184,13 +187,39 @@ export class EpisodeItemComponent {
                 .action === EPISODE_DOWNLOAD_ACTIONS.Play
     );
 
+    /** Idea 133: « environ 1,4 Go », on the download button's tooltip. */
+    readonly downloadSize = computed(
+        () =>
+            this.downloadPresenter.sizeText?.(
+                episodeFileBytes(this.episode())
+            ) ?? null
+    );
+
+    /**
+     * What the row writes of its file: « Sur le disque », or on the phone
+     * (idea 143) « Sur ton PC » and how far it is on its way there.
+     */
+    readonly fileMark = computed(() => {
+        if (this.onDisk())
+            return {
+                key: 'DOWNLOADS.ON_DISK',
+                percent: null,
+                testId: 'episode-on-disk',
+            };
+        const state = this.downloadPresenter.pc.of(this.episode())?.state;
+        return state ? { ...state, testId: 'episode-on-pc' } : null;
+    });
+
     /** Images that failed to load: the next one is tried, then the number. */
     private readonly failedStills = signal<ReadonlySet<string>>(new Set());
     readonly stillUrl = computed(() => {
         const failed = this.failedStills();
         const own = this.info()?.movie_image;
+        // The poster is asked as the sheet's head asks it: already there.
         const candidates =
-            this.layout() === 'list' ? [own, this.posterUrl()] : [own];
+            this.layout() === 'list'
+                ? [own, ...this.twins.cardAddresses(this.posterUrl())]
+                : [own];
         return (
             candidates.find(
                 (url): url is string => !!url && !failed.has(url)

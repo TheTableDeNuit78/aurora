@@ -9,6 +9,7 @@ export {
     prepareChannelNameSearch,
     searchChannelsByName,
 } from './lib/channel-list-container/channel-name-search';
+export { openChannelListOnPlaying } from './lib/channel-list-container/channel-list-opening';
 export { calculateEpgProgress } from './lib/channel-list-container/epg-enrichment.util';
 export * from './lib/channel-list-container/channel-context-menu/channel-context-menu.component';
 export * from './lib/channel-list-container/channel-details-dialog/channel-details-dialog.component';
@@ -30,6 +31,7 @@ export * from './lib/portal-detail-shell/content-about.component';
 export * from './lib/portal-detail-shell/detail-template.directives';
 export * from './lib/portal-detail-shell/portal-detail-shell.component';
 export * from './lib/password-visibility-toggle/password-visibility-toggle.directive';
+export * from './lib/pictures-kept/pictures-kept';
 export * from './lib/progress-capsule/progress-capsule.component';
 export * from './lib/resizable/resizable.directive';
 export * from './lib/season-container/episode-skeleton.component';
@@ -74,10 +76,13 @@ export * from './lib/detail-ui/vod-more-menu.model';
 export * from './lib/detail-ui/vod-disk-actions.service';
 export * from './lib/detail-ui/series-hero.state';
 export * from './lib/detail-ui/hero-trailer-backdrop.component';
+export * from './lib/check-list/after-the-image';
+export * from './lib/check-list/check-list-first-rows';
 export * from './lib/dialog-shell/dialog-shell.component';
 export * from './lib/dialog-shell/dialog-shell.directives';
 export * from './lib/dialog-shell/dialog-size';
 
 export * from './lib/detail-ui/age-rating-chip.component';
+export * from './lib/detail-ui/next-episode-day';
 export * from './lib/detail-ui/next-episode-line.component';
 export * from './lib/list-search-field/list-search-field.component';

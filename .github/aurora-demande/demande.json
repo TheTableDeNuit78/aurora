@@ -1,16 +1,17 @@
 {
- "source": "019c7ce14923d0428a5c1efd88d2eb99c5db2671",
+ "source": "4411e4a797e07fdede8fa2707566f1d745932cd8",
  "lots": [
-  "commit",
-  "database-electron.service.spec.ts",
-  "vraie-app.json"
+  "f2",
+  "son-vorbis.cjs",
+  "phone-page.test.mjs",
+  "son-vorbis-e2e.json"
  ],
- "base": "36c9e1f3805d15b4a0dac154eade51f34c0c48d1",
- "copie": null,
+ "base": "c34017152faf5a23846e84256cee7d8db54a9888",
+ "copie": "f2",
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-demarrage.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/son-vorbis-preuve.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "images": []
   }
@@ -18,9 +19,50 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/services/src/lib/database-electron.service.spec.ts"
+   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "mobile-shell/tests/phone-page.test.mjs"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "son-vorbis-1",
+    "specs": [
+     "libs/shared/interfaces/src/lib/phone-app.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la page ne demande jamais rien à l’app"
+   },
+   {
+    "id": "son-vorbis-2",
+    "specs": [
+     "libs/shared/interfaces/src/lib/phone-app.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une app d’avant casse la lecture"
+   },
+   {
+    "id": "son-vorbis-3",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le lecteur ne dit pas le son du film"
+   },
+   {
+    "id": "son-vorbis-4",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le lecteur garde l’adresse du fournisseur"
+   }
+  ],
+  "formes": [
+   "apps/web-e2e/src/son-vorbis-preuve.e2e.ts",
+   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
+   "libs/shared/interfaces/src/lib/phone-app.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts"
+  ]
  }
 }

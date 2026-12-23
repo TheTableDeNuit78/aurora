@@ -23,14 +23,22 @@ export function elementPlace(video: HTMLVideoElement): {
 
 /** Where the relay's 0 is, for the controls and the progress; null: none. */
 export function relayTimeline(
-    active: { offsetSeconds: number; durationSeconds: number } | null
-): { offsetSeconds: number; durationSeconds: number } | null {
+    active: RelayTimeline | null
+): RelayTimeline | null {
     return active
         ? {
               offsetSeconds: active.offsetSeconds,
               durationSeconds: active.durationSeconds,
+              ...(active.audioCodec ? { audioCodec: active.audioCodec } : {}),
           }
         : null;
+}
+
+/** The film's clock while relayed, and the sound its resume row keeps. */
+export interface RelayTimeline {
+    readonly offsetSeconds: number;
+    readonly durationSeconds: number;
+    readonly audioCodec?: string;
 }
 
 /**

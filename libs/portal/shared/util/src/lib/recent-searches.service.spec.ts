@@ -27,8 +27,14 @@ describe('RecentSearchesService', () => {
         jest.useRealTimers();
     });
 
-    it('keeps a term of three letters or more once it has stayed two seconds', () => {
+    // « M6 » is a search (idea 117); one letter is not: the next test.
+    it('keeps a term of two letters or more once it has stayed two seconds', () => {
         const service = create();
+
+        service.settle('M6');
+        jest.advanceTimersByTime(2000);
+        expect(service.searches()).toEqual(['M6']);
+        service.clear();
 
         service.settle('orbite');
         jest.advanceTimersByTime(1999);
@@ -39,11 +45,13 @@ describe('RecentSearchesService', () => {
         expect(stored()).toEqual(['orbite']);
     });
 
-    it('drops a term that changes before two seconds, and terms under three letters', () => {
+    it('drops a term that changes before two seconds, and one letter alone', () => {
         const service = create();
 
-        service.settle('or');
+        service.settle('o');
         jest.advanceTimersByTime(5000);
+        service.settle('or');
+        jest.advanceTimersByTime(1000);
         service.settle('orb');
         jest.advanceTimersByTime(1000);
         service.settle('orbite');

@@ -10,6 +10,7 @@ import {
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
     CatalogTitleMatchService,
+    type DownloadItem,
     DownloadsService,
     TmdbEnrichmentService,
     announceContentLanguageChange,
@@ -58,6 +59,7 @@ describe('XtreamActorRouteComponent', () => {
         extra: {
             store?: object;
             downloads?: object;
+            realDownloads?: boolean;
             query?: Record<string, string>;
         } = {}
     ): XtreamActorRouteComponent {
@@ -94,15 +96,16 @@ describe('XtreamActorRouteComponent', () => {
                         ...extra.store,
                     },
                 },
-                {
-                    provide: DownloadsService,
-                    useValue: {
-                        downloads: signal([]),
-                        isDownloaded: () => false,
-                        loadDownloads,
-                        ...extra.downloads,
-                    },
-                },
+                extra.realDownloads
+                    ? DownloadsService
+                    : {
+                          provide: DownloadsService,
+                          useValue: {
+                              isDownloaded: () => false,
+                              loadDownloads,
+                              ...extra.downloads,
+                          },
+                      },
                 {
                     provide: TmdbEnrichmentService,
                     useValue: {
@@ -152,6 +155,17 @@ describe('XtreamActorRouteComponent', () => {
                 [14, 97],
             ])
         );
+        let otherDates = 0;
+        // Written out: a spread would read the date itself.
+        const notTheirs = {
+            stream_id: 15,
+            name: 'Not theirs',
+            category_id: '1',
+            get added() {
+                otherDates += 1;
+                return String(now);
+            },
+        };
         const cast = ['Started', 'Fresh', 'Kept', 'Seen', 'Elsewhere'].map(
             (title, index) => ({
                 id: index + 1,
@@ -169,6 +183,7 @@ describe('XtreamActorRouteComponent', () => {
                         film(12, 'Fresh', 2),
                         film(13, 'Kept', 40),
                         film(14, 'Seen', 2),
+                        notTheirs,
                     ]),
                     currentPlaylist: signal({ id: 'pl-1' }),
                     getProgressPercent: (id: number) => percent().get(id) ?? 0,
@@ -230,10 +245,60 @@ describe('XtreamActorRouteComponent', () => {
             isNew: undefined,
             onDisk: undefined,
         });
+        // « Nouveau » reads the rows found, never the whole catalog.
+        expect(otherDates).toBe(0);
 
         // A position saved meanwhile shows at once.
         percent.set(new Map([[12, 30]]));
         expect(state('Fresh')).toMatchObject({ progress: 30, isNew: false });
+    });
+
+    // The main process tells of a running download twice a second: the whole
+    // filmography was matched and sorted again, its cards checked, each time.
+    it('is left alone while a download advances, and says « Sur le disque » once it ends', async () => {
+        const cast = [
+            {
+                id: 1,
+                media_type: 'movie',
+                title: 'Kept',
+                release_date: '2020-01-01',
+            },
+        ];
+        const page = create(
+            { id: 287, name: 'Test Actor', combined_credits: { cast } },
+            {
+                realDownloads: true,
+                store: {
+                    vodStreams: signal([
+                        { stream_id: 13, name: 'Kept', category_id: '1' },
+                    ]),
+                    currentPlaylist: signal({ id: 'pl-1' }),
+                },
+            }
+        );
+        await settle();
+        const { downloads } = TestBed.inject(DownloadsService);
+        const running: DownloadItem = {
+            id: 1,
+            playlistId: 'pl-1',
+            xtreamId: 13,
+            contentType: 'vod',
+            title: 'Kept',
+            url: 'https://example.com/13.mkv',
+            filePath: 'C:/films/kept.mkv',
+            status: 'downloading',
+        };
+        downloads.set([running]);
+        const shown = page.items();
+        expect(shown).toMatchObject([{ available: true, onDisk: false }]);
+
+        for (const bytesDownloaded of [1_000, 2_000, 3_000]) {
+            downloads.set([{ ...running, bytesDownloaded }]);
+            expect(page.items()).toBe(shown);
+        }
+
+        downloads.set([{ ...running, status: 'completed' }]);
+        expect(page.items()).toMatchObject([{ onDisk: true }]);
     });
 
     // Idée 22, C106 A (Hugo, 22 Nov 2026 at 15:48): « Nouveau » leaves a

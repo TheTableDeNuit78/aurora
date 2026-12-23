@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { afterEveryRender, Component, Injector, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
@@ -29,6 +29,14 @@ function localDateKey(iso: string): string {
     const pad = (n: number) => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+// jsdom has no Element.scrollTo, and the list places itself as it renders.
+beforeAll(() => {
+    if (typeof HTMLElement.prototype.scrollTo !== 'function') {
+        HTMLElement.prototype.scrollTo = (() =>
+            undefined) as HTMLElement['scrollTo'];
+    }
+});
 
 describe('EpgListViewComponent', () => {
     let fixture: ComponentFixture<EpgListViewComponent>;
@@ -118,6 +126,105 @@ describe('EpgListViewComponent', () => {
         setInputs({ activeProgram: live });
         fixture.detectChanges();
         expect(ringed()).toBe(true);
+    });
+
+    // 5-GUIDE-DIRECT-PLACE-1RE-IMAGE-F7: two frames later, each channel opened
+    // showed the top of its day, then jumped.
+    it('opens each channel on the programme on air before any frame runs', () => {
+        jest.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+        const scrollTo = jest
+            .spyOn(HTMLElement.prototype, 'scrollTo')
+            .mockImplementation(() => undefined);
+        jest.spyOn(
+            Element.prototype,
+            'getBoundingClientRect'
+        ).mockImplementation(function (this: Element) {
+            const top = !this.matches('.g-row')
+                ? 0
+                : this.textContent?.includes('Second')
+                  ? 900
+                  : 600;
+            return { top, bottom: top + 60, height: 60 } as DOMRect;
+        });
+        try {
+            setInputs({ programs: [programAt(-1, 120, 'First')] });
+            fixture.detectChanges();
+            expect(scrollTo).toHaveBeenLastCalledWith({
+                top: 592,
+                behavior: 'auto',
+            });
+
+            // Left scrolled away from its programme, its strip shown.
+            component.nowStripVisible.set(true);
+            setInputs({
+                programs: [programAt(-2, 120, 'Second')],
+                channelName: 'Other',
+            });
+            fixture.detectChanges();
+            expect(scrollTo).toHaveBeenLastCalledWith({
+                top: 892,
+                behavior: 'auto',
+            });
+            expect(component.nowStripVisible()).toBe(false);
+        } finally {
+            jest.restoreAllMocks();
+        }
+    });
+
+    // 5-GUIDE-DEFILE-SANS-REVERIFIER-F7: heard in the template, each step of
+    // the scroll checked the guide and every component above it.
+    it('checks nothing while its list scrolls, until the strip changes', async () => {
+        let rowTop = 0;
+        jest.spyOn(
+            Element.prototype,
+            'getBoundingClientRect'
+        ).mockImplementation(function (this: Element) {
+            const top = this.matches('.g-row') ? rowTop : 0;
+            const height = this.matches('.g-row') ? 60 : 400;
+            return { top, bottom: top + height, height } as DOMRect;
+        });
+        jest.spyOn(
+            HTMLElement.prototype,
+            'clientHeight',
+            'get'
+        ).mockReturnValue(400);
+        jest.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(
+            2000
+        );
+        try {
+            setInputs({ programs: [programAt(-1, 120, 'Now')] });
+            fixture.detectChanges();
+            await fixture.whenStable();
+            let checks = 0;
+            afterEveryRender(() => checks++, {
+                injector: TestBed.inject(Injector),
+            });
+            const settle = () =>
+                new Promise((resolve) => setTimeout(resolve, 30));
+            const scrollTo = async (top: number) => {
+                rowTop = top;
+                fixture.nativeElement
+                    .querySelector('.g-list')
+                    .dispatchEvent(new Event('scroll'));
+                await settle();
+            };
+            // The counter asks for a first check itself.
+            await settle();
+            checks = 0;
+
+            await scrollTo(-10);
+            await scrollTo(-20);
+            expect(checks).toBe(0);
+
+            await scrollTo(-200);
+            expect(component.nowStripVisible()).toBe(true);
+            expect(
+                fixture.nativeElement.querySelector('.ns-jump')
+            ).toBeTruthy();
+            expect(checks).toBeGreaterThan(0);
+        } finally {
+            jest.restoreAllMocks();
+        }
     });
 
     it('shows the loading state regardless of programmes', () => {

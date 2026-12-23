@@ -15,11 +15,13 @@ import {
     signal,
     ChangeDetectionStrategy,
 } from '@angular/core';
-import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
+import Hls from 'hls.js';
 import mpegts from 'mpegts.js';
-import { HlsFatalRecovery } from '../web-video-support/hls-fatal-recovery';
-import { hlsWorkerConfig } from '../web-video-support/hls-worker-config';
-import { type Channel, createDevLogger } from '@iptvnator/shared/interfaces';
+import {
+    type Channel,
+    createDevLogger,
+    phoneFilmAddress,
+} from '@iptvnator/shared/interfaces';
 import { releaseVideoPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
 import {
     InlinePlaybackPlayer,
@@ -40,6 +42,8 @@ import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-play
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 import { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
 import { exitOwnedFullscreen } from '../web-video-support/exit-owned-fullscreen.util';
+import { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
+import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
 import {
     clearNativeVideoSources,
     resolveNativeSourceMimeType,
@@ -61,18 +65,22 @@ import { isTouchPhone } from '../player-controls/touch-phone';
 import { titleWantedSound } from './html-video-wanted-sound';
 import { HtmlVideoElementSession } from './html-video-element-session';
 import { noPictureNotice } from './html-video-no-picture';
-import { HtmlVideoMpegTs } from './html-video-mpegts';
+import { HtmlVideoHls } from './html-video-hls';
 import {
-    emitFatalHlsPlaybackError,
-    emitUnsupportedHlsManifestCodecs,
-} from './html-video-player-diagnostics';
+    HtmlVideoMpegTs,
+    type HtmlVideoMpegTsConfig,
+} from './html-video-mpegts';
+import { emitChannelNotReopened } from './html-video-player-diagnostics';
 import {
     HtmlVideoPlayerControlsBridge,
     type HtmlVideoControlsSource,
 } from './html-video-player-controls.bridge';
 import { htmlVideoRelayControls } from './html-video-player-relay-controls';
 import { filmForRelay, relaySourceReach } from './html-video-relay-source';
-import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import { followPhoneLive } from './phone-live-connection';
+import { SlowPlaybackNoticeComponent } from './slow-playback-notice.component';
+import type { HearPlayerTime } from '../playback-history/player-time-update';
+import { SubtitlePictureComponent } from './subtitle-picture.component';
 
 const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
 
@@ -86,6 +94,8 @@ const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
     imports: [
         PlayerControlsComponent,
         SeriesPlaybackNavigationControlsComponent,
+        SubtitlePictureComponent,
+        SlowPlaybackNoticeComponent,
     ],
     providers: [WebVideoControlsAdapter],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -95,12 +105,21 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     /** Channel to play  */
     @Input() channel!: Channel;
     @Input() volume = 1;
-    @Input() startTime = 0;
+    /**
+     * Where to start, asked each time the film opens again. A function: the
+     * second it answers moves with the film, and a value handed anew at each
+     * report would check this player each time.
+     */
+    @Input() startTime: () => number = () => 0;
     @Input() seriesNavigation: SeriesPlaybackNavigation | null = null;
     readonly isLive = input(true);
     readonly interactionEnabled = input(true);
     /** « Reconnexion… » shows: the film comes back, in full screen as it was. */
     readonly reconnecting = input(false);
+    /** IDEE-160: a paused download waits for this film's place. */
+    readonly placeAwaited = input(false);
+    /** Asked before a cut stream opens again (`PlaceBeforeRestart`). */
+    readonly askPlace = input<AskPlaceBeforeRestart | null>(null);
     readonly showCaptions = input(false);
     readonly mediaTitle = input<PlayerMediaTitle | null>(null);
     readonly upNext = input<PlayerUpNextItem | null>(null);
@@ -120,7 +139,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     );
     /** See `PlayerControlsComponent.fullscreenTarget`; null keeps the shell. */
     readonly fullscreenTarget = input<HTMLElement | null>(null);
-    @Output() timeUpdate = new EventEmitter<PlayerTimeUpdate>();
+    readonly hearTime = input<HearPlayerTime | null>(null);
     @Output() playbackIssue = new EventEmitter<PlaybackDiagnostic | null>();
     @Output() playbackEnded = new EventEmitter<void>();
     @Output() playbackStarted = new EventEmitter<void>();
@@ -128,6 +147,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     @Output() nextEpisodeRequested = new EventEmitter<void>();
     /** The stream stopped on the network and starts again on the same URL. */
     @Output() playbackReconnecting = new EventEmitter<void>();
+    /** The phone app hid, or a paused channel was cut: its place may go. */
+    @Output() connectionLetGo = new EventEmitter<void>();
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
     readonly controlsAdapter = inject(WebVideoControlsAdapter);
@@ -149,17 +170,41 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     @ViewChild('videoPlayer', { static: true })
     videoPlayer!: ElementRef<HTMLVideoElement>;
 
-    /** HLS object */
-    hls: Hls | null = null;
-    /** Brings a played stream back after a fatal hls.js error (H26-5-1). */
-    private hlsRecovery: HlsFatalRecovery | null = null;
-    /** mpegts.js for raw MPEG-TS streams, back after a live cut (H26-5-1b) */
-    private readonly mpegTs = new HtmlVideoMpegTs({
+    /** What hls.js and mpegts.js ask of this player. */
+    private readonly engineConfig: HtmlVideoMpegTsConfig = {
         video: () => this.videoPlayer.nativeElement,
         isLive: () => this.isLive(),
         play: () => this.handlePlayOperation(),
         emitPlaybackIssue: (issue) => this.emitPlaybackIssue(issue),
         onReconnecting: () => this.playbackReconnecting.emit(),
+        askPlace: () => this.askPlace(),
+        paused: () => this.getVideoSession().pausedByHand(),
+        onHeld: () => this.connectionLetGo.emit(),
+    };
+    /** hls.js, back after a fatal error (H26-5-1). */
+    private readonly hls = new HtmlVideoHls(
+        this.engineConfig,
+        inject(HlsWorkerHandover)
+    );
+    /** mpegts.js for raw MPEG-TS streams, back after a live cut (H26-5-1b) */
+    private readonly mpegTs = new HtmlVideoMpegTs(this.engineConfig);
+    /** The phone app, hidden: a channel gives its connection back (3.19). */
+    private readonly phoneLive = followPhoneLive({
+        video: () => this.videoPlayer.nativeElement,
+        isLive: () => this.isLive(),
+        cut: () => {
+            this.stopSource();
+            // « Lecture » stays: it asks for a source, played or not.
+            this.bindControlsSource({ kind: 'native' });
+            this.connectionLetGo.emit();
+        },
+        askPlace: () => this.askPlace(),
+        tune: () => this.playChannel(this.channel),
+        fail: () =>
+            emitChannelNotReopened(
+                this.channel.url + (this.channel.epgParams ?? ''),
+                (issue) => this.playbackIssue.emit(issue)
+            ),
     });
     /** Shaka session for DASH (.mpd) streams, created on first use */
     private shakaSession: ShakaVideoSession | null = null;
@@ -180,6 +225,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
      * cut relay goes on in this player; false: it holds nothing to restart.
      */
     readonly restartCut = (): boolean => this.audioRelay?.resumeCut() ?? false;
+    /** Its connection was cut, and its place is somebody else's. */
+    readonly letGoOfCutFilm = (): void => this.videoSession?.letGoOfCutFilm();
 
     ngOnInit() {
         if (this.sharedControls) {
@@ -234,6 +281,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         if (changes['channel'] && changes['channel'].currentValue) {
             this.playChannel(changes['channel'].currentValue);
         }
+        if (changes['placeAwaited'])
+            this.getVideoSession().placeAwaited(this.placeAwaited());
         if (changes['isLive'] || changes['showCaptions']) {
             this.controlsBridge?.refreshInputs();
             this.captionTracks?.refreshInputs();
@@ -264,17 +313,14 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
      * @param channel given channel object
      */
     playChannel(channel: Channel): void {
-        this.videoSession?.newPlayback();
-        this.getAudioRelay().reset();
-        this.clearControlsSource();
-        this.mpegTs.stop();
-        this.destroyHls();
-        this.shakaSession?.stop();
-        clearNativeVideoSources(this.videoPlayer.nativeElement);
+        this.phoneLive.forget();
+        this.stopSource();
         if (channel.url) {
             this.playbackIssue.emit(null);
             const url = channel.url + (channel.epgParams ?? '');
             const sourceKind = resolvePlaybackUrlSourceKind(channel.url);
+            // Never its name nor its address: the password is in it.
+            debugHtmlPlayer('Playing:', sourceKind);
 
             // The scoped Electron header override is owned by
             // WebPlayerViewComponent, which configures the full header set
@@ -283,11 +329,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             // would overwrite that richer override.
 
             if (sourceKind === PlaybackSourceKind.Dash) {
-                debugHtmlPlayer(
-                    'Using Shaka Player for DASH stream:',
-                    channel.name,
-                    url
-                );
                 const session = this.getShakaSession();
                 this.bindControlsSource({ kind: 'shaka', session });
                 session.start(this.videoPlayer.nativeElement, url, channel.drm);
@@ -303,11 +344,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                 sourceKind === PlaybackSourceKind.MpegTs &&
                 mpegts.isSupported()
             ) {
-                debugHtmlPlayer(
-                    'Using mpegts.js for TS stream:',
-                    channel.name,
-                    url
-                );
                 this.mpegTs.start(url, () =>
                     this.bindControlsSource({ kind: 'mpegts' })
                 );
@@ -320,29 +356,10 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                 // unavailable (the historical engine order). Native
                 // containers never reach hls.js: fed an .mkv it raised a
                 // manifest error over media the browser plays by itself.
-                debugHtmlPlayer('Starting HLS playback');
-                const hls = new Hls(hlsWorkerConfig());
-                this.hls = hls;
-                this.hlsRecovery = new HlsFatalRecovery(hls, {
-                    url,
-                    isLive: () => this.isLive(),
-                    play: () => this.handlePlayOperation(),
-                    onReconnecting: () => this.playbackReconnecting.emit(),
-                });
-                hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
-                    if (this.hls !== hls) return;
-                    this.handleHlsManifestParsed(url, data);
-                });
-                hls.on(Hls.Events.ERROR, (_, data) => {
-                    if (this.hls !== hls) return;
-                    this.handleHlsError(url, data);
-                });
-                hls.attachMedia(this.videoPlayer.nativeElement);
-                this.bindControlsSource({ kind: 'hls', hls });
-                hls.loadSource(url);
-                this.handlePlayOperation();
+                this.hls.start(url, (hls) =>
+                    this.bindControlsSource({ kind: 'hls', hls })
+                );
             } else {
-                debugHtmlPlayer('Using native video player');
                 const mimeType = resolveNativeSourceMimeType(channel.url);
                 const relay = this.getAudioRelay();
                 if (!this.isLive()) {
@@ -353,18 +370,28 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                 this.bindControlsSource({ kind: 'native' });
                 // C329 a: a sound announced as dropped goes to the relay first.
                 if (relay.openBeforeLoad()) return;
-                setNativeVideoSource(
-                    this.videoPlayer.nativeElement,
-                    url,
-                    mimeType
-                );
-                this.videoPlayer.nativeElement.load();
+                const video = this.videoPlayer.nativeElement;
+                const address = phoneFilmAddress(url, this.audioCodec());
+                setNativeVideoSource(video, address, mimeType);
+                video.load();
                 this.handlePlayOperation();
             }
         }
     }
 
+    /** What played goes, its engine and its connection with it. */
+    private stopSource(): void {
+        this.videoSession?.newPlayback();
+        this.getAudioRelay().reset();
+        this.clearControlsSource();
+        this.mpegTs.stop();
+        this.hls.stop();
+        this.shakaSession?.stop();
+        clearNativeVideoSources(this.videoPlayer.nativeElement);
+    }
+
     private bindControlsSource(source: HtmlVideoControlsSource): void {
+        if (source.kind !== 'hls') this.hls.release();
         this.controlsSource = source;
         this.controlsBridge?.setSource(source);
         this.captionTracks?.setSource(source);
@@ -374,14 +401,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.controlsBridge?.clearSource();
         this.captionTracks?.clearSource();
         this.controlsSource = null;
-    }
-
-    private destroyHls(): void {
-        this.hlsRecovery?.dispose();
-        this.hlsRecovery = null;
-        const hls = this.hls;
-        this.hls = null;
-        hls?.destroy();
     }
 
     private getShakaSession(): ShakaVideoSession {
@@ -398,27 +417,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
      */
     handlePlayOperation(): void {
         this.getVideoSession().play();
-    }
-
-    private handleHlsManifestParsed(
-        url: string,
-        data: ManifestParsedData
-    ): void {
-        emitUnsupportedHlsManifestCodecs(url, data, (issue) =>
-            this.emitPlaybackIssue(issue)
-        );
-    }
-
-    private handleHlsError(url: string, data: ErrorData): void {
-        if (this.hlsRecovery?.handle(data)) {
-            return;
-        }
-        emitFatalHlsPlaybackError(
-            url,
-            data,
-            (issue) => this.emitPlaybackIssue(issue),
-            this.hls?.levels ?? []
-        );
     }
 
     /**
@@ -450,7 +448,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.videoSession?.destroy();
         this.videoSession = null;
         this.mpegTs.stop();
-        this.destroyHls();
+        this.hls.stop();
         this.shakaSession?.destroy();
         this.shakaSession = null;
     }
@@ -459,15 +457,16 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.videoSession ??= new HtmlVideoElementSession({
             video: this.videoPlayer.nativeElement,
             getChannelUrl: () => this.channel?.url,
-            getStartTime: () => this.startTime,
+            getStartTime: () => this.startTime(),
             emitPlaybackIssue: (issue) => this.emitPlaybackIssue(issue),
-            emitTimeUpdate: (value) => this.timeUpdate.emit(value),
+            emitTimeUpdate: (value) => this.hearTime()?.(value),
             emitPlaybackEnded: () => this.playbackEnded.emit(),
             emitPlaybackStarted: () => this.playbackStarted.emit(),
             timeline: () => this.audioRelay?.timeline() ?? null,
             restartCutStream: () =>
                 this.audioRelay?.restartCutStream() ?? false,
             sourceAnsweredEmpty: () => this.mpegTs.answeredEmpty,
+            isFilm: () => !this.isLive(),
         });
         return this.videoSession;
     }
@@ -475,7 +474,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     private getAudioRelay(): HtmlVideoAudioRelay {
         this.audioRelay ??= new HtmlVideoAudioRelay({
             video: this.videoPlayer.nativeElement,
-            getStartTime: () => this.startTime,
+            getStartTime: () => this.startTime(),
             onChange: () => this.controlsAdapter.refresh(),
             play: () => this.handlePlayOperation(),
             // C329 a: on the phone, the PC's relay through its server.

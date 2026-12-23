@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import {
+    afterNextRender,
     ChangeDetectionStrategy,
     Component,
     computed,
@@ -115,9 +116,10 @@ export class EpgGuideNowPlayingComponent implements OnInit, OnDestroy {
         () => this.entry()?.schedule ?? this.schedule()
     );
 
-    readonly logoUrl = computed(() => {
+    /** The shown channel's logo; none if it has none or it failed to load. */
+    readonly logoAddresses = computed(() => {
         const url = this.shownLogo();
-        return url && url !== this.brokenLogo() ? url : '';
+        return url && url !== this.brokenLogo() ? [url] : [];
     });
     readonly currentLocale = computed(() => {
         this.languageTick();
@@ -259,6 +261,11 @@ export class EpgGuideNowPlayingComponent implements OnInit, OnDestroy {
         effect(() => {
             this.shownProgram();
             untracked(() => this.nowMs.set(Date.now()));
+        });
+        // Idea 57: the guide may open on a programme, before the observer's
+        // first word: drawn tall, the strip offers its sheet at once.
+        afterNextRender(() => {
+            if (this.readTall()) this.setTallSheet(true);
         });
     }
 

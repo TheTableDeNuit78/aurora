@@ -16,18 +16,25 @@ import {
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIX = path.join(HERE, 'fixtures');
-const CEILINGS = path.join(HERE, 'ceilings-f1.json');
+/**
+ * The ceilings the frozen series below were posed with. Those of the exe came down on 23 Dec 2026 (Hugo: « Pas mettre des verrous
+ * trop hauts »), under what an exe of November took: a frozen series keeps the ceilings of its day, and « today's ceilings are the
+ * ones posed then, or lower » ties the two.
+ */
+const POSED = path.join(FIX, 'ceilings-posed');
+const CEILINGS = path.join(POSED, 'ceilings-f1.json');
 const series = (name) => readPasses(path.join(FIX, name));
 const live = JSON.parse(
-    (await import('node:fs')).readFileSync(CEILINGS, 'utf8')
+    fs.readFileSync(path.join(HERE, 'ceilings-f1.json'), 'utf8')
 );
+const posedF1 = JSON.parse(fs.readFileSync(CEILINGS, 'utf8'));
 /**
- * The live ceilings, plus the locks retired since (`retires`): Nouveautés (e) left with its page (R3b; Hugo, 29 Nov 2026 at 20:42
+ * The posed ceilings, plus the locks retired since (`retires`): Nouveautés (e) left with its page (R3b; Hugo, 29 Nov 2026 at 20:42
  * and 20:48, C215 a). The frozen series of 27 and 28 Nov measured it, and these tests keep judging them as they were.
  */
 const ceilings = {
-    ...live,
-    verrous: [...live.verrous, ...(live.retires ?? [])],
+    ...posedF1,
+    verrous: [...posedF1.verrous, ...posedF1.retires],
 };
 /** The same ceilings, with only the locks of one screen or more. */
 const only = (...screens) => ({
@@ -198,10 +205,7 @@ test('every lock of the 1 passes on the exe with B and A (Films’ 1st visit 421
 // before A (B alone) and the exe with it, alternated, without animations. Judged on series-first-ceilings-f1.json, the same
 // directory given twice, as run-speed-locks.sh does.
 const SERIES_FIRST = JSON.parse(
-    (await import('node:fs')).readFileSync(
-        path.join(HERE, 'series-first-ceilings-f1.json'),
-        'utf8'
-    )
+    fs.readFileSync(path.join(POSED, 'series-first-ceilings-f1.json'), 'utf8')
 );
 
 test('the lock of Series visited first falls on a quiet machine on the exe before A (588 > 500)', () => {
@@ -556,10 +560,18 @@ test('the Nouveautés lock reads the finished image: 66 on a quiet machine, fall
 // The locks of the 4 (ceilings-f4.json), on the series measured on 27 Nov 2026, 06:00-06:12 (the 4, H26 4-11, hidden desktop, 12
 // passes in turns): the exe before 4-11 (the poster flew from its card for 380 ms while the sheet's own poster stayed hidden) and the
 // exe with it, 3 passes each, with and without animations.
-const CEILINGS_F4 = path.join(HERE, 'ceilings-f4.json');
-const ceilingsF4 = JSON.parse(
+const CEILINGS_F4 = path.join(POSED, 'ceilings-f4.json');
+const allCeilingsF4 = JSON.parse(
     (await import('node:fs')).readFileSync(CEILINGS_F4, 'utf8')
 );
+/**
+ * Without the two twins for the sheet drawn whole, posed on 23 Dec 2026 (3R-VERROUS-VITESSE-APRES-G22-F4): every series below is of
+ * November and does not say which sheet it saw. The last test of this file holds the twins.
+ */
+const ceilingsF4 = {
+    ...allCeilingsF4,
+    verrous: allCeilingsF4.verrous.filter((v) => v.fiche !== 'entiere'),
+};
 /**
  * The locks of the 4 posed after these series (06:15): H26 4-7 (0f3eb04f0, the address) and 4-6 (70e8ba192, the first image), both
  * on the sheet's 1st tour, posed at 08:45-08:46 on their own series. Both sides here are before them: the tests of 4-11 judge the
@@ -925,7 +937,7 @@ test('the same directory given twice (Series first) counts its passes once', (t)
 
 // The locks of the 3 (ceilings-f3.json: Movies and Series shown again), on two series of 22 Dec 2026 (window 2, hidden desktop, 3 passes
 // each, with and without animations): the exe of 09:32, before 5-SERIES-F3, and the exe with it (23:18).
-const CEILINGS_F3 = path.join(HERE, 'ceilings-f3.json');
+const CEILINGS_F3 = path.join(POSED, 'ceilings-f3.json');
 const ceilingsF3 = JSON.parse(fs.readFileSync(CEILINGS_F3, 'utf8'));
 const series5 = (side) => [
     series(`5-series/${side}-normal`),
@@ -1329,4 +1341,43 @@ test('every ceilings file: a lock says its sheet only on a « fiche » tour, by 
                     ['fiche', true],
                     `${f} : ${v.nom}`
                 );
+    // 3R-VERROUS-VITESSE-APRES-G22-F4: the head keeps its ceilings of 27 Nov, and the sheet drawn whole has its own, under 100 ms.
+    assert.deepEqual(
+        allCeilingsF4.verrous
+            .filter((v) => 'fiche' in v)
+            .map((v) => [v.tour, v.mesure, v.fiche, v.coutMax, v.reduitMax]),
+        [
+            [1, 'complet', 'tete', 25, 60],
+            [1, 'complet', 'entiere', 25, 96],
+            [1, 'contenu', 'tete', 25, 52],
+            [1, 'contenu', 'entiere', 25, 96],
+        ]
+    );
+});
+
+test("today's ceilings are the ones posed then, or lower: what fell on a frozen series still falls", () => {
+    const read = (dir, f) =>
+        JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+    const limits = (v) => ({
+        coutMax: v.coutMax,
+        normalMax: v.normalMax,
+        reduitMax: v.reduitMax,
+        calme: v.calme && Math.min(v.calme.reduitMax, v.reduitMax ?? Infinity),
+    });
+    const files = fs.readdirSync(POSED);
+    assert.equal(files.length, 4);
+    for (const f of files) {
+        const now = read(HERE, f).verrous;
+        for (const then of read(POSED, f).verrous) {
+            const lock = now.find((v) => v.nom === then.nom);
+            assert.ok(lock, `${f}: no lock « ${then.nom} » any more`);
+            const today = limits(lock);
+            for (const [limit, max] of Object.entries(limits(then)))
+                if (max !== undefined)
+                    assert.ok(
+                        today[limit] <= max,
+                        `${f}, ${then.nom}: ${limit} ${today[limit]} > ${max}`
+                    );
+        }
+    }
 });

@@ -265,9 +265,14 @@ export function backupPathSegment(raw: string): string {
     return placeBytes([key]) <= PLACE_BYTES ? key : hashedSegment(raw);
 }
 
+/** The last account's: a check asks for the same one title after title. */
+let lastAccount = { id: '', segment: '' };
+
 /** An account id, always hashed: it may be an address with a password. */
 export function accountSegment(accountId: string): string {
-    return hashedSegment(accountId);
+    if (accountId === '' || lastAccount.id !== accountId)
+        lastAccount = { id: accountId, segment: hashedSegment(accountId) };
+    return lastAccount.segment;
 }
 
 /**
@@ -291,15 +296,15 @@ export function backupPath(
     const idKey = backupPathSegment(id);
     // The whole place within its room, the fewest segments hashed (the id
     // first): read back from the value's own fields (`backup-restore.ts`).
-    const tails = [
-        [typeKey, idKey],
-        [typeKey, hashedSegment(id)],
-        [hashedSegment(type), idKey],
-        [hashedSegment(type), hashedSegment(id)],
-    ];
-    const tail =
-        tails.find((t) => placeBytes([...head, ...t]) <= PLACE_BYTES) ??
-        tails[3];
+    const fits = (...tail: string[]): boolean =>
+        placeBytes([...head, ...tail]) <= PLACE_BYTES;
+    if (fits(typeKey, idKey)) return [...head, typeKey, idKey].join('/');
+    const [typeHash, idHash] = [hashedSegment(type), hashedSegment(id)];
+    const tail = fits(typeKey, idHash)
+        ? [typeKey, idHash]
+        : fits(typeHash, idKey)
+          ? [typeHash, idKey]
+          : [typeHash, idHash];
     return [...head, ...tail].join('/');
 }
 

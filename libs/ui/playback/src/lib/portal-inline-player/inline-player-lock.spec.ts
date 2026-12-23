@@ -197,6 +197,65 @@ describe('InlinePlayerLock', () => {
         expect(lock.available()).toBe(true);
     });
 
+    describe('in the phone app (3.45: it holds the whole phone)', () => {
+        const page = globalThis as { AuroraPhone?: unknown };
+        let tell: jest.Mock;
+
+        beforeEach(() => {
+            tell = jest.fn();
+            page.AuroraPhone = { tell };
+        });
+
+        afterEach(() => {
+            delete page.AuroraPhone;
+        });
+
+        it('says it closes, then that it opens, once each', () => {
+            const { lock } = lockFor();
+            lock.release();
+            expect(tell).not.toHaveBeenCalled();
+            lock.lock();
+            lock.lock();
+            lock.touch();
+            expect(tell.mock.calls).toEqual([['lock', true]]);
+            lock.unlock(null);
+            lock.release();
+            expect(tell.mock.calls).toEqual([
+                ['lock', true],
+                ['lock', false],
+            ]);
+            lock.dispose();
+        });
+
+        it('lets the phone go when the error card shows', () => {
+            const { lock } = lockFor();
+            const root = viewport();
+            lock.lock();
+            root.appendChild(
+                document.createElement('app-playback-diagnostic-panel')
+            );
+            const stop = lock.watch(root);
+            expect(tell).toHaveBeenLastCalledWith('lock', false);
+            stop();
+        });
+
+        it('lets the phone go when the player goes, still locked', () => {
+            const { lock } = lockFor();
+            lock.lock();
+            lock.dispose();
+            expect(tell.mock.calls).toEqual([
+                ['lock', true],
+                ['lock', false],
+            ]);
+        });
+
+        it('never holds the phone for a player that is not big', () => {
+            const { lock } = lockFor(signal(false));
+            lock.lock();
+            expect(tell).not.toHaveBeenCalled();
+        });
+    });
+
     it('stops its timer when disposed', () => {
         jest.useFakeTimers();
         const { lock } = lockFor();

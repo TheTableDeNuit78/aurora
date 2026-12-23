@@ -1,0 +1,116 @@
+diff --git a/libs/shared/interfaces/src/lib/phone-app.spec.ts b/libs/shared/interfaces/src/lib/phone-app.spec.ts
+index bdfa5de9..a92ed54a 100644
+--- a/libs/shared/interfaces/src/lib/phone-app.spec.ts
++++ b/libs/shared/interfaces/src/lib/phone-app.spec.ts
+@@ -1,4 +1,4 @@
+-import { phoneApp, phoneFilmAddress, phoneSaysCopied } from './phone-app';
++import { phoneApp, phoneSaysCopied } from './phone-app';
+ 
+ describe('phoneApp', () => {
+     const page = globalThis as { AuroraPhone?: unknown };
+@@ -22,18 +22,6 @@ describe('phoneApp', () => {
+         expect(tell).toHaveBeenCalledWith('player', true);
+     });
+ 
+-    it('gives a film the address the app says, its own elsewhere', () => {
+-        const url = 'http://provider.example/film.mkv';
+-        expect(phoneFilmAddress(url, 'vorbis')).toBe(url);
+-        // An app from before reads no film.
+-        page.AuroraPhone = { tell: jest.fn() };
+-        expect(phoneFilmAddress(url, 'vorbis')).toBe(url);
+-        const film = jest.fn().mockReturnValue('/film?u=it');
+-        page.AuroraPhone = { tell: jest.fn(), film };
+-        expect(phoneFilmAddress(url, 'vorbis')).toBe('/film?u=it');
+-        expect(film).toHaveBeenCalledWith(url, 'vorbis');
+-    });
+-
+     it('leaves « Copié » to Android from its version 13, and to us elsewhere', () => {
+         expect(phoneSaysCopied()).toBe(false);
+         // An app from before says nothing of its Android.
+diff --git a/libs/shared/interfaces/src/lib/phone-app.ts b/libs/shared/interfaces/src/lib/phone-app.ts
+index 7bfb156a..5d4c88a5 100644
+--- a/libs/shared/interfaces/src/lib/phone-app.ts
++++ b/libs/shared/interfaces/src/lib/phone-app.ts
+@@ -12,8 +12,6 @@ export interface PhoneApp {
+     readonly network?: PhoneNetwork;
+     /** The phone's Android, by the number of its API (33: Android 13). */
+     readonly android?: number;
+-    /** Where the player asks for a film, by its sound as the provider names it. */
+-    film?(url: string, sound: string | null): string;
+ }
+ 
+ /** The phone's network (`PhoneNetwork.java`; the mobile app, 4.38). */
+@@ -38,11 +36,6 @@ export function phoneApp(): PhoneApp | null {
+     return typeof app?.tell === 'function' ? (app as PhoneApp) : null;
+ }
+ 
+-/** A film's address for the player: the app reads some for the page (`phone.js`). */
+-export function phoneFilmAddress(url: string, sound: string | null): string {
+-    return phoneApp()?.film?.(url, sound) ?? url;
+-}
+-
+ /**
+  * Android itself says « Copié » from its version 13 on, over our own message:
+  * the two could not be read. Ours is for every other place.
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts
+index d24e0ac8..b71baab5 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts
+@@ -283,23 +283,6 @@ describe('HtmlVideoPlayerComponent', () => {
+             return { video, load };
+         };
+ 
+-        it('is asked at the address the phone app gives, by its sound', () => {
+-            const app = globalThis as { AuroraPhone?: unknown };
+-            app.AuroraPhone = {
+-                tell: jest.fn(),
+-                film: (url: string, sound: string | null) =>
+-                    `http://127.0.0.1:43330/film?u=${url}&of=${sound}`,
+-            };
+-            try {
+-                const { video } = playEpisode('vorbis');
+-                expect(video.querySelector('source')?.getAttribute('src')).toBe(
+-                    `http://127.0.0.1:43330/film?u=${EPISODE}&of=vorbis`
+-                );
+-            } finally {
+-                delete app.AuroraPhone;
+-            }
+-        });
+-
+         it("goes to the PC's relay before the file loads", async () => {
+             const relayed: AudioRelayOpenResult = {
+                 ok: true,
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index 44b1421a..850df68f 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -17,11 +17,7 @@ import {
+ } from '@angular/core';
+ import Hls from 'hls.js';
+ import mpegts from 'mpegts.js';
+-import {
+-    type Channel,
+-    createDevLogger,
+-    phoneFilmAddress,
+-} from '@iptvnator/shared/interfaces';
++import { type Channel, createDevLogger } from '@iptvnator/shared/interfaces';
+ import { releaseVideoPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
+ import {
+     InlinePlaybackPlayer,
+@@ -370,10 +366,12 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+                 this.bindControlsSource({ kind: 'native' });
+                 // C329 a: a sound announced as dropped goes to the relay first.
+                 if (relay.openBeforeLoad()) return;
+-                const video = this.videoPlayer.nativeElement;
+-                const address = phoneFilmAddress(url, this.audioCodec());
+-                setNativeVideoSource(video, address, mimeType);
+-                video.load();
++                setNativeVideoSource(
++                    this.videoPlayer.nativeElement,
++                    url,
++                    mimeType
++                );
++                this.videoPlayer.nativeElement.load();
+                 this.handlePlayOperation();
+             }
+         }

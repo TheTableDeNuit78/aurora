@@ -1,6 +1,9 @@
 import {
     BAR_SCREEN_DEFAULT_ORDER,
+    DASHBOARD_RAIL_DEFAULT_ORDER,
+    DEFAULT_DASHBOARD_RAILS_SETTINGS,
     normalizeBarOrder,
+    normalizeDashboardRailOrder,
 } from './settings.interface';
 
 /**
@@ -118,5 +121,60 @@ describe('normalizeBarOrder (4-20)', () => {
         const order = normalizeBarOrder(undefined);
         order.reverse();
         expect(BAR_SCREEN_DEFAULT_ORDER[0]).toBe('home');
+    });
+});
+
+/** Idea 195: the same rule for the rails of Home. */
+describe('normalizeDashboardRailOrder (idea 195)', () => {
+    const origin = [
+        'continueWatching',
+        'recentlyWatchedLive',
+        'upcomingEpisodes',
+        'liveFavorites',
+        'favoriteMoviesAndSeries',
+        'xtreamRecentlyAdded',
+        'tmdbRecommendations',
+        'tmdbTrending',
+    ];
+
+    it('is the order Home had before the choice, without a value', () => {
+        for (const value of [undefined, null, '', 'hero', {}, []]) {
+            expect(normalizeDashboardRailOrder(value)).toEqual(origin);
+        }
+        expect(DASHBOARD_RAIL_DEFAULT_ORDER).toEqual(origin);
+    });
+
+    it('holds every rail a switch shows, the featured film apart', () => {
+        expect(
+            ['hero', ...normalizeDashboardRailOrder(undefined)].sort()
+        ).toEqual(Object.keys(DEFAULT_DASHBOARD_RAILS_SETTINGS).sort());
+    });
+
+    it('keeps a chosen order; unknown names out, a missing rail back', () => {
+        expect(
+            normalizeDashboardRailOrder([
+                'liveFavorites',
+                'hero',
+                'liveFavorites',
+                'home',
+                'tmdbTrending',
+                'continueWatching',
+                'xtreamRecentlyAdded',
+                'tmdbRecommendations',
+            ])
+        ).toEqual([
+            // The favourite films, missing, follow the favourite channels at
+            // origin; the channels watched lately follow « Reprendre », and
+            // the week of his series follows them, as in a profile saved
+            // before that rail (idea 77).
+            'liveFavorites',
+            'favoriteMoviesAndSeries',
+            'tmdbTrending',
+            'continueWatching',
+            'recentlyWatchedLive',
+            'upcomingEpisodes',
+            'xtreamRecentlyAdded',
+            'tmdbRecommendations',
+        ]);
     });
 });

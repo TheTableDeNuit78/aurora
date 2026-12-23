@@ -1092,12 +1092,25 @@ describe('XtreamEpgGuideSourceService', () => {
         load.mockImplementation(async (_playlist, id) =>
             id === 102 ? [program(102)] : []
         );
-        const result = await service.searchPrograms('programme');
-        expect(result).toEqual([
-            expect.objectContaining({
-                channelId: '102',
-                channelName: two.title,
-            }),
+        // Idea 57: the guide on this PC, asked at the provider's clock. While
+        // the letters are typed, one search at a time, and the provider asked
+        // nothing (first here: a search over, its pause would hide a request).
+        const asked = jest.fn().mockResolvedValue([]);
+        Object.assign(window, { electron: { dbSearchProgrammes: asked } });
+        epgOffsetMinutes.set(60);
+        const typed = new Promise<void>(() => undefined);
+        void service.searchPrograms('else', undefined, undefined, typed);
+        void service.searchPrograms('elsewhere', undefined, undefined, typed);
+        expect(asked).toHaveBeenCalledTimes(1);
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(load).not.toHaveBeenCalled();
+        Reflect.deleteProperty(window, 'electron');
+        const [{ ahead, nowMs }] = asked.mock.calls[0];
+        expect(ahead).toEqual([101]);
+        expect(Math.round((Date.now() - nowMs) / 60_000)).toBe(60);
+
+        expect(await service.searchPrograms('programme')).toMatchObject([
+            { channelId: '102', channelName: two.title },
         ]);
         expect(load.mock.calls.map((call) => call[1])).toEqual([101, 102]);
     });

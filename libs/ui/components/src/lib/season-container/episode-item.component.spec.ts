@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
 import {
@@ -50,6 +52,9 @@ describe('EpisodeItemComponent', () => {
                     provide: SeasonDownloadPresenter,
                     useValue: {
                         presentationVisible: () => downloadsShown,
+                        pc: { of: () => null },
+                        sizeText: (bytes: number | null) =>
+                            bytes === null ? null : `about ${bytes}`,
                         rowFor: () => ({
                             presentation: {
                                 action: downloadAction,
@@ -125,6 +130,28 @@ describe('EpisodeItemComponent', () => {
             expect(q('[data-testid="episode-on-disk"]')).toBeNull();
         }
     );
+
+    it('says an episode’s size in its button’s tooltip, before its download only (idea 133)', () => {
+        const button = () =>
+            fixture.debugElement.query(By.css('.download-btn'));
+        const tip = () => button().injector.get(MatTooltip).message;
+        const scanned = { bitrate: 2000, duration: '00:40:00' };
+        downloadsShown = true;
+        fixture.detectChanges();
+        expect(tip()).toBe('DOWNLOADS.DOWNLOAD');
+
+        fixture.componentRef.setInput('episode', episode(scanned));
+        fixture.detectChanges();
+        expect(tip()).toBe('DOWNLOADS.DOWNLOAD · about 600000000');
+        expect(button().nativeElement.getAttribute('aria-label')).toBe(
+            'DOWNLOADS.DOWNLOAD'
+        );
+
+        downloadAction = 'resume';
+        fixture.componentRef.setInput('episode', episode(scanned));
+        fixture.detectChanges();
+        expect(tip()).toBe('DOWNLOADS.DOWNLOAD');
+    });
 
     it('says nothing more where downloads are off', () => {
         downloadAction = 'play';
@@ -364,6 +391,27 @@ describe('EpisodeItemComponent', () => {
                 'series-poster.jpg'
             );
             expect(q('.episode-item__still-number')).toBeNull();
+        });
+
+        // 5-AFFICHES-TAILLE-A-PROPOS-F8: at the address the sheet's head asks,
+        // not the 600x900 one the provider gives.
+        it('asks for the series’ poster at the size the cards ask, then as given', () => {
+            const tmdb = (size: string) =>
+                `https://image.tmdb.org/t/p/${size}/serie.jpg`;
+            const given = tmdb('w600_and_h900_bestv2');
+            const shown = () =>
+                q('.episode-item__thumb img')?.getAttribute('src');
+            fixture.componentRef.setInput(
+                'episode',
+                episode({ movie_image: '' })
+            );
+            fixture.componentRef.setInput('posterUrl', given);
+            fixture.detectChanges();
+            expect(shown()).toBe(tmdb('w342'));
+
+            q('.episode-item__thumb img')?.dispatchEvent(new Event('error'));
+            fixture.detectChanges();
+            expect(shown()).toBe(given);
         });
 
         it('falls back from a broken still to the poster, then to « 03 »', () => {

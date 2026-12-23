@@ -9,8 +9,8 @@
  * own `scroll-padding-top` (the bar), then the cards' `scroll-margin-top`
  * (the sticky header's height) — together the line focus scrolling stops a
  * card at (`grid-list.component.scss`, 4-FILMS-TAB-EN-TETE-SAUTE-F4). A host
- * that does not scroll (the phone, where the page does) has no line: nothing
- * is kept.
+ * that does not scroll (in the Favorites, where their page does) has no line:
+ * nothing is kept. Films and Series scroll theirs, on a phone too.
  */
 
 /** Cards of one row share their top; a hovered card is lifted by 3px. */

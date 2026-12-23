@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index 44b1421a..043d1fb5 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -371,7 +371,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+                 // C329 a: a sound announced as dropped goes to the relay first.
+                 if (relay.openBeforeLoad()) return;
+                 const video = this.videoPlayer.nativeElement;
+-                const address = phoneFilmAddress(url, this.audioCodec());
++                const address = phoneFilmAddress(url, null);
+                 setNativeVideoSource(video, address, mimeType);
+                 video.load();
+                 this.handlePlayOperation();

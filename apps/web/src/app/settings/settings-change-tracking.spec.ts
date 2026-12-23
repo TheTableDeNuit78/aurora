@@ -52,8 +52,15 @@ describe('settings change tracking', () => {
 
     it('maps a changed path to the page it is edited on', () => {
         expect(sectionOfSettingsPath('dashboardRails.hero')).toBe('dashboard');
+        expect(sectionOfSettingsPath('dashboardRailOrder')).toBe('dashboard');
         expect(sectionOfSettingsPath('tmdb.apiKey')).toBe('tmdb');
-        expect(sectionOfSettingsPath('showCaptions')).toBe('playback');
+        for (const control of [
+            'showCaptions',
+            'subtitlesWhenMuted',
+            'subtitlesAfterBack',
+        ]) {
+            expect(sectionOfSettingsPath(control)).toBe('playback');
+        }
         for (const control of ['coverSize', 'showCoverTitles', 'barOrder']) {
             expect(sectionOfSettingsPath(control)).toBe('appearance');
         }
@@ -83,6 +90,10 @@ describe('settings change tracking', () => {
             diffSettingsValues({ barOrder: order }, { barOrder: [...order] })
         ).toEqual([]);
         expect(settingRowOfPath('barOrder')).toBe('bar-order');
+        // Idea 195: the rails of Home, on their own card too.
+        expect(settingRowOfPath('dashboardRailOrder')).toBe(
+            'dashboard-rail-order'
+        );
     });
 
     it('maps every control of the settings form to a page', () => {

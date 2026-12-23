@@ -13,6 +13,7 @@ import {
 } from '@iptvnator/services';
 import type { TmdbRecommendation } from '@iptvnator/shared/interfaces';
 import type { TmdbPersonDetails } from '@iptvnator/shared/tmdb';
+import { provideXtreamAccounts } from '../other-accounts-similar.testing';
 import {
     SerialDetailsCreatorService,
     creatorCredits,
@@ -162,6 +163,7 @@ describe('SerialDetailsCreatorService', () => {
         options: {
             series?: CrossPortalSimilarItem[];
             films?: CrossPortalSimilarItem[];
+            accounts?: string[];
         } = {}
     ) => {
         // The real return type: TMDB may know nobody (null).
@@ -180,6 +182,9 @@ describe('SerialDetailsCreatorService', () => {
         TestBed.configureTestingModule({
             providers: [
                 SerialDetailsCreatorService,
+                provideXtreamAccounts(
+                    ...(options.accounts ?? ['pl-1', 'pl-2'])
+                ),
                 { provide: PORTAL_SHEET_PREFETCH, useValue: { prefetch } },
                 { provide: Router, useValue: { navigate } },
                 {
@@ -260,6 +265,14 @@ describe('SerialDetailsCreatorService', () => {
             key: 'XTREAM.SAME_CREATOR',
             params: { name: 'Vince Gilligan' },
         });
+    });
+
+    it('asks no other account when this one is the only one', async () => {
+        const { service, matchRecommendations } = setUp({ accounts: ['pl-1'] });
+        await settle();
+
+        expect(matchRecommendations).not.toHaveBeenCalled();
+        expect(keys(service)).toEqual(['cs3', 'cs2', 'cm7']);
     });
 
     it('never shows the open show, nor a title the creator only produced', async () => {

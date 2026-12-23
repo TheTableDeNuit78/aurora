@@ -15,6 +15,7 @@ import {
     computed,
     effect,
     inject,
+    Injector,
     input,
     OnDestroy,
     output,
@@ -40,6 +41,7 @@ import {
     ChannelListItemComponent,
     ChannelListSkeletonComponent,
     EpgMappingDialogComponent,
+    openChannelListOnPlaying,
 } from '@iptvnator/ui/components';
 import {
     ClickedStars,
@@ -81,6 +83,7 @@ import {
     prepareLiveChannelSearch,
     searchLiveChannels,
 } from '../live-stream-layout/live-channel-search';
+import { injectSeenQualityText } from '../live-stream-layout/live-seen-quality';
 
 export interface XtreamChannelListItem {
     readonly category_id?: string | number;
@@ -138,6 +141,8 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
     readonly startingIds = input<ReadonlySet<string> | null>(null);
 
     readonly xtreamStore = inject(XtreamStore);
+    /** Idea 50: what each channel watched here really sent. */
+    protected readonly seenQualityText = injectSeenQualityText();
     private readonly favoritesService = inject(FavoritesService);
     private readonly favoriteMarks = inject(XtreamFavoriteMarksService);
     private readonly epgQueueService = inject(EpgQueueService);
@@ -291,6 +296,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
                 )?.xtream_id
             )
         );
+        const injector = inject(Injector);
         effect(() => {
             const selectedId = selectedChannelId();
             const viewport = this.viewport();
@@ -304,6 +310,25 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
                 (item) => Number(item.xtream_id) === selectedId
             );
             if (selectedIndex < 0) {
+                return;
+            }
+
+            // Just born with the channel, the list is not the CDK's yet: a
+            // `scrollToIndex` would go nowhere. Asked to show the channel, it
+            // opens on that very row, where the reveal above lands next.
+            if (viewport.getRenderedRange().end === 0) {
+                const reveal = untracked(this.revealRequest);
+                const revealing = !!reveal && reveal.sequence !== appliedReveal;
+                openChannelListOnPlaying(
+                    viewport,
+                    {
+                        playing: selectedIndex,
+                        rows: filteredChannels.length,
+                        rowHeight: this.channelItemSize,
+                        rowsAbove: revealing ? 0 : undefined,
+                    },
+                    injector
+                );
                 return;
             }
 
@@ -716,13 +741,18 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
 
         const favoriteKey = this.favoriteKeyFor(item);
         const contentType = this.getContentTypeForItem(item);
-        const over = this.clickedStars.click(
-            favoriteKey,
-            !this.isFavoriteShown(item)
-        );
+        const starred = !this.isFavoriteShown(item);
+        const over = this.clickedStars.click(favoriteKey, starred);
 
         void this.xtreamStore
-            .toggleFavorite(item.xtream_id, playlistId, contentType)
+            .toggleFavorite(
+                item.xtream_id,
+                playlistId,
+                contentType,
+                undefined,
+                undefined,
+                starred
+            )
             .then((result: boolean) => {
                 if (result) {
                     this.favorites.set(favoriteKey, true);

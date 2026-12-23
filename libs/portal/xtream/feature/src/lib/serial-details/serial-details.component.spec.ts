@@ -1,13 +1,21 @@
-import { signal } from '@angular/core';
+import { afterEveryRender, Injector, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
-import { TmdbEnrichmentService, TvCastService } from '@iptvnator/services';
+import {
+    type DownloadItem,
+    DownloadsService,
+    type DownloadStartInput,
+    TmdbEnrichmentService,
+    TvCastService,
+} from '@iptvnator/services';
 import {
     CastCrewRowComponent,
     ContentHeroComponent,
     SERIES_MENU_ACTION,
     type DetailActionButtonComponent,
 } from '@iptvnator/ui/components';
+import { PLAYER_DOWNLOAD } from '@iptvnator/ui/playback';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     PlaybackPositionData,
@@ -607,6 +615,28 @@ describe('SerialDetailsComponent', () => {
         player.playbackStarted.emit(playback);
         fixture.detectChanges();
         expect(container().startingEpisodeId()).toBeNull();
+
+        // 5-FILM-TEMPS-REVERIFIE-LA-FICHE-F1: the sheet hears each second of
+        // its episode, and is not checked for it.
+        const hears = jest.spyOn(
+            fixture.debugElement.injector.get(SerialDetailsPlaybackService),
+            'handleInlineTimeUpdate'
+        );
+        const plays = async (currentTime: number) => {
+            player.hearTime()?.({ currentTime, duration: 1_500 });
+            await new Promise((resolve) => setTimeout(resolve, 30));
+        };
+        await plays(8);
+        let checks = 0;
+        afterEveryRender(() => checks++, {
+            injector: TestBed.inject(Injector),
+        });
+        // The counter asks for a first check itself.
+        await plays(9);
+        checks = 0;
+        await plays(10);
+        expect(hears).toHaveBeenCalledTimes(3);
+        expect(checks).toBe(0);
     });
 
     it('resumes quick start from the stored episode position', async () => {
@@ -654,7 +684,8 @@ describe('SerialDetailsComponent', () => {
     it('plays an episode from the beginning despite a stored position', async () => {
         getSeriesPlaybackPositions.mockResolvedValue([
             {
-                contentXtreamId: 1001,
+                // Its number before the series was put back (idea 126).
+                contentXtreamId: 901,
                 contentType: 'episode',
                 seriesXtreamId: 103,
                 seasonNumber: 1,
@@ -1064,7 +1095,7 @@ describe('SerialDetailsComponent', () => {
         );
     });
 
-    it('passes inline episode metadata and autoplays only inside the current season', async () => {
+    it('passes inline episode metadata and autoplays to the end of the series, from a season to the next', async () => {
         fixture.detectChanges();
         await fixture.whenStable();
 
@@ -1116,7 +1147,7 @@ describe('SerialDetailsComponent', () => {
         );
         expect(inlinePlayer.seriesNavigation()).toEqual({
             canPrevious: true,
-            canNext: false,
+            canNext: true,
             autoplayEnabled: true,
         });
         expect(inlinePlayer.playbackSessionKey()).not.toBe(firstEpisodeKey);
@@ -1124,14 +1155,92 @@ describe('SerialDetailsComponent', () => {
         inlinePlayer.playbackEnded.emit();
         fixture.detectChanges();
 
+        // Idea 27: the season is over, the next one starts by itself.
         expect(inlinePlayer.playback()).toEqual(
             expect.objectContaining({
-                streamUrl: 'http://xtream.example/series/1002.mp4',
+                streamUrl: 'http://xtream.example/series/2001.mp4',
+                contentInfo: expect.objectContaining({
+                    contentXtreamId: 2001,
+                    seasonNumber: 2,
+                    episodeNumber: 1,
+                }),
             })
         );
-        expect(constructEpisodeStreamUrl).not.toHaveBeenCalledWith(
-            expect.objectContaining({ id: '2001' })
+        expect(inlinePlayer.seriesNavigation()).toEqual({
+            canPrevious: true,
+            canNext: false,
+            autoplayEnabled: true,
+        });
+    });
+
+    // Idea 146: the episode that plays, never the one its season's list is on.
+    it('gives its player « Télécharger » for the episode that plays, and none for a provider-only page', async () => {
+        const rows = signal<DownloadItem[]>([]);
+        const loaded = signal(false);
+        const startDownload = jest.fn(async (asked: DownloadStartInput) => {
+            rows.set([{ ...asked, id: 7, status: 'queued' }]);
+            return { success: true };
+        });
+        Object.assign(TestBed.inject(DownloadsService), {
+            downloads: rows,
+            getProgressPercent: () => 40,
+            hasAuthoritativeDownloadList: signal(true),
+            hasLoadedDownloads: loaded,
+            isAvailable: signal(true),
+            isResuming: () => false,
+            loadDownloads: jest.fn(async () => undefined),
+            startDownload,
+        });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const keep = fixture.debugElement.injector.get(PLAYER_DOWNLOAD);
+        const episodes = (fixture.componentInstance.selectedItem()?.episodes ??
+            {}) as Record<string, XtreamSerieEpisode[]>;
+        loaded.set(true);
+        expect(keep.state()).toBeNull();
+        loaded.set(false);
+        fixture.componentInstance.playEpisode(episodes['1'][1]);
+        // What is on the disk is not read yet.
+        expect(keep.state()).toBeNull();
+        loaded.set(true);
+        expect(keep.state()).toBe('none');
+
+        keep.press();
+        expect(keep.state()).toBe('waiting');
+        keep.press();
+        await new Promise((done) => setTimeout(done));
+        expect(startDownload.mock.calls).toEqual([
+            [expect.objectContaining({ xtreamId: 1002, episodeNumber: 2 })],
+        ]);
+        expect(
+            jest.mocked(TestBed.inject(MatSnackBar).open).mock.calls.at(-1)?.[0]
+        ).toBe('DOWNLOADS.MOVIE_QUEUED');
+        expect(keep.state()).toBe('waiting');
+
+        const now = (change: Partial<DownloadItem>) => {
+            rows.update(([row]) => [{ ...row, ...change }]);
+            return [keep.state(), keep.percent()];
+        };
+        expect(now({ status: 'downloading', totalBytes: 9 })).toEqual([
+            'coming',
+            40,
+        ]);
+        expect(now({ status: 'completed' })[0]).toBe('done');
+        expect(now({ fileAvailability: 'missing' })[0]).toBe('none');
+        expect(now({ fileAvailability: 'available' })[0]).toBe('done');
+
+        // The next one is not there.
+        fixture.componentInstance.playEpisode(episodes['2'][0]);
+        expect(keep.state()).toBe('none');
+
+        window.history.replaceState(
+            { detailPresentation: 'provider-only' },
+            '',
+            window.location.href
         );
+        routeParams.next({ categoryId: '3', serialId: '103' });
+        expect(fixture.componentInstance.providerOnly()).toBe(true);
+        expect(keep.state()).toBeNull();
     });
 
     it('owns the parent identity from the route and ignores replacement playback payloads', async () => {

@@ -683,7 +683,7 @@ describe('StalkerSeriesViewComponent', () => {
         );
     });
 
-    it('passes inline episode metadata and autoplays only loaded current-season episodes for VOD is_series playback', async () => {
+    it('passes inline episode metadata and autoplays the loaded episodes, from a season to the next, for VOD is_series playback', async () => {
         selectedContentType.set('vod');
         selectedItem.set({
             id: '50001',
@@ -785,6 +785,9 @@ describe('StalkerSeriesViewComponent', () => {
             canNext: true,
             autoplayEnabled: true,
         });
+        expect(inlinePlayer.hearTime()).toBe(
+            fixture.componentInstance.handleInlineTimeUpdate
+        );
         const firstEpisodeKey = inlinePlayer.playbackSessionKey();
         expect(firstEpisodeKey).not.toBe('');
 
@@ -823,7 +826,7 @@ describe('StalkerSeriesViewComponent', () => {
         });
         expect(inlinePlayer.seriesNavigation()).toEqual({
             canPrevious: true,
-            canNext: false,
+            canNext: true,
             autoplayEnabled: true,
         });
         expect(inlinePlayer.playbackSessionKey()).not.toBe(firstEpisodeKey);
@@ -832,7 +835,7 @@ describe('StalkerSeriesViewComponent', () => {
         await fixture.whenStable();
 
         expect(fetchVodSeriesEpisodes).not.toHaveBeenCalled();
-        expect(resolveVodPlayback).not.toHaveBeenCalledWith(
+        expect(resolveVodPlayback).toHaveBeenLastCalledWith(
             '/media/file_episode-3.mpg',
             'VOD Flagged Series - Next Season',
             'vod-series.jpg',
