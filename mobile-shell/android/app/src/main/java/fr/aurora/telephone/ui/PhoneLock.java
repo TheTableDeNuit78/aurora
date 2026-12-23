@@ -8,14 +8,17 @@ import android.webkit.WebView;
 
 import java.util.List;
 
+import fr.aurora.telephone.Prefs;
 import fr.aurora.telephone.ShellApp;
 
 /**
- * The player's lock, closed, holds the whole phone (APK-MOBILE.md, 3.45), in two layers:
+ * The player's lock, closed, holds the whole phone (APK-MOBILE.md, 3.45, 3.58), in two layers:
  *
  *   {@link PhoneScreen}   at once, nothing asked: Android's bars away, the screen no longer turning; a
  *                         finger that slips brings the bars back for a moment, and leaves nothing
- *   the app, pinned       Home, the recent apps and the notifications held too
+ *   {@link TouchHold}     no finger reaches Android at all, and nothing is asked either: once the user has
+ *                         switched our service on, which {@link LockHelp} offers at the first lock
+ *   or the app, pinned    without that service: Home, the recent apps and the notifications held too
  *
  * Android alone pins an app, and asks the user every time (LockTaskController.startLockTaskMode): only a
  * phone run by a company is spared it. « No »: the first layer holds alone. Back is held by the page
@@ -28,6 +31,8 @@ final class PhoneLock extends PhonePart {
     private static final int LATE_TIMES = 60;
 
     private final PhoneScreen screen;
+    private final TouchHold touches;
+    private final LockHelp help;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean closed;
     /** This lock asked for the pin. The one the user made from the recent apps is never undone here. */
@@ -37,11 +42,18 @@ final class PhoneLock extends PhonePart {
     PhoneLock(MainActivity app, PhoneScreen screen) {
         super(app);
         this.screen = screen;
+        touches = new TouchHold(app, this::pinInstead);
+        help = new LockHelp(app, this::pinInstead);
     }
 
-    /** `InlinePlayerLock` (inline-player-lock.ts) says it, closed then open. */
+    /** `InlinePlayerLock` (inline-player-lock.ts) says it, closed then open; the page « L'app », « lockSettings ». */
     @Override
     boolean onOrder(String order, List<?> args) {
+        if (order.equals("lockSettings")) {
+            if (TouchHold.enabled(app)) help.openSettings();
+            else help.explain();
+            return true;
+        }
         if (!order.equals("lock")) return false;
         if (!args.isEmpty() && Boolean.TRUE.equals(args.get(0))) close();
         else open();
@@ -60,7 +72,20 @@ final class PhoneLock extends PhonePart {
     }
 
     @Override
+    void onFocus(boolean on) {
+        touches.update();
+    }
+
+    /** Back from Android's settings, perhaps: a lock still closed holds with the service from now on. */
+    @Override
+    void onStart() {
+        if (closed && TouchHold.ready(app)) touches.close();
+        help.onStart();
+    }
+
+    @Override
     void onDestroy() {
+        touches.open();
         handler.removeCallbacksAndMessages(null);
     }
 
@@ -69,7 +94,22 @@ final class PhoneLock extends PhonePart {
         closed = true;
         handler.removeCallbacksAndMessages(null);
         screen.lock(true);
-        if (pinned()) return;
+        if (TouchHold.ready(app)) {
+            touches.close();
+            return;
+        }
+        Prefs prefs = new Prefs(app);
+        if (pinned() || prefs.lockExplained()) {
+            pinInstead();
+            return;
+        }
+        prefs.setLockExplained();
+        help.explain();
+    }
+
+    /** Without our service: Android's own hold, and its question. */
+    private void pinInstead() {
+        if (!closed || pinned()) return;
         asked = true;
         pin(true);
     }
@@ -78,6 +118,7 @@ final class PhoneLock extends PhonePart {
         if (!closed) return;
         closed = false;
         screen.lock(false);
+        touches.open();
         late = 0;
         letGo();
     }

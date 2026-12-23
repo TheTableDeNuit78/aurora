@@ -238,7 +238,8 @@ test('refuses a second door, said or implied', async () => {
 });
 
 test('takes the receiver of Google’s tools while Android alone may call it', async () => {
-    const [name, guard] = Object.entries(references.rights.guards)[0];
+    const name = 'androidx.profileinstaller.ProfileInstallReceiver';
+    const guard = references.rights.guards[name];
     const receiver = (permission) =>
         `${MANIFEST}${component('receiver', name)}            A: http://schemas.android.com/apk/res/android:permission(0x01010006)="${permission}" (Raw: "${permission}")
             A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true

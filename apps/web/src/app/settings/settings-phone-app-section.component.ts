@@ -27,6 +27,8 @@ interface PhoneAppState {
     readonly wifiBytes?: number;
     readonly mobileBytes?: number;
     readonly smallWindow: boolean;
+    /** The lock holds the phone without Android's question; an older app has no such lock. */
+    readonly wholeLock?: boolean;
     readonly otherPlayer: boolean;
     readonly webDebug: boolean;
     /** One of `players`, or empty: asked each time. */
@@ -128,8 +130,9 @@ export class SettingsPhoneAppSectionComponent {
     }
 
     /**
-     * `shareReport`; `pageBefore`, which opens this page again as it was; and
-     * `clearData`, which Android's own window confirms.
+     * `shareReport`; `pageBefore`, which opens this page again as it was;
+     * `lockSettings`, the way to Android's settings; and `clearData`, which
+     * Android's own window confirms.
      */
     tell(order: string, ...args: unknown[]): void {
         phoneApp()?.tell(order, ...args);

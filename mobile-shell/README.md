@@ -55,9 +55,16 @@ commandes du lecteur sont là, « keepEdges » garde à sa barre les deux bords 
 
 **Le cadenas du lecteur tient tout le téléphone** (`PhoneLock` ; la page dit « lock »), en deux couches. Aussitôt, sans rien
 demander : les barres d'Android s'effacent et l'écran ne tourne plus ; un doigt qui glisse ne fait que les remontrer un instant.
-Puis Android épingle l'app : Accueil, les récentes et les notifications ne répondent plus. Android seul peut épingler, et le demande
-à chaque fois ; « Non, merci » : la première couche tient seule. Notre rond enlève les deux. En rendant le téléphone, Android peut
-montrer son écran de verrouillage : c'est son réglage « Demander le code avant de retirer l'épingle », aucune app ne le change.
+Puis l'une des deux suivantes ; notre rond enlève tout :
+
+- **notre service** (`LockService`, `TouchHold`), sans aucune question, une fois allumé dans les réglages d'accessibilité d'Android
+  (`LockHelp` y mène au premier cadenas, puis « L'app » des Réglages) : cadenas fermé, chaque doigt va à lui et non à Android, et il
+  le rend à la page ; ni Accueil, ni Retour, ni les récentes, ni les notifications. Il ne lit rien de l'écran. Le téléphone est rendu
+  dès que quelque chose passe devant Aurora (l'écran éteint, celui de verrouillage), qu'il sonne, que la page laisse un doigt sans
+  réponse 5 secondes, ou que l'app meurt. Sous TalkBack, Android garde les doigts pour lui : c'est l'épinglage qui sert ;
+- **sans lui, Android épingle l'app** : Accueil, les récentes et les notifications ne répondent plus. Android seul peut épingler, et
+  le demande à chaque fois ; « Non, merci » : la première couche tient seule. En rendant le téléphone, il peut montrer son écran de
+  verrouillage : c'est son réglage « Demander le code avant de retirer l'épingle », aucune app ne le change.
 
 **Cachée, la page s'arrête pour de vrai** : à `onStop()` (une autre app, l'écran éteint), l'app dit « leave » ; la page coupe ses
 vidéos aussitôt, attend ce qu'on lui a confié (évènement `aurora:leave`, `detail.waitUntil(promesse)` : écrire, envoyer), puis
@@ -143,7 +150,8 @@ page neuve : s'il mène à Internet (`none`, `signIn` pour un Wi-Fi d'hôtel pas
 compté, si c'est celui d'un autre pays, si « Économiseur de données » est allumé. Un VPN sur un Wi-Fi n'est pas compté, une 5G
 illimitée non plus. La page le lit par `onCountedNetwork()` et `savesData()` (`phone-network.ts`), jamais « Wi-Fi ou pas ».
 
-Un second processus (`android:process`) relancerait `ShellApp`, donc un second serveur, sur un autre port, sans les données.
+Un second processus (`android:process`) relance `ShellApp`, qui n'y démarre rien : ce serait un second serveur, sur un autre port,
+sans les données. Le seul est `:lock`, celui du cadenas (`LockService`) : Android le garde en vie tant que le service est allumé.
 
 ## Les dossiers
 

@@ -7,7 +7,9 @@
         "aurora.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION": "La nôtre, posée par androidx.core pour les Android d'avant le 13 et réservée à une app signée comme la nôtre : elle n'ouvre rien."
     },
     "services": {
-        "fr.aurora.telephone.ui.MediaButtonsService": "Les boutons d'un casque et de l'écran verrouillé, pendant une lecture."
+        "fr.aurora.telephone.ui.MediaButtonsService": "Les boutons d'un casque et de l'écran verrouillé, pendant une lecture.",
+        "fr.aurora.telephone.ui.LockService": "Le cadenas du lecteur, fermé, retient les doigts sans la question d'Android. L'utilisateur seul l'allume, dans les réglages d'accessibilité ; il ne lit rien de l'écran.",
+        "fr.aurora.telephone.ui.LockDoor": "Par où l'app demande au cadenas de tenir ou de rendre le téléphone ; fermée aux autres apps."
     },
     "receivers": {
         "androidx.profileinstaller.ProfileInstallReceiver": "Venu avec androidx.activity : les outils de mesure de Google, par USB."
@@ -21,6 +23,7 @@
         "androidx.profileinstaller.ProfileInstallReceiver": "Réservé à Android et à un PC branché par USB (DUMP), vérifié plus bas."
     },
     "guards": {
+        "fr.aurora.telephone.ui.LockService": "android.permission.BIND_ACCESSIBILITY_SERVICE",
         "androidx.profileinstaller.ProfileInstallReceiver": "android.permission.DUMP"
     },
     "maxBytes": 14905089
