@@ -1,0 +1,16 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content-identity-lookup.ts b/apps/electron-backend/src/app/database/operations/content-identity-lookup.ts
+index 9ba5207..ced87fd 100644
+--- a/apps/electron-backend/src/app/database/operations/content-identity-lookup.ts
++++ b/apps/electron-backend/src/app/database/operations/content-identity-lookup.ts
+@@ -90,5 +90,10 @@ export async function getContentByXtreamIds(
+         )
+         .limit(1)
+         .prepare();
+-    return xtreamIds.map((xtreamId) => one.get({ xtreamId }) ?? null);
++    void one;
++    return Promise.all(
++        xtreamIds.map((xtreamId) =>
++            getContentByXtreamId(db, xtreamId, playlistId, contentType)
++        )
++    );
+ }

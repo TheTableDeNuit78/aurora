@@ -1,0 +1,15 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts
+index 43eb1f1..864c27c 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts
+@@ -69,9 +69,7 @@ export async function loadXtreamNewTitles(
+     const categoryNames = new Map<string, string>();
+     for (const account of list?.accounts ?? []) {
+         const read = (ids: readonly number[], type: 'movie' | 'series') =>
+-            db
+-                .getContentByXtreamIds(ids, account.playlistId, type)
+-                .catch(() => []);
++            db.getContentByXtreamIds(ids, account.playlistId, type);
+         // « Français seul » on: only what Films shows, as the message counted
+         // (C372); off, every title. The list itself keeps them all.
+         const [shown, movieRows, seriesRows] = await Promise.all([

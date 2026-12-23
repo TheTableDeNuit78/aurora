@@ -1,213 +1,673 @@
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
-index dab1744d..a10dc596 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
-@@ -288,12 +288,11 @@ export function withContent() {
-                     >;
-                 } | null;
-                 /**
--                 * The import statuses these reads rely on, asked beside
--                 * them. The initialization that follows takes them once,
--                 * answered or not, instead of asking the database the same
--                 * three questions again.
-+                 * The import statuses these reads relied on. The
-+                 * initialization that follows takes them once, instead of
-+                 * asking the database the same three questions again.
-                  */
--                statuses: ReturnType<typeof readCatalogStatuses> | null;
-+                statuses: readonly XtreamImportStatus[] | null;
-             } | null = null;
-             // 5-FILMS-F3 (fenêtre 3, 22 Dec 2026): the type
-             // `publishWarmContent` showed before the provider answered. The
-@@ -315,7 +314,7 @@ export function withContent() {
-             // does a source whose refresh emptied its catalog meanwhile.
-             const takeWarmCatalogStatuses = (
-                 playlistId: string
--            ): ReturnType<typeof readCatalogStatuses> | null => {
-+            ): readonly XtreamImportStatus[] | null => {
-                 if (warmContentPrefetch?.playlistId !== playlistId) {
-                     return null;
-                 }
-@@ -1189,11 +1188,7 @@ export function withContent() {
-                     );
-                     const catalogStatuses =
-                         warmStatuses && !initialRestoreSnapshot
--                            ? warmStatuses.then(
--                                  (statuses) =>
--                                      statuses ??
--                                      readCatalogStatuses(ctx.playlistId)
--                              )
-+                            ? Promise.resolve(warmStatuses)
-                             : readCatalogStatuses(ctx.playlistId);
-                     void catalogStatuses.then((statuses) => {
-                         if (store.activeImportSessionId() !== importSessionId)
-@@ -1869,7 +1864,6 @@ export function withContent() {
-                     const types = getTypesReadAheadForScope(scope);
-                     if (
-                         !ctx ||
--                        !usesSqlite ||
-                         types.length === 0 ||
-                         store.isContentInitialized() ||
-                         store.activeImportSessionId() ||
-@@ -1878,9 +1872,13 @@ export function withContent() {
-                     ) {
-                         return;
-                     }
--                    // Asked before the rows, answered with them: a catalog
--                    // that is not whole drops what was read.
--                    const statuses = readCatalogStatuses(ctx.playlistId);
-+                    const statuses = await readCatalogStatuses(ctx.playlistId);
-+                    if (
-+                        !areAllCompleted(statuses) ||
-+                        getCredentialsFromStore()?.playlistId !== ctx.playlistId
-+                    ) {
-+                        return;
-+                    }
- 
-                     // The page's categories first: the database answers one
-                     // read at a time, and the page waits for both.
-@@ -1910,19 +1908,12 @@ export function withContent() {
-                         read.catch(() => undefined);
-                         reads.set(type, read);
-                     }
--                    const prefetch = {
-+                    warmContentPrefetch = {
-                         playlistId: ctx.playlistId,
-                         reads,
-                         page,
-                         statuses,
-                     };
--                    // Set before that answer: what drops it meanwhile (a
--                    // reset, its categories read again) drops it for good.
--                    warmContentPrefetch = prefetch;
--                    const whole = areAllCompleted(await statuses);
--                    if (!whole && warmContentPrefetch === prefetch) {
--                        warmContentPrefetch = null;
--                    }
-                 },
- 
-                 /**
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
-index 85826a61..a933002e 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
-@@ -1,8 +1,5 @@
- import { TestBed } from '@angular/core/testing';
--import {
--    RuntimeCapabilitiesService,
--    SourceActivityService,
--} from '@iptvnator/services';
-+import { SourceActivityService } from '@iptvnator/services';
- import { PortalStatusType } from '../../xtream-state';
- import {
-     createContentTestProviders,
-@@ -377,31 +374,6 @@ describe('withContent warm start reads the saved catalogs together', () => {
-             expect(store.isContentInitialized()).toBe(true);
-         });
- 
--        it('takes the statuses still on their way; unreadable, they are asked again', async () => {
--            const marks = createDeferred<string>();
--            databaseService.getXtreamImportStatus.mockReturnValue(
--                marks.promise
--            );
--            const ahead = store.prefetchWarmContent('search');
--            const ready = store.initializeContent();
--            liveGate.resolve(LIVE);
--            await flush();
--            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
--                3
--            );
+diff --git a/apps/electron-backend/src/app/api/main.preload.spec-data.ts b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
+index a3f71ef0..a88bf27f 100644
+--- a/apps/electron-backend/src/app/api/main.preload.spec-data.ts
++++ b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
+@@ -389,12 +389,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
+         channel: 'DB_GET_CONTENT_BY_XTREAM_ID',
+         forwardedArgs: [42, playlistId, 'movie', undefined, 8],
+     },
+-    {
+-        method: 'dbGetContentByXtreamIds',
+-        args: [[42, 7], playlistId, 'movie'],
+-        channel: 'DB_GET_CONTENT_BY_XTREAM_IDS',
+-        forwardedArgs: [[42, 7], playlistId, 'movie'],
+-    },
+     {
+         method: 'dbSetContentMetadataIfMissing',
+         args: [
+diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
+index d1de1b3b..6d9781dd 100644
+--- a/apps/electron-backend/src/app/api/main.preload.ts
++++ b/apps/electron-backend/src/app/api/main.preload.ts
+@@ -1020,17 +1020,6 @@ const electronApi: ElectronBridgeApi = {
+                   ? [identity]
+                   : [])
+         ),
+-    dbGetContentByXtreamIds: (
+-        xtreamIds: number[],
+-        playlistId: string,
+-        contentType: 'live' | 'movie' | 'series'
+-    ) =>
+-        ipcRenderer.invoke(
+-            'DB_GET_CONTENT_BY_XTREAM_IDS',
+-            xtreamIds,
+-            playlistId,
+-            contentType
+-        ),
+     dbSetContentMetadataIfMissing: (
+         contentId: number,
+         patch?: ContentMetadataPatch
+diff --git a/apps/electron-backend/src/app/database/operations/content-category-lookup.sqlite.spec.ts b/apps/electron-backend/src/app/database/operations/content-category-lookup.sqlite.spec.ts
+index 9616071e..5ff6adef 100644
+--- a/apps/electron-backend/src/app/database/operations/content-category-lookup.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/content-category-lookup.sqlite.spec.ts
+@@ -11,7 +11,7 @@ it('keeps a typed duplicate inside the requested category and source on SQLite',
+         const { drizzle } = await import('drizzle-orm/better-sqlite3');
+         const schema = await import('@iptvnator/shared/database/schema');
+         const { __databaseConnectionTestHooks: hooks } = await import(${JSON.stringify(moduleUrl('libs/shared/database/src/lib/connection.ts'))});
+-        const { getContentByXtreamId: lookup, getContentByXtreamIds: lookupAll } = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/content-identity-lookup.ts'))});
++        const { getContentByXtreamId: lookup } = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/content-identity-lookup.ts'))});
+         const sqlite = new Database(':memory:');
+         for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
+             try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
+@@ -46,19 +46,10 @@ it('keeps a typed duplicate inside the requested category and source on SQLite',
+         sqlite.exec('UPDATE categories SET locked = 1');
+         results.push((await lookup(db, 42, 'synthetic-a', 'movie'))?.id ?? null);
+         results.push((await lookup(db, 42, 'synthetic-a', 'movie', undefined, 8))?.id ?? null);
+-        // Several titles in one request: the same rows, in the order asked,
+-        // the query prepared once (5-NOUVEAUTES-LUES-UNE-PAR-UNE-F5).
+-        const ids = [43, 42, 99, 42];
+-        const single = [];
+-        for (const id of ids) single.push(await lookup(db, id, 'synthetic-a', 'movie'));
+-        let prepared = 0;
+-        const prepare = sqlite.prepare.bind(sqlite);
+-        sqlite.prepare = (source) => { prepared += 1; return prepare(source); };
+-        const together = await lookupAll(db, ids, 'synthetic-a', 'movie');
+-        console.log(JSON.stringify({ results, single, together, prepared }));
++        console.log(JSON.stringify(results));
+         sqlite.close();
+     `;
+-    const { results, single, together, prepared } = JSON.parse(
++    const results = JSON.parse(
+         execFileSync(
+             createRequire(__filename)('electron'),
+             ['--import', 'tsx', '--eval', script],
+@@ -77,9 +68,4 @@ it('keeps a typed duplicate inside the requested category and source on SQLite',
+         )
+     );
+     expect(results).toEqual([81, null, null, null, 71, null, 71, 81]);
+-    expect(
+-        together.map((row: { id: number } | null) => row?.id ?? null)
+-    ).toEqual([null, 71, null, 71]);
+-    expect(together).toEqual(single);
+-    expect(prepared).toBe(1);
+ });
+diff --git a/apps/electron-backend/src/app/database/operations/content-identity-lookup.ts b/apps/electron-backend/src/app/database/operations/content-identity-lookup.ts
+index 9ba5207e..250f4292 100644
+--- a/apps/electron-backend/src/app/database/operations/content-identity-lookup.ts
++++ b/apps/electron-backend/src/app/database/operations/content-identity-lookup.ts
+@@ -62,33 +62,3 @@ export async function getContentByXtreamId(
+     }
+     return (await query.limit(1))[0] ?? null;
+ }
 -
--            databaseService.getXtreamImportStatus.mockResolvedValue(
--                'completed'
--            );
--            marks.reject(new Error('the database did not answer'));
--            await Promise.all([ahead, ready]);
--
--            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
--                6
--            );
--            expect(store.vodStreams()).toEqual(MOVIES);
--        });
--
-         it('asks the statuses again when a refresh emptied the catalog since', async () => {
-             await store.prefetchWarmContent('search');
-             TestBed.inject(SourceActivityService).markCatalogEmptied(
-@@ -641,75 +613,14 @@ describe('withContent warm start reads the saved catalogs together', () => {
-             expect(store.isContentInitialized()).toBe(true);
-         });
+-/**
+- * Several titles of one kind in one request, in the order asked, each the row
+- * `getContentByXtreamId` gives, null for one that is gone. The same query,
+- * prepared once: never an `IN`, which could pick another of two duplicates.
+- */
+-export async function getContentByXtreamIds(
+-    db: AppDatabase,
+-    xtreamIds: readonly number[],
+-    playlistId: string,
+-    contentType: 'live' | 'movie' | 'series'
+-) {
+-    const one = db
+-        .select(selectContentRowFields())
+-        .from(schema.content)
+-        .innerJoin(
+-            schema.categories,
+-            eq(schema.content.categoryId, schema.categories.id)
+-        )
+-        .where(
+-            and(
+-                eq(schema.content.xtreamId, sql.placeholder('xtreamId')),
+-                eq(schema.categories.playlistId, playlistId),
+-                eq(schema.content.type, contentType)
+-            )
+-        )
+-        .limit(1)
+-        .prepare();
+-    return xtreamIds.map((xtreamId) => one.get({ xtreamId }) ?? null);
+-}
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+index fa50a4f9..e957a35d 100644
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -13,10 +13,7 @@ import {
+     frenchContentCondition,
+     frenchContentConditionOf,
+ } from '../content-language-filter';
+-export {
+-    getContentByXtreamId,
+-    getContentByXtreamIds,
+-} from './content-identity-lookup';
++export { getContentByXtreamId } from './content-identity-lookup';
+ import { reconcileFavoriteIdentity } from './favorite-catalog';
+ import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+ import * as schema from '@iptvnator/shared/database/schema';
+diff --git a/apps/electron-backend/src/app/events/database/content.events.ts b/apps/electron-backend/src/app/events/database/content.events.ts
+index 24aa1549..6033b641 100644
+--- a/apps/electron-backend/src/app/events/database/content.events.ts
++++ b/apps/electron-backend/src/app/events/database/content.events.ts
+@@ -208,15 +208,6 @@ handleWorkerRequest(
+     })
+ );
  
--        it('drops what it read ahead when a catalog is not fully imported', async () => {
-+        it('reads nothing ahead when a catalog is not fully imported', async () => {
-             databaseService.getXtreamImportStatus.mockImplementation(
-                 async (_playlistId: string, type: StreamType) =>
-                     type === 'live' ? 'idle' : 'completed'
+-handleWorkerRequest(
+-    'DB_GET_CONTENT_BY_XTREAM_IDS',
+-    (
+-        xtreamIds: number[],
+-        playlistId: string,
+-        contentType: 'live' | 'movie' | 'series'
+-    ) => ({ xtreamIds, playlistId, contentType })
+-);
+-
+ handleWorkerRequest(
+     'DB_SET_CONTENT_METADATA_IF_MISSING',
+     (contentId: number, patch?: ContentMetadataPatch) => ({
+diff --git a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
+index 8193123c..1984ccde 100644
+--- a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
++++ b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
+@@ -305,11 +305,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
+             identity: { tmdbId: 100, releaseYear: 1995 },
+         },
+     },
+-    {
+-        operation: 'DB_GET_CONTENT_BY_XTREAM_IDS',
+-        args: [[42, 7], playlistId, 'movie'],
+-        payload: { xtreamIds: [42, 7], playlistId, contentType: 'movie' },
+-    },
+     {
+         operation: 'DB_SET_CONTENT_METADATA_IF_MISSING',
+         // Same object on both sides: the patch must cross the boundary
+diff --git a/apps/electron-backend/src/app/workers/database-worker.types.ts b/apps/electron-backend/src/app/workers/database-worker.types.ts
+index da005e12..dc43a070 100644
+--- a/apps/electron-backend/src/app/workers/database-worker.types.ts
++++ b/apps/electron-backend/src/app/workers/database-worker.types.ts
+@@ -16,7 +16,6 @@ export const DB_WORKER_OPERATIONS = [
+     'DB_SAVE_CONTENT',
+     'DB_CLEAR_XTREAM_IMPORT_CACHE',
+     'DB_GET_CONTENT_BY_XTREAM_ID',
+-    'DB_GET_CONTENT_BY_XTREAM_IDS',
+     'DB_SET_CONTENT_METADATA_IF_MISSING',
+     'DB_SEARCH_CONTENT',
+     'DB_CREATE_PLAYLIST',
+diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
+index 975e9525..568eb9c2 100644
+--- a/apps/electron-backend/src/app/workers/database.worker.ts
++++ b/apps/electron-backend/src/app/workers/database.worker.ts
+@@ -67,7 +67,6 @@ import {
+     getContent,
+     countContentByType,
+     getContentByXtreamId,
+-    getContentByXtreamIds,
+     getGlobalRecentlyAdded,
+     hasContent,
+     saveContent,
+@@ -803,20 +802,6 @@ async function executeRequest(
              );
+         }
  
--            await store.prefetchWarmContent('vod');
--            await store.publishWarmContent();
--
--            expect(store.vodStreams()).toEqual([]);
--            expect(store.vodCategories()).toEqual([]);
--        });
--
--        it('asks for the rows without waiting to know that the catalog is whole; dropped meanwhile, they stay dropped', async () => {
--            const dropped = createDeferred<string>();
--            databaseService.getXtreamImportStatus.mockReturnValue(
--                dropped.promise
+-        case 'DB_GET_CONTENT_BY_XTREAM_IDS': {
+-            const payload = message.payload as {
+-                xtreamIds: number[];
+-                playlistId: string;
+-                contentType: 'live' | 'movie' | 'series';
+-            };
+-            return getContentByXtreamIds(
+-                db,
+-                payload.xtreamIds,
+-                payload.playlistId,
+-                payload.contentType
 -            );
--            const first = store.prefetchWarmContent('vod');
--            await store.reloadCategories();
--            dropped.resolve('completed');
--            await first;
--            await store.publishWarmContent();
--            expect(store.vodStreams()).toEqual([]);
+-        }
 -
--            const late = createDeferred<string>();
--            databaseService.getXtreamImportStatus.mockReturnValue(late.promise);
--            const older = store.prefetchWarmContent('vod');
--            const marks = createDeferred<string>();
--            databaseService.getXtreamImportStatus.mockReturnValue(
--                marks.promise
--            );
--            dataSource.getCachedContent.mockClear();
--            const ahead = store.prefetchWarmContent('vod');
--            expect(typesOf(dataSource.getCachedContent, 1)).toEqual([
--                'movie',
--                'live',
--            ]);
--
--            // The answer of an older read drops that one only.
--            late.resolve('idle');
--            await older;
--            marks.resolve('completed');
--            await ahead;
--            await store.publishWarmContent();
--            expect(store.vodStreams()).toEqual(MOVIES);
--        });
--
--        it('reads nothing ahead where no database keeps the rows (the browser)', async () => {
--            TestBed.resetTestingModule();
--            TestBed.configureTestingModule({
--                providers: [
--                    createContentTestProviders(TestContentStore, {
--                        dataSource,
--                        databaseService,
--                        xtreamApiService: {},
--                        pendingRestoreService,
--                        dataService: {},
--                    }),
--                    {
--                        provide: RuntimeCapabilitiesService,
--                        useValue: { supportsXtreamSqliteDataSource: false },
--                    },
--                ],
--            });
--
--            await TestBed.inject(TestContentStore).prefetchWarmContent('vod');
-+            await store.prefetchWarmContent('search');
+         case 'DB_SET_CONTENT_METADATA_IF_MISSING': {
+             const payload = message.payload as {
+                 contentId: number;
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts
+index 83271667..f5ec8c6b 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts
+@@ -3,9 +3,7 @@ import {
+     type XtreamNewTitlesSource,
+ } from './xtream-new-titles-load';
  
--            expect(dataSource.getCachedCategories).not.toHaveBeenCalled();
-             expect(dataSource.getCachedContent).not.toHaveBeenCalled();
+-type Row = Awaited<
+-    ReturnType<XtreamNewTitlesSource['getContentByXtreamIds']>
+->[number];
++type Row = Awaited<ReturnType<XtreamNewTitlesSource['getContentByXtreamId']>>;
+ 
+ function row(xtreamId: number, categoryId: number): NonNullable<Row> {
+     return {
+@@ -19,15 +17,14 @@ function row(xtreamId: number, categoryId: number): NonNullable<Row> {
+ }
+ 
+ /** The database as the page reads it: these rows, by account and id. */
+-function source(rows: Record<string, Record<number, Row>>) {
++function source(rows: Record<string, Record<number, Row | Error>>) {
+     return {
+-        getContentByXtreamIds: jest.fn(
+-            async (
+-                xtreamIds: readonly number[],
+-                playlistId: string,
+-                _type: 'live' | 'movie' | 'series'
+-            ): Promise<Row[]> =>
+-                xtreamIds.map((id) => rows[playlistId]?.[id] ?? null)
++        getContentByXtreamId: jest.fn(
++            async (xtreamId: number, playlistId: string): Promise<Row> => {
++                const found = rows[playlistId]?.[xtreamId];
++                if (found instanceof Error) throw found;
++                return found ?? null;
++            }
+         ),
+         getXtreamCategories: jest.fn(
+             async (
+@@ -77,14 +74,8 @@ describe('loadXtreamNewTitles (3R-NOUVEAUTES-ECRAN)', () => {
+             },
+         ]);
+         expect(shown.movies[0].type).toBe('movie');
+-        // One request per kind, never one per title: 215 of them on 18 Dec
+-        // 2026 (5-NOUVEAUTES-LUES-UNE-PAR-UNE-F5).
+-        expect(db.getContentByXtreamIds.mock.calls).toEqual([
+-            [[3, 1], 'a', 'movie'],
+-            [[21], 'a', 'series'],
+-            [[7], 'b', 'movie'],
+-            [[], 'b', 'series'],
+-        ]);
++        expect(db.getContentByXtreamId).toHaveBeenCalledWith(3, 'a', 'movie');
++        expect(db.getContentByXtreamId).toHaveBeenCalledWith(21, 'a', 'series');
+         // Categories read only for a kind that has titles: b has no series.
+         expect(db.getXtreamCategories.mock.calls).toEqual([
+             ['a', 'movies'],
+@@ -95,39 +86,17 @@ describe('loadXtreamNewTitles (3R-NOUVEAUTES-ECRAN)', () => {
+         expect(shown.categoryNames?.get('50')).toBe('a series');
+     });
+ 
+-    it('leaves out a title the provider took away since, and a kind whose read fails — only that kind', async () => {
++    it('leaves out a title the provider took away since, and one whose read fails — only that one', async () => {
+         const db = source({
+-            a: { 1: row(1, 40), 4: row(4, 40), 21: row(21, 50) },
++            a: { 1: row(1, 40), 2: new Error('busy'), 4: row(4, 40) },
          });
+-        const list = {
++        const shown = await loadXtreamNewTitles(db, {
+             at: 1,
+-            accounts: [{ playlistId: 'a', movies: [1, 2, 3, 4], series: [21] }],
+-        };
+-        const shown = await loadXtreamNewTitles(db, list);
+-        expect(shown.movies.map((card) => card.xtream_id)).toEqual([1, 4]);
+-        expect(shown.series.map((card) => card.xtream_id)).toEqual([21]);
+-
+-        db.getContentByXtreamIds.mockRejectedValueOnce(new Error('busy'));
+-        const halved = await loadXtreamNewTitles(db, list);
+-        expect(halved.movies).toEqual([]);
+-        expect(halved.series.map((card) => card.xtream_id)).toEqual([21]);
+-    });
++            accounts: [{ playlistId: 'a', movies: [1, 2, 3, 4], series: [] }],
++        });
  
+-    it('asks for the titles without waiting for the language rule', async () => {
+-        const db = source({ a: { 1: row(1, 40) } });
+-        let answer: (rule: null) => void = () => undefined;
+-        const language = () =>
+-            new Promise<null>((resolve) => {
+-                answer = resolve;
+-            });
+-        const loading = loadXtreamNewTitles(
+-            db,
+-            { at: 1, accounts: [{ playlistId: 'a', movies: [1], series: [] }] },
+-            language
+-        );
+-        expect(db.getContentByXtreamIds).toHaveBeenCalledTimes(2);
+-        answer(null);
+-        expect((await loading).movies).toHaveLength(1);
++        expect(shown.movies.map((card) => card.xtream_id)).toEqual([1, 4]);
++        expect(shown.series).toEqual([]);
+     });
+ 
+     it('shows nothing, and reads nothing, without a list or with titles all gone', async () => {
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts
+index 43eb1f18..bd137e0f 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts
+@@ -25,23 +25,20 @@ export interface XtreamNewTitlesShown {
+     readonly categoryNames: ReadonlyMap<string, string> | null;
+ }
+ 
+-interface XtreamNewTitleSourceRow {
+-    id: number;
+-    category_id: number;
+-    title: string;
+-    rating: string;
+-    poster_url: string;
+-    xtream_id: number;
+-}
+-
+ /** What the page reads of the database (`DatabaseService`). */
+ export interface XtreamNewTitlesSource {
+-    /** In the order asked: null for a title that is gone. */
+-    getContentByXtreamIds(
+-        xtreamIds: readonly number[],
++    getContentByXtreamId(
++        xtreamId: number,
+         playlistId: string,
+-        contentType: 'live' | 'movie' | 'series'
+-    ): Promise<readonly (XtreamNewTitleSourceRow | null)[]>;
++        contentType?: 'live' | 'movie' | 'series'
++    ): Promise<{
++        id: number;
++        category_id: number;
++        title: string;
++        rating: string;
++        poster_url: string;
++        xtream_id: number;
++    } | null>;
+     getXtreamCategories(
+         playlistId: string,
+         type: 'live' | 'movies' | 'series'
+@@ -51,10 +48,8 @@ export interface XtreamNewTitlesSource {
+ /**
+  * 3R-NOUVEAUTES-ECRAN: the list's titles, read from the database in its
+  * order (the provider's newest first), each account after the other. A title
+- * the provider took away since is left out; one whose read fails too, only
+- * that one (`DatabaseService.getContentByXtreamIds`). One request per kind,
+- * asked with the language rule: never one per title. The categories are read
+- * only for an account with titles.
++ * the provider took away since is left out; a read that fails leaves out its
++ * title only. The categories are read only for an account with titles.
+  */
+ export async function loadXtreamNewTitles(
+     db: XtreamNewTitlesSource,
+@@ -68,51 +63,49 @@ export async function loadXtreamNewTitles(
+     const series: XtreamNewTitleCard[] = [];
+     const categoryNames = new Map<string, string>();
+     for (const account of list?.accounts ?? []) {
+-        const read = (ids: readonly number[], type: 'movie' | 'series') =>
+-            db
+-                .getContentByXtreamIds(ids, account.playlistId, type)
+-                .catch(() => []);
+         // « Français seul » on: only what Films shows, as the message counted
+         // (C372); off, every title. The list itself keeps them all.
+-        const [shown, movieRows, seriesRows] = await Promise.all([
+-            language
+-                ? language(account.playlistId, account).catch(() => null)
+-                : null,
++        const shown = language
++            ? await language(account.playlistId, account).catch(() => null)
++            : null;
++        const read = (ids: readonly number[], type: 'movie' | 'series') =>
++            Promise.all(
++                ids.map((id) =>
++                    db
++                        .getContentByXtreamId(id, account.playlistId, type)
++                        .catch(() => null)
++                )
++            ).then((rows) =>
++                rows
++                    .filter((row) => row !== null)
++                    .filter((row) => shown?.(type, row) ?? true)
++                    .map((row): XtreamNewTitleCard => ({
++                        id: row.id,
++                        playlist_id: account.playlistId,
++                        xtream_id: row.xtream_id,
++                        category_id: row.category_id,
++                        title: row.title,
++                        poster_url: row.poster_url,
++                        rating: row.rating,
++                        type,
++                    }))
++            );
++        const [accountMovies, accountSeries] = await Promise.all([
+             read(account.movies, 'movie'),
+             read(account.series, 'series'),
+         ]);
+-        const cards = (
+-            rows: readonly (XtreamNewTitleSourceRow | null)[],
+-            type: 'movie' | 'series'
+-        ) =>
+-            rows
+-                .filter((row) => row !== null)
+-                .filter((row) => shown?.(type, row) ?? true)
+-                .map((row): XtreamNewTitleCard => ({
+-                    id: row.id,
+-                    playlist_id: account.playlistId,
+-                    xtream_id: row.xtream_id,
+-                    category_id: row.category_id,
+-                    title: row.title,
+-                    poster_url: row.poster_url,
+-                    rating: row.rating,
+-                    type,
+-                }));
+-        const accountMovies = cards(movieRows, 'movie');
+-        const accountSeries = cards(seriesRows, 'series');
+         movies.push(...accountMovies);
+         series.push(...accountSeries);
+         const kinds: Array<'movies' | 'series'> = [];
+         if (accountMovies.length > 0) kinds.push('movies');
+         if (accountSeries.length > 0) kinds.push('series');
+-        const named = await Promise.all(
+-            kinds.map((kind) =>
+-                db.getXtreamCategories(account.playlistId, kind).catch(() => [])
+-            )
+-        );
+-        for (const categories of named)
++        for (const kind of kinds) {
++            const categories = await db
++                .getXtreamCategories(account.playlistId, kind)
++                .catch(() => []);
+             for (const category of categories)
+                 categoryNames.set(String(category.id), category.name);
++        }
+     }
+     return {
+         movies,
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
+index 3d6ffa12..67ad6b3a 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
+@@ -71,7 +71,7 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
+     let routerEvents: Subject<unknown>;
+     /** What brings the page: a click, or a Back. */
+     let trigger: 'imperative' | 'popstate';
+-    let getContentByXtreamIds: jest.Mock;
++    let getContentByXtreamId: jest.Mock;
+     /** The language rule per account (C372); null: every title. */
+     let rule: jest.Mock;
+ 
+@@ -99,8 +99,8 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
+             registered.push(target);
+             return () => undefined;
+         });
+-        getContentByXtreamIds = jest.fn(async (ids: readonly number[]) =>
+-            ids.map((id) => rows[id] ?? null)
++        getContentByXtreamId = jest.fn(
++            async (xtreamId: number) => rows[xtreamId] ?? null
+         );
+         TestBed.configureTestingModule({
+             providers: [
+@@ -113,7 +113,7 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
+                 {
+                     provide: DatabaseService,
+                     useValue: {
+-                        getContentByXtreamIds,
++                        getContentByXtreamId,
+                         getXtreamCategories: jest
+                             .fn()
+                             .mockResolvedValue([
+@@ -302,7 +302,7 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
+ 
+     it('without a list, or with every title gone since: the empty page, its two ways in, and Back', async () => {
+         const none = await render(null);
+-        expect(getContentByXtreamIds).not.toHaveBeenCalled();
++        expect(getContentByXtreamId).not.toHaveBeenCalled();
+         expect(none.find('new-titles-empty')).not.toBeNull();
+         expect(none.find('new-titles-subtitle')).toBeNull();
+         expect(none.grids()).toEqual([]);
+diff --git a/libs/services/src/lib/database-electron.service.spec.ts b/libs/services/src/lib/database-electron.service.spec.ts
+index 4269679d..a7d4681e 100644
+--- a/libs/services/src/lib/database-electron.service.spec.ts
++++ b/libs/services/src/lib/database-electron.service.spec.ts
+@@ -127,48 +127,6 @@ describe('DatabaseService browser guards', () => {
+         );
+     });
+ 
+-    // 5-NOUVEAUTES-LUES-UNE-PAR-UNE-F5: « Nouveautés » asked 215 times for the
+-    // titles of one day (18 Dec 2026).
+-    it('reads several titles in one request; refused, each on its own, one unreadable leaving out itself only', async () => {
+-        const lookup = jest.fn(async (xtreamId: number) => {
+-            if (xtreamId === 2) throw new Error('unreadable');
+-            return { id: xtreamId * 10 };
+-        });
+-        const together = jest
+-            .fn()
+-            .mockResolvedValueOnce([{ id: 30 }, null, { id: 10 }])
+-            .mockRejectedValueOnce(new Error('refused'));
+-        Object.defineProperty(window, 'electron', {
+-            configurable: true,
+-            value: {
+-                dbGetContentByXtreamId: lookup,
+-                dbGetContentByXtreamIds: together,
+-            },
+-        });
+-        const read = (ids: number[]) =>
+-            service.getContentByXtreamIds(ids, 'synthetic-source', 'movie');
+-
+-        await expect(read([3, 2, 1])).resolves.toEqual([
+-            { id: 30 },
+-            null,
+-            { id: 10 },
+-        ]);
+-        expect(together.mock.calls).toEqual([
+-            [[3, 2, 1], 'synthetic-source', 'movie'],
+-        ]);
+-        expect(lookup).not.toHaveBeenCalled();
+-
+-        await expect(read([3, 2, 1])).resolves.toEqual([
+-            { id: 30 },
+-            null,
+-            { id: 10 },
+-        ]);
+-        expect(lookup).toHaveBeenCalledTimes(3);
+-
+-        await expect(read([])).resolves.toEqual([]);
+-        expect(together).toHaveBeenCalledTimes(2);
+-    });
+-
+     // The parental lock left Aurora (Hugo, 17 Nov 2026 at 03:19): no lock
+     // filter travels to the worker any more.
+     it('forwards no lock filter through the renderer bridge', async () => {
+diff --git a/libs/services/src/lib/database-electron.service.ts b/libs/services/src/lib/database-electron.service.ts
+index ef460bf2..77218538 100644
+--- a/libs/services/src/lib/database-electron.service.ts
++++ b/libs/services/src/lib/database-electron.service.ts
+@@ -1083,35 +1083,6 @@ export class DatabaseService {
+             return null;
+         }
+     }
+-
+-    /**
+-     * Several titles of one kind in one request, in the order asked: null for
+-     * one that is gone. The request refused, each title is read on its own, so
+-     * that one unreadable title never takes the others away. Never rejects.
+-     */
+-    async getContentByXtreamIds(
+-        xtreamIds: readonly number[],
+-        playlistId: string,
+-        contentType: 'live' | 'movie' | 'series'
+-    ): Promise<(XtreamContent | null)[]> {
+-        if (xtreamIds.length === 0) return [];
+-        if (typeof window.electron?.dbGetContentByXtreamIds === 'function') {
+-            try {
+-                return await window.electron.dbGetContentByXtreamIds(
+-                    [...xtreamIds],
+-                    playlistId,
+-                    contentType
+-                );
+-            } catch (error) {
+-                console.error('Error getting content by xtream IDs:', error);
+-            }
+-        }
+-        return Promise.all(
+-            xtreamIds.map((xtreamId) =>
+-                this.getContentByXtreamId(xtreamId, playlistId, contentType)
+-            )
+-        );
+-    }
+ }
+ 
+ /**
+diff --git a/libs/services/src/lib/xtream-new-titles-language.spec.ts b/libs/services/src/lib/xtream-new-titles-language.spec.ts
+index 1740bd8f..75c6fc2b 100644
+--- a/libs/services/src/lib/xtream-new-titles-language.spec.ts
++++ b/libs/services/src/lib/xtream-new-titles-language.spec.ts
+@@ -66,9 +66,6 @@ function database(heard: string | null = null, all = ALL_MOVIES) {
+             key === 'aurora:heard-french:a' ? heard : null
+         ),
+         getContentByXtreamId: jest.fn(async (id: number) => ROWS[id] ?? null),
+-        getContentByXtreamIds: jest.fn(async (ids: readonly number[]) =>
+-            ids.map((id) => ROWS[id] ?? null)
+-        ),
+     };
+ }
+ 
+@@ -262,12 +259,6 @@ describe('XtreamNewTitlesLanguage (C372)', () => {
+             movies: 2,
+             series: 0,
+         });
+-        // One request per kind, never one per title.
+-        expect(db.getContentByXtreamIds.mock.calls).toEqual([
+-            [[1, 2, 3, 4, 5], 'a', 'movie'],
+-            [[], 'a', 'series'],
+-        ]);
+-        expect(db.getContentByXtreamId).not.toHaveBeenCalled();
+         expect(await service.count('a', outcome([2, 3]))).toEqual({
+             movies: 0,
+             series: 0,
+@@ -297,7 +288,7 @@ describe('XtreamNewTitlesLanguage (C372)', () => {
+             series: 1,
+         });
+         expect(await service.rule('a')).toBeNull();
+-        expect(db.getContentByXtreamIds).not.toHaveBeenCalled();
++        expect(db.getContentByXtreamId).not.toHaveBeenCalled();
+         expect(db.getXtreamCategories).not.toHaveBeenCalled();
+     });
+ 
+@@ -306,6 +297,6 @@ describe('XtreamNewTitlesLanguage (C372)', () => {
+         const old = outcome([]);
+         Object.assign(old.types[0], { added: 4, addedIds: undefined });
+         expect(await service.count('a', old)).toEqual({ movies: 4, series: 0 });
+-        expect(db.getContentByXtreamIds).not.toHaveBeenCalled();
++        expect(db.getContentByXtreamId).not.toHaveBeenCalled();
+     });
+ });
+diff --git a/libs/services/src/lib/xtream-new-titles-language.ts b/libs/services/src/lib/xtream-new-titles-language.ts
+index fe42815a..b8f42da3 100644
+--- a/libs/services/src/lib/xtream-new-titles-language.ts
++++ b/libs/services/src/lib/xtream-new-titles-language.ts
+@@ -252,10 +252,12 @@ export class XtreamNewTitlesLanguage {
+             list: readonly number[],
+             type: XtreamNewTitleKind
+         ): Promise<number> => {
+-            const rows = await this.db.getContentByXtreamIds(
+-                list,
+-                playlistId,
+-                type
++            const rows = await Promise.all(
++                list.map((id) =>
++                    this.db
++                        .getContentByXtreamId(id, playlistId, type)
++                        .catch(() => null)
++                )
+             );
+             return rows.filter((row) => row !== null && shown(type, row))
+                 .length;
+diff --git a/libs/shared/interfaces/src/lib/electron-api.interface.ts b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+index 75a1fe13..a307b409 100644
+--- a/libs/shared/interfaces/src/lib/electron-api.interface.ts
++++ b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+@@ -1508,12 +1508,6 @@ export interface ElectronBridgeApi
+         identity?: ContentMetadataPatch,
+         categoryId?: number
+     ) => Promise<ElectronBridgeXtreamContent | null>;
+-    /** Several titles of one kind, in the order asked: null for one that is gone. */
+-    dbGetContentByXtreamIds?: (
+-        xtreamIds: number[],
+-        playlistId: string,
+-        contentType: ElectronBridgePortalContentType
+-    ) => Promise<(ElectronBridgeXtreamContent | null)[]>;
+     dbSetContentMetadataIfMissing: (
+         contentId: number,
+         patch?: ContentMetadataPatch

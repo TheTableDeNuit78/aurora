@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
+index d1de1b3..190c6ab 100644
+--- a/apps/electron-backend/src/app/api/main.preload.ts
++++ b/apps/electron-backend/src/app/api/main.preload.ts
+@@ -1027,7 +1027,7 @@ const electronApi: ElectronBridgeApi = {
+     ) =>
+         ipcRenderer.invoke(
+             'DB_GET_CONTENT_BY_XTREAM_IDS',
+-            xtreamIds,
++            xtreamIds.slice(1),
+             playlistId,
+             contentType
+         ),

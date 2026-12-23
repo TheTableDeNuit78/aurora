@@ -288,12 +288,11 @@ export function withContent() {
                     >;
                 } | null;
                 /**
-                 * The import statuses these reads rely on, asked beside
-                 * them. The initialization that follows takes them once,
-                 * answered or not, instead of asking the database the same
-                 * three questions again.
+                 * The import statuses these reads relied on. The
+                 * initialization that follows takes them once, instead of
+                 * asking the database the same three questions again.
                  */
-                statuses: ReturnType<typeof readCatalogStatuses> | null;
+                statuses: readonly XtreamImportStatus[] | null;
             } | null = null;
             // 5-FILMS-F3 (fenêtre 3, 22 Dec 2026): the type
             // `publishWarmContent` showed before the provider answered. The
@@ -315,7 +314,7 @@ export function withContent() {
             // does a source whose refresh emptied its catalog meanwhile.
             const takeWarmCatalogStatuses = (
                 playlistId: string
-            ): ReturnType<typeof readCatalogStatuses> | null => {
+            ): readonly XtreamImportStatus[] | null => {
                 if (warmContentPrefetch?.playlistId !== playlistId) {
                     return null;
                 }
@@ -1189,11 +1188,7 @@ export function withContent() {
                     );
                     const catalogStatuses =
                         warmStatuses && !initialRestoreSnapshot
-                            ? warmStatuses.then(
-                                  (statuses) =>
-                                      statuses ??
-                                      readCatalogStatuses(ctx.playlistId)
-                              )
+                            ? Promise.resolve(warmStatuses)
                             : readCatalogStatuses(ctx.playlistId);
                     void catalogStatuses.then((statuses) => {
                         if (store.activeImportSessionId() !== importSessionId)
@@ -1869,7 +1864,6 @@ export function withContent() {
                     const types = getTypesReadAheadForScope(scope);
                     if (
                         !ctx ||
-                        !usesSqlite ||
                         types.length === 0 ||
                         store.isContentInitialized() ||
                         store.activeImportSessionId() ||
@@ -1878,9 +1872,13 @@ export function withContent() {
                     ) {
                         return;
                     }
-                    // Asked before the rows, answered with them: a catalog
-                    // that is not whole drops what was read.
-                    const statuses = readCatalogStatuses(ctx.playlistId);
+                    const statuses = await readCatalogStatuses(ctx.playlistId);
+                    if (
+                        !areAllCompleted(statuses) ||
+                        getCredentialsFromStore()?.playlistId !== ctx.playlistId
+                    ) {
+                        return;
+                    }
 
                     // The page's categories first: the database answers one
                     // read at a time, and the page waits for both.
@@ -1910,19 +1908,12 @@ export function withContent() {
                         read.catch(() => undefined);
                         reads.set(type, read);
                     }
-                    const prefetch = {
+                    warmContentPrefetch = {
                         playlistId: ctx.playlistId,
                         reads,
                         page,
                         statuses,
                     };
-                    // Set before that answer: what drops it meanwhile (a
-                    // reset, its categories read again) drops it for good.
-                    warmContentPrefetch = prefetch;
-                    const whole = areAllCompleted(await statuses);
-                    if (!whole && warmContentPrefetch === prefetch) {
-                        warmContentPrefetch = null;
-                    }
                 },
 
                 /**
