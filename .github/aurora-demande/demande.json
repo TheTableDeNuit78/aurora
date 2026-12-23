@@ -1,37 +1,60 @@
 {
- "source": "fcdc4437423e42a8fbeb487c11e5e9f99ffcabc9",
+ "source": "8bfbc3c4f74217687afbe83d0fceefb371f23456",
  "lots": [
   "commit",
-  "downloads.component.spec.ts",
-  "download-manager-actions.move.spec.ts",
-  "with-selection-name-sort.spec.ts",
-  "with-selection-search-folds-once.spec.ts",
-  "f2-compte-plein-e2e.json"
+  "etats.cjs"
  ],
- "base": "baf2a6b7bde28b9407e127349df3e013e29eb0cc",
+ "base": "fcdc4437423e42a8fbeb487c11e5e9f99ffcabc9",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [
-    "telecharger-sur-le-pc.png",
-    "vers-ton-pc-fiche.png",
-    "vers-ton-pc-episode.png"
-   ],
-   "captures": "apres"
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/downloads/feature/src/lib/download-manager-actions.move.spec.ts",
-   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-name-sort.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-folds-once.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.leaving.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "etats-1",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+    ],
+    "tombe": "reads the scope ahead, and the initialization takes the reads without reading again",
+    "dit": "la session relit les trois états"
+   },
+   {
+    "id": "etats-2",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+    ],
+    "tombe": "asks the statuses again when a refresh emptied the catalog since",
+    "dit": "une mise à jour qui a vidé le compte ne les fait pas relire"
+   },
+   {
+    "id": "etats-3",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+    ],
+    "tombe": "reads the shown section again when a restore arrived since",
+    "dit": "une restauration ne les fait pas relire"
+   },
+   {
+    "id": "etats-4",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+    ],
+    "tombe": "hydrates a section already shown without a read; a later retry reads it again",
+    "dit": "un nouvel essai après la page gardée reprend les vieux états"
+   }
+  ],
+  "formes": [
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+  ]
  }
 }

@@ -1,0 +1,152 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index a10dc596..3581f28e 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -287,12 +287,6 @@ export function withContent() {
+                         typeof dataSource.getCachedCategories
+                     >;
+                 } | null;
+-                /**
+-                 * The import statuses these reads relied on. The
+-                 * initialization that follows takes them once, instead of
+-                 * asking the database the same three questions again.
+-                 */
+-                statuses: readonly XtreamImportStatus[] | null;
+             } | null = null;
+             // 5-FILMS-F3 (fenêtre 3, 22 Dec 2026): the type
+             // `publishWarmContent` showed before the provider answered. The
+@@ -310,18 +304,6 @@ export function withContent() {
+                 warmContentPrefetch.reads.delete(type);
+                 return read;
+             };
+-            // Good for one path only: a retry asks the database again, and so
+-            // does a source whose refresh emptied its catalog meanwhile.
+-            const takeWarmCatalogStatuses = (
+-                playlistId: string
+-            ): readonly XtreamImportStatus[] | null => {
+-                if (warmContentPrefetch?.playlistId !== playlistId) {
+-                    return null;
+-                }
+-                const { statuses } = warmContentPrefetch;
+-                warmContentPrefetch.statuses = null;
+-                return sourceActivity.hadCatalog(playlistId) ? null : statuses;
+-            };
+             const activeCachedHydrationPromises = new Map<
+                 string,
+                 Promise<void>
+@@ -780,7 +762,6 @@ export function withContent() {
+             ): Promise<void> => {
+                 const ctx = getCredentialsFromStore();
+                 if (!ctx) return;
+-                takeWarmCatalogStatuses(ctx.playlistId);
+ 
+                 if (blockCacheForPendingRestore(ctx.playlistId, scope)) {
+                     return;
+@@ -1180,16 +1161,8 @@ export function withContent() {
+ 
+                     // Read beside the categories, which never wait for them:
+                     // the loading screen learns at once whether this is the
+-                    // account's first import (idea 111). A warm start already
+-                    // read them for its reads ahead; after a restore they are
+-                    // always read again.
+-                    const warmStatuses = takeWarmCatalogStatuses(
+-                        ctx.playlistId
+-                    );
+-                    const catalogStatuses =
+-                        warmStatuses && !initialRestoreSnapshot
+-                            ? Promise.resolve(warmStatuses)
+-                            : readCatalogStatuses(ctx.playlistId);
++                    // account's first import (idea 111).
++                    const catalogStatuses = readCatalogStatuses(ctx.playlistId);
+                     void catalogStatuses.then((statuses) => {
+                         if (store.activeImportSessionId() !== importSessionId)
+                             return;
+@@ -1868,13 +1841,12 @@ export function withContent() {
+                         store.isContentInitialized() ||
+                         store.activeImportSessionId() ||
+                         hasPendingRestoreOrReadFailure(ctx.playlistId) ||
+-                        hasCancelledPlaylistInitializationLock(ctx.playlistId)
+-                    ) {
+-                        return;
+-                    }
+-                    const statuses = await readCatalogStatuses(ctx.playlistId);
+-                    if (
+-                        !areAllCompleted(statuses) ||
++                        hasCancelledPlaylistInitializationLock(
++                            ctx.playlistId
++                        ) ||
++                        !areAllCompleted(
++                            await readCatalogStatuses(ctx.playlistId)
++                        ) ||
+                         getCredentialsFromStore()?.playlistId !== ctx.playlistId
+                     ) {
+                         return;
+@@ -1912,7 +1884,6 @@ export function withContent() {
+                         playlistId: ctx.playlistId,
+                         reads,
+                         page,
+-                        statuses,
+                     };
+                 },
+ 
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
+index a933002e..91b131c2 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
+@@ -1,5 +1,4 @@
+ import { TestBed } from '@angular/core/testing';
+-import { SourceActivityService } from '@iptvnator/services';
+ import { PortalStatusType } from '../../xtream-state';
+ import {
+     createContentTestProviders,
+@@ -364,30 +363,12 @@ describe('withContent warm start reads the saved catalogs together', () => {
+ 
+             expect(dataSource.getCachedContent).toHaveBeenCalledTimes(3);
+             expect(dataSource.getContent).not.toHaveBeenCalled();
+-            // Nor does it ask the three statuses the reads relied on again.
+-            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
+-                3
+-            );
+             expect(store.liveStreams()).toEqual(LIVE);
+             expect(store.vodStreams()).toEqual(MOVIES);
+             expect(store.serialStreams()).toEqual(SERIES);
+             expect(store.isContentInitialized()).toBe(true);
+         });
+ 
+-        it('asks the statuses again when a refresh emptied the catalog since', async () => {
+-            await store.prefetchWarmContent('search');
+-            TestBed.inject(SourceActivityService).markCatalogEmptied(
+-                'playlist-1'
+-            );
+-            liveGate.resolve(LIVE);
+-
+-            await store.initializeContent();
+-
+-            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
+-                6
+-            );
+-        });
+-
+         // A section reads its own catalog first, then the ones the
+         // initialization publishes before it: Films waited 32-74 ms after
+         // the status for the live read (fenêtre 1, 27 nov. 2026), then for
+@@ -512,9 +493,6 @@ describe('withContent warm start reads the saved catalogs together', () => {
+                     (type) => type === 'movie'
+                 )
+             ).toHaveLength(2);
+-            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
+-                6
+-            );
+             // Read, and shown: never left on its loading.
+             expect(store.vodStreams()).toEqual(restored);
+             expect(store.contentLoadStateByType().vod).toBe('ready');
+@@ -595,9 +573,6 @@ describe('withContent warm start reads the saved catalogs together', () => {
+                     (type) => type === 'movie'
+                 )
+             ).toHaveLength(2);
+-            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
+-                6
+-            );
+         });
+ 
+         it('still shows the loading-cached phase while a taken read is pending', async () => {

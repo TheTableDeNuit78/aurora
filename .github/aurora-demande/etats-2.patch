@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index a10dc596..ed53ebbf 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -320,7 +320,7 @@ export function withContent() {
+                 }
+                 const { statuses } = warmContentPrefetch;
+                 warmContentPrefetch.statuses = null;
+-                return sourceActivity.hadCatalog(playlistId) ? null : statuses;
++                return statuses;
+             };
+             const activeCachedHydrationPromises = new Map<
+                 string,
