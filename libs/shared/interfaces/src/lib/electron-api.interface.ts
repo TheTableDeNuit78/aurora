@@ -28,6 +28,7 @@ import { DownloadMetadataSnapshot } from './download-metadata.interface';
 import { EpgChannelMetadata } from './epg-channel-metadata.model';
 import { EpgProgram } from './epg-program.model';
 import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
+import type { PlaybackCut } from './playback-cut';
 import { PlaybackPositionData } from './playback-position.interface';
 import { AutoUpdatePlaylistsResult } from './playlist-auto-update.interface';
 import {
@@ -1020,6 +1021,8 @@ export interface ElectronBridgeApi
      * leave the display pinned awake.
      */
     setPlaybackKeepAwake: (active: boolean) => Promise<void>;
+    /** C647 B: a film its provider cut, kept on the PC without its address. */
+    notePlaybackCut?: (cut: PlaybackCut) => Promise<void>;
     fetchPlaylistByUrl: (
         url: string,
         title?: string,
@@ -1329,21 +1332,10 @@ export interface ElectronBridgeApi
     dbTitlesToldApartByCountry?: (
         playlistId: string
     ) => Promise<{ movie: string[]; series: string[] }>;
-    /**
-     * A whole list. `'columns'`: as one text (`xtreamContentFromColumns`), not
-     * copied row by row on its way (5-TRAJET-DES-LISTES-F3).
-     */
-    dbGetContent: {
-        (
-            playlistId: string,
-            type: string
-        ): Promise<ElectronBridgeXtreamContent[]>;
-        (
-            playlistId: string,
-            type: string,
-            form: 'columns'
-        ): Promise<string | ElectronBridgeXtreamContent[]>;
-    };
+    dbGetContent: (
+        playlistId: string,
+        type: string
+    ) => Promise<ElectronBridgeXtreamContent[]>;
     dbSaveContent: (
         playlistId: string,
         streams: ElectronBridgeXtreamContentStream[],

@@ -252,32 +252,12 @@ const SEARCH_RESULT_LIMIT = 50;
  */
 const FRENCH_NAME_PLACES = 10;
 
-/**
- * The rows without the copies of a film already among them, `limit` at most,
- * nor of one in `beside`.
- */
-export type OnePerFilm<T> = (
-    rows: readonly T[],
-    limit: number,
-    beside: readonly T[]
-) => readonly T[];
-
-/** Every row, as before the rule. */
-export const everyRow = <T>(rows: readonly T[]): readonly T[] => rows;
-
-/**
- * The 50 results of a search, one per film (`onePerFilm`, idea 118): the
- * places the copies leave go to the next titles. A title found by its French
- * name is left out only beside a row sure to stay, whatever the places kept;
- * its copy among the last ones leaves at the end, and the next title comes.
- */
 export function rankSearchCandidates<
     TCandidate extends { title: string | null },
 >(
     candidates: TCandidate[],
     searchTerm: string,
-    frenchScores: ReadonlyMap<string, number> = new Map(),
-    onePerFilm: OnePerFilm<TCandidate> = everyRow
+    frenchScores: ReadonlyMap<string, number> = new Map()
 ): TCandidate[] {
     const own: TCandidate[] = [];
     const frenchOnly: TCandidate[] = [];
@@ -288,8 +268,7 @@ export function rankSearchCandidates<
             frenchOnly.push(item);
         }
     }
-    const ownRows = onePerFilm(own, SEARCH_RESULT_LIMIT, []);
-    const frenchRows = frenchOnly
+    const french = frenchOnly
         .map((item, at) => ({
             item,
             at,
@@ -297,21 +276,11 @@ export function rankSearchCandidates<
         }))
         .sort((a, b) => a.score - b.score || a.at - b.at)
         .map(({ item }) => item);
-    const french = onePerFilm(
-        frenchRows,
-        SEARCH_RESULT_LIMIT,
-        ownRows.slice(0, SEARCH_RESULT_LIMIT - FRENCH_NAME_PLACES)
-    );
     const ownPlaces = Math.max(
         SEARCH_RESULT_LIMIT - french.length,
         SEARCH_RESULT_LIMIT - FRENCH_NAME_PLACES
     );
-    const shown = [
-        ...ownRows.slice(0, ownPlaces),
-        ...french,
-        ...ownRows.slice(ownPlaces),
-    ];
-    return onePerFilm(shown, SEARCH_RESULT_LIMIT, []).slice(
+    return [...own.slice(0, ownPlaces), ...french].slice(
         0,
         SEARCH_RESULT_LIMIT
     );

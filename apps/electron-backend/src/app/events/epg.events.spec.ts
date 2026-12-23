@@ -503,6 +503,50 @@ describe('EpgEvents', () => {
         }
     );
 
+    it('reads a guide again once it is twelve hours old, the app never closed', async () => {
+        const { handleFetchEpg } = await import('./epg-fetch.service');
+        const url = 'https://example.com/open-for-days.xml';
+        const hour = 60 * 60 * 1000;
+        const updatedAt = '2026-12-21T03:00:00.000Z';
+        let now = Date.parse(updatedAt) + 11 * hour;
+        const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
+        getDatabase.mockResolvedValue({
+            select: () => ({
+                from: () => ({
+                    where: () => ({ limit: async () => [{ updatedAt }] }),
+                }),
+            }),
+        });
+        const askedWorkers = async () => {
+            const known = mockWorkerInstances.length;
+            const request = handleFetchEpg([url]);
+            await flushPromises();
+            const worker = mockWorkerInstances[known];
+            worker?.emit('message', { type: 'READY' });
+            worker?.emit('message', { type: 'EPG_COMPLETE' });
+            await request;
+            return mockWorkerInstances.length;
+        };
+
+        try {
+            const atLaunch = await askedWorkers();
+            now += 2 * hour;
+            const twoHoursLater = await askedWorkers();
+            // Nothing new was written, as by a guide without a channel: the
+            // base still says thirteen hours, and it is not read in a loop.
+            now += hour;
+            const rightAfter = await askedWorkers();
+            now += 12 * hour;
+            const nextDay = await askedWorkers();
+
+            expect([atLaunch, twoHoursLater, rightAfter, nextDay]).toEqual([
+                0, 1, 1, 2,
+            ]);
+        } finally {
+            clock.mockRestore();
+        }
+    });
+
     it('force refresh bypasses persisted freshness and session cache with trust options', async () => {
         const { ipcMain } = await import('electron');
         const { epgWorkerService: service } =

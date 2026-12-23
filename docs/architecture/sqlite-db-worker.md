@@ -151,15 +151,12 @@ needs the base waiting. The long reads no click asked for run in a second
 worker of the same bundle, gone once it answers
 (`services/database-worker-of-its-own.ts`): the two checks of the base
 (`DB_CHECK_OPERATIONS`), the choices of the titles to listen to and of the
-files to read, the catalog the PC puts on its server for the phone, and the
-titles heard read back from Firebase (`DB_LONG_READ_OPERATIONS`). That catalog
-(`DB_PHONE_CATALOG`) comes back as text, in pieces whose memory is handed over:
-no row is copied, or rebuilt, in the main process. `DB_READ_BACK_HEARD` writes
-up to 100,000 rows: by short IMMEDIATE transactions with a pause between two, so
-the other connections never wait long for their turn. That second worker
-prepares no search and starts no deletion, and what it writes that the
-long-lived worker keeps in memory is read again there
-(`DB_RELOAD_HEARD_FRENCH`).
+files to read, and the catalog the PC puts on its server for the phone
+(`DB_LONG_READ_OPERATIONS`). That catalog (`DB_PHONE_CATALOG`) comes back as
+text, in pieces whose memory is handed over: no row is copied, or rebuilt, in
+the main process. That second worker prepares no search and starts no deletion,
+and what it writes that the long-lived worker keeps in memory is read again
+there (`DB_RELOAD_HEARD_FRENCH`).
 
 ### Packaged worker bootstrap
 
@@ -596,12 +593,6 @@ boundary if a handler becomes heavy enough to block the main process.
 4. `DB_GET_CONTENT_BY_XTREAM_ID`
 5. `DB_SEARCH_CONTENT`
 6. `DB_GET_GLOBAL_RECENTLY_ADDED`
-
-`DB_GET_CONTENT` answers a whole list as one text when the page asks for
-`'columns'` (`xtream-content-columns.util.ts`): the rows are written by columns
-in the worker and built again in the page, so nothing copies thousands of
-objects on the way. Without that word it answers the rows, as before. A field
-added to `selectContentFields` is added to `XTREAM_CONTENT_COLUMNS` too.
 
 `DB_SEARCH_CONTENT` searches one account (the search page and the bar). The
 search across every account, `DB_GLOBAL_SEARCH`, left the app with its M3U
