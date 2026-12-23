@@ -269,6 +269,18 @@ test('@epg @xtream @electron opens the programme dialog from a timeline block, r
             .click();
         const guide = app.mainWindow.locator('app-epg-list-view');
         await expect(guide).toBeVisible();
+        // Opened, then unfolded (a 0.18s move no jest sees): on the programme
+        // on air, without the "On now" strip of a row scrolled away.
+        const onAirRow = guide.locator('[data-when="now"]').first();
+        const expectOnAir = async () => {
+            await expect(onAirRow).toBeInViewport({ ratio: 0.5 });
+            await expect(guide.locator('.g-nowstrip')).toHaveCount(0);
+        };
+        await expectOnAir();
+        await guide.locator('.g-collapse').click();
+        await expect(onAirRow).toHaveCount(0);
+        await guide.locator('.g-collapse').click();
+        await expectOnAir();
         await expectDarkSurface(guide);
         await expectTextContrast(
             guide.locator('[data-when="now"] .time').first()

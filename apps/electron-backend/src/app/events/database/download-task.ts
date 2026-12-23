@@ -64,6 +64,8 @@ export interface DownloadTask {
      * then written as waiting and queued again, to resume where it was.
      */
     yieldRequested?: boolean;
+    /** Somebody has the account's place: nothing is open (`download-place.ts`). */
+    waitsForPlace?: boolean;
 }
 
 export function requestDownloadCancellation(task: DownloadTask): boolean {
@@ -85,7 +87,8 @@ export function requestDownloadPause(task: DownloadTask): boolean {
 /**
  * 4-22 (C553 A, question 2): a running download steps aside only when its
  * server can resume it — never an archive (it starts over), never one
- * already stopping or committing.
+ * already stopping or committing. One that waits for the account's place has
+ * nothing open to lose.
  */
 export function canDownloadYield(task: DownloadTask): boolean {
     return (
@@ -93,7 +96,7 @@ export function canDownloadYield(task: DownloadTask): boolean {
         !task.catchupCommitStarted &&
         !task.cancelRequested &&
         !task.pauseRequested &&
-        task.rangeResumable === true
+        (task.rangeResumable === true || task.waitsForPlace === true)
     );
 }
 

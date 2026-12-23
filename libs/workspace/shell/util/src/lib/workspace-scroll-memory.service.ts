@@ -160,6 +160,17 @@ export class WorkspaceScrollMemoryService {
         return key !== null && (this.restoring?.holdsRail(key) ?? false);
     }
 
+    /**
+     * How far down the page being opened will stand: where a Back puts it, or
+     * its top. Known from the navigation's start, so a page can tell what its
+     * window will show before anything is laid out.
+     */
+    openingTop(): number {
+        return this.popstate
+            ? (this.positions.get(this.restoredId)?.top ?? 0)
+            : 0;
+    }
+
     private remember(id: number, position: WorkspaceScrollPosition): void {
         this.positions.delete(id);
         this.positions.set(id, position);

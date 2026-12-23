@@ -54,7 +54,7 @@ const LATER: Record<string, string> = {
         'the rows come one after the other, the first at once',
     'workspace-dashboard-rails.component.scss 184ms':
         'the same, from the sixth row on',
-    'catalog-card-menu.component.ts 0s': 'the menu leaves, at once',
+    'styles.scss 0s': 'a closed menu or list leaves, at once',
     'styles.scss opacity 1s step-end':
         'a closed dialog’s veil holds until the next one’s is there',
 };

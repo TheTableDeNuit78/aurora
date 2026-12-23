@@ -12,9 +12,11 @@
     <string name="port_fallback">Another app is using Aurora’s port (%1$d): it runs on port %2$d for now. Your lists come back when you reopen Aurora once port %1$d is free.</string>
     <string name="no_stream_to_open">Nothing to open</string>
     <string name="renderer_restarted">Your phone ran out of memory: Aurora reopened its page.</string>
-    <string name="renderer_gone_loop">Aurora’s page keeps stopping, probably out of memory. Close your other apps, then try again. If it goes on, try a smaller list, or erase Aurora’s data, at the very bottom.</string>
+    <string name="renderer_gone_loop">Aurora’s page keeps stopping, probably out of memory. Close your other apps, then try again. If it goes on, try a smaller list, or erase Aurora’s data in its settings.</string>
     <string name="app_closed_loop">Aurora closed by itself three times in a row. Try again; if it goes on, clear the images, then share the report.</string>
     <string name="retry">Try again</string>
+    <string name="settings_title">Aurora settings</string>
+    <string name="done">Done</string>
     <string name="cannot_open_link">No app on your phone can open this link.</string>
     <string name="no_external_player">No video player found. Install VLC for Android.</string>
     <string name="external_prompt_title_error">This video cannot be played here</string>
@@ -22,11 +24,18 @@
     <string name="external_prompt_open">Open in a player</string>
     <string name="external_prompt_cancel">Cancel</string>
     <string name="player_trial">Player trial</string>
+    <string name="setting_external">Other player</string>
+    <string name="setting_prompt_external">Offer another player when a video cannot be played</string>
+    <string name="setting_player_hint">The player to open:</string>
+    <string name="player_system_chooser">Ask every time</string>
+    <string name="setting_advanced">Advanced</string>
+    <string name="setting_web_debug">Allow debugging the page from a PC (chrome://inspect, over ADB)</string>
     <string name="reset_title">Erase Aurora’s data</string>
     <string name="reset_message">Your accounts, lists, favourites and settings will be erased from this phone.</string>
     <string name="reset_confirm">Erase</string>
     <string name="reset_done">Data erased</string>
-    <string name="diagnostics">WebView (Chrome engine): %1$s %2$s\nPhone: %3$s — Android %4$s\nApp server port: %5$s\nScreen: %6$s\nVersion of Aurora’s screens: %7$s</string>
+    <string name="setting_diagnostics">Diagnostics</string>
+    <string name="diagnostics">WebView (Chrome engine): %1$s %2$s\nPhone: %3$s — Android %4$s\nApp server port: %5$s\nScreen: %6$s</string>
     <string name="update_title">A newer Aurora is here</string>
     <string name="update_message">Your browser downloads it: then open the file, and Android installs it over this one. Your accounts, your playlists and your settings stay.</string>
     <string name="update_download">Download</string>
@@ -47,7 +56,6 @@
     <string name="report_title">Aurora report</string>
     <string name="report_page_error">Last error of the page:</string>
     <string name="report_crash">Last crash, in full:</string>
-    <string name="page_before">Go back to the version before</string>
     <string name="clear_images">Clear the images</string>
     <string name="images_cleared">Images cleared</string>
 </resources>

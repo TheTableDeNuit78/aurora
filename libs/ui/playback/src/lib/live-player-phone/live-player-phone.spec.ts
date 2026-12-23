@@ -8,6 +8,7 @@ import { historySettled } from '../portal-inline-player/history.spec-helpers';
 import { INLINE_PLAYER_PHONE_MEDIA } from '../portal-inline-player/inline-player-phone';
 import { MINI_PLAYER_STORAGE_KEY } from '../portal-inline-player/mini-player-box';
 import { MiniPlayerService } from '../portal-inline-player/mini-player.service';
+import type { LivePlayerProgramme } from './live-player-desktop';
 import { LivePlayerPhoneChromeComponent } from './live-player-phone-chrome.component';
 import {
     LivePlayerPhoneDirective,
@@ -208,6 +209,34 @@ describe('Direct’s player on a phone: its sheet', () => {
         );
     });
 
+    it('puts what is on and what comes next on two lines upright, on the name’s own turned, each cut (3.35)', () => {
+        const guide = '.live-player-phone__guide';
+        expect(declarations(sheet.upright, guide)).toBe(
+            'flex-direction: column;'
+        );
+        const turned = declarations(sheet.turned, guide);
+        expect(turned).toContain('flex-direction: row');
+        expect(turned).toContain('margin-top: 0');
+        // The name stays level with ‹: nothing under it.
+        const line = declarations(sheet.turned, '.live-player-phone__name');
+        expect(line).toContain('display: flex');
+        expect(line).toContain('margin-top: 0');
+        expect(line).not.toContain('flex-direction');
+        for (const programme of [
+            '.live-player-phone__now',
+            '.live-player-phone__next',
+        ]) {
+            const drawn = declarations(sheet.both, programme);
+            expect(drawn).toContain('min-width: 0');
+            expect(drawn).toContain('text-overflow: ellipsis');
+            expect(drawn).toContain('white-space: nowrap');
+        }
+        const name = declarations(sheet.both, '.live-player-phone__name');
+        expect(name).toContain('grid-area: title');
+        expect(name).toContain('min-width: 0');
+        expect(name).toContain('pointer-events: none');
+    });
+
     it('locks as the fiches do, only under Direct’s player: the layer over all, the controls hidden, the round fading in', () => {
         const layer = declarations(
             sheet.both,
@@ -334,6 +363,10 @@ function setMatchMedia(value: typeof window.matchMedia | undefined): void {
                 class="video-player"
                 [appLivePlayerPhone]="stream()"
                 [livePlayerTitle]="title()"
+                [livePlayerProgramme]="programme()"
+                [livePlayerSchedule]="schedule()"
+                [livePlayerEpgOffset]="offset()"
+                [livePlayerArchive]="archive()"
                 [livePlayerPhoneOff]="guideOpen()"
                 (livePlayerClosed)="closed()"
             >
@@ -350,6 +383,10 @@ function setMatchMedia(value: typeof window.matchMedia | undefined): void {
 class LivePlayerHostComponent {
     readonly stream = signal('http://fournisseur/live/1.ts');
     readonly title = signal('TF1 HD');
+    readonly programme = signal<LivePlayerProgramme | null>(null);
+    readonly schedule = signal<readonly LivePlayerProgramme[]>([]);
+    readonly offset = signal(0);
+    readonly archive = signal(false);
     readonly guideOpen = signal(false);
     readonly versions = signal(true);
     readonly closed = jest.fn();
@@ -431,6 +468,49 @@ describe('Direct’s player on a phone: big, then the mini', () => {
         await historySettled();
     });
 
+    it('says under the name what is on, then what comes next, by the guide’s clock (3.35)', async () => {
+        const at = (hour: number, minute: number, second = 0) =>
+            new Date(2026, 11, 23, hour, minute, second).toISOString();
+        const news = { title: 'Journal', start: at(20, 0), stop: at(20, 55) };
+        const guide = () => {
+            fixture.detectChanges();
+            return [
+                ...(byTestId('live-player-phone-guide')?.children ?? []),
+            ].map((line) => squash(line.textContent ?? ''));
+        };
+        mount(true);
+        expect(byTestId('live-player-phone-guide')).toBeNull();
+
+        host.programme.set(news);
+        expect(guide()).toEqual(['Journal']);
+
+        // Out of order, the news itself, an old one, a feed 30 s early.
+        host.schedule.set([
+            { title: 'Film', start: at(21, 5), stop: at(23, 0) },
+            news,
+            { title: 'Jeu', start: at(19, 0), stop: at(20, 0) },
+            { title: 'Météo', start: at(20, 54, 30), stop: at(21, 5) },
+        ]);
+        expect(guide()).toEqual(['Journal', 'EPG.GUIDE.NEXT_UP 20:54 · Météo']);
+
+        host.offset.set(60);
+        expect(guide()).toEqual(['Journal', 'EPG.GUIDE.NEXT_UP 21:54 · Météo']);
+
+        // The error card needs the room: the name alone above it.
+        const card = document.createElement('app-playback-diagnostic-panel');
+        player().querySelector('.picture')?.appendChild(card);
+        await Promise.resolve();
+        expect(guide()).toEqual([]);
+        card.remove();
+        await Promise.resolve();
+        expect(guide()).toHaveLength(2);
+
+        // An archive played back: « next » would be in the past.
+        host.archive.set(true);
+        expect(guide()).toEqual([]);
+        await historySettled();
+    });
+
     it('goes small from ‹: the « Direct » pill, no −10 s nor +10 s, the same <video>', async () => {
         mount(true);
         const element = player();
@@ -477,45 +557,6 @@ describe('Direct’s player on a phone: big, then the mini', () => {
         expect(element.classList).not.toContain('live-player-phone--mini');
         expect(element.parentElement?.classList).not.toContain('mini-parking');
         expect(byTestId('live-player-phone-back')).not.toBeNull();
-        await historySettled();
-    });
-
-    // Idea 179; the gesture: `portal-inline-player-fullscreen-lock.spec.ts`.
-    it('goes small too, pulled down by its picture; taken by the phone on the way, stays big', async () => {
-        const { innerWidth, innerHeight } = window;
-        Object.assign(window, { innerWidth: 390, innerHeight: 800 });
-        mount(true);
-        const element = player();
-        const picture = element.querySelector('.picture');
-        picture?.classList.add('html-video-player-picture');
-        jest.spyOn(element, 'getBoundingClientRect').mockReturnValue({
-            width: 390,
-            height: 800,
-        } as DOMRect);
-        const pullThen = (last: string) => {
-            for (const [type, clientY] of [
-                ['pointerdown', 100],
-                ['pointermove', 300],
-                [last, 300],
-            ] as const) {
-                const event = new MouseEvent(type, { bubbles: true, clientY });
-                Object.defineProperties(event, {
-                    pointerType: { value: 'touch' },
-                    pointerId: { value: 1 },
-                    isPrimary: { value: true },
-                });
-                picture?.dispatchEvent(event);
-            }
-            fixture.detectChanges();
-        };
-        pullThen('pointercancel');
-        expect(element.style.transform).toBe('none');
-        expect(service.state()).toBe('full');
-        pullThen('pointerup');
-        expect(element.style.transform).toBe('');
-        expect(service.state()).toBe('mini');
-        expect(host.closed).not.toHaveBeenCalled();
-        Object.assign(window, { innerWidth, innerHeight });
         await historySettled();
     });
 

@@ -356,6 +356,30 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                         (bCouche.y + bCouche.height / 2)
                 )
             ).toBeLessThan(4);
+
+            // L'émission et « Ensuite » à la suite du nom, sur sa ligne (3.35).
+            const haut = page.locator('.live-player-phone__top');
+            await expect(async () => {
+                const classes = (await haut.getAttribute('class')) ?? '';
+                if (classes.includes('live-player-phone__top--hidden')) {
+                    await page.touchscreen.tap(
+                        COUCHE.width / 2,
+                        COUCHE.height * 0.3
+                    );
+                }
+                await expect(haut).not.toHaveClass(/__top--hidden/, {
+                    timeout: 1_000,
+                });
+            }).toPass({ timeout: 15_000 });
+            const emissions = page.locator(
+                '[data-testid="live-player-phone-guide"]'
+            );
+            await expect(emissions).toBeVisible({ timeout: 10_000 });
+            const suite = await boite(emissions);
+            expect(suite.x).toBeGreaterThan(nCouche.x + nCouche.width);
+            await page.screenshot({
+                path: test.info().outputPath('direct-couche-emission.png'),
+            });
         });
 
         test('une chaîne tombée : le mini le dit en une ligne, sans pause, jusqu’au plus petit ; en grand, la carte entière', async ({

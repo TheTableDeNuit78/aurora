@@ -174,10 +174,15 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         font-size: 24px;
     }
 
-    // The channel's name, as the fiches' title (lecteur.html:709).
-    .live-player-phone__title {
+    // The channel's name, then its programmes; no tap stops there.
+    .live-player-phone__name {
         grid-area: title;
         min-width: 0;
+        pointer-events: none;
+    }
+
+    // The channel's name, as the fiches' title (lecteur.html:709).
+    .live-player-phone__title {
         overflow: hidden;
         color: #eeeef2;
         font-size: 17px;
@@ -186,7 +191,29 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         text-overflow: ellipsis;
         white-space: nowrap;
         text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
-        pointer-events: none;
+    }
+
+    // 3.35: what is on, then « Ensuite 20:55 · Météo », each cut by « … ».
+    .live-player-phone__guide {
+        display: flex;
+        gap: 1px 14px;
+        margin-top: 2px;
+        color: #eeeef2;
+        font-size: 13px;
+        line-height: 1.35;
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+    }
+
+    .live-player-phone__now,
+    .live-player-phone__next {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .live-player-phone__next {
+        color: rgba(238, 238, 242, 0.72);
     }
 
     // Under the name, what the host adds (Direct: the channel's other
@@ -263,9 +290,13 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
             'extra extra';
     }
 
-    .live-player-phone__title,
+    .live-player-phone__name,
     .live-player-phone__extra {
         margin-top: 8px;
+    }
+
+    .live-player-phone__guide {
+        flex-direction: column;
     }
 }
 
@@ -282,7 +313,19 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
             'extra extra extra';
     }
 
-    .live-player-phone__title {
+    // The programmes after the name, on its line: it stays level with ‹,
+    // and is cut only once they have their 40 %.
+    .live-player-phone__name {
+        display: flex;
+        align-items: baseline;
+        gap: 14px;
+        margin-top: 0;
+    }
+
+    .live-player-phone__guide {
+        flex: 1 1 0;
+        flex-direction: row;
+        min-width: 40%;
         margin-top: 0;
     }
 }

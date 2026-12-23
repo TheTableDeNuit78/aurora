@@ -1,4 +1,5 @@
 @use '../../../../../../ui/styles/catalog-toolbar' as toolbar;
+@use '../../../../../../ui/styles/touch-zone';
 
 // The old `.catToolbar` (direct.md § 6): one wrapping row, 12px apart, on
 // the page itself; the count last, pushed to the far right.
@@ -74,9 +75,35 @@ app-live-list-search {
         display: none;
     }
 
-    // Its 220px, or what its hint takes in the phone's larger letters.
-    app-live-list-search {
-        flex-basis: max-content;
-        min-width: 220px;
+    // 48px under the finger, each drawn as before (the mobile app, 3.31).
+    .catalog-toolbar__button {
+        @include touch-zone.zone;
+        position: relative;
+    }
+
+    // A `select` has no `::after`: its own box is 48px, with 6px of unseen
+    // edge above and below, given back to the row. Its line is drawn inside.
+    .catalog-toolbar__sort {
+        margin-block: -6px;
+        padding: 9px 11px;
+        border: 0 solid transparent;
+        border-block-width: 6px;
+        border-radius: 9px / 15px;
+        background-clip: padding-box;
+        box-shadow: inset 0 0 0 1px var(--app-separator, #24242e);
+    }
+
+    // Grid and list, 2px apart: each takes its half of that, and the room
+    // around the pill.
+    .catalog-toolbar__views button {
+        position: relative;
+
+        &:first-child {
+            @include touch-zone.sides(-10.5px -1px -10.5px -6px);
+        }
+
+        &:last-child {
+            @include touch-zone.sides(-10.5px -6px -10.5px -1px);
+        }
     }
 }

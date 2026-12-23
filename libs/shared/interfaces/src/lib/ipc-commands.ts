@@ -71,6 +71,14 @@ export const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
 // (`coupures.jsonl`)
 export const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
 
+// 3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1: Chromium asks by itself for the rest
+// of a film whose connection was cut, or closed long ago in a pause; the main
+// process holds that request and asks the page whether it may leave (a number,
+// the film's address, cut or not), the page answers (the same number, yes or
+// no)
+export const PLAYBACK_REDEMAND_ASKED = 'PLAYBACK:REDEMAND_ASKED';
+export const PLAYBACK_REDEMAND_ANSWERED = 'PLAYBACK:REDEMAND_ANSWERED';
+
 // OS-level window fullscreen toggle (F11). The exit path from a fullscreen
 // launch, where the title bar is hidden.
 export const WINDOW_TOGGLE_FULLSCREEN = 'WINDOW:TOGGLE_FULLSCREEN';

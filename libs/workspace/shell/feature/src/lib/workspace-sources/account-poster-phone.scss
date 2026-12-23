@@ -59,6 +59,17 @@
         font-size: 14px;
     }
 
+    // The others, drawn as on the PC, 48 px under the finger too (the mobile
+    // app, 3.31): 8 px or more between two, 20 px over the bottom row.
+    .poster__edit,
+    .poster__delete,
+    .poster__stop,
+    .add-row__add,
+    .add-row__clean {
+        @include touch-zone.zone;
+        position: relative;
+    }
+
     // `.mois` 16 px under the head; `.fin` 15 px, 8 px under it.
     .poster__big {
         margin-top: 16px;

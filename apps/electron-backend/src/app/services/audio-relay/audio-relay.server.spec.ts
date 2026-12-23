@@ -34,6 +34,7 @@ function setup(
         probeTimeoutMs?: number;
         host?: string;
         everyAudioTrack?: boolean;
+        endsWhenCut?: boolean;
     } = {}
 ) {
     const processes: FakeProcess[] = [];
@@ -50,6 +51,7 @@ function setup(
         probeTimeoutMs: options.probeTimeoutMs,
         host: options.host,
         everyAudioTrack: options.everyAudioTrack,
+        endsWhenCut: options.endsWhenCut,
     });
     return { server, processes };
 }
@@ -151,6 +153,31 @@ describe('AudioRelayServer', () => {
             const args = processes[0].args;
             const maps = args.filter((_arg, at) => args[at - 1] === '-map');
             expect(maps).toEqual(['0:v:0?', map]);
+            processes[0].stdout.end('x');
+            processes[0].emit('close', 0);
+            await (
+                await pending
+            ).body;
+        }
+    );
+
+    // 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1 (Hugo, 22 Dec 2026, #2628): his
+    // provider keeps the most recent connection, and his parents share it.
+    it.each([
+        ['the player, on an account', true, SOURCE.url, false],
+        ['the player, a file of nobody’s', true, 'http://f.example/42', true],
+        ['the TV (left off)', undefined, SOURCE.url, true],
+    ])(
+        'cut, ffmpeg connects again by itself or not: %s',
+        async (_who, endsWhenCut, url, reconnects) => {
+            const { server, processes } = setup({ endsWhenCut });
+            current = server;
+            const opened = await server.open({ url }, 1);
+            const pending = openStream(`${opened?.url}?start=12.5`);
+            await waitFor(() => processes.length === 1);
+            expect(processes[0].args).toEqual(
+                buildAudioRelayArgs({ url }, 12.5, false, [], !reconnects)
+            );
             processes[0].stdout.end('x');
             processes[0].emit('close', 0);
             await (

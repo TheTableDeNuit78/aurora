@@ -83,19 +83,31 @@ describe('relaySourceReach', () => {
         expect(asked.probeOnDemand).not.toHaveBeenCalled();
     });
 
-    it('says it as a failure of the film it read: NetworkError, its source read before', () => {
-        const emit = jest.fn();
-        relaySourceReach(probes(true), emit).onSourceUnreachable?.(FILM);
+    // onCut (3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1): what the element says
+    // of a film cut without a relay — a network error, no server's answer —,
+    // which `WebPlayerCutRestart` brings back.
+    it.each([
+        ['onSourceUnreachable', 4],
+        ['onCut', 2],
+    ] as const)(
+        '%s says it as a failure of the film it read: NetworkError, its source read before',
+        (told, nativeErrorCode) => {
+            const emit = jest.fn();
+            relaySourceReach(probes(true), emit)[told]?.(FILM);
 
-        expect(emit).toHaveBeenCalledTimes(1);
-        expect(emit.mock.calls[0][0]).toEqual(
-            expect.objectContaining({
-                code: PlaybackDiagnosticCode.NetworkError,
-                sourceReadBefore: true,
-                player: InlinePlaybackPlayer.Html5,
-            })
-        );
-    });
+            expect(emit).toHaveBeenCalledTimes(1);
+            expect(emit.mock.calls[0][0]).toEqual(
+                expect.objectContaining({
+                    code: PlaybackDiagnosticCode.NetworkError,
+                    nativeErrorCode,
+                    sourceUrl: FILM,
+                    sourceReadBefore: true,
+                    player: InlinePlaybackPlayer.Html5,
+                })
+            );
+            expect(emit.mock.calls[0][0].httpStatus).toBeUndefined();
+        }
+    );
 
     describe('with the app’s StreamProbeService, on the PC', () => {
         const host = window as unknown as { electron?: unknown };

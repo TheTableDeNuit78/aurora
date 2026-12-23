@@ -216,6 +216,32 @@ describe('WorkspaceScrollMemoryService', () => {
         expect(memory.holdsRail('recently-added')).toBe(false);
     });
 
+    // 5-ACCUEIL-RANGEES-SOUS-L-ECRAN-F4: home builds first what its window
+    // will show, so it asks before anything is laid out.
+    it('tells from the start of a navigation how far down the page will open', () => {
+        const memory = TestBed.inject(WorkspaceScrollMemoryService);
+        const start = (restoredId: number | null) =>
+            events.next(
+                new NavigationStart(
+                    nextId++,
+                    '/home',
+                    restoredId === null ? 'imperative' : 'popstate',
+                    restoredId === null ? null : { navigationId: restoredId }
+                )
+            );
+        container.scrollTop = 300;
+        leaveHomeForDetail();
+        expect(memory.openingTop()).toBe(0);
+
+        start(1);
+        expect(memory.openingTop()).toBe(1200);
+        // An entry whose place is no longer kept, then a new visit.
+        start(99);
+        expect(memory.openingTop()).toBe(0);
+        start(null);
+        expect(memory.openingTop()).toBe(0);
+    });
+
     it('opens home at the top on a new visit, wherever another page left the scroller', () => {
         navigate({});
         container.scrollTop = 1200;

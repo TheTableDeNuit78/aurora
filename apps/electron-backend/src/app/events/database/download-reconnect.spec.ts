@@ -7,9 +7,16 @@ import {
     TruncatedTransferError,
 } from './download-transfer';
 import { toRefusedTransfer } from './download-transfer-errors';
+import { WAITS_FOR_PLACE } from './download-place';
+import { noteDownloadStop } from '../../services/streams-let-go';
+import { requestWithValidatedRedirects } from '../../util/validated-axios';
 
 jest.mock('./download-file-path', () => ({
     getPartialDownloadSize: jest.fn(() => 0),
+}));
+// The account's answers; the film's own requests are `transfer`'s.
+jest.mock('../../util/validated-axios', () => ({
+    requestWithValidatedRedirects: jest.fn(),
 }));
 // jest's fake clock leaves this module alone: the wait goes through the
 // global timer, which a test can move.
@@ -21,6 +28,7 @@ jest.mock('node:timers/promises', () => ({
 import { getPartialDownloadSize } from './download-file-path';
 
 const mockedPartialSize = getPartialDownloadSize as jest.Mock;
+const mockedRequest = jest.mocked(requestWithValidatedRedirects);
 
 const db = {} as DownloadsDatabase;
 const reservation: ReservedPartialDownloadFile = {
@@ -472,5 +480,166 @@ describe('transferWithReconnects', () => {
             )
         ).rejects.toBe(refused);
         expect(transfer).toHaveBeenCalledTimes(1);
+    });
+
+    // 3R-TELECHARGEMENT-COUPE-REPREND-LA-PLACE-F1: the provider keeps the
+    // newest connection, so a parent's film cuts the download; reconnected
+    // 1 s later, it cut the parent (Hugo, 4 Oct 2026: « il faut pas que ça
+    // coupe personne »).
+    describe('the account’s place, asked after a cut', () => {
+        const film = () =>
+            createTask({ url: 'http://panel.example/movie/u/p/7.mkv' });
+        const says = (taken: unknown, places: unknown = '1') =>
+            ({
+                data: {
+                    user_info: { active_cons: taken, max_connections: places },
+                },
+                status: 200,
+            }) as never;
+        const whole = { bytesDownloaded: 1_000_000, totalBytes: 1_000_000 };
+        const cutOnce = () =>
+            jest
+                .fn()
+                .mockRejectedValueOnce(interrupted(200_000))
+                .mockResolvedValue(whole);
+        /** What the row is told, in order. */
+        const rowOf = () => {
+            const told: unknown[] = [];
+            const rowDb = {
+                update: () => ({
+                    set: (row: { errorMessage: unknown; status: unknown }) => {
+                        told.push([row.status, row.errorMessage]);
+                        return { where: async () => undefined };
+                    },
+                }),
+            } as unknown as DownloadsDatabase;
+            return { rowDb, told };
+        };
+
+        beforeEach(() => mockedRequest.mockReset());
+
+        it('waits while somebody has it, says so, asks every 30 s, then goes on', async () => {
+            jest.useFakeTimers();
+            try {
+                // One of ours just stopped: never taken out after a cut, the
+                // place counted may be the one of whoever cut it.
+                noteDownloadStop(film().url);
+                mockedRequest
+                    .mockResolvedValueOnce(says('1'))
+                    .mockRejectedValueOnce(new Error('no answer'))
+                    .mockResolvedValueOnce(says(1))
+                    .mockResolvedValue(says('0'));
+                const { rowDb, told } = rowOf();
+                const transfer = cutOnce();
+                const task = film();
+                let outcome: unknown;
+                void transferWithReconnects(rowDb, task, reservation, {
+                    transfer,
+                }).then((progress) => (outcome = progress));
+
+                await jest.advanceTimersByTimeAsync(1_000);
+                expect(mockedRequest).toHaveBeenCalledTimes(1);
+                expect(mockedRequest.mock.calls[0][0]).toBe(
+                    'http://panel.example/player_api.php?username=u&password=p'
+                );
+                expect(told).toEqual([['queued', WAITS_FOR_PLACE]]);
+                expect(task.waitsForPlace).toBe(true);
+
+                await jest.advanceTimersByTimeAsync(29_000);
+                expect(mockedRequest).toHaveBeenCalledTimes(1);
+                // No answer meanwhile says nothing of the place.
+                await jest.advanceTimersByTimeAsync(31_000);
+                expect(mockedRequest).toHaveBeenCalledTimes(3);
+                expect(transfer).toHaveBeenCalledTimes(1);
+
+                await jest.advanceTimersByTimeAsync(30_000);
+                expect(transfer).toHaveBeenCalledTimes(2);
+                expect(outcome).toBe(whole);
+                expect(told.slice(1)).toEqual([['downloading', null]]);
+                expect(task.waitsForPlace).toBe(false);
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+
+        it.each([
+            ['the place is free', says('0')],
+            ['another place is left', says('1', '2')],
+            ['the plan does not say its places', says('1', null)],
+            ['it does not say how many are taken', says(undefined)],
+            ['a page answers', { data: '<html>', status: 200 } as never],
+        ])('goes on at once when %s', async (_label, answer) => {
+            mockedRequest.mockResolvedValue(answer);
+            const { rowDb, told } = rowOf();
+            const transfer = cutOnce();
+
+            await transferWithReconnects(rowDb, film(), reservation, {
+                delayMs: 0,
+                transfer,
+            });
+
+            expect(mockedRequest).toHaveBeenCalledTimes(1);
+            expect(transfer).toHaveBeenCalledTimes(2);
+            expect(told).toEqual([]);
+        });
+
+        it('without an answer, opens nothing: an attempt spent, then the cut is said', async () => {
+            mockedRequest
+                .mockResolvedValueOnce({ data: '', status: 502 } as never)
+                .mockRejectedValue(new Error('no answer'));
+            const transfer = cutOnce();
+
+            await expect(
+                transferWithReconnects(rowOf().rowDb, film(), reservation, {
+                    delayMs: 0,
+                    transfer,
+                })
+            ).rejects.toBeInstanceOf(InterruptedTransferError);
+            expect(mockedRequest).toHaveBeenCalledTimes(3);
+            expect(transfer).toHaveBeenCalledTimes(1);
+        });
+
+        it('hears a pause while it waits', async () => {
+            jest.useFakeTimers();
+            try {
+                mockedRequest.mockResolvedValue(says('1'));
+                const transfer = cutOnce();
+                const task = film();
+                // Read, never awaited: a pause not heard fails, not hangs.
+                let outcome: unknown;
+                void transferWithReconnects(rowOf().rowDb, task, reservation, {
+                    transfer,
+                }).catch((error) => (outcome = error));
+                await jest.advanceTimersByTimeAsync(2_000);
+                expect(outcome).toBeUndefined();
+
+                task.pauseRequested = true;
+                await jest.advanceTimersByTimeAsync(250);
+                expect(outcome).toBeInstanceOf(InterruptedTransferError);
+                expect(transfer).toHaveBeenCalledTimes(1);
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+
+        it('asks nothing after a clean short answer: nobody came', async () => {
+            const transfer = jest
+                .fn()
+                .mockRejectedValueOnce(
+                    new TruncatedTransferError({
+                        bytesDownloaded: 300_000,
+                        totalBytes: 1_000_000,
+                    })
+                )
+                .mockResolvedValue(whole);
+
+            await transferWithReconnects(db, film(), reservation, {
+                delayMs: 0,
+                transfer,
+            });
+
+            expect(mockedRequest).not.toHaveBeenCalled();
+            expect(transfer).toHaveBeenCalledTimes(2);
+        });
     });
 });

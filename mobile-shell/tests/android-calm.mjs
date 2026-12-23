@@ -159,6 +159,29 @@ try {
                 14
             )
         );
+        // Or Android made the screen again, or closed the app: only its events say it.
+        console.log(
+            seen(
+                shell('logcat', '-b', 'events', '-d', '-t', '3000'),
+                /configuration_changed|(wm_relaunch|wm_destroy|wm_finish|am_kill|am_proc_died|am_crash).*aurora/,
+                6
+            )
+        );
+        // Or Android's own screen fell: why, in a few lines, the runner keeps the last ones only.
+        const fallen = shell('logcat', '-b', 'crash', '-d').split('\n');
+        const first = fallen.findLastIndex((line) =>
+            line.includes('FATAL EXCEPTION')
+        );
+        console.log(
+            first < 0
+                ? 'Nothing fell.'
+                : fallen
+                      .slice(first, first + 7)
+                      .map((line) =>
+                          line.replace(/^.*?AndroidRuntime: ?/, '').trim()
+                      )
+                      .join('\n')
+        );
     } catch (unread) {
         console.log(`Android says nothing: ${unread.message}`);
     }
