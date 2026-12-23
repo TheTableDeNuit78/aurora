@@ -1,0 +1,75 @@
+{
+ "source": "31cae2537235db8490e274d3387056f69d6e64fe",
+ "lots": [
+  "f2",
+  "reunis.json",
+  "reunis-e2e.json"
+ ],
+ "base": "2506943ecfaf9d1603e0dd75dedf0ec20ec5691f",
+ "copie": "f2",
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.spec.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-look.spec.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "ordre-d-avant",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "deux titres de la même seconde : le premier de la liste d’abord (la 4.31 perdue)"
+   },
+   {
+    "id": "categorie-inconnue-montree",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un titre d’une catégorie que le fournisseur ne liste pas (la 4.31 perdue)"
+   },
+   {
+    "id": "categorie-cachee-montree",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un titre d’une catégorie cachée (la 4.5 perdue)"
+   },
+   {
+    "id": "montree-a-la-main-oubliee",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une catégorie montrée à la main oubliée (la 4.5 perdue)"
+   },
+   {
+    "id": "accueil-sur-le-forfait",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "l’Accueil demande ses films sur le forfait (la 4.16 perdue)"
+   }
+  ],
+  "formes": [
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
+  ]
+ }
+}

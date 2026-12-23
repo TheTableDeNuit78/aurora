@@ -143,6 +143,12 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
         category_name: '|AS| ENGLISH',
         parent_id: 0,
     };
+    /** The one he hides. */
+    const HORROR = {
+        category_id: '9',
+        category_name: 'Horreur',
+        parent_id: 0,
+    };
     const film = (id: number, days: number, more: object = {}) => ({
         stream_id: id,
         name: `Film ${id}`,
@@ -237,7 +243,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
             const { french, all } = newestProviderRows(
                 'account',
                 'movie',
-                [FRENCH, ENGLISH],
+                [FRENCH, ENGLISH, HORROR],
                 [
                     film(1, 0, { category_id: '9' }),
                     film(2, 1, { category_id: '2' }),
@@ -308,7 +314,10 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
                 contentCache,
                 getContent,
                 getCategories: async (id: string, _: unknown, type: string) =>
-                    categoryCache.set(`${id}-${type}-categories`, [FRENCH]),
+                    categoryCache.set(`${id}-${type}-categories`, [
+                        FRENCH,
+                        HORROR,
+                    ]),
                 getPlaylist: async () => account,
                 catalogReloadGate: async () => playing,
                 auroraCatalogKit: async () => ({ store }),

@@ -1,0 +1,73 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts
+index 7a38d2da..593c4cc1 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts
+@@ -143,12 +143,6 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
+         category_name: '|AS| ENGLISH',
+         parent_id: 0,
+     };
+-    /** The one he hides. */
+-    const HORROR = {
+-        category_id: '9',
+-        category_name: 'Horreur',
+-        parent_id: 0,
+-    };
+     const film = (id: number, days: number, more: object = {}) => ({
+         stream_id: id,
+         name: `Film ${id}`,
+@@ -243,7 +237,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
+             const { french, all } = newestProviderRows(
+                 'account',
+                 'movie',
+-                [FRENCH, ENGLISH, HORROR],
++                [FRENCH, ENGLISH],
+                 [
+                     film(1, 0, { category_id: '9' }),
+                     film(2, 1, { category_id: '2' }),
+@@ -314,10 +308,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
+                 contentCache,
+                 getContent,
+                 getCategories: async (id: string, _: unknown, type: string) =>
+-                    categoryCache.set(`${id}-${type}-categories`, [
+-                        FRENCH,
+-                        HORROR,
+-                    ]),
++                    categoryCache.set(`${id}-${type}-categories`, [FRENCH]),
+                 getPlaylist: async () => account,
+                 catalogReloadGate: async () => playing,
+                 auroraCatalogKit: async () => ({ store }),
+diff --git a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.ts b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.ts
+index c3ec6eab..f1a292b3 100644
+--- a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.ts
++++ b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.ts
+@@ -154,13 +154,11 @@ export class VodMoreMenuComponent {
+     ];
+ 
+     /**
+-     * What it leaves free of the window: at both sides, a phone's sheet's own
+-     * 16 px, that its `max-width` counts twice; the 4 px above are added once
+-     * it is pushed inside. `end` stays 0: the CDK already takes `start` off
+-     * the right side too, and counted again, a menu opened from a button on
+-     * the right was pushed 16 px too far, against the left edge.
++     * What it leaves free of the window: at its sides, a phone's sheet's own
++     * margins, that its `max-width` counts twice; the 4 px above are added
++     * once it is pushed inside.
+      */
+-    protected readonly edges = { top: 18, bottom: 18, start: 16, end: 0 };
++    protected readonly edges = { top: 18, bottom: 18, start: 16, end: 16 };
+ 
+     toggle(): void {
+         if (this.isOpen()) {
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
+index d59605ee..75069036 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
+@@ -507,7 +507,7 @@ describe('SettingsSearchService', () => {
+         const inPhoneApp = SETTINGS_SEARCH_ENTRIES.filter(({ requires }) =>
+             requires?.includes('phone-app')
+         );
+-        expect(inPhoneApp).toHaveLength(9);
++        expect(inPhoneApp).toHaveLength(8);
+         expect(entries.length).toBe(
+             SETTINGS_SEARCH_ENTRIES.length - 2 - inPhoneApp.length
+         );

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
+index 9354033..9619c7d 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
+@@ -148,7 +148,7 @@ export function newestProviderRows(
+         const category = Number(item.category_id);
+         const inFrenchCategory = isFrenchCategory.get(category);
+         // Of no category the provider lists: the PC leaves it out too.
+-        if (inFrenchCategory === undefined || hidden.has(category)) continue;
++        if (hidden.has(category)) continue;
+         const inFrench =
+             shownByHand.has(category) ||
+             (inFrenchCategory &&

@@ -1,0 +1,22 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
+index 9354033..c220fc0 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
+@@ -80,7 +80,7 @@ function newestFirst(
+     for (let place = 0; place < count; place++) {
+         const seconds = addedAt(rows[place], type, now);
+         // Of two titles of one second, the last listed first, as on the PC.
+-        if (seconds) dates[place] = seconds * PLACES + place;
++        if (seconds) dates[place] = seconds * PLACES + (PLACES - 1 - place);
+     }
+     return dates.sort().reverse();
+ }
+@@ -144,7 +144,7 @@ export function newestProviderRows(
+     const all: AuroraRecentRow[] = [];
+     for (const date of newestFirst(rows, type, now)) {
+         if (!date || french.length === AURORA_RECENT_LIMIT) break;
+-        const item = rows[date % PLACES];
++        const item = rows[PLACES - 1 - (date % PLACES)];
+         const category = Number(item.category_id);
+         const inFrenchCategory = isFrenchCategory.get(category);
+         // Of no category the provider lists: the PC leaves it out too.
