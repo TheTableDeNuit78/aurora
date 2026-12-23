@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+--- a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
++++ b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+@@ -13,7 +13,6 @@ type IdleScheduler = (run: () => void, options: { timeout: number }) => number;
+  * out of a library's reach: the route of each loads it.
+  */
+ const OTHER_PAGES = [
+-    'workspace/settings/:section',
+     'workspace/downloads',
+     'workspace/global-favorites',
+ ];

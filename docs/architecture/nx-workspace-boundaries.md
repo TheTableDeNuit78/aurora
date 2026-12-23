@@ -398,8 +398,6 @@ off the launch path without changing the module-boundary rules.
 season requests do not pull their response handling into eager metadata imports.
 The shared root barrel retains its type only; Angular and TV consumers use the
 explicit entry for construction.
-`@iptvnator/shared/tmdb/people-and-platforms` holds what the search and the platforms'
-page ask, off the launch path the same way.
 
 `@iptvnator/shared/tmdb/matcher` likewise exposes the pure confidence matcher
 without re-exporting its runtime functions from the eager shared/services

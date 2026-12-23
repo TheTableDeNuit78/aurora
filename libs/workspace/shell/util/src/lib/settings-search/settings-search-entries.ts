@@ -167,8 +167,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         'tmdb',
         'recommendations',
     ]),
-    // Idea 195: under the switches, and only while two rails are on.
-    dashboardRail('order', 'ORDER', ['order', 'sort', 'ordre', 'rangées']),
     {
         id: 'tmdb-enable',
         section: 'tmdb',
@@ -243,13 +241,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         section: 'phone-app',
         labelKey: 'SETTINGS.PHONE_APP.PLAYER',
         keywords: ['vlc', 'player', 'external'],
-        requires: ['phone-app'],
-    },
-    {
-        id: 'phone-wifi-only',
-        section: 'phone-app',
-        labelKey: 'SETTINGS.PHONE_APP.WIFI_ONLY',
-        keywords: ['wifi', 'forfait', 'mobile data', 'roaming', '4g', '5g'],
         requires: ['phone-app'],
     },
     {

@@ -1,273 +1,338 @@
-diff --git a/libs/ui/components/src/lib/season-container/season-container.component.html b/libs/ui/components/src/lib/season-container/season-container.component.html
-index 040f26c4..e5f8490f 100644
---- a/libs/ui/components/src/lib/season-container/season-container.component.html
-+++ b/libs/ui/components/src/lib/season-container/season-container.component.html
-@@ -213,7 +213,7 @@
-                 @for (
-                     episode of found
-                         ? episodeSearch.episodes()
--                        : firstRows.built();
-+                        : selectedSeasonEpisodes();
-                     track $index
-                 ) {
-                     <app-episode-item
-@@ -241,14 +241,6 @@
-                         (infoRequested)="openEpisodeInfo($event, episode)"
-                     />
-                 }
--                <!-- The place of the rows built right after the first image. -->
--                @if (found ? null : firstRows.room(); as room) {
--                    <div
--                        class="episodes-room"
--                        aria-hidden="true"
--                        [style.height.px]="room"
--                    ></div>
--                }
-             </div>
-         }
-         <!-- Found or not, the seasons it could not search yet are said. -->
-diff --git a/libs/ui/components/src/lib/season-container/season-container.component.scss b/libs/ui/components/src/lib/season-container/season-container.component.scss
-index a0b2c59a..7f010c55 100644
---- a/libs/ui/components/src/lib/season-container/season-container.component.scss
-+++ b/libs/ui/components/src/lib/season-container/season-container.component.scss
-@@ -215,11 +215,6 @@
-     background: var(--app-series-episodes-bg, var(--app-widget-bg));
+diff --git a/apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts b/apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts
+index 88bd0271..b0a25df2 100644
+--- a/apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts
++++ b/apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts
+@@ -15,8 +15,6 @@ test.use({ serviceWorkers: 'block', viewport: { width: 1600, height: 900 } });
+  * in the exe). The account's space now loads both sheets' code at idle once
+  * it has opened. The lock of the cause: a script fetched between the click on
+  * a card and the sheet's address fails this test, whatever the machine's load.
+- * The Settings the same way (5-PAGES-CODE-AU-REPOS-F3): their 436 kB are read
+- * once the first page has rendered, not by their first click.
+  */
+ const ACCOUNT = { username: 'marketing', password: 'marketing' };
+ 
+@@ -83,8 +81,15 @@ async function watchNavigation(page: Page) {
+     });
  }
  
--// The rows still to build (`season-first-rows.ts`): never squeezed.
--.episodes-room {
--    flex: none;
+-/** The scripts the click fetched before its address; what each one holds. */
+-async function expectNoScriptBeforeAddress(page: Page) {
++test('@xtream the first film sheet fetches no script between the click and its address: the space loaded its code at idle (H26 4-7)', async ({
++    page,
++    request,
++}) => {
++    const card = await openFilms(page, request);
++    await settle(page);
++    await watchNavigation(page);
++
++    await card.click();
+     await expect
+         .poll(() =>
+             page.evaluate(
+@@ -94,6 +99,7 @@ async function expectNoScriptBeforeAddress(page: Page) {
+             )
+         )
+         .toBeGreaterThan(0);
++    await expect(page).toHaveURL(/\/vod\/[^/]+\/[^/?#]+/);
+ 
+     const fetched = await page.evaluate(() => {
+         const { clickAt, addressAt } = (
+@@ -140,21 +146,4 @@ async function expectNoScriptBeforeAddress(page: Page) {
+         `SCRIPTS ENTRE LE CLIC ET L'ADRESSE ${JSON.stringify(fetched)} ${JSON.stringify(contents)}`
+     );
+     expect(fetched, JSON.stringify(contents)).toEqual([]);
 -}
 -
- // ============================================================================
- // A phone held upright — the shell's `TOUCH_PHONE_MEDIA`
- // ============================================================================
-diff --git a/libs/ui/components/src/lib/season-container/season-container.component.ts b/libs/ui/components/src/lib/season-container/season-container.component.ts
-index 5868a8ac..e99da0a1 100644
---- a/libs/ui/components/src/lib/season-container/season-container.component.ts
-+++ b/libs/ui/components/src/lib/season-container/season-container.component.ts
-@@ -59,7 +59,6 @@ import {
-     SeasonTabsComponent,
-     usesSeasonMenu,
- } from './season-tabs.component';
--import { createSeasonFirstRows } from './season-first-rows';
- import { SeasonWatchPresenter } from './season-watch-presenter';
- import {
-     type SeasonContainerPlaybackToggleRequest,
-@@ -313,9 +312,6 @@ export class SeasonContainerComponent implements OnInit {
-         this.metaState() === 'bare' || this.phone() ? 'list' : this.viewMode()
-     );
- 
--    /** The rows to build now: those the window can show, then all of them. */
--    readonly firstRows = createSeasonFirstRows(this);
+-test('@xtream the first film sheet, then the first Settings, fetch no script between the click and their address: loaded at idle (H26 4-7)', async ({
+-    page,
+-    request,
+-}) => {
+-    const card = await openFilms(page, request);
+-    await settle(page);
+-    await watchNavigation(page);
+-    await card.click();
+-    await expect(page).toHaveURL(/\/vod\/[^/]+\/[^/?#]+/);
+-    await expectNoScriptBeforeAddress(page);
 -
-     /**
-      * The highlighted "now playing / continue" episode of the season: the
-      * one playing in the app, else the most recently watched episode that
-diff --git a/libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts b/libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts
-index c451e4af..6771e96e 100644
---- a/libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts
-+++ b/libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts
-@@ -17,11 +17,7 @@ import {
-     XtreamSerieEpisode,
- } from '@iptvnator/shared/interfaces';
- import { DownloadsService, type DownloadItem } from '@iptvnator/services';
--import { readFileSync } from 'node:fs';
--import { resolve } from 'node:path';
--import { PHONE_UPRIGHT_MEDIA } from './phone-upright';
- import { SeasonContainerComponent } from './season-container.component';
--import { EPISODE_ROW_STEP, SHEET_HEAD_HEIGHT } from './season-first-rows';
- 
- // The episode list of the selected season: the "now playing / continue"
- // highlight, the header counter, the episode menu, the season description
-@@ -528,190 +524,4 @@ describe('SeasonContainerComponent episode list', () => {
-         );
-         expect(sources).toEqual(['still-1.jpg', 'series-poster.jpg']);
+-    await watchNavigation(page);
+-    await page.getByTestId('bar-settings').click();
+-    await expect(page).toHaveURL(/\/settings\/overview/);
+-    await expectNoScriptBeforeAddress(page);
+ });
+diff --git a/apps/web/src/app/app.routes.spec.ts b/apps/web/src/app/app.routes.spec.ts
+index 6da3ec40..ddcbd8ec 100644
+--- a/apps/web/src/app/app.routes.spec.ts
++++ b/apps/web/src/app/app.routes.spec.ts
+@@ -413,21 +413,6 @@ describe('app routes', () => {
+         ]);
      });
--
--    // The lock of the cause: a series' sheet built every row of its season,
--    // each with three tooltips and a menu, before its first image.
--    describe('the rows it builds first (5-FICHES-EPISODES-SOUS-L-ECRAN-F4)', () => {
--        const season = (length: number, first = 1) =>
--            Array.from({ length }, (_, index) =>
--                createEpisode({
--                    id: String(first + index),
--                    episode_num: index + 1,
--                })
--            );
--        /** jsdom's window: 768 px, the sheet's head and four rows. */
--        const SHOWN = 4;
--        const matchMedia = window.matchMedia;
--        let frames: FrameRequestCallback[];
--
--        beforeEach(() => {
--            jest.useFakeTimers();
--            frames = [];
--            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
--                (callback) => frames.push(callback)
--            );
--        });
--
--        afterEach(() => {
--            fixture.destroy();
--            jest.restoreAllMocks();
--            jest.useRealTimers();
--            window.matchMedia = matchMedia;
--        });
--
--        const host = () => fixture.nativeElement as HTMLElement;
--        const rows = () =>
--            Array.from(host().querySelectorAll<HTMLElement>('.episode-item'));
--        const room = () =>
--            host().querySelector<HTMLElement>('.episodes-room')?.style.height;
--
--        /** The place of the rows still to build starts `top` px down the window. */
--        function roomAt(top: number): void {
--            jest.spyOn(
--                Element.prototype,
--                'getBoundingClientRect'
--            ).mockReturnValue({
--                top,
--                bottom: top,
--                left: 0,
--                right: 0,
--                width: 0,
--                height: 0,
--            } as DOMRect);
+ 
+-    // 5-PAGES-CODE-AU-REPOS-F3: `loadBarPages` finds these pages' code by
+-    // their address; one that moves would be read by its first click again.
+-    it('keeps the pages loaded at idle at the addresses they are found by', () => {
+-        const at = (routes: Route[] | undefined, path: string) =>
+-            routes?.find((route) => route.path === path);
+-        const children = workspaceRoute?.children;
+-        for (const route of [
+-            at(at(children, 'settings')?.children, ':section'),
+-            at(children, 'downloads'),
+-            at(children, 'global-favorites'),
+-        ]) {
+-            expect(route?.loadComponent).toEqual(expect.any(Function));
 -        }
--        function open(episodes = season(24)): void {
--            setRequiredInputs({ '1': episodes });
--            fixture.detectChanges();
--        }
--        /** The frame's callbacks, which run before the image is drawn. */
--        function runFrame(): void {
--            frames.splice(0).forEach((frame) => frame(0));
--            fixture.detectChanges();
--        }
--        function drawFirstImage(): void {
--            runFrame();
--            jest.runOnlyPendingTimers();
--            fixture.detectChanges();
--        }
+-    });
 -
--        it('builds those the window shows, the room of the others kept, and the others once the first image is drawn', () => {
--            roomAt(window.innerHeight);
--            open();
--            const first = rows();
--            expect(first).toHaveLength(SHOWN);
--            expect(room()).toBe('2020px');
+     it('uses a dynamic redirect for the default /workspace child route', async () => {
+         const workspaceDefaultRoute = workspaceChildren.find(
+             (route) => route.path === ''
+diff --git a/libs/portal/xtream/feature/src/index.ts b/libs/portal/xtream/feature/src/index.ts
+index cc684e86..62708c82 100644
+--- a/libs/portal/xtream/feature/src/index.ts
++++ b/libs/portal/xtream/feature/src/index.ts
+@@ -2,7 +2,6 @@ export { PlaceAfterCutService } from './lib/account-full/place-after-cut.service
+ export { PlaybackDownloadPauseService } from './lib/account-full/playback-download-pause.service';
+ export * from './lib/category-management-dialog/category-management-dialog.component';
+ export * from './lib/live-stream-layout/live-stream-layout.component';
+-export { barPageLoaders, loadBarPages } from './lib/load-bar-pages';
+ export * from './lib/portal-channels-list/portal-channels-list.component';
+ export * from './lib/search-results/search-results.component';
+ export * from './lib/serial-details/serial-details.component';
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
+index 1fa1fe18..55030403 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
+@@ -20,8 +20,7 @@ import {
+ } from '@angular/router';
+ import { RouterTestingHarness } from '@angular/router/testing';
+ import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
+-import { Observable, of } from 'rxjs';
+-import { barPageLoaders, loadBarPages } from './load-bar-pages';
++import { Observable } from 'rxjs';
+ import {
+     createXtreamRoutes,
+     warmXtreamSheets,
+@@ -269,93 +268,6 @@ describe('createXtreamRoutes', () => {
+         });
+     });
+ 
+-    // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
+-    // de l'application est réduit »): the first click on a page of the bar
+-    // read its code from the disk.
+-    describe('the pages of the bar loaded at idle', () => {
+-        const page = (path: string) => ({
+-            path,
+-            loadComponent: jest.fn(async () => class {}),
+-        });
 -
--            runFrame();
--            expect(rows()).toHaveLength(SHOWN);
--
--            drawFirstImage();
--            const all = rows();
--            expect(all.map((row) => row.dataset['episodeId'])).toEqual(
--                season(24).map(({ id }) => id)
+-        it('takes the very loaders of the routes, the gate and Films first', () => {
+-            const gate = createXtreamRoutes()[0].children?.find(
+-                (route) => route.path === '' && route.loadComponent
 -            );
--            // The first ones are the same elements: nothing is drawn twice.
--            expect(first.every((row, index) => row === all[index])).toBe(true);
--            expect(room()).toBeUndefined();
+-            const at = (path: string) =>
+-                gate?.children?.find((route) => route.path === path);
+-            const settings = page(':section');
+-            const downloads = page('downloads');
+-            const favorites = page('global-favorites');
+-            const loaders = barPageLoaders([
+-                { path: '', pathMatch: 'full', redirectTo: 'workspace' },
+-                {
+-                    path: 'workspace',
+-                    children: [
+-                        page('dashboard'),
+-                        favorites,
+-                        page('downloads/:downloadId'),
+-                        downloads,
+-                        {
+-                            path: 'settings',
+-                            children: [
+-                                { path: '', redirectTo: 'overview' },
+-                                settings,
+-                            ],
+-                        },
+-                    ],
+-                },
+-            ]);
+-
+-            expect(loaders).toEqual([
+-                gate?.loadComponent,
+-                at('vod')?.children?.find((route) => route.matcher)
+-                    ?.loadComponent,
+-                gate?.children?.find((route) => route.matcher)?.loadComponent,
+-                at('search')?.loadComponent,
+-                ...XTREAM_SHEET_LOADERS,
+-                settings.loadComponent,
+-                downloads.loadComponent,
+-                favorites.loadComponent,
+-            ]);
+-            expect(loaders).not.toContain(undefined);
 -        });
 -
--        it('builds them all within the first image where the window shows the place of one', () => {
--            roomAt(window.innerHeight - 1);
--            open();
--            expect(rows()).toHaveLength(SHOWN);
+-        it('loads one per idle moment, a failed one and a missing one left to the click', async () => {
+-            const steps: string[] = [];
+-            const step = (name: string) => () => {
+-                steps.push(name);
+-                return Promise.resolve(class {});
+-            };
+-            const failing = () => {
+-                steps.push('fails');
+-                return Promise.reject(new Error('offline'));
+-            };
+-            const observable = () => {
+-                steps.push('observable');
+-                return of(class {});
+-            };
+-            const idle = async () => void steps.push('idle');
 -
--            runFrame();
--            expect(rows()).toHaveLength(24);
--            expect(room()).toBeUndefined();
--        });
--
--        it('builds a season two rows longer than the window at once', () => {
--            open(season(SHOWN + 2));
--            expect(rows()).toHaveLength(SHOWN + 2);
--            expect(room()).toBeUndefined();
--        });
--
--        it('builds the rows that replace the waiting ones all at once', () => {
--            roomAt(window.innerHeight);
--            fixture.componentRef.setInput('isLoading', true);
--            open();
--            expect(rows()).toHaveLength(0);
--            runFrame();
--
--            fixture.componentRef.setInput('isLoading', false);
--            fixture.detectChanges();
--            expect(rows()).toHaveLength(24);
--        });
--
--        it('builds a season chosen later all at once', () => {
--            roomAt(window.innerHeight);
--            setRequiredInputs({ '1': season(24), '2': season(30, 201) });
--            fixture.detectChanges();
--            drawFirstImage();
--
--            component.selectSeason('2');
--            fixture.detectChanges();
--            expect(rows()).toHaveLength(30);
--        });
--
--        it('builds the grid whole', () => {
--            localStorage.setItem('iptvnator_episode_view_mode', 'grid');
--            open();
--            expect(rows()).toHaveLength(24);
--            expect(room()).toBeUndefined();
--        });
--
--        it('builds the list whole on a phone held upright, whose rows have another height', () => {
--            fixture.destroy();
--            window.matchMedia = ((media: string) => ({
--                matches: media === PHONE_UPRIGHT_MEDIA,
--                media,
--                addEventListener: jest.fn(),
--                removeEventListener: jest.fn(),
--            })) as unknown as typeof window.matchMedia;
--            fixture = TestBed.createComponent(SeasonContainerComponent);
--            open();
--            expect(rows()).toHaveLength(24);
--            expect(room()).toBeUndefined();
--        });
--
--        it('leaves nothing behind when its sheet goes before the first image', () => {
--            roomAt(window.innerHeight);
--            const cancelled = jest.spyOn(window, 'cancelAnimationFrame');
--            open();
--            expect(frames).toHaveLength(1);
--            fixture.destroy();
--            expect(cancelled).toHaveBeenCalledWith(1);
--
--            frames = [];
--            fixture = TestBed.createComponent(SeasonContainerComponent);
--            open();
--            const wait = jest.spyOn(window, 'setTimeout');
--            const stop = jest.spyOn(window, 'clearTimeout');
--            frames.splice(0).forEach((frame) => frame(0));
--            expect(wait).toHaveBeenCalledTimes(1);
--            fixture.destroy();
--            expect(stop).toHaveBeenCalledWith(wait.mock.results[0].value);
--        });
--
--        it('knows the heights the sheets give the head and a row', () => {
--            const sheet = (path: string) =>
--                readFileSync(resolve(__dirname, path), 'utf8');
--            expect(
--                sheet('../content-hero/content-hero.component.scss')
--            ).toContain(`height: calc(${SHEET_HEAD_HEIGHT}px + `);
--
--            const items = sheet('episode-item.component.scss');
--            const row = items.slice(
--                items.indexOf(':host(.episode-list-item) {')
+-            await loadBarPages(
+-                [step('films'), failing, undefined, observable, step('last')],
+-                idle
 -            );
--            expect(row).toMatch(
--                /^[^}]*padding: 8px 18px 8px var\(--ep-row-start\);\s*border-bottom: 1px solid/
--            );
--            const still =
--                /\.episode-item__thumb \{[^}]*?\bheight: (\d+)px/.exec(
--                    row
--                )?.[1];
--            expect(Number(still) + 2 * 8 + 1).toBe(EPISODE_ROW_STEP);
+-
+-            expect(steps).toEqual([
+-                'idle',
+-                'films',
+-                'idle',
+-                'fails',
+-                'idle',
+-                'idle',
+-                'observable',
+-                'idle',
+-                'last',
+-            ]);
 -        });
 -    });
+-
+     // 5-FILMS-VITRINE-RENAIT-CATEGORIE-F6: built again between « Tout » and a
+     // category, the page lost its showcase for 80 ms (22 Dec 2026).
+     describe.each([
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
+index 00525f9e..23234c95 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
+@@ -87,17 +87,6 @@ const loadXtreamActorRouteComponent: ComponentLoader = () =>
+         (c) => c.XtreamActorRouteComponent
+     );
+ 
+-/**
+- * What the first click on Films, Series, Direct or a search waits for: the
+- * account's gate, then the page.
+- */
+-export const XTREAM_PAGE_LOADERS: readonly ComponentLoader[] = [
+-    loadXtreamContentGateComponent,
+-    loadCategoryContentViewComponent,
+-    loadLiveStreamLayoutComponent,
+-    loadSearchResultsComponent,
+-];
+-
+ /** The code of a film's sheet and of a series' sheet, each its own chunk. */
+ export const XTREAM_SHEET_LOADERS: readonly ComponentLoader[] = [
+     loadVodDetailsRouteComponent,
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
+index bce5f5dd..4f55bc50 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
+@@ -1,8 +1,6 @@
+-import { readFileSync } from 'node:fs';
+-import { join } from 'node:path';
+ import { NavigationEnd, NavigationStart, type Router } from '@angular/router';
+ import { Subject } from 'rxjs';
+-import { warmBarPages, warmPlayerChunk } from './warm-player-chunk';
++import { warmPlayerChunk } from './warm-player-chunk';
+ 
+ describe('warmPlayerChunk', () => {
+     function setup(load = jest.fn(() => Promise.resolve()), navigated = false) {
+@@ -57,40 +55,4 @@ describe('warmPlayerChunk', () => {
+         await Promise.resolve();
+         expect(load).toHaveBeenCalledTimes(1);
+     });
+-
+-    // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
+-    // de l'application est réduit »): Films, the Settings and the Downloads
+-    // read their code from the disk once clicked.
+-    it('loads the code of the bar’s pages after the first screen, by their routes', async () => {
+-        const events = new Subject<unknown>();
+-        const scheduled: Array<() => void> = [];
+-        const config = [{ path: 'workspace' }];
+-        const loaders = [async () => class {}];
+-        const xtream = {
+-            barPageLoaders: jest.fn(() => loaders),
+-            loadBarPages: jest.fn(async () => undefined),
+-        };
+-        const feature = jest.fn(async () => xtream);
+-        warmBarPages(
+-            { config, events, navigated: false } as unknown as Router,
+-            feature,
+-            (run) => scheduled.push(run)
+-        );
+-
+-        events.next(new NavigationEnd(1, '/', '/workspace/dashboard'));
+-        expect(scheduled).toHaveLength(1);
+-        expect(feature).not.toHaveBeenCalled();
+-
+-        scheduled[0]();
+-        await new Promise((resolve) => setTimeout(resolve, 0));
+-        expect(xtream.barPageLoaders).toHaveBeenCalledWith(config);
+-        expect(xtream.loadBarPages).toHaveBeenCalledWith(loaders);
+-
+-        // The workspace asks for it as it opens.
+-        const shell = readFileSync(
+-            join(__dirname, 'workspace-shell.component.ts'),
+-            'utf8'
+-        );
+-        expect(shell).toMatch(/\n {8}warmBarPages\(router\);/);
+-    });
  });
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+index 720c6ea6..2fc1be5b 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+@@ -34,28 +34,6 @@ export function warmPlayerChunk(
+         .subscribe(warm);
+ }
+ 
+-type XtreamFeature = typeof import('@iptvnator/portal/xtream/feature');
+-
+-/**
+- * Then the code of the bar's other pages, which the first click on each read
+- * from the disk (5-PAGES-CODE-AU-REPOS-F3): `loadBarPages`, itself loaded
+- * then, takes them one by one.
+- */
+-export function warmBarPages(
+-    router: Pick<Router, 'config' | 'events' | 'navigated'>,
+-    feature: () => Promise<
+-        Pick<XtreamFeature, 'barPageLoaders' | 'loadBarPages'>
+-    > = () => import('@iptvnator/portal/xtream/feature'),
+-    schedule?: (run: () => void) => void
+-): void {
+-    const load = async () => {
+-        const { barPageLoaders, loadBarPages } = await feature();
+-        await loadBarPages(barPageLoaders(router.config));
+-    };
+-    // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).
+-    warmPlayerChunk(router, load, schedule);
+-}
+-
+ function afterSettling(run: () => void): void {
+     const idle = (globalThis as { requestIdleCallback?: IdleScheduler })
+         .requestIdleCallback;
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index 62537955..873d7402 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -39,7 +39,7 @@ import { watchPhonePageScroll } from './services/helpers/phone-page-scroll';
+ import { WorkspaceShellFacade } from './services/workspace-shell.facade';
+ import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
+ import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
+-import { warmBarPages, warmPlayerChunk } from './warm-player-chunk';
++import { warmPlayerChunk } from './warm-player-chunk';
+ import { warmSheetSymbols } from './warm-symbol-font';
+ import { WorkspaceShellRouteStateService } from './services/workspace-shell-route-state.service';
+ import { WorkspaceShellSearchSyncService } from './services/workspace-shell-search-sync.service';
+@@ -262,7 +262,6 @@ export class WorkspaceShellComponent {
+         if (showcase) {
+             warmPlayerChunk(router, showcase);
+         }
+-        warmBarPages(router);
+ 
+         // The pages scroll in this shell's scroller, which stays from one page
+         // to the next: a Back to a page that asks for it puts it where it was

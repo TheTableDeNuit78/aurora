@@ -175,26 +175,6 @@ test('looks for a newer one on GitHub; the public trial key alone, elsewhere', (
     );
 });
 
-test('the trial app alone closes when its screen waits, from its first moment', () => {
-    const gradle = read(`${ANDROID}app/build.gradle`);
-    assert.match(gradle, /^ {8}buildConfig true$/m);
-    assert.deepEqual(
-        [...gradle.matchAll(/^ {12}buildConfigField (.+)$/gm)].map(
-            ([, field]) => field
-        ),
-        ["'boolean', 'TRIAL', 'true'", `'boolean', 'TRIAL', "\${trialKey}"`]
-    );
-    const created =
-        /void onCreate\(\) \{([\s\S]*?)\n {4}\}/.exec(
-            read(`${MAIN}java/fr/aurora/telephone/ShellApp.java`)
-        )?.[1] ?? '';
-    // Once a crash is written down, and before anything else is started.
-    assert.match(
-        created,
-        /Crashes\.watch\(this\);\s+if \(BuildConfig\.TRIAL\) ScreenThread\.watch\(\);\s+beside\./
-    );
-});
-
 test('one identifier, the same everywhere, and nothing says what the app is', () => {
     const gradle = read(`${ANDROID}app/build.gradle`);
     assert.ok(gradle.includes(`namespace '${CODE}'`));
@@ -202,10 +182,7 @@ test('one identifier, the same everywhere, and nothing says what the app is', ()
     assert.doesNotMatch(APP_ID, /iptv/i);
 
     const folder = `/java/${CODE.replaceAll('.', '/')}`;
-    // What the build writes by itself (BuildConfig) is not ours.
-    const sources = files(ANDROID).filter(
-        (file) => file.endsWith('.java') && !file.includes('/build/')
-    );
+    const sources = files(ANDROID).filter((file) => file.endsWith('.java'));
     assert.ok(sources.length > 30, `${sources.length} Java files`);
     for (const file of sources) {
         const source = readFileSync(file, 'utf8');
@@ -291,24 +268,6 @@ test('nothing of the TV is left: its width, its remote, its keys', () => {
     for (const file of sources) {
         assert.doesNotMatch(readFileSync(file, 'utf8'), left, file);
     }
-});
-
-test('a silent provider is said in the words the page knows', () => {
-    const page = read(
-        fileURLToPath(
-            new URL(
-                '../../libs/shared/interfaces/src/lib/host-connectivity.util.ts',
-                import.meta.url
-            )
-        )
-    );
-    const [, before, after] = /return `([^`$]+)\$\{endpoint\}([^`$]+)`/.exec(
-        page
-    );
-    const server = read(
-        `${ANDROID}backend/src/main/java/${CODE.replaceAll('.', '/')}/backend/WebBackend.java`
-    );
-    assert.ok(server.includes(`"${before}" + address + "${after}"`), after);
 });
 
 test('a page read again: no part still hears the film of the one before', () => {

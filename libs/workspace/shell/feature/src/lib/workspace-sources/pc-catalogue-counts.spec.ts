@@ -225,10 +225,9 @@ describe('the phone’s « Catalogue » box, from the PC’s server (T-TEL-COMPT
         function page(canPrepareOpen = false) {
             const openAccount = signal<PlaylistMeta | null>(null);
             const countedHere = signal(canPrepareOpen);
-            const phonePreparing = signal(false);
             const counted = signal<CountedCatalogue | null>(null);
             keepPcCatalogueCounted(
-                { openAccount, canPrepareOpen: countedHere, phonePreparing },
+                { openAccount, canPrepareOpen: countedHere },
                 counted,
                 TestBed.inject(Injector)
             );
@@ -236,12 +235,7 @@ describe('the phone’s « Catalogue » box, from the PC’s server (T-TEL-COMPT
                 openAccount.set(account);
                 TestBed.tick();
             };
-            const prepare = async (busy: boolean) => {
-                phonePreparing.set(busy);
-                TestBed.tick();
-                await settle();
-            };
-            return { open, counted, countedHere, prepare };
+            return { open, counted, countedHere };
         }
 
         it('asks once per opening; an answer for an account left is dropped', async () => {
@@ -330,23 +324,6 @@ describe('the phone’s « Catalogue » box, from the PC’s server (T-TEL-COMPT
                     [XTREAM._id],
                     [BUREAU._id],
                 ]);
-
-                // Counted again once « Préparer » ends (4.15).
-                countKeptLists.mockResolvedValue(null);
-                t.open(BUREAU);
-                await settle();
-                await t.prepare(true);
-                expect(t.counted()?.counts).toBe('unknown');
-                countKeptLists.mockResolvedValue({
-                    live: 3,
-                    movie: 6,
-                    series: 2,
-                });
-                await t.prepare(false);
-                expect(t.counted()).toEqual({
-                    id: BUREAU._id,
-                    counts: { movies: 6, series: 2, live: 3 },
-                });
             } finally {
                 delete phone.AuroraPhone;
             }

@@ -39,7 +39,6 @@ import {
 import { PlaylistBackupService } from '@iptvnator/services/playlist-backup';
 import {
     BAR_SCREEN_DEFAULT_ORDER,
-    DASHBOARD_RAIL_DEFAULT_ORDER,
     Language,
     PlaylistMeta,
     StartupBehavior,
@@ -116,7 +115,6 @@ export const DEFAULT_SETTINGS = {
     showCoverTitles: true,
     barOrder: [...BAR_SCREEN_DEFAULT_ORDER],
     dashboardRails: DEFAULT_DASHBOARD_RAILS,
-    dashboardRailOrder: [...DASHBOARD_RAIL_DEFAULT_ORDER],
     preferUploadedEpgOverXtream: false,
     epgViewMode: 'timeline',
     epgOffsetMinutes: 0,

@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
+--- a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
+@@ -92,7 +92,6 @@ const loadXtreamActorRouteComponent: ComponentLoader = () =>
+  * account's gate, then the page.
+  */
+ export const XTREAM_PAGE_LOADERS: readonly ComponentLoader[] = [
+-    loadXtreamContentGateComponent,
+     loadCategoryContentViewComponent,
+     loadLiveStreamLayoutComponent,
+     loadSearchResultsComponent,

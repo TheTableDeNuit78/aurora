@@ -18,7 +18,6 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import * as schema from '../../database/schema';
-import { localFilms } from '../../services/local-film/local-film.server';
 import { recordArchiveFinalization } from './download-catchup-journal';
 import { readArchiveStats } from './download-catchup-stats';
 import { readDeletableRows } from './download-file-deletion';
@@ -31,7 +30,7 @@ import {
 import { settleLeftMoves } from './download-relocate-journal';
 
 /**
- * Idea 145: « Déplacer vers… » and « Retrouver… », on a real disk —
+ * Idea 145: « Déplacer vers… » and « Retrouver le fichier… », on a real disk —
  * throw-away folders made for each test — and a real SQLite. « Another disk »
  * is a folder Windows refuses to rename into (EXDEV), as it does.
  */
@@ -152,12 +151,6 @@ const places = async (): Promise<string[][]> => [
 
 const journal = () => join(mockState.home, 'download-relocations.json');
 
-/** Where the player jumps in a film « Lire ici » gave it (idea 130). */
-async function jumpIn(address: string): Promise<[number, number]> {
-    const answer = await fetch(address, { headers: { Range: 'bytes=5-5' } });
-    return [answer.status, Buffer.from(await answer.arrayBuffer())[0]];
-}
-
 /** The arrival is on another disk, with that much room. */
 function onAnotherDisk(freeBytes = 100 * 1024 ** 3): void {
     jest.mocked(rename).mockImplementation(async (from, to) => {
@@ -204,7 +197,6 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-    localFilms.shutdown();
     sqlite.close();
     jest.restoreAllMocks();
     await rm(mockState.home, { recursive: true, force: true });
@@ -252,8 +244,6 @@ describe('« Déplacer vers… »', () => {
     it('copies to another disk, and deletes the old film only once its row says the new place', async () => {
         const path = await download(1, 'Orbite', { subtitle: true });
         const before = await real.stat(path);
-        const address = await localFilms.open(path);
-        const playing = await fetch(address);
         onAnotherDisk();
         const seen: string[] = [];
         jest.mocked(unlink).mockImplementation(async (gone) => {
@@ -285,10 +275,6 @@ describe('« Déplacer vers… »', () => {
                 totalBytes: FILM_BYTES + 40,
             },
         ]);
-        // Played meanwhile: read to its end, then where the player jumps.
-        const read = Buffer.from(await playing.arrayBuffer());
-        expect(read.equals(Buffer.alloc(FILM_BYTES, 1))).toBe(true);
-        expect(await jumpIn(address)).toEqual([206, 1]);
         // On its way, nothing else may take it: not « Retirer du disque ».
         const [rows] = (await Promise.all(duringTheCopy)) as Awaited<
             ReturnType<typeof readDeletableRows>
@@ -443,11 +429,10 @@ describe('« Déplacer vers… »', () => {
     });
 
     it('ends at the next start the moves the PC cut: one place each, the one its row says', async () => {
-        const [before, after, gone, last] = [
+        const [before, after, gone] = [
             await download(1, 'Avant'),
             await download(2, 'Après'),
             await download(3, 'Sans ligne'),
-            await download(4, 'Dernier'),
         ];
         const to = (name: string) => join(arrival, `${name}.mkv`);
         // Cut before the row changed (a whole copy, another half made) …
@@ -455,13 +440,9 @@ describe('« Déplacer vers… »', () => {
         await fileAt(`${to('Avant')}.part`, 5);
         // … after it did …
         await fileAt(to('Après'), FILM_BYTES);
-        const point = sqlite.prepare(
-            'UPDATE downloads SET file_path = ? WHERE id = ?'
-        );
-        point.run(to('Après'), 2);
-        // … the old one gone, the new one still under its provisional name …
-        await real.rename(last, `${to('Dernier')}.part`);
-        point.run(to('Dernier'), 4);
+        sqlite
+            .prepare('UPDATE downloads SET file_path = ? WHERE id = 2')
+            .run(to('Après'));
         // … and a row he took off the list since: it proves nothing.
         await fileAt(to('Sans ligne'), FILM_BYTES);
         sqlite.prepare('DELETE FROM downloads WHERE id = 3').run();
@@ -475,7 +456,6 @@ describe('« Déplacer vers… »', () => {
                 move(1, before, 'Avant'),
                 move(2, after, 'Après'),
                 move(3, gone, 'Sans ligne'),
-                move(4, last, 'Dernier'),
             ])
         );
 
@@ -483,7 +463,7 @@ describe('« Déplacer vers… »', () => {
 
         expect(await places()).toEqual([
             ['Avant.mkv', 'Sans ligne.mkv'],
-            ['Après.mkv', 'Dernier.mkv', 'Sans ligne.mkv'],
+            ['Après.mkv', 'Sans ligne.mkv'],
         ]);
         expect(existsSync(journal())).toBe(false);
     });
@@ -515,18 +495,14 @@ describe('« Déplacer vers… »', () => {
     });
 });
 
-describe('« Retrouver… »', () => {
+describe('« Retrouver le fichier… »', () => {
     /** He moved it himself, in Windows. */
     const movedByHand = (name: string) =>
         real.rename(join(old, name), join(arrival, name));
 
     it('takes the file he shows, its subtitle, and the episodes that left with it', async () => {
-        const addresses = [
-            await localFilms.open(
-                await download(1, 'S01E01', { subtitle: true })
-            ),
-            await localFilms.open(await download(2, 'S01E02')),
-        ];
+        await download(1, 'S01E01', { subtitle: true });
+        await download(2, 'S01E02');
         const still = await download(3, 'S01E03');
         const other = await download(4, 'S01E04');
         for (const name of [
@@ -553,11 +529,6 @@ describe('« Retrouver… »', () => {
             updatedAt: '2026-12-01 10:00:00',
         });
         expect(rowOf(2).path).toBe(join(arrival, 'S01E02.mkv'));
-        // Their player had lost them: « Réessayer » finds each.
-        expect(await Promise.all(addresses.map(jumpIn))).toEqual([
-            [206, 1],
-            [206, 2],
-        ]);
         expect(rowOf(3).path).toBe(still);
         expect(rowOf(4).path).toBe(other);
     });

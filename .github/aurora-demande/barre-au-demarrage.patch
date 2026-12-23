@@ -1,0 +1,14 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+@@ -48,8 +48,9 @@ export function warmBarPages(
+     > = () => import('@iptvnator/portal/xtream/feature'),
+     schedule?: (run: () => void) => void
+ ): void {
++    const asked = feature();
+     const load = async () => {
+-        const { barPageLoaders, loadBarPages } = await feature();
++        const { barPageLoaders, loadBarPages } = await asked;
+         await loadBarPages(barPageLoaders(router.config));
+     };
+     // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).

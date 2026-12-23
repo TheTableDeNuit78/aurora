@@ -8,7 +8,6 @@
 # Before and after every pass, `.claude/hooks/mode-jeu.cjs` (Hugo, 26 Nov 2026 at 01:00: « je vais joue ca va fausser des trucs »):
 # if he plays, exit 5 (nothing measured) or 6 (thrown away). An exe that raised the base's schema generation during the pass
 # (schema-generation.cjs, read before and after): exit 7, thrown away — it measured a migration of the copy, not the app.
-# `.aurora/profil-copie-gen<N>`, when there is one, serves the exes of generation N in place of profil-copie (below).
 # Faster between passes (window 5, 27 Nov 2026, Hugo at 20:32: « faudrait voir si on peut ameliorer le temps d'attente »; measured
 # in a 24 s pass: `joue` 4.2 s before and 4.2 s after, the copy 1.2 s, the wait for the exe up to 1 s):
 #   - the profile comes back by mirror-profile.cjs (0.5 s): byte-identical to profil-copie, only what the previous pass changed rewritten;
@@ -43,30 +42,17 @@ fi
 # (window 4, 27 Nov 2026 at 18:05): no measure.
 . "$HERE/hugo-joue.sh" || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
 if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
-# The copy at the exe's own schema generation, when one is kept beside (window 4, 23 Dec 2026): the exe of 12:14 (generation 7) threw
-# every pass away on the copy at 6, and an exe before it refuses a base at 7 — one copy cannot serve a « before » and its « after ».
-COPIE_DE=$MAIN/.aurora/profil-copie
-DITE=""
-COMMIT_EXE=$(cat "$E_DIR/resources/aurora-commit.txt" 2>/dev/null | tr -d '\r\n ')
-if [ -n "$COMMIT_EXE" ]; then
-    GEN_EXE=$(git -C "$MAIN" show "$COMMIT_EXE:libs/shared/database/src/lib/schema-generation.ts" 2>/dev/null | sed -n 's/^export const SCHEMA_GENERATION = \([0-9][0-9]*\).*/\1/p')
-    if [ -n "$GEN_EXE" ] && [ "$(node "$HERE/schema-generation.cjs" "$COPIE_DE" 2>/dev/null)" != "$GEN_EXE" ] &&
-        [ "$(node "$HERE/schema-generation.cjs" "$COPIE_DE-gen$GEN_EXE" 2>/dev/null)" = "$GEN_EXE" ]; then
-        COPIE_DE=$COPIE_DE-gen$GEN_EXE
-        DITE=" de profil-copie-gen$GEN_EXE"
-    fi
-fi
 # GARDER_PROFIL=1: reuse the previous pass's profile, its image cache warm with what that pass showed (to tell a cold cache from a
 # slower app: the copy's cache holds what Hugo last saw, so a new order of a list starts cold there).
 if [ "${GARDER_PROFIL:-0}" = 1 ] && [ -d "$PROFIL" ]; then
     COPIE="gardé"
 elif [ "$ANCIEN" = 1 ]; then
-    rm -rf "$PROFIL" && cp -r "$COPIE_DE" "$PROFIL" || { echo "copie du profil ratée"; exit 4; }
-    COPIE="copié (copie entière)$DITE"
+    rm -rf "$PROFIL" && cp -r "$MAIN/.aurora/profil-copie" "$PROFIL" || { echo "copie du profil ratée"; exit 4; }
+    COPIE="copié (copie entière)"
 else
-    M=$(node "$HERE/mirror-profile.cjs" "$COPIE_DE" "$PROFIL" 2>&1) || { echo "copie du profil ratée : $M"; exit 4; }
+    M=$(node "$HERE/mirror-profile.cjs" "$MAIN/.aurora/profil-copie" "$PROFIL" 2>&1) || { echo "copie du profil ratée : $M"; exit 4; }
     echo "$M" > "$OUT/miroir-$N.json"
-    COPIE="copié (miroir $(echo "$M" | sed -n 's/.*"ms":\([0-9]*\).*/\1/p') ms)$DITE"
+    COPIE="copié (miroir $(echo "$M" | sed -n 's/.*"ms":\([0-9]*\).*/\1/p') ms)"
 fi
 rm -f "$PROFIL"/user-data/DevToolsActivePort
 # 3R-VERROUS-MIGRATION-MESUREE-SANS-ALERTE-F2 (window 2, 21 Dec 2026): the base's schema generation before the exe, read again after.
@@ -104,7 +90,7 @@ GEN_APRES=$(node "$HERE/schema-generation.cjs" "$PROFIL" 2>/dev/null)
 case "$GEN_AVANT/$GEN_APRES" in
     [0-9]*/[0-9]*)
         if [ "$GEN_APRES" -gt "$GEN_AVANT" ]; then
-            echo "passage $N : MIGRATION MESURÉE — l'exe a monté la base du profil de la génération $GEN_AVANT à $GEN_APRES pendant le passage : jeté ; mettre une .aurora/profil-copie-gen$GEN_APRES, au schéma de cet exe, avant de mesurer"
+            echo "passage $N : MIGRATION MESURÉE — l'exe a monté la base du profil de la génération $GEN_AVANT à $GEN_APRES pendant le passage : jeté ; remettre .aurora/profil-copie au schéma de cet exe avant de mesurer"
             rm -f "$OUT/passage-$N.json"
             exit 7
         fi

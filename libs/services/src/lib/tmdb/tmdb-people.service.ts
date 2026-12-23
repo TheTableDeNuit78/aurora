@@ -1,5 +1,4 @@
 import { Injectable, inject } from '@angular/core';
-import { searchPerson } from '@iptvnator/shared/tmdb/people-and-platforms';
 import { TmdbApiService } from './tmdb-api.service';
 import { TmdbRuntimeService } from './tmdb-runtime.service';
 import type { TmdbPersonSearchResult } from './tmdb.types';
@@ -26,15 +25,12 @@ export class TmdbPeopleService {
         const key = `${language}|${name.trim().toLowerCase()}`;
         const kept = this.answers.get(key);
         if (kept) return kept;
-        const asked = searchPerson(
-            this.api,
-            name.trim(),
-            language,
-            this.runtime.apiKey()
-        ).catch(() => {
-            this.answers.delete(key);
-            return [];
-        });
+        const asked = this.api
+            .searchPerson(name.trim(), language, this.runtime.apiKey())
+            .catch(() => {
+                this.answers.delete(key);
+                return [];
+            });
         this.answers.set(key, asked);
         if (this.answers.size > ANSWERS_KEPT) {
             this.answers.delete([...this.answers.keys()][0]);
