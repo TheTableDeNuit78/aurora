@@ -290,22 +290,6 @@
             </div>
 
             <div class="player-controls__transport">
-                @if (channelButtons.shown()) {
-                    <button
-                        mat-icon-button
-                        type="button"
-                        class="player-controls__button"
-                        data-test-id="player-controls-channel-before"
-                        [disabled]="channelButtons.alone()"
-                        (click)="channelButtons.zap('previous')"
-                        [attr.aria-label]="
-                            'EMBEDDED_MPV.PLAYER.CHANNEL_BEFORE' | translate
-                        "
-                    >
-                        <mat-icon svgIcon="skip_previous" />
-                    </button>
-                }
-
                 @if (capabilities().seriesNavigation) {
                     <button
                         mat-icon-button
@@ -402,22 +386,6 @@
                             'EMBEDDED_MPV.PLAYER.NEXT_EPISODE' | translate
                         "
                         matTooltipPosition="above"
-                    >
-                        <mat-icon svgIcon="skip_next" />
-                    </button>
-                }
-
-                @if (channelButtons.shown()) {
-                    <button
-                        mat-icon-button
-                        type="button"
-                        class="player-controls__button"
-                        data-test-id="player-controls-channel-after"
-                        [disabled]="channelButtons.alone()"
-                        (click)="channelButtons.zap('next')"
-                        [attr.aria-label]="
-                            'EMBEDDED_MPV.PLAYER.CHANNEL_AFTER' | translate
-                        "
                     >
                         <mat-icon svgIcon="skip_next" />
                     </button>

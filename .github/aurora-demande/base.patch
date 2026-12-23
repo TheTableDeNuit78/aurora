@@ -1,0 +1,543 @@
+diff --git a/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts b/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts
+index c8a48e4..6d5f33c 100644
+--- a/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts
+@@ -152,14 +152,6 @@ describe('XtreamActorRouteComponent', () => {
+                 [14, 97],
+             ])
+         );
+-        let otherDates = 0;
+-        const notTheirs = {
+-            ...film(15, 'Not theirs', 2),
+-            get added() {
+-                otherDates += 1;
+-                return String(now);
+-            },
+-        };
+         const cast = ['Started', 'Fresh', 'Kept', 'Seen', 'Elsewhere'].map(
+             (title, index) => ({
+                 id: index + 1,
+@@ -177,7 +169,6 @@ describe('XtreamActorRouteComponent', () => {
+                         film(12, 'Fresh', 2),
+                         film(13, 'Kept', 40),
+                         film(14, 'Seen', 2),
+-                        notTheirs,
+                     ]),
+                     currentPlaylist: signal({ id: 'pl-1' }),
+                     getProgressPercent: (id: number) => percent().get(id) ?? 0,
+@@ -239,8 +230,6 @@ describe('XtreamActorRouteComponent', () => {
+             isNew: undefined,
+             onDisk: undefined,
+         });
+-        // « Nouveau » reads the rows found, never the whole catalog.
+-        expect(otherDates).toBe(0);
+ 
+         // A position saved meanwhile shows at once.
+         percent.set(new Map([[12, 30]]));
+diff --git a/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts b/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts
+index 7b92343..73f3744 100644
+--- a/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts
++++ b/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts
+@@ -206,12 +206,7 @@ export class XtreamActorRouteComponent {
+                                   credit.mediaType,
+                                   match.xtreamId,
+                                   match.playlistId,
+-                                  now,
+-                                  () =>
+-                                      this.addedOf(
+-                                          credit.mediaType,
+-                                          match.xtreamId
+-                                      )
++                                  now
+                               ),
+                           }
+                         : {}),
+@@ -230,8 +225,7 @@ export class XtreamActorRouteComponent {
+                           credit.mediaType,
+                           match.id,
+                           playlistId,
+-                          now,
+-                          () => match.added
++                          now
+                       )
+                     : {}),
+             };
+@@ -363,8 +357,7 @@ export class XtreamActorRouteComponent {
+         mediaType: ActorFilmographyCredit['mediaType'],
+         id: number,
+         playlistId: string | undefined,
+-        now: number,
+-        added: () => string | number | undefined
++        now: number
+     ): TitleState {
+         const here =
+             playlistId !== undefined &&
+@@ -377,7 +370,7 @@ export class XtreamActorRouteComponent {
+                     here &&
+                     !started &&
+                     !this.sheetOpened(playlistId, 'series', id) &&
+-                    isNewTitle(added(), now),
++                    isNewTitle(this.serialAdded().get(id), now),
+                 onDisk: false,
+             };
+         }
+@@ -399,7 +392,7 @@ export class XtreamActorRouteComponent {
+                 !watched &&
+                 progress <= 0 &&
+                 !this.sheetOpened(playlistId, 'movie', id) &&
+-                isNewTitle(added(), now),
++                isNewTitle(this.vodAdded().get(id), now),
+             onDisk:
+                 playlistId !== undefined &&
+                 this.downloads.isDownloaded(id, playlistId, 'vod'),
+@@ -416,15 +409,6 @@ export class XtreamActorRouteComponent {
+         return this.openedSheets.openedIds(playlistId, kind).has(String(id));
+     }
+ 
+-    /** « All portals » names a title of the open account by its id alone. */
+-    private addedOf(
+-        mediaType: ActorFilmographyCredit['mediaType'],
+-        id: number
+-    ): string | number | undefined {
+-        const added = mediaType === 'tv' ? this.serialAdded() : this.vodAdded();
+-        return added.get(id);
+-    }
+-
+     private portalMatchFor(credit: ActorFilmographyCredit) {
+         const index =
+             credit.mediaType === 'movie' ? this.vodIndex() : this.serialIndex();
+diff --git a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts
+index 1ab95b2..341bedb 100644
+--- a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts
+@@ -172,17 +172,6 @@ describe('buildCatalogTitleIndex / lookupCatalogTitle', () => {
+     it('is lenient when the credit year is unknown', () => {
+         expect(lookupCatalogTitle(index, 'The Matrix', null)?.id).toBe(2);
+     });
+-
+-    it('takes the exact name before the one whose year was stripped', () => {
+-        const rows = buildCatalogTitleIndex([
+-            { stream_id: 7, name: 'Heat 1995', category_id: '9' },
+-            // No category: no sheet to open.
+-            { stream_id: 8, name: 'Heat' },
+-            { stream_id: 9, name: 'Heat', category_id: '9' },
+-        ]);
+-        expect(lookupCatalogTitle(rows, 'Heat', 1995)?.id).toBe(9);
+-        expect(lookupCatalogTitle(rows, 'Heat 1995', 1995)?.id).toBe(7);
+-    });
+ });
+ 
+ // A bracketed release tag survives as the year of an EXACT hit: the
+@@ -278,9 +267,6 @@ describe('bracketed release tags on the exact tier', () => {
+  * Similar rail against the whole catalog before its first image, normalizing
+  * every title again — 41 ms on Hugo's provider (Chromium trace, 03:58). Each
+  * catalog's keys are now normalized once, and ahead when the app is idle.
+- *
+- * 5-FICHES-SEMBLABLES-SANS-RELIRE-LE-CATALOGUE-F4 (23 Dec 2026): each key keeps
+- * its rows too, so neither the rail nor an actor's page walks the catalog.
+  */
+ describe('catalog title keys, normalized once per catalog', () => {
+     const rec = (title: string, year: number | null = null) =>
+@@ -300,20 +286,6 @@ describe('catalog title keys, normalized once per catalog', () => {
+         return { rows, reads };
+     }
+ 
+-    /** The same catalog, and the rows taken from it, in order. */
+-    function watchedCatalog<T extends object>(rows: readonly T[]) {
+-        const taken: number[] = [];
+-        const catalog = new Proxy(rows, {
+-            get(target, key, receiver) {
+-                if (typeof key === 'string' && /^\d+$/.test(key)) {
+-                    taken.push(Number(key));
+-                }
+-                return Reflect.get(target, key, receiver);
+-            },
+-        });
+-        return { catalog, taken };
+-    }
+-
+     it('reads no title again on a later walk of the same catalog', () => {
+         const { rows, reads } = countedCatalog([
+             'Heat',
+@@ -336,82 +308,8 @@ describe('catalog title keys, normalized once per catalog', () => {
+         reads.fill(0);
+         const index = buildCatalogTitleIndex(rows);
+         expect(lookupCatalogTitle(index, 'Heat')?.id).toBe(1);
+-        // The row found alone, for its release tag.
+-        expect(reads).toEqual([1, 0, 0]);
+-    });
+-
+-    it('takes from a warmed catalog only the rows that can answer', () => {
+-        const row = (stream_id: number, name: string) => ({
+-            stream_id,
+-            name,
+-            category_id: '5',
+-            added: `17${stream_id}`,
+-        });
+-        const { catalog, taken } = watchedCatalog([
+-            row(1, 'Alien'),
+-            row(2, 'Dune (1984)'),
+-            row(3, 'Heat 1995'),
+-            row(4, 'EN - Ronin'),
+-            row(5, 'Dune (2021)'),
+-            row(6, 'Alien'),
+-        ]);
+-        const wanted = [
+-            rec('Dune', 2021),
+-            rec('Heat', 1995),
+-            { ...rec('Un film', 1998), originalTitle: 'Ronin' },
+-        ];
+-        const ids = () =>
+-            matchRecommendationsToCatalog(wanted, catalog).map(({ id }) => id);
+-
+-        // Before the warm-up, every row; the same answer after it.
+-        expect(ids()).toEqual([5, 3, 4]);
+-        expect(new Set(taken).size).toBe(6);
+-        expect(warmCatalogTitleKeys(catalog, () => 50)).toBe(true);
+-
+-        taken.length = 0;
+-        expect(ids()).toEqual([5, 3, 4]);
+-        expect(taken).toEqual([1, 2, 3, 4]);
+-
+-        // An actor's page: nothing to build, and one row per title.
+-        taken.length = 0;
+-        const filing = jest.spyOn(Map.prototype, 'set');
+-        const index = buildCatalogTitleIndex(catalog);
+-        const filed = filing.mock.calls.length;
+-        filing.mockRestore();
+-        expect([filed, taken]).toEqual([0, []]);
+-        expect(lookupCatalogTitle(index, 'Heat', 1995)).toEqual({
+-            id: 3,
+-            categoryId: '5',
+-            added: '173',
+-        });
+-        expect(new Set(taken)).toEqual(new Set([2]));
+-    });
+-
+-    it('goes on from the filed rows to those the warm-up has not reached', () => {
+-        const names = Array.from({ length: 100 }, (_, i) => `Film ${i}`);
+-        names[10] = 'Dune (1984)';
+-        names[70] = 'Heat';
+-        names[80] = 'Dune (2021)';
+-        names[90] = 'Heat';
+-        const { rows } = countedCatalog(names);
+-        const { catalog, taken } = watchedCatalog(rows);
+-        let left = 5;
+-        warmCatalogTitleKeys(catalog, () => {
+-            const now = left;
+-            left = 0;
+-            return now;
+-        });
+-
+-        taken.length = 0;
+-        const matched = matchRecommendationsToCatalog(
+-            [rec('Heat'), rec('Dune', 2021)],
+-            catalog
+-        );
+-        expect(matched.map(({ id }) => id)).toEqual([71, 81]);
+-        // Row 10, filed under « Dune », then 64 to 80: both have their row.
+-        expect(new Set(taken)).toEqual(
+-            new Set([10, ...Array.from({ length: 17 }, (_, i) => 64 + i)])
+-        );
++        // The index keeps each provider title: one read each, no keys.
++        expect(reads).toEqual([1, 1, 1]);
+     });
+ 
+     it('matches a new catalog by its own titles', () => {
+diff --git a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
+index c2d5085..f98b3cf 100644
+--- a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
++++ b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
+@@ -68,13 +68,6 @@ function streamPoster(stream: CatalogStream): string | null {
+  */
+ interface CatalogTitleKeys {
+     readonly keys: (NormalizedTitleKeys | undefined)[];
+-    /**
+-     * Each key, exact or base → its rows among the first `warmed`, in the
+-     * catalog's order. Kept too (23 Dec 2026): walking Hugo's 106,174 films
+-     * for the Similar rail took 14 ms of a kept sheet's first image, and each
+-     * actor's page built an index of them all, 50 to 70 ms.
+-     */
+-    readonly rows: Map<string, number | number[]>;
+     warmed: number;
+ }
+ 
+@@ -86,11 +79,7 @@ const catalogTitleKeys = new WeakMap<
+ function titleKeysOf(streams: readonly CatalogStream[]): CatalogTitleKeys {
+     let kept = catalogTitleKeys.get(streams);
+     if (!kept) {
+-        kept = {
+-            keys: new Array(streams.length),
+-            rows: new Map(),
+-            warmed: 0,
+-        };
++        kept = { keys: new Array(streams.length), warmed: 0 };
+         catalogTitleKeys.set(streams, kept);
+     }
+     return kept;
+@@ -106,65 +95,12 @@ function titleKeysAt(
+     ));
+ }
+ 
+-function fileRow(kept: CatalogTitleKeys, key: string, row: number): void {
+-    const rows = kept.rows.get(key);
+-    if (rows === undefined) {
+-        kept.rows.set(key, row);
+-    } else if (typeof rows === 'number') {
+-        kept.rows.set(key, [rows, row]);
+-    } else {
+-        rows.push(row);
+-    }
+-}
+-
+-/** Normalizes and files the rows from `warmed` to `end`. */
+-function fileRows(
+-    streams: readonly CatalogStream[],
+-    kept: CatalogTitleKeys,
+-    end: number
+-): void {
+-    for (let index = kept.warmed; index < end; index += 1) {
+-        const keys = titleKeysAt(streams, kept, index);
+-        if (!keys.exact) {
+-            continue;
+-        }
+-        fileRow(kept, keys.exact, index);
+-        // The base tier only exists for titles that carried a year tag
+-        if (keys.base !== keys.exact) {
+-            fileRow(kept, keys.base, index);
+-        }
+-    }
+-    kept.warmed = end;
+-}
+-
+-function filedRows(kept: CatalogTitleKeys, key: string): readonly number[] {
+-    const rows = kept.rows.get(key);
+-    if (rows === undefined) {
+-        return [];
+-    }
+-    return typeof rows === 'number' ? [rows] : rows;
+-}
+-
+-/** The rows filed under one of `wanted`, in the catalog's order. */
+-function rowsFiledUnder(
+-    kept: CatalogTitleKeys,
+-    wanted: Iterable<string>
+-): number[] {
+-    const filed = new Set<number>();
+-    for (const key of wanted) {
+-        for (const row of filedRows(kept, key)) {
+-            filed.add(row);
+-        }
+-    }
+-    return [...filed].sort((a, b) => a - b);
+-}
+-
+ /** Titles normalized between two looks at the time left. */
+ const WARM_STEP = 64;
+ 
+ /**
+- * Normalizes and files the catalog's titles ahead while `timeLeft()` (ms)
+- * leaves more than 1 ms; true once every title is.
++ * Normalizes the catalog's titles ahead while `timeLeft()` (ms) leaves more
++ * than 1 ms; true once every title is.
+  */
+ export function warmCatalogTitleKeys(
+     streams: readonly CatalogStream[],
+@@ -173,11 +109,11 @@ export function warmCatalogTitleKeys(
+     const kept = titleKeysOf(streams);
+     while (kept.warmed < streams.length) {
+         if (timeLeft() <= 1) return false;
+-        fileRows(
+-            streams,
+-            kept,
+-            Math.min(streams.length, kept.warmed + WARM_STEP)
+-        );
++        const end = Math.min(streams.length, kept.warmed + WARM_STEP);
++        for (let index = kept.warmed; index < end; index += 1) {
++            titleKeysAt(streams, kept, index);
++        }
++        kept.warmed = end;
+     }
+     return true;
+ }
+@@ -252,47 +188,72 @@ function exactTierTagYear(
+ export interface CatalogMatch {
+     id: number;
+     categoryId: string;
+-    /** When the provider added the row, as it writes it. */
+-    added?: string | number;
++}
++
++interface IndexedCatalogEntry extends CatalogMatch {
++    /** The provider title as written — its release tag is read on a hit only */
++    title: string;
++    /** Year tag stripped from the provider title, null without one */
++    trailingYear: number | null;
+ }
+ 
+ /**
+  * Two-tier catalog index for per-title availability checks (actor page
+- * filmography): the catalog and its filed rows. EVERY row is kept per key, in
+- * catalog order: the year that decides between "Dune (1984)" and "Dune
+- * (2021)" belongs to the lookup, which the index cannot see
+- * (`catalog-title-match.service.ts` keeps them all for the same reason).
++ * filmography). EVERY row is kept per key, in catalog order: the
++ * year that decides between "Dune (1984)" and "Dune (2021)" belongs to the
++ * lookup, which the index cannot see (`catalog-title-match.service.ts`
++ * keeps them all for the same reason).
+  */
+ export interface CatalogTitleIndex {
+-    readonly streams: readonly CatalogStream[];
+-    readonly kept: CatalogTitleKeys;
++    exact: Map<string, IndexedCatalogEntry[]>;
++    base: Map<string, IndexedCatalogEntry[]>;
++}
++
++function addEntry(
++    tier: Map<string, IndexedCatalogEntry[]>,
++    key: string,
++    entry: IndexedCatalogEntry
++): void {
++    const rows = tier.get(key);
++    if (rows) {
++        rows.push(entry);
++    } else {
++        tier.set(key, [entry]);
++    }
+ }
+ 
+-/** Files what the idle warm-up has not reached yet: nothing, most often. */
+ export function buildCatalogTitleIndex(
+     streams: readonly CatalogStream[]
+ ): CatalogTitleIndex {
++    const exact = new Map<string, IndexedCatalogEntry[]>();
++    const base = new Map<string, IndexedCatalogEntry[]>();
+     const kept = titleKeysOf(streams);
+-    fileRows(streams, kept, streams.length);
+-    return { streams, kept };
+-}
+-
+-/** Null without an id or a category: no sheet to open. */
+-function catalogMatch(stream: CatalogStream): CatalogMatch | null {
+-    const id = streamId(stream);
+-    const categoryId =
+-        field(stream, 'category_id') ?? field(stream, 'categoryId');
+-    if (id === null || categoryId === undefined || categoryId === null) {
+-        return null;
++    for (let index = 0; index < streams.length; index += 1) {
++        const stream = streams[index];
++        const title = streamTitle(stream);
++        const keys = titleKeysAt(streams, kept, index);
++        if (!keys.exact) {
++            continue;
++        }
++        const id = streamId(stream);
++        const categoryId =
++            field(stream, 'category_id') ?? field(stream, 'categoryId');
++        if (id === null || categoryId === undefined || categoryId === null) {
++            continue;
++        }
++        const entry: IndexedCatalogEntry = {
++            id,
++            categoryId: String(categoryId),
++            title,
++            trailingYear: keys.trailingYear,
++        };
++        addEntry(exact, keys.exact, entry);
++        // The base tier only exists for titles that carried a year tag
++        if (keys.base !== keys.exact) {
++            addEntry(base, keys.base, entry);
++        }
+     }
+-    const added = field(stream, 'added');
+-    return {
+-        id,
+-        categoryId: String(categoryId),
+-        ...(typeof added === 'string' || typeof added === 'number'
+-            ? { added }
+-            : {}),
+-    };
++    return { exact, base };
+ }
+ 
+ /**
+@@ -304,7 +265,7 @@ function catalogMatch(stream: CatalogStream): CatalogMatch | null {
+  * catalog's "Blade Runner 2049".
+  */
+ export function lookupCatalogTitle(
+-    { streams, kept }: CatalogTitleIndex,
++    index: CatalogTitleIndex,
+     title: string,
+     year?: number | null
+ ): CatalogMatch | null {
+@@ -312,25 +273,20 @@ export function lookupCatalogTitle(
+     if (!wanted) {
+         return null;
+     }
+-    const rows = filedRows(kept, wanted);
+-    for (const exactTier of [true, false]) {
+-        for (const row of rows) {
+-            const keys = titleKeysAt(streams, kept, row);
+-            if ((keys.exact === wanted) !== exactTier) {
+-                continue;
+-            }
+-            const rowYear = exactTier
+-                ? exactTierTagYear(streamTitle(streams[row]), keys.trailingYear)
+-                : keys.trailingYear;
+-            const match = titleYearsCompatible(year, rowYear)
+-                ? catalogMatch(streams[row])
+-                : null;
+-            if (match) {
+-                return match;
+-            }
+-        }
+-    }
+-    return null;
++    return (
++        index.exact
++            .get(wanted)
++            ?.find((entry) =>
++                titleYearsCompatible(
++                    year,
++                    exactTierTagYear(entry.title, entry.trailingYear)
++                )
++            ) ??
++        index.base
++            .get(wanted)
++            ?.find((entry) => titleYearsCompatible(year, entry.trailingYear)) ??
++        null
++    );
+ }
+ 
+ /**
+@@ -439,24 +395,15 @@ export function matchRecommendationsToCatalog(
+     }
+     const originals = originalTitleKeys(wanted);
+ 
+-    // Single pass over the rows that can answer: those filed under a wanted
+-    // title, then each row the warm-up has not reached — a catalog can hold
+-    // a hundred thousand. Stop as soon as every wanted title has a
+-    // candidate. An original title never delays the stop: it only serves a
+-    // French title that found no row.
++    // Single pass over the catalog; stop as soon as every wanted title has
++    // a candidate — catalogs can hold tens of thousands of rows. Their
++    // keys are normalized once per catalog (`catalogTitleKeys`). An
++    // original title never delays the stop: it only serves a French title
++    // that found no row.
+     const catalogHits = new Map<string, CatalogStream>();
+     const originalHits = new Map<string, CatalogStream>();
+     const kept = titleKeysOf(streams);
+-    const filed = rowsFiledUnder(kept, [
+-        ...wanted.keys(),
+-        ...originals.byKey.keys(),
+-    ]);
+-    const left = streams.length - kept.warmed;
+-    for (let turn = 0; turn < filed.length + left; turn += 1) {
+-        const index =
+-            turn < filed.length
+-                ? filed[turn]
+-                : kept.warmed + turn - filed.length;
++    for (let index = 0; index < streams.length; index += 1) {
+         if (catalogHits.size >= wanted.size) {
+             break;
+         }

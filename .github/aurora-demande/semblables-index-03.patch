@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
+--- a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
++++ b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
+@@ -130,9 +130,6 @@ function fileRows(
+         }
+         fileRow(kept, keys.exact, index);
+         // The base tier only exists for titles that carried a year tag
+-        if (keys.base !== keys.exact) {
+-            fileRow(kept, keys.base, index);
+-        }
+     }
+     kept.warmed = end;
+ }

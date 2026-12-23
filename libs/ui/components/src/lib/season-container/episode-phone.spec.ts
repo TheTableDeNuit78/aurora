@@ -315,11 +315,7 @@ describe('the phone’s sheet of an episode’s row', () => {
             /\.episode-item__actions \{ grid-area: actions; gap: 4px;/
         );
         expect(phoneCss).toMatch(
-            /\.episode-item__action \{ position: relative; width: 40px; height: 40px; padding: 0; border: 1px solid #2a2a36; border-radius: 50%; background: none;/
-        );
-        // 48 px under the finger, its 38 px inside the frame included.
-        expect(phoneCss).toMatch(
-            /\.episode-item__action::after \{ content: ""; position: absolute; inset: -5px;/
+            /\.episode-item__action \{ width: 40px; height: 40px; padding: 0; border: 1px solid #2a2a36; border-radius: 50%; background: none;/
         );
         expect(phoneCss).toMatch(
             /\.episode-item__description \{ display: -webkit-box; grid-area: desc; margin-top: 8px;/

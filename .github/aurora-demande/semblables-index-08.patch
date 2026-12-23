@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts b/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts
+--- a/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts
++++ b/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts
+@@ -231,7 +231,7 @@ export class XtreamActorRouteComponent {
+                           match.id,
+                           playlistId,
+                           now,
+-                          () => match.added
++                          () => this.addedOf(credit.mediaType, match.id)
+                       )
+                     : {}),
+             };

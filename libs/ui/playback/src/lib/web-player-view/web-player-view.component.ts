@@ -17,6 +17,7 @@ import {
     output,
     signal,
     untracked,
+    viewChild,
     ChangeDetectionStrategy,
 } from '@angular/core';
 import {
@@ -173,6 +174,8 @@ export class WebPlayerViewComponent implements OnDestroy {
      * subtree, which used to be the fullscreen exit on every episode switch.
      */
     readonly channel = signal<Channel | undefined>(undefined);
+    /** The player on screen: a type alone here, it still loads later. */
+    private readonly player = viewChild<HtmlVideoPlayerComponent>('player');
 
     /**
      * The player the settings keep, read live rather than once at mount.
@@ -226,7 +229,12 @@ export class WebPlayerViewComponent implements OnDestroy {
         places: inject(PlayingStreamsService),
         restart: () => {
             this.recovery.syncSession();
-            return this.recovery.retryPlayback();
+            // A film whose sound the PC converts goes on in the same player,
+            // the sound and the subtitles chosen with it; else a new one.
+            if (!this.player()?.restartCut())
+                return this.recovery.retryPlayback();
+            this.recovery.clearDiagnostic();
+            return true;
         },
         giveUp: (issue) => this.recovery.showFailure(issue),
     });
@@ -382,6 +390,8 @@ export class WebPlayerViewComponent implements OnDestroy {
     handleActivityEnded(ownership: PlaybackApplicationOwnership): void {
         if (!this.ownsApplication(ownership)) return;
         if (!ownership.isLive) this.activity.finish();
+        // Started again on a file with nothing left: it is over, not opening.
+        this.cutRestart.cancel();
         this.recovery.recordEnd(ownership.token);
         this.playbackEnded.emit();
     }

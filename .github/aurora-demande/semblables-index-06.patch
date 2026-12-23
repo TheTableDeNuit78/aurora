@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
+--- a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
++++ b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
+@@ -273,6 +273,8 @@ export function buildCatalogTitleIndex(
+     streams: readonly CatalogStream[]
+ ): CatalogTitleIndex {
+     const kept = titleKeysOf(streams);
++    kept.rows.clear();
++    kept.warmed = 0;
+     fileRows(streams, kept, streams.length);
+     return { streams, kept };
+ }
