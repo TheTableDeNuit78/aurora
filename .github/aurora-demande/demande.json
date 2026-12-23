@@ -1,20 +1,8 @@
 {
- "source": "60de7a39d4c52e09db771f762a05d0589d652af3",
+ "source": "9e529fe2161070bb596851e2d29b47e738015a76",
  "lots": [
   "f2",
-  "48.json",
-  "phone-worker.spec.ts",
-  "main.preload.spec.ts",
-  "worker-ipc-contract.spec.ts",
-  "database-worker-packaged.spec.ts",
-  "database-electron.service.spec.ts",
-  "database-electron.operations.spec.ts",
-  "database-electron.deferred.spec.ts",
-  "database-electron.visibility.spec.ts",
-  "runtime-capabilities.service.spec.ts",
-  "xtream-daily-refresh.service.spec.ts",
-  "xtream-selected-catalog-refresh.service.spec.ts",
-  "xtream-open-catalogs.spec.ts"
+  "48b.json"
  ],
  "base": "a15f4d9c2ee8703d18a286301e5b9be78eef7fea",
  "copie": "f2",
@@ -22,164 +10,9 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/api/main.preload.spec.ts",
-   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-packaged.spec.ts",
-   "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts",
-   "apps/web/src/app/app.config.spec.ts",
-   "apps/web/src/app/french-history-name.spec.ts",
-   "apps/web/src/app/french-no-break-spaces.spec.ts",
-   "apps/web/src/app/french-only.spec.ts",
-   "apps/web/src/app/french-remaining-time.spec.ts",
-   "apps/web/src/app/french-source-words.spec.ts",
-   "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-cancel-helper-load.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-content-selection.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.user-data.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-deferred-restore.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-history-ownership.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-import-cancellation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-incomplete-cache.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-request-ownership.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-selection-metadata.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-standalone-refill.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/index.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pc-catalog-language.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-categories.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-match.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-cold-vod-favorite.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-availability.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-identity.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-favorite-actions.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-pc-categories.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-saved-catalog.spec.ts",
-   "libs/services/src/lib/content-language-changes.spec.ts",
-   "libs/services/src/lib/database-electron.deferred.spec.ts",
-   "libs/services/src/lib/database-electron.operations.spec.ts",
-   "libs/services/src/lib/database-electron.service.spec.ts",
-   "libs/services/src/lib/database-electron.visibility.spec.ts",
-   "libs/services/src/lib/heard-french-labels.spec.ts",
-   "libs/services/src/lib/heard-french-titles.service.spec.ts",
-   "libs/services/src/lib/runtime-capabilities.service.spec.ts",
-   "libs/services/src/lib/xtream-daily-refresh.service.spec.ts",
-   "libs/services/src/lib/xtream-open-catalogs.spec.ts",
-   "libs/services/src/lib/xtream-selected-catalog-refresh.service.spec.ts",
-   "libs/shared/interfaces/src/lib/french-audio.util.spec.ts",
-   "libs/shared/interfaces/src/lib/heard-french-copies.util.spec.ts",
-   "libs/shared/interfaces/src/lib/heard-french-label.util.spec.ts",
-   "libs/shared/interfaces/src/lib/phone-network.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
   ],
   "fausses": [
-   {
-    "id": "nom-pas-montre-aussitot",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-    ],
-    "tombe": "a name that says French at once",
-    "dit": "un nom qui dit « français » pas montré aussitôt"
-   },
-   {
-    "id": "copie-francaise-ecoutee",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-    ],
-    "tombe": "a name that says French at once",
-    "dit": "un titre dont la copie française est là, écouté pour rien"
-   },
-   {
-    "id": "vieux-titre-ecoute",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-    ],
-    "tombe": "a name that says French at once",
-    "dit": "un titre arrivé il y a longtemps écouté"
-   },
-   {
-    "id": "cachee-ecoutee",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-    ],
-    "tombe": "a name that says French at once",
-    "dit": "un titre d’une catégorie qu’il a cachée écouté"
-   },
-   {
-    "id": "deja-lu-relu",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-    ],
-    "tombe": "a name that says French at once",
-    "dit": "un titre déjà lu par un PC, relu"
-   },
-   {
-    "id": "plus-vieux-d-abord",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-    ],
-    "tombe": "a name that says French at once",
-    "dit": "les plus vieux d’abord"
-   },
-   {
-    "id": "une-fiche-a-la-fois",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-    ],
-    "tombe": "a name that says French at once",
-    "dit": "une seule fiche à la fois"
-   },
-   {
-    "id": "sans-pause",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-    ],
-    "tombe": "a name that says French at once",
-    "dit": "la pause du PC coupée en deux"
-   },
-   {
-    "id": "nom-plus-fort-que-la-fiche",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-    ],
-    "tombe": "a name that says French at once",
-    "dit": "le nom plus fort que la fiche"
-   },
-   {
-    "id": "plafond-oublie",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-    ],
-    "tombe": "the series too",
-    "dit": "le plafond du jour oublié"
-   },
-   {
-    "id": "case-decochee-ecoute",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-    ],
-    "tombe": "the series too",
-    "dit": "la case décochée, il écoute quand même"
-   },
-   {
-    "id": "series-oubliees",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-    ],
-    "tombe": "the series too",
-    "dit": "les séries oubliées"
-   },
    {
     "id": "cachee-pas-attendue",
     "specs": [
@@ -189,12 +22,12 @@
     "dit": "l’app cachée, il écoute quand même"
    },
    {
-    "id": "film-derange",
+    "id": "cachee-pas-revue",
     "specs": [
      "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
     ],
     "tombe": "on Wi-Fi, the app on the screen",
-    "dit": "un film joue, il écoute quand même"
+    "dit": "l’app cachée à la fin d’un film, il écoute quand même"
    },
    {
     "id": "wifi-pas-revu-48",
@@ -203,94 +36,6 @@
     ],
     "tombe": "on Wi-Fi, the app on the screen",
     "dit": "le Wi-Fi parti, il continue sur le forfait"
-   },
-   {
-    "id": "echec-repris-aussitot",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-    ],
-    "tombe": "a failure: one at a time",
-    "dit": "un échec repris aussitôt : le fournisseur se ferme à ce qu’il ouvre"
-   },
-   {
-    "id": "deux-apres-un-echec",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-    ],
-    "tombe": "a failure: one at a time",
-    "dit": "encore deux à la fois après un échec"
-   },
-   {
-    "id": "jamais-arrete",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-    ],
-    "tombe": "a failure: one at a time",
-    "dit": "cinq échecs de suite, il insiste"
-   },
-   {
-    "id": "compte-parti-note",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-    ],
-    "tombe": "an account gone",
-    "dit": "un compte changé pendant l’écoute, noté quand même"
-   },
-   {
-    "id": "compte-supprime-garde-48",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
-    ],
-    "tombe": "deleted account",
-    "dit": "un compte supprimé laisse ce que le téléphone a écouté"
-   },
-   {
-    "id": "ecoute-perdue-le-lendemain",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "then listens itself",
-    "dit": "ce qu’il a écouté perdu le lendemain"
-   },
-   {
-    "id": "garde-apres-le-pc",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "then listens itself",
-    "dit": "sa réponse gardée après celle du PC"
-   },
-   {
-    "id": "vieux-gardes-pour-rien",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "then listens itself",
-    "dit": "les vieux gardés pour rien"
-   },
-   {
-    "id": "jamais-dit-aux-ecrans",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "then listens itself",
-    "dit": "les écrans jamais prévenus"
-   },
-   {
-    "id": "nom-montre-malgre-la-fiche",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "then listens itself",
-    "dit": "montré par son nom malgré sa fiche"
-   },
-   {
-    "id": "ecoute-jamais-notee",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
-    ],
-    "tombe": "heard in French is listed",
-    "dit": "ce qui est entendu ne revient jamais"
    }
   ],
   "formes": [

@@ -731,18 +731,26 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
                 await filmsCome([1, 2, 3, 4, 5, 6].map((id) => english(id, 1)));
                 const connection = { type: 'wifi' };
                 Object.assign(navigator, { connection });
-                hidden.mockReturnValue(true);
-                let film = () => undefined as void;
-                playing = new Promise((resolve) => (film = resolve));
+                const shown = (now: boolean) => {
+                    hidden.mockReturnValue(!now);
+                    document.dispatchEvent(new Event('visibilitychange'));
+                };
+                shown(false);
                 const listened = (await ready())?.();
                 await pass(60_000);
                 expect(asked).toEqual([]);
-                hidden.mockReturnValue(false);
-                document.dispatchEvent(new Event('visibilitychange'));
+                let film = () => undefined as void;
+                playing = new Promise((resolve) => (film = resolve));
+                shown(true);
                 await pass(60_000);
                 expect(asked).toEqual([]);
+                // Behind again when the film ends.
+                shown(false);
                 film();
-                await pass(0);
+                await pass(60_000);
+                expect(asked).toEqual([]);
+                shown(true);
+                await pass(100);
                 expect(asked).toHaveLength(2);
                 // The Wi-Fi left: the rest is for another day.
                 connection.type = 'cellular';

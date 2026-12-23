@@ -1,8 +1,8 @@
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
-index de4164b..05c0651 100644
+index de4164b..97de17f 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
-@@ -260,7 +260,6 @@ async function rightMoment({
+@@ -260,14 +260,12 @@ async function rightMoment({
      catalogReloadGate,
  }: ListeningOwner): Promise<boolean> {
      for (;;) {
@@ -10,3 +10,11 @@ index de4164b..05c0651 100644
          if (document.hidden) {
              await backOnScreen();
              continue;
+         }
+         await catalogReloadGate();
+-        // A whole film may have played.
+-        if (!document.hidden && !heavyWaits()) return true;
++        if (!document.hidden) return true;
+     }
+ }
+ 
