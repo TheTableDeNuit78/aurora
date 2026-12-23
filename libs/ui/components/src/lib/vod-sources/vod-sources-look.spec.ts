@@ -55,6 +55,36 @@ const TAGS = sheet('vod-sources/vod-source-tag-list.component.scss');
 const MORE = sheet('detail-ui/vod-more-menu.component.scss');
 
 describe('the sources list — its look', () => {
+    // The mobile app, 3.31 and 4.34: drawn as before, 48px under the finger.
+    it('answers a finger over 48px, no two boxes meeting', () => {
+        for (const [css, button] of [
+            [ROW, '.source-row__action'],
+            [COPY, '.copy-row__action'],
+            [MENU, '.filter-chip'],
+            [MENU, '.sources-menu__variants-toggle'],
+        ] as const) {
+            const [, touch = ''] = css.split(
+                '@media (hover: none) and (pointer: coarse)'
+            );
+            expect(touch).toContain(`${button}::after`);
+            expect(declared(css, button).get('position')).toBe('relative');
+            expect(declared(css, `${button}::after`).get('height')).toBe(
+                'max(100%, 48px)'
+            );
+        }
+        // Two lines of 28px chips.
+        expect(declared(MENU, '.sources-menu__chips').get('row-gap')).toBe(
+            '20px'
+        );
+        for (const [css, row] of [
+            [ROW, '.source-row'],
+            [COPY, '.copy-row'],
+            [MENU, '.sources-menu__filter'],
+            [MENU, '.sources-menu__footer'],
+        ] as const)
+            expect(declared(css, row).get('min-height')).toBe('48px');
+    });
+
     it('draws no frame of its own: the list it opens in has one', () => {
         const menu = declared(MENU, '.sources-menu');
         expect(menu.get('display')).toBe('flex');

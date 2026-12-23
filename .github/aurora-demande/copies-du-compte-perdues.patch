@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-sources.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-sources.ts
+index a1563d4..46f85d3 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-sources.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-sources.ts
+@@ -123,7 +123,7 @@ export function keptFilmSources(
+             if (match) add(index, row, match.confidence, match.year);
+         }
+         if (own)
+-            for (const row of ownCopies(index, request, wanted.base))
++            for (const row of ownCopies(index, request, wanted.base).slice(0, 0))
+                 add(index, row, 'exact', filmSourceYear(row.title));
+     }
+     return [...found.values()];

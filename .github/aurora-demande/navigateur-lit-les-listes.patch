@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+index 0cd48d0..6041775 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+@@ -1801,7 +1801,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+     async findFilmSources(
+         request: FilmSourcesRequest
+     ): Promise<VodSourceCandidateRow[]> {
+-        if (!phoneApp()) return [];
+         const [sources, { store }] = await Promise.all([
+             import('./pwa-title-sources'),
+             this.auroraCatalogKit(),
