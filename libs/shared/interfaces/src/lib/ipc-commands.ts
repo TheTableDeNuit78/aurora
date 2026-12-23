@@ -67,10 +67,6 @@ export const CONNECTIVITY_GUARD_RESET = 'CONNECTIVITY_GUARD_RESET';
 // the main process to hold a powerSaveBlocker so the screen stays awake
 export const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
 
-// C647 B: a film its provider cut, for the main process to keep
-// (`coupures.jsonl`)
-export const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
-
 // OS-level window fullscreen toggle (F11). The exit path from a fullscreen
 // launch, where the title bar is hidden.
 export const WINDOW_TOGGLE_FULLSCREEN = 'WINDOW:TOGGLE_FULLSCREEN';

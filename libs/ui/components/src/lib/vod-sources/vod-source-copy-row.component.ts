@@ -2,15 +2,12 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
-    inject,
     input,
     output,
 } from '@angular/core';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { VodSourceDescriptor } from '@iptvnator/shared/interfaces';
-import { SheetPrefetchDirective } from '../sheet-prefetch/sheet-prefetch.directive';
-import { VOD_SOURCE_AHEAD } from './vod-source-ahead';
 import { vodSourceLanguage } from './vod-source-filtering.util';
 import { VodSourceTagListComponent } from './vod-source-tag-list.component';
 import { buildVodSourceCopyTags } from './vod-source-tags';
@@ -29,12 +26,7 @@ import { buildVodSourceCopyTags } from './vod-source-tags';
     templateUrl: './vod-source-copy-row.component.html',
     styleUrls: ['./vod-source-copy-row.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
-        MatTooltip,
-        SheetPrefetchDirective,
-        TranslatePipe,
-        VodSourceTagListComponent,
-    ],
+    imports: [MatTooltip, TranslatePipe, VodSourceTagListComponent],
 })
 export class VodSourceCopyRowComponent {
     readonly source = input.required<VodSourceDescriptor>();
@@ -42,9 +34,6 @@ export class VodSourceCopyRowComponent {
     readonly primary = input.required<VodSourceDescriptor>();
     /** See `VodSourceRowComponent.playbackLive`. */
     readonly playbackLive = input(false);
-
-    /** « Play here » reached: its account is asked before the click. */
-    protected readonly ahead = inject(VOD_SOURCE_AHEAD, { optional: true });
 
     readonly playRequested = output<string>();
     readonly checkRequested = output<string>();

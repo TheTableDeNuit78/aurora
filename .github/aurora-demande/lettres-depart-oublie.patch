@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -521,7 +521,6 @@ export class SearchResultsComponent implements AfterViewInit {
+                     // Two letters never say it: their start stays.
+                     if (
+                         becameReady &&
+-                        term.length >= this.minNotFoundLength &&
+                         this.shownSearchResults().length === 0
+                     ) {
+                         this.xtreamStore.forgetSearchAnswer();

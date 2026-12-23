@@ -456,64 +456,6 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
             video.dispatchEvent(new Event('resize'));
             expect(adapter.state().pictureRatio).toBeCloseTo(4 / 3);
         });
-
-        // 3R-TEL-FORMAT-COUCHE-SEULEMENT-F1 (Hugo, 22 Dec 2026 at 23:53).
-        describe('on a phone', () => {
-            let turn: (upright: boolean) => void;
-            let following: Set<() => void>;
-
-            beforeEach(() => {
-                following = new Set();
-                const query = {
-                    matches: true,
-                    addEventListener: (_name: string, heard: () => void) =>
-                        following.add(heard),
-                    removeEventListener: (_name: string, heard: () => void) =>
-                        following.delete(heard),
-                };
-                turn = (upright) => {
-                    query.matches = upright;
-                    following.forEach((heard) => heard());
-                };
-                Object.defineProperty(window, 'matchMedia', {
-                    configurable: true,
-                    value: () => query,
-                });
-            });
-
-            afterEach(() => {
-                delete (window as unknown as { matchMedia?: unknown })
-                    .matchMedia;
-            });
-
-            it('offers a format lying down only, and shows the whole picture upright', () => {
-                const video = createVideo();
-                adapter.attach(video);
-                expect(adapter.capabilities().aspectRatio).toBe(false);
-
-                turn(false);
-                expect(adapter.capabilities().aspectRatio).toBe(true);
-                adapter.commands.setAspectRatio('cover');
-                expect(shown(video)).toBe('cover');
-
-                turn(true);
-                expect(adapter.capabilities().aspectRatio).toBe(false);
-                expect(shown(video)).toBeUndefined();
-                video.dispatchEvent(new Event('timeupdate'));
-                expect(shown(video)).toBeUndefined();
-
-                // The one he chose, back when the phone lies down.
-                turn(false);
-                expect(shown(video)).toBe('cover');
-            });
-
-            it('follows the phone no more once the player is gone', () => {
-                adapter.attach(createVideo());
-                expect(following.size).toBe(1);
-                adapter.detach();
-                expect(following.size).toBe(0);
-            });
-        });
     });
 
     it('normalizes a zero duration to null', () => {

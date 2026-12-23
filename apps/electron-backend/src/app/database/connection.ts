@@ -7,7 +7,6 @@ export {
     getDatabase,
     initDatabase,
     isDatabaseOpen,
-    isDatabaseFileCurrent,
     getDatabasePath,
     closeDatabase,
 } from '@iptvnator/shared/database';

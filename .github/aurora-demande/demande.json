@@ -1,157 +1,316 @@
 {
- "source": "639ca8955081a0d53f082b32db5a710f4254804c",
+ "source": "d23e701996768babd994b78e0303f697b8fd0858",
  "lots": [
-  "f4",
-  "semblables-index.json"
+  "f3",
+  "lot-direct.json",
+  "lot-lettres.json"
  ],
- "base": "bbdca554dfcb0472cd5e2a918e5b8b4d6015506e",
- "copie": "f4",
- "verts": [],
- "fausses": [],
+ "base": "125daa32a86b3b436bd004835801867711a7c8a9",
+ "copie": "f3",
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "reclic-app-du-pc-oubliee",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "l'app du PC découpe encore les chaînes sur le fil de l'affichage",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts",
+    "de": 72,
+    "a": 79
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-category-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-resume-target.token.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.player-title.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.season-watch.spec.ts",
-   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-build-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-category-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-on-arrival.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-external-session.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-fallback.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.subtitles.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-menu.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-position-state.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-retry.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.fallback-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.row-extras.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.subtitles-note.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.waiting-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts",
-   "libs/shared/interfaces/src/lib/vod-details-adapters.spec.ts",
-   "libs/ui/playback/src/lib/vod-details/vod-details-hero.state.spec.ts",
-   "libs/ui/playback/src/lib/vod-details/vod-details-presentation.spec.ts",
-   "libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts"
+   "apps/electron-backend/src/app/database/also-in-french.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/content-search-glued.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-glued.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search.util.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search.util.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.labelled-search.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.french-names.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-selection.spec.ts",
+   "apps/web/src/app/french-no-break-spaces.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/search-before-typing/search-before-typing.component.spec.ts",
+   "apps/web/src/app/template-translation-keys.spec.ts",
+   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
+   "libs/portal/shared/util/src/lib/recent-searches.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts",
+   "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts",
+   "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.settings.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.stalker-enter.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.stalker-status.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.touch.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.whole-account.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts"
   ],
   "fausses": [
    {
-    "id": "semblables-index-00",
+    "id": "direct-app-du-pc-oubliee",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+     "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts"
     ],
-    "tombe": "takes from a warmed catalog only the rows that can answer",
+    "tombe": "starts the worker from the packaged desktop app too",
     "dit": ""
    },
    {
-    "id": "semblables-index-01",
+    "id": "direct-toute-origine",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+     "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts"
     ],
-    "tombe": "goes on from the filed rows to those the warm-up has not reached",
+    "tombe": "keeps the inline path on any other origin",
     "dit": ""
    },
    {
-    "id": "semblables-index-02",
+    "id": "lettres-au-milieu",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+     "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
     ],
-    "tombe": "takes from a warmed catalog only the rows that can answer",
+    "tombe": "never finds by the inside of a name",
     "dit": ""
    },
    {
-    "id": "semblables-index-03",
+    "id": "lettres-etiquette",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+     "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
     ],
-    "tombe": "takes from a warmed catalog only the rows that can answer",
+    "tombe": "finds a name by its first word",
     "dit": ""
    },
    {
-    "id": "semblables-index-04",
+    "id": "lettres-mot-entier",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+     "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
     ],
-    "tombe": "takes from a warmed catalog only the rows that can answer",
+    "tombe": "finds a name by its first word",
     "dit": ""
    },
    {
-    "id": "semblables-index-05",
+    "id": "lettres-accents",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+     "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
     ],
-    "tombe": "takes from a warmed catalog only the rows that can answer",
+    "tombe": "finds a name by its first word",
     "dit": ""
    },
    {
-    "id": "semblables-index-06",
+    "id": "lettres-une-seule",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+     "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
     ],
-    "tombe": "takes from a warmed catalog only the rows that can answer",
+    "tombe": "leaves a longer term to its own rule",
     "dit": ""
    },
    {
-    "id": "semblables-index-07",
+    "id": "lettres-ordre",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+     "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
     ],
-    "tombe": "takes the exact name before the one whose year was stripped",
+    "tombe": "puts the very names first",
     "dit": ""
    },
    {
-    "id": "semblables-index-08",
+    "id": "lettres-web-tout",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
     ],
-    "tombe": "says where the viewer is with each title the account has",
+    "tombe": "keeps, of what two letters find in memory",
     "dit": ""
    },
    {
-    "id": "semblables-index-09",
+    "id": "lettres-pc-range-deux-fois",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
     ],
-    "tombe": "takes the exact name before the one whose year was stripped",
+    "tombe": "keeps, of what two letters find in memory",
+    "dit": ""
+   },
+   {
+    "id": "lettres-ecran-trois",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts"
+    ],
+    "tombe": "empties the results, not the term",
+    "dit": ""
+   },
+   {
+    "id": "lettres-aucun-resultat",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "keeps the start, « Aucun résultat »",
+    "dit": ""
+   },
+   {
+    "id": "lettres-attente-du-catalogue",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
+    ],
+    "tombe": "waits, never \"no result\"",
+    "dit": ""
+   },
+   {
+    "id": "lettres-depart-oublie",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts"
+    ],
+    "tombe": "runs a prefilled search again once the catalog has loaded",
+    "dit": ""
+   },
+   {
+    "id": "lettres-prevenir",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "keeps the start, « Aucun résultat »",
+    "dit": ""
+   },
+   {
+    "id": "lettres-groupes",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts"
+    ],
+    "tombe": "only the names that start with it, in each group",
+    "dit": ""
+   },
+   {
+    "id": "lettres-recentes-trois",
+    "specs": [
+     "libs/portal/shared/util/src/lib/recent-searches.service.spec.ts"
+    ],
+    "tombe": "keeps a term of two letters or more",
+    "dit": ""
+   },
+   {
+    "id": "lettres-recentes-une",
+    "specs": [
+     "libs/portal/shared/util/src/lib/recent-searches.service.spec.ts"
+    ],
+    "tombe": "and one letter alone",
+    "dit": ""
+   },
+   {
+    "id": "lettres-fr-tout-lu",
+    "specs": [
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+    ],
+    "tombe": "keeps the titles written as typed",
+    "dit": ""
+   },
+   {
+    "id": "lettres-4k",
+    "specs": [
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+    ],
+    "tombe": "keeps the titles written as typed",
+    "dit": ""
+   },
+   {
+    "id": "lettres-jo-derriere",
+    "specs": [
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+    ],
+    "tombe": "keeps the titles written as typed",
+    "dit": ""
+   },
+   {
+    "id": "lettres-une-lettre-lue",
+    "specs": [
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+    ],
+    "tombe": "keeps the titles written as typed",
+    "dit": ""
+   },
+   {
+    "id": "lettres-etiquette-partout",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/content-search.util.spec.ts"
+    ],
+    "tombe": "names the label heads of two letters",
+    "dit": ""
+   },
+   {
+    "id": "lettres-rang-ordre",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts"
+    ],
+    "tombe": "keeps, for two letters, the names they start",
+    "dit": ""
+   },
+   {
+    "id": "lettres-nom-francais-perdu",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts"
+    ],
+    "tombe": "keeps, for two letters, the names they start",
     "dit": ""
    }
   ],
   "formes": [
-   "libs/portal/xtream/feature/src/lib/actor/actor-title-dates.util.ts",
-   "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts",
-   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts"
+   "apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts",
+   "apps/electron-backend-e2e/src/journeys/search-journey-app.ts",
+   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-held-titles.ts",
+   "apps/electron-backend/src/app/database/operations/content-search.util.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search.util.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/shared/util/src/lib/recent-searches.service.spec.ts",
+   "libs/portal/shared/util/src/lib/recent-searches.service.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.html",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
+   "libs/shared/interfaces/src/index.ts",
+   "libs/shared/interfaces/src/lib/global-search-result.interface.ts",
+   "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts",
+   "libs/shared/interfaces/src/lib/short-search-term.util.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts"
   ]
  }
 }

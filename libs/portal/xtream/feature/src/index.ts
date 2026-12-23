@@ -1,4 +1,3 @@
-export { PlaceAfterCutService } from './lib/account-full/place-after-cut.service';
 export { PlaybackDownloadPauseService } from './lib/account-full/playback-download-pause.service';
 export * from './lib/category-management-dialog/category-management-dialog.component';
 export * from './lib/live-stream-layout/live-stream-layout.component';

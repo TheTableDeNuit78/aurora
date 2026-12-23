@@ -1,0 +1,16 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -815,11 +815,7 @@ export async function searchContent(
+             )
+             .where(and(...sourceConditions, among, ...filterConditions))
+             .orderBy(asc(schema.content.type), asc(schema.content.id));
+-        const ids = rankedByShortTerm(
+-            titles,
+-            searchTerm,
+-            ({ title }) => title ?? ''
+-        )
++        const ids = titles
+             .slice(0, SEARCH_CANDIDATE_LIMIT)
+             .map(({ id }) => id);
+         if (ids.length === 0) return [];

@@ -14,7 +14,6 @@ import {
 } from '@iptvnator/services';
 import {
     AURORA_ELSEWHERE_PLAYING_EVENT,
-    AURORA_ELSEWHERE_LOST_GLOBAL,
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
     AURORA_ELSEWHERE_STOPPED_GLOBAL,
     AURORA_PLAYING_STOPPED_MS,
@@ -30,7 +29,6 @@ import {
 } from './account-full-check.service';
 import { AccountFullSheetComponent } from './account-full-sheet.component';
 import { ACCOUNT_AHEAD_FRESH_MS } from './account-place-ahead';
-import { CONNECTION_AHEAD_FRESH_MS } from './connection-ahead';
 import { PlaybackDownloadPauseService } from './playback-download-pause.service';
 
 const ACCOUNT = {
@@ -86,14 +84,9 @@ const FULL = { active_cons: '1', max_connections: '1' };
 
 const page = window as unknown as Record<string, unknown>;
 /** What the PC's main process sets when the phone reports (C407 D). */
-const phoneSays = (
-    reads: string[],
-    stopped: { url: string; at: number }[],
-    lost: string[] = []
-) => {
+const phoneSays = (reads: string[], stopped: { url: string; at: number }[]) => {
     page[AURORA_ELSEWHERE_PLAYING_GLOBAL] = reads;
     page[AURORA_ELSEWHERE_STOPPED_GLOBAL] = stopped;
-    page[AURORA_ELSEWHERE_LOST_GLOBAL] = lost;
     window.dispatchEvent(new CustomEvent(AURORA_ELSEWHERE_PLAYING_EVENT));
 };
 
@@ -204,27 +197,8 @@ describe('AccountFullCheckService (compte plein)', () => {
         await expect(other.service.confirmStart(ACCOUNT)).resolves.toBe(false);
     });
 
-    // 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1 (Hugo, 22 Dec 2026 at 21:35: « il
-    // y avait une deuxième personne sur le compte […] j'ai pas eu la notif »).
-    it('takes the film the provider cut for somebody else’s place: open, then closed', async () => {
-        const { service, streams, open } = setup(FULL);
-        const close = streams.begin(MY_FILM);
-        streams.placeLost(MY_FILM);
-        expect(service.holds(ACCOUNT)).toBe(false);
-        // The next episode, from the page of the cut one.
-        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
-        close();
-        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
-        expect(open).toHaveBeenCalledTimes(2);
-        expect(open).toHaveBeenLastCalledWith(
-            AccountFullSheetComponent,
-            expect.objectContaining({ data: { kind: 'other-device' } })
-        );
-    });
-
     describe('the place Hugo’s phone just let go (C407 D)', () => {
         afterEach(() => {
-            delete page[AURORA_ELSEWHERE_LOST_GLOBAL];
             delete page[AURORA_ELSEWHERE_PLAYING_GLOBAL];
             delete page[AURORA_ELSEWHERE_STOPPED_GLOBAL];
         });
@@ -265,16 +239,6 @@ describe('AccountFullCheckService (compte plein)', () => {
             expect(reading.open).toHaveBeenCalledWith(
                 AccountFullSheetComponent,
                 expect.objectContaining({ data: { kind: 'phone' } })
-            );
-        });
-
-        it('says somebody else, not his phone, for the film cut on the phone (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1)', async () => {
-            const { service, open } = setup(FULL);
-            phoneSays([MY_FILM], [], [MY_FILM]);
-            await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
-            expect(open).toHaveBeenCalledWith(
-                AccountFullSheetComponent,
-                expect.objectContaining({ data: { kind: 'other-device' } })
             );
         });
 
@@ -666,14 +630,6 @@ describe('AccountFullCheckService (compte plein)', () => {
                 DownloadItem[]
             >;
         beforeEach(() => jest.useFakeTimers());
-        /** Idea 172: the connections the page asks its browser to open ahead. */
-        const hints = () =>
-            Array.from(
-                document.head.querySelectorAll<HTMLLinkElement>(
-                    'link[rel="preconnect"]'
-                )
-            );
-        afterEach(() => hints().forEach((hint) => hint.remove()));
         /** A fiche looked at, its account's answer there. */
         const looked = async (...args: Parameters<typeof setup>) => {
             const app = setup(...args);
@@ -769,39 +725,6 @@ describe('AccountFullCheckService (compte plein)', () => {
             streams.begin(MY_FILM);
             service.askAhead(PLAYLIST);
             expect(getAccountInfo).not.toHaveBeenCalled();
-            expect(hints()).toEqual([]);
-        });
-
-        it('opens the connection to the provider too, the account not named; again before it closes, or for another provider (idea 172)', () => {
-            const { service } = setup(FREE);
-            /** The connection asked for once a fiche of this provider is looked at. */
-            const looksAt = (serverUrl: string) => {
-                service.askAhead({ ...PLAYLIST, serverUrl });
-                // One in the page: those before it ask nothing more.
-                expect(hints()).toHaveLength(1);
-                return hints()[0];
-            };
-            const mine = ' http://u:p@x.example:8080/get.php?username=u ';
-            const first = looksAt(mine);
-            expect(first.href).toBe('http://x.example:8080/');
-
-            jest.advanceTimersByTime(CONNECTION_AHEAD_FRESH_MS - 1);
-            expect(looksAt(mine)).toBe(first);
-            jest.advanceTimersByTime(1);
-            const second = looksAt(mine);
-            expect(second).not.toBe(first);
-            expect(second.href).toBe(first.href);
-
-            const other = looksAt('https://y.example');
-            expect(other.href).toBe('https://y.example/');
-            // The PC's clock set back an hour: that one is not kept for it.
-            jest.setSystemTime(Date.now() - 3_600_000);
-            expect(looksAt('https://y.example')).not.toBe(other);
-
-            // Nothing to connect to: the last one stays.
-            const last = hints()[0];
-            expect(looksAt('file:///C:/film.mp4')).toBe(last);
-            expect(looksAt('no address')).toBe(last);
         });
 
         it('pauses this app’s download as a start that asked does (C226 b)', async () => {

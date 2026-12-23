@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts b/libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts
+--- a/libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts
+@@ -21,7 +21,7 @@ export function hlsWorkerConfig(
+     protocol: string | undefined = globalThis.location?.protocol,
+     storage: Pick<Storage, 'getItem'> | undefined = safeLocalStorage()
+ ): Partial<HlsConfig> {
+-    if (!doc || !protocol || !/^(?:https?|file):$/.test(protocol)) {
++    if (!doc || !protocol || !/^https?:$/.test(protocol)) {
+         return {};
+     }
+     if (storage?.getItem(INLINE_TRANSMUX_KEY) === '1') {

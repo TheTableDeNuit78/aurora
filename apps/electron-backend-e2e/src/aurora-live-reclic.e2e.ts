@@ -70,6 +70,12 @@ test('@electron @xtream a click on the channel playing starts nothing again (3R-
             1
         );
         expect(opened).toContain(String(first.stream_id));
+        // 5-DIRECT-DECOUPE-HORS-DE-L-AFFICHAGE-F3: hls.js cuts the channel
+        // up in its own worker, off the thread that draws the page. The
+        // packaged app is a `file:` page, which only Electron itself shows.
+        expect(page.workers().map((worker) => worker.url())).toContainEqual(
+            expect.stringContaining('/assets/hls.worker.js')
+        );
         // Its guide shown, then each skeleton (expanded) or « Loading »
         // (collapsed) it would draw again, counted.
         await expect(page.locator(GUIDE)).toContainText(

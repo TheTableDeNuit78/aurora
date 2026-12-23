@@ -290,26 +290,18 @@ describe('withPlaybackPositions', () => {
         expect(savePlaybackPosition).not.toHaveBeenCalled();
     });
 
-    it('keeps the cached maps while they are read again, and when that read fails', async () => {
+    it('keeps the cached maps when a refresh read fails', async () => {
         getAllPlaybackPositions.mockResolvedValueOnce([
             position(11, 'playlist-a'),
         ]);
         const store = createStore();
         await store.loadAllPositions('playlist-a');
 
-        // Twice at once (« Vu », then back to the grid): never « loading ».
-        getAllPlaybackPositions
-            .mockResolvedValueOnce([position(11, 'playlist-a')])
-            .mockRejectedValueOnce(new Error('ipc down'));
-        const first = store.loadAllPositions('playlist-a');
-        expect(store.positionsLoadState()).toBe('refreshing');
-        const second = store.loadAllPositions('playlist-a');
-        expect(store.positionsLoadState()).toBe('refreshing');
-        expect(store.playbackPositions().get('episode_11')).toBeDefined();
-        await expect(second).rejects.toThrow('ipc down');
-        await first;
+        getAllPlaybackPositions.mockRejectedValueOnce(new Error('ipc down'));
+        await expect(store.loadAllPositions('playlist-a')).rejects.toThrow(
+            'ipc down'
+        );
 
-        expect(store.positionsLoadState()).toBe('error');
         expect(store.playbackPositions().get('episode_11')).toBeDefined();
         expect(store.hasSeriesProgress(7)).toBe(true);
     });

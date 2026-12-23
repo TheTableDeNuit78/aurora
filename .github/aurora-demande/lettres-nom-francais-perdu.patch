@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
+--- a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
+@@ -290,7 +290,7 @@ export function rankSearchCandidates<
+     const own: TCandidate[] = [];
+     const frenchOnly: TCandidate[] = [];
+     for (const item of candidates) {
+-        const rank = shortTermRank
++        const rank = shortTermRank && !item
+             ? shortTermRank(titleOf(item))
+             : scoreSearchTextMatch(titleOf(item), searchTerm);
+         if (rank !== null) {

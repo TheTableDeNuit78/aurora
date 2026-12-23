@@ -1,602 +1,986 @@
-diff --git a/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts b/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts
-index 9b43d80..6d5f33c 100644
---- a/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts
-@@ -152,17 +152,6 @@ describe('XtreamActorRouteComponent', () => {
-                 [14, 97],
-             ])
+diff --git a/apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts
+index eb269d6..f59fe03 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts
+@@ -70,12 +70,6 @@ test('@electron @xtream a click on the channel playing starts nothing again (3R-
+             1
          );
--        let otherDates = 0;
--        // Written out: a spread would read the date itself.
--        const notTheirs = {
--            stream_id: 15,
--            name: 'Not theirs',
--            category_id: '1',
--            get added() {
--                otherDates += 1;
--                return String(now);
--            },
+         expect(opened).toContain(String(first.stream_id));
+-        // 5-DIRECT-DECOUPE-HORS-DE-L-AFFICHAGE-F3: hls.js cuts the channel
+-        // up in its own worker, off the thread that draws the page. The
+-        // packaged app is a `file:` page, which only Electron itself shows.
+-        expect(page.workers().map((worker) => worker.url())).toContainEqual(
+-            expect.stringContaining('/assets/hls.worker.js')
+-        );
+         // Its guide shown, then each skeleton (expanded) or « Loading »
+         // (collapsed) it would draw again, counted.
+         await expect(page.locator(GUIDE)).toContainText(
+diff --git a/apps/electron-backend-e2e/src/journeys/search-journey-app.ts b/apps/electron-backend-e2e/src/journeys/search-journey-app.ts
+index a9b7627..1c2bd14 100644
+--- a/apps/electron-backend-e2e/src/journeys/search-journey-app.ts
++++ b/apps/electron-backend-e2e/src/journeys/search-journey-app.ts
+@@ -54,8 +54,8 @@ import type {
+  *
+  * Main-process activity (bridge calls, SQL statements) is sampled before
+  * every keystroke, so the record can show what each key caused: the account's
+- * search runs a query at each letter from the second on
+- * (5-RECHERCHE-FILTRES-F3, idea 117). Contract: docs/architecture/performance-journeys.md.
++ * search runs a query at each letter from the third on
++ * (5-RECHERCHE-FILTRES-F3). Contract: docs/architecture/performance-journeys.md.
+  */
+ export const SEARCH_JOURNEY_MAIN_IPC_STATE_KEY =
+     '__iptvnatorJourneySearchMainIpcCapture';
+diff --git a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+index e04deb9..8bc117a 100644
+--- a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+@@ -151,19 +151,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+         let reads = 0;
+         let ordered = 0;
+         let everyTitle = 0;
+-        // The rows of the longest read.
+-        let longest = 0;
+-        const prepare = sqlite.prepare.bind(sqlite);
+-        sqlite.prepare = (query) => {
+-            const statement = prepare(query);
+-            const all = statement.all.bind(statement);
+-            statement.all = (...values) => {
+-                const rows = all(...values);
+-                longest = Math.max(longest, rows.length);
+-                return rows;
+-            };
+-            return statement;
 -        };
-         const cast = ['Started', 'Fresh', 'Kept', 'Seen', 'Elsewhere'].map(
-             (title, index) => ({
-                 id: index + 1,
-@@ -180,7 +169,6 @@ describe('XtreamActorRouteComponent', () => {
-                         film(12, 'Fresh', 2),
-                         film(13, 'Kept', 40),
-                         film(14, 'Seen', 2),
--                        notTheirs,
-                     ]),
-                     currentPlaylist: signal({ id: 'pl-1' }),
-                     getProgressPercent: (id: number) => percent().get(id) ?? 0,
-@@ -242,8 +230,6 @@ describe('XtreamActorRouteComponent', () => {
-             isNew: undefined,
-             onDisk: undefined,
-         });
--        // « Nouveau » reads the rows found, never the whole catalog.
--        expect(otherDates).toBe(0);
+         const logQuery = (query) => {
+             if (!query.includes('from "content"')) return;
+             reads += 1;
+@@ -193,10 +180,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+             { id: 1008, categoryId: 1, xtreamId: 1008, title: 'La Noéuse', type: 'movie', added: '1700001008' },
+             { id: 1009, categoryId: 1, xtreamId: 1009, title: 'FR - La Rose', type: 'movie', added: '1700001009' },
+             { id: 1010, categoryId: 1, xtreamId: 1010, title: 'LAT - Rosa', type: 'movie', added: '1700001010' },
+-            { id: 1011, categoryId: 1, xtreamId: 1011, title: 'FR - Jo', type: 'movie', added: '1700001011' },
+-            { id: 9000, categoryId: 1, xtreamId: 9000, title: 'FR - FRANCE 2', type: 'movie', added: '1700009000' },
+-            { id: 9001, categoryId: 1, xtreamId: 9001, title: 'France 24', type: 'movie', added: '1700009001' },
+-            { id: 9002, categoryId: 1, xtreamId: 9002, title: '|4K| RELAX', type: 'movie', added: '1700009002' },
+         ]).run();
+         const search = async (term) =>
+             (await content.searchContent(db, 'synthetic-x', term, ['movie'])).map((row) => row.title ?? row.name);
+@@ -217,16 +200,9 @@ it('keeps the titles written as typed ahead of those found without their accents
+         const short = {};
+         for (const term of ["l'homme", "l'ho", 'la ro', 'la œu']) short[term] = await counted(term);
+         // A word of more titles than the index pass reads (2 500).
+-        sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'FR - Crowded ' || i, 'movie', '1700005000' FROM n");
++        sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'Crowded ' || i, 'movie', '1700005000' FROM n");
+         const crowded = await counted('crowded');
+         const nothing = await counted('crowded diary');
+-        // Two letters: a whole word stored after 200 longer ones, and a label more titles have than are read.
+-        const jo = await counted('jo');
+-        longest = 0;
+-        const fr = await counted('fr');
+-        const frLongest = longest;
+-        const picture = await search('4k');
+-        const alone = await counted("l'");
+         // The index as an open that could not rebuild it leaves it: the plain table, empty.
+         sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content_title_folded', content_rowid='id', tokenize='trigram')");
+         const unbuilt = await search('diary');
+@@ -238,7 +214,7 @@ it('keeps the titles written as typed ahead of those found without their accents
+         sqlite.exec("DROP VIEW content_title_folded; CREATE VIEW content_title_folded AS SELECT id, replace(title, 'ł', 'l') AS title FROM content");
+         rebuiltOn('content_title_folded');
+         const olderLetters = await search('cœur des hommes');
+-        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, short, crowded, nothing, jo, fr, frLongest, picture, alone, unbuilt, rawLetters, olderLetters }));
++        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, short, crowded, nothing, unbuilt, rawLetters, olderLetters }));
+         sqlite.close();
+     `;
+     const {
+@@ -251,11 +227,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+         short,
+         crowded,
+         nothing,
+-        jo,
+-        fr,
+-        frLongest,
+-        picture,
+-        alone,
+         unbuilt,
+         rawLetters,
+         olderLetters,
+@@ -344,19 +315,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+         ordered: 0,
+         everyTitle: 0,
+     });
+-    // Idea 117: two letters find the names that start with them, the very
+-    // word first, and never by the label the cards do not show.
+-    // Two reads: the titles, then the whole rows of the places alone.
+-    const ranked = { ...once, reads: 2 };
+-    expect(jo).toMatchObject(ranked);
+-    expect(jo.titles).toHaveLength(50);
+-    expect(jo.titles[0]).toBe('FR - Jo');
+-    expect(fr).toEqual({ titles: ['FR - FRANCE 2', 'France 24'], ...ranked });
+-    // … whose 2 501 titles are not even read.
+-    expect(frLongest).toBe(2);
+-    expect(picture).toEqual(['|4K| RELAX']);
+-    // One letter, on the way to « l'homme »: nothing is read.
+-    expect(alone).toEqual({ titles: [], reads: 0, ordered: 0, everyTitle: 0 });
+     // An index that is not whole is not trusted: every title is read.
+     expect(unbuilt).toEqual(['The Noel Diary']);
+     expect(rawLetters).toEqual(['Le Cœur des hommes']);
+diff --git a/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts b/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
+index aa5ec25..cd0e60a 100644
+--- a/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
++++ b/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
+@@ -1,13 +1,11 @@
+ import { and, or, sql, type SQL } from 'drizzle-orm';
+ import { CONTENT_TITLE_INDEX_IS_WHOLE_SQL } from '@iptvnator/shared/database';
+ import * as schema from '@iptvnator/shared/database/schema';
+-import { createShortTermRank } from '@iptvnator/shared/interfaces';
+ import type { AppDatabase } from '../database.types';
+ import {
+     buildContentTitleFtsTokenMatchQuery,
+     buildHeldWordFtsMatchQuery,
+     buildIntactCompoundFtsMatchQuery,
+-    buildLabelHeadGlobPatterns,
+     buildLabelledTitleFtsMatchQuery,
+     buildLikePatterns,
+     getSearchWordPlans,
+@@ -61,7 +59,6 @@ function titlesHeldByIndexes(searchTerm: string): SQL | null {
+     const [first, ...others] = plans;
+     if (!first || !isShortSearchTokenGroup(first.tokenGroups[0])) return null;
+     const [start, ...rest] = first.tokenGroups;
+-    const labelHeads = buildLabelHeadGlobPatterns(searchTerm);
+     const conditions = [
+         titleLike(start, 'prefix'),
+         ...[
+@@ -73,9 +70,6 @@ function titlesHeldByIndexes(searchTerm: string): SQL | null {
+             // A spelling the folded pass asks of the index: LIKE misses some.
+             .filter((tokens) => !buildContentTitleFtsTokenMatchQuery(tokens))
+             .map((tokens) => titleLike(tokens, 'contains')),
+-        ...labelHeads.map(
+-            (pattern) => sql`${schema.content.title} NOT GLOB ${pattern}`
+-        ),
+     ];
+     const letters = start
+         .flatMap((token) => buildLikePatterns(token, 'prefix'))
+@@ -85,12 +79,6 @@ function titlesHeldByIndexes(searchTerm: string): SQL | null {
+             ? [
+                   buildLabelledTitleFtsMatchQuery(searchTerm, 'typed'),
+                   buildLabelledTitleFtsMatchQuery(searchTerm, 'folded'),
+-                  // « |4K| RELAX » is such a name, « |FR| M6 » is not.
+-                  labelHeads.length || others.length
+-                      ? ''
+-                      : buildContentTitleFtsTokenMatchQuery(
+-                            start.map((token) => `|${token}`)
+-                        ),
+               ]
+             : [buildIntactCompoundFtsMatchQuery(first.compound)];
+     return sql.join(
+@@ -105,21 +93,17 @@ function titlesHeldByIndexes(searchTerm: string): SQL | null {
+     );
+ }
  
-         // A position saved meanwhile shows at once.
-         percent.set(new Map([[12, 30]]));
-diff --git a/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts b/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts
-index 0ff5aa9..73f3744 100644
---- a/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts
-@@ -47,7 +47,6 @@ import {
-     buildCatalogTitleIndex,
-     lookupCatalogTitle,
- } from '../tmdb-similar.util';
--import { addedById, savedAtMs } from './actor-title-dates.util';
- 
- /** Where a title's sheet is: this account, or another one that has it. */
- type TitleSheet = PortalSheetTarget & { readonly playlistId: string };
-@@ -61,6 +60,47 @@ type TitleState = Pick<
-     'progress' | 'watched' | 'isNew' | 'onDisk' | 'playedAt'
- >;
- 
-+/**
-+ * When a position was saved, in ms: ISO in the browser, SQLite's
-+ * `CURRENT_TIMESTAMP` (« 2026-11-20 09:30:00 », UTC) on the desktop.
-+ */
-+function savedAtMs(updatedAt: string | undefined): number {
-+    if (!updatedAt) return Number.NaN;
-+    return Date.parse(
-+        /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(updatedAt)
-+            ? `${updatedAt.replace(' ', 'T')}Z`
-+            : updatedAt
-+    );
-+}
-+
-+/**
-+ * The provider's `added` of each title, by the id the catalog index gives
-+ * (`xtream_id`, `stream_id`, `series_id`, `id`): « Nouveau » is the Films
-+ * grid's rule (`isNewTitle`, two weeks).
-+ */
-+function addedById(streams: readonly object[]): Map<number, string | number> {
-+    const added = new Map<number, string | number>();
-+    for (const stream of streams) {
-+        const row = stream as Record<string, unknown>;
-+        const id = Number(
-+            row['xtream_id'] ??
-+                row['stream_id'] ??
-+                row['series_id'] ??
-+                row['id']
-+        );
-+        const value = row['added'];
-+        if (
-+            Number.isInteger(id) &&
-+            id > 0 &&
-+            !added.has(id) &&
-+            (typeof value === 'string' || typeof value === 'number')
-+        ) {
-+            added.set(id, value);
-+        }
-+    }
-+    return added;
-+}
-+
+-export const isOneOf = (ids: readonly number[]): SQL =>
+-    sql`${schema.content.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
+-
  /**
-  * Actor page inside an Xtream portal: TMDB person + full filmography.
-  * Scope "This portal" matches against the loaded catalog; "All portals"
-@@ -166,12 +206,7 @@ export class XtreamActorRouteComponent {
-                                   credit.mediaType,
-                                   match.xtreamId,
-                                   match.playlistId,
--                                  now,
--                                  () =>
--                                      this.addedOf(
--                                          credit.mediaType,
--                                          match.xtreamId
--                                      )
-+                                  now
-                               ),
-                           }
-                         : {}),
-@@ -190,8 +225,7 @@ export class XtreamActorRouteComponent {
-                           credit.mediaType,
-                           match.id,
-                           playlistId,
--                          now,
--                          () => match.added
-+                          now
-                       )
-                     : {}),
-             };
-@@ -323,8 +357,7 @@ export class XtreamActorRouteComponent {
-         mediaType: ActorFilmographyCredit['mediaType'],
-         id: number,
-         playlistId: string | undefined,
--        now: number,
--        added: () => string | number | undefined
-+        now: number
-     ): TitleState {
-         const here =
-             playlistId !== undefined &&
-@@ -337,7 +370,7 @@ export class XtreamActorRouteComponent {
-                     here &&
-                     !started &&
-                     !this.sheetOpened(playlistId, 'series', id) &&
--                    isNewTitle(added(), now),
-+                    isNewTitle(this.serialAdded().get(id), now),
-                 onDisk: false,
-             };
+  * The titles to ask a search's conditions of, instead of every title of the
+  * account (5-RECHERCHE-FILTRES-F3): `few`, all of them read, so their order
+  * can be asked too; or many, for a pass that stops at its places. Null when
+  * every title has to be read: nothing holds them all, too many, or an index
+- * that is not whole. A term of two letters: all of them, uncounted, for
+- * `searchContent` to rank.
++ * that is not whole.
+  */
+ export async function readHeldTitles(
+     db: AppDatabase,
+     searchTerm: string
+-): Promise<{ few: boolean; count?: number; condition: SQL } | null> {
++): Promise<{ few: boolean; count: number; condition: SQL } | null> {
+     try {
+         const titles = titlesHeldByIndexes(searchTerm);
+         if (!titles) return null;
+@@ -127,23 +111,27 @@ export async function readHeldTitles(
+             sql.raw(CONTENT_TITLE_INDEX_IS_WHOLE_SQL)
+         )) as { whole: number }[];
+         if (!index?.whole) return null;
+-        const all = sql`${schema.content.id} IN (${titles})`;
+-        if (createShortTermRank(searchTerm)) {
+-            return { few: true, condition: all };
+-        }
+         const found = (await db.all(
+             sql`${titles} LIMIT ${FEW_TITLES + 1}`
+         )) as { id: number }[];
+         if (found.length <= FEW_TITLES) {
+-            const ids = found.map(({ id }) => id);
+-            return { few: true, count: ids.length, condition: isOneOf(ids) };
++            const ids = JSON.stringify(found.map(({ id }) => id));
++            return {
++                few: true,
++                count: found.length,
++                condition: sql`${schema.content.id} IN (SELECT value FROM json_each(${ids}))`,
++            };
          }
-@@ -359,7 +392,7 @@ export class XtreamActorRouteComponent {
-                 !watched &&
-                 progress <= 0 &&
-                 !this.sheetOpened(playlistId, 'movie', id) &&
--                isNewTitle(added(), now),
-+                isNewTitle(this.vodAdded().get(id), now),
-             onDisk:
-                 playlistId !== undefined &&
-                 this.downloads.isDownloaded(id, playlistId, 'vod'),
-@@ -376,15 +409,6 @@ export class XtreamActorRouteComponent {
-         return this.openedSheets.openedIds(playlistId, kind).has(String(id));
-     }
- 
--    /** « All portals » names a title of the open account by its id alone. */
--    private addedOf(
--        mediaType: ActorFilmographyCredit['mediaType'],
--        id: number
--    ): string | number | undefined {
--        const added = mediaType === 'tv' ? this.serialAdded() : this.vodAdded();
--        return added.get(id);
--    }
--
-     private portalMatchFor(credit: ActorFilmographyCredit) {
-         const index =
-             credit.mediaType === 'movie' ? this.vodIndex() : this.serialIndex();
-diff --git a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts
-index 1ab95b2..341bedb 100644
---- a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts
-@@ -172,17 +172,6 @@ describe('buildCatalogTitleIndex / lookupCatalogTitle', () => {
-     it('is lenient when the credit year is unknown', () => {
-         expect(lookupCatalogTitle(index, 'The Matrix', null)?.id).toBe(2);
-     });
--
--    it('takes the exact name before the one whose year was stripped', () => {
--        const rows = buildCatalogTitleIndex([
--            { stream_id: 7, name: 'Heat 1995', category_id: '9' },
--            // No category: no sheet to open.
--            { stream_id: 8, name: 'Heat' },
--            { stream_id: 9, name: 'Heat', category_id: '9' },
--        ]);
--        expect(lookupCatalogTitle(rows, 'Heat', 1995)?.id).toBe(9);
--        expect(lookupCatalogTitle(rows, 'Heat 1995', 1995)?.id).toBe(7);
--    });
- });
- 
- // A bracketed release tag survives as the year of an EXACT hit: the
-@@ -278,9 +267,6 @@ describe('bracketed release tags on the exact tier', () => {
-  * Similar rail against the whole catalog before its first image, normalizing
-  * every title again — 41 ms on Hugo's provider (Chromium trace, 03:58). Each
-  * catalog's keys are now normalized once, and ahead when the app is idle.
-- *
-- * 5-FICHES-SEMBLABLES-SANS-RELIRE-LE-CATALOGUE-F4 (23 Dec 2026): each key keeps
-- * its rows too, so neither the rail nor an actor's page walks the catalog.
-  */
- describe('catalog title keys, normalized once per catalog', () => {
-     const rec = (title: string, year: number | null = null) =>
-@@ -300,20 +286,6 @@ describe('catalog title keys, normalized once per catalog', () => {
-         return { rows, reads };
-     }
- 
--    /** The same catalog, and the rows taken from it, in order. */
--    function watchedCatalog<T extends object>(rows: readonly T[]) {
--        const taken: number[] = [];
--        const catalog = new Proxy(rows, {
--            get(target, key, receiver) {
--                if (typeof key === 'string' && /^\d+$/.test(key)) {
--                    taken.push(Number(key));
--                }
--                return Reflect.get(target, key, receiver);
--            },
--        });
--        return { catalog, taken };
--    }
--
-     it('reads no title again on a later walk of the same catalog', () => {
-         const { rows, reads } = countedCatalog([
-             'Heat',
-@@ -336,82 +308,8 @@ describe('catalog title keys, normalized once per catalog', () => {
-         reads.fill(0);
-         const index = buildCatalogTitleIndex(rows);
-         expect(lookupCatalogTitle(index, 'Heat')?.id).toBe(1);
--        // The row found alone, for its release tag.
--        expect(reads).toEqual([1, 0, 0]);
--    });
--
--    it('takes from a warmed catalog only the rows that can answer', () => {
--        const row = (stream_id: number, name: string) => ({
--            stream_id,
--            name,
--            category_id: '5',
--            added: `17${stream_id}`,
--        });
--        const { catalog, taken } = watchedCatalog([
--            row(1, 'Alien'),
--            row(2, 'Dune (1984)'),
--            row(3, 'Heat 1995'),
--            row(4, 'EN - Ronin'),
--            row(5, 'Dune (2021)'),
--            row(6, 'Alien'),
--        ]);
--        const wanted = [
--            rec('Dune', 2021),
--            rec('Heat', 1995),
--            { ...rec('Un film', 1998), originalTitle: 'Ronin' },
--        ];
--        const ids = () =>
--            matchRecommendationsToCatalog(wanted, catalog).map(({ id }) => id);
--
--        // Before the warm-up, every row; the same answer after it.
--        expect(ids()).toEqual([5, 3, 4]);
--        expect(new Set(taken).size).toBe(6);
--        expect(warmCatalogTitleKeys(catalog, () => 50)).toBe(true);
--
--        taken.length = 0;
--        expect(ids()).toEqual([5, 3, 4]);
--        expect(taken).toEqual([1, 2, 3, 4]);
--
--        // An actor's page: nothing to build, and one row per title.
--        taken.length = 0;
--        const filing = jest.spyOn(Map.prototype, 'set');
--        const index = buildCatalogTitleIndex(catalog);
--        const filed = filing.mock.calls.length;
--        filing.mockRestore();
--        expect([filed, taken]).toEqual([0, []]);
--        expect(lookupCatalogTitle(index, 'Heat', 1995)).toEqual({
--            id: 3,
--            categoryId: '5',
--            added: '173',
--        });
--        expect(new Set(taken)).toEqual(new Set([2]));
--    });
--
--    it('goes on from the filed rows to those the warm-up has not reached', () => {
--        const names = Array.from({ length: 100 }, (_, i) => `Film ${i}`);
--        names[10] = 'Dune (1984)';
--        names[70] = 'Heat';
--        names[80] = 'Dune (2021)';
--        names[90] = 'Heat';
--        const { rows } = countedCatalog(names);
--        const { catalog, taken } = watchedCatalog(rows);
--        let left = 5;
--        warmCatalogTitleKeys(catalog, () => {
--            const now = left;
--            left = 0;
--            return now;
--        });
--
--        taken.length = 0;
--        const matched = matchRecommendationsToCatalog(
--            [rec('Heat'), rec('Dune', 2021)],
--            catalog
--        );
--        expect(matched.map(({ id }) => id)).toEqual([71, 81]);
--        // Row 10, filed under « Dune », then 64 to 80: both have their row.
--        expect(new Set(taken)).toEqual(
--            new Set([10, ...Array.from({ length: 17 }, (_, i) => 64 + i)])
--        );
-+        // The index keeps each provider title: one read each, no keys.
-+        expect(reads).toEqual([1, 1, 1]);
-     });
- 
-     it('matches a new catalog by its own titles', () => {
-diff --git a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
-index c2d5085..f98b3cf 100644
---- a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
-+++ b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
-@@ -68,13 +68,6 @@ function streamPoster(stream: CatalogStream): string | null {
-  */
- interface CatalogTitleKeys {
-     readonly keys: (NormalizedTitleKeys | undefined)[];
--    /**
--     * Each key, exact or base → its rows among the first `warmed`, in the
--     * catalog's order. Kept too (23 Dec 2026): walking Hugo's 106,174 films
--     * for the Similar rail took 14 ms of a kept sheet's first image, and each
--     * actor's page built an index of them all, 50 to 70 ms.
--     */
--    readonly rows: Map<string, number | number[]>;
-     warmed: number;
- }
- 
-@@ -86,11 +79,7 @@ const catalogTitleKeys = new WeakMap<
- function titleKeysOf(streams: readonly CatalogStream[]): CatalogTitleKeys {
-     let kept = catalogTitleKeys.get(streams);
-     if (!kept) {
--        kept = {
--            keys: new Array(streams.length),
--            rows: new Map(),
--            warmed: 0,
--        };
-+        kept = { keys: new Array(streams.length), warmed: 0 };
-         catalogTitleKeys.set(streams, kept);
-     }
-     return kept;
-@@ -106,65 +95,12 @@ function titleKeysAt(
-     ));
- }
- 
--function fileRow(kept: CatalogTitleKeys, key: string, row: number): void {
--    const rows = kept.rows.get(key);
--    if (rows === undefined) {
--        kept.rows.set(key, row);
--    } else if (typeof rows === 'number') {
--        kept.rows.set(key, [rows, row]);
--    } else {
--        rows.push(row);
--    }
--}
--
--/** Normalizes and files the rows from `warmed` to `end`. */
--function fileRows(
--    streams: readonly CatalogStream[],
--    kept: CatalogTitleKeys,
--    end: number
--): void {
--    for (let index = kept.warmed; index < end; index += 1) {
--        const keys = titleKeysAt(streams, kept, index);
--        if (!keys.exact) {
--            continue;
--        }
--        fileRow(kept, keys.exact, index);
--        // The base tier only exists for titles that carried a year tag
--        if (keys.base !== keys.exact) {
--            fileRow(kept, keys.base, index);
--        }
--    }
--    kept.warmed = end;
--}
--
--function filedRows(kept: CatalogTitleKeys, key: string): readonly number[] {
--    const rows = kept.rows.get(key);
--    if (rows === undefined) {
--        return [];
--    }
--    return typeof rows === 'number' ? [rows] : rows;
--}
--
--/** The rows filed under one of `wanted`, in the catalog's order. */
--function rowsFiledUnder(
--    kept: CatalogTitleKeys,
--    wanted: Iterable<string>
--): number[] {
--    const filed = new Set<number>();
--    for (const key of wanted) {
--        for (const row of filedRows(kept, key)) {
--            filed.add(row);
--        }
--    }
--    return [...filed].sort((a, b) => a - b);
--}
--
- /** Titles normalized between two looks at the time left. */
- const WARM_STEP = 64;
- 
- /**
-- * Normalizes and files the catalog's titles ahead while `timeLeft()` (ms)
-- * leaves more than 1 ms; true once every title is.
-+ * Normalizes the catalog's titles ahead while `timeLeft()` (ms) leaves more
-+ * than 1 ms; true once every title is.
-  */
- export function warmCatalogTitleKeys(
-     streams: readonly CatalogStream[],
-@@ -173,11 +109,11 @@ export function warmCatalogTitleKeys(
-     const kept = titleKeysOf(streams);
-     while (kept.warmed < streams.length) {
-         if (timeLeft() <= 1) return false;
--        fileRows(
--            streams,
--            kept,
--            Math.min(streams.length, kept.warmed + WARM_STEP)
--        );
-+        const end = Math.min(streams.length, kept.warmed + WARM_STEP);
-+        for (let index = kept.warmed; index < end; index += 1) {
-+            titleKeysAt(streams, kept, index);
-+        }
-+        kept.warmed = end;
-     }
-     return true;
- }
-@@ -252,47 +188,72 @@ function exactTierTagYear(
- export interface CatalogMatch {
-     id: number;
-     categoryId: string;
--    /** When the provider added the row, as it writes it. */
--    added?: string | number;
-+}
-+
-+interface IndexedCatalogEntry extends CatalogMatch {
-+    /** The provider title as written — its release tag is read on a hit only */
-+    title: string;
-+    /** Year tag stripped from the provider title, null without one */
-+    trailingYear: number | null;
- }
- 
- /**
-  * Two-tier catalog index for per-title availability checks (actor page
-- * filmography): the catalog and its filed rows. EVERY row is kept per key, in
-- * catalog order: the year that decides between "Dune (1984)" and "Dune
-- * (2021)" belongs to the lookup, which the index cannot see
-- * (`catalog-title-match.service.ts` keeps them all for the same reason).
-+ * filmography). EVERY row is kept per key, in catalog order: the
-+ * year that decides between "Dune (1984)" and "Dune (2021)" belongs to the
-+ * lookup, which the index cannot see (`catalog-title-match.service.ts`
-+ * keeps them all for the same reason).
-  */
- export interface CatalogTitleIndex {
--    readonly streams: readonly CatalogStream[];
--    readonly kept: CatalogTitleKeys;
-+    exact: Map<string, IndexedCatalogEntry[]>;
-+    base: Map<string, IndexedCatalogEntry[]>;
-+}
-+
-+function addEntry(
-+    tier: Map<string, IndexedCatalogEntry[]>,
-+    key: string,
-+    entry: IndexedCatalogEntry
-+): void {
-+    const rows = tier.get(key);
-+    if (rows) {
-+        rows.push(entry);
-+    } else {
-+        tier.set(key, [entry]);
-+    }
- }
- 
--/** Files what the idle warm-up has not reached yet: nothing, most often. */
- export function buildCatalogTitleIndex(
-     streams: readonly CatalogStream[]
- ): CatalogTitleIndex {
-+    const exact = new Map<string, IndexedCatalogEntry[]>();
-+    const base = new Map<string, IndexedCatalogEntry[]>();
-     const kept = titleKeysOf(streams);
--    fileRows(streams, kept, streams.length);
--    return { streams, kept };
--}
--
--/** Null without an id or a category: no sheet to open. */
--function catalogMatch(stream: CatalogStream): CatalogMatch | null {
--    const id = streamId(stream);
--    const categoryId =
--        field(stream, 'category_id') ?? field(stream, 'categoryId');
--    if (id === null || categoryId === undefined || categoryId === null) {
--        return null;
-+    for (let index = 0; index < streams.length; index += 1) {
-+        const stream = streams[index];
-+        const title = streamTitle(stream);
-+        const keys = titleKeysAt(streams, kept, index);
-+        if (!keys.exact) {
-+            continue;
-+        }
-+        const id = streamId(stream);
-+        const categoryId =
-+            field(stream, 'category_id') ?? field(stream, 'categoryId');
-+        if (id === null || categoryId === undefined || categoryId === null) {
-+            continue;
-+        }
-+        const entry: IndexedCatalogEntry = {
-+            id,
-+            categoryId: String(categoryId),
-+            title,
-+            trailingYear: keys.trailingYear,
-+        };
-+        addEntry(exact, keys.exact, entry);
-+        // The base tier only exists for titles that carried a year tag
-+        if (keys.base !== keys.exact) {
-+            addEntry(base, keys.base, entry);
-+        }
-     }
--    const added = field(stream, 'added');
--    return {
--        id,
--        categoryId: String(categoryId),
--        ...(typeof added === 'string' || typeof added === 'number'
--            ? { added }
--            : {}),
--    };
-+    return { exact, base };
- }
- 
- /**
-@@ -304,7 +265,7 @@ function catalogMatch(stream: CatalogStream): CatalogMatch | null {
-  * catalog's "Blade Runner 2049".
-  */
- export function lookupCatalogTitle(
--    { streams, kept }: CatalogTitleIndex,
-+    index: CatalogTitleIndex,
-     title: string,
-     year?: number | null
- ): CatalogMatch | null {
-@@ -312,25 +273,20 @@ export function lookupCatalogTitle(
-     if (!wanted) {
+         const [held] = (await db.all(
+             sql`SELECT count(*) AS count FROM (${titles} LIMIT ${MANY_TITLES + 1})`
+         )) as { count: number }[];
+         return held.count > MANY_TITLES
+             ? null
+-            : { few: false, count: held.count, condition: all };
++            : {
++                  few: false,
++                  count: held.count,
++                  condition: sql`${schema.content.id} IN (${titles})`,
++              };
+     } catch {
          return null;
      }
--    const rows = filedRows(kept, wanted);
--    for (const exactTier of [true, false]) {
--        for (const row of rows) {
--            const keys = titleKeysAt(streams, kept, row);
--            if ((keys.exact === wanted) !== exactTier) {
--                continue;
+diff --git a/apps/electron-backend/src/app/database/operations/content-search.util.spec.ts b/apps/electron-backend/src/app/database/operations/content-search.util.spec.ts
+index 2fe9b4d..fe8b950 100644
+--- a/apps/electron-backend/src/app/database/operations/content-search.util.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/content-search.util.spec.ts
+@@ -1,7 +1,6 @@
+ import {
+     buildCompoundLikePatterns,
+     buildContentTitleFtsTokenMatchQuery,
+-    buildLabelHeadGlobPatterns,
+     buildLikePatterns,
+     buildLabelledTitleFtsMatchQuery,
+     buildLabelledTitleLikePatterns,
+@@ -307,25 +306,5 @@ describe('content-search.util', () => {
+                 expect.arrayContaining(['%- ça%', '%- Ça%', '%- ÇA%', '%- ca%'])
+             );
+         });
+-
+-        it('names the label heads of two letters that are a label, and of nothing else', () => {
+-            // Idea 117. In capitals, which GLOB keeps: « It - Chapter 2 ».
+-            expect(buildLabelHeadGlobPatterns('fr')).toEqual([
+-                'FR -*',
+-                'FR- *',
+-                'FR: *',
+-                'FR : *',
+-                'FR|*',
+-                'FR |*',
+-                'FR  *',
+-            ]);
+-            expect(buildLabelHeadGlobPatterns('ît')).toContain('IT -*');
+-            for (const term of ['up', 'm6', 'tv', 'f', 'fra', 'fr tf1', '%*']) {
+-                expect([term, buildLabelHeadGlobPatterns(term)]).toEqual([
+-                    term,
+-                    [],
+-                ]);
 -            }
--            const rowYear = exactTier
--                ? exactTierTagYear(streamTitle(streams[row]), keys.trailingYear)
--                : keys.trailingYear;
--            const match = titleYearsCompatible(year, rowYear)
--                ? catalogMatch(streams[row])
--                : null;
--            if (match) {
--                return match;
--            }
--        }
--    }
--    return null;
-+    return (
-+        index.exact
-+            .get(wanted)
-+            ?.find((entry) =>
-+                titleYearsCompatible(
-+                    year,
-+                    exactTierTagYear(entry.title, entry.trailingYear)
-+                )
-+            ) ??
-+        index.base
-+            .get(wanted)
-+            ?.find((entry) => titleYearsCompatible(year, entry.trailingYear)) ??
-+        null
-+    );
+-        });
+     });
+ });
+diff --git a/apps/electron-backend/src/app/database/operations/content-search.util.ts b/apps/electron-backend/src/app/database/operations/content-search.util.ts
+index eef0b05..5af2c8b 100644
+--- a/apps/electron-backend/src/app/database/operations/content-search.util.ts
++++ b/apps/electron-backend/src/app/database/operations/content-search.util.ts
+@@ -431,23 +431,6 @@ export function buildLabelledTitleLikePatterns(token: string): string[] {
+     );
  }
  
+-/** What `titleLanguageLabel` reads between a two-letter label and the name. */
+-const LABEL_HEAD_ENDS = [' -*', '- *', ': *', ' : *', '|*', ' |*', '  *'];
+-
+-/**
+- * GLOB patterns (they keep the case) of the titles a term of two letters
+- * meets by their language label alone: « fr » and « FR - DAZN 1 », tens of
+- * thousands, would hide « France 2 » (idea 117). « It - Chapter 2 » is a
+- * name. [] for letters that are no label (« up », « M6 »).
+- */
+-export function buildLabelHeadGlobPatterns(searchTerm: string): string[] {
+-    const label = normalizeSearchMatchText(searchTerm).toUpperCase();
+-    return /^[A-Z]{2}$/.test(label) &&
+-        titleLanguageLabel(`${label} - a`).language !== null
+-        ? LABEL_HEAD_ENDS.map((end) => `${label}${end}`)
+-        : [];
+-}
+-
  /**
-@@ -439,24 +395,15 @@ export function matchRecommendationsToCatalog(
+  * One whitespace-delimited search word with its token groups. `compound` is
+  * the intact word when it contains internal punctuation (see
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+index 79a0832..140c915 100644
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -19,10 +19,7 @@ import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+ import * as schema from '@iptvnator/shared/database/schema';
+ import {
+     XTREAM_DATABASE_PERFORMANCE_PHASE,
+-    createShortTermRank,
+     getXtreamRecentlyAddedMaxEpochSeconds,
+-    isUnderTwoLetters,
+-    rankedByShortTerm,
+     toXtreamRecentlyAddedEpochSeconds,
+ } from '@iptvnator/shared/interfaces';
+ import type { AppDatabase } from '../database.types';
+@@ -40,8 +37,9 @@ import {
+     buildLikePatterns,
+     getSearchWordPlans,
+     isShortSearchTokenGroup,
++    normalizeSearchMatchText,
+ } from './content-search.util';
+-import { isOneOf, readHeldTitles } from './content-search-held-titles';
++import { readHeldTitles } from './content-search-held-titles';
+ import { readOnePerFilm } from './search-one-per-film';
+ import type { OperationControl } from './operation-control';
+ import type { DatabaseOperationPerformancePhaseCapture } from './performance-phase-capture';
+@@ -714,7 +712,7 @@ export async function searchContent(
+     excludeHidden = false,
+     capturePhase?: DatabaseOperationPerformancePhaseCapture
+ ) {
+-    if (!types || types.length === 0 || isUnderTwoLetters(searchTerm)) {
++    if (!types || types.length === 0 || !normalizeSearchMatchText(searchTerm)) {
+         return [];
      }
-     const originals = originalTitleKeys(wanted);
  
--    // Single pass over the rows that can answer: those filed under a wanted
--    // title, then each row the warm-up has not reached — a catalog can hold
--    // a hundred thousand. Stop as soon as every wanted title has a
--    // candidate. An original title never delays the stop: it only serves a
--    // French title that found no row.
-+    // Single pass over the catalog; stop as soon as every wanted title has
-+    // a candidate — catalogs can hold tens of thousands of rows. Their
-+    // keys are normalized once per catalog (`catalogTitleKeys`). An
-+    // original title never delays the stop: it only serves a French title
-+    // that found no row.
-     const catalogHits = new Map<string, CatalogStream>();
-     const originalHits = new Map<string, CatalogStream>();
-     const kept = titleKeysOf(streams);
--    const filed = rowsFiledUnder(kept, [
--        ...wanted.keys(),
--        ...originals.byKey.keys(),
--    ]);
--    const left = streams.length - kept.warmed;
--    for (let turn = 0; turn < filed.length + left; turn += 1) {
--        const index =
--            turn < filed.length
--                ? filed[turn]
--                : kept.warmed + turn - filed.length;
-+    for (let index = 0; index < streams.length; index += 1) {
-         if (catalogHits.size >= wanted.size) {
-             break;
+@@ -802,38 +800,12 @@ export async function searchContent(
+             )
+             .limit(SEARCH_CANDIDATE_LIMIT);
+     };
+-    // Two letters (idea 117): the names they start, the whole word first. All
+-    // the titles held are read, however many — « Jo » can be stored after more
+-    // « Jobs » than there are places —, and the whole rows of the places alone.
+-    const selectShortTerm = async (among: SQL) => {
+-        const titles = await db
+-            .select({ id: schema.content.id, title: schema.content.title })
+-            .from(schema.content)
+-            .innerJoin(
+-                schema.categories,
+-                eq(schema.content.categoryId, schema.categories.id)
+-            )
+-            .where(and(...sourceConditions, among, ...filterConditions))
+-            .orderBy(asc(schema.content.type), asc(schema.content.id));
+-        const ids = rankedByShortTerm(
+-            titles,
+-            searchTerm,
+-            ({ title }) => title ?? ''
+-        )
+-            .slice(0, SEARCH_CANDIDATE_LIMIT)
+-            .map(({ id }) => id);
+-        if (ids.length === 0) return [];
+-        const rows = await selectCandidates([isOneOf(ids)], ids.length);
+-        return rows.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+-    };
+     const selectOwnNames = async () => {
+         const held = await readHeldTitles(db, searchTerm);
+         if (held?.count === 0) return [];
+         if (held?.few) {
+             try {
+-                return createShortTermRank(searchTerm)
+-                    ? await selectShortTerm(held.condition)
+-                    : await selectAmongFew(held.condition);
++                return await selectAmongFew(held.condition);
+             } catch {
+                 // An index it cannot read: the search below, without it.
+             }
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts
+index 268a674..c414438 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts
+@@ -115,38 +115,6 @@ describe('rankSearchCandidates with French names', () => {
+         expect(rank(copies)).toEqual(own(50));
+     });
+ 
+-    // Idea 117 (« M6 »): the rule itself, in short-search-term.util.spec.ts.
+-    it('keeps, for two letters, the names they start: the whole word, the others, then the French names', () => {
+-        const titles = [
+-            'Jobs',
+-            'JO - AMMAN TV',
+-            'EN - Joker',
+-            'FR - Jo',
+-            'EN - Lucky',
+-        ];
+-        const ranked = (french: [string, number][]) =>
+-            rankSearchCandidates(
+-                titles.map((title) => ({ title })),
+-                'jo',
+-                new Map(french)
+-            ).map(({ title }) => title);
+-
+-        expect(ranked([])).toEqual(['FR - Jo', 'Jobs', 'EN - Joker']);
+-        // « JO - AMMAN TV » too, when it is its French name that starts so.
+-        expect(
+-            ranked([
+-                ['EN - Lucky', 0],
+-                ['JO - AMMAN TV', 1],
+-            ])
+-        ).toEqual([
+-            'FR - Jo',
+-            'Jobs',
+-            'EN - Joker',
+-            'EN - Lucky',
+-            'JO - AMMAN TV',
+-        ]);
+-    });
+-
+     it('counts a title its own name finds once, among its own', () => {
+         const both = { id: 7, title: 'Synthetic Both' };
+         const ranked = rankSearchCandidates(
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
+index 63f4e51..9bb9a89 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
+@@ -1,9 +1,5 @@
+ import { and, inArray, type Placeholder, sql } from 'drizzle-orm';
+ import * as schema from '@iptvnator/shared/database/schema';
+-import {
+-    createShortTermRank,
+-    rankedByShortTerm,
+-} from '@iptvnator/shared/interfaces';
+ import type { AppDatabase } from '../database.types';
+ import {
+     type CategoryRowCount,
+@@ -274,8 +270,6 @@ export const everyRow = <T>(rows: readonly T[]): readonly T[] => rows;
+  * places the copies leave go to the next titles. A title found by its French
+  * name is left out only beside a row sure to stay, whatever the places kept;
+  * its copy among the last ones leaves at the end, and the next title comes.
+- * A term of two letters keeps the names that start with it, its whole word
+- * first (`rankedByShortTerm`, idea 117).
+  */
+ export function rankSearchCandidates<
+     TCandidate extends { title: string | null },
+@@ -285,25 +279,16 @@ export function rankSearchCandidates<
+     frenchScores: ReadonlyMap<string, number> = new Map(),
+     onePerFilm: OnePerFilm<TCandidate> = everyRow
+ ): TCandidate[] {
+-    const titleOf = ({ title }: TCandidate) => title ?? '';
+-    const shortTermRank = createShortTermRank(searchTerm);
+     const own: TCandidate[] = [];
+     const frenchOnly: TCandidate[] = [];
+     for (const item of candidates) {
+-        const rank = shortTermRank
+-            ? shortTermRank(titleOf(item))
+-            : scoreSearchTextMatch(titleOf(item), searchTerm);
+-        if (rank !== null) {
++        if (scoreSearchTextMatch(item.title ?? '', searchTerm) !== null) {
+             own.push(item);
+         } else if (item.title && frenchScores.has(item.title)) {
+             frenchOnly.push(item);
          }
+     }
+-    const ownRows = onePerFilm(
+-        rankedByShortTerm(own, searchTerm, titleOf),
+-        SEARCH_RESULT_LIMIT,
+-        []
+-    );
++    const ownRows = onePerFilm(own, SEARCH_RESULT_LIMIT, []);
+     const frenchRows = frenchOnly
+         .map((item, at) => ({
+             item,
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index 1177388..940bdcb 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -1384,7 +1384,7 @@
+             "ERROR_TITLE": "Search could not be completed",
+             "ERROR_DESCRIPTION": "Your query and filters are kept. Try searching again.",
+             "INITIAL_TITLE": "Search for content",
+-            "INITIAL_DESCRIPTION": "Enter the name of a channel, a movie or a series.",
++            "INITIAL_DESCRIPTION": "Enter at least 3 characters to search across live TV, movies and series.",
+             "RESULTS_FOUND": "Found {{count}} results",
+             "RESULTS_FOUND_ONE": "Found 1 result",
+             "NO_RESULTS_FOR": "No results found for \"{{term}}\"",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 6a06d55..eae8223 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -1384,7 +1384,7 @@
+             "ERROR_TITLE": "La recherche a échoué",
+             "ERROR_DESCRIPTION": "Ta recherche et tes filtres sont conservés. Réessaie.",
+             "INITIAL_TITLE": "Rechercher du contenu",
+-            "INITIAL_DESCRIPTION": "Saisis le nom d’une chaîne, d’un film ou d’une série.",
++            "INITIAL_DESCRIPTION": "Saisis au moins 3 caractères pour effectuer une recherche dans la TV en direct, les films et les séries.",
+             "RESULTS_FOUND": "{{count}} résultats trouvés",
+             "RESULTS_FOUND_ONE": "1 résultat trouvé",
+             "NO_RESULTS_FOR": "Aucun résultat trouvé pour \"{{term}}\"",
+diff --git a/libs/portal/shared/util/src/lib/recent-searches.service.spec.ts b/libs/portal/shared/util/src/lib/recent-searches.service.spec.ts
+index da57719..e4a241e 100644
+--- a/libs/portal/shared/util/src/lib/recent-searches.service.spec.ts
++++ b/libs/portal/shared/util/src/lib/recent-searches.service.spec.ts
+@@ -27,15 +27,9 @@ describe('RecentSearchesService', () => {
+         jest.useRealTimers();
+     });
+ 
+-    // « M6 » is a search (idea 117); one letter is not: the next test.
+-    it('keeps a term of two letters or more once it has stayed two seconds', () => {
++    it('keeps a term of three letters or more once it has stayed two seconds', () => {
+         const service = create();
+ 
+-        service.settle('M6');
+-        jest.advanceTimersByTime(2000);
+-        expect(service.searches()).toEqual(['M6']);
+-        service.clear();
+-
+         service.settle('orbite');
+         jest.advanceTimersByTime(1999);
+         expect(service.searches()).toEqual([]);
+@@ -45,13 +39,11 @@ describe('RecentSearchesService', () => {
+         expect(stored()).toEqual(['orbite']);
+     });
+ 
+-    it('drops a term that changes before two seconds, and one letter alone', () => {
++    it('drops a term that changes before two seconds, and terms under three letters', () => {
+         const service = create();
+ 
+-        service.settle('o');
+-        jest.advanceTimersByTime(5000);
+         service.settle('or');
+-        jest.advanceTimersByTime(1000);
++        jest.advanceTimersByTime(5000);
+         service.settle('orb');
+         jest.advanceTimersByTime(1000);
+         service.settle('orbite');
+diff --git a/libs/portal/shared/util/src/lib/recent-searches.service.ts b/libs/portal/shared/util/src/lib/recent-searches.service.ts
+index 273d507..f83913f 100644
+--- a/libs/portal/shared/util/src/lib/recent-searches.service.ts
++++ b/libs/portal/shared/util/src/lib/recent-searches.service.ts
+@@ -4,8 +4,8 @@ import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+ export const RECENT_SEARCHES_STORAGE_KEY = 'aurora-recent-searches';
+ /** « Tes dernières recherches » shows eight pills at most. */
+ export const RECENT_SEARCHES_LIMIT = 8;
+-/** One letter is typing on its way, not a search; « M6 » is one (idea 117). */
+-export const RECENT_SEARCH_MIN_LENGTH = 2;
++/** Shorter terms are typing on its way, not a search. */
++export const RECENT_SEARCH_MIN_LENGTH = 3;
+ /** A term is kept once it has stayed on screen this long without changing. */
+ export const RECENT_SEARCH_SETTLE_MS = 2000;
+ 
+@@ -17,10 +17,10 @@ export const RECENT_SEARCH_SETTLE_MS = 2000;
+  * and it lives in a portal library.
+  *
+  * The old app kept a term of three letters or more that stayed two seconds
+- * (`SearchPage.tsx`); here two letters are enough, the page reports the
+- * applied query (`?q=`, after the shell's 300 ms debounce) through `settle`,
+- * and `flush` keeps the waiting term at once when the page closes — opening a
+- * result before the two seconds is still a search that found something.
++ * (`SearchPage.tsx`); here the page reports the applied query (`?q=`, after
++ * the shell's 300 ms debounce) through `settle`, and `flush` keeps the
++ * waiting term at once when the page closes — opening a result before the
++ * two seconds is still a search that found something.
+  */
+ @Injectable({ providedIn: 'root' })
+ export class RecentSearchesService {
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
+index 4c69783..5ed33c4 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
+@@ -273,33 +273,6 @@ describe('withSearch results and errors', () => {
+         }
+     );
+ 
+-    // Idea 117: the web's list in memory finds « jo » anywhere in a title;
+-    // the PC's database ranks its own answer (French names among them).
+-    it.each([
+-        [false, [3, 1]],
+-        [true, [1, 2, 3]],
+-    ])(
+-        'keeps, of what two letters find in memory, the names they start (database: %s)',
+-        async (database, shown) => {
+-            jest.spyOn(
+-                TestBed.inject(RuntimeCapabilitiesService),
+-                'supportsXtreamSqliteDataSource',
+-                'get'
+-            ).mockReturnValue(database);
+-            searchContent.mockResolvedValue([
+-                { xtream_id: 1, name: 'FR - Jobs (2013)' },
+-                { xtream_id: 2, name: 'FR - Le Fils à Jo (2010)' },
+-                { xtream_id: 3, title: 'FR - Jo (1972)' },
+-            ]);
+-
+-            await store.searchContent('jo', ['movie']);
+-
+-            expect(store.searchResults().map((row) => row.xtream_id)).toEqual(
+-                shown
+-            );
+-        }
+-    );
+-
+     it('clears a previous error when the query is cleared', async () => {
+         searchContent.mockRejectedValueOnce(new Error('offline'));
+         await store.searchContent('news', ['live']);
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+index bf7889e..450aac3 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+@@ -10,7 +10,6 @@ import {
+     onContentLanguageChange,
+     RuntimeCapabilitiesService,
+ } from '@iptvnator/services';
+-import { rankedByShortTerm } from '@iptvnator/shared/interfaces';
+ import {
+     measureRendererPerformancePhase,
+     RENDERER_PERFORMANCE_PHASE,
+@@ -166,16 +165,7 @@ export function withSearch() {
+                                 databaseFree
+                             );
+                         }
+-                        const found = await query;
+-                        // The database ranks what two letters find (idea
+-                        // 117); a list held in memory finds them anywhere.
+-                        const results = runtime.supportsXtreamSqliteDataSource
+-                            ? found
+-                            : rankedByShortTerm(
+-                                  found,
+-                                  searchTerm,
+-                                  (row) => row.name || row.title || ''
+-                              );
++                        const results = await query;
+ 
+                         if (requestVersion !== searchRequestVersion) {
+                             return results;
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.ts b/libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.ts
+index ccb9250..0075b5d 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.ts
+@@ -2,7 +2,6 @@ import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
+ import { sourceDisplayName } from '@iptvnator/playlist/shared/util';
+ import type { DownloadItem } from '@iptvnator/services';
+ import {
+-    createShortTermRank,
+     getXtreamContentRoute,
+     isCatalogUnavailable,
+     type PlaylistMeta,
+@@ -46,12 +45,9 @@ export interface SearchListRow {
+ /**
+  * Every word of the term is somewhere in the title, in any order — its
+  * apostrophes and hyphens read as spaces or as nothing
+- * (3R-RECHERCHE-SANS-ACCENTS-F5: « lhomme » meets « L’Homme »). A term of two
+- * letters finds the start of a name only, as in the catalog (idea 117).
++ * (3R-RECHERCHE-SANS-ACCENTS-F5: « lhomme » meets « L’Homme »).
+  */
+ export function titleMatchesTerm(title: string, term: string): boolean {
+-    const shortTermRank = createShortTermRank(term);
+-    if (shortTermRank) return shortTermRank(title) !== null;
+     const words = searchTextForms(term).spaced.split(' ').filter(Boolean);
+     if (words.length === 0) return false;
+     const { spaced, glued } = searchTextForms(title);
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts b/libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts
+index b7d58cf..e23e882 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts
+@@ -37,9 +37,9 @@ export interface HeldAnswer {
+  * 5-RECHERCHE-FILTRES-F3: each search used to empty the page to a spinner,
+  * then draw the new list. At one search a letter, that blinks under the
+  * typing. The last answer stays instead — a list, « Aucun résultat » for the
+- * term it was found for, or the page's start while the term was too short or
+- * its two letters found nothing (idea 117) — until the next one lands. A
+- * search that lasts says so: past `SEARCH_HOLD_MS`, the spinner.
++ * term it was found for, or the page's start while the term was too short —
++ * until the next one lands. A search that lasts says so: past
++ * `SEARCH_HOLD_MS`, the spinner.
+  *
+  * Nothing answered yet, a failed search, or an empty catalog still loading
+  * (`waitsForCatalog`): nothing to hold, the spinner at once.
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
+index 9c836e5..408074a 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
+@@ -416,7 +416,7 @@ describe('SearchResultsComponent on a phone held upright', () => {
+         expect(show(RESULTS, true)).toEqual([false, false]);
+         expect(show([], false)).toEqual([false, false]);
+ 
+-        // Two letters (idea 117): the start of the search, not a wait.
++        // Nothing to look for yet: the start of the search, not a wait.
+         store.searchTerm.set('al');
+         expect(show([], true)).toEqual([false, false]);
+     });
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
+index d243886..c362c7f 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
+@@ -150,7 +150,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+                 XtreamStore
+             ) as unknown as MockXtreamStore;
+             store.searchTerm.set(typed);
+-            store.isSearching.set(typed.length >= 2);
++            store.isSearching.set(typed.length >= 3);
+             fixture.detectChanges();
+             return shown(page);
+         }
+@@ -196,11 +196,8 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+ 
+         it('keeps the start, « Aucun résultat », then the list on screen until the next answer lands', () => {
+             const page = render();
+-            expect(type(page, 'a')).toBe('start for « a »');
+-            expect(type(page, 'am')).toBe('start for «  »');
+-            // Two letters that find nothing are still being typed.
+-            expect(answer(page, [])).toBe('start for « am »');
+-            expect(type(page, 'ame')).toBe('start for « am »');
++            expect(type(page, 'am')).toBe('start for « am »');
++            expect(type(page, 'ame')).toBe('start for «  »');
+             expect(answer(page, [])).toBe('nothing found + alert for « ame »');
+             expect(type(page, 'amel')).toBe(
+                 'nothing found + alert for « ame »'
+@@ -217,10 +214,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+             // Another list starts at its top, wherever the last one was.
+             expect(answer(page, ['Amélie'])).toBe('1 cards for « ameli »');
+             expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+-
+-            // Idea 117: « tu tapes « M6 » en haut, et la chaîne sort ».
+-            type(page, 'M6');
+-            expect(answer(page, ['FR - M6 HEVC'])).toBe('1 cards for « M6 »');
+         });
+ 
+         it('says it waits once a search lasts, however many letters it took', () => {
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+index a45ecf9..8fdd99d 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+@@ -7,7 +7,7 @@
+     [hasError]="xtreamStore.searchError()"
+     (retryClick)="executeSearch()"
+     [backAvailable]="true"
+-    [minSearchLength]="minNotFoundLength"
++    [minSearchLength]="minSearchLength"
+     [ownInitialState]="hasOwnInitialState()"
+     [nearEndHasMore]="hasMoreSearchResults()"
+     [nearEndRenderedCount]="renderedSearchResultsCount()"
+@@ -212,7 +212,7 @@
+         [excludeHidden]="excludeHidden()"
+         [results]="foundSearchResults().length + extraResultsCount()"
+         [busy]="isWaitShown() || xtreamStore.searchError()"
+-        [minLength]="minNotFoundLength"
++        [minLength]="minSearchLength"
+     />
+ </app-search-layout>
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
+index e8a1f79..be26e8e 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
+@@ -535,17 +535,13 @@ describe('SearchResultsComponent search trigger', () => {
+         store.searchResults.set([createSearchItem({ title: 'System' })]);
+         store.clearSearchResults.mockClear();
+ 
+-        // Two letters still search (idea 117: « M6 »), one does not.
+         store.setSearchTerm('sy');
+         TestBed.flushEffects();
+-        expect(store.clearSearchResults).not.toHaveBeenCalled();
+-        store.setSearchTerm('s');
+-        TestBed.flushEffects();
+ 
+-        expect(searchedTerms()).toEqual(['system', 'sy']);
++        expect(searchedTerms()).toEqual(['system']);
+         expect(store.clearSearchResults).toHaveBeenCalledTimes(1);
+         expect(store.searchResults()).toEqual([]);
+-        expect(store.searchTerm()).toBe('s');
++        expect(store.searchTerm()).toBe('sy');
+     });
+ });
+ 
+@@ -605,20 +601,6 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
+ 
+         expect(searchedTerms(store)).toEqual(['matrix', 'matrix']);
+         expect(component.isWaitShown()).toBe(true);
+-
+-        // Two letters keep the start of the page all along (idea 117): no
+-        // spinner between it and itself.
+-        store.isLoadingContent.set(true);
+-        store.setSearchTerm('m6');
+-        TestBed.flushEffects();
+-        store.isSearching.set(false);
+-        store.searchResultsTerm.set('m6');
+-        expect(component.isWaitShown()).toBe(false);
+-        store.isLoadingContent.set(false);
+-        TestBed.flushEffects();
+-
+-        expect(searchedTerms(store).slice(2)).toEqual(['m6', 'm6']);
+-        expect(component.isWaitShown()).toBe(false);
+     });
+ 
+     it('searches once when a new term and the loaded catalog arrive together', () => {
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+index a35bb5e..3c347f9 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -55,10 +55,7 @@ import {
+ } from '@iptvnator/portal/xtream/data-access';
+ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+ import { ContentType } from '@iptvnator/portal/xtream/data-access';
+-import {
+-    GLOBAL_SEARCH_MIN_LENGTH,
+-    withoutForeignLanguageTitles,
+-} from '@iptvnator/shared/interfaces';
++import { withoutForeignLanguageTitles } from '@iptvnator/shared/interfaces';
+ import { phoneUpright } from '@iptvnator/ui/components';
+ 
+ import { type SearchCard, type SearchExtraCard } from './search-card';
+@@ -163,13 +160,8 @@ export class SearchResultsComponent implements AfterViewInit {
+     private static readonly EXCLUDE_HIDDEN_STORAGE_KEY =
+         'xtream-search-exclude-hidden';
+ 
+-    /** A term shorter than this searches nothing: « M6 » does (idea 117). */
+-    readonly minSearchLength = GLOBAL_SEARCH_MIN_LENGTH;
+-    /**
+-     * Shorter, a term that finds nothing is one still being typed: the page
+-     * keeps its start, never « Aucun résultat » between two letters.
+-     */
+-    readonly minNotFoundLength = 3;
++    /** A term shorter than this searches nothing. */
++    readonly minSearchLength = 3;
+ 
+     /** Nothing of the portal's catalog is loading or importing any more. */
+     private readonly isCatalogReady = computed(
+@@ -360,14 +352,11 @@ export class SearchResultsComponent implements AfterViewInit {
+             : this.foundSearchResults()
+     );
+ 
+-    /**
+-     * The catalog a search reads is still loading, and gave nothing yet. Two
+-     * letters keep the start of the page meanwhile, as when they find nothing.
+-     */
++    /** The catalog a search reads is still loading, and gave nothing yet. */
+     private readonly waitsForCatalog = computed(
+         () =>
+             this.xtreamStore.isLoadingContent() &&
+-            this.searchTerm().length >= this.minNotFoundLength &&
++            this.searchTerm().length >= this.minSearchLength &&
+             this.shownSearchResults().length === 0
+     );
+ 
+@@ -518,12 +507,7 @@ export class SearchResultsComponent implements AfterViewInit {
+                 if (term.length >= this.minSearchLength) {
+                     // Nothing found while the catalog was loading says
+                     // nothing: the page waits, never « Aucun résultat ».
+-                    // Two letters never say it: their start stays.
+-                    if (
+-                        becameReady &&
+-                        term.length >= this.minNotFoundLength &&
+-                        this.shownSearchResults().length === 0
+-                    ) {
++                    if (becameReady && this.shownSearchResults().length === 0) {
+                         this.xtreamStore.forgetSearchAnswer();
+                     }
+                     this.executeSearch();
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts
+index 5dae7b5..555ad75 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts
+@@ -454,20 +454,7 @@ describe('SearchResultsComponent — C200 account groups', () => {
+         expect(navigate).toHaveBeenCalledWith(['/workspace', 'stalker', 's1']);
+     });
+ 
+-    // Idea 117: two letters start a name (« un » is inside « Dune »).
+-    it.each([
+-        ['du', ['s1'], ['download-series:42', 'download:1']],
+-        ['un', [], []],
+-        ['d', [], []],
+-    ])(
+-        'finds by « %s » only the names that start with it, in each group',
+-        (q, accounts, downloads) => {
+-            const found = shape(setUp({ q, depuis: 'sources' }));
+-            const idsOf = (kind: string) =>
+-                found.find((group) => group.kind === kind)?.ids ?? [];
+-
+-            expect(idsOf('sources')).toEqual(accounts);
+-            expect(idsOf('downloads')).toEqual(downloads);
+-        }
+-    );
++    it('shows no group for a term under 3 letters', () => {
++        expect(setUp({ q: 'du', depuis: 'sources' }).extraGroups()).toEqual([]);
++    });
+ });
+diff --git a/libs/shared/interfaces/src/index.ts b/libs/shared/interfaces/src/index.ts
+index 367db37..fd56203 100644
+--- a/libs/shared/interfaces/src/index.ts
++++ b/libs/shared/interfaces/src/index.ts
+@@ -75,7 +75,6 @@ export * from './lib/catalog-title-match.interface';
+ export * from './lib/season-marker.util';
+ export * from './lib/duplicate-title-key.util';
+ export * from './lib/search-text-fold.util';
+-export * from './lib/short-search-term.util';
+ export * from './lib/folded-text-filter.util';
+ export * from './lib/title-normalization.util';
+ export * from './lib/tmdb.interface';
+diff --git a/libs/shared/interfaces/src/lib/global-search-result.interface.ts b/libs/shared/interfaces/src/lib/global-search-result.interface.ts
+index be34e4a..7fb317e 100644
+--- a/libs/shared/interfaces/src/lib/global-search-result.interface.ts
++++ b/libs/shared/interfaces/src/lib/global-search-result.interface.ts
+@@ -1,7 +1,6 @@
+ /**
+- * The shortest search the app runs: an Xtream account's (« M6 », idea 117), a
+- * Stalker portal's, and the bar's (`workspace-shell-search.service.ts`). The
+- * global search across every account, its results and their types, left the
+- * app (R3, C215 a).
++ * The shortest search the app runs: the Stalker search and the bar's search
++ * (`workspace-shell-search.service.ts`). The global search across every
++ * account, its results and their types, left the app (R3, C215 a).
+  */
+ export const GLOBAL_SEARCH_MIN_LENGTH = 2;
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts b/libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts
+index d427d62..62fa878 100644
+--- a/libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts
+@@ -25,19 +25,10 @@ describe('hlsWorkerConfig', () => {
+         });
+     });
+ 
+-    it('starts the worker from the packaged desktop app too, a file: page', () => {
++    it('keeps the inline path outside http(s), as in Electron', () => {
+         expect(
+-            hlsWorkerConfig(
+-                { baseURI: 'file:///C:/app.asar/web/index.html' },
+-                'file:',
+-                noOptOut
+-            )
+-        ).toEqual({
+-            workerPath: `file:///C:/app.asar/web/assets/hls.worker.js?v=${Hls.version}`,
+-        });
+-    });
+-
+-    it('keeps the inline path on any other origin', () => {
++            hlsWorkerConfig({ baseURI: 'file:///app/' }, 'file:', noOptOut)
++        ).toEqual({});
+         expect(
+             hlsWorkerConfig({ baseURI: 'app://iptvnator/' }, 'app:', noOptOut)
+         ).toEqual({});
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts b/libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts
+index a941e91..ff30fb1 100644
+--- a/libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts
+@@ -12,16 +12,15 @@ const INLINE_TRANSMUX_KEY = 'iptvnator.hlsInlineTransmux';
+  * against `location.href`, which is a deep route here, so the URL is made
+  * absolute from `<base href>`. It carries the bundled hls.js version: the
+  * worker speaks a private protocol with the main bundle, and a worker cached
+- * from an older release would load fine and then be ignored. The packaged
+- * desktop app is a `file:` page, and Electron lets it start a worker from its
+- * own files; any other origin keeps the inline path.
++ * from an older release would load fine and then be ignored. Non-http origins
++ * (Electron's file://) keep the inline path.
+  */
+ export function hlsWorkerConfig(
+     doc: Pick<Document, 'baseURI'> | undefined = globalThis.document,
+     protocol: string | undefined = globalThis.location?.protocol,
+     storage: Pick<Storage, 'getItem'> | undefined = safeLocalStorage()
+ ): Partial<HlsConfig> {
+-    if (!doc || !protocol || !/^(?:https?|file):$/.test(protocol)) {
++    if (!doc || !protocol || !/^https?:$/.test(protocol)) {
+         return {};
+     }
+     if (storage?.getItem(INLINE_TRANSMUX_KEY) === '1') {
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts
+index 8ae77ad..f40af1c 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts
+@@ -233,6 +233,10 @@ export class WorkspaceShellSearchService {
+         const behavior = isDegradedStalkerLive
+             ? 'degraded-loaded-only'
+             : route.searchMode;
++        const remoteMinLength =
++            context?.provider === 'stalker' && section === 'search'
++                ? GLOBAL_SEARCH_MIN_LENGTH
++                : 3;
+ 
+         return {
+             enabled: true,
+@@ -249,9 +253,7 @@ export class WorkspaceShellSearchService {
+                 ? this.translateText(SEARCH_LOADED_ONLY_STATUS)
+                 : '',
+             minLength:
+-                route.searchMode === 'remote-search'
+-                    ? GLOBAL_SEARCH_MIN_LENGTH
+-                    : 1,
++                route.searchMode === 'remote-search' ? remoteMinLength : 1,
+             advancedRouteTarget: null,
+         };
+     });

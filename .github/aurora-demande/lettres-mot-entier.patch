@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/short-search-term.util.ts b/libs/shared/interfaces/src/lib/short-search-term.util.ts
+--- a/libs/shared/interfaces/src/lib/short-search-term.util.ts
++++ b/libs/shared/interfaces/src/lib/short-search-term.util.ts
+@@ -51,7 +51,7 @@ export function createShortTermRank(
+         if (!word.startsWith(typed)) {
+             return null;
+         }
+-        return word.length === typed.length ? 0 : 1;
++        return word.length < typed.length ? 0 : 1;
+     };
+ }
+ 

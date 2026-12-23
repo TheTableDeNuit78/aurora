@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
+--- a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
+@@ -300,7 +300,7 @@ export function rankSearchCandidates<
+         }
+     }
+     const ownRows = onePerFilm(
+-        rankedByShortTerm(own, searchTerm, titleOf),
++        own,
+         SEARCH_RESULT_LIMIT,
+         []
+     );
