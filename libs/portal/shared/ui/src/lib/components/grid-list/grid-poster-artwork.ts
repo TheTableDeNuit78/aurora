@@ -33,9 +33,7 @@ export function tmdbPosterOf(
 /**
  * The address a card draws ({@link GridPosterArtwork.shown}), its TMDB poster
  * last. The phone app names the films and series it draws (4.32): told here,
- * where every card goes through, but for those of a page still hidden
- * (`unseen`): its whole list was asked of TMDB, a hundred films for a screen of
- * six.
+ * where every card goes through.
  */
 export function drawnCardPoster(
     artwork: GridPosterArtwork,
@@ -43,11 +41,10 @@ export function drawnCardPoster(
     item: NamedItem,
     type: string,
     own: string | undefined,
-    ownOnly: boolean,
-    unseen = false
+    ownOnly: boolean
 ): string | undefined {
     const kind = kindOf(type);
-    if (kind && !unseen) posters.drawn(nameOf(item), kind, own);
+    if (kind) posters.drawn(nameOf(item), kind, own);
     return artwork.shown(own, ownOnly, () => tmdbPosterOf(posters, item, type));
 }
 

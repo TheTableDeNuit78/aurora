@@ -1,217 +1,82 @@
 diff --git a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
-index 10118dfb..af7cd1ba 100644
+index 2ef8b505..af7cd1ba 100644
 --- a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
 +++ b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
-@@ -76,12 +76,7 @@ async function image(page: Page, nom: string): Promise<void> {
-  * la clé de la sauvegarde y est, seul de son titre, sous « VF … ».
-  */
- async function servirTitres(page: Page) {
--    const tmdb = {
--        cherches: new Set<string>(),
--        heures: [] as number[],
--        derniere: 0,
--        coupe: false,
--    };
-+    const tmdb = { cherches: new Set<string>(), derniere: 0, coupe: false };
-     await page.route('https://api.themoviedb.org/**', async (route) => {
-         const { pathname, searchParams } = new URL(route.request().url());
-         if (tmdb.coupe) return route.abort();
-@@ -93,7 +88,6 @@ async function servirTitres(page: Page) {
-             searchParams.get('api_key') === PHONE_BACKUP.tmdbKey;
-         if (!connu) return route.fulfill({ json: { results: [] } });
-         tmdb.cherches.add(titre);
--        tmdb.heures.push(Date.now());
-         const film = {
-             id: 9000 + [...tmdb.cherches].indexOf(titre),
-             title: `VF ${titre}`,
-@@ -570,22 +564,6 @@ test.describe('au téléphone tenu debout', () => {
+@@ -564,42 +564,6 @@ test.describe('au téléphone tenu debout', () => {
              CATEGORIES
          );
          expect(compte).toHaveLength(1);
--        // SONDE PROVISOIRE : ce que la grille porte, image par image.
+-        // SONDE PROVISOIRE : qui cherche chez TMDB, et quand.
 -        await page.addInitScript(() => {
--            const cartes: [number, string][] = [];
--            Object.assign(window, { cartes });
--            const noter = () => {
--                const toutes = document.querySelectorAll<HTMLElement>(
--                    'app-grid-list .grid-list__grid > mat-card'
--                );
--                const vue = (toutes[0]?.offsetHeight ?? 0) > 0;
--                const etat = `${toutes.length}${vue ? 'v' : 'c'}`;
--                if (cartes[cartes.length - 1]?.[1] !== etat)
--                    cartes.push([Date.now(), etat]);
--                requestAnimationFrame(noter);
+-            Error.stackTraceLimit = 60;
+-            const recherches: [number, string, string][] = [];
+-            const debut = Date.now();
+-            Object.assign(window, { recherches });
+-            const vrai = window.fetch.bind(window);
+-            window.fetch = (...args: Parameters<typeof fetch>) => {
+-                const u = args[0] instanceof Request ? args[0].url : args[0];
+-                const url = new URL(String(u), location.href);
+-                if (url.pathname.includes('/search/')) {
+-                    const pile = (new Error().stack ?? '')
+-                        .split('\n')
+-                        .slice(2)
+-                        .map((l) =>
+-                            l
+-                                .trim()
+-                                .replace(/^at (async |new )?/, '')
+-                                .replace(/ ?\(?https?:.*$/, '')
+-                                .replace(/^.*\./, '')
+-                        )
+-                        .filter(
+-                            (l) =>
+-                                !/^(<anonymous>|Error|_?next|_?(try)?[sS]ubscribe|_trySubscribe|errorContext|init|onInvoke(Task)?|invoke(Task)?|run(Task|Guarded)?|drainMicroTaskQueue|__async|step|fulfilled|rejected|ZoneAwarePromise|Promise|)$/.test(
+-                                    l
+-                                )
+-                        )
+-                        .slice(0, 12)
+-                        .join('<');
+-                    const q = url.searchParams.get('query') ?? '';
+-                    const l = url.searchParams.get('language') ?? '';
+-                    recherches.push([Date.now() - debut, `${q}|${l}`, pile]);
+-                }
+-                return vrai(...args);
 -            };
--            requestAnimationFrame(noter);
 -        });
          await page.goto(`/workspace/xtreams/${compte[0]}/vod`);
          const pastilles = () =>
              page.getByTestId('catalog-category-pill').evaluateAll((toutes) =>
-@@ -621,19 +599,7 @@ test.describe('au téléphone tenu debout', () => {
+@@ -635,33 +599,7 @@ test.describe('au téléphone tenu debout', () => {
          await francais.waitFor({ timeout: 20_000 }).catch(() => undefined);
          await image(page, 'tel-cartes-titres');
          await expect(francais).toBeVisible();
--        const vues = await page.evaluate(
+-        const recherches = await page.evaluate(
 -            () =>
--                (window as unknown as { cartes: [number, string][] }).cartes
+-                (
+-                    window as unknown as {
+-                        recherches: [number, string, string][];
+-                    }
+-                ).recherches
 -        );
--        const debut = vues[0]?.[0] ?? 0;
--        const { heures } = tmdb;
+-        const piles = new Map<string, [number, string][]>();
+-        for (const [t, quoi, pile] of recherches)
+-            piles.set(pile, [...(piles.get(pile) ?? []), [t, quoi]]);
 -        const sonde = [
--            `grille ${vues.map(([t, e]) => `${t - debut}:${e}`).join(' ')}`,
--            `TMDB ${[0, 39, 40, 99].map((n) => (heures[n] ? `${n + 1}e ${heures[n] - debut}` : '')).join(' ')}`,
--            `${tmdb.cherches.size} sur ${sansElle}`,
--        ].join(' ; ');
+-            `${tmdb.cherches.size}/${sansElle}, ${recherches.length} rech., ${piles.size} piles`,
+-            `heures ${recherches
+-                .slice(0, 12)
+-                .map(([t]) => t)
+-                .join(' ')}`,
+-            ...[...piles]
+-                .sort((a, b) => b[1].length - a[1].length)
+-                .slice(0, 1)
+-                .map(
+-                    ([pile, l]) =>
+-                        `${l.length} fois ${l[0][0]}-${l[l.length - 1][0]} : ${pile}`
+-                ),
+-        ].join(' ;; ');
 -        console.log(`SONDE ${sonde}`);
 -        expect(tmdb.cherches.size, sonde).toBeLessThan(sansElle / 2);
 +        expect(tmdb.cherches.size).toBeLessThan(sansElle / 2);
  
          await liste.tap();
          const roue = page.getByTestId('context-manage-categories');
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
-index 651600b2..3f6d0fbd 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
-@@ -450,8 +450,7 @@ export class GridListComponent {
-             item,
-             this.type(),
-             this.resolvePoster(item),
--            this.usesArtworkPlaceholder(),
--            this.gridWindow.unseen()
-+            this.usesArtworkPlaceholder()
-         );
-     protected readonly hasActiveSearch = computed(
-         () => (this.searchTerm() ?? '').trim().length > 0
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
-index 358add08..899ba981 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
-@@ -7,7 +7,6 @@ import {
- import { ComponentFixture, TestBed } from '@angular/core/testing';
- import { TranslatePipe } from '@ngx-translate/core';
- import { MockPipe } from 'ng-mocks';
--import { TmdbCardPostersService } from '@iptvnator/services';
- import { GridListComponent } from './grid-list.component';
- import { GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
- 
-@@ -424,28 +423,14 @@ describe('GridListComponent, the rows near the screen', () => {
-     });
- 
-     it('draws every card on a hidden page, then the near rows once shown', async () => {
--        // The phone app asks TMDB for the cards told drawn (4.32): on a hidden
--        // page, the one that says the columns at most; then the screen's.
--        const told = new Set<string>();
--        const list = movies(120, 19_000);
-         layout.hidden = true;
--        await create(list);
--        fixture.componentRef.setInput('type', 'vod');
--        TestBed.inject(TmdbCardPostersService).phone.set(
--            (title) => void told.add(String(title))
--        );
--        await render();
-+        await open(movies(120, 19_000));
-         expect(cards()).toHaveLength(120);
--        // Its titles redrawn, as each French name that comes does.
--        fixture.componentRef.setInput('items', [...list]);
--        await render();
--        expect(told.size).toBeLessThanOrEqual(1);
- 
-         layout.hidden = false;
-         FakeResizeObserver.resized();
-         await render();
-         expect(cards()).toHaveLength(16);
--        expect([...told]).toEqual(list.slice(0, 16).map(({ name }) => name));
-     });
- 
-     it('shows an empty list, then a longer one, without a spacer left behind', async () => {
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-index 78564ee8..ea86a08e 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-@@ -47,11 +47,6 @@ export interface GridRowsView<T> extends Omit<
- > {
-     /** True while the rows near the screen are the only ones drawn. */
-     readonly near: Signal<boolean>;
--    /**
--     * True on a page hidden before its first measure (an account being read):
--     * every card is drawn, and none is on the screen.
--     */
--    readonly unseen: Signal<boolean>;
-     /** The items to render, each in its {@link GridCell} when `near`. */
-     readonly rendered: Signal<readonly (T | GridCell<T>)[]>;
-     /** The spacers before and after the cards; null without one. */
-@@ -97,13 +92,11 @@ export function createGridRows<T extends object>(
-     const tv = createGridWindow(items, suspended);
-     if (tv.enabled) {
-         const none = computed(() => null);
--        const never = computed(() => false);
-         const nothing = () => undefined;
-         return {
-             ...tv,
-             trackKey: (index, cell) => tv.trackKey(index, itemOf(cell)),
--            near: never,
--            unseen: never,
-+            near: computed(() => false),
-             topSpacer: none,
-             bottomSpacer: none,
-             itemOf,
-@@ -129,7 +122,6 @@ export function createGridRows<T extends object>(
-     const learnt = signal(0);
-     /** No box to measure (a hidden page): every card, as without this. */
-     const whole = signal(false);
--    const unseen = signal(false);
-     /** The place of the card that has the focus. */
-     const focused = signal<number | null>(null);
- 
-@@ -198,13 +190,9 @@ export function createGridRows<T extends object>(
-         const seen = readGridRows(host, grid);
-         if (!seen) {
-             // Hidden before its first measure; hidden later, it stays as is.
--            if (!layout()) {
--                whole.set(true);
--                unseen.set(true);
--            }
-+            if (!layout()) whole.set(true);
-             return null;
-         }
--        unseen.set(false);
-         const { look, columns } = seen.layout;
-         const lead = topPx > 0 ? 1 : 0;
-         const rows = Math.ceil((end - start) / columns);
-@@ -364,7 +352,6 @@ export function createGridRows<T extends object>(
-     return {
-         ...tv,
-         near,
--        unseen,
-         rendered,
-         topSpacer: spacer('topPx'),
-         bottomSpacer: spacer('bottomPx'),
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.ts
-index 86c94306..a1896301 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.ts
-@@ -33,9 +33,7 @@ export function tmdbPosterOf(
- /**
-  * The address a card draws ({@link GridPosterArtwork.shown}), its TMDB poster
-  * last. The phone app names the films and series it draws (4.32): told here,
-- * where every card goes through, but for those of a page still hidden
-- * (`unseen`): its whole list was asked of TMDB, a hundred films for a screen of
-- * six.
-+ * where every card goes through.
-  */
- export function drawnCardPoster(
-     artwork: GridPosterArtwork,
-@@ -43,11 +41,10 @@ export function drawnCardPoster(
-     item: NamedItem,
-     type: string,
-     own: string | undefined,
--    ownOnly: boolean,
--    unseen = false
-+    ownOnly: boolean
- ): string | undefined {
-     const kind = kindOf(type);
--    if (kind && !unseen) posters.drawn(nameOf(item), kind, own);
-+    if (kind) posters.drawn(nameOf(item), kind, own);
-     return artwork.shown(own, ownOnly, () => tmdbPosterOf(posters, item, type));
- }
- 

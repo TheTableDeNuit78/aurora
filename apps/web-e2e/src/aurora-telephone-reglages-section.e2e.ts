@@ -76,12 +76,7 @@ async function image(page: Page, nom: string): Promise<void> {
  * la clé de la sauvegarde y est, seul de son titre, sous « VF … ».
  */
 async function servirTitres(page: Page) {
-    const tmdb = {
-        cherches: new Set<string>(),
-        heures: [] as number[],
-        derniere: 0,
-        coupe: false,
-    };
+    const tmdb = { cherches: new Set<string>(), derniere: 0, coupe: false };
     await page.route('https://api.themoviedb.org/**', async (route) => {
         const { pathname, searchParams } = new URL(route.request().url());
         if (tmdb.coupe) return route.abort();
@@ -93,7 +88,6 @@ async function servirTitres(page: Page) {
             searchParams.get('api_key') === PHONE_BACKUP.tmdbKey;
         if (!connu) return route.fulfill({ json: { results: [] } });
         tmdb.cherches.add(titre);
-        tmdb.heures.push(Date.now());
         const film = {
             id: 9000 + [...tmdb.cherches].indexOf(titre),
             title: `VF ${titre}`,
@@ -570,21 +564,41 @@ test.describe('au téléphone tenu debout', () => {
             CATEGORIES
         );
         expect(compte).toHaveLength(1);
-        // SONDE PROVISOIRE : ce que la grille porte, image par image.
+        // SONDE PROVISOIRE : qui cherche chez TMDB, et quand.
         await page.addInitScript(() => {
-            const cartes: [number, string][] = [];
-            Object.assign(window, { cartes });
-            const noter = () => {
-                const toutes = document.querySelectorAll<HTMLElement>(
-                    'app-grid-list .grid-list__grid > mat-card'
-                );
-                const vue = (toutes[0]?.offsetHeight ?? 0) > 0;
-                const etat = `${toutes.length}${vue ? 'v' : 'c'}`;
-                if (cartes[cartes.length - 1]?.[1] !== etat)
-                    cartes.push([Date.now(), etat]);
-                requestAnimationFrame(noter);
+            Error.stackTraceLimit = 60;
+            const recherches: [number, string, string][] = [];
+            const debut = Date.now();
+            Object.assign(window, { recherches });
+            const vrai = window.fetch.bind(window);
+            window.fetch = (...args: Parameters<typeof fetch>) => {
+                const u = args[0] instanceof Request ? args[0].url : args[0];
+                const url = new URL(String(u), location.href);
+                if (url.pathname.includes('/search/')) {
+                    const pile = (new Error().stack ?? '')
+                        .split('\n')
+                        .slice(2)
+                        .map((l) =>
+                            l
+                                .trim()
+                                .replace(/^at (async |new )?/, '')
+                                .replace(/ ?\(?https?:.*$/, '')
+                                .replace(/^.*\./, '')
+                        )
+                        .filter(
+                            (l) =>
+                                !/^(<anonymous>|Error|_?next|_?(try)?[sS]ubscribe|_trySubscribe|errorContext|init|onInvoke(Task)?|invoke(Task)?|run(Task|Guarded)?|drainMicroTaskQueue|__async|step|fulfilled|rejected|ZoneAwarePromise|Promise|)$/.test(
+                                    l
+                                )
+                        )
+                        .slice(0, 12)
+                        .join('<');
+                    const q = url.searchParams.get('query') ?? '';
+                    const l = url.searchParams.get('language') ?? '';
+                    recherches.push([Date.now() - debut, `${q}|${l}`, pile]);
+                }
+                return vrai(...args);
             };
-            requestAnimationFrame(noter);
         });
         await page.goto(`/workspace/xtreams/${compte[0]}/vod`);
         const pastilles = () =>
@@ -621,17 +635,31 @@ test.describe('au téléphone tenu debout', () => {
         await francais.waitFor({ timeout: 20_000 }).catch(() => undefined);
         await image(page, 'tel-cartes-titres');
         await expect(francais).toBeVisible();
-        const vues = await page.evaluate(
+        const recherches = await page.evaluate(
             () =>
-                (window as unknown as { cartes: [number, string][] }).cartes
+                (
+                    window as unknown as {
+                        recherches: [number, string, string][];
+                    }
+                ).recherches
         );
-        const debut = vues[0]?.[0] ?? 0;
-        const { heures } = tmdb;
+        const piles = new Map<string, [number, string][]>();
+        for (const [t, quoi, pile] of recherches)
+            piles.set(pile, [...(piles.get(pile) ?? []), [t, quoi]]);
         const sonde = [
-            `grille ${vues.map(([t, e]) => `${t - debut}:${e}`).join(' ')}`,
-            `TMDB ${[0, 39, 40, 99].map((n) => (heures[n] ? `${n + 1}e ${heures[n] - debut}` : '')).join(' ')}`,
-            `${tmdb.cherches.size} sur ${sansElle}`,
-        ].join(' ; ');
+            `${tmdb.cherches.size}/${sansElle}, ${recherches.length} rech., ${piles.size} piles`,
+            `heures ${recherches
+                .slice(0, 12)
+                .map(([t]) => t)
+                .join(' ')}`,
+            ...[...piles]
+                .sort((a, b) => b[1].length - a[1].length)
+                .slice(0, 1)
+                .map(
+                    ([pile, l]) =>
+                        `${l.length} fois ${l[0][0]}-${l[l.length - 1][0]} : ${pile}`
+                ),
+        ].join(' ;; ');
         console.log(`SONDE ${sonde}`);
         expect(tmdb.cherches.size, sonde).toBeLessThan(sansElle / 2);
 

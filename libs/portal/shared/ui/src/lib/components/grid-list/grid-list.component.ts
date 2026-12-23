@@ -450,8 +450,7 @@ export class GridListComponent {
             item,
             this.type(),
             this.resolvePoster(item),
-            this.usesArtworkPlaceholder(),
-            this.gridWindow.unseen()
+            this.usesArtworkPlaceholder()
         );
     protected readonly hasActiveSearch = computed(
         () => (this.searchTerm() ?? '').trim().length > 0
