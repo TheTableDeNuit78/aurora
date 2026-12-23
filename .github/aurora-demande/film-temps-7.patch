@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
+index 167ad85a..535c1884 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
+@@ -481,7 +481,6 @@ export class PortalInlinePlayerComponent {
+ 
+     /** A function of its own: the view's `hearTime` is handed it. */
+     readonly onTimeUpdate = (event: PlayerTimeUpdate): void => {
+-        this.hearTime()?.(event);
+         this.miniLink.noteTime(event);
+     };
+ 

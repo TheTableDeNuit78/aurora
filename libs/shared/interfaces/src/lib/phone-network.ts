@@ -6,8 +6,19 @@ interface BrowserConnection {
     readonly saveData?: boolean;
 }
 
-const browserConnection = (): BrowserConnection | undefined =>
-    (navigator as Navigator & { connection?: BrowserConnection }).connection;
+/**
+ * The page's browser. Typed by hand: the server (`apps/web-backend`) compiles
+ * this library too, without the browser's types.
+ */
+const browser = () =>
+    (
+        globalThis as {
+            navigator?: {
+                readonly onLine?: boolean;
+                readonly connection?: BrowserConnection;
+            };
+        }
+    ).navigator;
 
 /**
  * The network is paid by the gigabyte: what is heavy and can wait does.
@@ -17,7 +28,7 @@ const browserConnection = (): BrowserConnection | undefined =>
 export function onCountedNetwork(): boolean {
     const network = phoneApp()?.network;
     if (network) return network.counted || network.abroad;
-    const connection = browserConnection();
+    const connection = browser()?.connection;
     return connection?.type === 'cellular' || connection?.saveData === true;
 }
 
@@ -27,8 +38,7 @@ export function onCountedNetwork(): boolean {
  */
 export function lacksInternet(): boolean {
     return (
-        globalThis.navigator?.onLine === false ||
-        phoneApp()?.network?.state === 'signIn'
+        browser()?.onLine === false || phoneApp()?.network?.state === 'signIn'
     );
 }
 
@@ -43,5 +53,5 @@ export function internetWorks(): boolean {
 /** Data saved on purpose: nothing heavy plays by itself. */
 export function savesData(): boolean {
     const network = phoneApp()?.network;
-    return network ? network.saving : browserConnection()?.saveData === true;
+    return network ? network.saving : browser()?.connection?.saveData === true;
 }

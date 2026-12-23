@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+index 9dc09342..0ddc9fc7 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+@@ -325,7 +325,7 @@ export class WebPlayerViewComponent implements OnDestroy {
+                 // Made with its application, never in the template: a new
+                 // function at each check would be a new input each time.
+                 hearTime: (event: PlayerTimeUpdate) =>
+-                    this.handleTimeUpdate(event, application),
++                    this.handleTimeUpdate(event, { ...application, binding: this.activeBinding(), sourceRevision: this.playbackSourceRevisionToken(), token: this.playbackApplicationToken() }),
+             }),
+         ];
+     });

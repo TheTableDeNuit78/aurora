@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+index 9dc09342..9a1f88e4 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+@@ -434,6 +434,7 @@ export class WebPlayerViewComponent implements OnDestroy {
+         this.recoverySession.recordTimeUpdate(event, ownership.isLive);
+         this.historyConfirmation.record(event, !ownership.isLive);
+         this.hearTime()?.(event);
++        this.channel.update((now) => now && { ...now });
+     }
+ 
+     handleActivityEnded(ownership: PlaybackApplicationOwnership): void {

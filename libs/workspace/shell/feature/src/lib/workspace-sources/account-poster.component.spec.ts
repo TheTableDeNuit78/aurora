@@ -458,16 +458,17 @@ describe('AccountPosterComponent (T19 Comptes)', () => {
         const inputs = {
             account: OPEN,
             others: [SALON, CHALET, stalker],
-            canPrepare: true,
+            canTakeOver: true,
         };
         const takeover = (element: HTMLElement) =>
             element.querySelector<HTMLButtonElement>(
                 '[data-test-id="account-takeover"]'
             );
-        // No other Xtream account, or an open one that is not: nothing.
+        // No other Xtream account, an open one that is not, or a phone's app,
+        // which prepares its catalogue too but has no base to write in: nothing.
         for (const none of [
             { ...inputs, others: [stalker] },
-            { ...inputs, canPrepare: false },
+            { ...inputs, canTakeOver: false, canPrepare: true },
         ])
             expect(takeover(render(none).element)).toBeNull();
 

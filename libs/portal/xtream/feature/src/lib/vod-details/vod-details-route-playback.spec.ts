@@ -1,7 +1,8 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { DownloadsService, PcFilmsService } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services';
+import { PcFilmsService } from '@iptvnator/services/pc-films';
 import { XtreamVodDetails } from '@iptvnator/shared/interfaces';
 import { PLAYER_COMING_FILM, PLAYER_DOWNLOAD } from '@iptvnator/ui/playback';
 import { PlaybackDownloadPauseService } from '../account-full/playback-download-pause.service';

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.ts b/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.ts
+index 93449131..cef6b598 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.ts
+@@ -76,7 +76,7 @@ import {
+                 (resumeClicked)="onVodResume($event)"
+                 (favoriteToggled)="onVodFavoriteToggled($event)"
+                 (watchedToggled)="playback.toggleSelectedVodWatched($event)"
+-                [hearInlineTime]="handleInlineTimeUpdate"
++                
+                 (inlinePlaybackClosed)="closeInlinePlayer()"
+                 (streamUrlCopied)="showCopyNotification()"
+                 (resetProgressRequested)="

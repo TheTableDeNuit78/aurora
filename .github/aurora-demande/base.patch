@@ -1,673 +1,1210 @@
-diff --git a/libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.spec.ts b/libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.spec.ts
-index a5874006..3a0f1930 100644
---- a/libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.spec.ts
-+++ b/libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.spec.ts
-@@ -351,21 +351,7 @@ describe('M3uEpgGuideSourceService', () => {
-         expect(service.scopes()[0].label).toBe('CHANNELS.ALL_CHANNELS!');
-     });
- 
--    it('forwards programme search to the bridge, once the typing pauses', async () => {
--        let pause!: () => void;
--        const typed = new Promise<void>((resolve) => (pause = resolve));
--        const found = service.searchPrograms(
--            'typing',
--            undefined,
--            undefined,
--            typed
--        );
--        await new Promise((resolve) => setTimeout(resolve));
--        expect(searchPrograms).not.toHaveBeenCalled();
--        pause();
--        await found;
--        expect(searchPrograms).toHaveBeenCalledWith('typing', 20);
--
-+    it('forwards programme search to the bridge', async () => {
-         searchPrograms.mockResolvedValue([program('a.tv'), program('x')]);
-         const hits = await service.searchPrograms('news');
-         expect(hits.map((hit) => hit.channelId)).toEqual(['0:a', null]);
-diff --git a/libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.ts b/libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.ts
-index 0c907ed4..9f8a5851 100644
---- a/libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.ts
-+++ b/libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.ts
-@@ -11,7 +11,6 @@ import {
-     EpgGuideChannel,
-     EpgGuideScope,
-     EpgGuideSearchHit,
--    EpgGuideSearchUpdate,
-     EpgGuideSource,
-     EpgGuideWindow,
- } from '@iptvnator/ui/epg';
-@@ -285,13 +284,7 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
+index ad033f3d..6d81cef9 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
+@@ -148,7 +148,7 @@
+                 [episodeMetadata]="player.episodeMetadata()"
+                 [seriesTitle]="offlineDetail.kind === 'series' ? title() : null"
+                 [seriesNavigation]="player.navigation()"
+-                [hearTime]="player.timeUpdate"
++                (timeUpdate)="player.timeUpdate($event)"
+                 (closed)="player.close()"
+                 (playbackEnded)="playEpisode(player.ended())"
+                 (previousEpisodeRequested)="
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-playback.service.ts b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-playback.service.ts
+index 94958b87..162f07ef 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-playback.service.ts
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-playback.service.ts
+@@ -150,13 +150,9 @@ export class DownloadOfflinePlaybackService {
+         return { success: true };
      }
  
-     /** Hits carry the row id only when an exact `epgKey` match exists in scope. */
--    async searchPrograms(
--        query: string,
--        signal?: AbortSignal,
--        report?: (update: EpgGuideSearchUpdate) => void,
--        typed?: Promise<void>
--    ): Promise<EpgGuideSearchHit[]> {
--        await typed;
-+    async searchPrograms(query: string): Promise<EpgGuideSearchHit[]> {
-         const programs =
-             (await this.epgBridge.searchPrograms(query, SEARCH_LIMIT)) ?? [];
-         const byKey = new Map<string, EpgGuideChannel>();
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts
-index 4aa05a57..383b0767 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts
-@@ -1092,27 +1092,24 @@ describe('XtreamEpgGuideSourceService', () => {
-         load.mockImplementation(async (_playlist, id) =>
-             id === 102 ? [program(102)] : []
-         );
--        // Idea 57: the guide on this PC, asked at the provider's clock. While
--        // the letters are typed, one search at a time, and the provider asked
--        // nothing (first here: a search over, its pause would hide a request).
-+        const result = await service.searchPrograms('programme');
-+        expect(result).toEqual([
-+            expect.objectContaining({
-+                channelId: '102',
-+                channelName: two.title,
-+            }),
-+        ]);
-+        expect(load.mock.calls.map((call) => call[1])).toEqual([101, 102]);
-+
-+        // Idea 57: the guide on this PC, asked at the provider's clock.
-         const asked = jest.fn().mockResolvedValue([]);
-         Object.assign(window, { electron: { dbSearchProgrammes: asked } });
-         epgOffsetMinutes.set(60);
--        const typed = new Promise<void>(() => undefined);
--        void service.searchPrograms('else', undefined, undefined, typed);
--        void service.searchPrograms('elsewhere', undefined, undefined, typed);
--        expect(asked).toHaveBeenCalledTimes(1);
--        await new Promise((resolve) => setTimeout(resolve));
--        expect(load).not.toHaveBeenCalled();
-+        await service.searchPrograms('elsewhere');
-         Reflect.deleteProperty(window, 'electron');
-         const [{ ahead, nowMs }] = asked.mock.calls[0];
-         expect(ahead).toEqual([101]);
-         expect(Math.round((Date.now() - nowMs) / 60_000)).toBe(60);
--
--        expect(await service.searchPrograms('programme')).toMatchObject([
--            { channelId: '102', channelName: two.title },
--        ]);
--        expect(load.mock.calls.map((call) => call[1])).toEqual([101, 102]);
-     });
- 
-     it('reads what this PC knows before asking the provider, in a search and in the coverage check', async () => {
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-index 4d15774f..e1f05013 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-@@ -36,10 +36,7 @@ import { injectXtreamGuideFavorites } from './xtream-guide-favorites';
- import { xtreamGuideGroupScopes } from './xtream-guide-scopes';
- import { createXtreamGuideCatchUp } from './xtream-live-archive-actions';
- import { createXtreamGuideNowPlaying } from './xtream-guide-now-playing';
--import {
--    searchXtreamGuide,
--    type XtreamGuideSearch,
--} from './xtream-guide-programme-search';
-+import { searchXtreamGuide } from './xtream-guide-programme-search';
- import { xtreamGuideScopeRows } from './xtream-guide-scope-rows';
- import {
-     injectXtreamGuideSchedules,
-@@ -73,10 +70,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
-     private readonly session = signal<AbortController | null>(null);
-     /** The guides on this PC changed: what was read is read anew at the next opening. */
-     private outdated = false;
--    /** One search at a time in the guide on this PC. */
--    private readonly programmeTurn: XtreamGuideSearch['turn'] = {
--        reading: null,
+-    /** A function of its own: the player's `hearTime` is handed it. */
+-    readonly timeUpdate = (event: {
+-        currentTime: number;
+-        duration: number;
+-    }): void => {
++    timeUpdate(event: { currentTime: number; duration: number }): void {
+         this.writer.handleTimeUpdate(event);
 -    };
- 
-     constructor() {
-         merge(this.sources.imported$, this.sources.edited$)
-@@ -371,8 +364,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
-     async searchPrograms(
-         query: string,
-         signal?: AbortSignal,
--        report?: (update: EpgGuideSearchUpdate) => void,
--        typed?: Promise<void>
-+        report?: (update: EpgGuideSearchUpdate) => void
-     ): Promise<EpgGuideSearchHit[]> {
-         return searchXtreamGuide({
-             playlistId: this.playlist()?.id,
-@@ -392,8 +384,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
-                 program,
-             }),
-             report,
--            typed,
--            turn: this.programmeTurn,
-         });
-     }
- }
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts
-index 8eb26643..3712f38e 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts
-@@ -63,7 +63,6 @@ describe('the programme search of an account guide', () => {
-     const read = jest.fn<Promise<EpgProgram[]>, [XtreamLiveChannelItem]>();
-     const checkCurrent = jest.fn();
-     const report = jest.fn();
--    let turn: XtreamGuideSearch['turn'];
- 
-     const search = (more: Partial<XtreamGuideSearch> = {}) =>
-         searchXtreamGuide({
-@@ -83,7 +82,6 @@ describe('the programme search of an account guide', () => {
-                 program: hit,
-             }),
-             report,
--            turn,
-             ...more,
-         });
-     /** « 1 @ 20 »: the channel, the hour. */
-@@ -95,7 +93,6 @@ describe('the programme search of an account guide', () => {
-     const readChannels = () => read.mock.calls.map(([row]) => row.xtream_id);
- 
-     beforeEach(() => {
--        turn = { reading: null };
-         dbSearchProgrammes.mockReset().mockResolvedValue([]);
-         read.mockReset().mockResolvedValue([]);
-         checkCurrent.mockReset();
-@@ -115,8 +112,7 @@ describe('the programme search of an account guide', () => {
-                 answer(20 + index, [looked[0]])
-             )
-         );
--        // Full: the pause in the typing is not waited for.
--        const hits = await search({ typed: new Promise(() => undefined) });
-+        const hits = await search();
- 
-         expect(dbSearchProgrammes.mock.calls).toEqual([
-             [
-@@ -174,79 +170,6 @@ describe('the programme search of an account guide', () => {
-         });
-     });
- 
--    // The lock of the cause (5-GUIDE-RECHERCHE-CHAQUE-LETTRE-F1).
--    it('answers from this PC while the letters are typed, and reads the channels once they pause', async () => {
--        dbSearchProgrammes.mockResolvedValue([answer(21, [others[0]])]);
--        const order = jest.fn(() => null);
--        let pause!: () => void;
--        const typed = new Promise<void>((resolve) => (pause = resolve));
--        const found = search({
--            typed,
--            reader: { order, read, checkCurrent } as never,
--        });
--        await new Promise((resolve) => setTimeout(resolve));
--        expect(report).toHaveBeenCalledTimes(1);
--        expect(lines(report.mock.calls[0][0].matches)).toEqual(['3 @ 21']);
--        expect(order).not.toHaveBeenCalled();
--        expect(read).not.toHaveBeenCalled();
--
--        pause();
--        await found;
--        expect(readChannels()).toEqual([1, 2, 3, 4]);
--
--        // Another letter came with the pause: nothing is read for this one.
--        read.mockClear();
--        checkCurrent.mockReturnValueOnce(undefined).mockImplementation(() => {
--            throw new DOMException('Given up', 'AbortError');
--        });
--        await expect(
--            search({ typed: Promise.resolve() })
--        ).rejects.toMatchObject({ name: 'AbortError' });
--        expect(read).not.toHaveBeenCalled();
--    });
--
--    // Seen by the sixth window: the database answers in line and drops nothing.
--    it('asks this PC one search at a time, and of the letters typed meanwhile only the last', async () => {
--        let answered!: (hits: ProgrammeSearchHit[]) => void;
--        dbSearchProgrammes.mockReturnValueOnce(
--            new Promise((resolve) => (answered = resolve))
--        );
--        let typed = '';
--        /** One letter more gives up the search of the one before. */
--        const type = (query: string) => {
--            typed = query;
--            return search({
--                query,
--                reader: {
--                    order: () => null,
--                    read,
--                    checkCurrent: () => {
--                        if (query !== typed)
--                            throw new DOMException('Given up', 'AbortError');
--                    },
--                } as never,
--            });
--        };
--        const asked = () =>
--            dbSearchProgrammes.mock.calls.map(([{ term }]) => term);
--
--        const givenUp = ['ko', 'koh', 'koh l'].map((query) =>
--            expect(type(query)).rejects.toMatchObject({ name: 'AbortError' })
--        );
--        const kept = type('koh la');
--        await new Promise((resolve) => setTimeout(resolve));
--        expect(asked()).toEqual(['ko']);
--        answered([]);
--        await Promise.all([...givenUp, kept]);
--        expect(asked()).toEqual(['ko', 'koh la']);
--
--        // One that fails leaves its place too.
--        dbSearchProgrammes.mockRejectedValueOnce(new Error('locked'));
--        await type('koh lan');
--        await type('koh lant');
--        expect(asked().slice(2)).toEqual(['koh lan', 'koh lant']);
--    });
--
-     it('never lets what is found elsewhere hide what is looked at', async () => {
-         dbSearchProgrammes.mockResolvedValue(
-             Array.from({ length: 20 }, (_, index) =>
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
-index 9110e79b..88d3e993 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
-@@ -40,10 +40,6 @@ export interface XtreamGuideSearch {
-         program: EpgProgram
-     ) => EpgGuideSearchHit;
-     readonly report?: (update: EpgGuideSearchUpdate) => void;
--    /** Resolves once the typing pauses: no channel is read before. */
--    readonly typed?: Promise<void>;
--    /** The reading of the guide on this PC under way, from one search to the next. */
--    readonly turn: { reading: Promise<void> | null };
- }
- 
- /** A programme the guide on this PC gave, and every channel it is on. */
-@@ -96,11 +92,6 @@ function channelPicker(rows: Channels) {
-  * Idea 57: what the guide already on this PC finds, by its word index — on
-  * now first, then to come. `null` where there is no such guide to ask. An
-  * error finds nothing: the channels are read all the same.
-- *
-- * The app's database runs its queries in line and never drops one: a letter
-- * every 30 ms (Backspace held) against 9 to 118 ms a query would leave the
-- * last word behind all the others. So one is sent at a time, and of the
-- * letters typed meanwhile only the last is asked, as in the Search.
-  */
- function searchThisPc({
-     playlistId,
-@@ -109,28 +100,17 @@ function searchThisPc({
-     scoped,
-     looksAtAll,
-     items,
--    reader,
--    turn,
- }: XtreamGuideSearch): Promise<FoundHere[]> | null {
-     const search = window.electron?.dbSearchProgrammes;
-     if (!search || !playlistId) return null;
--    const free = () => {
--        turn.reading = null;
--    };
-     const read = async () => {
--        while (turn.reading) {
--            await turn.reading;
--            reader.checkCurrent();
--        }
--        const asked = search({
-+        const answers = await search({
-             playlistId,
-             term: query,
-             nowMs,
-             excludeHidden: true,
-             ahead: looksAtAll ? [] : scoped.map(({ xtream_id }) => xtream_id),
-         });
--        turn.reading = asked.then(free, free);
--        const answers = await asked;
-         if (answers.length === 0) return [];
-         const inScope = channelPicker(scoped);
-         const anywhere = channelPicker(items);
-@@ -155,11 +135,10 @@ function searchThisPc({
- 
- /**
-  * The programme search of an account's guide. The guide on this PC answers
-- * first, at each letter and for every channel it knows. Then, the typing
-- * paused and the list not full, the channels are read one by one, as before
-- * it, for what it does not give: a word's middle, a description, a programme
-- * gone by, a channel it does not know — most of an account's, the provider
-- * asked for each.
-+ * first, at once and for every channel it knows. Then the channels are read
-+ * one by one, as before it, for what it does not give: a word's middle, a
-+ * description, a programme gone by, a channel it does not know — most of an
-+ * account's, the provider asked for each.
-  *
-  * What is looked at keeps its place: its channels are read to the last, or to
-  * the limit, whatever was found elsewhere. The lines on screen never move
-@@ -169,9 +148,23 @@ function searchThisPc({
- export async function searchXtreamGuide(
-     search: XtreamGuideSearch
- ): Promise<EpgGuideSearchHit[]> {
--    const { query, scoped, items, reader, hitOf, report, typed } = search;
-+    const { query, scoped, items, reader, hitOf, report } = search;
-     const { order, read, checkCurrent } = reader;
-     const asked = searchThisPc(search);
-+    const catalog = new Map<
-+        string,
-+        { channel: XtreamLiveChannelItem; isScoped: boolean }
-+    >();
-+    // In each, this PC's channels first.
-+    for (const rows of [scoped, items]) {
-+        const listed = rows.filter((item) => !catalog.has(scheduleKey(item)));
-+        const ordered = order(listed, (item) => item);
-+        for (const channel of ordered ? await ordered : listed) {
-+            const key = scheduleKey(channel);
-+            if (!catalog.has(key))
-+                catalog.set(key, { channel, isScoped: rows === scoped });
-+        }
 +    }
  
-     const hits: EpgGuideSearchHit[] = [];
-     /** For each line of `hits`, whether its channel is one looked at. */
-@@ -197,32 +190,8 @@ export async function searchXtreamGuide(
-     if (asked) checkCurrent();
-     for (const { channel, program, isScoped } of here)
-         add(channel, program, isScoped);
--    if (hits.length > 0) {
--        const { size } = new Set([...scoped, ...items].map(scheduleKey));
--        report?.({ matches: hits.slice(), checked: 0, total: size });
--    }
--    // Full: no channel has a line to add.
--    if (isFull(scoped.length > 0)) return hits;
--    if (typed) {
--        await typed;
--        checkCurrent();
--    }
--
--    const catalog = new Map<
--        string,
--        { channel: XtreamLiveChannelItem; isScoped: boolean }
--    >();
--    // In each, this PC's channels first.
--    for (const rows of [scoped, items]) {
--        const listed = rows.filter((item) => !catalog.has(scheduleKey(item)));
--        const ordered = order(listed, (item) => item);
--        for (const channel of ordered ? await ordered : listed) {
--            const key = scheduleKey(channel);
--            if (!catalog.has(key))
--                catalog.set(key, { channel, isScoped: rows === scoped });
--        }
--    }
--
-+    if (hits.length > 0)
-+        report?.({ matches: hits.slice(), checked: 0, total: catalog.size });
-     /** Read again on another channel of the same programme: said already. */
-     const isSaid = (channel: XtreamLiveChannelItem, program: EpgProgram) =>
-         here.some(
-diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts
-index 27dde45f..6e2b5cd3 100644
---- a/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts
-+++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts
-@@ -5,85 +5,18 @@ describe('EpgGuideSearchController', () => {
-     beforeEach(() => jest.useFakeTimers());
-     afterEach(() => jest.useRealTimers());
+     /** What plays next by itself, when the setting allows it. */
+     ended(): OfflineDetailItem | null {
+diff --git a/libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts b/libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts
+index ba3a9d0f..a2ed8ceb 100644
+--- a/libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts
++++ b/libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts
+@@ -25,9 +25,7 @@ class StubPlayerComponent {
+     readonly episodeMetadata = input<unknown>(null);
+     readonly seriesTitle = input<string | null>(null);
+     readonly seriesNavigation = input<unknown>(null);
+-    readonly hearTime = input<
+-        ((event: { currentTime: number; duration: number }) => void) | null
+-    >(null);
++    readonly timeUpdate = output<{ currentTime: number; duration: number }>();
+     readonly closed = output<void>();
+     readonly playbackEnded = output<void>();
+     readonly previousEpisodeRequested = output<void>();
+@@ -148,7 +146,7 @@ export function registerOfflinePlaybackCases(
+             );
+             expect(playDownload).not.toHaveBeenCalled();
  
--    const match: EpgGuideSearchHit = {
--        channelId: 'synthetic',
--        program: {
--            channel: 'synthetic',
--            title: 'Synthetic Programme',
--            start: '2026-11-10T10:00:00Z',
--            stop: '2026-11-10T11:00:00Z',
--            desc: null,
--            category: null,
--        },
+-            player()?.hearTime()?.({ currentTime: 125, duration: 5_400 });
++            player()?.timeUpdate.emit({ currentTime: 125, duration: 5_400 });
+             expect(positions.savePlaybackPosition).toHaveBeenCalledWith(
+                 'playlist-a',
+                 expect.objectContaining({
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.html b/libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.html
+index 67ca03ec..b229125c 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.html
++++ b/libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.html
+@@ -26,7 +26,7 @@
+             (watchedToggled)="onVodWatchedToggled($event)"
+             (downloadRequested)="vodDetailActions.download($event)"
+             (backClicked)="onVodBack()"
+-            [hearInlineTime]="handleInlineTimeUpdate"
++            (inlineTimeUpdated)="handleInlineTimeUpdate($event)"
+             (inlinePlaybackClosed)="closeInlinePlayer()"
+             (streamUrlCopied)="vodDetailActions.notifyCopied()"
+             (resetProgressRequested)="vodDetailActions.resetProgress($event)"
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.spec.ts b/libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.spec.ts
+index ec14e240..9cd288d4 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.spec.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.spec.ts
+@@ -64,9 +64,7 @@ class StubVodDetailsComponent {
+     readonly watchedToggled = output<{ item: unknown; watched: boolean }>();
+     readonly downloadRequested = output<unknown>();
+     readonly backClicked = output<void>();
+-    readonly hearInlineTime = input<
+-        ((event: { currentTime: number; duration: number }) => void) | null
+-    >(null);
++    readonly inlineTimeUpdated = output<unknown>();
+     readonly inlinePlaybackClosed = output<void>();
+     readonly externalPlayRequested = output<unknown>();
+     readonly resetProgressRequested = output<unknown>();
+@@ -690,10 +688,10 @@ describe('StalkerCatalogDetailComponent provider presentation', () => {
+                 contentType: 'vod',
+             },
+         });
+-        const sheet = fixture.debugElement.query(
+-            By.directive(StubVodDetailsComponent)
+-        ).componentInstance as StubVodDetailsComponent;
+-        sheet.hearInlineTime()?.({ currentTime: 95, duration: 100 });
++        fixture.componentInstance.handleInlineTimeUpdate({
++            currentTime: 95,
++            duration: 100,
++        });
+         expect(applyPlaybackPosition).toHaveBeenCalledWith(
+             expect.objectContaining({
+                 playlistId: 'stalker-1',
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.ts b/libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.ts
+index 39bb19eb..d690ccd5 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.ts
+@@ -330,13 +330,12 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
+         },
+     });
+ 
+-    /** A function of its own: the player's `hearTime` is handed it. */
+-    readonly handleInlineTimeUpdate = (event: {
++    handleInlineTimeUpdate(event: {
+         currentTime: number;
+         duration: number;
+-    }): void => {
++    }): void {
+         this.positionWriter.handleTimeUpdate(event);
 -    };
--
--    // The lock of the cause (5-GUIDE-RECHERCHE-CHAQUE-LETTRE-F1).
--    it('asks at each letter, keeps the last answer until the next one, and says when the typing pauses', async () => {
--        const next = { ...match, channelId: 'next' };
--        const asked: string[] = [];
--        const paused: string[] = [];
--        let answer!: (hits: EpgGuideSearchHit[]) => void;
--        let finish!: (hits: EpgGuideSearchHit[]) => void;
--        const controller = new EpgGuideSearchController(
--            (term, _signal, report, typed) => {
--                asked.push(term);
--                answer = (matches) => report({ matches, checked: 0, total: 3 });
--                void typed.then(() => paused.push(term));
--                return new Promise((resolve) => (finish = resolve));
--            }
++    }
+ 
+     closeInlinePlayer(): void {
+         this.playbackRequestId += 1;
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.spec.ts b/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.spec.ts
+index 03cbc916..4ed287d6 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.spec.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.spec.ts
+@@ -76,9 +76,7 @@ class StubStalkerInlineDetailComponent {
+         item: VodDetailsItem;
+         watched: boolean;
+     }>();
+-    readonly hearInlineTime = input<
+-        ((event: { currentTime: number; duration: number }) => void) | null
+-    >(null);
++    readonly inlineTimeUpdated = output<unknown>();
+     readonly inlinePlaybackClosed = output<void>();
+     readonly streamUrlCopied = output<void>();
+     readonly inlineExternalFallbackRequested = output<unknown>();
+@@ -561,9 +559,6 @@ describe('StalkerCollectionDetailComponent', () => {
+                 contentId: '1701',
+             })
+         );
+-        expect(detail.hearInlineTime()).toBe(
+-            fixture.componentInstance.handleInlineTimeUpdate
 -        );
--        controller.setQuery('new');
--        expect(asked).toEqual(['new']);
--        answer([match]);
--        controller.setQuery('news');
--        // A space more is the same word: nothing is asked again.
--        controller.setQuery('news ');
--        expect(controller.query()).toBe('news ');
--        expect(asked).toEqual(['new', 'news']);
--        expect(controller.results()).toEqual([match]);
--        expect(controller.status()).toBe('loading');
--        answer([next]);
--        expect(controller.results()).toEqual([next]);
--        await jest.advanceTimersByTimeAsync(299);
--        expect(paused).toEqual([]);
--        await jest.advanceTimersByTimeAsync(1);
--        expect(paused).toEqual(['news']);
--        expect(controller.results()).toEqual([next]);
--        finish([next]);
--        await jest.advanceTimersByTimeAsync(0);
--        expect(controller.status()).toBe('idle');
+     });
+ 
+     it('ignores a pending payload after the collection detail owner changes and lets the new owner commit', async () => {
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.ts b/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.ts
+index 93449131..4d12d05f 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.ts
+@@ -76,7 +76,7 @@ import {
+                 (resumeClicked)="onVodResume($event)"
+                 (favoriteToggled)="onVodFavoriteToggled($event)"
+                 (watchedToggled)="playback.toggleSelectedVodWatched($event)"
+-                [hearInlineTime]="handleInlineTimeUpdate"
++                (inlineTimeUpdated)="handleInlineTimeUpdate($event)"
+                 (inlinePlaybackClosed)="closeInlinePlayer()"
+                 (streamUrlCopied)="showCopyNotification()"
+                 (resetProgressRequested)="
+@@ -259,13 +259,12 @@ export class StalkerCollectionDetailComponent {
+         this.favorites.toggle(event);
+     }
+ 
+-    /** A function of its own: the player's `hearTime` is handed it. */
+-    readonly handleInlineTimeUpdate = (event: {
++    handleInlineTimeUpdate(event: {
+         currentTime: number;
+         duration: number;
+-    }): void => {
++    }): void {
+         this.playback.handleInlineTimeUpdate(event);
+-    };
++    }
+ 
+     closeInlinePlayer(): void {
+         this.playback.closeInlinePlayer();
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-inline-detail/stalker-inline-detail.component.html b/libs/portal/stalker/feature/src/lib/stalker-inline-detail/stalker-inline-detail.component.html
+index 56e6a43d..2093c519 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-inline-detail/stalker-inline-detail.component.html
++++ b/libs/portal/stalker/feature/src/lib/stalker-inline-detail/stalker-inline-detail.component.html
+@@ -32,7 +32,7 @@
+             (favoriteToggled)="onFavoriteToggled($event)"
+             (watchedToggled)="onWatchedToggled($event)"
+             (backClicked)="onBackClicked()"
+-            [hearInlineTime]="hearInlineTime()"
++            (inlineTimeUpdated)="onInlineTimeUpdated($event)"
+             (inlinePlaybackClosed)="onInlinePlaybackClosed()"
+             (streamUrlCopied)="onStreamUrlCopied()"
+             (resetProgressRequested)="resetProgressRequested.emit($event)"
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-inline-detail/stalker-inline-detail.component.spec.ts b/libs/portal/stalker/feature/src/lib/stalker-inline-detail/stalker-inline-detail.component.spec.ts
+index 1f281fb9..3388c9f4 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-inline-detail/stalker-inline-detail.component.spec.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-inline-detail/stalker-inline-detail.component.spec.ts
+@@ -36,9 +36,7 @@ class StubVodDetailsComponent {
+     readonly favoriteToggled = output<unknown>();
+     readonly watchedToggled = output<{ item: unknown; watched: boolean }>();
+     readonly backClicked = output<void>();
+-    readonly hearInlineTime = input<
+-        ((event: { currentTime: number; duration: number }) => void) | null
+-    >(null);
++    readonly inlineTimeUpdated = output<unknown>();
+     readonly inlinePlaybackClosed = output<void>();
+     readonly externalPlayRequested = output<unknown>();
+     readonly resetProgressRequested = output<unknown>();
+@@ -154,8 +152,6 @@ describe('StalkerInlineDetailComponent provider presentation', () => {
+         fixture.componentRef.setInput('playbackStartPending', true);
+         const watchedToggled = jest.fn();
+         fixture.componentInstance.watchedToggled.subscribe(watchedToggled);
+-        const hearInlineTime = jest.fn();
+-        fixture.componentRef.setInput('hearInlineTime', hearInlineTime);
+         await fixture.whenStable();
+ 
+         const child = fixture.debugElement.query(
+@@ -165,7 +161,6 @@ describe('StalkerInlineDetailComponent provider presentation', () => {
+         expect(child.watchedToggleBusy()).toBe(true);
+         expect(child.watchedToggleReady()).toBe(false);
+         expect(child.playbackStartPending()).toBe(true);
+-        expect(child.hearInlineTime()).toBe(hearInlineTime);
+ 
+         child.watchedToggled.emit({ item: VOD_ITEM, watched: false });
+ 
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-inline-detail/stalker-inline-detail.component.ts b/libs/portal/stalker/feature/src/lib/stalker-inline-detail/stalker-inline-detail.component.ts
+index a16aaa55..343a1a3e 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-inline-detail/stalker-inline-detail.component.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-inline-detail/stalker-inline-detail.component.ts
+@@ -21,7 +21,6 @@ import {
+     STALKER_DETAIL_SIMILAR_PROVIDERS,
+     StalkerDetailSimilar,
+ } from '../stalker-detail-similar';
+-import type { HearPlayerTime } from '@iptvnator/ui/playback';
+ 
+ @Component({
+     selector: 'app-stalker-inline-detail',
+@@ -73,7 +72,10 @@ export class StalkerInlineDetailComponent {
+         item: VodDetailsItem;
+         watched: boolean;
+     }>();
+-    readonly hearInlineTime = input<HearPlayerTime | null>(null);
++    readonly inlineTimeUpdated = output<{
++        currentTime: number;
++        duration: number;
++    }>();
+     readonly inlinePlaybackClosed = output<void>();
+     readonly streamUrlCopied = output<void>();
+     readonly resetProgressRequested = output<VodDetailsItem>();
+@@ -120,6 +122,10 @@ export class StalkerInlineDetailComponent {
+         this.watchedToggled.emit(event);
+     }
+ 
++    onInlineTimeUpdated(event: { currentTime: number; duration: number }) {
++        this.inlineTimeUpdated.emit(event);
++    }
++
+     onInlinePlaybackClosed() {
+         this.inlinePlaybackClosed.emit();
+     }
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.html b/libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.html
+index 50b97fea..67e2d771 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.html
++++ b/libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.html
+@@ -36,7 +36,7 @@
+             [similarSearchReturn]="similarSearchReturn"
+             (playClicked)="onVodPlay($event)"
+             (resumeClicked)="onVodResume($event)"
+-            [hearInlineTime]="handleInlineTimeUpdate"
++            (inlineTimeUpdated)="handleInlineTimeUpdate($event)"
+             (inlinePlaybackClosed)="closeInlinePlayer()"
+             (streamUrlCopied)="showCopyNotification()"
+             (favoriteToggled)="onVodFavoriteToggled($event)"
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.ts b/libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.ts
+index 04960dad..ce0a5a78 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.ts
+@@ -451,13 +451,12 @@ export class StalkerSearchComponent {
+         }
+     }
+ 
+-    /** A function of its own: the player's `hearTime` is handed it. */
+-    readonly handleInlineTimeUpdate = (event: {
++    handleInlineTimeUpdate(event: {
+         currentTime: number;
+         duration: number;
+-    }): void => {
++    }): void {
+         this.vodPlayback.handleInlineTimeUpdate(event);
+-    };
++    }
+ 
+     closeInlinePlayer(): void {
+         this.vodPlayback.closeInlinePlayer();
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.html b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.html
+index 164f2b14..89667761 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.html
++++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.html
+@@ -120,7 +120,7 @@
+                 [seasonLoadStates]="vodSeasonLoadStates()"
+                 (playbackStarted)="handleInlinePlaybackStarted($event)"
+                 (playbackFailed)="handleInlinePlaybackFailed()"
+-                [hearTime]="handleInlineTimeUpdate"
++                (timeUpdate)="handleInlineTimeUpdate($event)"
+                 (closed)="closeInlinePlayer()"
+                 (streamUrlCopied)="showCopyNotification()"
+                 (playbackEnded)="handleInlinePlaybackEnded()"
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts
+index e1b06139..492a68d4 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts
+@@ -785,9 +785,6 @@ describe('StalkerSeriesViewComponent', () => {
+             canNext: true,
+             autoplayEnabled: true,
+         });
+-        expect(inlinePlayer.hearTime()).toBe(
+-            fixture.componentInstance.handleInlineTimeUpdate
+-        );
+         const firstEpisodeKey = inlinePlayer.playbackSessionKey();
+         expect(firstEpisodeKey).not.toBe('');
+ 
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.ts b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.ts
+index 79a7a186..a503f035 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.ts
+@@ -1060,13 +1060,12 @@ export class StalkerSeriesViewComponent implements OnDestroy {
+         this.startingEpisodeId.set(null);
+     }
+ 
+-    /** A function of its own: the player's `hearTime` is handed it. */
+-    readonly handleInlineTimeUpdate = (event: {
++    handleInlineTimeUpdate(event: {
+         currentTime: number;
+         duration: number;
+-    }): void => {
++    }): void {
+         this.positionWriter.handleTimeUpdate(event);
+-    };
++    }
+ 
+     showCopyNotification(): void {
+         if (phoneSaysCopied()) return;
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.test-helpers.ts b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.test-helpers.ts
+index be7807c2..76387adc 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.test-helpers.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.test-helpers.ts
+@@ -60,9 +60,7 @@ export class StubPortalInlinePlayerComponent {
+     readonly seasonPosters = input<unknown>(null);
+     readonly episodePlaybackPositions = input<unknown>(null);
+     readonly seasonLoadStates = input<unknown>(null);
+-    readonly hearTime = input<
+-        ((event: { currentTime: number; duration: number }) => void) | null
+-    >(null);
++    readonly timeUpdate = output<unknown>();
+     /** 3R-EPISODE-ROND-DEMARRAGE-F4: its first picture, and a failure. */
+     readonly playbackStarted = output<unknown>();
+     readonly playbackFailed = output<unknown>();
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
+index 27204e08..4b63d7de 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
+@@ -144,7 +144,7 @@
+                 [providerSilent]="titleFailure.providerSilent()"
+                 (playbackFailed)="handleInlinePlaybackFailed()"
+                 (playbackStarted)="handleInlinePlaybackStarted($event)"
+-                [hearTime]="handleInlineTimeUpdate"
++                (timeUpdate)="handleInlineTimeUpdate($event)"
+                 (closed)="closeInlinePlayer()"
+                 (streamUrlCopied)="showCopyNotification()"
+                 [castAvailable]="tvCast.available"
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts
+index 3d2c4e13..cde4f22b 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts
+@@ -1,4 +1,4 @@
+-import { afterEveryRender, Injector, signal } from '@angular/core';
++import { signal } from '@angular/core';
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { MatSnackBar } from '@angular/material/snack-bar';
+ import { By } from '@angular/platform-browser';
+@@ -615,28 +615,6 @@ describe('SerialDetailsComponent', () => {
+         player.playbackStarted.emit(playback);
+         fixture.detectChanges();
+         expect(container().startingEpisodeId()).toBeNull();
 -
--        // Nothing answers this one: the old lines leave at the pause, and the
--        // wait is said then only (above them, it would push them at a letter).
--        controller.setQuery('newsx');
--        await jest.advanceTimersByTimeAsync(299);
--        expect(controller.results()).toEqual([next]);
--        expect(controller.status()).toBe('idle');
--        await jest.advanceTimersByTimeAsync(1);
--        expect(controller.results()).toEqual([]);
--        expect(controller.status()).toBe('loading');
+-        // 5-FILM-TEMPS-REVERIFIE-LA-FICHE-F1: the sheet hears each second of
+-        // its episode, and is not checked for it.
+-        const hears = jest.spyOn(
+-            fixture.debugElement.injector.get(SerialDetailsPlaybackService),
+-            'handleInlineTimeUpdate'
+-        );
+-        const plays = async (currentTime: number) => {
+-            player.hearTime()?.({ currentTime, duration: 1_500 });
+-            await new Promise((resolve) => setTimeout(resolve, 30));
+-        };
+-        await plays(8);
+-        let checks = 0;
+-        afterEveryRender(() => checks++, {
+-            injector: TestBed.inject(Injector),
+-        });
+-        // The counter asks for a first check itself.
+-        await plays(9);
+-        checks = 0;
+-        await plays(10);
+-        expect(hears).toHaveBeenCalledTimes(3);
+-        expect(checks).toBe(0);
+     });
+ 
+     it('resumes quick start from the stored episode position', async () => {
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts
+index aff0b544..723f6d9b 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts
+@@ -376,14 +376,13 @@ export class SerialDetailsComponent implements OnDestroy {
+         this.playback.closeInlinePlayer();
+     }
+ 
+-    /** A function of its own: the player's `hearTime` is handed it. */
+-    readonly handleInlineTimeUpdate = (event: {
++    handleInlineTimeUpdate(event: {
+         currentTime: number;
+         duration: number;
+-    }): void => {
++    }): void {
+         this.titleFailure.playing(event);
+         this.playback.handleInlineTimeUpdate(event);
+-    };
++    }
+ 
+     /** Its first picture ends the start shown on its row. */
+     handleInlinePlaybackStarted(playback: ResolvedPortalPlayback): void {
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.test-stubs.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.test-stubs.ts
+index 95508e73..9d14eaf8 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.test-stubs.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.test-stubs.ts
+@@ -62,9 +62,7 @@ export class StubPortalInlinePlayerComponent {
+     readonly seasonPosters = input<unknown>(null);
+     readonly episodePlaybackPositions = input<unknown>(null);
+     readonly seasonLoadStates = input<unknown>(null);
+-    readonly hearTime = input<
+-        ((event: { currentTime: number; duration: number }) => void) | null
+-    >(null);
++    readonly timeUpdate = output<unknown>();
+     /** 3R-EPISODE-ROND-DEMARRAGE-F4: its first picture, and a failure. */
+     readonly playbackStarted = output<unknown>();
+     readonly playbackFailed = output<unknown>();
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
+index bf57da92..dc68b54a 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
+@@ -5,8 +5,6 @@ import {
+     output,
+     signal,
+     ChangeDetectionStrategy,
+-    afterEveryRender,
+-    Injector,
+ } from '@angular/core';
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { By } from '@angular/platform-browser';
+@@ -71,9 +69,7 @@ class StubPortalInlinePlayerComponent {
+     readonly sourcePinRequested = output<string>();
+     readonly sourceCheckRequested = output<string>();
+     readonly playbackFailed = output<unknown>();
+-    readonly hearTime = input<
+-        ((event: { currentTime: number; duration: number }) => void) | null
+-    >(null);
++    readonly timeUpdate = output<unknown>();
+     readonly closed = output<void>();
+     readonly backClicked = output<void>();
+     readonly streamUrlCopied = output<void>();
+@@ -475,28 +471,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
+         expect(
+             host.querySelector('app-portal-detail-shell')?.classList
+         ).toContain('shell-host--watch');
 -
--        // Answered before the pause: nothing is waited for after it.
--        controller.setQuery('newsy');
--        finish([match]);
--        await jest.advanceTimersByTimeAsync(300);
--        expect(controller.results()).toEqual([match]);
--        expect(controller.status()).toBe('idle');
--        expect(paused).toEqual(['news', 'newsx']);
--        controller.setQuery('newsx');
+-        // 5-FILM-TEMPS-REVERIFIE-LA-FICHE-F1: the sheet hears each second of
+-        // its film, and is not checked for it.
+-        const hears = jest.spyOn(
+-            fixture.componentInstance['msUi'],
+-            'handleInlineTimeUpdate'
+-        );
+-        const plays = async (currentTime: number) => {
+-            inlinePlayer.hearTime()?.({ currentTime, duration: 5_400 });
+-            await new Promise((resolve) => setTimeout(resolve, 30));
+-        };
+-        await plays(8);
+-        let checks = 0;
+-        afterEveryRender(() => checks++, {
+-            injector: TestBed.inject(Injector),
+-        });
+-        // The counter asks for a first check itself.
+-        await plays(9);
+-        checks = 0;
+-        await plays(10);
+-        expect(hears).toHaveBeenCalledTimes(3);
+-        expect(checks).toBe(0);
+     });
+     // The old sheet's row (fiche-film.md « La rangée des boutons »): Lire ·
+     // Télécharger · ☆ · ⋯ — IPTVnator's « watched » toggle kept before ⋯.
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+index 7a09f11b..b9977cb6 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+@@ -321,7 +321,7 @@
+                 (sourcePinRequested)="pinSource($event)"
+                 (sourceCheckRequested)="checkSource($event)"
+                 (playbackFailed)="onPlaybackFailed()"
+-                [hearTime]="handleInlineTimeUpdate"
++                (timeUpdate)="handleInlineTimeUpdate($event)"
+                 (playbackEnded)="handleInlinePlaybackEnded()"
+                 (closed)="closeInlinePlayer()"
+                 (streamUrlCopied)="showCopyNotification()"
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
+index 772906cc..f4b25a47 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
+@@ -731,11 +731,10 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
+ 
+     readonly playbackLive = this.msUi.playbackLive;
+ 
+-    /** A function of its own: the player's `hearTime` is handed it. */
+-    readonly handleInlineTimeUpdate = (event: InlinePlaybackTime): void => {
++    handleInlineTimeUpdate(event: InlinePlaybackTime): void {
+         this.titleFailure.playing(event);
+         this.msUi.handleInlineTimeUpdate(event);
+-    };
++    }
+ 
+     handleInlinePlaybackEnded(): void {
+         this.playback.flushInlinePosition();
+diff --git a/libs/ui/playback/src/index.ts b/libs/ui/playback/src/index.ts
+index 048c6a1b..09326cd0 100644
+--- a/libs/ui/playback/src/index.ts
++++ b/libs/ui/playback/src/index.ts
+@@ -3,7 +3,6 @@ export * from './lib/fullscreen-episode-panel';
+ export * from './lib/html-video-player/html-video-player.component';
+ export * from '@iptvnator/playback/util';
+ export { missesConnection } from './lib/playback-diagnostic-panel/playback-offline.util';
+-export type { HearPlayerTime } from './lib/playback-history/player-time-update';
+ export * from './lib/player-controls';
+ export * from './lib/live-player-phone/live-player-phone.directive';
+ export { programmeOnClock } from './lib/live-player-phone/live-player-desktop';
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts
+index b71baab5..29176744 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts
+@@ -366,7 +366,7 @@ describe('HtmlVideoPlayerComponent', () => {
+             it('C1: hands the known length to the relay and the controls: the film can seek', async () => {
+                 const openAudioRelay = relayWithoutLength();
+                 fixture.componentRef.setInput('knownDurationSeconds', 10690);
+-                fixture.componentRef.setInput('startTime', () => 14);
++                fixture.componentRef.setInput('startTime', 14);
+ 
+                 const { video } = playEpisode('eac3');
+                 await flush();
+@@ -393,7 +393,7 @@ describe('HtmlVideoPlayerComponent', () => {
+ 
+             it('C2: without it (the evening of 5 Dec), the film cannot seek', async () => {
+                 relayWithoutLength();
+-                fixture.componentRef.setInput('startTime', () => 14);
++                fixture.componentRef.setInput('startTime', 14);
+ 
+                 playEpisode('eac3');
+                 await flush();
+@@ -415,7 +415,7 @@ describe('HtmlVideoPlayerComponent', () => {
+             it('C3: the next episode, given with its channel in the same pass, never keeps the last length', async () => {
+                 const openAudioRelay = relayWithoutLength();
+                 fixture.componentRef.setInput('knownDurationSeconds', 10690);
+-                fixture.componentRef.setInput('startTime', () => 14);
++                fixture.componentRef.setInput('startTime', 14);
+                 playEpisode('eac3');
+                 await flush();
+                 expect(
+@@ -428,7 +428,7 @@ describe('HtmlVideoPlayerComponent', () => {
+                 // offset and the place show the relay reopened for it.
+                 const NEXT = 'https://stream.example/series/u/p/s01e02.mkv';
+                 fixture.componentRef.setInput('knownDurationSeconds', null);
+-                fixture.componentRef.setInput('startTime', () => 30);
++                fixture.componentRef.setInput('startTime', 30);
+                 fixture.componentRef.setInput('channel', {
+                     ...TEST_CHANNEL,
+                     url: NEXT,
+@@ -460,7 +460,7 @@ describe('HtmlVideoPlayerComponent', () => {
+             it('a burst of jumps reaches the shared controls: loading, then paused by Play/Pause', async () => {
+                 relayWithoutLength();
+                 fixture.componentRef.setInput('knownDurationSeconds', 10690);
+-                fixture.componentRef.setInput('startTime', () => 14);
++                fixture.componentRef.setInput('startTime', 14);
+                 playEpisode('eac3');
+                 await flush();
+ 
+@@ -493,7 +493,7 @@ describe('HtmlVideoPlayerComponent', () => {
+             it('a cut on an account is told to the view, which starts the relay again', async () => {
+                 const openAudioRelay = relayWithoutLength();
+                 fixture.componentRef.setInput('knownDurationSeconds', 10690);
+-                fixture.componentRef.setInput('startTime', () => 14);
++                fixture.componentRef.setInput('startTime', 14);
+                 const { video } = playEpisode('eac3');
+                 await flush();
+                 const issues: unknown[] = [];
+@@ -532,11 +532,11 @@ describe('HtmlVideoPlayerComponent', () => {
+             it('a jump through the controls tells the new second at once', async () => {
+                 relayWithoutLength();
+                 fixture.componentRef.setInput('knownDurationSeconds', 10690);
+-                fixture.componentRef.setInput('startTime', () => 14);
++                fixture.componentRef.setInput('startTime', 14);
+                 playEpisode('eac3');
+                 await flush();
+                 const heard: unknown[] = [];
+-                fixture.componentRef.setInput('hearTime', (value: unknown) =>
++                const subscription = component.timeUpdate.subscribe((value) =>
+                     heard.push(value)
+                 );
+ 
+@@ -547,6 +547,7 @@ describe('HtmlVideoPlayerComponent', () => {
+                     { currentTime: 100, duration: 10690, playing: false },
+                     { currentTime: 105, duration: 10690, playing: false },
+                 ]);
++                subscription.unsubscribe();
+             });
+         });
+ 
+@@ -702,7 +703,7 @@ describe('HtmlVideoPlayerComponent', () => {
+         const issues: unknown[] = [];
+         const video = component.videoPlayer.nativeElement;
+         component.channel = TEST_CHANNEL;
+-        component.startTime = () => 1601;
++        component.startTime = 1601;
+         component.playbackIssue.subscribe((issue) => issues.push(issue));
+         Object.defineProperty(video, 'error', {
+             configurable: true,
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index 850df68f..475cd803 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -75,7 +75,7 @@ import { htmlVideoRelayControls } from './html-video-player-relay-controls';
+ import { filmForRelay, relaySourceReach } from './html-video-relay-source';
+ import { followPhoneLive } from './phone-live-connection';
+ import { SlowPlaybackNoticeComponent } from './slow-playback-notice.component';
+-import type { HearPlayerTime } from '../playback-history/player-time-update';
++import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+ import { SubtitlePictureComponent } from './subtitle-picture.component';
+ 
+ const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
+@@ -101,12 +101,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+     /** Channel to play  */
+     @Input() channel!: Channel;
+     @Input() volume = 1;
+-    /**
+-     * Where to start, asked each time the film opens again. A function: the
+-     * second it answers moves with the film, and a value handed anew at each
+-     * report would check this player each time.
+-     */
+-    @Input() startTime: () => number = () => 0;
++    @Input() startTime = 0;
+     @Input() seriesNavigation: SeriesPlaybackNavigation | null = null;
+     readonly isLive = input(true);
+     readonly interactionEnabled = input(true);
+@@ -135,7 +130,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+     );
+     /** See `PlayerControlsComponent.fullscreenTarget`; null keeps the shell. */
+     readonly fullscreenTarget = input<HTMLElement | null>(null);
+-    readonly hearTime = input<HearPlayerTime | null>(null);
++    @Output() timeUpdate = new EventEmitter<PlayerTimeUpdate>();
+     @Output() playbackIssue = new EventEmitter<PlaybackDiagnostic | null>();
+     @Output() playbackEnded = new EventEmitter<void>();
+     @Output() playbackStarted = new EventEmitter<void>();
+@@ -455,9 +450,9 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+         this.videoSession ??= new HtmlVideoElementSession({
+             video: this.videoPlayer.nativeElement,
+             getChannelUrl: () => this.channel?.url,
+-            getStartTime: () => this.startTime(),
++            getStartTime: () => this.startTime,
+             emitPlaybackIssue: (issue) => this.emitPlaybackIssue(issue),
+-            emitTimeUpdate: (value) => this.hearTime()?.(value),
++            emitTimeUpdate: (value) => this.timeUpdate.emit(value),
+             emitPlaybackEnded: () => this.playbackEnded.emit(),
+             emitPlaybackStarted: () => this.playbackStarted.emit(),
+             timeline: () => this.audioRelay?.timeline() ?? null,
+@@ -472,7 +467,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+     private getAudioRelay(): HtmlVideoAudioRelay {
+         this.audioRelay ??= new HtmlVideoAudioRelay({
+             video: this.videoPlayer.nativeElement,
+-            getStartTime: () => this.startTime(),
++            getStartTime: () => this.startTime,
+             onChange: () => this.controlsAdapter.refresh(),
+             play: () => this.handlePlayOperation(),
+             // C329 a: on the phone, the PC's relay through its server.
+diff --git a/libs/ui/playback/src/lib/playback-history/player-time-update.ts b/libs/ui/playback/src/lib/playback-history/player-time-update.ts
+index ab37628f..5c82e360 100644
+--- a/libs/ui/playback/src/lib/playback-history/player-time-update.ts
++++ b/libs/ui/playback/src/lib/playback-history/player-time-update.ts
+@@ -15,11 +15,3 @@ export interface PlayerTimeUpdate {
+      */
+     readonly audioCodec?: string;
+ }
 -
--        // Asked again (another scope), then the field emptied: at once.
--        answer([match]);
--        controller.setQuery('newsx');
--        expect(controller.results()).toEqual([]);
--        answer([match]);
--        controller.setQuery('n');
--        expect(controller.results()).toEqual([]);
--        expect(controller.status()).toBe('idle');
--        controller.destroy();
+-/**
+- * Hears where the film is, about four times a second. Always handed down as
+- * an input, never listened to as an output: a listener written in a template
+- * checks its page, and every page above it, again at each report
+- * (5-FILM-TEMPS-REVERIFIE-LA-FICHE-F1).
+- */
+-export type HearPlayerTime = (event: PlayerTimeUpdate) => void;
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts
+index 001a92fe..578b04b6 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts
+@@ -23,9 +23,7 @@ class StubWebPlayerViewComponent {
+     readonly seriesNavigation = input<unknown>(null);
+     readonly alternativeSources = input<unknown[]>([]);
+     readonly providerSilent = input(false);
+-    readonly hearTime = input<
+-        ((event: { currentTime: number; duration: number }) => void) | null
+-    >(null);
++    readonly timeUpdate = output<{ currentTime: number; duration: number }>();
+     readonly alternativeSourceRequested = output<string>();
+     readonly playbackFailed = output<unknown>();
+     readonly playbackEnded = output<void>();
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts
+index 9a7b68d5..a1753bbd 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts
+@@ -61,7 +61,7 @@ class StubWebPlayerViewComponent {
+     readonly alternativeSourceRequested = output<string>();
+     readonly sourceCheckRequested = output<string>();
+     readonly playbackFailed = output<unknown>();
+-    readonly hearTime = input<unknown>(null);
++    readonly timeUpdate = output<unknown>();
+     readonly playbackEnded = output<void>();
+     readonly previousEpisodeRequested = output<void>();
+     readonly nextEpisodeRequested = output<void>();
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-pause.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-pause.spec.ts
+index b29f6431..20ed5175 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-pause.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-pause.spec.ts
+@@ -21,9 +21,7 @@ class StubWebPlayerViewComponent {
+     readonly seriesNavigation = input<unknown>(null);
+     readonly alternativeSources = input<unknown[]>([]);
+     readonly providerSilent = input(false);
+-    readonly hearTime = input<
+-        ((event: { currentTime: number; duration: number }) => void) | null
+-    >(null);
++    readonly timeUpdate = output<{ currentTime: number; duration: number }>();
+     readonly alternativeSourceRequested = output<string>();
+     readonly playbackFailed = output<unknown>();
+     readonly playbackEnded = output<void>();
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
+index 22309a85..fadf7cf3 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
+@@ -622,7 +622,7 @@ class StubWebPlayerViewComponent {
+     readonly alternativeSourceRequested = output<string>();
+     readonly sourceCheckRequested = output<string>();
+     readonly playbackFailed = output<unknown>();
+-    readonly hearTime = input<unknown>(null);
++    readonly timeUpdate = output<unknown>();
+     readonly playbackEnded = output<void>();
+     readonly previousEpisodeRequested = output<void>();
+     readonly nextEpisodeRequested = output<void>();
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts
+index 25556809..1e9afcd5 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts
+@@ -24,9 +24,7 @@ class StubWebPlayerViewComponent {
+     readonly seriesNavigation = input<unknown>(null);
+     readonly alternativeSources = input<unknown[]>([]);
+     readonly providerSilent = input(false);
+-    readonly hearTime = input<
+-        ((event: { currentTime: number; duration: number }) => void) | null
+-    >(null);
++    readonly timeUpdate = output<{ currentTime: number; duration: number }>();
+     readonly alternativeSourceRequested = output<string>();
+     readonly playbackFailed = output<unknown>();
+     readonly playbackEnded = output<void>();
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-up-next.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-up-next.spec.ts
+index ebf4c7db..6b2474ef 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-up-next.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-up-next.spec.ts
+@@ -21,9 +21,7 @@ class StubWebPlayerViewComponent {
+     readonly seriesNavigation = input<unknown>(null);
+     readonly alternativeSources = input<unknown[]>([]);
+     readonly providerSilent = input(false);
+-    readonly hearTime = input<
+-        ((event: { currentTime: number; duration: number }) => void) | null
+-    >(null);
++    readonly timeUpdate = output<{ currentTime: number; duration: number }>();
+     readonly alternativeSourceRequested = output<string>();
+     readonly playbackFailed = output<unknown>();
+     readonly playbackEnded = output<void>();
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
+index 2020347f..212d9ca6 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
+@@ -126,7 +126,7 @@
+                 (sourceCheckRequested)="sourceCheckRequested.emit($event)"
+                 (playbackFailed)="playbackFailed.emit($event)"
+                 (playbackStarted)="playbackStarted.emit($event)"
+-                [hearTime]="onTimeUpdate"
++                (timeUpdate)="onTimeUpdate($event)"
+                 (playbackEnded)="onPlaybackEnded()"
+                 (previousEpisodeRequested)="onPreviousEpisodeRequested()"
+                 (nextEpisodeRequested)="onNextEpisodeRequested()"
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts
+index cc1186db..2cf6f9e9 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts
+@@ -36,9 +36,7 @@ class StubWebPlayerViewComponent {
+     readonly seriesNavigation = input<unknown>(null);
+     readonly alternativeSources = input<unknown[]>([]);
+     readonly providerSilent = input(false);
+-    readonly hearTime = input<
+-        ((event: { currentTime: number; duration: number }) => void) | null
+-    >(null);
++    readonly timeUpdate = output<{ currentTime: number; duration: number }>();
+     // A tripwire: the real view lost this output (3R-LECTEURS-HTML5-SEUL-F5,
+     // U1, with its PlaybackFallbackRequest type).
+     readonly alternativeSourceRequested = output<string>();
+@@ -463,40 +461,6 @@ describe('PortalInlinePlayerComponent', () => {
+         expect(idle()).toBeNull();
+     });
+ 
+-    // 5-FILM-TEMPS-REVERIFIE-LA-FICHE-F1: the same, four times a second.
+-    it('hands its page each second of the film, and checks nothing', async () => {
+-        const heard: number[] = [];
+-        fixture.componentRef.setInput(
+-            'hearTime',
+-            (event: { currentTime: number }) => heard.push(event.currentTime)
+-        );
+-        fixture.componentRef.setInput('playback', {
+-            streamUrl: 'https://example.test/vod/1.mp4',
+-            title: 'Movie',
+-        });
+-        fixture.detectChanges();
+-        await fixture.whenStable();
+-        const view = fixture.debugElement.query(
+-            By.directive(StubWebPlayerViewComponent)
+-        ).componentInstance as StubWebPlayerViewComponent;
+-        let checks = 0;
+-        afterEveryRender(() => checks++, {
+-            injector: TestBed.inject(Injector),
+-        });
+-        const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+-        // The counter asks for a first check itself.
+-        await settle();
+-        checks = 0;
+-
+-        view.hearTime()?.({ currentTime: 8, duration: 5_400 });
+-        await settle();
+-        view.hearTime()?.({ currentTime: 9, duration: 5_400 });
+-        await settle();
+-
+-        expect(heard).toEqual([8, 9]);
+-        expect(checks).toBe(0);
 -    });
 -
-     it('publishes matches and progress while the provider is still scanning', async () => {
-+        const match: EpgGuideSearchHit = {
-+            channelId: 'synthetic',
-+            program: {
-+                channel: 'synthetic',
-+                title: 'Synthetic Programme',
-+                start: '2026-11-10T10:00:00Z',
-+                stop: '2026-11-10T11:00:00Z',
-+                desc: null,
-+                category: null,
-+            },
-+        };
-         let finish!: (hits: EpgGuideSearchHit[]) => void;
-         const controller = new EpgGuideSearchController((...[, , report]) => {
-             report({ matches: [match], checked: 1, total: 4000 });
-@@ -127,16 +60,11 @@ describe('EpgGuideSearchController', () => {
-     it('distinguishes a failed provider search from a successful search with no results', async () => {
-         const search = jest
-             .fn<Promise<EpgGuideSearchHit[]>, unknown[]>()
--            .mockResolvedValueOnce([match])
-             .mockRejectedValue(new Error('synthetic outage'));
-         const controller = new EpgGuideSearchController(search);
--        controller.setQuery('sampl');
--        await jest.advanceTimersByTimeAsync(0);
--        expect(controller.results()).toEqual([match]);
-         controller.setQuery('sample');
-         await jest.advanceTimersByTimeAsync(300);
-         expect(controller.status()).toBe('error');
--        expect(controller.results()).toEqual([]);
-         search.mockResolvedValue([]);
-         controller.setQuery('sample');
-         await jest.advanceTimersByTimeAsync(300);
-diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts
-index 60dc0c95..135e8900 100644
---- a/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts
-+++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts
-@@ -1,20 +1,12 @@
- import { computed, signal } from '@angular/core';
- import { EpgGuideSearchHit, EpgGuideSearchUpdate } from './epg-guide-source';
+     describe('with strip country prefix enabled', () => {
+         beforeEach(async () => {
+             TestBed.resetTestingModule();
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
+index 167ad85a..cc06d09c 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
+@@ -31,10 +31,7 @@ import type { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
+ import { SettingsStore } from '@iptvnator/services';
+ import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
+ import type { PlayerMediaTitle, PlayerUpNextItem } from '../player-controls';
+-import type {
+-    HearPlayerTime,
+-    PlayerTimeUpdate,
+-} from '../playback-history/player-time-update';
++import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+ import {
+     FULLSCREEN_CHANNEL_PANEL,
+     type FullscreenChannelPanelContext,
+@@ -360,7 +357,7 @@ export class PortalInlinePlayerComponent {
+     /** The now-playing bar's Close button: back to browse, no navigation.
+      * Leaving the page is the detail shell's sticky Back, not this bar's. */
+     readonly closed = output<void>();
+-    readonly hearTime = input<HearPlayerTime | null>(null);
++    readonly timeUpdate = output<PlayerTimeUpdate>();
+     readonly streamUrlCopied = output<void>();
+     /** A TV is reachable: « Sur la télé » in the bar (C228 d). */
+     readonly castAvailable = input(false);
+@@ -479,11 +476,10 @@ export class PortalInlinePlayerComponent {
+     readonly onViewportActivity = (): void =>
+         this.headerControls.notifyActivity();
  
--/** No letter for this long: the typing pauses. */
--const SEARCH_PAUSE_MS = 300;
-+const SEARCH_DEBOUNCE_MS = 300;
- const SEARCH_MAX_RESULTS = 20;
- /** Shortest query that runs a search — and shows the results panel. */
- export const EPG_GUIDE_SEARCH_MIN_LENGTH = 2;
+-    /** A function of its own: the view's `hearTime` is handed it. */
+-    readonly onTimeUpdate = (event: PlayerTimeUpdate): void => {
+-        this.hearTime()?.(event);
++    onTimeUpdate(event: PlayerTimeUpdate): void {
++        this.timeUpdate.emit(event);
+         this.miniLink.noteTime(event);
+-    };
++    }
  
--/**
-- * The programme search. The source is asked at each letter: what this PC knows
-- * answers without waiting, and `typed` tells it when the typing pauses, for
-- * what it asks of a provider (5-GUIDE-RECHERCHE-CHAQUE-LETTRE-F1: each letter
-- * emptied the list, then waited 300 ms before asking anyone). The last answer
-- * stays on screen until the next one, or until that pause.
-- * Abandon the old request when the term changes.
-- */
-+/** Debounced programme search. Abandon the old request when the term changes. */
- export class EpgGuideSearchController {
-     readonly query = signal('');
-     readonly results = signal<EpgGuideSearchHit[]>([]);
-@@ -35,77 +27,49 @@ export class EpgGuideSearchController {
-         private readonly search?: (
-             query: string,
-             signal: AbortSignal,
--            report: (update: EpgGuideSearchUpdate) => void,
--            typed: Promise<void>
-+            report: (update: EpgGuideSearchUpdate) => void
-         ) => Promise<EpgGuideSearchHit[]>
-     ) {
-         this.enabled = typeof search === 'function';
-     }
+     onCopied(): void {
+         this.streamUrlCopied.emit();
+diff --git a/libs/ui/playback/src/lib/vod-details/vod-details.component.html b/libs/ui/playback/src/lib/vod-details/vod-details.component.html
+index 9788597b..0b518d5f 100644
+--- a/libs/ui/playback/src/lib/vod-details/vod-details.component.html
++++ b/libs/ui/playback/src/lib/vod-details/vod-details.component.html
+@@ -204,7 +204,7 @@
+             [playback]="playback"
+             [overview]="meta.description ?? null"
+             [year]="meta.year ?? null"
+-            [hearTime]="hearInlineTime()"
++            (timeUpdate)="onInlineTimeUpdate($event)"
+             (closed)="closeInlinePlayback()"
+             (streamUrlCopied)="onStreamUrlCopied()"
+         />
+diff --git a/libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts b/libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts
+index b1aaa549..9e29ece8 100644
+--- a/libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts
++++ b/libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts
+@@ -55,7 +55,7 @@ class StubPortalInlinePlayerComponent {
+     readonly playback = input<unknown>(null);
+     readonly overview = input<string | null>(null);
+     readonly year = input<string | null>(null);
+-    readonly hearTime = input<unknown>(null);
++    readonly timeUpdate = output<{ currentTime: number; duration: number }>();
+     readonly closed = output<void>();
+     readonly backClicked = output<void>();
+     readonly streamUrlCopied = output<void>();
+@@ -170,10 +170,8 @@ describe('VodDetailsComponent offline playback', () => {
+         await fixture.whenStable();
+     };
  
-     setQuery(query: string): void {
--        // A space more, before or after: the same word, asked already.
--        if (query !== this.query() && query.trim() === this.query().trim()) {
--            this.query.set(query);
--            return;
--        }
--        // The same words asked again (another scope, a guide refreshed): the
--        // hits on screen are of what was there before.
--        const isTyping = query !== this.query();
-         this.query.set(query);
-         this.destroy();
-+        this.results.set([]);
-         this.progress.set(null);
-         const term = query.trim();
-         const search = this.search;
--        const isAsked = term.length >= EPG_GUIDE_SEARCH_MIN_LENGTH && !!search;
--        if (!isTyping || !isAsked) this.results.set([]);
--        if (!isAsked) {
-+        if (term.length < EPG_GUIDE_SEARCH_MIN_LENGTH || !search) {
-             this.status.set('idle');
-             return;
-         }
-         const request = new AbortController();
-         this.request = request;
--        // Said above the lines: at each letter, it would push them down and up.
--        this.status.update((said) =>
--            said === 'idle' && this.results().length > 0 ? said : 'loading'
--        );
--        let isAnswered = false;
--        const show = (hits: readonly EpgGuideSearchHit[]) => {
--            isAnswered = true;
--            this.results.set(hits.slice(0, SEARCH_MAX_RESULTS));
--        };
--        const typed = new Promise<void>((resolve) => {
--            this.timer = window.setTimeout(() => {
--                if (!isAnswered) this.results.set([]);
--                this.status.set('loading');
--                resolve();
--            }, SEARCH_PAUSE_MS);
--        });
--        const ask = async () => {
-+        this.status.set('loading');
-+        this.timer = window.setTimeout(async () => {
-             try {
-                 const hits = await search(
-                     term,
-                     request.signal,
-                     ({ matches, checked, total }) => {
-                         if (request.signal.aborted) return;
--                        show(matches);
-+                        this.results.set(matches.slice(0, SEARCH_MAX_RESULTS));
-                         this.progress.set({ checked, total });
--                    },
--                    typed
-+                    }
-                 );
--                if (request.signal.aborted) return;
--                window.clearTimeout(this.timer);
--                show(hits);
--                this.progress.set(null);
--                this.status.set('idle');
-+                if (!request.signal.aborted) {
-+                    this.results.set(hits.slice(0, SEARCH_MAX_RESULTS));
-+                    this.progress.set(null);
-+                    this.status.set('idle');
-+                }
-             } catch {
--                if (request.signal.aborted) return;
--                window.clearTimeout(this.timer);
--                if (!isAnswered) this.results.set([]);
--                this.progress.set(null);
--                this.status.set('error');
-+                if (!request.signal.aborted) {
-+                    this.progress.set(null);
-+                    this.status.set('error');
-+                }
-             }
--        };
--        void ask();
-+        }, SEARCH_DEBOUNCE_MS);
-     }
- 
-     destroy(): void {
-diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-source.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-source.ts
-index f6f474d0..8bac0980 100644
---- a/libs/ui/epg/src/lib/epg-guide/epg-guide-source.ts
-+++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-source.ts
-@@ -136,16 +136,11 @@ export interface EpgGuideSource {
-     ): void;
-     /** Results identify catalogue entries independently of the selected scope. */
-     readonly searchAcrossScopes?: boolean;
--    /**
--     * Optional programme search; the toolbar hides its field when absent.
--     * Asked at each letter: `typed` resolves once the typing pauses, and is
--     * waited for before anything long or asked of a provider.
--     */
-+    /** Optional programme search; the toolbar hides its field when absent. */
-     searchPrograms?(
-         query: string,
-         signal?: AbortSignal,
--        report?: (update: EpgGuideSearchUpdate) => void,
--        typed?: Promise<void>
-+        report?: (update: EpgGuideSearchUpdate) => void
-     ): Promise<EpgGuideSearchHit[]>;
-     readonly catchUp?: EpgGuideCatchUp;
- }
-diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts
-index 5a768890..488920d4 100644
---- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts
-+++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts
-@@ -1150,9 +1150,9 @@ describe('EpgGuideComponent', () => {
-             Date.parse(program.start) + 60 * 60_000
+-    it('passes the host-owned session key and listener unchanged to inline playback', async () => {
++    it('passes the host-owned session key unchanged to inline playback', async () => {
+         await render();
+-        const hearInlineTime = jest.fn();
+-        fixture.componentRef.setInput('hearInlineTime', hearInlineTime);
+         fixture.componentRef.setInput('inlinePlayback', {
+             streamUrl: 'https://portal.example/movie.mp4',
+             title: 'Catalog Movie',
+@@ -184,12 +182,10 @@ describe('VodDetailsComponent offline playback', () => {
+             By.css('app-portal-inline-player')
+         ).componentInstance as {
+             playbackSessionKey(): string;
+-            hearTime(): unknown;
+         };
+         expect(inlinePlayer.playbackSessionKey()).toBe(
+             'stalker-host-owned-key'
          );
+-        expect(inlinePlayer.hearTime()).toBe(hearInlineTime);
+     });
  
--        // The host is asked at each letter: no pause is waited for.
-         component.onSearchQueryChange('now');
--        await new Promise((resolve) => setTimeout(resolve));
-+        // The controller debounces for 300ms before it asks the host.
-+        await new Promise((resolve) => setTimeout(resolve, 400));
-         await settle(fixture);
+     // Window 4's « Tu regardes » (idea 24, c938a8c80): the pause screen
+diff --git a/libs/ui/playback/src/lib/vod-details/vod-details.component.ts b/libs/ui/playback/src/lib/vod-details/vod-details.component.ts
+index 2fa5abd3..4e7ad5de 100644
+--- a/libs/ui/playback/src/lib/vod-details/vod-details.component.ts
++++ b/libs/ui/playback/src/lib/vod-details/vod-details.component.ts
+@@ -57,7 +57,6 @@ import { createVodLocalDownloadState } from './vod-download-state.util';
+ import { createVodFavoritePulse } from './vod-favorite-pulse';
+ import { createVodSimilarInPortals } from './vod-similar-in-portals.state';
+ import { vodTmdbMatch } from './vod-tmdb-match.util';
+-import type { HearPlayerTime } from '../playback-history/player-time-update';
  
-         const shifted = new Date(Date.parse(program.start) + 60 * 60_000);
+ /**
+  * Unified VOD details component for both Xtream and Stalker portals.
+@@ -170,8 +169,11 @@ export class VodDetailsComponent {
+     /** Emitted when download is requested (parent handles URL construction) */
+     readonly downloadRequested = output<VodDetailsItem>();
+ 
+-    /** The host's: each second of the film played here. */
+-    readonly hearInlineTime = input<HearPlayerTime | null>(null);
++    /** Emitted when inline playback position changes */
++    readonly inlineTimeUpdated = output<{
++        currentTime: number;
++        duration: number;
++    }>();
+ 
+     /** Emitted when the inline player should be closed */
+     readonly inlinePlaybackClosed = output<void>();
+@@ -431,6 +433,10 @@ export class VodDetailsComponent {
+         return this.localDownload.resumePausedDownload();
+     }
+ 
++    onInlineTimeUpdate(event: { currentTime: number; duration: number }): void {
++        this.inlineTimeUpdated.emit(event);
++    }
++
+     closeInlinePlayback(): void {
+         this.inlinePlaybackClosed.emit();
+     }
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts
+index 73964dc3..de6d0d6a 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts
+@@ -38,7 +38,7 @@ function harness(enabled = true) {
+         cuts: { heard: jest.fn() },
+         recoverySession: { recordTimeUpdate: jest.fn() },
+         historyConfirmation: { record: jest.fn() },
+-        hearTime: () => emit,
++        timeUpdate: { emit },
+     } as unknown as WebPlayerViewInstance;
+     const tick = (currentTime: number) =>
+         WebPlayerViewComponent.prototype.handleTimeUpdate.call(
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
+index 8701e2f9..1eca7c8d 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
+@@ -23,9 +23,9 @@
+                     [reconnecting]="reconnecting()"
+                     [placeAwaited]="placeAwaited()"
+                     [askPlace]="askEnginePlace"
+-                    [startTime]="effectiveStartTime"
++                    [startTime]="effectiveStartTime()"
+                     [seriesNavigation]="seriesNavigation()"
+-                    [hearTime]="application.hearTime"
++                    (timeUpdate)="handleTimeUpdate($event, application)"
+                     (playbackIssue)="handlePlaybackIssue($event, binding)"
+                     (playbackStarted)="handlePlaybackStarted(binding)"
+                     (playbackReconnecting)="handlePlaybackReconnecting(binding)"
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts
+index 9c30b776..4f8aa9f8 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts
+@@ -1,5 +1,4 @@
+ import { ClipboardModule } from '@angular/cdk/clipboard';
+-import { afterEveryRender, Injector } from '@angular/core';
+ import {
+     ComponentFixture,
+     DeferBlockBehavior,
+@@ -26,7 +25,6 @@ import {
+ import { VodSourceRowComponent } from '@iptvnator/ui/components';
+ import { of } from 'rxjs';
+ import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
+-import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+ import {
+     StubFullscreenChannelPanelComponent,
+     StubHtmlVideoPlayerComponent,
+@@ -271,9 +269,7 @@ describe('WebPlayerViewComponent recovery integration', () => {
+             currentTime: number;
+             duration: number;
+         }> = [];
+-        fixture.componentRef.setInput('hearTime', (event: PlayerTimeUpdate) =>
+-            timeUpdates.push(event)
+-        );
++        component.timeUpdate.subscribe((event) => timeUpdates.push(event));
+         setPlayback({
+             streamUrl: 'https://example.com/program-a.m3u8',
+             isLive: false,
+@@ -317,9 +313,7 @@ describe('WebPlayerViewComponent recovery integration', () => {
+             currentTime: number;
+             duration: number;
+         }> = [];
+-        fixture.componentRef.setInput('hearTime', (event: PlayerTimeUpdate) =>
+-            timeUpdates.push(event)
+-        );
++        component.timeUpdate.subscribe((event) => timeUpdates.push(event));
+         setPlayback({
+             streamUrl: 'https://example.com/current-movie.m3u8',
+             isLive: false,
+@@ -337,50 +331,6 @@ describe('WebPlayerViewComponent recovery integration', () => {
+         expect(html5().startTime()).toBe(37);
+     });
+ 
+-    // 5-FILM-TEMPS-REVERIFIE-LA-FICHE-F1: listened to in the templates, each
+-    // report, four a second, checked the player, its page and all above it.
+-    it.each([
+-        ['a film', false, 9],
+-        ['a channel', true, 0],
+-    ] as const)(
+-        'checks nothing while %s plays on, and still knows where to start it again',
+-        async (_what, isLive, second) => {
+-            const heard: number[] = [];
+-            fixture.componentRef.setInput(
+-                'hearTime',
+-                (event: PlayerTimeUpdate) => heard.push(event.currentTime)
+-            );
+-            setPlayback({ isLive });
+-            await render();
+-            const settle = () =>
+-                new Promise((resolve) => setTimeout(resolve, 30));
+-            const plays = async (currentTime: number) => {
+-                html5().timeUpdate.emit({
+-                    currentTime,
+-                    duration: 120,
+-                    playing: true,
+-                });
+-                await settle();
+-            };
+-            // Its first second says that it started.
+-            await plays(1);
+-            let checks = 0;
+-            afterEveryRender(() => checks++, {
+-                injector: TestBed.inject(Injector),
+-            });
+-            // The counter asks for a first check itself.
+-            await settle();
+-            checks = 0;
+-
+-            await plays(8);
+-            await plays(9);
+-
+-            expect(checks).toBe(0);
+-            expect(heard).toEqual([1, 8, 9]);
+-            expect(html5().startTime()).toBe(second);
+-        }
+-    );
+-
+     it('preserves the latest VOD position across a same-source retry', async () => {
+         setPlayback({
+             streamUrl: 'https://example.com/retry-movie.m3u8',
+@@ -582,7 +532,6 @@ describe('WebPlayerViewComponent recovery integration', () => {
+             'isLive',
+             'sourceRevision',
+             'token',
+-            'hearTime',
+         ]);
+         const inspected = `${String(applicationToken)} ${String(sourceRevisionToken)} ${JSON.stringify({ applicationToken, sourceRevisionToken, ownership })}`;
+         for (const sentinel of sentinels) {
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+index 9dc09342..30347359 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+@@ -43,10 +43,7 @@ import { FullscreenChannelPanelComponent } from '../fullscreen-channel-panel/ful
+ import { HtmlVideoPlayerComponent } from '../html-video-player/html-video-player.component';
+ import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
+ import { PlaybackHistoryConfirmation } from '../playback-history/playback-history-confirmation';
+-import type {
+-    HearPlayerTime,
+-    PlayerTimeUpdate,
+-} from '../playback-history/player-time-update';
++import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+ import {
+     type PlayerMediaTitle,
+     PlayerUpNextItem,
+@@ -153,7 +150,7 @@ export class WebPlayerViewComponent implements OnDestroy {
+     /** C425 B: the host's provider sends nothing for this film or episode. */
+     readonly providerSilent = input(false);
+ 
+-    readonly hearTime = input<HearPlayerTime | null>(null);
++    readonly timeUpdate = output<PlayerTimeUpdate>();
+     readonly alternativeSourceRequested = output<string>();
+     readonly sourceCheckRequested = output<string>();
+     readonly playbackFailed = output<PlaybackDiagnosticCode>();
+@@ -308,24 +305,19 @@ export class WebPlayerViewComponent implements OnDestroy {
+     readonly resolvedMediaTitle = computed(() =>
+         resolveWebPlayerMediaTitle(this.mediaTitle(), this.resolvedPlayback())
+     );
+-    readonly renderedApplications = computed(() => {
++    readonly renderedApplications = computed<
++        readonly PlaybackApplicationOwnership[]
++    >(() => {
+         if (this.liveAutoFormat.pending()) return [];
+         const binding = this.activeBinding();
+         if (!binding) return [];
+ 
+-        const application: PlaybackApplicationOwnership = {
+-            binding,
+-            isLive: this.resolvedIsLive(),
+-            sourceRevision: this.playbackSourceRevisionToken(),
+-            token: this.playbackApplicationToken(),
+-        };
+         return [
+             Object.freeze({
+-                ...application,
+-                // Made with its application, never in the template: a new
+-                // function at each check would be a new input each time.
+-                hearTime: (event: PlayerTimeUpdate) =>
+-                    this.handleTimeUpdate(event, application),
++                binding,
++                isLive: this.resolvedIsLive(),
++                sourceRevision: this.playbackSourceRevisionToken(),
++                token: this.playbackApplicationToken(),
+             }),
+         ];
+     });
+@@ -433,7 +425,7 @@ export class WebPlayerViewComponent implements OnDestroy {
+             return;
+         this.recoverySession.recordTimeUpdate(event, ownership.isLive);
+         this.historyConfirmation.record(event, !ownership.isLive);
+-        this.hearTime()?.(event);
++        this.timeUpdate.emit(event);
+     }
+ 
+     handleActivityEnded(ownership: PlaybackApplicationOwnership): void {
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts
+index 447d3452..425c1ead 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts
+@@ -1,9 +1,6 @@
+ import { Component, input, output } from '@angular/core';
+ import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
+-import type {
+-    HearPlayerTime,
+-    PlayerTimeUpdate,
+-} from '../playback-history/player-time-update';
++import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+ 
+ /**
+  * Player stand-ins for WebPlayerViewComponent specs. They mirror the real
+@@ -37,15 +34,9 @@ export class StubHtmlVideoPlayerComponent {
+     readonly placeAwaited = input(false);
+     /** 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: before the engine's tries. */
+     readonly askPlace = input<(() => Promise<unknown>) | null>(null);
+-    /** Handed as a function; `startTime()` is what it answers now. */
+-    readonly startsAt = input<() => number>(() => 0, { alias: 'startTime' });
+-    readonly startTime = (): number => this.startsAt()();
++    readonly startTime = input(0);
+     readonly seriesNavigation = input<unknown>(null);
+-    readonly hearTime = input<HearPlayerTime | null>(null);
+-    /** The film's second moves on, as the player tells it. */
+-    readonly timeUpdate = {
+-        emit: (event: PlayerTimeUpdate): void => this.hearTime()?.(event),
+-    };
++    readonly timeUpdate = output<PlayerTimeUpdate>();
+     readonly playbackIssue = output<PlaybackDiagnostic | null>();
+     readonly playbackStarted = output<void>();
+     readonly playbackReconnecting = output<void>();

@@ -10,6 +10,7 @@
             [account]="account"
             [others]="otherAccounts()"
             [canPrepare]="canPrepareOpen() || phonePrepares()"
+            [canTakeOver]="canPrepareOpen()"
             [busy]="openAccountBusy()"
             [catalogue]="openCatalogue()"
             [deleteStep]="openAccountDeleteStep()"

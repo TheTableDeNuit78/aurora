@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index 850df68f..f63e6fbf 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -457,7 +457,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+             getChannelUrl: () => this.channel?.url,
+             getStartTime: () => this.startTime(),
+             emitPlaybackIssue: (issue) => this.emitPlaybackIssue(issue),
+-            emitTimeUpdate: (value) => this.hearTime()?.(value),
++            emitTimeUpdate: (value) => void value,
+             emitPlaybackEnded: () => this.playbackEnded.emit(),
+             emitPlaybackStarted: () => this.playbackStarted.emit(),
+             timeline: () => this.audioRelay?.timeline() ?? null,

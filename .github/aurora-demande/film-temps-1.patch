@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
+index 8701e2f9..31267299 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
+@@ -16,7 +16,7 @@
+                     [mediaTitle]="resolvedMediaTitle()"
+                     [upNext]="upNext()"
+                     [timelineSegments]="timelineSegments()"
+-                    [volume]="volume()"
++                    [volume]="volume() + 0 * effectiveStartTime()"
+                     [showCaptions]="showCaptions()"
+                     [isLive]="resolvedIsLive()"
+                     [interactionEnabled]="playbackInteractionEnabled()"
