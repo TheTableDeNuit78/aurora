@@ -4,7 +4,6 @@ import { expect, test } from './fixtures';
 import { setSwitch } from './e2e-helpers';
 import { configureMockProviderBackend } from './provider-target-route';
 import { waitForSheetHeadSettled } from './sheet-head.helpers';
-import { filmsGardes, importFini } from './telephone-import.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -32,8 +31,8 @@ async function boite(locator: Locator) {
 }
 
 /** Le compte ajouté ; rend son adresse, sans la page. */
-async function ajouterCompte(page: Page, name?: string): Promise<string> {
-    await addXtreamPortal(page, { ...COMPTE, name });
+async function ajouterCompte(page: Page): Promise<string> {
+    await addXtreamPortal(page, COMPTE);
     return page.url().replace(/\/vod.*$/, '');
 }
 
@@ -216,18 +215,17 @@ interface Serie {
 }
 
 /**
- * La réponse du fournisseur à une demande, changée par l'essai (comme
+ * La réponse de `get_series_info` changée par l'essai (comme
  * `rewriteSeriesEpisodesToMp4`, posée après `interceptXtreamRequests`, elle
  * passe avant lui ; posée deux fois, la dernière seule répond).
  */
-async function changerLaReponse<T>(
+async function changerLaSerie(
     page: Page,
-    action: string,
-    changer: (reponse: T) => void
+    changer: (serie: Serie) => void
 ): Promise<void> {
     await page.route('**/localhost:3000/xtream**', async (route) => {
         const original = new URL(route.request().url());
-        if (original.searchParams.get('action') !== action) {
+        if (original.searchParams.get('action') !== 'get_series_info') {
             await route.fallback();
             return;
         }
@@ -236,46 +234,9 @@ async function changerLaReponse<T>(
             if (key !== 'targetId') mockUrl.searchParams.set(key, value);
         });
         const response = await route.fetch({ url: mockUrl.toString() });
-        const body = (await response.json()) as { payload: T };
+        const body = (await response.json()) as { payload: Serie };
         changer(body.payload);
         await route.fulfill({ response, json: body });
-    });
-}
-
-async function changerLaSerie(
-    page: Page,
-    changer: (serie: Serie) => void
-): Promise<void> {
-    await changerLaReponse(page, 'get_series_info', changer);
-}
-
-/** Loin des numéros du faux fournisseur : celui d'une copie en 4K. */
-const COPIE_4K = 9_000_000;
-
-/** Chaque film listé une seconde fois, en 4K ; sa fiche est celle du film. */
-async function ajouterLes4K(page: Page): Promise<void> {
-    await changerLaReponse<
-        Array<{ stream_id: number; name: string; added?: string }>
-    >(page, 'get_vod_streams', (films) => {
-        films.push(
-            ...films.map((film) => ({
-                ...film,
-                stream_id: film.stream_id + COPIE_4K,
-                name: `${film.name} 4K`,
-                // La plus ancienne : la 1re carte reste celle du film.
-                added: '1',
-            }))
-        );
-    });
-    await page.route('**/localhost:3000/xtream**', async (route) => {
-        const demande = new URL(route.request().url());
-        const film = Number(demande.searchParams.get('vod_id'));
-        if (film < COPIE_4K) {
-            await route.fallback();
-            return;
-        }
-        demande.searchParams.set('vod_id', String(film - COPIE_4K));
-        await route.fallback({ url: demande.toString() });
     });
 }
 
@@ -451,22 +412,6 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
             expect(
                 await page.evaluate(() => document.documentElement.scrollWidth)
             ).toBeLessThanOrEqual(TELEPHONE.width);
-
-            // App mobile, 3.57 (Hugo, 23 déc. 2026 à 13:46 : « si on peut
-            // avoir un bouton bande annonce oui ») : sur chaque fiche, même
-            // quand le film n'en a pas (YouTube la cherche) ; un rond de plus,
-            // sur la ligne de « Favoris ».
-            await waitForSheetHeadSettled(page);
-            await pictureForCase(page, 'mobile-357-film');
-            const annonce = boutons.locator('[data-testid="vod-trailer"]');
-            await expect(annonce).toBeVisible();
-            await expect(annonce).toHaveText(/^\s*Bande-annonce\s*$/);
-            const favori = boutons.locator(
-                '[data-testid="vod-favorite-toggle"]'
-            );
-            expect(Math.round((await boite(annonce)).y)).toBe(
-                Math.round((await boite(favori)).y)
-            );
         });
 
         // App mobile, 3.41 (Hugo, 23 déc. 2026 à 02:54 : « Quand je clique sur
@@ -671,120 +616,6 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
         });
     });
 
-    // 4.34 (Hugo, 23 déc. 2026 à 03:22 : « Je ne veux plus du tout que
-    // l'application mobile passe par le PC. Tout doit se gérer directement
-    // dans l'application ») : les autres copies d'un film, que le PC cherche
-    // dans sa base, l'app les trouve dans les listes qu'elle garde.
-    test('dans l’app, « Autres sources » : la copie 4K du compte et le film de l’autre compte, vérifié sans le PC ; l’épingle y reste', async ({
-        page,
-    }) => {
-        test.setTimeout(120_000);
-        const verifies: Array<{ url: string; method: string }> = [];
-        await page.route(
-            '**/localhost:3000/v1/aurora/stream-probe',
-            async (route) => {
-                const demande = route.request();
-                if (demande.method() === 'POST')
-                    verifies.push(demande.postDataJSON());
-                await route.fulfill({
-                    headers: {
-                        'access-control-allow-headers': 'content-type',
-                        'access-control-allow-origin': '*',
-                    },
-                    json: { status: 200, latencyMs: 120 },
-                });
-            }
-        );
-        await ajouterLes4K(page);
-        // L'app, que son petit serveur dit par `AuroraPhone`, garde les listes
-        // de chaque compte ouvert.
-        await page.addInitScript(() => {
-            Object.assign(window, { AuroraPhone: { tell: () => undefined } });
-        });
-        let base = '';
-        for (const [rang, compte] of [
-            'Compte du salon',
-            'Mon compte',
-        ].entries()) {
-            base = await ajouterCompte(page, compte);
-            await importFini(page);
-            await expect
-                .poll(() => filmsGardes(page), { timeout: 20_000 })
-                .toBe(rang + 1);
-        }
-        await ouvrirFiche(page, base);
-
-        const menu = page.getByTestId('vod-more-menu');
-        const ligne = page.getByTestId('vod-menu-sources');
-        const sources = menu.locator('app-vod-source-row');
-        const autre = sources.filter({ hasText: 'Compte du salon' });
-        const ouvrirLeMenu = async () => {
-            await waitForSheetHeadSettled(page);
-            await page.locator('[data-testid="vod-more-menu"]').tap();
-            await expect(menu).toBeVisible();
-        };
-
-        await ouvrirLeMenu();
-        await expect
-            .soft(ligne)
-            .toContainText('Autres sources', { timeout: 10_000 });
-        await pictureForCase(page, 'tel-sources-menu');
-        await expect(ligne).toBeVisible();
-        await ligne.tap();
-
-        await test.step('un compte par ligne, ses copies dessous, dans l’écran ; rien n’est encore demandé', async () => {
-            await expect(sources).toHaveCount(2);
-            await expect(
-                sources.filter({ hasText: 'Mon compte' })
-            ).toContainText('Actuelle');
-            await expect(
-                menu.locator('.sources-menu__variants-toggle')
-            ).toHaveText([/2 copies/, /2 copies/]);
-            await toutPose(page);
-            await pictureForCase(page, 'tel-sources');
-            const cadre = await boite(menu);
-            // Aux marges de la fiche, des deux côtés, le nom du film entier.
-            expect(cadre.x).toBeCloseTo(16, 0);
-            expect(cadre.x + cadre.width).toBeCloseTo(TELEPHONE.width - 16, 0);
-            const nom = menu.locator('.sources-menu__title');
-            expect(
-                await nom.evaluate((el) => el.scrollWidth - el.clientWidth)
-            ).toBeLessThanOrEqual(0);
-            expect(cadre.y + cadre.height).toBeLessThanOrEqual(
-                TELEPHONE.height
-            );
-            expect(verifies).toEqual([]);
-        });
-
-        await test.step('« Vérifier » : l’app le demande au fournisseur elle-même, une fois', async () => {
-            await autre.locator('.source-tag--action').tap();
-            await expect(autre).toContainText('disponible');
-            expect(verifies).toEqual([
-                expect.objectContaining({
-                    method: 'HEAD',
-                    url: expect.stringContaining(
-                        `/movie/${COMPTE.username}/${COMPTE.password}/`
-                    ),
-                }),
-            ]);
-        });
-
-        await test.step('« Épingler » : l’app rouverte, la copie est encore épinglée', async () => {
-            const epingle = autre.locator('.source-row__action--quiet');
-            await expect(epingle).toHaveText('Épingler');
-            await epingle.tap();
-            // Le menu se referme, comme au PC : l'épingle se lit en le rouvrant.
-            await expect(menu).toBeHidden();
-            await ouvrirLeMenu();
-            await ligne.tap();
-            await expect(epingle).toHaveText('Épinglée');
-            await page.reload();
-            await ouvrirLeMenu();
-            await ligne.tap();
-            await expect(epingle).toHaveText('Épinglée');
-        });
-    });
-
     test('une série : la barre posée sur l’image, ses boutons, ses saisons, ses épisodes et « ⋯ », puis une seule saison, puis une saison de 60 épisodes', async ({
         page,
     }, testInfo) => {
@@ -815,12 +646,6 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
             expect(
                 Math.abs((await boite(champ)).width - rangee.width)
             ).toBeLessThan(2);
-            // 3.57 : « Bande-annonce » ici aussi, comme sur la fiche d'un film.
-            await waitForSheetHeadSettled(page);
-            await pictureForCase(page, 'mobile-357-serie');
-            await expect(
-                boutons.locator('[data-testid="series-trailer"]')
-            ).toHaveText(/^\s*Bande-annonce\s*$/);
         });
 
         await test.step('ses épisodes en liste, chacun comme la maquette', async () => {

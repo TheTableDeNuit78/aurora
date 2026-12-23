@@ -83,7 +83,6 @@ export * from './lib/search-text-fold.util';
 export * from './lib/short-search-term.util';
 export * from './lib/folded-text-filter.util';
 export * from './lib/near-title.util';
-export * from './lib/film-source-match.util';
 export * from './lib/title-normalization.util';
 export * from './lib/tmdb.interface';
 export * from './lib/vod-source.interface';
@@ -156,7 +155,6 @@ export * from './lib/phone-app';
 export * from './lib/phone-app-back';
 export * from './lib/phone-app-film';
 export * from './lib/phone-app-place';
-export * from './lib/phone-database';
 export * from './lib/phone-network';
 
 export * from './lib/playlist-source-identity.util';

@@ -59,8 +59,6 @@ describe('WorkspaceShellXtreamImportService', () => {
 
     describe('import overlay visibility', () => {
         const activeImportSessionId = signal<string | null>(null);
-        const isCancellingImport = signal(false);
-        const runtime = { isElectron: false };
         const isImporting = signal(false);
         const isFirstImport = signal(true);
         const activeImportContentType = signal<
@@ -102,8 +100,6 @@ describe('WorkspaceShellXtreamImportService', () => {
         beforeEach(() => {
             jest.useFakeTimers();
             activeImportSessionId.set(null);
-            isCancellingImport.set(false);
-            runtime.isElectron = false;
             isImporting.set(false);
             isFirstImport.set(true);
             activeImportContentType.set(null);
@@ -125,7 +121,6 @@ describe('WorkspaceShellXtreamImportService', () => {
                         provide: XtreamStore,
                         useValue: {
                             activeImportSessionId,
-                            isCancellingImport,
                             isImporting,
                             isFirstImport,
                             contentLoadStateByType,
@@ -150,10 +145,7 @@ describe('WorkspaceShellXtreamImportService', () => {
                             isWorking: isRefreshWorking,
                         },
                     },
-                    {
-                        provide: RuntimeCapabilitiesService,
-                        useValue: runtime,
-                    },
+                    { provide: RuntimeCapabilitiesService, useValue: {} },
                     {
                         provide: WorkspaceShellRouteStateService,
                         useValue: {
@@ -355,38 +347,6 @@ describe('WorkspaceShellXtreamImportService', () => {
             advance(0);
             expect(service.showAuroraLoadingScreen()).toBe(false);
         });
-
-        it.each([
-            { where: 'on the PC', pc: true, app: false, offered: true },
-            {
-                where: 'in the phone app (4.18)',
-                pc: false,
-                app: true,
-                offered: true,
-            },
-            {
-                where: 'never in a browser',
-                pc: false,
-                app: false,
-                offered: false,
-            },
-        ])(
-            'offers « Arrêter la synchronisation » $where',
-            ({ pc, app, offered }) => {
-                runtime.isElectron = pc;
-                const phone = globalThis as { AuroraPhone?: unknown };
-                if (app) phone.AuroraPhone = { tell: jest.fn() };
-                try {
-                    expect(service.canCancelXtreamImport()).toBe(false);
-                    activeImportSessionId.set('session-1');
-                    expect(service.canCancelXtreamImport()).toBe(offered);
-                    isCancellingImport.set(true);
-                    expect(service.canCancelXtreamImport()).toBe(false);
-                } finally {
-                    delete phone.AuroraPhone;
-                }
-            }
-        );
 
         it('"Ouvrir Aurora" closes the ready screen at once', () => {
             remoteImport(AURORA_LOADING_SCREEN_DELAY_MS + 50);

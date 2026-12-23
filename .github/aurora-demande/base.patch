@@ -1,589 +1,215 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-films.e2e.ts b/apps/web-e2e/src/aurora-telephone-films.e2e.ts
-index 4b03c3bb..7886e1a1 100644
---- a/apps/web-e2e/src/aurora-telephone-films.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-films.e2e.ts
-@@ -1,5 +1,4 @@
- import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
--import { pictureForCase } from './case-picture.helpers';
- import { setSwitch } from './e2e-helpers';
- import { expect, test } from './fixtures';
- import { configureMockProviderBackend } from './provider-target-route';
-@@ -257,7 +256,7 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
-         page,
-         request,
-     }) => {
--        test.setTimeout(150_000);
-+        test.setTimeout(120_000);
-         await ouvrirFilms(page);
- 
-         await test.step('la vitrine du compte : ses cartes, sur ses ajouts les plus récents', async () => {
-@@ -980,46 +979,6 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
-                 animations: 'disabled',
-             });
-         });
+diff --git a/apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts b/apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts
+index ae12db17..9698854c 100644
+--- a/apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts
+@@ -813,210 +813,4 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
+             await page.context().close();
+         }
+     });
 -
--        // 4.46 (Hugo, 23 déc. 2026, #2704 : « faudrait adapter le pc aux
--        // mobiles ») : Android ferme l'app quand il veut, le PC ne fait que
--        // cacher sa fenêtre. Relue, la page a la même étape de l'historique que
--        // celle que l'app rouvre, et plus rien d'autre en mémoire.
--        await test.step('l’app rouverte par Android : Films a encore « Non vus » et Netflix', async () => {
--            await page.setViewportSize(TELEPHONE);
--            await page.addInitScript(() => {
--                Object.assign(window, {
--                    AuroraPhone: { tell: () => undefined },
+-    test('la fiche, puis le lecteur, se montrent dès le toucher, sans un instant vide ; le compte pris : « Compte plein » d’abord', async ({
+-        browser,
+-    }, testInfo) => {
+-        test.setTimeout(150_000);
+-        const { page } = await telephone(browser, []);
+-        const compte = await compterLesPlaces(page);
+-        const clip = makeSoundClip({ indexFirst: true });
+-        let films = 0;
+-        await page.route(
+-            (url) =>
+-                url.origin === MOCK_SERVER &&
+-                url.pathname.startsWith('/movie/'),
+-            (route) => {
+-                films++;
+-                return fulfillBytes(route, clip);
+-            }
+-        );
+-        await page.route(
+-            `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/audio-relay**`,
+-            (route) => route.fulfill({ status: 404 })
+-        );
+-        const cdp = await page.context().newCDPSession(page);
+-        let ecrans: { quand: number; donnees: string }[] = [];
+-        cdp.on('Page.screencastFrame', (image) => {
+-            ecrans.push({
+-                quand: (image.metadata.timestamp ?? 0) * 1000,
+-                donnees: image.data,
+-            });
+-            void cdp
+-                .send('Page.screencastFrameAck', { sessionId: image.sessionId })
+-                .catch(() => undefined);
+-        });
+-        /** Ce qui se voit à chaque image de l'écran, et les vraies images, du toucher jusqu'à `fini`. */
+-        const toucher = async (
+-            nom: string,
+-            sel: string,
+-            fini: () => Promise<unknown>
+-        ) => {
+-            ecrans = [];
+-            await cdp.send('Page.startScreencast', {
+-                format: 'jpeg',
+-                quality: 80,
+-                maxWidth: 195,
+-                maxHeight: 422,
+-                everyNthFrame: 1,
+-            });
+-            await page.evaluate(() => {
+-                const vu = (selecteur: string) =>
+-                    [...document.querySelectorAll(selecteur)].some((e) => {
+-                        const r = e.getBoundingClientRect();
+-                        if (r.width < 40 || r.height < 12) return false;
+-                        if (r.bottom <= 0 || r.top >= innerHeight) return false;
+-                        let opacite = 1;
+-                        for (
+-                            let x: Element | null = e;
+-                            x;
+-                            x = x.parentElement
+-                        ) {
+-                            const style = getComputedStyle(x);
+-                            if (
+-                                style.display === 'none' ||
+-                                style.visibility === 'hidden'
+-                            )
+-                                return false;
+-                            opacite *= Number(style.opacity);
+-                        }
+-                        return opacite > 0.05;
+-                    });
+-                const suivi = {
+-                    clic: 0,
+-                    fini: false,
+-                    images: [] as { ms: number; vu: string }[],
+-                };
+-                Object.assign(window, { __suivi: suivi });
+-                document.addEventListener(
+-                    'click',
+-                    () => (suivi.clic ||= Date.now()),
+-                    { capture: true, once: true }
+-                );
+-                const image = () => {
+-                    if (suivi.clic) {
+-                        const la = [
+-                            vu('app-grid-list mat-card') && 'liste',
+-                            vu('app-content-hero .details__title') && 'fiche',
+-                            vu('app-portal-inline-player .player-shell') &&
+-                                'lecteur',
+-                        ].filter(Boolean);
+-                        suivi.images.push({
+-                            ms: Date.now() - suivi.clic,
+-                            vu: la.join('+') || 'VIDE',
+-                        });
+-                    }
+-                    if (!suivi.fini) requestAnimationFrame(image);
+-                };
+-                requestAnimationFrame(image);
+-            });
+-            await page.waitForTimeout(400);
+-            await page.locator(sel).first().tap();
+-            await fini();
+-            await page.waitForTimeout(700);
+-            const { clic, images } = await page.evaluate(() => {
+-                const suivi = (
+-                    window as unknown as {
+-                        __suivi: {
+-                            clic: number;
+-                            fini: boolean;
+-                            images: { ms: number; vu: string }[];
+-                        };
+-                    }
+-                ).__suivi;
+-                suivi.fini = true;
+-                return suivi;
+-            });
+-            await cdp.send('Page.stopScreencast');
+-            const changements = images.filter(
+-                (x, i) => x.vu !== images[i - 1]?.vu
+-            );
+-            const vides = images.filter((x) => x.vu === 'VIDE');
+-            const suite = changements
+-                .map((x) => `${x.ms} ms ${x.vu}`)
+-                .join(' → ');
+-            const dit = `${nom} : ${suite} ; ${images.length} images, ${vides.length} vides`;
+-            // Huit vraies images de l'écran : la dernière peinte à chaque instant.
+-            const planche = await browser.newPage({
+-                viewport: { width: 560, height: 610 },
+-            });
+-            const vignettes = [0, 30, 60, 100, 150, 220, 320, 600].map((t) => {
+-                const image = ecrans.filter((x) => x.quand - clic <= t).at(-1);
+-                const peinte = image ? Math.round(image.quand - clic) : '—';
+-                return `<figure><img src="data:image/jpeg;base64,${image?.donnees ?? ''}"><figcaption>${t} ms (peinte à ${peinte})</figcaption></figure>`;
+-            });
+-            await planche.setContent(
+-                `<style>body{margin:4px;background:#fff;font:10px sans-serif}p{margin:0 0 4px}div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}figure{margin:0}img{width:130px;height:270px;object-fit:contain;background:#f0f}</style><p>${dit}</p><div>${vignettes.join('')}</div>`
+-            );
+-            await planche.screenshot({
+-                path: testInfo.outputPath(`fiche-lecteur-${nom}.png`),
+-            });
+-            await planche.close();
+-            return { dit, images, vides };
+-        };
+-        const fiche = page.locator('app-content-hero .details__title').first();
+-        const lire = '[data-testid="vod-primary-action"]';
+-        const video = page.locator('app-portal-inline-player video').first();
+-        try {
+-            compte.prises = 1;
+-            await joindreLePc(page);
+-            await page.goto(`/workspace/xtreams/${PORTAIL.id}/vod`);
+-            const carte = 'app-grid-list mat-card';
+-            await expect(page.locator(carte).first()).toBeVisible({
+-                timeout: 30_000,
+-            });
+-            await page.waitForTimeout(2_500);
+-
+-            const versLaFiche = await toucher('la-fiche', carte, async () => {
+-                await expect(fiche).toBeVisible({ timeout: 20_000 });
+-                await expect(page.locator(lire).first()).toBeVisible({
+-                    timeout: 20_000,
 -                });
 -            });
--            await page.reload();
--            await page.getByTestId('bottom-tab-movies').tap();
--            await expect(page).toHaveURL(/\/vod/);
--            const vus = page.getByTestId('catalog-watch-pill');
--            const plateforme = page.getByTestId('catalog-platform-pill');
--            const lignes = page.getByTestId('catalog-choice-row');
--            const titres = page.locator(
--                'app-grid-list.grid-list--aurora .grid-list__grid > mat-card .title'
--            );
--            const gardes = ['Quantum Comet', 'Crimson Skylark', 'Nova Relay'];
--            await expect(plateforme).toBeVisible({ timeout: 20_000 });
--            await expect(titres.first()).toBeVisible({ timeout: 20_000 });
--            await importFini(page);
--            await vus.tap();
--            await lignes.nth(1).tap();
--            await expect(vus).toHaveText(/^\s*Non vus\s*$/);
--            await expect(lignes).toHaveCount(0);
--            await plateforme.tap();
--            await lignes.nth(1).tap();
--            await expect(titres).toHaveText(gardes);
 -
--            await page.reload();
--            await expect.soft(titres).toHaveText(gardes, { timeout: 20_000 });
--            await pictureForCase(page, 'tel-films-rouvert');
--            await expect(vus).toHaveText(/^\s*Non vus\s*$/);
--            await expect(vus).toHaveClass(/is-on/);
--            await expect(plateforme).toHaveText(/^\s*Netflix\s*$/);
--        });
-     });
- 
-     test('pendant l’import : l’écran de chargement ne couvre jamais Films rempli, la vitrine garde sa place ; les cartes disent leur langue', async ({
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.spec.ts
-index 53c656a2..8890b0e8 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.spec.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.spec.ts
-@@ -125,34 +125,6 @@ describe('createCatalogPhonePlace', () => {
-         expect(restore).toHaveBeenCalledTimes(1);
-     });
- 
--    // APK-MOBILE.md, 4.46: TMDB gives a platform's titles a hundred at a time.
--    it.each(['enough of them', 'the last of them', 'a refusal'])(
--        'waits for the titles of a platform, up to %s',
--        (end) => {
--            place({ count: 400 });
--            const { catalog, size, shown } = films(100);
--            const more = signal(true);
--            const appendFailed = signal(false);
--            const chosen = signal({ key: 'netflix', label: 'Netflix' });
--            open(
--                Object.assign(catalog, {
--                    platforms: { chosen, more, appendFailed },
--                })
--            );
--            settle();
--            size.set(250);
--            settle();
--            expect(shown()).toBe(250);
--            expect(restore).not.toHaveBeenCalled();
--
--            if (end === 'enough of them') size.set(450);
--            else if (end === 'a refusal') appendFailed.set(true);
--            else more.set(false);
--            settle();
--            expect(restore).toHaveBeenCalledTimes(1);
--        }
--    );
--
-     it('leaves another list alone, and the right one once the user has touched it', () => {
-         place({ list: 'a|vod|8' });
-         const { catalog } = films(1000);
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.ts
-index 1a16b606..f0bfbb0f 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.ts
-@@ -35,7 +35,6 @@ export type CatalogPhoneList = Pick<
-     | 'isPaginatedContentLoading'
-     | 'hasMore'
-     | 'loadMore'
--    | 'platforms'
- >;
- 
- /**
-@@ -45,8 +44,7 @@ export type CatalogPhoneList = Pick<
-  * the place is kept with the history entry; the page that wrote it still has
-  * the other, and goes by that one.
-  *
-- * Xtream only: its list is all in memory, and grows to the same cards at once
-- * — a platform's, as TMDB gives its titles.
-+ * Xtream only: its list is all in memory, and grows to the same cards at once.
-  * Built in the page's injection context; returns what keeps a new place.
-  */
- export function createCatalogPhonePlace(
-@@ -68,11 +66,6 @@ export function createCatalogPhonePlace(
-             !catalog.isPaginatedContentLoading() &&
-             !!catalog.paginatedContent()?.length &&
-             list() === place.list;
--        const short = () =>
--            (catalog.paginatedContent()?.length ?? 0) < place.count &&
--            catalog.platforms?.chosen() != null &&
--            catalog.platforms.more() &&
--            !catalog.platforms.appendFailed();
-         const stop = () => {
-             waiting = false;
-             wait.destroy();
-@@ -83,14 +76,11 @@ export function createCatalogPhonePlace(
-         // Once the list is the right one, a frame later: the page sets its
-         // category as it opens, which brings the list back to its first cards.
-         const wait = effect(() => {
--            // Read here too: the last titles may come and change nothing.
--            short();
-             if (!ready()) return;
-             requestAnimationFrame(() => {
-                 if (!waiting || !untracked(ready)) return;
--                untracked(() => grow(catalog, place.count));
--                if (untracked(short)) return;
-                 stop();
-+                untracked(() => grow(catalog, place.count));
-                 requestAnimationFrame(() => restore(place));
-             });
-         });
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
-index 55d61c8e..c45669bb 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
-@@ -57,7 +57,6 @@ import { createCatalogTopTitleReturn } from './catalog-top-title-return';
- import { createStalkerCatalogHandoff } from './stalker-catalog-handoff';
- import { createCategoryContentShowcase } from './category-content-showcase';
- import { createCatalogShowcaseToolbar } from './catalog-showcase-toolbar';
--import { createCatalogPhoneRefinements } from './catalog-phone-refinements';
- import { createCatalogPhoneSheets } from './catalog-phone-sheets';
- import { type CategoryContentItem } from './category-content-item';
- import { createCatalogListPlace } from './catalog-list-place';
-@@ -267,10 +266,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
-         this.listKey,
-         this.catalog
-     );
--    /** Closed by Android, the phone app opens the list as narrowed as it was. */
--    private readonly phoneRefinements = createCatalogPhoneRefinements(
--        this.catalog
--    );
-     private readonly routeCategory = signal<{ id: string | null } | null>(null);
-     private initializedRoute: {
-         category: { id: string | null };
-@@ -310,7 +305,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
-                     this.catalog.clearSelectedItem();
-                 } else {
-                     this.catalog.initialize(category.id);
--                    this.phoneRefinements.listOpened();
-                     this.catalog.setSearchQuery?.(this.routeTerm());
-                 }
-                 this.stalkerHandoff.open(
-diff --git a/libs/portal/shared/util/src/lib/portal-catalog-facade.ts b/libs/portal/shared/util/src/lib/portal-catalog-facade.ts
-index 48f4ee1e..0c44edfb 100644
---- a/libs/portal/shared/util/src/lib/portal-catalog-facade.ts
-+++ b/libs/portal/shared/util/src/lib/portal-catalog-facade.ts
-@@ -90,14 +90,6 @@ export interface PortalCatalogPlatforms {
-     retry(): void;
- }
- 
--/** What a list is narrowed to and sorted by, beside its category and search. */
--export interface PortalCatalogRefinements {
--    readonly sort: PortalCatalogSortMode;
--    readonly watch: PortalWatchStateFilter;
--    /** The platform's key. */
--    readonly platform: string | null;
--}
--
- /** A title hidden by hand: its screen and its name as the provider lists it. */
- export interface PortalCatalogHiddenTitle {
-     readonly type: 'vod' | 'series';
-@@ -235,13 +227,6 @@ export interface PortalCatalogFacade<
-     readonly positionsLoad?: PortalCatalogPositionsLoad;
-     readonly mergeDuplicates?: PortalCatalogMergeDuplicates;
-     readonly platforms?: PortalCatalogPlatforms;
--    /**
--     * Optional (APK-MOBILE.md, 4.46): the phone app keeps them, and puts them
--     * back in the page it opens after Android closed it. An order put back is
--     * for that page only: never written as the user's own.
--     */
--    readonly refinements?: Signal<PortalCatalogRefinements>;
--    restoreRefinements?(kept: PortalCatalogRefinements): void;
-     /** Where else an empty search in a category finds its words. */
-     readonly searchElsewhere?: Signal<
-         readonly PortalCatalogSearchElsewhere[] | null
-diff --git a/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts b/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts
-index a7a70824..a8c45556 100644
---- a/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts
-@@ -105,8 +105,6 @@ describe('createXtreamPlatforms', () => {
-         refuse(): void;
-     }[];
-     let enabled: boolean;
--    /** TMDB's list of the platforms, given at once unless a test says. */
--    let listing: () => Promise<(typeof NETFLIX)[]>;
-     let platforms: ReturnType<typeof createXtreamPlatforms>;
- 
-     /** Lets the promises land, then the effects they wake. */
-@@ -116,21 +114,17 @@ describe('createXtreamPlatforms', () => {
-             TestBed.tick();
-         }
-     };
--    const build = () => {
-+    const create = async () => {
-         platforms = TestBed.runInInjectionContext(() =>
-             createXtreamPlatforms(store)
-         );
-         TestBed.tick();
--    };
--    const create = async () => {
--        build();
-         await settle();
-     };
- 
-     beforeEach(async () => {
-         asks = [];
-         enabled = true;
--        listing = async () => [NETFLIX, DISNEY];
-         type.set('vod');
-         filter.set(null);
-         visibleCount.set(2);
-@@ -142,7 +136,7 @@ describe('createXtreamPlatforms', () => {
-                     provide: PlatformTitlesService,
-                     useValue: {
-                         available: () => enabled,
--                        platforms: () => listing(),
-+                        platforms: async () => [NETFLIX, DISNEY],
-                         titles: (
-                             _kind: string,
-                             platform: typeof NETFLIX,
-@@ -161,17 +155,12 @@ describe('createXtreamPlatforms', () => {
-             ],
-         });
-     });
--    afterEach(() => {
--        jest.useRealTimers();
--        jest.restoreAllMocks();
--    });
-+    afterEach(() => jest.restoreAllMocks());
- 
-     it('offers nothing without TMDB, nor on Direct', async () => {
-         enabled = false;
-         await create();
-         expect(platforms.options()).toEqual([]);
--        platforms.chooseOnceListed('netflix');
--        expect(platforms.searching()).toBe(false);
- 
-         enabled = true;
-         type.set('live');
-@@ -265,52 +254,6 @@ describe('createXtreamPlatforms', () => {
-         expect([...(filter()?.ranks ?? [])]).toEqual([[9, 0]]);
-     });
- 
--    // APK-MOBILE.md, 4.46: the phone app, opened again, asks for the platform
--    // it had before TMDB has named any.
--    it('chooses the platform asked for as soon as TMDB names it', async () => {
--        jest.useFakeTimers();
--        build();
--        platforms.chooseOnceListed('netflix');
--        TestBed.tick();
--        expect(platforms.searching()).toBe(true);
--        expect(platforms.wanted()).toBe('netflix');
--        expect(platforms.chosen()).toBeNull();
--
--        await settle();
--        expect(platforms.chosen()).toEqual(NETFLIX);
--        asks[0].give({ titles: [named('Deux')], more: false });
--        await settle();
--        // Its eight seconds are over: it stays.
--        jest.advanceTimersByTime(8000);
--        expect([...(filter()?.ranks ?? [])]).toEqual([[2, 0]]);
--        expect(platforms.searching()).toBe(false);
--        expect(platforms.wanted()).toBe('netflix');
--    });
--
--    it.each([
--        'refuses',
--        'says nothing for 8 s',
--        'names those of another screen',
--    ])('shows every title once TMDB %s', async (how) => {
--        jest.useFakeTimers();
--        listing = () =>
--            new Promise((_, refuse) => {
--                if (how === 'refuses') refuse(new Error('429'));
+-            // Le compte est pris ailleurs : la feuille d'abord, aucun film demandé.
+-            await page.waitForTimeout(1_500);
+-            await page.locator(lire).first().tap();
+-            await expect(feuille(page)).toBeVisible({ timeout: 15_000 });
+-            await expect(feuille(page)).toContainText('Compte plein');
+-            await page.screenshot({
+-                animations: 'disabled',
+-                path: testInfo.outputPath('fiche-lecteur-compte-plein.png'),
 -            });
--        build();
--        platforms.chooseOnceListed('netflix');
--        jest.advanceTimersByTime(7999);
--        TestBed.tick();
--        expect(platforms.searching()).toBe(true);
+-            expect(films).toBe(0);
+-            await feuille(page)
+-                .locator('[data-test-id="account-full-cancel"]')
+-                .tap();
+-            await expect(feuille(page)).toHaveCount(0);
+-            await expect(fiche).toBeVisible();
 -
--        if (how === 'says nothing for 8 s') jest.advanceTimersByTime(1);
--        if (how === 'names those of another screen') type.set('series');
--        await settle();
--        expect(platforms.searching()).toBe(false);
--        expect(platforms.wanted()).toBeNull();
--        expect(filter()).toBeNull();
--    });
--
-     it('forgets a filter kept by the store from a page gone', async () => {
-         filter.set({ key: 'netflix', ranks: new Map([[1, 0]]) });
-         await create();
-diff --git a/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts b/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
-index 66b40b7a..4bc17f15 100644
---- a/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
-+++ b/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
-@@ -45,17 +45,6 @@ interface PlatformRun {
-     readonly state: 'loading' | 'ready' | 'error';
- }
- 
--/** A platform asked for before TMDB names them waits no longer. */
--const LISTED_WITHIN_MS = 8000;
--
--export interface XtreamPlatforms extends PortalCatalogPlatforms {
--    /** The key of the platform chosen, or about to be. */
--    readonly wanted: Signal<string | null>;
--    /** Chooses it as soon as TMDB names the platforms. */
--    chooseOnceListed(key: string): void;
--    restore(): void;
--}
--
- /**
-  * The catalogue's rows of these titles, each with its place in their order:
-  * every copy of a title, by its French name, else by its original one.
-@@ -90,7 +79,7 @@ export function rankPlatformTitles(
-  */
- export function createXtreamPlatforms(
-     store: XtreamPlatformsStore
--): XtreamPlatforms {
-+): PortalCatalogPlatforms & { restore(): void } {
-     const source = inject(PlatformTitlesService);
-     const logger = createLogger('XtreamPlatforms');
-     const kind = computed<PlatformKind | null>(() => {
-@@ -99,10 +88,6 @@ export function createXtreamPlatforms(
-     });
-     const lists = signal<Partial<Record<PlatformKind, CatalogPlatform[]>>>({});
-     const run = signal<PlatformRun | null>(null);
--    /** Asked for before the platforms are known. */
--    const awaited = signal<{ kind: PlatformKind | null; key: string } | null>(
--        null
--    );
-     /** The run on show: the store drops its filter when the tab changes. */
-     const shown = computed(() => {
-         const current = run();
-@@ -184,64 +169,36 @@ export function createXtreamPlatforms(
-         source.platforms(of).then(
-             (platforms) =>
-                 lists.update((known) => ({ ...known, [of]: platforms })),
--            (error) => {
--                logger.warn('TMDB gave no platform', error);
--                awaited.set(null);
--            }
-+            (error) => logger.warn('TMDB gave no platform', error)
-         );
-     });
- 
--    const choose = (key: string | null): void => {
--        awaited.set(null);
--        const of = kind();
--        const platform = of && lists()[of]?.find((own) => own.key === key);
--        if (!of || !platform) {
--            run.set(null);
--            store.setPlatformFilter(null);
--            return;
--        }
--        if (shown()?.platform.key === key) return;
--        store.setPlatformFilter({ key: platform.key, ranks: new Map() });
--        void ask({
--            platform,
--            kind: of,
--            titles: [],
--            nextBatch: 0,
--            more: false,
--            state: 'loading',
--        });
--    };
--    effect(() => {
--        const wish = awaited();
--        const of = kind();
--        if (!wish || (of && of === wish.kind && !lists()[of])) return;
--        // On another screen since, whose platforms are not known: none.
--        untracked(() => choose(wish.key));
--    });
--
-     return {
-         options: computed(() => {
-             const of = kind();
-             return of && source.available() ? (lists()[of] ?? []) : [];
-         }),
-         chosen: computed(() => shown()?.platform ?? null),
--        choose,
--        wanted: computed(() => awaited()?.key ?? shown()?.platform.key ?? null),
--        chooseOnceListed(key: string): void {
--            const wish = { kind: kind(), key };
--            awaited.set(wish);
--            // No way out of it shows until then: a slow network must not hold
--            // the whole list back.
--            setTimeout(
--                () => awaited.update((now) => (now === wish ? null : now)),
--                LISTED_WITHIN_MS
+-            // Rendue ; la place lue avant ne vaut plus au bout de 10 s.
+-            compte.prises = 0;
+-            await page.waitForTimeout(11_000);
+-            const versLeLecteur = await toucher('le-lecteur', lire, () =>
+-                expect
+-                    .poll(
+-                        () =>
+-                            video.evaluate(
+-                                (media: HTMLVideoElement) => media.currentTime
+-                            ),
+-                        { timeout: 30_000 }
+-                    )
+-                    .toBeGreaterThan(0.2)
 -            );
-+        choose(key: string | null): void {
-+            const of = kind();
-+            const platform = of && lists()[of]?.find((own) => own.key === key);
-+            if (!of || !platform) {
-+                run.set(null);
-+                store.setPlatformFilter(null);
-+                return;
-+            }
-+            if (shown()?.platform.key === key) return;
-+            store.setPlatformFilter({ key: platform.key, ranks: new Map() });
-+            void ask({
-+                platform,
-+                kind: of,
-+                titles: [],
-+                nextBatch: 0,
-+                more: false,
-+                state: 'loading',
-+            });
-         },
--        searching: computed(
--            () =>
--                (awaited() !== null && source.available()) ||
--                (shown()?.state === 'loading' && empty())
--        ),
-+        searching: computed(() => shown()?.state === 'loading' && empty()),
-         appending: computed(() => shown()?.state === 'loading' && !empty()),
-         failed: computed(() => shown()?.state === 'error' && empty()),
-         appendFailed: computed(() => shown()?.state === 'error' && !empty()),
-diff --git a/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts
-index 73c2dd13..46f3d0f0 100644
---- a/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts
-@@ -174,14 +174,6 @@ describe('XtreamCatalogFacadeService', () => {
-         service = TestBed.inject(XtreamCatalogFacadeService);
-     });
- 
--    /** Lets TMDB's promises land, then the effects they wake. */
--    const settle = async () => {
--        for (let turn = 0; turn < 3; turn += 1) {
--            await Promise.resolve();
--            TestBed.tick();
+-            await expect(feuille(page)).toHaveCount(0);
+-
+-            expect(versLaFiche.images.at(-1)?.vu, versLaFiche.dit).toContain(
+-                'fiche'
+-            );
+-            expect(versLaFiche.vides, versLaFiche.dit).toEqual([]);
+-            expect(
+-                versLeLecteur.images.at(-1)?.vu,
+-                versLeLecteur.dit
+-            ).toContain('lecteur');
+-            expect(versLeLecteur.vides, versLeLecteur.dit).toEqual([]);
+-        } finally {
+-            await page.context().close();
 -        }
--    };
--
-     // C145 d2 (Hugo, 25 Nov 2026 at 21:00: « C145 fait le meilleur possible
-     // ect »): a card of Films or Series asks its sheet ahead; Live, nothing.
-     it("asks a film's or a series' sheet ahead, never a channel's", () => {
-@@ -322,6 +314,12 @@ describe('XtreamCatalogFacadeService', () => {
-     // Idea 65: TMDB's titles come in parts, the page's own load and error
-     // states say so, and the platform's order leaves no sort to choose.
-     it('tells the page a platform on its way, its failure, and lets it go for an order asked', async () => {
-+        const settle = async () => {
-+            for (let turn = 0; turn < 3; turn += 1) {
-+                await Promise.resolve();
-+                TestBed.tick();
-+            }
-+        };
-         jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-         platformTitles.titles.mockRejectedValue(new Error('429'));
-         TestBed.tick();
-@@ -357,36 +355,6 @@ describe('XtreamCatalogFacadeService', () => {
-         history.replaceState(null, '');
-     });
- 
--    // APK-MOBILE.md, 4.46: the phone app keeps what narrows the list, and
--    // gives it back to the page opened after Android closed it.
--    it('says what narrows its list, and takes it back without writing an order of the user’s', async () => {
--        platformTitles.titles.mockResolvedValue({ titles: [], more: false });
--        localStorage.setItem('xtream-category-sort-mode', 'name-asc');
--        service.initialize('42');
--        const whole = { sort: 'name-asc', watch: null, platform: null };
--        expect(service.refinements()).toEqual(whole);
--
--        const kept = {
--            sort: 'rating-desc',
--            watch: 'unwatched',
--            platform: 'netflix',
--        } as const;
--        service.restoreRefinements(kept);
--        expect(service.refinements()).toEqual(kept);
--        TestBed.tick();
--        await settle();
--        expect(service.platforms.chosen()?.key).toBe('netflix');
--        expect(service.refinements()).toEqual(kept);
--        expect(localStorage.getItem('xtream-category-sort-mode')).toBe(
--            'name-asc'
--        );
--
--        // Written by an older version: an order it does not know is ignored.
--        service.restoreRefinements({ ...kept, sort: 'oops' as 'name-asc' });
--        expect(service.refinements().sort).toBe('rating-desc');
--        localStorage.removeItem('xtream-category-sort-mode');
 -    });
--
-     it("reads each screen's « Sans doublons » back on each catalog entry (C61 2 B)", () => {
-         localStorage.setItem('aurora-catalog-merge-duplicates-vod', '1');
-         try {
-diff --git a/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts b/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts
-index f985ee0b..3b64b4c4 100644
---- a/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts
-@@ -11,7 +11,6 @@ import {
-     PortalCatalogGridFavorites,
-     PortalCatalogItemProgress,
-     PortalCatalogPlaylistMeta,
--    PortalCatalogRefinements,
-     PortalCatalogSortMode,
-     PortalWatchStateFilter,
-     OpenedSheetsService,
-@@ -184,11 +183,6 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
-             ? this.xtreamStore.watchStateFilter()
-             : null
-     );
--    readonly refinements = computed<PortalCatalogRefinements>(() => ({
--        sort: this.xtreamStore.contentSortMode(),
--        watch: this.watchStateFilter(),
--        platform: this.platforms.wanted(),
--    }));
-     readonly watchFilterLoadState = computed(() => {
-         if (
-             !this.supportsWatchStateFilter ||
-@@ -282,14 +276,6 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
-         this.xtreamStore.setWatchStateFilter(value);
-     }
- 
--    restoreRefinements(kept: PortalCatalogRefinements): void {
--        if (isValidSortMode(kept.sort)) {
--            this.xtreamStore.setContentSortMode(kept.sort);
--        }
--        this.setWatchStateFilter(kept.watch);
--        if (kept.platform) this.platforms.chooseOnceListed(kept.platform);
--    }
--
-     retryWatchFilterPositions(): void {
-         if (this.supportsWatchStateFilter) this.refreshPositions();
-     }
-diff --git a/libs/shared/interfaces/src/lib/phone-app-place.ts b/libs/shared/interfaces/src/lib/phone-app-place.ts
-index 2036ac57..e0471c41 100644
---- a/libs/shared/interfaces/src/lib/phone-app-place.ts
-+++ b/libs/shared/interfaces/src/lib/phone-app-place.ts
-@@ -4,11 +4,8 @@ import { phoneAppPage } from './phone-app-page';
- /** In the state of a history entry: where its page's lists were. */
- export const PLACE_STATE_KEY = 'auroraPlace';
- 
--/**
-- * Who keeps a place there, each its own: the shell's scroller, a catalog's
-- * grid, and what that catalog's list was narrowed to.
-- */
--export type PhoneAppPlaceName = 'shell' | 'list' | 'refinements';
-+/** Who keeps a place there, each its own: the shell's scroller, a catalog's grid. */
-+export type PhoneAppPlaceName = 'shell' | 'list';
- 
- /**
-  * In the phone app, keeps a page's place with its history entry: Android may
+ });

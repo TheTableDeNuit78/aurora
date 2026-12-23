@@ -115,14 +115,6 @@
                 android:textColor="?android:attr/textColorSecondary"
                 android:textSize="14sp" />
 
-            <TextView
-                android:id="@+id/decodertest_skips"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:textColor="?android:attr/textColorPrimary"
-                android:textSize="14sp" />
-
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -147,16 +139,6 @@
                     android:text="@string/decodertest_copy"
                     android:textAllCaps="false" />
             </LinearLayout>
-
-            <!-- The films of before: opened from the icon, the screen has none, and what they gave is still there. -->
-            <TextView
-                android:id="@+id/decodertest_before"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:textColor="?android:attr/textColorSecondary"
-                android:textSize="14sp"
-                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/decodertest_list"

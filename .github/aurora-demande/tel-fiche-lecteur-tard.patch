@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss
+index ebf887d..bfc0398 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss
+@@ -45,7 +45,7 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+         background: #000;
+         color: #eeeef2;
+         animation: player-shell-phone-in 220ms
+-            cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both;
++            cubic-bezier(0.2, 0.7, 0.3, 1) 300ms both;
+     }
+ 
+     // The PC's header: its title moves to the top row, its buttons to the

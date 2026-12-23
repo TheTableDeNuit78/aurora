@@ -898,38 +898,6 @@ These aliases avoid importing the shared database barrel from inside the worker,
 which would otherwise pull in runtime code that assumes the main Electron
 process environment.
 
-### The phone's worker
-
-`node apps/electron-backend/build-phone-worker.js` builds the same
-`database.worker.ts` for the page of the phone's app, into
-`dist/apps/phone-worker/phone-base.worker.js`, with the handlers of seven files
-of `events/database/` in front of it (`phone-worker.ts`). The page posts
-`{ id, channel, args }` — the name and the arguments of `ipcRenderer.invoke` —
-and hears `{ id, result }`, `{ id, error }` or, for a long operation,
-`{ event }` (`PhoneDatabaseMessage`). The channel comes from the bridge's name
-by rule: `databaseChannel('dbGetContent')` is `DB_GET_CONTENT`.
-
-The handlers, the operations and the schema are the PC's, unchanged; what they
-take from the PC is given by `src/app/workers/phone/`:
-
-1. `database.worker-connection` → `phone-worker-connection.ts`: each statement
-   is a synchronous request to the app (`POST /api/base`), which holds the
-   database. The schema is set up only when `user_version` is not
-   `SCHEMA_GENERATION`; a base of a higher generation is refused.
-2. `crypto`, `perf_hooks`, `v8`, `worker_threads` → `phone-node.ts`;
-   `process`, `setImmediate` and Node's timers (`unref`, `refresh`) →
-   `phone-node-globals.ts`.
-3. `electron`, `database-worker-client` and `database/connection` →
-   `phone-main-process.ts`: the handlers and the worker are one thread.
-4. What only the PC has (the checks of the file on disk, the read-back of the
-   titles heard, the accounts of the Aurora before this one) or has not come to
-   the phone yet (the provider's lists) → `phone-pc-only.ts`, which refuses.
-
-Any other module of Node reached from `database.worker.ts` stops this build,
-never the PC's: give its piece in `build-phone-worker.js`.
-`phone-worker.spec.ts` asks the built worker and the PC's the same things and
-compares the answers and the tables. Nothing loads the bundle yet.
-
 ### Worker path resolution
 
 `DatabaseWorkerClient` resolves:

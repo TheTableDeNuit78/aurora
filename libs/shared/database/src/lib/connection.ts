@@ -1432,18 +1432,6 @@ function runMigrations(sqliteDb: Database.Database): void {
     }
 }
 
-/**
- * The tables and their migrations, on an open and writable connection: at
- * each start of the PC's app, and by the phone's worker when its base is not
- * of this generation (phone-worker-connection.ts).
- */
-export function setUpDatabaseSchema(connection: Database.Database): void {
-    createTables(connection);
-    runMigrations(connection);
-    // 4-24 b: last, once the schema is whole.
-    markSchemaGeneration(connection);
-}
-
 export interface DatabaseOptions {
     /** Open database in read-only mode (for agent-backend) */
     readonly?: boolean;
@@ -1524,7 +1512,14 @@ export async function initDatabase(
                     open,
                     peek,
                     configure,
-                    setUpSchema: skipTableCreation ? null : setUpDatabaseSchema,
+                    setUpSchema: skipTableCreation
+                        ? null
+                        : (connection) => {
+                              createTables(connection);
+                              runMigrations(connection);
+                              // 4-24 b: last, once the schema is whole.
+                              markSchemaGeneration(connection);
+                          },
                     replaceTooRecent: replace,
                     // 4-24 d: his tables copied before an update writes.
                     copyBeforeUpdate: (generation) => {

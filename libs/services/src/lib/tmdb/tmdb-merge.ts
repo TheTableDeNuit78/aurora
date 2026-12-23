@@ -1,5 +1,4 @@
 import { extractTmdbCertifications } from '@iptvnator/shared/tmdb/certifications';
-import { pickTrailerKey } from '@iptvnator/shared/tmdb/trailer';
 
 import {
     normalizeSeriesStatus,
@@ -37,6 +36,18 @@ import { TmdbDetails, TmdbMovieDetails, TmdbTvDetails } from './tmdb.types';
  */
 
 const MAX_RECOMMENDATIONS = 12;
+
+/** Best YouTube trailer key: official trailer > any trailer > teaser */
+function pickTrailerKey(details: TmdbDetails): string {
+    const videos = (details.videos?.results ?? []).filter(
+        (video) => video.site === 'YouTube' && Boolean(video.key)
+    );
+    const best =
+        videos.find((video) => video.type === 'Trailer' && video.official) ??
+        videos.find((video) => video.type === 'Trailer') ??
+        videos.find((video) => video.type === 'Teaser');
+    return best?.key ?? '';
+}
 
 function recommendationList(details: TmdbDetails): TmdbRecommendation[] {
     return (details.recommendations?.results ?? [])

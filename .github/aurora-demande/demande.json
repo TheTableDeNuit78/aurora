@@ -1,215 +1,50 @@
 {
- "source": "06c86e5793cc565403fb7dff4a77ce179741945b",
+ "source": "b24569cc36bc9406cebe58362ebbbaae910f2f16",
  "lots": [
   "commit",
-  "filtres-446.cjs",
-  "filtres-446-e2e.json"
+  "player-controls.component.surface.spec.ts",
+  "tel-fiche-ecrans.json"
  ],
- "base": "a15f4d9c2ee8703d18a286301e5b9be78eef7fea",
+ "base": "a0763ea68f7e440223a2b9a1bdd7a340a8b2bcfd",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
-   "captures": "apres",
    "images": [
-    "tel-films-rouvert-apres.png"
+    "fiche-lecteur-la-fiche.png",
+    "fiche-lecteur-compte-plein.png",
+    "fiche-lecteur-le-lecteur.png"
    ]
   }
  ],
  "fausses": [
   {
-   "id": "filtres-446-ecran",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "id": "tel-fiche-lecteur-tard",
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 2,
-   "captures": "avant",
-   "images": [
-    "tel-films-rouvert-avant.png"
-   ],
-   "nom": "l’app rouverte par Android a perdu « Non vus » et Netflix",
+   "nom": "le lecteur ne se montre que 300 ms après « Lire »",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-    "de": 1015,
-    "a": 1022
-   }
+    "fichier": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+    "de": 1017,
+    "a": 1018
+   },
+   "images": [
+    "fiche-lecteur-le-lecteur.png"
+   ]
   }
  ],
  "petits": {
   "verts": [
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-entrance.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/stalker-catalog-return.spec.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
-   "libs/shared/interfaces/src/lib/phone-app-place.spec.ts"
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "filtres-446-1",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.spec.ts"
-    ],
-    "tombe": "keeps them with the entry, and again once the router wrote it anew",
-    "dit": "un changement pas gardé"
-   },
-   {
-    "id": "filtres-446-2",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.spec.ts"
-    ],
-    "tombe": "keeps them with the entry, and again once the router wrote it anew",
-    "dit": "l’étape réécrite par le routeur les perd"
-   },
-   {
-    "id": "filtres-446-3",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.spec.ts"
-    ],
-    "tombe": "puts them back in the first list a new page opens",
-    "dit": "remis dans chaque liste, pas la première seule"
-   },
-   {
-    "id": "filtres-446-4",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.spec.ts"
-    ],
-    "tombe": "waits for the account, which starts the list over",
-    "dit": "remis avant que le compte soit connu"
-   },
-   {
-    "id": "filtres-446-5",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.spec.ts"
-    ],
-    "tombe": "waits for the account, which starts the list over",
-    "dit": "l’étape écrasée avant d’être lue"
-   },
-   {
-    "id": "filtres-446-6",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.spec.ts"
-    ],
-    "tombe": "waits for the titles of a platform, up to enough of them",
-    "dit": "la place rendue avant les titres de la plateforme"
-   },
-   {
-    "id": "filtres-446-7",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.spec.ts"
-    ],
-    "tombe": "waits for the titles of a platform, up to a refusal",
-    "dit": "TMDB refuse : la place jamais rendue"
-   },
-   {
-    "id": "filtres-446-8",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.spec.ts"
-    ],
-    "tombe": "waits for the titles of a platform, up to the last of them",
-    "dit": "le dernier morceau, qui n’ajoute rien, pas entendu"
-   },
-   {
-    "id": "filtres-446-9",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
-    ],
-    "tombe": "chooses the platform asked for as soon as TMDB names it",
-    "dit": "la plateforme choisie sans attendre les noms de TMDB"
-   },
-   {
-    "id": "filtres-446-10",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
-    ],
-    "tombe": "chooses the platform asked for as soon as TMDB names it",
-    "dit": "la liste entière montrée pendant l’attente"
-   },
-   {
-    "id": "filtres-446-11",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
-    ],
-    "tombe": "offers nothing without TMDB, nor on Direct",
-    "dit": "sans TMDB, la liste retenue quand même"
-   },
-   {
-    "id": "filtres-446-12",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
-    ],
-    "tombe": "shows every title once TMDB refuses",
-    "dit": "TMDB refuse : la liste retenue"
-   },
-   {
-    "id": "filtres-446-13",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
-    ],
-    "tombe": "shows every title once TMDB says nothing for 8 s",
-    "dit": "TMDB muet : la liste retenue plus de 8 s"
-   },
-   {
-    "id": "filtres-446-14",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
-    ],
-    "tombe": "shows every title once TMDB names those of another screen",
-    "dit": "l’attente suit sur un autre écran"
-   },
-   {
-    "id": "filtres-446-15",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts"
-    ],
-    "tombe": "says what narrows its list, and takes it back without writing an order",
-    "dit": "le tri remis écrit comme le sien"
-   },
-   {
-    "id": "filtres-446-16",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts"
-    ],
-    "tombe": "says what narrows its list, and takes it back without writing an order",
-    "dit": "un tri inconnu accepté"
-   },
-   {
-    "id": "filtres-446-17",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts"
-    ],
-    "tombe": "says what narrows its list, and takes it back without writing an order",
-    "dit": "« Non vus » pas remis"
-   },
-   {
-    "id": "filtres-446-18",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts"
-    ],
-    "tombe": "says what narrows its list, and takes it back without writing an order",
-    "dit": "la plateforme pas remise"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts",
-   "libs/portal/shared/util/src/lib/portal-catalog-facade.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts",
-   "libs/shared/interfaces/src/lib/phone-app-place.ts"
+   "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts"
   ]
  }
 }

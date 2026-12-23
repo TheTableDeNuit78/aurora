@@ -782,34 +782,6 @@ describe('CategoryManagementDialogComponent', () => {
             expect(bulkButtons()).toHaveLength(2);
         });
 
-        it('says no count of a category whose titles are not loaded, never « (0) »', async () => {
-            // Shown by hand, 303 is loaded; the hidden and the foreign, not.
-            data.itemCounts.set(303, 12);
-            await createPhoneDialog(true);
-            data.itemCounts.clear();
-
-            const text = (row: Element, part: string) =>
-                row.querySelector(part)?.textContent?.trim() ?? null;
-            const rows: Element[] = Array.from(
-                fixture.nativeElement.querySelectorAll('.category-item')
-            );
-            expect(
-                Object.fromEntries(
-                    rows.map((row) => [
-                        text(row, '.category-name'),
-                        text(row, '.item-count'),
-                    ])
-                )
-            ).toEqual({
-                // On the screen, and truly empty.
-                'FR | Info': '(0)',
-                'DE | Sport': null,
-                'IT | Cinema': '(12)',
-                'FR | Kids': null,
-                'PL | Kino': null,
-            });
-        });
-
         it('sends the PC what its own dialog would write, in the provider’s ids', async () => {
             await createPhoneDialog(true);
             component.toggleCategory(component.categories()[0]); // FR Info: off

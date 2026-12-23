@@ -498,13 +498,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     }
 
     openTrailer(): void {
-        const date = this.shownVodInfo()?.releasedate;
-        const fallback = this.fallbackView();
-        this.hero.openTrailer(
-            this.sheetHeading()?.title ??
-                (fallback && this.hero.heading(fallback.title).title),
-            detailYearLabel(date) ?? fallback?.year
-        );
+        this.hero.openTrailer();
     }
 
     openActor(member: TmdbEnrichedCastMember): void {

@@ -50,10 +50,8 @@ final class TvShellBridge {
             case "openExternal":
             case "onPlaybackError":
                 if (args.size() < 2 || !(first instanceof String) || !(args.get(1) instanceof String)) return;
-                // A page older than the app does not say where the film had stopped.
-                double at = args.size() > 2 && args.get(2) instanceof Number ? ((Number) args.get(2)).doubleValue() : 0;
-                if (order.equals("openExternal")) activity.openExternal((String) first, (String) args.get(1), at);
-                else activity.offerExternal((String) first, (String) args.get(1), at);
+                if (order.equals("openExternal")) activity.openExternal((String) first, (String) args.get(1));
+                else activity.offerExternal((String) first, (String) args.get(1));
                 break;
             case "toast":
                 if (first instanceof String) activity.toast((String) first);

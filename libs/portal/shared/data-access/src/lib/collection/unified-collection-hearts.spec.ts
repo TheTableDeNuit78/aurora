@@ -173,16 +173,10 @@ describe('a row taken off a collection, before the base answers', () => {
         uid,
         name: uid,
         contentType: 'movie',
-        sourceType: 'xtream',
+        sourceType: 'm3u',
         playlistId: 'list',
         playlistName: 'List',
-        xtreamId: uid === 'two' ? 2 : 1,
-        xtreamIdentity: { tmdbId: 949 },
     });
-    const notes = () =>
-        Object.values(
-            JSON.parse(localStorage.getItem('xtream-clicked-stars') ?? '{}')
-        );
     const saved = ['one', 'two', 'three'].map(row);
     const favorites = {
         mode: 'favorites',
@@ -230,8 +224,6 @@ describe('a row taken off a collection, before the base answers', () => {
         await expect(off).rejects.toThrow('busy');
         expect(uids()).toEqual(['one', 'two', 'three']);
         expect([...collection.favoriteUidSet()].sort()).toEqual(uids().sort());
-        // Refused, it is not taken off at the next start either.
-        expect(notes()).toEqual([]);
     });
 
     it('stays off a list read before it was saved, not the next one', async () => {
@@ -273,23 +265,11 @@ describe('a row taken off a collection, before the base answers', () => {
         expect(uids()).toEqual(['two', 'one', 'three']);
     });
 
-    // Aurora closed or reloaded meanwhile brought the favorite back
-    // (xtream-favorites-restore.e2e.ts:245, 23 Dec 2026).
-    it('is not shown by the page opened again meanwhile, and is noted for the next start until it is saved', async () => {
+    it('is not shown by the page opened again meanwhile', async () => {
         expect(newPage().showLastVisit(favorites)).toEqual(saved);
         const off = collection.removeItem('favorites', row('two'));
         expect(newPage().showLastVisit(favorites)).toBeNull();
-        expect(notes()).toEqual([
-            expect.objectContaining({
-                playlistId: 'list',
-                type: 'movie',
-                xtreamId: 2,
-                starred: false,
-                identity: { tmdbId: 949 },
-            }),
-        ]);
         end();
         await off;
-        expect(notes()).toEqual([]);
     });
 });

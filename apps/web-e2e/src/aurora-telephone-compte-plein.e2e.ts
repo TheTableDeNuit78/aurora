@@ -813,4 +813,210 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
             await page.context().close();
         }
     });
+
+    test('la fiche, puis le lecteur, se montrent dès le toucher, sans un instant vide ; le compte pris : « Compte plein » d’abord', async ({
+        browser,
+    }, testInfo) => {
+        test.setTimeout(150_000);
+        const { page } = await telephone(browser, []);
+        const compte = await compterLesPlaces(page);
+        const clip = makeSoundClip({ indexFirst: true });
+        let films = 0;
+        await page.route(
+            (url) =>
+                url.origin === MOCK_SERVER &&
+                url.pathname.startsWith('/movie/'),
+            (route) => {
+                films++;
+                return fulfillBytes(route, clip);
+            }
+        );
+        await page.route(
+            `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/audio-relay**`,
+            (route) => route.fulfill({ status: 404 })
+        );
+        const cdp = await page.context().newCDPSession(page);
+        let ecrans: { quand: number; donnees: string }[] = [];
+        cdp.on('Page.screencastFrame', (image) => {
+            ecrans.push({
+                quand: (image.metadata.timestamp ?? 0) * 1000,
+                donnees: image.data,
+            });
+            void cdp
+                .send('Page.screencastFrameAck', { sessionId: image.sessionId })
+                .catch(() => undefined);
+        });
+        /** Ce qui se voit à chaque image de l'écran, et les vraies images, du toucher jusqu'à `fini`. */
+        const toucher = async (
+            nom: string,
+            sel: string,
+            fini: () => Promise<unknown>
+        ) => {
+            ecrans = [];
+            await cdp.send('Page.startScreencast', {
+                format: 'jpeg',
+                quality: 80,
+                maxWidth: 195,
+                maxHeight: 422,
+                everyNthFrame: 1,
+            });
+            await page.evaluate(() => {
+                const vu = (selecteur: string) =>
+                    [...document.querySelectorAll(selecteur)].some((e) => {
+                        const r = e.getBoundingClientRect();
+                        if (r.width < 40 || r.height < 12) return false;
+                        if (r.bottom <= 0 || r.top >= innerHeight) return false;
+                        let opacite = 1;
+                        for (
+                            let x: Element | null = e;
+                            x;
+                            x = x.parentElement
+                        ) {
+                            const style = getComputedStyle(x);
+                            if (
+                                style.display === 'none' ||
+                                style.visibility === 'hidden'
+                            )
+                                return false;
+                            opacite *= Number(style.opacity);
+                        }
+                        return opacite > 0.05;
+                    });
+                const suivi = {
+                    clic: 0,
+                    fini: false,
+                    images: [] as { ms: number; vu: string }[],
+                };
+                Object.assign(window, { __suivi: suivi });
+                document.addEventListener(
+                    'click',
+                    () => (suivi.clic ||= Date.now()),
+                    { capture: true, once: true }
+                );
+                const image = () => {
+                    if (suivi.clic) {
+                        const la = [
+                            vu('app-grid-list mat-card') && 'liste',
+                            vu('app-content-hero .details__title') && 'fiche',
+                            vu('app-portal-inline-player .player-shell') &&
+                                'lecteur',
+                        ].filter(Boolean);
+                        suivi.images.push({
+                            ms: Date.now() - suivi.clic,
+                            vu: la.join('+') || 'VIDE',
+                        });
+                    }
+                    if (!suivi.fini) requestAnimationFrame(image);
+                };
+                requestAnimationFrame(image);
+            });
+            await page.waitForTimeout(400);
+            await page.locator(sel).first().tap();
+            await fini();
+            await page.waitForTimeout(700);
+            const { clic, images } = await page.evaluate(() => {
+                const suivi = (
+                    window as unknown as {
+                        __suivi: {
+                            clic: number;
+                            fini: boolean;
+                            images: { ms: number; vu: string }[];
+                        };
+                    }
+                ).__suivi;
+                suivi.fini = true;
+                return suivi;
+            });
+            await cdp.send('Page.stopScreencast');
+            const changements = images.filter(
+                (x, i) => x.vu !== images[i - 1]?.vu
+            );
+            const vides = images.filter((x) => x.vu === 'VIDE');
+            const suite = changements
+                .map((x) => `${x.ms} ms ${x.vu}`)
+                .join(' → ');
+            const dit = `${nom} : ${suite} ; ${images.length} images, ${vides.length} vides`;
+            // Huit vraies images de l'écran : la dernière peinte à chaque instant.
+            const planche = await browser.newPage({
+                viewport: { width: 560, height: 610 },
+            });
+            const vignettes = [0, 30, 60, 100, 150, 220, 320, 600].map((t) => {
+                const image = ecrans.filter((x) => x.quand - clic <= t).at(-1);
+                const peinte = image ? Math.round(image.quand - clic) : '—';
+                return `<figure><img src="data:image/jpeg;base64,${image?.donnees ?? ''}"><figcaption>${t} ms (peinte à ${peinte})</figcaption></figure>`;
+            });
+            await planche.setContent(
+                `<style>body{margin:4px;background:#fff;font:10px sans-serif}p{margin:0 0 4px}div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}figure{margin:0}img{width:130px;height:270px;object-fit:contain;background:#f0f}</style><p>${dit}</p><div>${vignettes.join('')}</div>`
+            );
+            await planche.screenshot({
+                path: testInfo.outputPath(`fiche-lecteur-${nom}.png`),
+            });
+            await planche.close();
+            return { dit, images, vides };
+        };
+        const fiche = page.locator('app-content-hero .details__title').first();
+        const lire = '[data-testid="vod-primary-action"]';
+        const video = page.locator('app-portal-inline-player video').first();
+        try {
+            compte.prises = 1;
+            await joindreLePc(page);
+            await page.goto(`/workspace/xtreams/${PORTAIL.id}/vod`);
+            const carte = 'app-grid-list mat-card';
+            await expect(page.locator(carte).first()).toBeVisible({
+                timeout: 30_000,
+            });
+            await page.waitForTimeout(2_500);
+
+            const versLaFiche = await toucher('la-fiche', carte, async () => {
+                await expect(fiche).toBeVisible({ timeout: 20_000 });
+                await expect(page.locator(lire).first()).toBeVisible({
+                    timeout: 20_000,
+                });
+            });
+
+            // Le compte est pris ailleurs : la feuille d'abord, aucun film demandé.
+            await page.waitForTimeout(1_500);
+            await page.locator(lire).first().tap();
+            await expect(feuille(page)).toBeVisible({ timeout: 15_000 });
+            await expect(feuille(page)).toContainText('Compte plein');
+            await page.screenshot({
+                animations: 'disabled',
+                path: testInfo.outputPath('fiche-lecteur-compte-plein.png'),
+            });
+            expect(films).toBe(0);
+            await feuille(page)
+                .locator('[data-test-id="account-full-cancel"]')
+                .tap();
+            await expect(feuille(page)).toHaveCount(0);
+            await expect(fiche).toBeVisible();
+
+            // Rendue ; la place lue avant ne vaut plus au bout de 10 s.
+            compte.prises = 0;
+            await page.waitForTimeout(11_000);
+            const versLeLecteur = await toucher('le-lecteur', lire, () =>
+                expect
+                    .poll(
+                        () =>
+                            video.evaluate(
+                                (media: HTMLVideoElement) => media.currentTime
+                            ),
+                        { timeout: 30_000 }
+                    )
+                    .toBeGreaterThan(0.2)
+            );
+            await expect(feuille(page)).toHaveCount(0);
+
+            expect(versLaFiche.images.at(-1)?.vu, versLaFiche.dit).toContain(
+                'fiche'
+            );
+            expect(versLaFiche.vides, versLaFiche.dit).toEqual([]);
+            expect(
+                versLeLecteur.images.at(-1)?.vu,
+                versLeLecteur.dit
+            ).toContain('lecteur');
+            expect(versLeLecteur.vides, versLeLecteur.dit).toEqual([]);
+        } finally {
+            await page.context().close();
+        }
+    });
 });

@@ -33,8 +33,7 @@ Related:
   asynchronously and patches the selected item once TMDB responds. A
   staleness guard drops responses that arrive after the user navigated away.
 - All TMDB lookups are cached: SQLite (`tmdb_metadata` table) in Electron,
-  session-scoped in-memory map in the PWA, over an IndexedDB database of its
-  own in the phone app.
+  session-scoped in-memory map in the PWA.
 - Attribution (TMDB logo + "This product uses the TMDB API but is not
   endorsed or certified by TMDB.") is shown in the settings TMDB section and
   in Settings > About, as required by TMDB's terms.
@@ -43,9 +42,8 @@ Related:
 
 There is no key transfer any more (Hugo, 19 Dec 2026 at 01:06,
 3R-ENLEVER-TRANSFERT-CLE-TMDB-F5): the key comes back with the other settings
-in the Firebase backup (`backup-settings.ts`). The phone app reads that backup
-itself and holds the key (`phone-backup-settings.ts`); a phone's browser never
-does: its PC asks TMDB for it (`tmdb-proxy-router.ts`, `hosted-tmdb-key.ts`).
+in the Firebase backup (`backup-settings.ts`), and a phone never holds it: its
+PC asks TMDB for it (`tmdb-proxy-router.ts`, `hosted-tmdb-key.ts`).
 
 Ordinary settings saves preserve the key already in IndexedDB unless the user
 edits that field. Other tabs reread the key after a save notification. The
@@ -850,15 +848,6 @@ so the test does not depend on a TMDB API key or external API access.
 
 The PWA uses a session-scoped in-memory map (acceptable for phase 1; TMDB
 supports CORS so the PWA calls the API directly).
-
-The phone app (`mobile-shell/`) has no PC to ask: with the key of its settings
-the page calls TMDB itself, and the same map stands over what the phone keeps
-from one opening to the next (`phone-tmdb-sheets.ts`, database `aurora-tmdb`).
-The sheets weigh 50 MB together at most, the oldest leaving first: the 758 a PC
-asked for in 30 days, as long as one is served, weigh 47 MB, and one alone up to
-2.5 MB (measured on 23 Dec 2026). A second store holds each sheet's day and
-weight, read once, so that neither the limit nor the settings panel reads the
-sheets. The copy the app keeps of its page (`phone-copy.ts`) leaves them out.
 
 ## Settings and API Key
 

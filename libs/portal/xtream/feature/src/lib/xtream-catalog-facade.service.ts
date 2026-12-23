@@ -11,7 +11,6 @@ import {
     PortalCatalogGridFavorites,
     PortalCatalogItemProgress,
     PortalCatalogPlaylistMeta,
-    PortalCatalogRefinements,
     PortalCatalogSortMode,
     PortalWatchStateFilter,
     OpenedSheetsService,
@@ -184,11 +183,6 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
             ? this.xtreamStore.watchStateFilter()
             : null
     );
-    readonly refinements = computed<PortalCatalogRefinements>(() => ({
-        sort: this.xtreamStore.contentSortMode(),
-        watch: this.watchStateFilter(),
-        platform: this.platforms.wanted(),
-    }));
     readonly watchFilterLoadState = computed(() => {
         if (
             !this.supportsWatchStateFilter ||
@@ -280,14 +274,6 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     setWatchStateFilter(value: PortalWatchStateFilter): void {
         if (!this.supportsWatchStateFilter) return;
         this.xtreamStore.setWatchStateFilter(value);
-    }
-
-    restoreRefinements(kept: PortalCatalogRefinements): void {
-        if (isValidSortMode(kept.sort)) {
-            this.xtreamStore.setContentSortMode(kept.sort);
-        }
-        this.setWatchStateFilter(kept.watch);
-        if (kept.platform) this.platforms.chooseOnceListed(kept.platform);
     }
 
     retryWatchFilterPositions(): void {
