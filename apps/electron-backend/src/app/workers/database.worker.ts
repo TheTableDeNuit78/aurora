@@ -79,6 +79,7 @@ import {
     type PhoneCatalogText,
 } from '../database/operations/phone-catalog-text';
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
+import { pictureSitesOfAccounts } from '../database/operations/picture-sites.operations';
 import { titlesToldApartByCountryInPlaylist } from '../database/operations/title-countries.operations';
 import {
     replaceAllPlaybackPositions,
@@ -1027,6 +1028,10 @@ async function executeRequest(
                 payload.entries
             );
         }
+
+        // Idea 55, asked to a worker of its own (`moved-pictures.instance.ts`).
+        case 'DB_PICTURE_SITES':
+            return pictureSitesOfAccounts(db);
 
         // The phone's catalog, asked to a worker of its own
         // (`hosted-catalog-push.ts`): every row, each marked `fr`, as text.

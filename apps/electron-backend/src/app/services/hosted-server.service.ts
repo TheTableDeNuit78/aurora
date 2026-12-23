@@ -41,7 +41,6 @@ import { workerCategoryRelay } from './hosted-categories-relay';
 import { hostedServerDataDir, hostedServerPaths } from './hosted-server-paths';
 import { hostedServerStatus } from './hosted-server-status';
 import { hostedTmdbKey, registerHostedTmdbKey } from './hosted-tmdb-key';
-import { hostedPcFilm, registerHostedPcFilm } from './hosted-pc-film';
 import { hostedPcStops, registerHostedPcStops } from './hosted-pc-stops';
 import { createMirrorRunner } from './hosted-server-mirror-runner';
 import {
@@ -170,8 +169,6 @@ const playingRelay = createPlayingRelay({
 /** C249 b: the TV from the phone (`hosted-tv-relay.ts`). */
 const hostedTv = createHostedTv({
     session: ownSession,
-    // Idea 174: the PC's film, for the phone's « Continuer ici ».
-    takeFilm: () => hostedPcFilm.take(mainPage()),
     running: () => state.state === 'running',
     log: (message) => console.warn(message),
 });
@@ -264,7 +261,6 @@ async function start(lanAddress: string): Promise<void> {
                 child = undefined;
                 hostedTmdbKey.detach(process);
                 hostedPcStops.detach(process);
-                hostedPcFilm.detach(process);
                 stopSweep();
                 mirror.stop();
                 catalogPush.stop();
@@ -323,8 +319,6 @@ async function start(lanAddress: string): Promise<void> {
         hostedTmdbKey.attach(process);
         // C407 D: the PC's own stops, for its phone's « Compte plein ».
         hostedPcStops.attach(process);
-        // Idea 174: the film the PC plays, for its phone's Home.
-        hostedPcFilm.attach(process);
         mirror.schedule();
         stopSweep();
         sweep = setInterval(() => mirror.schedule(), ACTIVITY_SWEEP_MS);
@@ -422,11 +416,6 @@ export function registerHostedServerEvents(
     });
     registerHostedTmdbKey(checkSender);
     registerHostedPcStops(checkSender);
-    registerHostedPcFilm(checkSender, {
-        session: ownSession,
-        readPhone: () => playingRelay.refresh(),
-        log: (message) => console.warn(message),
-    });
     ipcMain.handle(
         HOSTED_MIRROR_APPLIED,
         (event, requestId: unknown, ids: unknown) => {

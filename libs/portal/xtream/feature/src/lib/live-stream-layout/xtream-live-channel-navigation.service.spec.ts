@@ -16,13 +16,9 @@ import {
 import { RouterTestingHarness } from '@angular/router/testing';
 import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
 import { foldSearchText } from '@iptvnator/shared/interfaces';
-import {
-    type XtreamLiveLines,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { SettingsStore } from '@iptvnator/services';
 import { BehaviorSubject, Subject } from 'rxjs';
-import { eachRowItsLine } from './live-lines.test-fixture';
 import { XtreamLiveChannelNavigationService } from './xtream-live-channel-navigation.service';
 
 const first = { xtream_id: 1, category_id: '10', title: 'Zulu' };
@@ -63,8 +59,6 @@ describe('XtreamLiveChannelNavigationService', () => {
                 )
         )
     );
-    const liveLines = signal(eachRowItsLine());
-    const versionRows = signal<(typeof first)[] | null>(null);
     const store = {
         currentPlaylist,
         selectedContentType,
@@ -73,8 +67,6 @@ describe('XtreamLiveChannelNavigationService', () => {
         liveStreams,
         getCategoriesBySelectedType: categories,
         selectItemsFromSelectedCategory: selectedChannels,
-        liveVersionRows: () => versionRows() ?? selectedChannels(),
-        liveLines,
         setSelectedCategory: jest.fn((id: number) =>
             selectedCategoryId.set(id)
         ),
@@ -100,8 +92,6 @@ describe('XtreamLiveChannelNavigationService', () => {
 
     beforeEach(() => {
         showLiveSectionTitles.set(false);
-        liveLines.set(eachRowItsLine());
-        versionRows.set(null);
         currentPlaylist.set({ id: 'source-1' });
         selectedContentType.set('live');
         selectedCategoryId.set(10);
@@ -195,30 +185,6 @@ describe('XtreamLiveChannelNavigationService', () => {
 
         query.next(convertToParamMap({ q: 'İNŞ' }));
         expect(service.displayedChannels()).toEqual([turkish]);
-    });
-
-    // Idea 44: one line per channel. The 4K has no line of its own, a search
-    // finds it all the same; the zapping goes from line to line.
-    it('searches through every version, and zaps by the lines', () => {
-        const fourK = { xtream_id: 5, category_id: '10', title: 'Zulu 4K' };
-        const linesOf = jest.fn((rows: readonly unknown[]) => rows);
-        liveLines.set(
-            eachRowItsLine({
-                oneLine: signal(true),
-                linesOf: linesOf as unknown as XtreamLiveLines['linesOf'],
-            })
-        );
-        versionRows.set([first, fourK, second]);
-        expect(service.displayedChannels()).toEqual([first, second]);
-
-        query.next(convertToParamMap({ q: 'zulu 4k' }));
-        expect(service.displayedChannels()).toEqual([fourK]);
-        expect(linesOf).toHaveBeenLastCalledWith([fourK], { searched: true });
-
-        expect(service.channelsForAutoOpen(first)).toEqual([first, second]);
-        expect(linesOf).toHaveBeenLastCalledWith([first, second], {
-            open: first.xtream_id,
-        });
     });
 
     // The lock of the cause (3R-FILTRES-PLI-LENTEUR-F5): the zapping reads

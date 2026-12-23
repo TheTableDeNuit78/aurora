@@ -19,7 +19,6 @@ import {
     XtreamCredentials,
 } from '../../services/xtream-api.service';
 import { XtreamFullEpgService } from '../../services/xtream-full-epg.service';
-import type { XtreamLiveLines } from './with-selection-live-lines.util';
 import { XtreamXmltvFallbackService } from '../../services/xtream-xmltv-fallback.service';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 
@@ -85,7 +84,6 @@ export function withEpg() {
             xtream_id?: number | null;
             epg_channel_id?: string | null;
         } | null;
-        liveLines?: () => Pick<XtreamLiveLines, 'guideLenderOf'>;
     };
 
     return signalStoreFeature(
@@ -193,11 +191,6 @@ export function withEpg() {
                     }
 
                     patchState(store, { epgItems: [], isLoadingEpg: true });
-                    // Idea 44: a version without a guide reads its sister's.
-                    const lender = storeAny.liveLines?.().guideLenderOf({
-                        ...selectedItem,
-                        xtream_id: xtreamId,
-                    });
 
                     try {
                         const guideItems =
@@ -213,10 +206,7 @@ export function withEpg() {
                                     id: storeAny.currentPlaylist?.()?.id,
                                 },
                                 xtreamId,
-                                (lender ?? selectedItem).epg_channel_id ?? null,
-                                lender
-                                    ? { guideStreamId: lender.xtream_id }
-                                    : {}
+                                selectedItem?.epg_channel_id ?? null
                             ));
 
                         if (!isCurrent()) return [];

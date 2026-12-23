@@ -136,6 +136,11 @@ export interface DashboardRailsSettings {
     continueWatching: boolean;
     liveFavorites: boolean;
     recentlyWatchedLive: boolean;
+    /**
+     * « Cette semaine dans tes séries » (idea 77): the next episodes of the
+     * series he watches or starred (needs the TMDB opt-in)
+     */
+    upcomingEpisodes: boolean;
     favoriteMoviesAndSeries: boolean;
     xtreamRecentlyAdded: boolean;
     /** TMDB "Trending this week" rail (needs the TMDB opt-in; Electron) */
@@ -152,6 +157,7 @@ export const DEFAULT_DASHBOARD_RAILS_SETTINGS: DashboardRailsSettings = {
     continueWatching: true,
     liveFavorites: true,
     recentlyWatchedLive: true,
+    upcomingEpisodes: true,
     favoriteMoviesAndSeries: true,
     xtreamRecentlyAdded: true,
     tmdbTrending: true,
@@ -312,12 +318,6 @@ export interface Settings {
      * database.
      */
     showLiveSectionTitles?: boolean;
-    /**
-     * « Une seule ligne par chaîne » (idea 44): Direct shows « CANAL+ » once,
-     * a small menu on it chooses HD, FHD, 4K or HEVC. Default on; off, a row
-     * per version, as the provider files them.
-     */
-    oneLinePerChannel?: boolean;
     /**
      * « Portails Stalker » (C546 D; Hugo, 14 Dec 2026 at 13:28 and 13:35:
      * « juste le désactiver […] dans un paramètre », « Je valide pour

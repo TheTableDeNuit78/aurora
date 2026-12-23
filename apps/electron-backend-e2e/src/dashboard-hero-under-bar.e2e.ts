@@ -1,19 +1,12 @@
 import type { Page } from '@playwright/test';
-import { AURORA_ELSEWHERE_PLAYING_EVENT } from '@iptvnator/shared/interfaces';
-import {
-    AURORA_PHONE_FILM_GLOBAL,
-    type AuroraPhoneFilm,
-} from '@iptvnator/shared/interfaces/aurora-pc-film';
 import {
     addXtreamPortal,
     closeElectronApp,
     expect,
     goToDashboard,
     launchElectronApp,
-    openSettings,
     openWorkspaceSection,
     resetMockServers,
-    saveSettings,
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
@@ -266,68 +259,8 @@ async function returnsToItsPlace(page: Page): Promise<void> {
     expect(Math.abs(apres.left - avant.left)).toBeLessThanOrEqual(2);
 }
 
-/**
- * Idea 174: « Sur ton téléphone : le titre — Continuer ici », between the showcase and the first row. Said in the page
- * as the PC's server says it (`hosted-playing-relay.ts`), in French, as Hugo sees it.
- */
-async function showsThePhoneFilm(page: Page): Promise<void> {
-    await page.setViewportSize({ width: 1600, height: 900 });
-    await openSettings(page);
-    await page.getByTestId('select-language').click();
-    await page.getByTestId('fr').click();
-    await saveSettings(page);
-    await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
-    await goToDashboard(page);
-    await scrollContent(page, 0);
-    const hero = page.getByTestId('dashboard-hero');
-    await expect(hero).toBeVisible({ timeout: 20_000 });
-    // The « saved » message must not sit on the pictures.
-    await expect(page.locator('.mat-mdc-snack-bar-container')).toHaveCount(0, {
-        timeout: 15_000,
-    });
-    await page.mouse.move(1, 1);
-
-    const card = page.getByTestId('dashboard-pc-film');
-    await expect(card).toHaveCount(0);
-    await page.screenshot({
-        path: test.info().outputPath('accueil-pc-film-du-telephone-avant.png'),
-    });
-
-    const film: AuroraPhoneFilm = {
-        device: 'phone-e2e',
-        title: 'Synthetic Phone Film',
-    };
-    await page.evaluate(
-        ({ name, event, said }) => {
-            (window as unknown as Record<string, unknown>)[name] = said;
-            window.dispatchEvent(new Event(event));
-        },
-        {
-            name: AURORA_PHONE_FILM_GLOBAL,
-            event: AURORA_ELSEWHERE_PLAYING_EVENT,
-            said: film,
-        }
-    );
-    await expect(card).toContainText('Sur ton téléphone');
-    await expect(card).toContainText(film.title);
-    await expect(
-        card.getByRole('button', { name: 'Continuer ici' })
-    ).toBeEnabled();
-    await page.screenshot({
-        path: test.info().outputPath('accueil-pc-film-du-telephone.png'),
-    });
-
-    // Seen without scrolling, under the showcase, over none of it.
-    const above = await hero.boundingBox();
-    const at = await card.boundingBox();
-    expect(at?.y ?? 0).toBeGreaterThanOrEqual(
-        (above?.y ?? 0) + (above?.height ?? Infinity)
-    );
-    expect((at?.y ?? Infinity) + (at?.height ?? 0)).toBeLessThanOrEqual(900);
-}
-
 test.describe('Dashboard: its rail arrows, its showcase under the top bar, its place on Back', () => {
-    test("@electron arms a rail's arrows from the observer's first notice, runs the showcase under a see-through bar until the rows take over, comes back from a film's page to its place, and says the film the phone plays (idea 174)", async ({
+    test("@electron arms a rail's arrows from the observer's first notice, runs the showcase under a see-through bar until the rows take over, and comes back from a film's page to its place", async ({
         dataDir,
         request,
     }) => {
@@ -457,7 +390,6 @@ test.describe('Dashboard: its rail arrows, its showcase under the top bar, its p
             await page.setViewportSize({ width: 1264, height: 681 });
             await goToDashboard(page);
             await returnsToItsPlace(page);
-            await showsThePhoneFilm(page);
         } finally {
             await closeElectronApp(app);
         }

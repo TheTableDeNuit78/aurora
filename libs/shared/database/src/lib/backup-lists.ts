@@ -14,8 +14,7 @@ import { BACKUP_SETTING_PREFIX } from './backup-settings';
  * 3R-SAUVEGARDE-TITRES-CACHES-RECHERCHES-F1 (22 Dec 2026): the titles hidden
  * one by one and the searches he waits for live there too, and were in no
  * backup: a row each, the same way. The TMDB sheets chosen by hand joined them
- * the same day (3R-SAUVEGARDE-FICHES-CHOISIES-F1), the versions chosen for a
- * channel the day after (idea 44).
+ * the same day (3R-SAUVEGARDE-FICHES-CHOISIES-F1).
  */
 export const BACKUP_LISTS_SCOPE = 'lists.';
 /** The text of the Home page's key (`aurora:dashboard-hidden-from-home`). */
@@ -36,7 +35,6 @@ const LIST_NAMES: readonly (keyof BackupLists)[] = [
     'hiddenTitles',
     'waitedSearches',
     'sheetChoices',
-    'liveVersions',
 ];
 
 const UPSERT_SQL =

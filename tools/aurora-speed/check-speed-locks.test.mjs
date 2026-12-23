@@ -557,9 +557,17 @@ test('the Nouveautés lock reads the finished image: 66 on a quiet machine, fall
 // passes in turns): the exe before 4-11 (the poster flew from its card for 380 ms while the sheet's own poster stayed hidden) and the
 // exe with it, 3 passes each, with and without animations.
 const CEILINGS_F4 = path.join(HERE, 'ceilings-f4.json');
-const ceilingsF4 = JSON.parse(
+const allCeilingsF4 = JSON.parse(
     (await import('node:fs')).readFileSync(CEILINGS_F4, 'utf8')
 );
+/**
+ * Without the two twins for the sheet drawn whole, posed on 23 Dec 2026 (3R-VERROUS-VITESSE-APRES-G22-F4): every series below is of
+ * November and does not say which sheet it saw. The last test of this file holds the twins.
+ */
+const ceilingsF4 = {
+    ...allCeilingsF4,
+    verrous: allCeilingsF4.verrous.filter((v) => v.fiche !== 'entiere'),
+};
 /**
  * The locks of the 4 posed after these series (06:15): H26 4-7 (0f3eb04f0, the address) and 4-6 (70e8ba192, the first image), both
  * on the sheet's 1st tour, posed at 08:45-08:46 on their own series. Both sides here are before them: the tests of 4-11 judge the
@@ -1329,4 +1337,16 @@ test('every ceilings file: a lock says its sheet only on a « fiche » tour, by 
                     ['fiche', true],
                     `${f} : ${v.nom}`
                 );
+    // 3R-VERROUS-VITESSE-APRES-G22-F4: the head keeps its ceilings of 27 Nov, and the sheet drawn whole has its own, under 100 ms.
+    assert.deepEqual(
+        allCeilingsF4.verrous
+            .filter((v) => 'fiche' in v)
+            .map((v) => [v.tour, v.mesure, v.fiche, v.coutMax, v.reduitMax]),
+        [
+            [1, 'complet', 'tete', 25, 60],
+            [1, 'complet', 'entiere', 25, 96],
+            [1, 'contenu', 'tete', 25, 52],
+            [1, 'contenu', 'entiere', 25, 96],
+        ]
+    );
 });

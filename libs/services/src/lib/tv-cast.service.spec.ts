@@ -1,18 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
-import {
-    AURORA_ELSEWHERE_PLAYING_EVENT,
-    type CastDeviceInfo,
-    type CastPlaybackStatus,
-    type CastQueueItem,
-    type CastStartPayload,
-    type CastStartResult,
-    type ResolvedPortalPlayback,
+import type {
+    CastDeviceInfo,
+    CastPlaybackStatus,
+    CastQueueItem,
+    CastStartPayload,
+    CastStartResult,
+    ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
-import { AURORA_PHONE_FILM_GLOBAL } from '@iptvnator/shared/interfaces/aurora-pc-film';
 import { LazySnackBar } from './lazy-snack-bar/lazy-snack-bar';
-import { PcFilmService } from './pc-film.service';
-import { PhoneFilmService } from './phone-film.service';
 import { requestSourceServer } from './source-sync/source-api';
 import { sourceConnection } from './source-sync/source-connection';
 import { TvBarGate } from './tv-bar-gate';
@@ -532,128 +528,6 @@ describe('TvCastService on the phone joined to the PC (C249 b — the TV through
     it('the PC itself never goes through its server, even joined to one; a build without the TV has none', () => {
         const pc = setUp({ ...original } as typeof window.electron);
         expect(pc.available).toBe(false);
-        expect(TestBed.inject(PcFilmService).available).toBe(false);
         expect(server).not.toHaveBeenCalled();
-    });
-
-    it("« Sur ton PC » (idea 174): the film the PC plays is read, and gone when the PC is not heard; « Continuer ici » brings its film, none, or the PC's silence", async () => {
-        // Alone: the TV's service reads its own state as it starts.
-        window.electron = undefined as unknown as typeof window.electron;
-        connection.mockReturnValue({
-            apiUrl: 'http://192.168.1.28:3000/api',
-            instanceId: 'pc-1',
-        });
-        const pc = TestBed.inject(PcFilmService);
-        expect(pc.available).toBe(true);
-        const heard = (body: unknown, status = 200) =>
-            server.mockImplementationOnce(async () => ({ status, body }));
-        heard({ urls: [], pcFilm: { title: 'Le film' } });
-        expect(await pc.refresh()).toBe(true);
-        expect(server).toHaveBeenLastCalledWith({ operation: 'playing-read' });
-        expect(pc.film()).toEqual({ title: 'Le film' });
-        heard({}, 503);
-        expect(await pc.refresh()).toBe(false);
-        expect(pc.film()).toBeNull();
-        heard({ urls: [], pcFilm: { title: 'Le film' } });
-        await pc.refresh();
-        server.mockRejectedValueOnce(new Error('offline'));
-        expect(await pc.refresh()).toBe(false);
-        expect(pc.film()).toBeNull();
-
-        const taken = {
-            playlistId: 'a',
-            position: {
-                contentXtreamId: 42,
-                contentType: 'vod' as const,
-                positionSeconds: 641,
-            },
-            at: 1,
-            url: '/workspace/xtream/a/vod/1/42',
-            state: null,
-        };
-        const take = async (film: typeof taken | null) => {
-            answerFor = () => ({ kind: 'take-film', film });
-            const taking = pc.take();
-            await jest.advanceTimersByTimeAsync(TV_ANSWER_POLL_MS);
-            return taking;
-        };
-        heard({ urls: [], pcFilm: { title: 'Le film' } });
-        await pc.refresh();
-        expect(await take(taken)).toEqual(taken);
-        // Its card stays until its sheet shows here.
-        expect(pc.film()).toEqual({ title: 'Le film' });
-        pc.gone();
-        expect(pc.film()).toBeNull();
-        heard({ urls: [], pcFilm: { title: 'Le film' } });
-        await pc.refresh();
-        expect(await take(null)).toBeNull();
-        expect(pc.film()).toBeNull();
-
-        answerFor = () => ({ kind: 'error' });
-        const failed = expect(pc.take()).rejects.toThrow('TV_PC_AWAY');
-        await jest.advanceTimersByTimeAsync(TV_ANSWER_POLL_MS);
-        await failed;
-    });
-
-    it("« Sur ton téléphone » (idea 174, the other way): the PC's page hears the film; « Continuer ici » brings it, none, or the phone's silence; nothing on a phone", async () => {
-        const page = window as unknown as Record<string, unknown>;
-        const told = (film: unknown) => {
-            page[AURORA_PHONE_FILM_GLOBAL] = film;
-            window.dispatchEvent(new Event(AURORA_ELSEWHERE_PLAYING_EVENT));
-        };
-        const said = { title: 'Le film', device: 'tel-1' };
-        const ask = jest.fn();
-        try {
-            // Told before the Home opened.
-            told(said);
-            window.electron = undefined as unknown as typeof window.electron;
-            expect(TestBed.inject(PhoneFilmService).film()).toBeNull();
-            TestBed.resetTestingModule();
-
-            window.electron = {
-                hostedServerTakePhoneFilm: ask,
-            } as unknown as typeof window.electron;
-            const phone = TestBed.inject(PhoneFilmService);
-            expect(phone.film()).toEqual(said);
-            told({ title: 'Un autre', device: 'tel-2' });
-            expect(phone.film()?.title).toBe('Un autre');
-
-            const film = {
-                playlistId: 'a',
-                position: {
-                    contentXtreamId: 42,
-                    contentType: 'vod' as const,
-                    positionSeconds: 641,
-                },
-                at: 1,
-                url: '/workspace/xtream/a/vod/1/42',
-                state: null,
-            };
-            ask.mockResolvedValueOnce({ film });
-            expect(await phone.take()).toEqual(film);
-            expect(ask).toHaveBeenCalledWith('tel-2');
-            // Its card stays until its sheet shows here.
-            expect(phone.film()?.title).toBe('Un autre');
-            phone.gone();
-            expect(phone.film()).toBeNull();
-
-            // Nothing to ask for.
-            await expect(phone.take()).rejects.toThrow('PHONE_AWAY');
-            expect(ask).toHaveBeenCalledTimes(1);
-            told(said);
-            ask.mockResolvedValueOnce(null);
-            await expect(phone.take()).rejects.toThrow('PHONE_AWAY');
-            expect(phone.film()).toEqual(said);
-            ask.mockResolvedValueOnce({ film: null });
-            expect(await phone.take()).toBeNull();
-            expect(phone.film()).toBeNull();
-
-            TestBed.resetTestingModule();
-            told(said);
-            expect(phone.film()).toBeNull();
-            expect(server).not.toHaveBeenCalled();
-        } finally {
-            delete page[AURORA_PHONE_FILM_GLOBAL];
-        }
     });
 });

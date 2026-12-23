@@ -69,6 +69,7 @@ export function createSettingsForm(
             liveFavorites: DEFAULT_DASHBOARD_RAILS_SETTINGS.liveFavorites,
             recentlyWatchedLive:
                 DEFAULT_DASHBOARD_RAILS_SETTINGS.recentlyWatchedLive,
+            upcomingEpisodes: DEFAULT_DASHBOARD_RAILS_SETTINGS.upcomingEpisodes,
             favoriteMoviesAndSeries:
                 DEFAULT_DASHBOARD_RAILS_SETTINGS.favoriteMoviesAndSeries,
             xtreamRecentlyAdded:
@@ -81,7 +82,6 @@ export function createSettingsForm(
         startupWindowMode: 'normal' as StartupWindowMode,
         stripCountryPrefix: false,
         showLiveSectionTitles: false,
-        oneLinePerChannel: true,
         showStalkerPortals: false,
         portalConnectivityGuard: true,
         showFrenchContentOnly: true,
@@ -186,7 +186,6 @@ export function createSettingsFromFormValue(
         startupWindowMode: normalizeStartupWindowMode(value.startupWindowMode),
         stripCountryPrefix: value.stripCountryPrefix ?? false,
         showLiveSectionTitles: value.showLiveSectionTitles === true,
-        oneLinePerChannel: value.oneLinePerChannel !== false,
         showStalkerPortals: value.showStalkerPortals === true,
         portalConnectivityGuard: value.portalConnectivityGuard !== false,
         showFrenchContentOnly: value.showFrenchContentOnly !== false,

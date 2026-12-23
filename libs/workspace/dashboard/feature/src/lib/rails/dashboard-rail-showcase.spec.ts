@@ -188,18 +188,15 @@ describe('dashboard rail cards, as the old Aurora drew its home rows', () => {
     it("counts a row's place among the rows alone, whatever stands above them", () => {
         const rules = rowRules(pageSheet());
         // What can stand above the rows, each there or not: the showcase,
-        // the PC's film (idea 174), the provider's strip (4-2), the offline
-        // rail (4-26), the empty note.
+        // the provider's strip (4-2), the offline rail (4-26), the empty note.
         const above = [
             'lib-dashboard-hero',
-            'lib-dashboard-pc-film',
             'lib-dashboard-provider-notice',
             'lib-dashboard-offline-rail',
             'div',
         ];
         const tags = [
             '<lib-dashboard-hero />',
-            '<lib-dashboard-pc-film />',
             '<lib-dashboard-provider-notice />',
             '<lib-dashboard-offline-rail />',
             'class="rails-empty"',
@@ -221,7 +218,7 @@ describe('dashboard rail cards, as the old Aurora drew its home rows', () => {
             (list, tag) => list.flatMap((tops) => [tops, [...tops, tag]]),
             [[]]
         );
-        expect(pages).toHaveLength(32);
+        expect(pages).toHaveLength(16);
         for (const tops of pages) {
             const children = ['h1', ...tops, ...rows];
             // 40 ms apart, the sixth and later together.

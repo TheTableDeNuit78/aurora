@@ -14,6 +14,7 @@ import type { DiagnosticCutFacts } from '../playback-diagnostic-panel/playback-d
 import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
 import { readsOverNetwork } from '../playback-diagnostic-panel/playback-offline.util';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import { filmInSight } from './film-in-sight';
 import type { PlayingStreamsService } from './playing-streams.service';
 
 /** How long each try waits before it asks for the place and starts again. */
@@ -34,13 +35,18 @@ export const CUT_RESTART_SETTLED_MS = 30_000;
 
 /**
  * « Compte plein » is on screen: the place is asked again this often, this
- * many times. One minute, not more: a film must not start by itself in a room
- * he left. Zapping cannot fool it: the provider counts a stream somebody
- * stopped 305 to 307 s more (`RELEASED_STREAM_GRACE_MS`), so a free place
- * means nobody watched for five minutes.
+ * many times — six minutes in all, as for a channel (idea 46). Zapping cannot
+ * fool it: the provider counts a stream somebody stopped 305 to 307 s more
+ * (`RELEASED_STREAM_GRACE_MS`), so a free place means nobody watched for five
+ * minutes.
+ *
+ * 3R-COMPTE-PLEIN-DIT-DE-NOUS-MEMES-F1: one minute was never enough. A film
+ * its server closed, nobody else on the account, was still counted 302 s
+ * later (measured on 23 Dec 2026 at 04:20): the place the film waits for may
+ * be its own.
  */
-export const PLACE_ASKED_AGAIN_MS = 10_000;
-export const PLACE_ASKED_AGAIN_TIMES = 6;
+export const PLACE_ASKED_AGAIN_MS = 30_000;
+export const PLACE_ASKED_AGAIN_TIMES = 12;
 
 /**
  * {@link WebPlayerCutRestart.mayGoOn}: an account that does not answer is
@@ -143,6 +149,8 @@ export class WebPlayerCutRestart {
     private taken = false;
     /** Cut during his pause, and when: it waits for his « Lecture ». */
     private held: { issue: PlaybackDiagnostic; at: number } | null = null;
+    /** The failure the try to come answers, for {@link appPaused}. */
+    private awaited: PlaybackDiagnostic | null = null;
     /** What waits for the place, the film untouched ({@link wanted}). */
     private go: (() => void) | null = null;
     /** The last picture heard, for a cut that raised no failure. */
@@ -162,7 +170,11 @@ export class WebPlayerCutRestart {
     private place: PlaceAfterCut | null = null;
     private attempts = 0;
 
-    constructor(private readonly deps: WebPlayerCutRestartDeps) {}
+    /** `hushed`: `WebPlayerCutReturns.hushed`. */
+    constructor(
+        private readonly deps: WebPlayerCutRestartDeps,
+        private readonly hushed: () => boolean
+    ) {}
 
     /** True when this failure is a cut the film is brought back from. */
     take(issue: PlaybackDiagnostic): boolean {
@@ -183,10 +195,8 @@ export class WebPlayerCutRestart {
             // The silent connection closed at last: its panel is up already.
             if (this.silent) return true;
         }
-        if (issue.moment?.paused) {
-            this.held = { issue, at: Date.now() };
-            this.taken = false;
-            this.finish('paused');
+        if (issue.moment?.paused || this.hushed()) {
+            this.hold(issue);
             return true;
         }
         if (offline) {
@@ -308,9 +318,27 @@ export class WebPlayerCutRestart {
         if (!this.blind) this.tries = 0;
         this.attempts = 0;
         this.go = go;
+        this.awaited = issue;
         this.phaseState.set('waiting');
         this.later(0, (ticket) => this.tryAgain(issue, ticket));
         return true;
+    }
+
+    /**
+     * Aurora paused what plays (the PC locked or asleep, its window hidden):
+     * no film starts after it. The one about to is now a film cut during his
+     * pause: it waits for his « Lecture ».
+     */
+    appPaused(): void {
+        if (this.fullState()) return this.dropWait();
+        const phase = this.phaseState();
+        if (phase === null) return;
+        this.dropWait();
+        this.go = null;
+        this.phaseState.set(null);
+        if (phase === 'waiting' && this.awaited) this.hold(this.awaited);
+        // Its connection is open again: paused, it has nothing to ask.
+        else this.finish('paused');
     }
 
     /** « Réessayer », or the network back: his start, not this one's. */
@@ -330,7 +358,8 @@ export class WebPlayerCutRestart {
             this.played = false;
             this.playingSince = null;
             this.blind = false;
-            this.lost = false;
+            // The same film chosen again keeps its address: its place too.
+            this.giveBack();
             this.allowed = false;
         }
         // Its own restart is already `starting`: only that one goes on.
@@ -338,9 +367,7 @@ export class WebPlayerCutRestart {
     }
 
     cancel(): void {
-        this.ticket += 1;
-        if (this.timer !== null) clearTimeout(this.timer);
-        this.timer = null;
+        this.dropWait();
         this.silent = false;
         this.taken = false;
         this.held = null;
@@ -348,6 +375,19 @@ export class WebPlayerCutRestart {
         this.phaseState.set(null);
         this.fullState.set(false);
         this.finish('left');
+    }
+
+    private dropWait(): void {
+        this.ticket += 1;
+        if (this.timer !== null) clearTimeout(this.timer);
+        this.timer = null;
+    }
+
+    /** Cut during his pause: nothing said, his « Lecture » starts it. */
+    private hold(issue: PlaybackDiagnostic): void {
+        this.held = { issue, at: Date.now() };
+        this.taken = false;
+        this.finish('paused');
     }
 
     private wasCut(issue: PlaybackDiagnostic): boolean {
@@ -367,6 +407,7 @@ export class WebPlayerCutRestart {
         if (this.tries >= CUT_RESTART_DELAYS_MS.length) return false;
         this.tries += 1;
         this.attempts += 1;
+        this.awaited = issue;
         this.phaseState.set('waiting');
         this.later(delay, (ticket) => this.tryAgain(issue, ticket));
         return true;
@@ -399,13 +440,17 @@ export class WebPlayerCutRestart {
         if (!this.wait(issue)) this.stopTrying(issue, 'failed');
     }
 
-    /** « Compte plein » is up: the place asked again, for a minute. */
+    /**
+     * « Compte plein » is up: the place asked again. Not while nothing shows
+     * the film ({@link filmInSight}): none starts by itself in his pocket.
+     */
     private watchPlace(issue: PlaybackDiagnostic, left: number): void {
         if (left <= 0) return;
         this.later(PLACE_ASKED_AGAIN_MS, async (ticket) => {
-            const place = this.deps.offline()
-                ? 'unreachable'
-                : await this.askPlace();
+            const place =
+                this.deps.offline() || !filmInSight()
+                    ? 'unreachable'
+                    : await this.askPlace();
             if (ticket !== this.ticket) return;
             if (place !== 'free') return this.watchPlace(issue, left - 1);
             this.place = place;

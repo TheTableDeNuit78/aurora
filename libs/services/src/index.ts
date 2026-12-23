@@ -11,13 +11,12 @@ export * from './lib/downloads.service';
 export * from './lib/download-speed-test.service';
 export * from './lib/download-file-deletion.service';
 export * from './lib/download-queue-order.service';
+export * from './lib/download-place.service';
 export * from './lib/download-speed-verdict';
 export * from './lib/playback-position-runtime-bridge.service';
 export * from './lib/playback-position.service';
 export * from './lib/tv-bar-gate';
 export * from './lib/tv-cast.service';
-export * from './lib/pc-film.service';
-export * from './lib/phone-film.service';
 // C329 a: the phone's sound, through the PC's relay.
 export * from './lib/hosted-audio-relay-bridge';
 export * from './lib/playlist-delete-cleanup.token';

@@ -2,6 +2,7 @@ import {
     qualityFromDimensions,
     readStreamInfo,
 } from '@iptvnator/portal/shared/data-access';
+import { MAX_PLAUSIBLE_KBPS } from '@iptvnator/portal/shared/util';
 
 /**
  * Idea 5 (CHOISIES.md:25): the file's real quality on a film's sheet — the
@@ -43,12 +44,6 @@ interface ScannedInfo {
     height?: unknown;
     video_codec?: unknown;
 }
-
-/**
- * Above this, `info.bitrate` cannot be kb/s (a UHD Blu-ray peaks near
- * 128 Mb/s): a panel sending bits per second there is not read as a fact.
- */
-const MAX_PLAUSIBLE_KBPS = 200_000;
 
 export function vodMediaFacts(info: unknown): VodMediaFacts | null {
     if (!info || typeof info !== 'object' || Array.isArray(info)) {

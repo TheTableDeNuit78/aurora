@@ -11,7 +11,6 @@ import type { GridTileProgram } from '@iptvnator/portal/shared/ui';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     EpgQueueService,
-    type LiveLineRow,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -43,10 +42,7 @@ import {
 interface TileChannel {
     readonly xtream_id: number;
     readonly epg_channel_id?: string | null;
-    /** The version whose guide the tile shows, having none (idea 44). */
-    readonly lender: TileGuide | null;
 }
-type TileGuide = Pick<TileChannel, 'xtream_id' | 'epg_channel_id'>;
 
 export interface LiveTileEpg {
     /** Per `String(xtream_id)`, for the grid; null while the guide is off. */
@@ -57,8 +53,7 @@ export interface LiveTileEpg {
 
 /** The tiles the queue can ask for: a provider stream id, a positive integer. */
 function tileChannels(
-    items: readonly Record<string, unknown>[],
-    lenderOf: (item: Record<string, unknown>) => TileGuide | null
+    items: readonly Record<string, unknown>[]
 ): TileChannel[] {
     const channels: TileChannel[] = [];
     for (const item of items) {
@@ -69,7 +64,6 @@ function tileChannels(
             xtream_id: id,
             epg_channel_id:
                 typeof epgChannelId === 'string' ? epgChannelId : null,
-            lender: lenderOf(item),
         });
     }
     return channels;
@@ -145,7 +139,7 @@ export function injectLiveTileEpg(): LiveTileEpg {
         queue
             .enqueue(
                 channels.map((channel) =>
-                    epgQueueEntryFor(channel, account.id, channel.lender)
+                    epgQueueEntryFor(channel, account.id)
                 ),
                 new Set(onScreen.map((channel) => channel.xtream_id)),
                 xtreamCredentialsOf(account)
@@ -234,7 +228,7 @@ export function injectLiveTileEpg(): LiveTileEpg {
             credentials: xtreamCredentialsOf(account),
             visibleStreamIds: visible.map((channel) => channel.xtream_id),
             staleEntries: stale.map((channel) =>
-                epgQueueEntryFor(channel, account.id, channel.lender)
+                epgQueueEntryFor(channel, account.id)
             ),
         };
     };
@@ -282,10 +276,7 @@ export function injectLiveTileEpg(): LiveTileEpg {
     return {
         programs: () => (enabled() ? shown() : null),
         onVisible(items) {
-            const { guideLenderOf } = untracked(store.liveLines);
-            visible = tileChannels(items, (item) =>
-                untracked(() => guideLenderOf(item as unknown as LiveLineRow))
-            );
+            visible = tileChannels(items);
             load(visible);
         },
     };

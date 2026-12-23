@@ -1,5 +1,3 @@
-import { liveChannelKey, type LiveLineRow } from './live-version-lines.util';
-
 /**
  * Direct's streaming-platform categories go to the bottom (C84 A, Hugo,
  * 19 Nov 2026 at 17:41: « tout les trucs avec netflix ou il y en a 20 disney
@@ -422,9 +420,6 @@ export function readChannelNamesAhead(channels: readonly ChannelLike[]): void {
             for (; index < end; index++) {
                 const channel = channels[index];
                 verdictOf(String(channel.title || channel.name || ''));
-                // Idea 44: « Tout » then joins a channel's versions without
-                // reading 21 000 names on the click.
-                liveChannelKey(channel as LiveLineRow);
             }
         } while (index < channels.length && idle.timeRemaining() > 2);
         if (index < channels.length) whenIdle(slice);

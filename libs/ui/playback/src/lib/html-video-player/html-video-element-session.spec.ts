@@ -1,3 +1,8 @@
+import { PictureInPictureTestEnvironment } from '../player-controls/picture-in-picture.spec-helpers';
+import {
+    dropHeldPictureInPicture,
+    holdPictureInPicture,
+} from '../player-controls/web-video-picture-in-picture-lifecycle';
 import { HtmlVideoElementSession } from './html-video-element-session';
 import {
     forgetReadSources,
@@ -87,6 +92,34 @@ describe('HtmlVideoElementSession', () => {
         // `emptied` (html-video-element-session.stall.spec.ts);
         // 3R-LECTURE-APRES-PAUSE-PREND-LA-PLACE-F1 `play` and `filmwanted`.
         expect(removeEventListener).toHaveBeenCalledTimes(15);
+    });
+
+    // 3R-FILM-PETITE-FENETRE-REPART-PAS-SEUL-F1: Chromium lets a video in
+    // the small window from its metadata on.
+    it('goes into the small window held for it, at its first metadata', () => {
+        const windows = new PictureInPictureTestEnvironment();
+        const before = document.createElement('video');
+        const video = document.createElement('video');
+        const request = windows.installVideo(video);
+        const host = document.createElement('div');
+        host.append(before);
+        windows.setActive(before);
+        holdPictureInPicture(host);
+        const session = new HtmlVideoElementSession({
+            video,
+            getChannelUrl: () => 'https://example.test/film.mkv',
+            getStartTime: () => 0,
+            emitPlaybackIssue: jest.fn(),
+            emitTimeUpdate: jest.fn(),
+            emitPlaybackEnded: jest.fn(),
+        });
+        session.attach();
+        expect(request).not.toHaveBeenCalled();
+        video.dispatchEvent(new Event('loadedmetadata'));
+        expect(request).toHaveBeenCalledTimes(1);
+        session.destroy();
+        dropHeldPictureInPicture();
+        windows.restore();
     });
 
     // 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07): his copied

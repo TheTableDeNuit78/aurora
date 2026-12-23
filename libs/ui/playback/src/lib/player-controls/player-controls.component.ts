@@ -52,7 +52,6 @@ import { tellSoundsHeard } from './controls-sounds-heard';
 import { followPhoneApp } from './controls-phone-app';
 import { ControlsTitleMemory } from './controls-title-memory';
 import { ControlsTopChrome } from './controls-top-chrome';
-import { PLAYER_LIVE_VERSIONS } from './player-live-versions';
 import type {
     PlayerController,
     PlayerMediaTitle,
@@ -61,6 +60,7 @@ import type {
 } from './player-controls.model';
 import { PlayerPauseScreenComponent } from './player-pause-screen.component';
 import { PlayerResumeOfferComponent } from './player-resume-offer.component';
+import { ControlsDownload, PLAYER_DISK_PARTS } from './player-download';
 import { PlayerSettingsPanelComponent } from './player-settings-panel.component';
 import { PlayerTimelineComponent } from './player-timeline.component';
 import { PlayerUpNextCardComponent } from './player-up-next-card.component';
@@ -80,6 +80,7 @@ import { isTouchPhone } from './touch-phone';
         MatProgressSpinnerModule,
         MatTooltipModule,
         TranslatePipe,
+        PLAYER_DISK_PARTS,
         PlayerPauseScreenComponent,
         PlayerResumeOfferComponent,
         PlayerSettingsPanelComponent,
@@ -203,8 +204,9 @@ export class PlayerControlsComponent implements OnDestroy {
         menus: this.menus,
         commands: () => this.titleMemory.controller().commands,
         reveal: (options) => this.reveal(options),
-        liveVersions: inject(PLAYER_LIVE_VERSIONS, { optional: true }),
     });
+    /** « Télécharger », without leaving the film (idea 146). */
+    readonly download = new ControlsDownload();
     /** The picture button and its key, Z (3R-FORMAT-IMAGE-LECTEUR-F1). */
     readonly pictureFormat = pictureFormatOf(this, this.host, this.translate);
     readonly upNextCard = new ControlsUpNext(upNextOf(this));
@@ -341,8 +343,7 @@ export class PlayerControlsComponent implements OnDestroy {
                 this.menus.reconcileControllerAvailability(
                     showControls,
                     capabilities,
-                    state,
-                    this.settings.versions().length
+                    state
                 );
                 this.visibility.scheduleHide();
             });

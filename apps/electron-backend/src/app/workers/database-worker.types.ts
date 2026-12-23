@@ -96,7 +96,8 @@ export type DbWorkerOperation = (typeof DB_WORKER_OPERATIONS)[number];
  * the provider's lists of a catalog update by difference (R5, C207 b); so does
  * the Firebase read-back that wrote titles heard (3R-ECOUTE-TOUT), and that
  * read-back itself (5-RELECTURE-TITRES-ECOUTES-F3); so does the catalog the PC
- * puts on its server for the phone (3R-TEL-CATALOGUE); so do the two checks of
+ * puts on its server for the phone (3R-TEL-CATALOGUE); so do the sites the
+ * pictures come from (idea 55, `moved-pictures.ts`); so do the two checks of
  * the base (4-24 c, `DB_CHECK_OPERATIONS`).
  */
 export const DB_MAIN_PROCESS_WORKER_OPERATIONS = [
@@ -109,6 +110,7 @@ export const DB_MAIN_PROCESS_WORKER_OPERATIONS = [
     'DB_FILL_SERIES_BACKDROPS',
     'DB_SYNC_XTREAM_CATALOG',
     'DB_PHONE_CATALOG',
+    'DB_PICTURE_SITES',
     'DB_CHECK_MARKED_DATABASE',
     'DB_QUICK_CHECK',
 ] as const;
@@ -135,6 +137,7 @@ export const DB_LONG_READ_OPERATIONS = [
     'DB_SOUND_TRACKS_TO_READ',
     'DB_PHONE_CATALOG',
     'DB_READ_BACK_HEARD',
+    'DB_PICTURE_SITES',
 ] as const satisfies readonly DbMainProcessWorkerOperation[];
 
 export type DbOwnWorkerOperation =

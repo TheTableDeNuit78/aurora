@@ -5,7 +5,6 @@ import type {
     CastStartPayload,
     CastStartResult,
 } from './cast.interface';
-import type { PhoneAppFilm } from './phone-app-film';
 
 /**
  * C249 b — the TV from the phone. Hugo, 30 Nov 2026 at 18:24: « si j'ai
@@ -17,9 +16,6 @@ import type { PhoneAppFilm } from './phone-app-film';
  * to the PC's server; the server tells the PC (`changed`); the PC takes it,
  * does it and answers; the phone reads the answer. The server keeps all of it
  * in memory only, a while.
- *
- * Idea 174 goes the same way: `take-film`, « Continuer ici » on the phone —
- * nothing for the TV, the PC's own player closes and says where it was.
  */
 
 /** The phone's requests (POST), and the PC's read of the waiting ones. */
@@ -41,8 +37,7 @@ export const AURORA_TV_ANSWER_WAIT_MS = 30_000;
 /** At most this many films or episodes in one request. */
 export const AURORA_TV_MAX_QUEUE = 100;
 
-export type AuroraTvRequestKind =
-    'discover' | 'start' | 'control' | 'take-film';
+export type AuroraTvRequestKind = 'discover' | 'start' | 'control';
 
 /** What the phone asks the PC. */
 export interface AuroraTvRequest {
@@ -52,15 +47,11 @@ export interface AuroraTvRequest {
     control?: CastControl;
 }
 
-/**
- * The PC's answer: the TVs found, how the start went, the film it let go
- * (null: it plays none any more), or nothing.
- */
+/** The PC's answer: the TVs found, how the start went, or nothing. */
 export type AuroraTvResult =
     | { kind: 'discover'; devices: CastDeviceInfo[] }
     | { kind: 'start'; result: CastStartResult }
     | { kind: 'control' }
-    | { kind: 'take-film'; film: PhoneAppFilm | null }
     | { kind: 'error' };
 
 /** What the phone reads about its request. */
@@ -104,8 +95,7 @@ export function parseAuroraTvRequest(value: unknown): AuroraTvRequest | null {
     const body = value as Partial<AuroraTvRequest> | null | undefined;
     if (!body || typeof body !== 'object') return null;
     if (!isAuroraTvRequestId(body.id)) return null;
-    if (body.kind === 'discover' || body.kind === 'take-film')
-        return { id: body.id, kind: body.kind };
+    if (body.kind === 'discover') return { id: body.id, kind: 'discover' };
     if (body.kind === 'control') {
         const control = parseCastControl(body.control);
         return control ? { id: body.id, kind: 'control', control } : null;
