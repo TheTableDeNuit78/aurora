@@ -1,70 +1,262 @@
 {
- "source": "da96c64007ab93b0772a67ad7dec9941814ab520",
+ "source": "681ef4af7d5c53baded5cab5ba8ef656835144a5",
  "lots": [
-  "f4",
-  "tele-question.json"
+  "f6",
+  "lot-gros.json",
+  "lot-accueil.json"
  ],
- "base": "57679682eb1c9c35ac2204699f943ea957b132d4",
- "copie": "f4",
- "verts": [],
- "fausses": [],
+ "base": "a7f1856ab5f2f5963bac6e39bb07f56daf89214c",
+ "copie": "f6",
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-accueil.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "accueil-sans-pc-avant.png",
+    "accueil-sans-pc.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "gros-Accueil.png",
+    "gros-Films.png",
+    "gros-Films-une-fiche.png",
+    "gros-Séries.png",
+    "gros-Séries-une-fiche.png",
+    "gros-Direct.png",
+    "gros-Recherche-avant.png"
+   ],
+   "machine": 1
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "gros-Recherche-ses-résultats.png",
+    "gros-Favoris.png",
+    "gros-Historique.png",
+    "gros-Comptes.png",
+    "gros-Réglages-le-sommaire.png",
+    "gros-Réglages-general.png",
+    "gros-Réglages-appearance.png"
+   ],
+   "machine": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "gros-Réglages-playback.png",
+    "gros-Réglages-tmdb.png",
+    "gros-Réglages-server.png",
+    "gros-Ajoute-ton-abonnement.png",
+    "gros-Ajoute-ton-abonnement-M3U.png",
+    "gros-Le-lecteur.png",
+    "gros-Le-mini-lecteur.png"
+   ],
+   "machine": 3
+  }
+ ],
+ "fausses": [
+  {
+   "id": "avant",
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "l'ancienne barre du Direct : « un mot d'aide coupé »",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+    "de": 346,
+    "a": 347
+   },
+   "images": [
+    "gros-Direct.png"
+   ]
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/cast/cast-session.spec.ts",
-   "apps/electron-backend/src/app/services/cast/cast.service.dlna.spec.ts",
-   "apps/electron-backend/src/app/services/cast/cast.service.spec.ts",
-   "apps/electron-backend/src/app/services/cast/dlna-session.spec.ts",
-   "apps/web/src/app/app.component.spec.ts",
-   "apps/web/src/app/services/tv-bar-watch.spec.ts",
-   "libs/services/src/lib/tv-cast.service.spec.ts"
+   "apps/web/src/app/hosted-tmdb.spec.ts",
+   "apps/web/src/app/search-before-typing/search-before-typing-phone.spec.ts",
+   "apps/web/src/app/search-before-typing/search-before-typing.component.spec.ts",
+   "apps/web/src/app/services/activity-disable-transition.spec.ts",
+   "apps/web/src/app/services/activity-sync-runtime.spec.ts",
+   "apps/web/src/app/services/favorites-sync-runtime.spec.ts",
+   "apps/web/src/app/services/favorites-xtream-receiver.spec.ts",
+   "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts",
+   "apps/web/src/app/settings/settings-cards-height.spec.ts",
+   "apps/web/src/app/settings/settings-fields.look.spec.ts",
+   "apps/web/src/app/settings/settings-switch.look.spec.ts",
+   "apps/web/src/app/xtream-first-import-runtime.spec.ts",
+   "apps/web/src/tight-lines.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-list-search.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-page-header.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-tiles-view.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/index.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-cold-vod-favorite.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-availability.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-identity.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-favorite-actions.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-pc-categories.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-saved-catalog.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.pwa-xtream.spec.ts",
+   "libs/services/src/lib/xtream-daily-refresh.new-account.spec.ts",
+   "libs/services/src/lib/xtream-daily-refresh.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-history-removal.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-series-identity.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-offline-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pictures-kept.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-provider-notice.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-recently-added-reload.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts"
   ],
   "fausses": [
    {
-    "id": "tele-question-00",
+    "id": "accueil-1",
     "specs": [
-     "apps/web/src/app/services/tv-bar-watch.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
     ],
-    "tombe": "an app just started never asks the PC anything, and never brings the bar",
+    "tombe": "newest first, the undated and the future ones out",
     "dit": ""
    },
    {
-    "id": "tele-question-01",
+    "id": "accueil-2",
     "specs": [
-     "apps/web/src/app/services/tv-bar-watch.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
     ],
-    "tombe": "a page opened again while the TV is paused gets its bar back at the next word of the PC",
+    "tombe": "« Show French content only » ticked has its own",
     "dit": ""
    },
    {
-    "id": "tele-question-02",
+    "id": "accueil-3",
     "specs": [
-     "apps/web/src/app/services/tv-bar-watch.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
     ],
-    "tombe": "the app closed: nothing listens any more",
+    "tombe": "« Show French content only » ticked has its own",
     "dit": ""
    },
    {
-    "id": "tele-question-03",
+    "id": "accueil-4",
     "specs": [
-     "apps/electron-backend/src/app/services/cast/cast-session.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
     ],
-    "tombe": "plays a film from its resume point, follows it, and saves the exact last second at stop",
+    "tombe": "a new page’s Home reads them at once",
     "dit": ""
    },
    {
-    "id": "tele-question-04",
+    "id": "accueil-5",
     "specs": [
-     "apps/electron-backend/src/app/services/cast/dlna-session.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
     ],
-    "tombe": "the position is the stream start plus the TV clock; PAUSED_PLAYBACK is « paused », TRANSITIONING once played is « buffering »",
+    "tombe": "a new page’s Home reads them at once",
+    "dit": ""
+   },
+   {
+    "id": "accueil-6",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
+    ],
+    "tombe": "none kept yet: asked behind, once a page",
+    "dit": ""
+   },
+   {
+    "id": "accueil-7",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
+    ],
+    "tombe": "a day old: shown, and asked again behind",
+    "dit": ""
+   },
+   {
+    "id": "accueil-8",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
+    ],
+    "tombe": "a day old: shown, and asked again behind",
+    "dit": ""
+   },
+   {
+    "id": "accueil-9",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
+    ],
+    "tombe": "a day old: shown, and asked again behind",
+    "dit": ""
+   },
+   {
+    "id": "accueil-10",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
+    ],
+    "tombe": "another provider under the same account shows none",
+    "dit": ""
+   },
+   {
+    "id": "accueil-11",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
+    ],
+    "tombe": "another provider under the same account shows none",
+    "dit": ""
+   },
+   {
+    "id": "accueil-12",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
+    ],
+    "tombe": "a plain web page has none; a page with a PC",
+    "dit": ""
+   },
+   {
+    "id": "accueil-13",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
+    ],
+    "tombe": "a plain web page has none; a page with a PC",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/services/cast/cast-session.spec.ts",
-   "apps/electron-backend/src/app/services/cast/dlna-session.spec.ts",
-   "apps/web/src/app/services/tv-bar-watch.spec.ts",
-   "apps/web/src/app/services/tv-bar-watch.ts"
+   "apps/web-e2e/src/aurora-telephone-accueil.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "apps/web/src/app/settings/settings-phone.scss",
+   "libs/portal/shared/ui/src/lib/live-page/live-list-search.component.scss",
+   "libs/portal/shared/ui/src/lib/live-page/live-list-search.component.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.scss"
   ]
  }
 }

@@ -51,19 +51,14 @@ export class LayoutSlideDirective {
                 const key = this.appLayoutSlide();
                 this.layoutSlideRecordOn();
                 const targets = this.targets();
-                const observes = typeof ResizeObserver !== 'undefined';
                 if (initialized && key !== previousKey) {
                     this.slide(targets);
-                } else if (initialized || !observes) {
+                } else {
                     this.record(targets);
                 }
-                // The first places come from the observer below, which always
-                // calls once the frame is laid out. Read here, they had the
-                // app laid out at its first render, then again with its page
-                // (10 ms of a launch, traced on 23 Dec 2026).
                 previousKey = key;
                 initialized = true;
-                if (!observes) {
+                if (typeof ResizeObserver === 'undefined') {
                     return;
                 }
                 resizeObserver ??= new ResizeObserver(() =>

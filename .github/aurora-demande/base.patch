@@ -1,1047 +1,779 @@
-diff --git a/apps/electron-backend/src/app/services/cast/cast-session.spec.ts b/apps/electron-backend/src/app/services/cast/cast-session.spec.ts
-index 733c066..0df8e35 100644
---- a/apps/electron-backend/src/app/services/cast/cast-session.spec.ts
-+++ b/apps/electron-backend/src/app/services/cast/cast-session.spec.ts
-@@ -1,5 +1,9 @@
- import { CastChannel, type CastSocket } from './cast-channel';
--import { type CastItem, CastSession, type CastStatus } from './cast-session';
-+import {
-+    type CastItem,
-+    CastSession,
-+    type CastStatus,
-+} from './cast-session';
- import { FakeCastReceiver } from './testing/fake-cast-receiver';
+diff --git a/apps/web-e2e/src/aurora-telephone-accueil.e2e.ts b/apps/web-e2e/src/aurora-telephone-accueil.e2e.ts
+index 4aab90f..911c637 100644
+--- a/apps/web-e2e/src/aurora-telephone-accueil.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-accueil.e2e.ts
+@@ -14,8 +14,6 @@ import {
  
- /**
-@@ -34,11 +38,7 @@ async function connectTv() {
-         heartbeatMs: 60_000,
-     });
-     openChannels.push(channel);
--    return {
--        tv,
--        channel,
--        dropTv: () => listeners['close'].forEach((l) => l()),
--    };
-+    return { tv, channel, dropTv: () => listeners['close'].forEach((l) => l()) };
- }
+ const LANGUE = 'iptvnator:preferred-language';
+ const COMPTE = { username: 'marketing', password: 'marketing' };
+-/** 24 films et 24 séries, datés comme un vrai fournisseur les date. */
+-const NOUVEAUTES = { username: 'nouveautes', password: 'nouveautes' };
+ const TELEPHONE = { width: 390, height: 844 };
+ const PC = { width: 1280, height: 900 };
  
- async function until(check: () => boolean, label: string): Promise<void> {
-@@ -54,11 +54,7 @@ const film: CastItem = {
-     title: 'Stardust',
-     startSeconds: 600,
-     durationSeconds: 7600,
--    contentInfo: {
--        playlistId: 'pl-1',
--        contentXtreamId: 42,
--        contentType: 'vod',
--    },
-+    contentInfo: { playlistId: 'pl-1', contentXtreamId: 42, contentType: 'vod' },
- };
- 
- function episode(n: number, durationSeconds: number | null): CastItem {
-@@ -79,8 +75,7 @@ function episode(n: number, durationSeconds: number | null): CastItem {
- }
- 
- /** The relay's progressive stream, from that second. */
--const relay = (start: number) =>
--    `http://192.168.1.20:5000/audio-relay/t?start=${start}`;
-+const relay = (start: number) => `http://192.168.1.20:5000/audio-relay/t?start=${start}`;
- /** The relay's HLS list of the whole film (C275 b). */
- const HLS_LIST = 'http://192.168.1.20:5000/audio-relay/t/index.m3u8';
- const HLS_TYPE = 'application/x-mpegURL';
-@@ -93,24 +88,11 @@ interface SessionOptions {
-     readonly tv?: (tv: FakeCastReceiver) => void;
- }
- 
--async function startSession(
--    queue: CastItem[],
--    index = 0,
--    options: SessionOptions = {}
--) {
-+async function startSession(queue: CastItem[], index = 0, options: SessionOptions = {}) {
-     const { tv, channel, dropTv } = await connectTv();
-     options.tv?.(tv);
--    const opened: Array<{
--        title: string;
--        subtitle?: string | null;
--        start: number;
--    }> = [];
--    const positions: Array<{
--        id: number;
--        at: number;
--        duration: number | null;
--        final: boolean;
--    }> = [];
-+    const opened: Array<{ title: string; subtitle?: string | null; start: number }> = [];
-+    const positions: Array<{ id: number; at: number; duration: number | null; final: boolean }> = [];
-     const statuses: CastStatus[] = [];
-     let streamsClosed = 0;
-     const session = new CastSession({
-@@ -118,9 +100,7 @@ async function startSession(
-         deviceName: 'Salon',
-         pollMs: 10,
-         positionEveryMs: 0,
--        ...(options.hlsFallbackMs
--            ? { hlsFallbackMs: options.hlsFallbackMs }
--            : {}),
-+        ...(options.hlsFallbackMs ? { hlsFallbackMs: options.hlsFallbackMs } : {}),
-         openStream: async (item, start) => {
-             opened.push({ title: item.title, subtitle: item.subtitle, start });
-             return {
-@@ -134,41 +114,24 @@ async function startSession(
-         },
-         onStatus: (status) => statuses.push(status),
-         onPosition: (item, at, duration, final) =>
--            positions.push({
--                id: item.contentInfo?.contentXtreamId ?? 0,
--                at,
--                duration,
--                final,
--            }),
-+            positions.push({ id: item.contentInfo?.contentXtreamId ?? 0, at, duration, final }),
-     });
-     await session.start(queue, index);
-     const last = () => statuses[statuses.length - 1];
--    return {
--        tv,
--        session,
--        opened,
--        positions,
--        statuses,
--        last,
--        dropTv,
--        closed: () => streamsClosed,
--    };
-+    return { tv, session, opened, positions, statuses, last, dropTv, closed: () => streamsClosed };
- }
- 
- const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
- 
- describe('CastSession (C228 d) — against a fake TV, never the real one', () => {
-     it('plays a film from its resume point, follows it, and saves the exact last second at stop', async () => {
--        const { tv, session, opened, positions, statuses, last, closed } =
--            await startSession([film]);
-+        const { tv, session, opened, positions, last, closed } = await startSession([film]);
-         expect(tv.received.slice(0, 3)).toEqual([
-             'receiver-0 CONNECT',
-             'receiver-0 LAUNCH',
-             'web-7 CONNECT',
-         ]);
--        expect(opened).toEqual([
--            { title: 'Stardust', subtitle: undefined, start: 600 },
--        ]);
-+        expect(opened).toEqual([{ title: 'Stardust', subtitle: undefined, start: 600 }]);
-         expect(tv.loads[0]).toMatchObject({
-             contentId: 'http://192.168.1.20:5000/audio-relay/t?start=600',
-             contentType: 'video/mp4',
-@@ -179,16 +142,8 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
-         await until(() => last().state === 'playing', 'playing');
- 
-         tv.advance(37.4);
--        await until(
--            () => last().positionSeconds === 637.4,
--            'position followed'
--        );
-+        await until(() => last().positionSeconds === 637.4, 'position followed');
-         expect(positions.some((p) => !p.final && p.at === 637.4)).toBe(true);
--        // Said again at each question, unchanged too: a page opened again
--        // gets the TV's bar back from it alone (tv-bar-watch.ts).
--        const said = statuses.length;
--        await until(() => statuses.length >= said + 2, 'the same state again');
--        expect(statuses[said + 1]).toEqual(statuses[said]);
- 
-         await session.stop();
-         expect(positions.filter((p) => p.final)).toEqual([
-@@ -218,10 +173,7 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
-             deviceName: 'Salon',
-             pollMs: 10,
-             positionEveryMs: 0,
--            openStream: async () => ({
--                url: 'http://192.168.1.20:5000/audio-relay/t',
--                durationSeconds: null,
--            }),
-+            openStream: async () => ({ url: 'http://192.168.1.20:5000/audio-relay/t', durationSeconds: null }),
-             closeStream: () => (closed += 1),
-             onStatus: (s) => statuses.push(s),
-             onPosition: () => undefined,
-@@ -229,17 +181,12 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
-         await session.start([film]);
-         await new Promise((resolve) => setTimeout(resolve, 60)); // several polls answered « IDLE / LOADING »
-         expect(statuses[statuses.length - 1].state).toBe('loading');
--        expect(
--            statuses.some((s) => s.state === 'stopped' || s.state === 'error')
--        ).toBe(false);
-+        expect(statuses.some((s) => s.state === 'stopped' || s.state === 'error')).toBe(false);
-         expect(closed).toBe(0);
-         expect(tv.received).not.toContain('web-7 STOP');
- 
-         tv.startPlaying();
--        await until(
--            () => statuses[statuses.length - 1].state === 'playing',
--            'playing once the TV is ready'
--        );
-+        await until(() => statuses[statuses.length - 1].state === 'playing', 'playing once the TV is ready');
-         await session.stop();
-         expect(closed).toBe(1);
-     });
-@@ -252,10 +199,7 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
-         await session.seekBy(30);
-         expect(opened[1].start).toBe(640);
-         tv.advance(5);
--        await until(
--            () => last().positionSeconds === 645,
--            'at 645 after the jump'
--        );
-+        await until(() => last().positionSeconds === 645, 'at 645 after the jump');
-         await session.stop();
-     });
- 
-@@ -266,9 +210,7 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
-         ]);
-         await until(() => last().state === 'playing', 'E1 playing');
-         // The page learns what the TV reads: the provider's address, never the relay's.
--        expect(last().streamUrl).toBe(
--            'http://provider.example/series/u/p/1.mkv'
--        );
-+        expect(last().streamUrl).toBe('http://provider.example/series/u/p/1.mkv');
-         tv.advance(1460);
-         await until(() => last().positionSeconds === 1460, 'E1 near its end');
-         tv.finish();
-@@ -276,25 +218,12 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
-         expect(positions.filter((p) => p.final)).toEqual([
-             { id: 101, at: 1500, duration: 1500, final: true },
-         ]);
--        expect(opened[1]).toEqual({
--            title: 'Malfaisante',
--            subtitle: 'S1 E2',
--            start: 0,
--        });
-+        expect(opened[1]).toEqual({ title: 'Malfaisante', subtitle: 'S1 E2', start: 0 });
-         // An episode goes as GENERIC (0) with its subtitle: as TV_SHOW (2) the
-         // Freebox showed the series name only (Hugo, 1 Dec. 2026 at 13:51).
--        expect(tv.loads[0]).toMatchObject({
--            title: 'Malfaisante',
--            subtitle: 'S1 E1',
--            metadataType: 0,
--        });
--        await until(
--            () => last().state === 'playing' && last().index === 1,
--            'E2 playing'
--        );
--        expect(last().streamUrl).toBe(
--            'http://provider.example/series/u/p/2.mkv'
--        );
-+        expect(tv.loads[0]).toMatchObject({ title: 'Malfaisante', subtitle: 'S1 E1', metadataType: 0 });
-+        await until(() => last().state === 'playing' && last().index === 1, 'E2 playing');
-+        expect(last().streamUrl).toBe('http://provider.example/series/u/p/2.mkv');
- 
-         tv.advance(1310);
-         await until(() => last().positionSeconds === 1310, 'E2 at its end');
-@@ -317,11 +246,7 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
-             2
-         );
-         await until(() => last().state === 'playing', 'E3 playing');
--        expect(opened[0]).toEqual({
--            title: 'Malfaisante',
--            subtitle: 'S1 E3',
--            start: 0,
--        });
-+        expect(opened[0]).toEqual({ title: 'Malfaisante', subtitle: 'S1 E3', start: 0 });
-         expect(last().index).toBe(2);
-         tv.advance(300);
-         await until(() => last().positionSeconds === 300, 'E3 at 5 min');
-@@ -345,46 +270,24 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
-         await until(() => last().positionSeconds === 850, 'E1 at 850');
- 
-         await session.playEpisode(1);
--        await until(
--            () => last().state === 'playing' && last().index === 1,
--            'E2 playing'
--        );
-+        await until(() => last().state === 'playing' && last().index === 1, 'E2 playing');
-         // E1 saved where it was left, E2 from its start.
-         expect(positions.filter((p) => p.final)).toEqual([
-             { id: 101, at: 850, duration: 1500, final: true },
-         ]);
--        expect(opened[1]).toEqual({
--            title: 'Malfaisante',
--            subtitle: 'S1 E2',
--            start: 0,
--        });
-+        expect(opened[1]).toEqual({ title: 'Malfaisante', subtitle: 'S1 E2', start: 0 });
- 
-         tv.advance(60);
-         await until(() => last().positionSeconds === 60, 'E2 at 1 min');
-         await session.playEpisode(0);
--        await until(
--            () => last().state === 'playing' && last().index === 0,
--            'E1 again'
--        );
-+        await until(() => last().state === 'playing' && last().index === 0, 'E1 again');
-         // Back to E1: where it was left in this session, not where it was sent from.
--        expect(opened[2]).toEqual({
--            title: 'Malfaisante',
--            subtitle: 'S1 E1',
--            start: 850,
--        });
--        expect(last().queue?.[1]).toEqual({
--            label: 'S1 E2',
--            season: 1,
--            seen: false,
--            progress: 0.04,
--        });
-+        expect(opened[2]).toEqual({ title: 'Malfaisante', subtitle: 'S1 E1', start: 850 });
-+        expect(last().queue?.[1]).toEqual({ label: 'S1 E2', season: 1, seen: false, progress: 0.04 });
- 
-         // A seen episode starts over; the one playing, or one out of the run, does nothing.
-         await session.playEpisode(2);
--        await until(
--            () => last().state === 'playing' && last().index === 2,
--            'E3 playing'
--        );
-+        await until(() => last().state === 'playing' && last().index === 2, 'E3 playing');
-         expect(opened[3].start).toBe(0);
-         const loads = tv.loads.length;
-         await session.playEpisode(2);
-@@ -467,12 +370,12 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
-             started.push(id);
-             return id;
-         }) as unknown as typeof setInterval);
--        const clearSpy = jest
--            .spyOn(global, 'clearInterval')
--            .mockImplementation(((id: Parameters<typeof clearInterval>[0]) => {
--                cleared.add(id);
--                realClear(id);
--            }) as unknown as typeof clearInterval);
-+        const clearSpy = jest.spyOn(global, 'clearInterval').mockImplementation(((
-+            id: Parameters<typeof clearInterval>[0]
-+        ) => {
-+            cleared.add(id);
-+            realClear(id);
-+        }) as unknown as typeof clearInterval);
-         try {
-             const { tv, channel } = await connectTv();
-             tv.failNextLoad = true;
-@@ -481,19 +384,13 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
-             const session = new CastSession({
-                 channel,
-                 deviceName: 'Salon',
--                openStream: async () => ({
--                    url: 'http://192.168.1.20:5000/x',
--                    durationSeconds: null,
--                }),
-+                openStream: async () => ({ url: 'http://192.168.1.20:5000/x', durationSeconds: null }),
-                 closeStream: () => (closed += 1),
-                 onStatus: (s) => statuses.push(s),
-                 onPosition: () => undefined,
-             });
-             await session.start([film]);
--            expect(statuses[statuses.length - 1]).toMatchObject({
--                state: 'error',
--                error: 'load-failed',
--            });
-+            expect(statuses[statuses.length - 1]).toMatchObject({ state: 'error', error: 'load-failed' });
-             expect(closed).toBe(1);
-             expect(channel.isClosed).toBe(true);
-             expect(started.length).toBeGreaterThan(0); // the channel's heartbeat
-@@ -514,20 +411,13 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
-  * falls back to the stream of today.
+@@ -32,8 +30,8 @@ const FICHES: readonly Fiche[] = [
+  * Le compte ajouté ; un film en cours (Reprendre), deux affiches et une
+  * chaîne en favoris, la chaîne et le film vus ; l'app en français.
   */
- describe('CastSession in HLS (C275 b) — against a fake TV, never the real one', () => {
--    const contentTypes = (tv: FakeCastReceiver) =>
--        tv.loads.map((load) => load.contentType);
-+    const contentTypes = (tv: FakeCastReceiver) => tv.loads.map((load) => load.contentType);
-     const ended = (statuses: CastStatus[]) =>
-         statuses.some((s) => s.state === 'error' || s.state === 'stopped');
- 
-     it('a film with a list goes whole, from its resume point, and the TV’s clock is the film’s', async () => {
--        const { tv, session, opened, positions, last } = await startSession(
--            [film],
--            0,
--            { hls: true }
--        );
--        expect(opened).toEqual([
--            { title: 'Stardust', subtitle: undefined, start: 600 },
--        ]);
-+        const { tv, session, opened, positions, last } = await startSession([film], 0, { hls: true });
-+        expect(opened).toEqual([{ title: 'Stardust', subtitle: undefined, start: 600 }]);
-         expect(tv.loads).toHaveLength(1);
-         expect(tv.loads[0]).toMatchObject({
-             contentId: HLS_LIST,
-@@ -544,10 +434,7 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
-         // The TV says 600 s: the film is at 600 s, not 600 + 600.
-         expect(last().positionSeconds).toBe(600);
-         tv.advance(37);
--        await until(
--            () => last().positionSeconds === 637,
--            'the TV clock, as is'
--        );
-+        await until(() => last().positionSeconds === 637, 'the TV clock, as is');
-         expect(last().durationSeconds).toBe(7600);
-         await session.stop();
-         expect(positions.filter((p) => p.final)).toEqual([
-@@ -556,16 +443,12 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
+-async function preparer(page: Page, compte = COMPTE): Promise<void> {
+-    await addXtreamPortal(page, compte);
++async function preparer(page: Page): Promise<void> {
++    await addXtreamPortal(page, COMPTE);
+     const chemin = new URL(page.url()).pathname.replace(/\/vod.*$/, '');
+     const id = decodeURIComponent(chemin.split('/').pop() ?? '');
+     expect(id).not.toBe('');
+@@ -207,49 +205,6 @@ test.describe('@telephone l’Accueil, téléphone tenu debout', () => {
+         await page.setViewportSize({ width: TELEPHONE.width, height: 2000 });
+         await page.screenshot({ path: 'dist/accueil-tel.png' });
      });
- 
-     it('the length the TV reads in the list fills an unknown one, the resume point not added', async () => {
--        const { tv, session, last } = await startSession(
--            [{ ...film, durationSeconds: null }],
--            0,
--            {
--                hls: true,
--                tv: (t) => {
--                    t.listDuration = 7600;
--                },
--            }
--        );
-+        const { tv, session, last } = await startSession([{ ...film, durationSeconds: null }], 0, {
-+            hls: true,
-+            tv: (t) => {
-+                t.listDuration = 7600;
-+            },
-+        });
-         // Nothing to tell the TV: it reads the length in the list.
-         expect(tv.loads[0].duration).toBeNull();
-         await until(() => last().state === 'playing', 'playing');
-@@ -575,9 +458,7 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
-     });
- 
-     it('a jump is one SEEK in the list: no new LOAD, no new stream, the bar there at once', async () => {
--        const { tv, session, opened, last } = await startSession([film], 0, {
--            hls: true,
--        });
-+        const { tv, session, opened, last } = await startSession([film], 0, { hls: true });
-         await until(() => last().state === 'playing', 'playing');
-         tv.advance(100);
-         await until(() => last().positionSeconds === 700, 'at 700');
-@@ -587,26 +468,17 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
-         await jumped;
-         await until(() => tv.seeks.length === 1, 'the SEEK reached the TV');
-         expect(tv.seeks).toEqual([
--            {
--                mediaSessionId: 1,
--                currentTime: 400,
--                resumeState: 'PLAYBACK_START',
--            },
-+            { mediaSessionId: 1, currentTime: 400, resumeState: 'PLAYBACK_START' },
-         ]);
-         tv.advance(5);
--        await until(
--            () => last().positionSeconds === 405,
--            'the clock counts from 400'
--        );
-+        await until(() => last().positionSeconds === 405, 'the clock counts from 400');
-         expect(tv.loads).toHaveLength(1);
-         expect(opened).toHaveLength(1);
-         await session.stop();
-     });
- 
-     it('a status the TV sent before it acted on the SEEK does not move the bar back', async () => {
--        const { tv, session, statuses, last } = await startSession([film], 0, {
--            hls: true,
--        });
-+        const { tv, session, statuses, last } = await startSession([film], 0, { hls: true });
-         await until(() => last().state === 'playing', 'playing');
-         tv.advance(100);
-         await until(() => last().positionSeconds === 700, 'at 700');
-@@ -625,9 +497,7 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
-     });
- 
-     it('two quick jumps (« 30 secondes, plus loin »): two SEEKs, the second counted from the first', async () => {
--        const { tv, session, last } = await startSession([film], 0, {
--            hls: true,
--        });
-+        const { tv, session, last } = await startSession([film], 0, { hls: true });
-         await until(() => last().state === 'playing', 'playing');
-         void session.seekTo(400);
-         void session.seekBy(30);
-@@ -666,23 +536,15 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
-     });
- 
-     it('the TV refuses the list: the stream of today at the same second, no error, nothing saved as final', async () => {
--        const { tv, session, opened, positions, statuses, last, closed } =
--            await startSession([film], 0, {
--                hls: true,
--                tv: (t) => {
--                    t.refusesHls = true;
--                },
--            });
--        await until(
--            () => last().state === 'playing',
--            'playing the stream of today'
--        );
--        expect(contentTypes(tv)).toEqual([HLS_TYPE, 'video/mp4']);
--        expect(tv.loads[1]).toMatchObject({
--            contentId: relay(600),
--            streamType: 'LIVE',
--            currentTime: 0,
-+        const { tv, session, opened, positions, statuses, last, closed } = await startSession([film], 0, {
-+            hls: true,
-+            tv: (t) => {
-+                t.refusesHls = true;
-+            },
-         });
-+        await until(() => last().state === 'playing', 'playing the stream of today');
-+        expect(contentTypes(tv)).toEqual([HLS_TYPE, 'video/mp4']);
-+        expect(tv.loads[1]).toMatchObject({ contentId: relay(600), streamType: 'LIVE', currentTime: 0 });
-         expect(opened.map((o) => o.start)).toEqual([600, 600]);
-         expect(ended(statuses)).toBe(false);
-         expect(positions.filter((p) => p.final)).toEqual([]);
-@@ -693,10 +555,7 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
-         // A jump is a LOAD again.
-         await session.seekTo(1000);
-         expect(tv.seeks).toEqual([]);
--        expect(tv.loads[2]).toMatchObject({
--            contentId: relay(1000),
--            contentType: 'video/mp4',
--        });
-+        expect(tv.loads[2]).toMatchObject({ contentId: relay(1000), contentType: 'video/mp4' });
-         await session.stop();
-     });
- 
-@@ -706,20 +565,16 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
-     ])(
-         'the TV opens the list, then its player $what before playing it: the stream of today goes',
-         async ({ how }) => {
--            const { tv, session, opened, positions, statuses, last } =
--                await startSession([film], 0, {
--                    hls: true,
--                    tv: (t) => {
--                        t.loadsSlowly = true;
--                    },
--                });
-+            const { tv, session, opened, positions, statuses, last } = await startSession([film], 0, {
-+                hls: true,
-+                tv: (t) => {
-+                    t.loadsSlowly = true;
-+                },
-+            });
-             expect(last().state).toBe('loading');
-             tv.loadsSlowly = false;
-             tv[how]();
--            await until(
--                () => last().state === 'playing',
--                'playing the stream of today'
--            );
-+            await until(() => last().state === 'playing', 'playing the stream of today');
-             expect(contentTypes(tv)).toEqual([HLS_TYPE, 'video/mp4']);
-             expect(opened.map((o) => o.start)).toEqual([600, 600]);
-             expect(ended(statuses)).toBe(false);
-@@ -729,18 +584,14 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
-     );
- 
-     it('the TV opens the list but does not play it in time: the stream of today goes', async () => {
--        const { tv, session, opened, positions, statuses, last } =
--            await startSession([film], 0, {
--                hls: true,
--                hlsFallbackMs: 50,
--                tv: (t) => {
--                    t.loadsSlowly = true;
--                },
--            });
--        await until(
--            () => tv.loads.length === 2,
--            'the stream of today after the wait'
--        );
-+        const { tv, session, opened, positions, statuses, last } = await startSession([film], 0, {
-+            hls: true,
-+            hlsFallbackMs: 50,
-+            tv: (t) => {
-+                t.loadsSlowly = true;
-+            },
-+        });
-+        await until(() => tv.loads.length === 2, 'the stream of today after the wait');
-         expect(tv.loads[1]).toMatchObject({
-             contentId: relay(600),
-             contentType: 'video/mp4',
-@@ -771,9 +622,7 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
-     });
- 
-     it('played, then an error: an error, as with the stream of today — no fallback', async () => {
--        const { tv, opened, positions, last } = await startSession([film], 0, {
--            hls: true,
--        });
-+        const { tv, opened, positions, last } = await startSession([film], 0, { hls: true });
-         await until(() => last().state === 'playing', 'playing');
-         tv.advance(30);
-         await until(() => last().positionSeconds === 630, 'at 630');
-@@ -788,24 +637,17 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
-     });
- 
-     it('after a fallback, the next episode goes straight as the stream of today', async () => {
--        const { tv, session, last } = await startSession(
--            [episode(1, 1500), episode(2, 1500)],
--            0,
--            {
--                hls: true,
--                tv: (t) => {
--                    t.refusesHls = true;
--                },
--            }
--        );
-+        const { tv, session, last } = await startSession([episode(1, 1500), episode(2, 1500)], 0, {
-+            hls: true,
-+            tv: (t) => {
-+                t.refusesHls = true;
-+            },
-+        });
-         await until(() => last().state === 'playing', 'E1 playing');
-         tv.advance(1460);
-         await until(() => last().positionSeconds === 1460, 'E1 near its end');
-         tv.finish();
--        await until(
--            () => last().state === 'playing' && last().index === 1,
--            'E2 playing'
--        );
-+        await until(() => last().state === 'playing' && last().index === 1, 'E2 playing');
-         // No list tried again: the TV refused one in this session.
-         expect(contentTypes(tv)).toEqual([HLS_TYPE, 'video/mp4', 'video/mp4']);
-         await session.stop();
-@@ -843,9 +685,7 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
-     });
- 
-     it('« stop » while a LOAD is on its way: stopped it stays, the relay closed once', async () => {
--        const { tv, session, statuses, last, closed } = await startSession([
--            film,
--        ]);
-+        const { tv, session, statuses, last, closed } = await startSession([film]);
-         await until(() => last().state === 'playing', 'playing');
-         tv.answersLoadAfterMs = 100;
-         void session.seekTo(1000);
-@@ -860,22 +700,15 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
-     });
- 
-     it('a slow TV that refuses the list after the wait: one fallback, and its late refusal ends nothing', async () => {
--        const { tv, session, opened, statuses, last } = await startSession(
--            [film],
--            0,
--            {
--                hls: true,
--                hlsFallbackMs: 30,
--                tv: (t) => {
--                    t.refusesHls = true;
--                    t.answersLoadAfterMs = 150;
--                },
--            }
--        );
--        await until(
--            () => last().state === 'playing',
--            'playing the stream of today'
--        );
-+        const { tv, session, opened, statuses, last } = await startSession([film], 0, {
-+            hls: true,
-+            hlsFallbackMs: 30,
-+            tv: (t) => {
-+                t.refusesHls = true;
-+                t.answersLoadAfterMs = 150;
-+            },
-+        });
-+        await until(() => last().state === 'playing', 'playing the stream of today');
-         expect(contentTypes(tv)).toEqual([HLS_TYPE, 'video/mp4']);
-         expect(opened).toHaveLength(2);
-         expect(ended(statuses)).toBe(false);
-@@ -897,11 +730,7 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
-     });
- 
-     it('a list cut long before the end loads the list again from there, not a SEEK', async () => {
--        const { tv, session, opened, positions, last } = await startSession(
--            [film],
--            0,
--            { hls: true }
--        );
-+        const { tv, session, opened, positions, last } = await startSession([film], 0, { hls: true });
-         await until(() => last().state === 'playing', 'playing');
-         tv.advance(900);
-         await until(() => last().positionSeconds === 1500, 'at 1500');
-@@ -930,16 +759,9 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
-         tv.advance(1460);
-         await until(() => last().positionSeconds === 1460, 'E1 near its end');
-         tv.finish();
--        await until(
--            () => last().state === 'playing' && last().index === 1,
--            'E2 playing'
--        );
-+        await until(() => last().state === 'playing' && last().index === 1, 'E2 playing');
-         expect(contentTypes(tv)).toEqual([HLS_TYPE, HLS_TYPE]);
--        expect(tv.loads[1]).toMatchObject({
--            subtitle: 'S1 E2',
--            currentTime: 0,
--            duration: 1500,
--        });
-+        expect(tv.loads[1]).toMatchObject({ subtitle: 'S1 E2', currentTime: 0, duration: 1500 });
-         expect(positions.filter((p) => p.final)).toEqual([
-             { id: 101, at: 1500, duration: 1500, final: true },
-         ]);
-@@ -949,30 +771,19 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
-     });
- 
-     it('a jump while the fallback loads: the stream of today goes from the jump, with no error', async () => {
--        const { tv, session, opened, statuses, last } = await startSession(
--            [film],
--            0,
--            {
--                hls: true,
--                tv: (t) => {
--                    t.refusesHls = true;
--                    t.answersLoadAfterMs = 80;
--                },
--            }
--        );
--        await until(
--            () => tv.loads.length === 2,
--            'the fallback LOAD on its way'
--        );
-+        const { tv, session, opened, statuses, last } = await startSession([film], 0, {
-+            hls: true,
-+            tv: (t) => {
-+                t.refusesHls = true;
-+                t.answersLoadAfterMs = 80;
-+            },
-+        });
-+        await until(() => tv.loads.length === 2, 'the fallback LOAD on its way');
-         await session.seekTo(1000);
-         await until(() => last().state === 'playing', 'playing');
-         expect(last().positionSeconds).toBe(1000);
-         expect(opened.map((o) => o.start)).toEqual([600, 600, 1000]);
--        expect(tv.loads.map((l) => l.contentId)).toEqual([
--            HLS_LIST,
--            relay(600),
--            relay(1000),
--        ]);
-+        expect(tv.loads.map((l) => l.contentId)).toEqual([HLS_LIST, relay(600), relay(1000)]);
-         expect(tv.seeks).toEqual([]);
-         // The answer to the replaced LOAD has come back meanwhile: nothing moved.
-         await sleep(120);
-diff --git a/apps/electron-backend/src/app/services/cast/dlna-session.spec.ts b/apps/electron-backend/src/app/services/cast/dlna-session.spec.ts
-index 8c2fbc9..ee293a1 100644
---- a/apps/electron-backend/src/app/services/cast/dlna-session.spec.ts
-+++ b/apps/electron-backend/src/app/services/cast/dlna-session.spec.ts
-@@ -114,11 +114,7 @@ const film: CastItem = {
-     title: 'Stardust',
-     poster: 'http://provider.example/stardust.jpg',
-     startSeconds: 600.6,
--    contentInfo: {
--        playlistId: 'pl-1',
--        contentXtreamId: 42,
--        contentType: 'vod',
--    },
-+    contentInfo: { playlistId: 'pl-1', contentXtreamId: 42, contentType: 'vod' },
- };
- 
- function episode(n: number, startSeconds = 0): CastItem {
-@@ -261,9 +257,7 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
-         const states = t.statuses.map((status) => status.state);
-         expect(states[0]).toBe('connecting');
-         expect(states.indexOf('loading')).toBeGreaterThan(0);
--        expect(states.indexOf('loading')).toBeLessThan(
--            states.indexOf('playing')
--        );
-+        expect(states.indexOf('loading')).toBeLessThan(states.indexOf('playing'));
-         expect(t.last()).toMatchObject({
-             deviceName: 'TV Chambre',
-             title: 'Stardust',
-@@ -311,11 +305,6 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
-         await until(() => t.last().state === 'paused', 'paused');
-         await t.polls(1);
-         expect(t.last().positionSeconds).toBe(670);
--        // Said again at each question, unchanged too: a page opened again
--        // gets the TV's bar back from it alone (tv-bar-watch.ts).
--        const said = t.statuses.length;
--        await until(() => t.statuses.length >= said + 2, 'paused, again');
--        expect(t.statuses[said + 1]).toEqual(t.statuses[said]);
- 
-         t.tv.state = 'TRANSITIONING';
-         await until(() => t.last().state === 'buffering', 'buffering');
-@@ -434,10 +423,7 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
-             { label: 'S1 E2', start: 200 },
-         ]);
-         expect(t.tv.loads[1].url).toBe('http://pc/relay/t2?start=200');
--        expect(t.tv.loads[1].meta).toMatchObject({
--            subtitle: 'S1 E2',
--            durationSeconds: 1300,
--        });
-+        expect(t.tv.loads[1].meta).toMatchObject({ subtitle: 'S1 E2', durationSeconds: 1300 });
- 
-         // STOPPED again while the TV opens E2: not an end.
-         await t.polls(3);
-@@ -447,20 +433,11 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
-         t.tv.state = 'PLAYING';
-         t.tv.at = 1200;
-         await until(() => t.last().positionSeconds === 1400, 'E2 at 1400');
--        expect(t.last().queue?.[0]).toMatchObject({
--            label: 'S1 E1',
--            seen: true,
--            progress: 1,
--        });
-+        expect(t.last().queue?.[0]).toMatchObject({ label: 'S1 E1', seen: true, progress: 1 });
-         t.tv.state = 'STOPPED';
-         t.tv.at = 0;
--        await until(
--            () => t.last().state === 'stopped',
--            'stopped after the last one'
--        );
--        expect(
--            t.finals().map((entry) => [entry.label, entry.position])
--        ).toEqual([
-+        await until(() => t.last().state === 'stopped', 'stopped after the last one');
-+        expect(t.finals().map((entry) => [entry.label, entry.position])).toEqual([
-             ['S1 E1', 1500],
-             ['S1 E2', 1500],
-         ]);
-@@ -480,10 +457,7 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
-         const before = t.control.position.mock.calls.length;
-         t.tv.at = 300;
-         t.tv.holdPosition = late.promise;
--        await until(
--            () => t.control.position.mock.calls.length > before,
--            'a question held'
--        );
-+        await until(() => t.control.position.mock.calls.length > before, 'a question held');
-         t.tv.holdPosition = null;
-         t.tv.state = 'TRANSITIONING';
- 
-@@ -493,18 +467,12 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
-             url: 'http://pc/relay/t2?start=1200',
-             meta: expect.objectContaining({ durationSeconds: 4800 }),
-         });
--        expect(t.last()).toMatchObject({
--            state: 'loading',
--            positionSeconds: 1200,
--        });
-+        expect(t.last()).toMatchObject({ state: 'loading', positionSeconds: 1200 });
- 
-         late.resolve();
-         await t.polls(3);
-         // Not 1500 (the new start plus the old clock), and not « playing ».
--        expect(t.last()).toMatchObject({
--            state: 'loading',
--            positionSeconds: 1200,
--        });
-+        expect(t.last()).toMatchObject({ state: 'loading', positionSeconds: 1200 });
- 
-         t.tv.state = 'PLAYING';
-         t.tv.at = 4;
-@@ -576,31 +544,20 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
-         expect(t.opened[1]).toEqual({ label: 'S1 E3', start: 90 });
-         expect(t.last().index).toBe(2);
-         const queue = t.last().queue ?? [];
--        expect(queue.map((entry) => entry.label)).toEqual([
--            'S1 E1',
--            'S1 E2',
--            'S1 E3',
--        ]);
-+        expect(queue.map((entry) => entry.label)).toEqual(['S1 E1', 'S1 E2', 'S1 E3']);
-         expect(queue[0].seen).toBe(false);
-         expect(queue[0].progress).toBeCloseTo(400 / 1500, 6);
-         expect(queue[1].progress).toBeNull();
- 
-         t.tv.state = 'PLAYING';
-         t.tv.at = 10;
--        await until(
--            () =>
--                t.last().state === 'playing' &&
--                t.last().positionSeconds === 100,
--            'E3 at 100'
--        );
-+        await until(() => t.last().state === 'playing' && t.last().positionSeconds === 100, 'E3 at 100');
-         t.tv.state = 'STOPPED';
-         t.tv.at = 0;
-         await t.session.playEpisode(0);
-         // E1 again: where it was left in this session.
-         expect(t.opened[2]).toEqual({ label: 'S1 E1', start: 400 });
--        expect(
--            t.finals().map((entry) => [entry.label, entry.position])
--        ).toEqual([
-+        expect(t.finals().map((entry) => [entry.label, entry.position])).toEqual([
-             ['S1 E1', 400],
-             ['S1 E3', 100],
-         ]);
-@@ -674,10 +631,7 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
-         t.tv.state = 'TRANSITIONING';
-         await t.session.seekTo(1200);
-         await t.polls(2);
--        expect(t.last()).toMatchObject({
--            state: 'loading',
--            positionSeconds: 1200,
--        });
-+        expect(t.last()).toMatchObject({ state: 'loading', positionSeconds: 1200 });
- 
-         await t.session.stop();
-         expect(t.finals()).toEqual([
-@@ -690,13 +644,11 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
-     it('stop while the TV is told to play: once that ends, it is told to stop again — nothing saved, never played', async () => {
-         const t = setup({ streamSeconds: 6000 });
-         const gate = deferred<void>();
--        t.control.load.mockImplementationOnce(
--            async (url: string, meta: DlnaMeta) => {
--                t.tv.log.push('load');
--                await gate.promise;
--                t.tv.loads.push({ url, meta });
--            }
--        );
-+        t.control.load.mockImplementationOnce(async (url: string, meta: DlnaMeta) => {
-+            t.tv.log.push('load');
-+            await gate.promise;
-+            t.tv.loads.push({ url, meta });
-+        });
-         const started = t.session.start([film]);
-         await until(() => t.tv.log.includes('load'), 'the load sent');
- 
-@@ -747,14 +699,9 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
-             if (fault === 'relay') broken.relay.fails = true;
-             else broken.tv.loadFails = true;
-             await broken.session.start([film]);
--            expect(broken.last()).toMatchObject({
--                state: 'error',
--                error: 'load-failed',
--            });
-+            expect(broken.last()).toMatchObject({ state: 'error', error: 'load-failed' });
-             expect(broken.relay.closed).toBe(1);
--            expect(broken.control.load).toHaveBeenCalledTimes(
--                fault === 'relay' ? 0 : 1
--            );
-+            expect(broken.control.load).toHaveBeenCalledTimes(fault === 'relay' ? 0 : 1);
-             await sleep(30);
-             expect(broken.asked()).toBe(0);
-         }
-@@ -766,10 +713,7 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
-         await until(() => t.last().state === 'playing', 'playing');
-         t.relay.fails = true;
-         await t.session.seekTo(1200);
--        expect(t.last()).toMatchObject({
--            state: 'error',
--            error: 'load-failed',
--        });
-+        expect(t.last()).toMatchObject({ state: 'error', error: 'load-failed' });
-         expect(t.relay.closed).toBe(1);
-         const asked = t.asked();
-         await sleep(30);
-@@ -800,11 +744,7 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
-     it('an empty run cannot start: « load-failed », nothing sent to the TV', async () => {
-         const t = setup();
-         await t.session.start([]);
--        expect(t.last()).toMatchObject({
--            state: 'error',
--            error: 'load-failed',
--            count: 0,
--        });
-+        expect(t.last()).toMatchObject({ state: 'error', error: 'load-failed', count: 0 });
-         expect(t.opened).toEqual([]);
-         expect(t.control.load).not.toHaveBeenCalled();
-         await sleep(20);
-diff --git a/apps/web/src/app/services/tv-bar-watch.spec.ts b/apps/web/src/app/services/tv-bar-watch.spec.ts
-index 2f4ae46..e6f8b27 100644
---- a/apps/web/src/app/services/tv-bar-watch.spec.ts
-+++ b/apps/web/src/app/services/tv-bar-watch.spec.ts
-@@ -10,7 +10,7 @@ import {
-     prepareSourceConnection,
- } from '@iptvnator/services/source-sync/connection';
- import type { CastPlaybackStatus } from '@iptvnator/shared/interfaces';
--import { startTvBarWatch } from './tv-bar-watch';
-+import { startTvBarWatch, TV_ALREADY_PLAYING_ASK_MS } from './tv-bar-watch';
- 
- /** This page joined to a PC, as a phone that scanned its code, or to none. */
- async function joinedToPc(joined: boolean): Promise<void> {
-@@ -72,21 +72,22 @@ describe("startTvBarWatch: the TV's bar comes only when the TV plays", () => {
-         await joinedToPc(false);
-     });
- 
--    it('an app just started never asks the PC anything, and never brings the bar', async () => {
-+    it('an app just started asks nothing in its launch, then once, and never brings the bar', async () => {
-         start();
- 
--        await jest.advanceTimersByTimeAsync(60_000);
 -
-+        await jest.advanceTimersByTimeAsync(TV_ALREADY_PLAYING_ASK_MS - 1);
-         expect(castState).not.toHaveBeenCalled();
-+
-+        await jest.advanceTimersByTimeAsync(60_000);
-+        expect(castState).toHaveBeenCalledTimes(1);
-         expect(gate.asked()).toBe(false);
+-    // 3.42 — Hugo, 23 déc. 2026 à 02:54 : « Dans accueil, j'ai que 3 films ou
+-    // séries, alors que c'est 5 » ; à 03:13 : « je n'ai pas nouveau film,
+-    // nouvelle série ». L'app du téléphone (`AuroraPhone`) n'a pas de PC à qui
+-    // les demander : ils viennent des listes du fournisseur.
+-    test('dans l’app, sans PC : cinq titres dans la vitrine, « Nouveaux films » et « Nouvelles séries »', async ({
+-        page,
+-    }) => {
+-        test.setTimeout(120_000);
+-        await preparer(page, NOUVEAUTES);
+-        await page.addInitScript(() => {
+-            Object.assign(window, { AuroraPhone: { tell: () => undefined } });
+-        });
+-        await page.goto('/workspace/dashboard');
+-        await page.setViewportSize({ width: TELEPHONE.width, height: 2000 });
+-        const vitrine = page.getByTestId('dashboard-hero-dot');
+-        const nouveautes = [
+-            page.getByTestId('dashboard-xtream-recently-added-rail'),
+-            page.getByTestId('dashboard-xtream-recent-series-rail'),
+-        ];
+-        // Ses titres à lui d'abord : ce que Hugo voyait.
+-        await expect(vitrine).toHaveCount(3, { timeout: 20_000 });
+-        await page.screenshot({ path: 'dist/accueil-sans-pc-avant.png' });
+-
+-        // Rien de gardé encore : les listes sont demandées derrière, dès que
+-        // plus aucun doigt ne touche l'écran, puis l'Accueil se complète seul.
+-        for (const rangee of nouveautes)
+-            await expect(rangee).toBeVisible({ timeout: 45_000 });
+-        await expect(vitrine).toHaveCount(5);
+-        await page.screenshot({ path: 'dist/accueil-sans-pc.png' });
+-
+-        // Une page neuve les a tout de suite, sans rien demander.
+-        const demandes: string[] = [];
+-        page.on('request', (demande) => {
+-            const action = /action=(get_(?:vod|series)\w*)/.exec(demande.url());
+-            if (action) demandes.push(action[1]);
+-        });
+-        await page.reload();
+-        for (const rangee of nouveautes)
+-            await expect(rangee).toBeVisible({ timeout: 20_000 });
+-        await expect(vitrine).toHaveCount(5);
+-        expect(demandes).toEqual([]);
+-    });
+ });
+ 
+ test.describe('le PC', () => {
+diff --git a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
+index a6b505d..306afd4 100644
+--- a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
+@@ -266,20 +266,6 @@ async function abime(page: Page): Promise<string[]> {
+                     `le bouton ${e.getAttribute('data-test-id') ?? nom(e)} : ${coupe}`
+                 );
+         }
+-        // Le mot d'aide d'un champ vide : sa copie, large comme ses mots.
+-        for (const e of document.querySelectorAll('input')) {
+-            if (e.value || !e.placeholder || !visible(e)) continue;
+-            const copie = e.cloneNode() as HTMLInputElement;
+-            copie.style.cssText =
+-                'position:absolute;visibility:hidden;width:auto;min-width:0;max-width:none;field-sizing:content';
+-            e.after(copie);
+-            const manque = copie.offsetWidth - e.offsetWidth;
+-            copie.remove();
+-            if (manque > 1)
+-                dit.add(
+-                    `« ${e.placeholder} », ${nom(e)} : un mot d'aide coupé, de ${manque} points`
+-                );
+-        }
+         return [...dit];
      });
- 
--    // The PC says it again every second, even paused: cast-session.spec.ts
--    // and dlna-session.spec.ts hold that.
--    it('a page opened again while the TV is paused gets its bar back at the next word of the PC', () => {
-+    it('a page opened again while the TV plays gets its bar back', async () => {
-+        castState.mockResolvedValue(tv('paused'));
-         start();
- 
--        tell(tv('paused'));
-+        await jest.advanceTimersByTimeAsync(TV_ALREADY_PLAYING_ASK_MS);
- 
-         expect(gate.asked()).toBe(true);
-     });
-@@ -101,10 +102,22 @@ describe("startTvBarWatch: the TV's bar comes only when the TV plays", () => {
-         expect(gate.asked()).toBe(true);
-     });
- 
--    it('the app closed: nothing listens any more', () => {
-+    it('a PC that cannot answer brings nothing and throws nothing', async () => {
-+        castState.mockRejectedValue(new Error('gone'));
-+        start();
-+
-+        await jest.advanceTimersByTimeAsync(TV_ALREADY_PLAYING_ASK_MS);
-+
-+        expect(gate.asked()).toBe(false);
-+    });
-+
-+    it('the app closed: nothing is asked any more, nothing listens', async () => {
-         start();
-         page.destroy();
- 
-+        await jest.advanceTimersByTimeAsync(TV_ALREADY_PLAYING_ASK_MS);
-+
-+        expect(castState).not.toHaveBeenCalled();
-         expect(unsubscribe).toHaveBeenCalledTimes(1);
-     });
- 
-diff --git a/apps/web/src/app/services/tv-bar-watch.ts b/apps/web/src/app/services/tv-bar-watch.ts
-index bba6a26..531977e 100644
---- a/apps/web/src/app/services/tv-bar-watch.ts
-+++ b/apps/web/src/app/services/tv-bar-watch.ts
-@@ -2,16 +2,20 @@ import { DestroyRef, inject } from '@angular/core';
- import { TvBarGate } from '@iptvnator/services';
- import { sourceConnection } from '@iptvnator/services/source-sync/connection';
- 
-+/**
-+ * When the page asks whether the TV already plays: only one opened again (F5)
-+ * finds it so, an app just started never does. Past the first screen, which
-+ * this question used to share its start with.
-+ */
-+export const TV_ALREADY_PLAYING_ASK_MS = 3_000;
-+
- /**
-  * Brings the TV's bar when it has something to show (`TvBarGate`). In the
-  * desktop app: a film the phone sends to the TV through this PC (C249 b), or
-  * one the TV already plays when the page opens again; one sent from its own
-- * page asks for the bar itself (`TvCastService`). Listening is enough: while
-- * a TV plays or is paused, the PC tells the page its state every second, the
-- * same one again too (`CastSession`, `DlnaSession`). Asking for it cost every
-- * launch a call, for an answer that was always « no TV ». On the phone joined
-- * to the PC the bar is what reads the TV, so it still comes once the page is
-- * idle. Nothing here reaches the TV. Call from an injection context.
-+ * page asks for the bar itself (`TvCastService`). On the phone joined to the
-+ * PC the bar is what reads the TV, so it still comes once the page is idle.
-+ * Nothing here reaches the TV. Call from an injection context.
-  */
- export function startTvBarWatch(): void {
-     const gate = inject(TvBarGate);
-@@ -33,5 +37,16 @@ export function startTvBarWatch(): void {
-     const unsubscribe = bridge.onCastStatus?.((status) => {
-         if (status && status.state !== 'stopped') gate.ask();
-     });
--    lifetime.onDestroy(() => unsubscribe?.());
-+    const later = setTimeout(() => {
-+        void bridge
-+            .castState?.()
-+            .then((status) => {
-+                if (status && status.state !== 'stopped') gate.ask();
-+            })
-+            .catch(() => undefined);
-+    }, TV_ALREADY_PLAYING_ASK_MS);
-+    lifetime.onDestroy(() => {
-+        clearTimeout(later);
-+        unsubscribe?.();
-+    });
  }
+diff --git a/apps/web/src/app/settings/settings-phone.scss b/apps/web/src/app/settings/settings-phone.scss
+index 7cab94c..c8719a5 100644
+--- a/apps/web/src/app/settings/settings-phone.scss
++++ b/apps/web/src/app/settings/settings-phone.scss
+@@ -204,13 +204,6 @@
+             color: var(--settings-tile-meta);
+         }
+ 
+-        // In the phone's larger letters (APK-MOBILE 3.36), a long value
+-        // takes two lines instead of « … ».
+-        .mat-mdc-select-value,
+-        .mat-mdc-select-value-text {
+-            white-space: normal;
+-        }
+-
+         // The mock-up's chevron (16px, appareils.css:14) for Material's arrow.
+         .mat-mdc-select-arrow-wrapper {
+             height: auto;
+diff --git a/libs/portal/shared/ui/src/lib/live-page/live-list-search.component.scss b/libs/portal/shared/ui/src/lib/live-page/live-list-search.component.scss
+index 3dc7b84..6a38871 100644
+--- a/libs/portal/shared/ui/src/lib/live-page/live-list-search.component.scss
++++ b/libs/portal/shared/ui/src/lib/live-page/live-list-search.component.scss
+@@ -10,28 +10,3 @@
+ .catalog-list-search {
+     @include toolbar.list-search;
+ }
+-
+-.live-list-search-hint {
+-    display: none;
+-}
+-
+-// A phone held upright: the app follows the size of its letters (APK-MOBILE
+-// 3.36). Never seen, the hint gives the box the width its words take in the
+-// field — its letters, its sides —, for the toolbar, which sizes itself on
+-// it; the field asks for none of its own.
+-@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+-    .live-list-search-hint {
+-        display: block;
+-        height: 0;
+-        padding: 0 11px 0 31px;
+-        overflow: hidden;
+-        visibility: hidden;
+-        font-size: 14px;
+-        white-space: nowrap;
+-    }
+-
+-    .catalog-list-search input {
+-        width: 0;
+-        min-width: 100%;
+-    }
+-}
+diff --git a/libs/portal/shared/ui/src/lib/live-page/live-list-search.component.ts b/libs/portal/shared/ui/src/lib/live-page/live-list-search.component.ts
+index 8a7140f..d1179dd 100644
+--- a/libs/portal/shared/ui/src/lib/live-page/live-list-search.component.ts
++++ b/libs/portal/shared/ui/src/lib/live-page/live-list-search.component.ts
+@@ -40,9 +40,6 @@ import { CATALOG_LIST_SEARCH } from '@iptvnator/portal/shared/util';
+                     "
+                 />
+             </label>
+-            <span class="live-list-search-hint" aria-hidden="true">{{
+-                'WORKSPACE.SHOWCASE_TOOLBAR.SEARCH_LIST' | translate
+-            }}</span>
+         }
+     `,
+     styleUrl: './live-list-search.component.scss',
+diff --git a/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss b/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss
+index 6cfd0e6..017cd04 100644
+--- a/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss
++++ b/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss
+@@ -73,10 +73,4 @@ app-live-list-search {
+     .catalog-toolbar__sizes {
+         display: none;
+     }
+-
+-    // Its 220px, or what its hint takes in the phone's larger letters.
+-    app-live-list-search {
+-        flex-basis: max-content;
+-        min-width: 220px;
+-    }
+ }
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+index 43ddfce..5c83f75 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+@@ -8,11 +8,6 @@ import type {
+     CategoryType,
+     XtreamCredentials,
+ } from '../services/xtream-api.service';
+-import {
+-    PROVIDER_RECENT_TYPES,
+-    keepProviderRecent,
+-    providerRecentKey,
+-} from './provider-recent';
+ import type { XtreamCachedContentItem } from './pwa-cached-content';
+ import {
+     PWA_CATALOG_OBJECT_STORE,
+@@ -95,15 +90,13 @@ const categoryTypeOf = (type: AuroraCatalogType): CategoryType =>
+     type === 'movie' ? 'vod' : type;
+ 
+ /** Whose lists these are: the account may be edited. Never the password. */
+-export const sourceOf = ({
++const sourceOf = ({
+     serverUrl,
+     username,
+ }: Pick<XtreamCredentials, 'serverUrl' | 'username'>): string =>
+     `${normalizeXtreamServerUrl(serverUrl)} ${username}`;
+ 
+-export const credentialsOf = (
+-    playlist: XtreamPlaylistData
+-): XtreamCredentials => ({
++const credentialsOf = (playlist: XtreamPlaylistData): XtreamCredentials => ({
+     serverUrl: playlist.serverUrl,
+     username: playlist.username,
+     password: playlist.password,
+@@ -232,7 +225,7 @@ interface Following {
+ const followings = new WeakMap<ProviderListsOwner, Following>();
+ 
+ /** Or data saved on purpose; a page that cannot tell counts as Wi-Fi. */
+-export function onMobileData(): boolean {
++function onMobileData(): boolean {
+     const { connection } = navigator as Navigator & {
+         connection?: { type?: string; saveData?: boolean };
+     };
+@@ -272,7 +265,7 @@ function follow(
+     void askDueAgain(owner, store, following);
+ }
+ 
+-export function untouched(): Promise<void> {
++function untouched(): Promise<void> {
+     return new Promise((resolve) => {
+         const listening = { capture: true, passive: true };
+         const still = () => {
+@@ -386,15 +379,6 @@ async function keep(
+             { savedAt: Date.now(), source, categories },
+             rows
+         );
+-        // The Home's newest titles, a few rows of them (3.42).
+-        await keepProviderRecent(
+-            database,
+-            playlistId,
+-            type,
+-            source,
+-            categories,
+-            rows
+-        );
+     }
+     return true;
+ }
+@@ -480,7 +464,5 @@ export async function forgetProviderLists(
+                 kept.delete(key);
+             };
+         }
+-        for (const type of PROVIDER_RECENT_TYPES)
+-            kept.delete(providerRecentKey(playlistId, type));
+     });
+ }
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts
+index 4c5002b..81430d6 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts
+@@ -1,32 +1,14 @@
+-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+-import { PlaylistsService } from '@iptvnator/services';
++import { HttpErrorResponse, type HttpClient } from '@angular/common/http';
+ import {
+     isSourceBackendRequest,
+     sourceConnection,
+ } from '@iptvnator/services/source-sync/connection';
+-import { XTREAM_CATALOG_CHANGED_EVENT } from '@iptvnator/services/xtream-daily-refresh';
+-import {
+-    AURORA_RECENT_LIMIT,
+-    type AuroraRecentRow,
+-} from '@iptvnator/shared/interfaces';
+ import { NEVER, of, throwError } from 'rxjs';
+-import {
+-    PROVIDER_LISTS_DAY_MS,
+-    UNTOUCHED_MS,
+-    credentialsOf,
+-    forgetProviderLists,
+-    keepProviderLists,
+-} from './provider-catalog-kept';
+-import { newestProviderRows } from './provider-recent';
+-import type { PwaCatalogStore } from './pwa-catalog-cache';
+ import {
+     PC_RECENT_TIMEOUT_MS,
+     fetchPcRecentlyAdded,
+     pcRecentUrl,
+-    phoneRecentlyAdded,
+-    type PhoneRecentOwner,
+ } from './pwa-pc-recent';
+-import type { XtreamPlaylistData } from './xtream-data-source.interface';
+ 
+ jest.mock('@iptvnator/services/source-sync/connection', () => ({
+     sourceConnection: jest.fn(),
+@@ -129,325 +111,3 @@ describe('fetchPcRecentlyAdded (3R-TEL-ACCUEIL-NOUVEAUTES-F5)', () => {
+         await expect(answer).resolves.toBeNull();
+     });
+ });
+-
+-// 3.42 — Hugo, 23 Dec 2026 at 02:54, on his phone: « Dans accueil, j'ai que 3
+-// films ou séries, alors que c'est 5 » ; 03:13: « je n'ai pas nouveau film,
+-// nouvelle série ». The phone app has no PC to ask.
+-describe('the provider’s newest titles, for the phone app without a PC (3.42)', () => {
+-    const NOW = Date.parse('2026-12-23T03:00:00.000Z');
+-    const daysAgo = (days: number) => String(NOW / 1000 - days * 86_400);
+-    const FRENCH = { category_id: '201', category_name: 'Films', parent_id: 0 };
+-    const ENGLISH = {
+-        category_id: '2',
+-        category_name: '|AS| ENGLISH',
+-        parent_id: 0,
+-    };
+-    const film = (id: number, days: number, more: object = {}) => ({
+-        stream_id: id,
+-        name: `Film ${id}`,
+-        category_id: '201',
+-        stream_icon: `https://img.example/${id}.jpg`,
+-        added: daysAgo(days),
+-        ...more,
+-    });
+-    const ids = (rows: readonly AuroraRecentRow[] = []) =>
+-        rows.map((row) => row.xtream_id);
+-
+-    describe('the rule, the PC’s', () => {
+-        it('newest first, the undated and the future ones out, a series by its last change with its wide image', () => {
+-            const films = newestProviderRows(
+-                'account',
+-                'movie',
+-                [FRENCH],
+-                [
+-                    film(1, 3),
+-                    film(2, 1),
+-                    film(3, 0, { added: '' }),
+-                    film(4, -30),
+-                    film(5, 1),
+-                ],
+-                NOW
+-            );
+-            // Of one same date, the first listed stays first.
+-            expect(ids(films.all)).toEqual([2, 5, 1]);
+-            expect(films.all[0]).toMatchObject({
+-                playlist_id: 'account',
+-                type: 'movie',
+-                title: 'Film 2',
+-                poster_url: 'https://img.example/2.jpg',
+-                backdrop_url: null,
+-                added_at: daysAgo(1),
+-            });
+-            const series = newestProviderRows(
+-                'account',
+-                'series',
+-                [FRENCH],
+-                [
+-                    { series_id: 8, name: 'Old', last_modified: daysAgo(4) },
+-                    {
+-                        series_id: 7,
+-                        name: 'New episode',
+-                        added: daysAgo(90),
+-                        last_modified: daysAgo(0),
+-                        ...{ backdrop_path: ['', 'https://img.example/w.jpg'] },
+-                    },
+-                ],
+-                NOW
+-            );
+-            expect(ids(series.all)).toEqual([7, 8]);
+-            expect(series.all[0]).toMatchObject({
+-                type: 'series',
+-                backdrop_url: 'https://img.example/w.jpg',
+-                added_at: daysAgo(0),
+-            });
+-        });
+-
+-        it('« Show French content only » ticked has its own, 24 at most in each', () => {
+-            const { french, all } = newestProviderRows(
+-                'account',
+-                'movie',
+-                [FRENCH, ENGLISH],
+-                [
+-                    film(1, 0, { category_id: '2' }),
+-                    film(2, 0, { name: 'EN - Film 2' }),
+-                    ...Array.from({ length: 30 }, (_, i) =>
+-                        film(10 + i, 1 + i)
+-                    ),
+-                ],
+-                NOW
+-            );
+-            expect(ids(all).slice(0, 3)).toEqual([1, 2, 10]);
+-            expect(all).toHaveLength(AURORA_RECENT_LIMIT);
+-            expect(ids(french)).toEqual(
+-                Array.from({ length: AURORA_RECENT_LIMIT }, (_, i) => 10 + i)
+-            );
+-        });
+-    });
+-
+-    describe('on the phone', () => {
+-        const app = globalThis as { AuroraPhone?: unknown };
+-        const pass = (ms: number) => jest.advanceTimersByTimeAsync(ms);
+-        let records: Map<string, unknown>;
+-        let provider: Record<'movie' | 'series', object[]>;
+-        let account: XtreamPlaylistData;
+-        let heard: jest.Mock;
+-
+-        /** The little of IndexedDB these lists use, kept from page to page. */
+-        const database = {
+-            transaction: () => {
+-                let waiting = 0;
+-                const done: { oncomplete?: () => void } = {};
+-                const answer = (result: () => unknown) => {
+-                    const request: {
+-                        result?: unknown;
+-                        onsuccess?: () => void;
+-                    } = {};
+-                    waiting++;
+-                    setTimeout(() => {
+-                        request.result = result();
+-                        request.onsuccess?.();
+-                        if (--waiting === 0) done.oncomplete?.();
+-                    });
+-                    return request;
+-                };
+-                return Object.assign(done, {
+-                    objectStore: () => ({
+-                        get: (key: string) => answer(() => records.get(key)),
+-                        put: (value: unknown, key: string) =>
+-                            answer(() => records.set(key, value)),
+-                        delete: (key: string) =>
+-                            answer(() => records.delete(key)),
+-                    }),
+-                });
+-            },
+-        };
+-        const store = {
+-            open: async () => database,
+-        } as unknown as PwaCatalogStore;
+-
+-        /** A new page of the app. */
+-        function page() {
+-            const categoryCache = new Map<string, unknown>();
+-            const contentCache = new Map<string, unknown>();
+-            const getContent = jest.fn(
+-                async (id: string, _: unknown, type: 'movie' | 'series') => {
+-                    contentCache.set(`${id}-${type}-content`, provider[type]);
+-                }
+-            );
+-            const owner = {
+-                categoryCache,
+-                contentCache,
+-                getContent,
+-                getCategories: async (id: string, _: unknown, type: string) =>
+-                    categoryCache.set(`${id}-${type}-categories`, [FRENCH]),
+-                getPlaylist: async () => account,
+-                catalogReloadGate: async () => undefined,
+-                auroraCatalogKit: async () => ({ store }),
+-                injector: {
+-                    get: (token: unknown) =>
+-                        token === PlaylistsService
+-                            ? {
+-                                  getAllPlaylists: () =>
+-                                      of([
+-                                          { _id: 'm3u' },
+-                                          {
+-                                              _id: account.id,
+-                                              serverUrl: account.serverUrl,
+-                                          },
+-                                      ]),
+-                              }
+-                            : { onDestroy: () => undefined },
+-                },
+-            } as unknown as PhoneRecentOwner;
+-            const home = async (french = true) => {
+-                const read = phoneRecentlyAdded(owner, french);
+-                await pass(100);
+-                return read;
+-            };
+-            return { owner, getContent, home };
+-        }
+-
+-        /** The provider's films just came to a screen, as `getContent` does. */
+-        async function filmsCome(rows: object[]): Promise<void> {
+-            const { owner } = page();
+-            void keepProviderLists(
+-                owner,
+-                store,
+-                account.id,
+-                credentialsOf(account),
+-                'movie',
+-                rows
+-            );
+-            await pass(100);
+-        }
+-
+-        beforeEach(() => {
+-            jest.useFakeTimers({ now: NOW });
+-            app.AuroraPhone = { tell: jest.fn() };
+-            records = new Map();
+-            provider = { movie: [], series: [] };
+-            account = {
+-                id: 'account',
+-                name: 'Synthetic',
+-                serverUrl: 'http://provider.test',
+-                username: 'user',
+-                password: 'synthetic-password',
+-                type: 'xtream',
+-            };
+-            heard = jest.fn();
+-            window.addEventListener(XTREAM_CATALOG_CHANGED_EVENT, heard);
+-        });
+-
+-        afterEach(() => {
+-            window.removeEventListener(XTREAM_CATALOG_CHANGED_EVENT, heard);
+-            delete app.AuroraPhone;
+-            delete (navigator as { connection?: unknown }).connection;
+-        });
+-
+-        it('a new page’s Home reads them at once, without the provider; the open Home hears of new ones only', async () => {
+-            const films = [
+-                film(1, 2),
+-                film(2, 1),
+-                film(3, 0, { name: 'EN - Film 3' }),
+-            ];
+-            await filmsCome(films);
+-            expect(heard).toHaveBeenCalledTimes(1);
+-            const { home, getContent } = page();
+-            const lists = await home();
+-            expect(ids(lists?.movies)).toEqual([2, 1]);
+-            // The box unticked: the same lists, every language.
+-            expect(ids((await home(false))?.movies)).toEqual([3, 2, 1]);
+-            expect(lists?.movies[0]).toMatchObject({
+-                playlist_name: 'Synthetic',
+-            });
+-            expect(getContent).not.toHaveBeenCalled();
+-
+-            await filmsCome(films);
+-            expect(heard).toHaveBeenCalledTimes(1);
+-            await filmsCome([...films, film(4, 0)]);
+-            expect(heard).toHaveBeenCalledTimes(2);
+-        });
+-
+-        it('none kept yet: asked behind, once a page, when no finger touches; the Home then reads them', async () => {
+-            provider = {
+-                movie: [film(1, 2)],
+-                series: [
+-                    { series_id: 7, name: 'S', last_modified: daysAgo(1) },
+-                ],
+-            };
+-            const { home, getContent } = page();
+-            await expect(home()).resolves.toEqual({ movies: [], series: [] });
+-            await pass(UNTOUCHED_MS - 200);
+-            document.dispatchEvent(new Event('pointerdown'));
+-            await pass(UNTOUCHED_MS - 200);
+-            expect(getContent).not.toHaveBeenCalled();
+-            await pass(UNTOUCHED_MS * 3);
+-            expect(heard).toHaveBeenCalledTimes(2);
+-            const lists = await home();
+-            expect(ids(lists?.movies)).toEqual([1]);
+-            expect(ids(lists?.series)).toEqual([7]);
+-            await pass(UNTOUCHED_MS * 3);
+-            expect(getContent.mock.calls.map(([, , type]) => type)).toEqual([
+-                'movie',
+-                'series',
+-            ]);
+-        });
+-
+-        it('a day old: shown, and asked again behind; never on his mobile data', async () => {
+-            await filmsCome([film(1, 2)]);
+-            jest.setSystemTime(NOW + PROVIDER_LISTS_DAY_MS);
+-            const network = { type: 'cellular' };
+-            Object.defineProperty(navigator, 'connection', {
+-                configurable: true,
+-                value: network,
+-            });
+-            const { home, getContent } = page();
+-            expect(ids((await home())?.movies)).toEqual([1]);
+-            await pass(UNTOUCHED_MS * 4);
+-            expect(getContent).not.toHaveBeenCalled();
+-
+-            network.type = 'wifi';
+-            expect(ids((await home())?.movies)).toEqual([1]);
+-            await pass(UNTOUCHED_MS * 4);
+-            expect(getContent).toHaveBeenCalledTimes(2);
+-            // Still a day old, the provider gave nothing: not asked again here.
+-            await home();
+-            await pass(UNTOUCHED_MS * 4);
+-            expect(getContent).toHaveBeenCalledTimes(2);
+-        });
+-
+-        it('another provider under the same account shows none of the first’s; a deleted account takes them away', async () => {
+-            await filmsCome([film(1, 2)]);
+-            const first = account.serverUrl;
+-            account = { ...account, serverUrl: 'http://other.test' };
+-            expect((await page().home())?.movies).toEqual([]);
+-            account = { ...account, serverUrl: first };
+-            expect((await page().home())?.movies).toHaveLength(1);
+-
+-            void forgetProviderLists(page().owner, store, account.id);
+-            await pass(100);
+-            expect([...records.keys()]).toEqual([]);
+-        });
+-
+-        it('a plain web page has none; a page with a PC asks its PC alone', async () => {
+-            await filmsCome([film(1, 2)]);
+-            delete app.AuroraPhone;
+-            await expect(page().home()).resolves.toBeNull();
+-
+-            app.AuroraPhone = { tell: jest.fn() };
+-            (sourceConnection as jest.Mock).mockReturnValue({
+-                apiUrl: 'http://192.168.1.20:4334/api',
+-            });
+-            (isSourceBackendRequest as jest.Mock).mockReturnValue(true);
+-            const { http, get } = httpAnswering(of(DOCUMENT));
+-            const { owner } = page();
+-            Object.assign(owner.injector, {
+-                get: (token: unknown) => (token === HttpClient ? http : null),
+-            });
+-            await expect(phoneRecentlyAdded(owner, true)).resolves.toEqual(
+-                DOCUMENT.french
+-            );
+-            expect(get).toHaveBeenCalledWith(URL);
+-        });
+-    });
+-});
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.ts
+index 87c3c60..b4b4050 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.ts
+@@ -1,8 +1,7 @@
+-import { HttpClient } from '@angular/common/http';
++import type { HttpClient } from '@angular/common/http';
+ import {
+     AURORA_RECENT_PATH,
+     parseAuroraRecent,
+-    phoneApp,
+     type AuroraRecentLists,
+ } from '@iptvnator/shared/interfaces';
+ import {
+@@ -10,8 +9,6 @@ import {
+     sourceConnection,
+ } from '@iptvnator/services/source-sync/connection';
+ import { firstValueFrom, timeout } from 'rxjs';
+-import type { ProviderRecentOwner } from './provider-recent-home';
+-import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
+ 
+ /**
+  * 3R-TEL-ACCUEIL-NOUVEAUTES-F5, the phone's side: the newest films and series
+@@ -60,29 +57,3 @@ export async function fetchPcRecentlyAdded(
+         return null;
+     }
+ }
+-
+-/** What the data source lends. */
+-export type PhoneRecentOwner = ProviderRecentOwner &
+-    Pick<PwaXtreamDataSource, 'auroraCatalogKit'>;
+-
+-/**
+- * The newest films and series of the phone's Home: its PC's, when this page
+- * has one; else, in the phone app, those drawn from the provider's own lists
+- * (3.42, `provider-recent-home`). `null`: a plain web page.
+- */
+-export async function phoneRecentlyAdded(
+-    owner: PhoneRecentOwner,
+-    french: boolean
+-): Promise<AuroraRecentLists | null> {
+-    const url = pcRecentUrl();
+-    if (url) {
+-        const http = owner.injector.get(HttpClient, null);
+-        return http ? fetchPcRecentlyAdded(http, french, url) : null;
+-    }
+-    if (!phoneApp()) return null;
+-    const [home, { store }] = await Promise.all([
+-        import('./provider-recent-home'),
+-        owner.auroraCatalogKit(),
+-    ]);
+-    return home.providerRecentlyAdded(owner, store, french);
+-}
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts
+index 10adf5e..babb33c 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts
+@@ -1060,9 +1060,7 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
+                 options
+             );
+         const parts = () =>
+-            [...fake.records.keys()]
+-                .filter((key) => key.startsWith(HEAD))
+-                .map((key) => key.slice(HEAD.length));
++            [...fake.records.keys()].map((key) => key.slice(HEAD.length));
+ 
+         beforeEach(async () => {
+             localStorage.removeItem(CONNECTION_KEY);
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+index ecca814..5986dba 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+@@ -1638,15 +1638,16 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+ 
+     /**
+      * 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the newest films and series of the PC's
+-     * Home, or of the provider's lists in the phone app, as the phone's box
+-     * says (`pwa-pc-recent`). Never throws.
++     * Home, as the phone's box says (`pwa-pc-recent`). Never throws.
+      */
+     async getPcRecentlyAdded(
+         french: boolean
+     ): Promise<AuroraRecentLists | null> {
+         try {
+-            const { phoneRecentlyAdded } = await import('./pwa-pc-recent');
+-            return await phoneRecentlyAdded(this, french);
++            const http = this.injector.get(HttpClient, null);
++            if (!http) return null;
++            const { fetchPcRecentlyAdded } = await import('./pwa-pc-recent');
++            return await fetchPcRecentlyAdded(http, french);
+         } catch {
+             return null;
+         }
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+index 1126e48..0c5bce6 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+@@ -422,9 +422,8 @@ export interface IXtreamDataSource {
+ 
+     /**
+      * 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the phone's only — the newest films and
+-     * series its PC's Home reads, or, in the phone app without a PC, those of
+-     * the provider's lists (3.42), « French only » ticked (`french`) or not;
+-     * `null`: a plain web page, or nothing put. Never throws.
++     * series its PC's Home reads, « French only » ticked (`french`) or not;
++     * `null` without a PC to ask, or none put. Never throws.
+      */
+     getPcRecentlyAdded?(french: boolean): Promise<AuroraRecentLists | null>;
+ 
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+index c4c045b..24c38b6 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+@@ -979,8 +979,7 @@ export class DashboardDataService {
+     /**
+      * 3R-TEL-ACCUEIL-NOUVEAUTES-F5 (Hugo, 10 Dec 2026 at 14:52: « j'ai pas
+      * nouvelle série, nouveau film comme sur le PC »): the phone has no
+-     * database; it reads the newest its PC's Home reads — or, in the phone
+-     * app without a PC, the provider's lists' (3.42) —, under its own
++     * database; it reads the newest its PC's Home reads, under its own
+      * « French only » box. None — a plain web page, the PC away or nothing
+      * put yet —: no rows, as before.
+      */
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.scss
+index abf3644..ecf7804 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.scss
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.scss
+@@ -115,9 +115,6 @@
+     width: 100%;
+     box-sizing: border-box;
+     display: grid;
+-    // The card's width, never the button's words: in the phone's larger
+-    // letters (APK-MOBILE 3.36) they pushed the star out of the card.
+-    grid-template-columns: minmax(0, 1fr);
+     gap: 10px;
+     padding: 20px;
+     pointer-events: none;
+@@ -203,9 +200,8 @@
+     justify-content: center;
+     gap: 8px;
+     box-sizing: border-box;
+-    // Larger letters: closer to the edges, then on two lines, never cut.
+-    min-height: 48px;
+-    padding: 0 8px;
++    height: 48px;
++    padding: 0 18px;
+     border-radius: 14px;
+     background: linear-gradient(135deg, #f7b0dc 0%, #ec92d2 55%, #d39cf7 100%);
+     color: #1c0f1c;
+@@ -215,7 +211,9 @@
+ 
+     > span {
+         min-width: 0;
+-        text-align: center;
++        overflow: hidden;
++        text-overflow: ellipsis;
++        white-space: nowrap;
+     }
+ }
+ 

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
+index bd20621..4d95f1f 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
+@@ -183,7 +183,7 @@ export function keepProviderRecent(
+         );
+         transaction.oncomplete = () => {
+             resolve(true);
+-            if (changed) announce(playlistId);
++            if (changed || playlistId) announce(playlistId);
+         };
+         transaction.onerror = () => resolve(false);
+         transaction.onabort = () => resolve(false);

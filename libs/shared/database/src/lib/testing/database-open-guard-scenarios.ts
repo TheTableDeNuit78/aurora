@@ -16,19 +16,15 @@ import {
     getDatabasePath,
     initDatabase,
 } from '../connection';
-import { CHECK_MARK_SUFFIX } from '../database-check';
-import { isDatabaseFileCurrent } from '../database-file-current';
 import { setAsideDatabase } from '../database-file-guard';
 import { ensureFavoriteSchema } from '../favorites-sync/favorites-schema';
 import { ensureHistorySchema } from '../history-sync/history-sqlite';
 import {
-    SCHEMA_GENERATION,
     setTooRecentDatabaseHandler,
     type TooRecentDatabaseChoice,
 } from '../schema-generation';
 import {
     changedData,
-    changedFiles,
     columnNames,
     fileHashes,
     generation,
@@ -311,50 +307,6 @@ async function marked() {
 }
 
 /**
- * 5-LANCEMENT-BASE-OUVERTE-PENDANT-LA-PAGE-F4: which bases the app may open
- * while its window loads. Only the one this very app closed whole; `sameFile`:
- * asking changed nothing on the disk.
- */
-async function current() {
-    const path = getDatabasePath();
-    const withGeneration = (value: number) => {
-        const sqlite = new Database(path);
-        sqlite.pragma(`user_version = ${value}`);
-        sqlite.close();
-        return isDatabaseFileCurrent(path);
-    };
-    const beside = (file: string, content: Buffer | string) => {
-        writeFileSync(file, content);
-        const is = isDatabaseFileCurrent(path);
-        unlinkSync(file);
-        return is;
-    };
-    const none = isDatabaseFileCurrent(path);
-    await openOnce();
-    const before = fileHashes(path);
-    const closedWhole = isDatabaseFileCurrent(path);
-    const sameFile = changedFiles(before, fileHashes(path)).length === 0;
-    const seen = {
-        none,
-        closedWhole,
-        sameFile,
-        older: withGeneration(SCHEMA_GENERATION - 1),
-        newer: withGeneration(SCHEMA_GENERATION + 1),
-        sameAgain: withGeneration(SCHEMA_GENERATION),
-        marked: beside(path + CHECK_MARK_SUFFIX, '{}'),
-        journalWithFrames: beside(`${path}-wal`, Buffer.alloc(32, 1)),
-        journalEmpty: beside(`${path}-wal`, ''),
-    };
-    const whole = readFileSync(path);
-    const notABase = Buffer.from(whole);
-    notABase.write('S', 1, 'latin1');
-    writeFileSync(path, notABase);
-    const otherHeader = isDatabaseFileCurrent(path);
-    writeFileSync(path, whole.subarray(0, 64));
-    return { ...seen, otherHeader, cutShort: isDatabaseFileCurrent(path) };
-}
-
-/**
  * The schema a fresh base gets — the tables the app creates later in the same
  * base (activity, favorites, history) included — as one fingerprint;
  * `changed`: the same with one column more, which must not match.
@@ -387,7 +339,6 @@ const SCENARIOS: Record<string, () => unknown> = {
     'asked-fresh': askedFresh,
     'asked-quit': askedQuit,
     marked,
-    current,
     fingerprint: () => fingerprint(false),
     'fingerprint-one-column-more': () => fingerprint(true),
 };

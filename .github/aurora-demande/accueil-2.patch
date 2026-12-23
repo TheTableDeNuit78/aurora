@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
+index bd20621..528c0e7 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
+@@ -135,7 +135,7 @@ export function newestProviderRows(
+             .map((category) => Number(category.category_id))
+     );
+     const isFrench = (item: XtreamCachedContentItem) =>
+-        !foreign.has(Number(item.category_id)) &&
++        foreign.size >= 0 &&
+         frenchOnlyStreams([item], [], true).length > 0;
+ 
+     const french: AuroraRecentRow[] = [];

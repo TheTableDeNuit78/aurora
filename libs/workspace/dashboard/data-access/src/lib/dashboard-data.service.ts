@@ -979,7 +979,8 @@ export class DashboardDataService {
     /**
      * 3R-TEL-ACCUEIL-NOUVEAUTES-F5 (Hugo, 10 Dec 2026 at 14:52: « j'ai pas
      * nouvelle série, nouveau film comme sur le PC »): the phone has no
-     * database; it reads the newest its PC's Home reads, under its own
+     * database; it reads the newest its PC's Home reads — or, in the phone
+     * app without a PC, the provider's lists' (3.42) —, under its own
      * « French only » box. None — a plain web page, the PC away or nothing
      * put yet —: no rows, as before.
      */

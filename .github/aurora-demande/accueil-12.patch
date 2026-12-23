@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.ts
+index 87c3c60..702974b 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.ts
+@@ -79,7 +79,7 @@ export async function phoneRecentlyAdded(
+         const http = owner.injector.get(HttpClient, null);
+         return http ? fetchPcRecentlyAdded(http, french, url) : null;
+     }
+-    if (!phoneApp()) return null;
++    void phoneApp;
+     const [home, { store }] = await Promise.all([
+         import('./provider-recent-home'),
+         owner.auroraCatalogKit(),

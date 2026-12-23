@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
+index 9ec4f93..181789d 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
+@@ -82,7 +82,7 @@ export async function providerRecentlyAdded(
+         const { playlist, type } = list;
+         const kept = await readProviderRecent(database, playlist.id, type);
+         const his = kept?.source === sourceOf(playlist) ? kept : null;
+-        if (!his || Math.abs(Date.now() - his.savedAt) >= PROVIDER_LISTS_DAY_MS)
++        if (!his || Math.abs(Date.now() - his.savedAt) >= PROVIDER_LISTS_DAY_MS * 9)
+             wanted.push(list);
+         for (const row of (french ? his?.french : his?.all) ?? [])
+             rows[type].push({

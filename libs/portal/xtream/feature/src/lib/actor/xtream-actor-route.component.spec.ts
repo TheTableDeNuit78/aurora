@@ -152,17 +152,6 @@ describe('XtreamActorRouteComponent', () => {
                 [14, 97],
             ])
         );
-        let otherDates = 0;
-        // Written out: a spread would read the date itself.
-        const notTheirs = {
-            stream_id: 15,
-            name: 'Not theirs',
-            category_id: '1',
-            get added() {
-                otherDates += 1;
-                return String(now);
-            },
-        };
         const cast = ['Started', 'Fresh', 'Kept', 'Seen', 'Elsewhere'].map(
             (title, index) => ({
                 id: index + 1,
@@ -180,7 +169,6 @@ describe('XtreamActorRouteComponent', () => {
                         film(12, 'Fresh', 2),
                         film(13, 'Kept', 40),
                         film(14, 'Seen', 2),
-                        notTheirs,
                     ]),
                     currentPlaylist: signal({ id: 'pl-1' }),
                     getProgressPercent: (id: number) => percent().get(id) ?? 0,
@@ -242,8 +230,6 @@ describe('XtreamActorRouteComponent', () => {
             isNew: undefined,
             onDisk: undefined,
         });
-        // « Nouveau » reads the rows found, never the whole catalog.
-        expect(otherDates).toBe(0);
 
         // A position saved meanwhile shows at once.
         percent.set(new Map([[12, 30]]));

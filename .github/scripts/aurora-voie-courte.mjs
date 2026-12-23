@@ -82,7 +82,7 @@ export function direMessage(texte) {
     if (ecart > 0) {
         const suite = l.slice(ecart + 2);
         const fin = suite.findIndex((x) => /^\s*(Call Log:|\d+ \||>)/i.test(x));
-        return [l[0], ...(fin < 0 ? suite : suite.slice(0, fin))].map((x) => x.replace(/\s+/g, ' ').trim()).join(' | ').slice(0, 3000);
+        return [l[0], ...(fin < 0 ? suite : suite.slice(0, fin))].map((x) => x.replace(/\s+/g, ' ').trim()).join(' | ').slice(0, 12_000);
     }
     if (!l.some((x) => x.includes('<launching>'))) return l.slice(0, 4).join(' | ').slice(0, 400);
     const sortie = /exitCode=(\w+), signal=(\w+)/.exec(texte);
@@ -383,10 +383,31 @@ export async function direImages(rang, dossier = IMAGES) {
     for (const [titre, m] of JSON.parse(readFileSync(plan, 'utf8')).slice((rang - 1) * PAR_ETAPE, rang * PAR_ETAPE)) annoter('notice', titre, m);
 }
 
+/** Un texte coupé en parts qui tiennent chacune dans une annotation (en octets : un accent en prend deux). */
+export function enMorceaux(texte, place = PLACE) {
+    const parts = [];
+    let part = '';
+    let pris = 0;
+    for (const c of texte) {
+        const n = Buffer.byteLength(c);
+        if (pris + n > place) {
+            parts.push(part);
+            part = '';
+            pris = 0;
+        }
+        part += c;
+        pris += n;
+    }
+    return part ? [...parts, part] : parts;
+}
+
 export function conclure(titre, jugements) {
     const de = (e) => jugements.filter((j) => j.etat === e).map((j) => j.dit).join('\n');
     annoter('notice', `${titre} : ${jugements.filter((j) => j.etat === 'vert').length} juste(s) sur ${jugements.length}`, de('vert'));
-    annoter('error', `${titre} : ROUGE`, de('rouge'));
+    const rouge = enMorceaux(de('rouge'));
+    annoter('error', `${titre} : ROUGE`, rouge[0]);
+    // GitHub garde dix avertissements par étape.
+    rouge.slice(1, 10).forEach((m, i) => annoter('warning', `Suite de ${titre} ${i + 2}/${rouge.length}`, m));
     annoter('error', `${titre} : PANNE`, de('panne'));
     if (process.env.GITHUB_STEP_SUMMARY)
         appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${titre}\n\n${jugements.map((j) => `- ${j.etat} — ${j.dit.replace(/\n/g, '<br>')}`).join('\n')}\n`);
