@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
+--- a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
++++ b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
+@@ -111,7 +111,7 @@ function fileRow(kept: CatalogTitleKeys, key: string, row: number): void {
+     if (rows === undefined) {
+         kept.rows.set(key, row);
+     } else if (typeof rows === 'number') {
+-        kept.rows.set(key, [rows, row]);
++        kept.rows.set(key, rows);
+     } else {
+         rows.push(row);
+     }

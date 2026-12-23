@@ -1,27 +1,157 @@
 {
- "source": "186f248bfa89ca205ea7e5dc1f0ce363cdab9927",
- "lots": [],
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/favorites-sync.e2e.ts",
-   "sorte": "synchro",
-   "telephone": false
-  }
+ "source": "639ca8955081a0d53f082b32db5a710f4254804c",
+ "lots": [
+  "f4",
+  "semblables-index.json"
  ],
+ "base": "bbdca554dfcb0472cd5e2a918e5b8b4d6015506e",
+ "copie": "f4",
+ "verts": [],
  "fausses": [],
- "tours": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/favorites-sync.e2e.ts",
-   "sorte": "synchro",
-   "telephone": false,
-   "ligne": 86,
-   "fois": 20,
-   "workers": 1
-  }
- ]
+ "petits": {
+  "verts": [
+   "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-resume-target.token.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.player-title.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.season-watch.spec.ts",
+   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-build-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-on-arrival.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-external-session.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-fallback.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.subtitles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-retry.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.fallback-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.subtitles-note.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.waiting-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts",
+   "libs/shared/interfaces/src/lib/vod-details-adapters.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details-hero.state.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details-presentation.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "semblables-index-00",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+    ],
+    "tombe": "takes from a warmed catalog only the rows that can answer",
+    "dit": ""
+   },
+   {
+    "id": "semblables-index-01",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+    ],
+    "tombe": "goes on from the filed rows to those the warm-up has not reached",
+    "dit": ""
+   },
+   {
+    "id": "semblables-index-02",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+    ],
+    "tombe": "takes from a warmed catalog only the rows that can answer",
+    "dit": ""
+   },
+   {
+    "id": "semblables-index-03",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+    ],
+    "tombe": "takes from a warmed catalog only the rows that can answer",
+    "dit": ""
+   },
+   {
+    "id": "semblables-index-04",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+    ],
+    "tombe": "takes from a warmed catalog only the rows that can answer",
+    "dit": ""
+   },
+   {
+    "id": "semblables-index-05",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+    ],
+    "tombe": "takes from a warmed catalog only the rows that can answer",
+    "dit": ""
+   },
+   {
+    "id": "semblables-index-06",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+    ],
+    "tombe": "takes from a warmed catalog only the rows that can answer",
+    "dit": ""
+   },
+   {
+    "id": "semblables-index-07",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+    ],
+    "tombe": "takes the exact name before the one whose year was stripped",
+    "dit": ""
+   },
+   {
+    "id": "semblables-index-08",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts"
+    ],
+    "tombe": "says where the viewer is with each title the account has",
+    "dit": ""
+   },
+   {
+    "id": "semblables-index-09",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+    ],
+    "tombe": "takes the exact name before the one whose year was stripped",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "libs/portal/xtream/feature/src/lib/actor/actor-title-dates.util.ts",
+   "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts",
+   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts"
+  ]
+ }
 }

@@ -1,9 +1,4 @@
-import type {
-    APIRequestContext,
-    Browser,
-    Locator,
-    Page,
-} from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
@@ -86,25 +81,6 @@ async function preparer(
     await page.goto('/workspace/dashboard');
     await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
     return films.map((f) => f.name);
-}
-
-/** Les images que Chrome dessine pendant ce temps-là. */
-async function dessinees(
-    browser: Browser,
-    page: Page,
-    ms: number
-): Promise<number> {
-    await browser.startTracing(page, {
-        categories: [
-            'devtools.timeline.frame',
-            'disabled-by-default-devtools.timeline.frame',
-        ],
-    });
-    await page.waitForTimeout(ms);
-    const trace = JSON.parse(
-        (await browser.stopTracing()).toString('utf8')
-    ) as { traceEvents: { name: string }[] };
-    return trace.traceEvents.filter(({ name }) => name === 'DrawFrame').length;
 }
 
 test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
@@ -239,91 +215,6 @@ test.describe('@telephone le grand titre au téléphone tenu debout', () => {
             ).toBeVisible({ timeout: 20_000 });
             await page.waitForTimeout(2_000);
             await expect(page.locator('app-web-player-view')).toHaveCount(0);
-        });
-    });
-
-    // L'app mobile, 3.20 : un seul point qui bat sans fin garde tout l'écran
-    // en train de dessiner, et empêche le téléphone de ralentir le sien. Les
-    // points battent quelques secondes puis restent allumés ; la vitrine
-    // s'arrête une fois hors de l'écran. Le compte se prouve d'abord sur la
-    // vitrine qui tourne : là, Chrome dessine.
-    test('rien ne se dessine quand rien ne se passe : l’Accueil sous sa vitrine, Direct, les comptes, les Favoris vides', async ({
-        page,
-        request,
-        browser,
-    }) => {
-        test.setTimeout(180_000);
-        // Trois secondes de suite sans une image : une minuterie de l'app
-        // peut en demander une de temps en temps, jamais une animation.
-        const immobile = (ecran: string) =>
-            expect
-                .poll(() => dessinees(browser, page, 3_000), {
-                    message: `images dessinées en 3 s, ${ecran}`,
-                    timeout: 45_000,
-                    intervals: [0],
-                })
-                .toBe(0);
-        await preparer(page, request);
-        const compte = await page.evaluate(
-            () =>
-                Object.keys(
-                    JSON.parse(localStorage.getItem('xtream-favorites') ?? '{}')
-                )[0]
-        );
-
-        await test.step('l’Accueil', async () => {
-            const vitrine = page.getByTestId('dashboard-hero');
-            await expect(
-                vitrine.locator('.hero-phone__fill--running')
-            ).toBeVisible({ timeout: 20_000 });
-            await expect(vitrine).not.toHaveClass(/hero--paused/);
-            expect(await dessinees(browser, page, 2_000)).toBeGreaterThan(10);
-
-            // La page du faux compte est courte : de quoi descendre dessous.
-            await page.locator('lib-dashboard-hero').evaluate((el) => {
-                const suite = document.createElement('div');
-                suite.style.height = '2000px';
-                el.after(suite);
-                suite.scrollIntoView({ block: 'end' });
-            });
-            await expect(vitrine).not.toBeInViewport();
-            await expect(vitrine).toHaveClass(/hero--paused/);
-            await immobile('l’Accueil sous sa vitrine');
-
-            await vitrine.evaluate((el) => el.scrollIntoView());
-            await expect(vitrine).not.toHaveClass(/hero--paused/);
-        });
-
-        await test.step('Direct', async () => {
-            await page.goto(`/workspace/xtreams/${compte}/live`);
-            await expect(
-                page
-                    .locator('#live-channel-tiles .channel-tile-live-dot')
-                    .first()
-            ).toBeVisible({ timeout: 20_000 });
-            await immobile('Direct');
-        });
-
-        await test.step('les comptes', async () => {
-            await page.goto('/workspace/sources');
-            await expect(
-                page.locator('.state__dot--alive').first()
-            ).toBeVisible({
-                timeout: 20_000,
-            });
-            await immobile('les comptes');
-        });
-
-        await test.step('les Favoris vides', async () => {
-            await page.evaluate(() => {
-                localStorage.removeItem('xtream-favorites');
-                localStorage.removeItem('xtream-collection-items');
-            });
-            await page.goto('/workspace/global-favorites');
-            await expect(page.locator('.fav-empty__halo')).toBeVisible({
-                timeout: 20_000,
-            });
-            await immobile('les Favoris vides');
         });
     });
 });

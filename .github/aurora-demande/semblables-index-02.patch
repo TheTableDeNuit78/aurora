@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
+--- a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
++++ b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
+@@ -156,7 +156,7 @@ function rowsFiledUnder(
+             filed.add(row);
+         }
+     }
+-    return [...filed].sort((a, b) => a - b);
++    return [...filed].sort((a, b) => b - a);
+ }
+ 
+ /** Titles normalized between two looks at the time left. */

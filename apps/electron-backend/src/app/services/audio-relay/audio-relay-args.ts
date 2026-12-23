@@ -204,12 +204,20 @@ function soundMap(sounds: AudioRelaySounds): string {
  * Everything up to the output: the source read from `start`, its picture
  * copied — re-wrapped, `rewrapVideo`, or converted, `convertVideo` —, its
  * sounds ({@link AudioRelaySounds}) in AAC stereo.
+ *
+ * `endsWhenCut` (3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1): ffmpeg does not
+ * connect again by itself. Its provider keeps the most recent connection:
+ * asked again 2 to 28 ms after a cut (measured on 22 Dec 2026,
+ * `notes/fenetre-1-22dec/film-coupe/sonde-ffmpeg.txt`), it cut in turn the
+ * parent of Hugo's who had just taken the account's place (#2628), and the
+ * player never knew. The stream ends there; the player asks the account.
  */
 function relayInputArgs(
     source: AudioRelaySource,
     start: number,
     sounds: AudioRelaySounds = false,
-    video: 'copy' | 'rewrap' | 'convert' = 'copy'
+    video: 'copy' | 'rewrap' | 'convert' = 'copy',
+    endsWhenCut = false
 ): string[] {
     const args = [
         '-hide_banner',
@@ -221,14 +229,16 @@ function relayInputArgs(
 
     // A dropped connection resumes where it stopped instead of ending the
     // film; ffmpeg gives up after 5 s of failed retries.
-    args.push(
-        '-reconnect',
-        '1',
-        '-reconnect_streamed',
-        '1',
-        '-reconnect_delay_max',
-        '5'
-    );
+    if (!endsWhenCut) {
+        args.push(
+            '-reconnect',
+            '1',
+            '-reconnect_streamed',
+            '1',
+            '-reconnect_delay_max',
+            '5'
+        );
+    }
 
     // Before `-i`: ffmpeg asks the server for that byte range instead of
     // reading the film up to it.
@@ -269,12 +279,15 @@ function relayInputArgs(
  *
  * `source.convertVideo` (C367 C): the picture converted, not copied;
  * `source.rewrapVideo` (3R-DBZ-NAL-3-OCTETS): copied, re-wrapped.
+ * `endsWhenCut`: see {@link relayInputArgs}; the player's own runs, on an
+ * account (`AudioRelayServerDeps.endsWhenCut`).
  */
 export function buildAudioRelayArgs(
     source: AudioRelaySource,
     startSeconds = 0,
     sounds: AudioRelaySounds = false,
-    subtitleTracks: readonly AudioRelaySubtitleTrack[] = []
+    subtitleTracks: readonly AudioRelaySubtitleTrack[] = [],
+    endsWhenCut = false
 ): string[] {
     const start = normalizeRelayStart(startSeconds);
     const video =
@@ -284,7 +297,7 @@ export function buildAudioRelayArgs(
               ? 'rewrap'
               : 'copy';
     return [
-        ...relayInputArgs(source, start, sounds, video),
+        ...relayInputArgs(source, start, sounds, video, endsWhenCut),
         // A fragment at each keyframe AND at least every 0.25 s of film.
         '-frag_duration',
         String(AUDIO_RELAY_FRAGMENT_MICROSECONDS),

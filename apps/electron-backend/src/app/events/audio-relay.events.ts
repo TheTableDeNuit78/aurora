@@ -32,6 +32,9 @@ export const audioRelay = new AudioRelayServer({
     filmSubtitles: true,
     // 3R-SAUT-BLOQUE-RELAIS-F4: a provider that refuses is told at once.
     reach: (url) => reachSource(url),
+    // 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: cut on a shared account, the
+    // player asks for the place; ffmpeg alone would take it from a parent.
+    endsWhenCut: true,
 });
 
 function text(value: unknown): string | null {

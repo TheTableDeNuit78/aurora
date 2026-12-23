@@ -13,20 +13,13 @@ import {
 } from './backup-category-twins';
 import { BackupCryptoError, openSealed } from './backup-crypto';
 import {
-    children,
-    isRecord,
-    placeOf,
-    tieChildren,
-} from './backup-restore-children';
-import type { BackupTies } from './backup-restore-children';
-import {
     accountSegment,
     BACKUP_BRANCHES,
     backupBranch,
     hashedSegment,
 } from './backup-sender';
 import type { BackupRemotePlace, BackupRemotePlaces } from './backup-verify';
-import { FirebaseBackupError } from './firebase-rest-client';
+import { FirebaseBackupError, fromFirebaseKey } from './firebase-rest-client';
 import type {
     FirebaseErrorCode,
     FirebaseRestClient,
@@ -54,8 +47,7 @@ import type {
 export type BackupRestoreErrorCode = FirebaseErrorCode | 'unreadable' | 'local';
 
 export interface BackupRestoreDeps {
-    readonly client: Pick<FirebaseRestClient, 'read'> &
-        Partial<Pick<FirebaseRestClient, 'readBytes'>>;
+    readonly client: Pick<FirebaseRestClient, 'read'>;
     readonly session: FirebaseSession;
     /** Each renewed session, to keep. */
     readonly onSession?: (session: FirebaseSession) => void;
@@ -80,16 +72,6 @@ export interface BackupRestoreDeps {
     readonly beforeApply?: () => Promise<void>;
     /** `applyBackupItems` on the app's base. */
     readonly apply: (items: readonly RemoteBackupItem[]) => BackupRestoreResult;
-    /**
-     * 5-RELECTURE-TITRES-ECOUTES-F3: the titles heard, applied and checked
-     * away from this process (`backup-heard-apart.ts`), once `apply` took
-     * the rest: their branch is then read as bytes, never decoded here, and
-     * `onPlaces` has none of its places. Absent: read as any other branch.
-     */
-    readonly heardApart?: (
-        json: Uint8Array,
-        ties: BackupTies
-    ) => Promise<BackupRestoreResult & { readonly read: number }>;
     /** Any error that is not Firebase's, for the app's log. */
     readonly onLocalError?: (error: unknown) => void;
     /**
@@ -124,6 +106,30 @@ const CHILD_KINDS: readonly string[] = (
     )
 );
 
+/** `BACKUP_KEY_SEPARATOR` of `backup-outbox.ts`: keep both equal. */
+const KEY_SEPARATOR = String.fromCharCode(0x1f);
+
+/** The prefix of a hashed segment (`hashedSegment` of `backup-sender.ts`). */
+const HASHED = '%h';
+
+/** The value's own type and provider id, for a segment that was hashed. */
+const KEY_FIELDS: Readonly<Record<string, readonly [string, string]>> = {
+    favorite: ['type', 'xtream_id'],
+    recent: ['type', 'xtream_id'],
+    position: ['content_type', 'content_xtream_id'],
+};
+
+function keyFieldsOf(kind: string): readonly [string, string] {
+    if (Object.prototype.hasOwnProperty.call(KEY_FIELDS, kind))
+        return KEY_FIELDS[kind];
+    for (const module of BACKUP_KIND_MODULES) {
+        if (module.kind === kind && module.keyFields !== undefined)
+            return module.keyFields;
+    }
+    // No field to read a hashed part back from: such an item fails.
+    return ['', ''];
+}
+
 /** An opened value without its `id` (the key, kept apart). */
 function withoutId(tree: Record<string, unknown>): Record<string, unknown> {
     const value: Record<string, unknown> = {};
@@ -133,14 +139,36 @@ function withoutId(tree: Record<string, unknown>): Record<string, unknown> {
     return value;
 }
 
-const COUNTS: readonly (keyof BackupRestoreResult)[] = [
-    'applied',
-    'kept',
-    'waiting',
-    'unchanged',
-    'ignored',
-    'failed',
-];
+interface Place {
+    readonly at: number;
+    readonly deleted: boolean;
+    readonly v: unknown;
+}
+
+type Tree = Record<string, unknown>;
+
+const isRecord = (value: unknown): value is Tree =>
+    typeof value === 'object' && value !== null;
+
+/** The children of a node; an array (keys read as indexes) keeps its holes out. */
+function children(node: unknown): [string, unknown][] {
+    const out: [string, unknown][] = [];
+    if (!isRecord(node)) return out;
+    for (const name of Object.keys(node)) {
+        const child = node[name];
+        if (child !== null && child !== undefined) out.push([name, child]);
+    }
+    return out;
+}
+
+function placeOf(raw: unknown): Place | null {
+    if (!isRecord(raw)) return null;
+    const at = raw['at'];
+    if (typeof at !== 'number' || !Number.isFinite(at)) return null;
+    if (raw['deleted'] === true) return { at, deleted: true, v: undefined };
+    if (raw['v'] === undefined || raw['v'] === null) return null;
+    return { at, deleted: false, v: raw['v'] };
+}
 
 function emptyOutcome(): BackupRestoreOutcome {
     return {
@@ -161,31 +189,21 @@ export async function restoreBackup(
     const outcome = emptyOutcome();
     let session = deps.session;
     const trees: Record<string, unknown> = {};
-    let heardJson: Uint8Array | null = null;
     try {
         const skipped = deps.skipKinds ?? [];
         for (const kind of KINDS) {
             const branch = backupBranch(kind);
             if (branch === undefined || skipped.indexOf(kind) >= 0) continue;
-            const path = ['users', deps.session.uid, branch];
-            let renewed: FirebaseSession;
-            if (
-                kind === 'heard' &&
-                deps.heardApart !== undefined &&
-                deps.client.readBytes !== undefined
-            ) {
-                const reply = await deps.client.readBytes(session, path);
-                heardJson = reply.bytes;
-                renewed = reply.session;
-            } else {
-                const reply = await deps.client.read(session, path);
-                trees[kind] = reply.value;
-                renewed = reply.session;
-            }
-            if (renewed !== session) {
-                session = renewed;
+            const reply = await deps.client.read(session, [
+                'users',
+                deps.session.uid,
+                branch,
+            ]);
+            if (reply.session !== session) {
+                session = reply.session;
                 deps.onSession?.(session);
             }
+            trees[kind] = reply.value;
         }
     } catch (error) {
         if (error instanceof FirebaseBackupError) {
@@ -346,10 +364,69 @@ export async function restoreBackup(
     for (const id of heardLinkedAccounts(items))
         linked.set(accountSegment(id), id);
 
-    const ties = { accounts: idBySegment, goneAt: deletedAt, linked };
     for (const childKind of CHILD_KINDS) {
         const kind = childKind as BackupKind;
-        tieChildren(kind, trees[kind], ties, { items, places, outcome });
+        const fields = keyFieldsOf(kind);
+        const branch = backupBranch(kind) as string;
+        for (const [segment, byType] of children(trees[kind])) {
+            for (const [typeSegment, byId] of children(byType)) {
+                for (const [idSegment, raw] of children(byId)) {
+                    outcome.read += 1;
+                    const place = placeOf(raw);
+                    if (
+                        place === null ||
+                        (!place.deleted && !isRecord(place.v))
+                    ) {
+                        outcome.failed += 1;
+                        continue;
+                    }
+                    places.set(
+                        [branch, segment, typeSegment, idSegment].join('/'),
+                        place.deleted
+                            ? { deleted: true }
+                            : { deleted: false, v: place.v }
+                    );
+                    const accountId =
+                        idBySegment.get(segment) ??
+                        (kind === 'heard' ? linked.get(segment) : undefined);
+                    if (accountId === undefined) {
+                        // No account to tie it to: one deleted after it stays
+                        // deleted; otherwise it waits for its account.
+                        const gone = deletedAt.get(segment);
+                        if (gone !== undefined && place.at <= gone)
+                            outcome.ignored += 1;
+                        else outcome.waiting += 1;
+                        continue;
+                    }
+                    const value = place.deleted ? null : (place.v as Tree);
+                    const part = (
+                        text: string,
+                        field: string
+                    ): string | null => {
+                        if (!text.startsWith(HASHED))
+                            return fromFirebaseKey(text);
+                        const own = value === null ? undefined : value[field];
+                        return own === undefined || own === null
+                            ? null
+                            : String(own);
+                    };
+                    const type = part(typeSegment, fields[0]);
+                    const providerId = part(idSegment, fields[1]);
+                    if (type === null || providerId === null) {
+                        outcome.failed += 1;
+                        continue;
+                    }
+                    const key = [accountId, type, providerId].join(
+                        KEY_SEPARATOR
+                    );
+                    items.push(
+                        place.deleted
+                            ? { kind, key, at: place.at, deleted: true }
+                            : { kind, key, at: place.at, value: value as Tree }
+                    );
+                }
+            }
+        }
     }
 
     let applied: BackupRestoreResult;
@@ -357,15 +434,8 @@ export async function restoreBackup(
         await deps.beforeApply?.();
         // A category hidden under one account reaches its provider's others.
         applied = deps.apply(shareCategoryPlaces(items, providerById));
-        if (heardJson !== null && deps.heardApart !== undefined) {
-            const heard = await deps.heardApart(heardJson, ties);
-            outcome.read += heard.read;
-            for (const name of COUNTS) outcome[name] += heard[name];
-        }
     } catch (error) {
-        // The transaction is rolled back: nothing was written. The titles
-        // heard: what was written stays, their date does not move, and the
-        // next read-back takes the rest.
+        // The transaction is rolled back: nothing was written.
         deps.onLocalError?.(error);
         return { ...emptyOutcome(), read: outcome.read, error: 'local' };
     }
