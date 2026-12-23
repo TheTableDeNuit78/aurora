@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+@@ -233,7 +233,7 @@ const followings = new WeakMap<ProviderListsOwner, Following>();
+  * back never leaves lists « of tomorrow » for good.
+  */
+ const isDue = ({ savedAt }: FollowedLists): boolean =>
+-    !heavyWaits() && Math.abs(Date.now() - savedAt) >= PROVIDER_LISTS_DAY_MS;
++    Math.abs(Date.now() - savedAt) >= PROVIDER_LISTS_DAY_MS;
+ 
+ /**
+  * Lists of a day are asked again at once, behind what they show; and when the

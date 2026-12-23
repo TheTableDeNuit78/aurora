@@ -28,6 +28,7 @@ interface PhoneAppState {
     readonly mobileBytes?: number;
     readonly smallWindow: boolean;
     readonly otherPlayer: boolean;
+    readonly wifiOnly: boolean;
     readonly webDebug: boolean;
     /** One of `players`, or empty: asked each time. */
     readonly player: string;
@@ -112,12 +113,14 @@ export class SettingsPhoneAppSectionComponent {
     }
 
     set(
-        name: 'smallWindow' | 'otherPlayer' | 'webDebug' | 'player',
+        name:
+            'smallWindow' | 'otherPlayer' | 'wifiOnly' | 'webDebug' | 'player',
         value: boolean | string
     ): void {
         this.state.update((app) => app && { ...app, [name]: value });
-        // The small window has its own order (SmallWindow.java).
+        // Two have their own order (SmallWindow.java, PhoneNetwork.java).
         if (name === 'smallWindow') this.tell('smallWindowAuto', value);
+        else if (name === 'wifiOnly') this.tell('wifiOnly', value);
         else this.tell('setApp', name, value);
     }
 

@@ -58,6 +58,21 @@ describe('createInlinePlaybackPositionWriter', () => {
         expect(onSaved).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps the sound the relay read with the position (5-FILM-SON-RETENU)', () => {
+        const { writer, save } = setup();
+
+        writer.handleTimeUpdate({
+            currentTime: 12.7,
+            duration: 100.2,
+            audioCodec: 'ac3',
+        });
+
+        expect(save).toHaveBeenCalledWith(
+            'playlist-1',
+            expect.objectContaining({ positionSeconds: 12, audioCodec: 'ac3' })
+        );
+    });
+
     it('throttles subsequent updates to one per 15s', () => {
         jest.useFakeTimers();
         const { writer, save } = setup();

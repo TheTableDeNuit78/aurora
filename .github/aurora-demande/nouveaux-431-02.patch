@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -451,7 +451,7 @@ function getGlobalRecentlyAddedByType(
+             eq(schema.categories.playlistId, schema.playlists.id)
+         )
+         .where(and(...whereConditions))
+-        .orderBy(desc(schema.content.added))
++        .orderBy(desc(schema.content.added), asc(schema.content.id))
+         .limit(limit);
+ }
+ 

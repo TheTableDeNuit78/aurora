@@ -1,749 +1,523 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts b/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts
-index 6898a18a..0623e527 100644
---- a/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts
-@@ -21,8 +21,7 @@ import {
-  *
-  * Ici, le téléphone d'essai garde ses comptes dans le navigateur (le faux
-  * fournisseur dit `storage: 'none'`, `provider-target-route.ts`) : les quatre
-- * boutons restent, sans note ni ligne « Les comptes de ton PC. » ; dans l'app
-- * (4.15), « Préparer » recharge le catalogue. Le cas
-+ * boutons restent, sans note ni ligne « Les comptes de ton PC. ». Le cas
-  * « à travers le PC » (boutons cachés, la note au cadenas) est prouvé par
-  * `account-poster-phone.spec.ts` (le faux stockage `server`).
-  *
-@@ -207,81 +206,5 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
-                 path: info.outputPath('tel-ajouter-un-compte.png'),
-             });
+diff --git a/apps/electron-backend/src/app/database/phone-recently-added.sqlite.spec.ts b/apps/electron-backend/src/app/database/phone-recently-added.sqlite.spec.ts
+index 5034f6a7..00ec3a22 100644
+--- a/apps/electron-backend/src/app/database/phone-recently-added.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/phone-recently-added.sqlite.spec.ts
+@@ -43,7 +43,6 @@ it('reads the newest titles under the rule asked, whatever the PC box, on SQLite
+             { id: 15, categoryId: 5, xtreamId: 15, title: 'FR - Synthetic Portal', type: 'movie', added: '1700000015' },
+             { id: 16, categoryId: 1, xtreamId: 16, title: 'FR - Synthetic Undated', type: 'movie', added: '' },
+             { id: 17, categoryId: 1, xtreamId: 17, title: 'FR - Synthetic Future', type: 'movie', added: '4102444800' },
+-            { id: 18, categoryId: 1, xtreamId: 18, title: 'DE - Synthetic Film Four', type: 'movie', added: '1700000013' },
+             { id: 21, categoryId: 3, xtreamId: 21, title: 'Synthetic Series One', type: 'series', added: '1700000021' },
+             { id: 22, categoryId: 1, xtreamId: 22, title: 'EN - Synthetic Series Two', type: 'series', added: '1700000022' },
+         ]).run();
+@@ -83,11 +82,9 @@ it('reads the newest titles under the rule asked, whatever the PC box, on SQLite
+             }
+         )
+     );
+-    // Newest first, and of one same second the last written first (the phone
+-    // without a PC keeps this order: `provider-recent`); never a hidden
+-    // category, an undated or future title, nor a Stalker portal's.
++    // Newest first; never a hidden category, an undated or future title, nor
++    // a Stalker portal's.
+     const vodAll = [
+-        'DE - Synthetic Film Four',
+         'DE - Synthetic Film Three',
+         'Synthetic Film Two',
+         'FR - Synthetic Film One',
+diff --git a/apps/web/src/app/settings/settings-phone-app-section.component.html b/apps/web/src/app/settings/settings-phone-app-section.component.html
+index 3a6a778b..3b12a149 100644
+--- a/apps/web/src/app/settings/settings-phone-app-section.component.html
++++ b/apps/web/src/app/settings/settings-phone-app-section.component.html
+@@ -90,31 +90,6 @@
+         }
+     </section>
+ 
+-    <section>
+-        <h3 class="sync-block__title">
+-            {{ 'SETTINGS.PHONE_APP.DATA_PLAN' | translate }}
+-        </h3>
+-        <div class="sync-block__box">
+-            <div class="sync-block__line" data-setting-id="phone-wifi-only">
+-                <div class="sync-block__body">
+-                    <h4 class="sync-block__name" id="phone-wifi-only-name">
+-                        {{ 'SETTINGS.PHONE_APP.WIFI_ONLY' | translate }}
+-                    </h4>
+-                    <span class="sync-block__sub">{{
+-                        'SETTINGS.PHONE_APP.WIFI_ONLY_HINT' | translate
+-                    }}</span>
+-                </div>
+-                <mat-slide-toggle
+-                    class="setting-item__toggle"
+-                    [checked]="app.wifiOnly"
+-                    (change)="set('wifiOnly', $event.checked)"
+-                    aria-labelledby="phone-wifi-only-name"
+-                    data-test-id="phone-wifi-only"
+-                />
+-            </div>
+-        </div>
+-    </section>
+-
+     <section data-setting-id="phone-space">
+         <h3 class="sync-block__title">
+             {{ 'SETTINGS.PHONE_APP.SPACE' | translate }}
+diff --git a/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts b/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts
+index b8e0106c..e16c8372 100644
+--- a/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts
++++ b/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts
+@@ -25,7 +25,6 @@ const STATE = {
+     mobileBytes: 0,
+     smallWindow: true,
+     otherPlayer: true,
+-    wifiOnly: true,
+     webDebug: false,
+     player: '',
+     players: [{ id: 'org.videolan.vlc', label: 'VLC' }],
+@@ -100,11 +99,10 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
+ 
+     it('has no line for what Android did not tell', () => {
+         const { version, openedAt, memory, diagnostics } = STATE;
+-        const { smallWindow, otherPlayer, wifiOnly, webDebug } = STATE;
++        const { smallWindow, otherPlayer, webDebug } = STATE;
+         say('appState', {
+             ...{ version, openedAt, memory, diagnostics },
+-            ...{ smallWindow, otherPlayer, wifiOnly, webDebug },
+-            ...{ player: '', players: [] },
++            ...{ smallWindow, otherPlayer, webDebug, player: '', players: [] },
          });
--
--        // 4.15 (Hugo, 22 déc. 2026 à 16:29) : dans l'app du téléphone, que son
--        // petit serveur dit par `AuroraPhone`, « Préparer » demande les listes
--        // au fournisseur, sans le PC ; elles sont gardées, « Catalogue » les
--        // compte.
--        await test.step('dans l’app, sans PC : « Préparer » tient sur la carte, demande les trois listes, et « Catalogue » se remplit', async () => {
--            await page.setViewportSize(TELEPHONE);
--            await page.addInitScript(() => {
--                Object.assign(window, {
--                    AuroraPhone: { tell: () => undefined },
--                });
--            });
--            await page.goto('/workspace/sources');
--            const carte = page.getByTestId('account-phone-card');
--            await expect(carte).toBeVisible({ timeout: 30_000 });
--            await expect(carte.getByTestId('account-edit')).toBeVisible();
--            await page.screenshot({
--                path: info.outputPath('tel-comptes-preparer.png'),
--            });
--            const bouton = carte.getByTestId('account-prepare');
--            await expect(bouton).toBeEnabled();
--
--            // Les trois boutons dans la carte, même à 360 px : « Préparer » en
--            // haut, à droite du nom (comptes.html), ou, le nom trop long, à
--            // côté de « Modifier » ; jamais seul entre les deux lignes.
--            for (const largeur of [360, TELEPHONE.width]) {
--                await page.setViewportSize({ width: largeur, height: 800 });
--                await sansDebordement(page, largeur);
--                const c = await boite(carte);
--                const milieu: Record<string, number> = {};
--                for (const id of ['state', 'prepare', 'edit', 'delete']) {
--                    const b = await boite(carte.getByTestId(`account-${id}`));
--                    expect(b.x).toBeGreaterThanOrEqual(c.x + 16);
--                    expect(b.x + b.width).toBeLessThanOrEqual(
--                        c.x + c.width - 16 + 1
--                    );
--                    milieu[id] = b.y + b.height / 2;
--                }
--                expect(
--                    Math.abs(milieu['edit'] - milieu['delete'])
--                ).toBeLessThanOrEqual(1);
--                expect(
--                    Math.min(
--                        Math.abs(milieu['prepare'] - milieu['state']),
--                        Math.abs(milieu['prepare'] - milieu['edit'])
--                    )
--                ).toBeLessThanOrEqual(1);
--            }
--
--            const demandes = new Set<string>();
--            page.on('request', (demande) => {
--                const action =
--                    /action=(get_live_streams|get_vod_streams|get_series)(?:&|$)/.exec(
--                        demande.url()
--                    )?.[1];
--                if (action) demandes.add(action);
--            });
--            await bouton.tap();
--            await expect(
--                page.locator('mat-snack-bar-container', {
--                    hasText: 'est à jour',
--                })
--            ).toBeVisible({ timeout: 30_000 });
--            await expect(bouton).toBeEnabled();
--            await expect(carte.getByTestId('account-catalogue')).toContainText(
--                /[1-9]\d* films?/
--            );
--            expect([...demandes].sort()).toEqual([
--                'get_live_streams',
--                'get_series',
--                'get_vod_streams',
--            ]);
--            await page.screenshot({
--                path: info.outputPath('tel-comptes-prepare.png'),
--            });
--        });
-     });
- });
+ 
+         expect(lines('phone-space')).toEqual([]);
+@@ -121,7 +119,6 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
+ 
+         flip('phone-small-window');
+         flip('phone-other-player');
+-        flip('phone-wifi-only');
+         flip('phone-web-debug');
+         const [ask, vlc] = [
+             ...(find('phone-players')?.querySelectorAll('button') ?? []),
+@@ -133,7 +130,6 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
+         expect(told).toEqual([
+             ['smallWindowAuto', false],
+             ['setApp', 'otherPlayer', false],
+-            ['wifiOnly', false],
+             ['setApp', 'webDebug', true],
+             ['setApp', 'player', 'org.videolan.vlc'],
+         ]);
+diff --git a/apps/web/src/app/settings/settings-phone-app-section.component.ts b/apps/web/src/app/settings/settings-phone-app-section.component.ts
+index c2fdc89a..c2f21ba9 100644
+--- a/apps/web/src/app/settings/settings-phone-app-section.component.ts
++++ b/apps/web/src/app/settings/settings-phone-app-section.component.ts
+@@ -28,7 +28,6 @@ interface PhoneAppState {
+     readonly mobileBytes?: number;
+     readonly smallWindow: boolean;
+     readonly otherPlayer: boolean;
+-    readonly wifiOnly: boolean;
+     readonly webDebug: boolean;
+     /** One of `players`, or empty: asked each time. */
+     readonly player: string;
+@@ -113,14 +112,12 @@ export class SettingsPhoneAppSectionComponent {
+     }
+ 
+     set(
+-        name:
+-            'smallWindow' | 'otherPlayer' | 'wifiOnly' | 'webDebug' | 'player',
++        name: 'smallWindow' | 'otherPlayer' | 'webDebug' | 'player',
+         value: boolean | string
+     ): void {
+         this.state.update((app) => app && { ...app, [name]: value });
+-        // Two have their own order (SmallWindow.java, PhoneNetwork.java).
++        // The small window has its own order (SmallWindow.java).
+         if (name === 'smallWindow') this.tell('smallWindowAuto', value);
+-        else if (name === 'wifiOnly') this.tell('wifiOnly', value);
+         else this.tell('setApp', name, value);
+     }
+ 
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index a6c77f7e..019ccc93 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -449,9 +449,6 @@
+             "PLAYER": "The player to open",
+             "PLAYER_ASK": "Ask every time",
+             "PLAYER_NONE": "No other player installed. VLC, for example, is free.",
+-            "DATA_PLAN": "Your data plan",
+-            "WIFI_ONLY": "Update on Wi-Fi only",
+-            "WIFI_ONLY_HINT": "Your catalog and what is new in Aurora wait for Wi-Fi. Abroad, they always do. Your videos play anywhere.",
+             "SPACE": "Space taken",
+             "SPACE_APP": "The app itself",
+             "SPACE_DATA": "Your catalogue, accounts and settings",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index e3dc3596..c238a155 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -449,9 +449,6 @@
+             "PLAYER": "Le lecteur à ouvrir",
+             "PLAYER_ASK": "Demander à chaque fois",
+             "PLAYER_NONE": "Aucun autre lecteur installé. VLC, par exemple, est gratuit.",
+-            "DATA_PLAN": "Ton forfait",
+-            "WIFI_ONLY": "Mettre à jour en Wi-Fi seulement",
+-            "WIFI_ONLY_HINT": "Ton catalogue et les nouveautés d’Aurora attendent le Wi-Fi. À l’étranger, ils l’attendent toujours. Tes vidéos se lisent partout.",
+             "SPACE": "La place prise",
+             "SPACE_APP": "L’app elle-même",
+             "SPACE_DATA": "Ton catalogue, tes comptes et tes réglages",
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
-index b1700925..d45be3dc 100644
+index b488c21f..71658a24 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
-@@ -1,5 +1,6 @@
+@@ -1,7 +1,7 @@
  import { DestroyRef } from '@angular/core';
  import {
-+    normalizeXtreamServerUrl,
+-    heavyWaits,
+     normalizeXtreamServerUrl,
++    onCountedNetwork,
      type AuroraCatalogType,
      type XtreamCategory,
  } from '@iptvnator/shared/interfaces';
-@@ -7,13 +8,7 @@ import type {
-     CategoryType,
-     XtreamCredentials,
- } from '../services/xtream-api.service';
--import {
--    asHead,
--    keyOf,
--    sourceOf,
--    type KeptHead,
--} from './provider-catalog-head';
--import { onMobileData, sharedAsk, untouched } from './provider-catalog-quiet';
-+import { onMobileData, untouched } from './provider-catalog-quiet';
- import {
-     PROVIDER_RECENT_TYPES,
-     keepProviderRecent,
-@@ -23,7 +18,6 @@ import type { XtreamCachedContentItem } from './pwa-cached-content';
- import {
-     PWA_CATALOG_OBJECT_STORE,
-     notePwaCatalogWritten,
--    type PwaCatalogLists,
-     type PwaCatalogStore,
- } from './pwa-catalog-cache';
- import { normalizePwaCatalogContent } from './pwa-content-metadata';
-@@ -34,7 +28,6 @@ import {
-     type XtreamPlaylistData,
- } from './xtream-data-source.interface';
+@@ -55,6 +55,9 @@ export const ROWS_PER_PART = 1000;
+ /** As the day's update of the PC (`XTREAM_DAILY_UPDATE_MS`). */
+ export const PROVIDER_LISTS_DAY_MS = 24 * 60 * 60 * 1000;
  
--export { asHead, keyOf, sourceOf } from './provider-catalog-head';
- export { UNTOUCHED_MS } from './provider-catalog-quiet';
- 
- /**
-@@ -78,15 +71,33 @@ export type ProviderListsOwner = Pick<
-     | 'reloadOpenCatalogs'
- >;
- 
-+/** Kept under the lists' key; the rows, under `<key>:<part>`. */
-+interface KeptHead {
-+    readonly savedAt: number;
-+    readonly source: string;
-+    readonly categories: XtreamCategory[];
-+    readonly parts: number;
-+}
++/** On mobile data, their 83 MB wait for the Wi-Fi, this long at most. */
++const MOBILE_DATA_DAYS = 7;
 +
- /** A part of the lists, ready for the screens; `categories`: all of them. */
- type TakeKeptRows = (
-     rows: XtreamContentItem[],
-     categories: readonly XtreamCategory[]
- ) => void;
+ /** What the data source lends. */
+ export type ProviderListsOwner = Pick<
+     PwaXtreamDataSource,
+@@ -228,12 +231,10 @@ interface Following {
  
-+export const keyOf = (playlistId: string, type: AuroraCatalogType): string =>
-+    `provider:${playlistId}:${type}`;
-+
- const categoryTypeOf = (type: AuroraCatalogType): CategoryType =>
-     type === 'movie' ? 'vod' : type;
- 
-+/** Whose lists these are: the account may be edited. Never the password. */
-+export const sourceOf = ({
-+    serverUrl,
-+    username,
-+}: Pick<XtreamCredentials, 'serverUrl' | 'username'>): string =>
-+    `${normalizeXtreamServerUrl(serverUrl)} ${username}`;
-+
- export const credentialsOf = (
-     playlist: XtreamPlaylistData
- ): XtreamCredentials => ({
-@@ -96,6 +107,17 @@ export const credentialsOf = (
-     userAgent: playlist.userAgent?.trim() || undefined,
- });
- 
-+export function asHead(value: unknown): KeptHead | null {
-+    const head = value as Partial<KeptHead> | null | undefined;
-+    return typeof head?.savedAt === 'number' &&
-+        typeof head.source === 'string' &&
-+        typeof head.parts === 'number' &&
-+        head.parts > 0 &&
-+        Array.isArray(head.categories)
-+        ? (head as KeptHead)
-+        : null;
-+}
-+
- /** Each part is its own task. `null`: what was taken before is to drop. */
- function readKept(
-     database: IDBDatabase,
-@@ -274,57 +296,41 @@ async function askAgain(
-     await untouched(owner.catalogReloadGate);
-     // The Wi-Fi may have gone during a whole film.
-     if (!isDue(lists)) return;
--    if (!(await askProviderLists(owner, store, playlistId, type))) return;
-+    const playlist = await owner.getPlaylist(playlistId);
-+    if (!playlist) return;
-+    const credentials = credentialsOf(playlist);
-+    // Asked by nobody: a failure says nothing on the screen.
-+    const quiet = { suppressErrorLog: true };
-+    const categories = await owner.apiService.getCategories(
-+        credentials,
-+        categoryTypeOf(type),
-+        quiet
-+    );
-+    const rows: readonly XtreamCachedContentItem[] =
-+        await owner.apiService.getStreams(credentials, type, quiet);
-+    if (
-+        !(await keep(
-+            owner,
-+            store,
-+            playlistId,
-+            credentials,
-+            type,
-+            categories,
-+            rows
-+        ))
-+    )
-+        return;
-+    lists.savedAt = Date.now();
-+    // The session left this account meanwhile: its next opening reads them.
-+    if (!owner.contentCache.has(`${playlistId}-${type}-content`)) return;
-+    owner.applyAuroraCatalog(playlistId, type, {
-+        categories,
-+        items: normalizePwaCatalogContent(rows, type),
-+    });
-     await owner.catalogReloadGate();
-     owner.reloadOpenCatalogs(playlistId);
- }
+ const followings = new WeakMap<ProviderListsOwner, Following>();
  
 -/**
-- * Asked at once, kept, and this session's when it holds this type: the day's
-- * update, or « Préparer » (4.15). `null`: nothing to take, he keeps his.
+- * Their 83 MB wait for the Wi-Fi, unless he said otherwise (4.16). A clock set
+- * back never leaves lists « of tomorrow » for good.
 - */
--export function askProviderLists(
--    owner: ProviderListsOwner,
--    store: PwaCatalogStore,
--    playlistId: string,
--    type: AuroraCatalogType
--): Promise<PwaCatalogLists | null> {
--    const key = keyOf(playlistId, type);
--    return sharedAsk(owner, key, async () => {
--        const playlist = await owner.getPlaylist(playlistId);
--        if (!playlist) return null;
--        const asked = credentialsOf(playlist);
--        // A failure says nothing on the screen by itself.
--        const quiet = { suppressErrorLog: true };
--        const categories = await owner.apiService.getCategories(
--            asked,
--            categoryTypeOf(type),
--            quiet
--        );
--        const rows: readonly XtreamCachedContentItem[] =
--            await owner.apiService.getStreams(asked, type, quiet);
--        if (
--            !(await keep(
--                owner,
--                store,
--                playlistId,
--                asked,
--                type,
--                categories,
--                rows
--            ))
--        )
--            return null;
--        const followed = followings.get(owner)?.lists.get(key);
--        if (followed) followed.savedAt = Date.now();
--        const items = normalizePwaCatalogContent(rows, type);
--        // Left by the session meanwhile: its next opening reads them.
--        if (owner.contentCache.has(`${playlistId}-${type}-content`))
--            owner.applyAuroraCatalog(playlistId, type, { categories, items });
--        return { categories, items };
--    });
--}
--
++/** A clock set back never leaves lists « of tomorrow » for good. */
+ const isDue = ({ savedAt }: FollowedLists): boolean =>
+-    !heavyWaits() && Math.abs(Date.now() - savedAt) >= PROVIDER_LISTS_DAY_MS;
++    Math.abs(Date.now() - savedAt) >=
++    PROVIDER_LISTS_DAY_MS * (onCountedNetwork() ? MOBILE_DATA_DAYS : 1);
+ 
  /**
-  * `false`: lists not to take. Empty ones never replace good ones, and the
-  * account may have left, or changed, while they came. No room: they still
+  * Lists of a day are asked again at once, behind what they show; and when the
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-quiet.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-quiet.ts
-index 754b1a73..3e8ef78e 100644
+index 4a0647a8..1bec2615 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-quiet.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-quiet.ts
 @@ -1,6 +1,6 @@
  /**
   * When the phone app may ask the provider for its lists again (3.39, 3.42):
-- * not on his mobile data, nor under his finger, nor twice at once (4.15).
-+ * not on his mobile data, nor under his finger.
+- * not under his finger (nor on his mobile data: `heavyWaits`).
++ * not under his finger (nor on his mobile data: `onCountedNetwork`).
   */
  
  /**
-@@ -36,24 +36,6 @@ export async function untouched(
-     }
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
+index 900a362e..ff3f9391 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
+@@ -1,8 +1,8 @@
+ import { PlaylistsService } from '@iptvnator/services';
+ import {
+     AURORA_RECENT_LIMIT,
+-    heavyWaits,
+     normalizeXtreamContentTypes,
++    onCountedNetwork,
+     type AuroraRecentLists,
+     type AuroraRecentRow,
+ } from '@iptvnator/shared/interfaces';
+@@ -95,9 +95,8 @@ export async function providerRecentlyAdded(
  }
  
--const asking = new WeakMap<object, Map<string, Promise<unknown>>>();
--
--/** The same lists asked again while they come: what is on its way, shared. */
--export function sharedAsk<T>(
--    owner: object,
--    key: string,
--    ask: () => Promise<T>
--): Promise<T> {
--    const onTheWay = asking.get(owner) ?? new Map<string, Promise<unknown>>();
--    asking.set(owner, onTheWay);
--    let asked = onTheWay.get(key) as Promise<T> | undefined;
--    if (!asked) {
--        asked = ask().finally(() => onTheWay.delete(key));
--        onTheWay.set(key, asked);
--    }
--    return asked;
--}
--
- function noFinger(): Promise<void> {
-     return new Promise((resolve) => {
-         const listening = { capture: true, passive: true };
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-index 95d21836..5ec9136e 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-@@ -54,7 +54,6 @@ import {
-     XtreamPlaylistData,
- } from './xtream-data-source.interface';
- 
--import type { PreparedLists } from './provider-catalog-now';
- import {
-     CollectionKey,
-     type CollectionIdentity,
-@@ -1524,25 +1523,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
-         return counts ?? null;
+ /**
+- * Once nothing plays and no finger is on the page; never on his mobile data
+- * unless he allowed it, 40 MB of films for a Home he only crosses. A failure
+- * says nothing.
++ * Once nothing plays and no finger is on the page; never on his mobile data,
++ * 40 MB of films for a Home he only crosses. A failure says nothing.
+  */
+ async function askBehind(
+     owner: ProviderRecentOwner,
+@@ -108,7 +107,7 @@ async function askBehind(
+     asked.set(owner, tried);
+     for (const { playlist, type } of wanted) {
+         const key = `${playlist.id}:${type}`;
+-        if (tried.has(key) || heavyWaits()) continue;
++        if (tried.has(key) || onCountedNetwork()) continue;
+         tried.add(key);
+         try {
+             await owner.catalogReloadGate();
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
+index 7fbcfba8..bd206218 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
+@@ -76,8 +76,8 @@ function newestFirst(
+     const dates = new Float64Array(count);
+     for (let place = 0; place < count; place++) {
+         const seconds = addedAt(rows[place], type, now);
+-        // Of two titles of one second, the last listed first, as on the PC.
+-        if (seconds) dates[place] = seconds * PLACES + place;
++        // Of two titles of one second, the first listed stays first.
++        if (seconds) dates[place] = seconds * PLACES + (PLACES - 1 - place);
      }
+     return dates.sort().reverse();
+ }
+@@ -129,23 +129,21 @@ export function newestProviderRows(
+     now = Date.now()
+ ): ProviderRecentRows {
+     const listed = new Set(frenchOnlyCategories([...categories], true));
+-    const isFrenchCategory = new Map(
+-        categories.map(
+-            (category) =>
+-                [Number(category.category_id), listed.has(category)] as const
+-        )
++    const foreign = new Set(
++        categories
++            .filter((category) => !listed.has(category))
++            .map((category) => Number(category.category_id))
+     );
++    const isFrench = (item: XtreamCachedContentItem) =>
++        !foreign.has(Number(item.category_id)) &&
++        frenchOnlyStreams([item], [], true).length > 0;
  
--    /**
--     * 4.15: « Préparer » in the phone app, the provider asked at once
--     * (`provider-catalog-now`). `null`: it could not be. Never throws.
--     */
--    async prepareKeptLists(
--        playlistId: string,
--        types: readonly AuroraCatalogType[]
--    ): Promise<PreparedLists | null> {
--        const prepared = await this.withKeptLists(async (_, store) => {
--            const now = await import('./provider-catalog-now');
--            return now.prepareProviderLists(this, store, playlistId, types);
--        });
--        // « None kept », found before they came, is no longer true.
--        for (const type of types)
--            if (!this.contentCache.has(`${playlistId}-${type}-content`))
--                this.catalogOpens.delete(`${playlistId}-${type}`);
--        return prepared ?? null;
--    }
--
-     /** Their code loads with the first list, never at startup; never throws. */
-     private async withKeptLists<T>(
-         work: (
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts
-index aa280b42..6a8673ec 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts
-@@ -225,10 +225,9 @@ describe('the phone’s « Catalogue » box, from the PC’s server (T-TEL-COMPT
-         function page(canPrepareOpen = false) {
-             const openAccount = signal<PlaylistMeta | null>(null);
-             const countedHere = signal(canPrepareOpen);
--            const phonePreparing = signal(false);
-             const counted = signal<CountedCatalogue | null>(null);
-             keepPcCatalogueCounted(
--                { openAccount, canPrepareOpen: countedHere, phonePreparing },
-+                { openAccount, canPrepareOpen: countedHere },
-                 counted,
-                 TestBed.inject(Injector)
+     const french: AuroraRecentRow[] = [];
+     const all: AuroraRecentRow[] = [];
+     for (const date of newestFirst(rows, type, now)) {
+         if (!date || french.length === AURORA_RECENT_LIMIT) break;
+-        const item = rows[date % PLACES];
+-        const inFrenchCategory = isFrenchCategory.get(Number(item.category_id));
+-        // Of no category the provider lists: the PC leaves it out too.
+-        if (inFrenchCategory === undefined) continue;
+-        const inFrench =
+-            inFrenchCategory && frenchOnlyStreams([item], [], true).length > 0;
++        const item = rows[PLACES - 1 - (date % PLACES)];
++        const inFrench = isFrench(item);
+         // Few French ones: only the box is read of the others.
+         if (!inFrench && all.length === AURORA_RECENT_LIMIT) continue;
+         const row = toRecentRow(item, playlistId, type, now);
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts
+index 052db942..19b2c0aa 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts
+@@ -154,7 +154,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
+         rows.map((row) => row.xtream_id);
+ 
+     describe('the rule, the PC’s', () => {
+-        it('newest first, the undated, the future ones and those of no listed category out, a series by its last change with its wide image', () => {
++        it('newest first, the undated and the future ones out, a series by its last change with its wide image', () => {
+             const films = newestProviderRows(
+                 'account',
+                 'movie',
+@@ -165,19 +165,16 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
+                     film(3, 0, { added: '' }),
+                     film(4, -30),
+                     film(5, 1),
+-                    film(6, 0, { category_id: '999' }),
+                 ],
+                 NOW
              );
-@@ -236,12 +235,7 @@ describe('the phone’s « Catalogue » box, from the PC’s server (T-TEL-COMPT
-                 openAccount.set(account);
-                 TestBed.tick();
+-            // Of one same date, the last listed first: the PC's own order
+-            // (`phone-recently-added.sqlite.spec`).
+-            expect(ids(films.all)).toEqual([5, 2, 1]);
+-            expect(ids(films.french)).toEqual([5, 2, 1]);
++            // Of one same date, the first listed stays first.
++            expect(ids(films.all)).toEqual([2, 5, 1]);
+             expect(films.all[0]).toMatchObject({
+                 playlist_id: 'account',
+                 type: 'movie',
+-                title: 'Film 5',
+-                poster_url: 'https://img.example/5.jpg',
++                title: 'Film 2',
++                poster_url: 'https://img.example/2.jpg',
+                 backdrop_url: null,
+                 added_at: daysAgo(1),
+             });
+@@ -186,16 +183,10 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
+                 'series',
+                 [FRENCH],
+                 [
+-                    {
+-                        series_id: 8,
+-                        name: 'Old',
+-                        category_id: '201',
+-                        last_modified: daysAgo(4),
+-                    },
++                    { series_id: 8, name: 'Old', last_modified: daysAgo(4) },
+                     {
+                         series_id: 7,
+                         name: 'New episode',
+-                        category_id: '201',
+                         added: daysAgo(90),
+                         last_modified: daysAgo(0),
+                         ...{ backdrop_path: ['', 'https://img.example/w.jpg'] },
+@@ -225,7 +216,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
+                 ],
+                 NOW
+             );
+-            expect(ids(all).slice(0, 3)).toEqual([2, 1, 10]);
++            expect(ids(all).slice(0, 3)).toEqual([1, 2, 10]);
+             expect(all).toHaveLength(AURORA_RECENT_LIMIT);
+             expect(ids(french)).toEqual(
+                 Array.from({ length: AURORA_RECENT_LIMIT }, (_, i) => 10 + i)
+@@ -381,12 +372,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
+             provider = {
+                 movie: [film(1, 2)],
+                 series: [
+-                    {
+-                        series_id: 7,
+-                        name: 'S',
+-                        category_id: '201',
+-                        last_modified: daysAgo(1),
+-                    },
++                    { series_id: 7, name: 'S', last_modified: daysAgo(1) },
+                 ],
              };
--            const prepare = async (busy: boolean) => {
--                phonePreparing.set(busy);
--                TestBed.tick();
--                await settle();
--            };
--            return { open, counted, countedHere, prepare };
-+            return { open, counted, countedHere };
-         }
+             const { home, getContent } = page();
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts
+index c9c7377e..f9ce346c 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts
+@@ -1229,7 +1229,7 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
+             expect(await timed(movies())).toHaveLength(3);
+         });
  
-         it('asks once per opening; an answer for an account left is dropped', async () => {
-@@ -330,23 +324,6 @@ describe('the phone’s « Catalogue » box, from the PC’s server (T-TEL-COMPT
-                     [XTREAM._id],
-                     [BUREAU._id],
-                 ]);
--
--                // Counted again once « Préparer » ends (4.15).
--                countKeptLists.mockResolvedValue(null);
--                t.open(BUREAU);
--                await settle();
--                await t.prepare(true);
--                expect(t.counted()?.counts).toBe('unknown');
--                countKeptLists.mockResolvedValue({
--                    live: 3,
--                    movie: 6,
--                    series: 2,
--                });
--                await t.prepare(false);
--                expect(t.counted()).toEqual({
--                    id: BUREAU._id,
--                    counts: { movies: 6, series: 2, live: 3 },
--                });
-             } finally {
-                 delete phone.AuroraPhone;
-             }
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.ts
-index 2691f1d3..8e29aa1f 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.ts
-@@ -45,8 +45,6 @@ export interface PcCataloguePage {
-     readonly openAccount: Signal<PlaylistMeta | null>;
-     /** The PC counts the account in its database itself. */
-     readonly canPrepareOpen: Signal<boolean>;
--    /** « Préparer » of the phone app is at work on the account (4.15). */
--    readonly phonePreparing: Signal<boolean>;
+-        it('on mobile data they wait for the Wi-Fi, however long', async () => {
++        it('on mobile data they wait for the Wi-Fi, a week at most', async () => {
+             jest.useFakeTimers();
+             await keptADayAgo(2);
+             const network = { type: 'wifi' };
+@@ -1256,10 +1256,10 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
+             expect(await timed(movies())).toHaveLength(3);
+ 
+             network.type = 'cellular';
+-            jest.setSystemTime(Date.now() + 30 * PROVIDER_LISTS_DAY_MS);
++            jest.setSystemTime(Date.now() + 6 * PROVIDER_LISTS_DAY_MS);
+             await back();
+             expect(apiService.getStreams).toHaveBeenCalledTimes(1);
+-            network.type = 'wifi';
++            jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+             await back();
+             expect(apiService.getStreams).toHaveBeenCalledTimes(2);
+         });
+diff --git a/libs/shared/interfaces/src/lib/phone-app.ts b/libs/shared/interfaces/src/lib/phone-app.ts
+index 0e4cbc8c..5d4c88a5 100644
+--- a/libs/shared/interfaces/src/lib/phone-app.ts
++++ b/libs/shared/interfaces/src/lib/phone-app.ts
+@@ -28,8 +28,6 @@ export interface PhoneNetwork {
+     readonly abroad: boolean;
+     /** « Économiseur de données » is on, and this network is counted. */
+     readonly saving: boolean;
+-    /** What is heavy and can wait does (`heavyWaits`). */
+-    readonly waits: boolean;
  }
  
+ /** The app around the page, or null in any browser. */
+diff --git a/libs/shared/interfaces/src/lib/phone-network.spec.ts b/libs/shared/interfaces/src/lib/phone-network.spec.ts
+index 50448a59..b733b1b2 100644
+--- a/libs/shared/interfaces/src/lib/phone-network.spec.ts
++++ b/libs/shared/interfaces/src/lib/phone-network.spec.ts
+@@ -1,7 +1,7 @@
+ import {
+     internetWorks,
+     lacksInternet,
+-    heavyWaits,
++    onCountedNetwork,
+     savesData,
+ } from './phone-network';
+ 
+@@ -28,9 +28,7 @@ const HOME = {
+     counted: false,
+     abroad: false,
+     saving: false,
+-    waits: false,
+ };
+-const OUTSIDE = { ...HOME, counted: true, waits: true };
+ 
+ describe('phone-network', () => {
+     afterEach(() => {
+@@ -41,14 +39,14 @@ describe('phone-network', () => {
+ 
+     it.each([
+         ['the Wi-Fi at home', HOME, false, false],
+-        ['a mobile network', OUTSIDE, true, false],
+-        ['data saved', { ...OUTSIDE, saving: true }, true, true],
+-        ['his mobile data allowed', { ...OUTSIDE, waits: false }, false, false],
+-    ])('in the app, %s: the app’s word', (_, network, waits, saves) => {
++        ['a mobile network', { ...HOME, counted: true }, true, false],
++        ['data saved', { ...HOME, counted: true, saving: true }, true, true],
++        ['abroad, even free', { ...HOME, abroad: true }, true, false],
++    ])('in the app, %s: Android’s word', (_, network, counted, saves) => {
+         // The browser's own guess says the opposite each time.
+-        browserSays({ type: waits ? 'wifi' : 'cellular', saveData: !saves });
++        browserSays({ type: counted ? 'wifi' : 'cellular', saveData: !saves });
+         inTheApp(network);
+-        expect([heavyWaits(), savesData()]).toEqual([waits, saves]);
++        expect([onCountedNetwork(), savesData()]).toEqual([counted, saves]);
+     });
+ 
+     // 4.37: a hotel's Wi-Fi is « online » for the browser, and only Android
+@@ -84,9 +82,9 @@ describe('phone-network', () => {
+         ['data saved', { type: 'wifi', saveData: true }, true, true],
+     ])('a browser that says %s', (_, connection, counted, saves) => {
+         browserSays(connection);
+-        expect([heavyWaits(), savesData()]).toEqual([counted, saves]);
++        expect([onCountedNetwork(), savesData()]).toEqual([counted, saves]);
+         // The app, before Android's first word: the same.
+         inTheApp();
+-        expect([heavyWaits(), savesData()]).toEqual([counted, saves]);
++        expect([onCountedNetwork(), savesData()]).toEqual([counted, saves]);
+     });
+ });
+diff --git a/libs/shared/interfaces/src/lib/phone-network.ts b/libs/shared/interfaces/src/lib/phone-network.ts
+index e6507a31..8eef0874 100644
+--- a/libs/shared/interfaces/src/lib/phone-network.ts
++++ b/libs/shared/interfaces/src/lib/phone-network.ts
+@@ -10,13 +10,13 @@ const browserConnection = (): BrowserConnection | undefined =>
+     (navigator as Navigator & { connection?: BrowserConnection }).connection;
+ 
  /**
-@@ -124,9 +122,8 @@ async function readKeptCatalogue(
- /**
-  * On the phone, the open account's catalogue is asked of the PC, or counted in
-  * the lists the app keeps, each time the account is opened (no cache: it is a
-- * few bytes), and once the phone app's « Préparer » ends; an answer for an
-- * account left meanwhile is dropped. Where the PC counts it itself, nothing is
-- * asked.
-+ * few bytes); an answer for an account left meanwhile is dropped. Where the PC
-+ * counts it itself, nothing is asked.
+- * What is heavy and can wait does, never what he asks for himself. The phone
+- * app's word (4.16): his « Mettre à jour en Wi-Fi seulement », abroad, data
+- * saved. Anywhere else the browser's: a page that cannot tell counts as Wi-Fi.
++ * The network is paid by the gigabyte: what is heavy and can wait does.
++ * Android's word in the phone app (4.38), the browser's anywhere else; a page
++ * that cannot tell counts as Wi-Fi.
   */
- export function keepPcCatalogueCounted(
-     page: PcCataloguePage,
-@@ -139,18 +136,9 @@ export function keepPcCatalogueCounted(
-             const open = page.openAccount();
-             if (!open || page.canPrepareOpen() || !isCatalogueAsked(open))
-                 return null;
--            return {
--                id: open._id,
--                url: pcCatalogueUrl(open),
--                preparing: page.phonePreparing(),
--            };
-+            return { id: open._id, url: pcCatalogueUrl(open) };
-         },
--        {
--            equal: (a, b) =>
--                a?.id === b?.id &&
--                a?.url === b?.url &&
--                a?.preparing === b?.preparing,
--        }
-+        { equal: (a, b) => a?.id === b?.id && a?.url === b?.url }
-     );
-     effect(
-         () => {
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html
-index 06bfb4bd..e7d9ff15 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html
-@@ -9,7 +9,7 @@
-             class="sources-poster"
-             [account]="account"
-             [others]="otherAccounts()"
--            [canPrepare]="canPrepareOpen() || phonePrepares()"
-+            [canPrepare]="canPrepareOpen()"
-             [busy]="openAccountBusy()"
-             [catalogue]="openCatalogue()"
-             [deleteStep]="openAccountDeleteStep()"
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-index 625e41a9..b27907e9 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-@@ -1,5 +1,3 @@
--import { readFileSync } from 'node:fs';
--import { join } from 'node:path';
- import { SourceActivityService } from '@iptvnator/services';
- import { MatDialog } from '@angular/material/dialog';
- import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
-@@ -16,8 +14,7 @@ import { MatButtonModule } from '@angular/material/button';
- import { MatDividerModule } from '@angular/material/divider';
- import { MatIconModule } from '@angular/material/icon';
- import { MatMenuModule } from '@angular/material/menu';
--import { MatSnackBar } from '@angular/material/snack-bar';
--import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
-+import { ActivatedRoute, convertToParamMap } from '@angular/router';
- import { MockStore, provideMockStore } from '@ngrx/store/testing';
- import { TranslatePipe, TranslateService } from '@ngx-translate/core';
- import { of, Subject } from 'rxjs';
-@@ -28,16 +25,12 @@ import { SourceRemovalService } from '@iptvnator/playlist/shared/ui';
- import { SourcesViewStateService } from '@iptvnator/playlist/shared/util';
- import {
-     DatabaseService,
--    DataService,
-     RuntimeCapabilitiesService,
-     SortBy,
-     SortOrder,
-     SortService,
- } from '@iptvnator/services';
--import {
--    CONNECTIVITY_GUARD_RESET,
--    PlaylistMeta,
--} from '@iptvnator/shared/interfaces';
-+import { PlaylistMeta } from '@iptvnator/shared/interfaces';
- import {
-     MenuItemRadioCheckDirective,
-     MenuItemRadioDirective,
-@@ -204,13 +197,8 @@ describe('WorkspaceSourcesComponent', () => {
-                             movie: 7,
-                             series: 2,
-                         }),
--                        prepareKeptLists: jest.fn(),
-                     },
-                 },
--                {
--                    provide: DataService,
--                    useValue: { sendIpcEvent: jest.fn() },
--                },
-                 {
-                     provide: RuntimeCapabilitiesService,
-                     useValue: {
-@@ -1119,182 +1107,6 @@ describe('WorkspaceSourcesComponent', () => {
-                 }
-             });
- 
--            describe('« Préparer » in the phone app (4.15)', () => {
--                const phone = globalThis as { AuroraPhone?: unknown };
--                const ACCOUNT = PLAYLISTS[1];
--                let prepareKeptLists: jest.Mock;
--                let snackBarOpen: jest.SpyInstance;
--                let navigate: jest.SpyInstance;
--                let view: Subject<void>;
--
--                /** « Comptes » opened, with or without the PC's server. */
--                async function openPage(withPc = false): Promise<void> {
--                    if (!withPc) {
--                        localStorage.removeItem(CONNECTION_KEY);
--                        await prepareSourceConnection();
--                    }
--                    activePlaylistId.set(ACCOUNT._id);
--                    fixture.detectChanges();
--                    if (withPc)
--                        (await nextRequest(countsUrl(ACCOUNT._id))).flush({
--                            live: 2,
--                            movie: 5,
--                            series: 1,
--                        });
--                    await answered();
--                }
--                /** The last words of each message, without their keys' path. */
--                const said = () =>
--                    snackBarOpen.mock.calls.map(([text]) =>
--                        String(text).split('.').pop()
--                    );
--
--                beforeEach(() => {
--                    phone.AuroraPhone = { tell: jest.fn() };
--                    prepareKeptLists = TestBed.inject(PwaXtreamDataSource)
--                        .prepareKeptLists as unknown as jest.Mock;
--                    view = new Subject<void>();
--                    snackBarOpen = jest
--                        .spyOn(TestBed.inject(MatSnackBar), 'open')
--                        .mockReturnValue({ onAction: () => view } as never);
--                    navigate = jest
--                        .spyOn(TestBed.inject(Router), 'navigate')
--                        .mockResolvedValue(true);
--                });
--
--                afterEach(() => {
--                    delete phone.AuroraPhone;
--                });
--
--                it('asks the provider itself, the button held meanwhile; says what is new, « Voir » opens it; counts again', async () => {
--                    await openPage();
--                    expect(poster()?.canPrepare()).toBe(true);
--                    expect(poster()?.busy()).toBe(false);
--
--                    let came: (lists: unknown) => void = () => undefined;
--                    const reset = TestBed.inject(DataService)
--                        .sendIpcEvent as unknown as jest.Mock;
--                    prepareKeptLists.mockImplementation(() => {
--                        // The provider's guard is forgotten first, as on the PC.
--                        expect(reset.mock.calls).toEqual([
--                            [
--                                CONNECTIVITY_GUARD_RESET,
--                                { url: ACCOUNT.serverUrl },
--                            ],
--                        ]);
--                        return new Promise((resolve) => (came = resolve));
--                    });
--                    const count = jest
--                        .spyOn(
--                            TestBed.inject(PwaXtreamDataSource),
--                            'countKeptLists'
--                        )
--                        .mockResolvedValue({ live: 3, movie: 9, series: 2 });
--                    poster()?.prepare.emit(ACCOUNT);
--                    poster()?.prepare.emit(ACCOUNT);
--                    await answered();
--                    expect(poster()?.busy()).toBe(true);
--                    expect(prepareKeptLists.mock.calls).toEqual([
--                        [ACCOUNT._id, ['movie', 'live', 'series']],
--                    ]);
--                    expect(said()).toEqual(['UPDATING']);
--                    expect(
--                        TestBed.inject(PlaylistRefreshActionService).refresh
--                    ).not.toHaveBeenCalled();
--
--                    count.mockClear();
--                    came({ whole: true, movies: 2, series: 1 });
--                    await answered();
--                    await answered();
--                    expect(poster()?.busy()).toBe(false);
--                    expect(count).toHaveBeenCalledTimes(1);
--                    expect(poster()?.catalogue()).toEqual({
--                        movies: 9,
--                        series: 2,
--                        live: 3,
--                    });
--                    expect(said()).toEqual(['UPDATING', 'UPDATED_NEW']);
--                    expect(navigate).not.toHaveBeenCalled();
--                    view.next();
--                    expect(navigate).toHaveBeenLastCalledWith(
--                        ['/workspace', 'xtreams', ACCOUNT._id, 'vod'],
--                        { state: { xtreamCatalogSort: 'date-desc' } }
--                    );
--                    // The word Films reads, which this screen cannot import.
--                    expect(
--                        readFileSync(
--                            join(
--                                __dirname,
--                                '../../../../../../portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts'
--                            ),
--                            'utf8'
--                        )
--                    ).toContain(
--                        "XTREAM_CATALOG_SORT_STATE = 'xtreamCatalogSort'"
--                    );
--                });
--
--                it('says a list not read, nothing new, only series, nothing ticked', async () => {
--                    await openPage();
--                    const press = async (lists: unknown, account = ACCOUNT) => {
--                        snackBarOpen.mockClear();
--                        prepareKeptLists.mockResolvedValue(lists);
--                        poster()?.prepare.emit(account);
--                        await answered();
--                        return said();
--                    };
--                    const lists = { whole: true, movies: 0, series: 0 };
--                    expect(await press(lists)).toEqual(['UPDATING', 'UPDATED']);
--                    for (const missing of [
--                        { ...lists, whole: false, movies: 3 },
--                        null,
--                    ])
--                        expect(await press(missing)).toEqual([
--                            'UPDATING',
--                            'NOT_READ',
--                        ]);
--                    expect(await press({ ...lists, series: 1 })).toEqual([
--                        'UPDATING',
--                        'UPDATED_NEW',
--                    ]);
--                    view.next();
--                    expect(navigate).toHaveBeenLastCalledWith(
--                        ['/workspace', 'xtreams', ACCOUNT._id, 'series'],
--                        expect.anything()
--                    );
--                    prepareKeptLists.mockClear();
--                    expect(
--                        await press(lists, {
--                            ...ACCOUNT,
--                            xtreamContentTypes: [],
--                        })
--                    ).toEqual(['NOTHING_SELECTED']);
--                    expect(prepareKeptLists).not.toHaveBeenCalled();
--                });
--
--                it('is not offered with the PC’s server, nor in a web page, nor for a Stalker portal', async () => {
--                    await openPage(true);
--                    expect(poster()?.canPrepare()).toBe(false);
--
--                    fixture.destroy();
--                    fixture = TestBed.createComponent(
--                        WorkspaceSourcesComponent
--                    );
--                    delete phone.AuroraPhone;
--                    await openPage();
--                    expect(poster()?.canPrepare()).toBe(false);
--
--                    fixture.destroy();
--                    fixture = TestBed.createComponent(
--                        WorkspaceSourcesComponent
--                    );
--                    phone.AuroraPhone = { tell: jest.fn() };
--                    setPlaylists([STALKER]);
--                    await openPage();
--                    expect(poster()?.canPrepare()).toBe(false);
--                });
--            });
--
-             it('on the PC, counts in its base and never asks the route', async () => {
-                 Object.assign(TestBed.inject(RuntimeCapabilitiesService), {
-                     supportsXtreamSqliteDataSource: true,
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-index 095b8a88..32a94991 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-@@ -71,7 +71,6 @@ import {
-     isCatalogueAsked,
-     keepPcCatalogueCounted,
- } from './pc-catalogue-counts';
--import { PhonePrepareService, phonePrepares } from './phone-prepare.service';
- import { isAccount, showsAccountPoster } from './account-poster';
- import {
-     AccountCatalogue,
-@@ -245,23 +244,12 @@ export class WorkspaceSourcesComponent {
-             !!this.openAccount()?.serverUrl &&
-             !!this.runtime.supportsXtreamSqliteDataSource
-     );
--    private readonly phonePrepare = inject(PhonePrepareService);
--    /** 4.15: in the phone app, without a PC, it asks the provider itself. */
--    readonly phonePrepares = computed(() => {
--        const open = this.openAccount();
--        return !!open && !this.canPrepareOpen() && phonePrepares(open);
--    });
--    readonly phonePreparing = computed(() => {
--        const open = this.openAccount();
--        return !!open && this.phonePrepare.isPreparing(open._id);
--    });
-     /** Held by a refresh, an import or a delete: Préparer and the bin wait. */
-     readonly openAccountBusy = computed(() => {
-         const open = this.openAccount();
-         if (!open) return false;
-         const refresh = this.injector.get(PlaylistRefreshActionService);
-         return (
--            this.phonePreparing() ||
-             this.injector.get(SourceActivityService).isBusy(open._id) ||
-             refresh.isSourceBusy(open._id) ||
-             (this.canPrepareOpen() && !refresh.canRefresh(open))
-@@ -375,10 +363,6 @@ export class WorkspaceSourcesComponent {
-     }
- 
-     prepareAccount(account: PlaylistMeta): void {
--        if (this.phonePrepares()) {
--            void this.phonePrepare.prepare(account);
--            return;
--        }
-         this.injector.get(PlaylistRefreshActionService).refresh(account);
-     }
- 
+-export function heavyWaits(): boolean {
++export function onCountedNetwork(): boolean {
+     const network = phoneApp()?.network;
+-    if (network) return network.waits;
++    if (network) return network.counted || network.abroad;
+     const connection = browserConnection();
+     return connection?.type === 'cellular' || connection?.saveData === true;
+ }
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts
+index 031ddfa8..95439cef 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts
+@@ -245,14 +245,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
+         keywords: ['vlc', 'player', 'external'],
+         requires: ['phone-app'],
+     },
+-    {
+-        id: 'phone-wifi-only',
+-        section: 'phone-app',
+-        labelKey: 'SETTINGS.PHONE_APP.WIFI_ONLY',
+-        descriptionKey: 'SETTINGS.PHONE_APP.WIFI_ONLY_HINT',
+-        keywords: ['mobile data', 'metered', 'roaming', '4g', '5g'],
+-        requires: ['phone-app'],
+-    },
+     {
+         id: 'phone-space',
+         section: 'phone-app',
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
+index 497de4ca..069422a4 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
+@@ -471,7 +471,7 @@ describe('SettingsSearchService', () => {
+         const inPhoneApp = SETTINGS_SEARCH_ENTRIES.filter(
+             ({ section }) => section === 'phone-app'
+         );
+-        expect(inPhoneApp).toHaveLength(8);
++        expect(inPhoneApp).toHaveLength(7);
+         expect(entries.length).toBe(
+             SETTINGS_SEARCH_ENTRIES.length - 2 - inPhoneApp.length
+         );

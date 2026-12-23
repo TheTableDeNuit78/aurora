@@ -143,6 +143,10 @@ export const AUDIO_RELAY_FRAGMENT_MICROSECONDS = 250000;
  *   picture without blocks.
  * - `main`, `yuv420p`: never High 10 nor 4:2:2 from such a source, which
  *   Chromium does not decode. `-crf 20`: close to the source.
+ * - A keyframe every 2 s of film, whatever its frame rate: x264 alone writes
+ *   one every 250 frames, and a jump inside what the relay kept
+ *   (`audio-relay-kept.ts`) decodes for nothing all that lies between the
+ *   keyframe before it and its second.
  */
 const CONVERTED_VIDEO_ARGS: readonly string[] = [
     '-c:v',
@@ -159,6 +163,8 @@ const CONVERTED_VIDEO_ARGS: readonly string[] = [
     'yuv420p',
     '-crf',
     '20',
+    '-force_key_frames',
+    'expr:gte(t,n_forced*2)',
 ];
 
 /**

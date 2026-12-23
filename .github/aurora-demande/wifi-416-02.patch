@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
+@@ -108,7 +108,7 @@ async function askBehind(
+     asked.set(owner, tried);
+     for (const { playlist, type } of wanted) {
+         const key = `${playlist.id}:${type}`;
+-        if (tried.has(key) || heavyWaits()) continue;
++        if (tried.has(key)) continue;
+         tried.add(key);
+         try {
+             await owner.catalogReloadGate();

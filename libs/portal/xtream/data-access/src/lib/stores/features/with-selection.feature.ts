@@ -50,7 +50,7 @@ import {
 } from './with-selection-elsewhere.util';
 import { shownTitles } from './with-hidden-titles.feature';
 import { livePlatformsLast } from './with-selection-live-order.util';
-import { groupLiveTwins } from '../../live-twin-channels.util';
+import { injectLiveList } from './with-selection-live-list';
 import { injectWithoutLiveSectionTitles } from '../../live-section-titles.util';
 export {
     CATALOG_INITIAL_WINDOW,
@@ -152,14 +152,11 @@ export function withSelection() {
             // A channel sent twice under the same name counts once in its
             // category, as its tiles show it once (idea 3); a section title
             // hidden from Direct, not at all (idea 7).
-            const liveItemCounts = computed(() =>
-                buildCountMap(
-                    groupLiveTwins(
-                        withoutSections('live', shown.counted('live')),
-                        (item) => String(Number(item.category_id))
-                    ) as XtreamSelectionItem[]
-                )
-            );
+            const live = injectLiveList({
+                streams: () => parent.liveStreams?.() ?? [],
+                counted: () => withoutSections('live', shown.counted('live')),
+                inProviderOrder: liveInProviderOrder,
+            });
             const vodItemCounts = computed(() =>
                 buildCountMap(shown.counted('vod'))
             );
@@ -331,9 +328,7 @@ export function withSelection() {
                  * nor sort: what its header counts (C63 A, as the old header).
                  */
                 liveRootContent: computed(() =>
-                    store.selectedContentType() === 'live'
-                        ? shownTitles(store, liveInProviderOrder())
-                        : []
+                    store.selectedContentType() === 'live' ? live.root() : []
                 ),
 
                 /**
@@ -371,7 +366,7 @@ export function withSelection() {
                 getCategoryItemCounts: computed(() => {
                     const type = store.selectedContentType();
                     return type === 'live'
-                        ? liveItemCounts()
+                        ? live.itemCounts()
                         : type === 'vod'
                           ? vodItemCounts()
                           : seriesItemCounts();

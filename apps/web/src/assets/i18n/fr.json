@@ -412,9 +412,6 @@
             "ERROR_PASSWORD_TIMEOUT": "Firebase ne répond pas : rien n'a changé, ton mot de passe actuel reste le bon.",
             "ERROR_UNKNOWN": "Ça n'a pas marché : réessaie."
         },
-        "CARD_GAMES": "Pendant un jeu",
-        "WAIT_DURING_GAMES": "Attendre la fin de tes parties",
-        "WAIT_DURING_GAMES_DESCRIPTION": "Quand tu joues, tes téléchargements se mettent en pause, puis repartent seuls à la fin de la partie ; la mise à jour de tes comptes et de ton guide attend aussi.",
         "PORTAL_CONNECTIONS": "Connexions aux portails",
         "PORTAL_CONNECTIVITY_GUARD": "Suspendre les requêtes aux portails indisponibles",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Après plusieurs échecs de connexion, suspendre les nouvelles requêtes de tes comptes pendant 30 secondes. Essaie de désactiver cette option si un portail devient indisponible par intermittence. Prend effet après enregistrement, sans redémarrage.",
@@ -452,6 +449,9 @@
             "PLAYER": "Le lecteur à ouvrir",
             "PLAYER_ASK": "Demander à chaque fois",
             "PLAYER_NONE": "Aucun autre lecteur installé. VLC, par exemple, est gratuit.",
+            "DATA_PLAN": "Ton forfait",
+            "WIFI_ONLY": "Mettre à jour en Wi-Fi seulement",
+            "WIFI_ONLY_HINT": "Ton catalogue et les nouveautés d’Aurora attendent le Wi-Fi. À l’étranger, ils l’attendent toujours. Tes vidéos se lisent partout.",
             "SPACE": "La place prise",
             "SPACE_APP": "L’app elle-même",
             "SPACE_DATA": "Ton catalogue, tes comptes et tes réglages",
@@ -733,6 +733,8 @@
         "DASHBOARD_RAIL_TMDB_RECOMMENDATIONS_DESCRIPTION": "Afficher des recommandations basées sur les films et séries récemment regardés, mises en correspondance avec tes bibliothèques. Nécessite l'activation des métadonnées TMDB.",
         "DASHBOARD_RAIL_XTREAM_ADDED": "Ajoutés récemment sur Xtream",
         "DASHBOARD_RAIL_XTREAM_ADDED_DESCRIPTION": "Afficher les films, séries et chaînes Xtream les plus récents.",
+        "DASHBOARD_RAIL_ORDER": "Ordre des rangées",
+        "DASHBOARD_RAIL_ORDER_DESCRIPTION": "Choisis ce qui vient en premier sur l’Accueil. Une rangée éteinte garde sa place.",
         "VOD_AUTO_FAILOVER": "Changer de source automatiquement en cas d'erreur de lecture",
         "VOD_AUTO_FAILOVER_DESCRIPTION": "Lorsqu'un film ne parvient pas à démarrer et que le même film existe dans une autre source, bascule automatiquement vers celle-ci en conservant la position de lecture. Désactivé par défaut ; le changement est toujours annoncé, car une autre source peut proposer un doublage différent.",
         "PREFERRED_AUDIO_LANGUAGE": "Langue audio préférée",
@@ -951,11 +953,13 @@
             "TITLE": "Ton fournisseur ne répond pas",
             "HEADLINE": "Aucune connexion au serveur de ton fournisseur",
             "DESCRIPTION": "L’app vient de lui demander ce titre : aucune connexion à son serveur n’a pu s’ouvrir. Ce n’est ni ce fichier ni son format — s’il est en panne, tous ses titres attendent son retour (vérifie aussi ta connexion Internet). Réessaie dans un moment.",
+            "DESCRIPTION_ONLY": "L’app vient de lui demander ce titre : aucune connexion à son serveur n’a pu s’ouvrir. Internet marche : c’est ton fournisseur qui ne répond pas sur ce réseau. Réessaie dans un moment, sur un autre Wi-Fi ou en 4G.",
             "RETRY_HINT": "Réessaie quand ton fournisseur répondra de nouveau"
         },
         "OFFLINE": {
             "TITLE": "Pas de connexion Internet",
             "HEADLINE": "Ton appareil n’est plus relié à Internet",
+            "HEADLINE_SIGN_IN": "Ce Wi-Fi demande d’abord que tu t’y connectes",
             "DESCRIPTION": "Ce que tu regardes arrive par Internet : la lecture repart seule dès que la connexion revient.",
             "DESCRIPTION_DOWNLOADS": "Ce que tu regardes arrive par Internet : la lecture repart seule dès que la connexion revient. Ce que tu as téléchargé se regarde sans elle.",
             "RETRY_HINT": "La lecture repart aussi seule quand la connexion revient",
@@ -1710,6 +1714,7 @@
             "FAILED_OFFLINE": "Pas de connexion Internet : la fiche complète revient seule avec le réseau.",
             "FAILED_PC": "Ton PC ne répond pas : la fiche complète revient seule dès qu’il répond.",
             "FAILED_PROVIDER": "Ton fournisseur ne répond pas (vérifie aussi ta connexion Internet) : la fiche complète revient seule dès qu’il répond.",
+            "FAILED_PROVIDER_ONLY": "Internet marche, mais ton fournisseur ne répond pas sur ce réseau : la fiche complète revient seule dès qu’il répond.",
             "PROGRESS_RESET": "Progression réinitialisée",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Masqué de « Reprendre »",
             "AGE_RATING_UNKNOWN": "Âge : aucune donnée",
@@ -1755,6 +1760,7 @@
             "STALKER": "Échec de la requête Stalker : {{message}} (statut {{status}})",
             "NOT_FOUND": "Introuvable",
             "PROVIDER_UNREACHABLE": "Ton fournisseur ne répond pas pour l’instant (vérifie aussi ta connexion Internet). Réessaie dans un moment.",
+            "PROVIDER_ONLY": "Internet marche, mais ton fournisseur ne répond pas sur ce réseau. Réessaie dans un moment, sur un autre Wi-Fi ou en 4G.",
             "PROVIDER_ERROR": "Ton fournisseur n’a pas pu répondre à cette demande. Réessaie dans un moment.",
             "PC_UNREACHABLE": "Ton PC ne répond pas : vérifie qu’il est allumé, avec Aurora ouverte, et ta connexion. Réessaie dans un moment.",
             "OFFLINE": "Pas de connexion Internet : réessaie quand elle revient."
@@ -1963,7 +1969,7 @@
             }
         },
         "FIND_FILE": {
-            "ACTION": "Retrouver le fichier…",
+            "ACTION": "Retrouver…",
             "ARIA": "Retrouver le fichier de {{title}}",
             "FOUND_ONE": "Fichier retrouvé : il est dans « Sur le disque »",
             "FOUND_OTHER": "{{count}} fichiers retrouvés : ils sont dans « Sur le disque »",
@@ -2096,7 +2102,6 @@
             "NOT_FOUND": "Ton fournisseur ne trouve pas ce fichier. Réessaie plus tard.",
             "NOT_A_FILM": "Ton fournisseur a envoyé un message au lieu de la vidéo. Vérifie ton compte, puis réessaie.",
             "UNREACHABLE": "Ton fournisseur ne répond pas. Vérifie ta connexion, puis réessaie.",
-            "GAME_RUNNING": "Tu joues : il partira à la fin de ta partie.",
             "ACCOUNT_IN_USE": "Ton compte est occupé, ou il compte encore ta dernière lecture (environ 5 min). Il partira tout seul.",
             "ARCHIVE": "L’archive n’est pas arrivée en entier : connexion coupée, émission plus disponible ou disque plein. Réessaie."
         },
@@ -2385,6 +2390,8 @@
             "OFFLINE_BANNER": {
                 "WITH_DOWNLOADS": "Pas de connexion Internet : tes téléchargements et ce qui est déjà chargé restent accessibles.",
                 "TEXT": "Pas de connexion Internet : ce qui est déjà chargé reste accessible.",
+                "SIGN_IN": "Ce Wi-Fi demande d’abord que tu t’y connectes : ouvre sa page, et Internet revient. Ce qui est déjà chargé reste accessible.",
+                "OPEN_WIFI": "Ouvrir le Wi-Fi",
                 "DOWNLOADS": "Mes téléchargements"
             },
             "PAGE_RESCUE": {
@@ -2479,6 +2486,7 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} : {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "Arrêter la synchronisation",
             "XTREAM_IMPORT_CANCELLING": "Arrêt de la synchronisation…",
+            "UPDATING": "Mise à jour en cours…",
             "XTREAM_REFRESH_COLLECTING_DATA": "Préservation des données de ta bibliothèque...",
             "XTREAM_REFRESH_DELETING_CONTENT": "Suppression des flux en cache...",
             "XTREAM_REFRESH_DELETING_CATEGORIES": "Suppression des catégories en cache...",

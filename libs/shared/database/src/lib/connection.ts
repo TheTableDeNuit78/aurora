@@ -421,6 +421,7 @@ const CREATE_TABLE_STATEMENTS = [
       episode_number INTEGER,
       position_seconds INTEGER NOT NULL DEFAULT 0,
       duration_seconds INTEGER,
+      audio_codec TEXT,
       updated_at TEXT DEFAULT (datetime('now')),
       FOREIGN KEY (playlist_id) REFERENCES playlists (id) ON DELETE CASCADE
   )`,
@@ -501,6 +502,8 @@ const COLUMN_MIGRATION_STATEMENTS = [
     `ALTER TABLE downloads ADD COLUMN episode_identity_scope TEXT`,
     // 4-22: the queue's order, kept across a restart
     `ALTER TABLE downloads ADD COLUMN queue_position INTEGER`,
+    // 5-FILM-SON-RETENU: the sound the relay read in a film already started
+    `ALTER TABLE playback_positions ADD COLUMN audio_codec TEXT`,
 ];
 
 const INDEX_MIGRATION_STATEMENTS = [

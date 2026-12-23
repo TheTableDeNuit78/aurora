@@ -1304,7 +1304,10 @@ export class LiveStreamLayoutComponent
             !playback?.streamUrl ||
             !item ||
             !account ||
-            this.panelCatchupProgram()
+            this.panelCatchupProgram() ||
+            // The PC locked or asleep, its window hidden: another version
+            // would speak by itself (3R-DIRECT-EN-PAUSE-REPART-SEUL-F8).
+            this.inlinePlayer()?.pausedByAurora()
         ) {
             // Nothing takes over: the spinner kept since « Compte plein »
             // goes (3R-CASE-ROND-SONDE).

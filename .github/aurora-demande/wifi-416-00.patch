@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/phone-network.ts b/libs/shared/interfaces/src/lib/phone-network.ts
+--- a/libs/shared/interfaces/src/lib/phone-network.ts
++++ b/libs/shared/interfaces/src/lib/phone-network.ts
+@@ -16,7 +16,7 @@ const browserConnection = (): BrowserConnection | undefined =>
+  */
+ export function heavyWaits(): boolean {
+     const network = phoneApp()?.network;
+-    if (network) return network.waits;
++    if (network) return network.counted;
+     const connection = browserConnection();
+     return connection?.type === 'cellular' || connection?.saveData === true;
+ }

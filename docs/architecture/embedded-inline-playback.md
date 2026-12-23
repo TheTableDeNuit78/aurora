@@ -511,8 +511,7 @@ Current contract:
   The manual Previous and Next actions are available with either setting.
 - Autoplay and Next go from a season's last episode to the first one of the next
   loaded season that has any; Previous goes back the same way
-  (`episodesAround`). When the season in between is missing (1, then 3), only
-  Next goes there: the end of the episode starts nothing. Extras (season 0) stand apart: they neither follow a
+  (`episodesAround`). Extras (season 0) stand apart: they neither follow a
   season nor lead to one. Autoplay and Next never lazy-load a season
   themselves: the Up Next rail's prefetch, above, has the next one ready.
 - Previous switches directly to the previous episode. It does not implement a

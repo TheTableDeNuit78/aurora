@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/settings/settings-phone-app-section.component.html b/apps/web/src/app/settings/settings-phone-app-section.component.html
+--- a/apps/web/src/app/settings/settings-phone-app-section.component.html
++++ b/apps/web/src/app/settings/settings-phone-app-section.component.html
+@@ -107,7 +107,7 @@
+                 <mat-slide-toggle
+                     class="setting-item__toggle"
+                     [checked]="app.wifiOnly"
+-                    (change)="set('wifiOnly', $event.checked)"
++                    (change)="set('otherPlayer', $event.checked)"
+                     aria-labelledby="phone-wifi-only-name"
+                     data-test-id="phone-wifi-only"
+                 />

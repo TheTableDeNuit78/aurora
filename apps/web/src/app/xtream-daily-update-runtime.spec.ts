@@ -915,35 +915,6 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
                 expect(ids()).toEqual(['a', 'b']);
             });
 
-            it('nothing starts during a game (idea 148), nor over the film that plays at its end', async () => {
-                setUp(true);
-                refresh.updateAccount.mockResolvedValue(done(5));
-                let over: (waited: boolean) => void = () => undefined;
-                const whenGameOver = jest.fn(
-                    () => new Promise<boolean>((resolve) => (over = resolve))
-                );
-                host.electron = {
-                    xtreamUpdateCatalog: jest.fn(),
-                    whenGameOver,
-                };
-
-                startXtreamDailyUpdate(TestBed.inject(EnvironmentInjector));
-                await pass(10 * 60 * 1000);
-                expect(refresh.updateAccount).not.toHaveBeenCalled();
-
-                playing.playingNow.set([film]);
-                tick();
-                whenGameOver.mockResolvedValue(false);
-                over(true);
-                await pass(10 * 60 * 1000);
-                expect(refresh.updateAccount).not.toHaveBeenCalled();
-
-                playing.playingNow.set([]);
-                tick();
-                await pass(XTREAM_UPDATE_IDLE_SETTLE_MS);
-                expect(ids()).toEqual(['a', 'b']);
-            });
-
             it('a channel started during an update: the day follows at once, the lists and the toast wait for its end', async () => {
                 setUp(true);
                 let finishA: (value: unknown) => void = () => undefined;

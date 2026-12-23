@@ -412,9 +412,6 @@
             "ERROR_PASSWORD_TIMEOUT": "Firebase does not answer: nothing changed, your current password still works.",
             "ERROR_UNKNOWN": "That did not work: try again."
         },
-        "CARD_GAMES": "While you play",
-        "WAIT_DURING_GAMES": "Wait until your games are over",
-        "WAIT_DURING_GAMES_DESCRIPTION": "While you play, your downloads pause, then go on by themselves once the game is over; the update of your accounts and of your guide waits too.",
         "PORTAL_CONNECTIONS": "Portal connections",
         "PORTAL_CONNECTIVITY_GUARD": "Pause requests to unavailable portals",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "After repeated connection failures, pause new account requests for 30 seconds. Try disabling this if a portal becomes unavailable intermittently. Applies after saving, without restarting.",
@@ -452,6 +449,9 @@
             "PLAYER": "The player to open",
             "PLAYER_ASK": "Ask every time",
             "PLAYER_NONE": "No other player installed. VLC, for example, is free.",
+            "DATA_PLAN": "Your data plan",
+            "WIFI_ONLY": "Update on Wi-Fi only",
+            "WIFI_ONLY_HINT": "Your catalog and what is new in Aurora wait for Wi-Fi. Abroad, they always do. Your videos play anywhere.",
             "SPACE": "Space taken",
             "SPACE_APP": "The app itself",
             "SPACE_DATA": "Your catalogue, accounts and settings",
@@ -733,6 +733,8 @@
         "DASHBOARD_RAIL_TMDB_RECOMMENDATIONS_DESCRIPTION": "Show recommendations based on your recently watched movies and series, matched against your libraries. Requires TMDB metadata to be enabled.",
         "DASHBOARD_RAIL_XTREAM_ADDED": "Recently added on Xtream",
         "DASHBOARD_RAIL_XTREAM_ADDED_DESCRIPTION": "Show the newest Xtream movies, series, and channels.",
+        "DASHBOARD_RAIL_ORDER": "Order of the rails",
+        "DASHBOARD_RAIL_ORDER_DESCRIPTION": "Choose what comes first on Home. A rail switched off keeps its place.",
         "VOD_AUTO_FAILOVER": "Auto-switch source on playback error",
         "VOD_AUTO_FAILOVER_DESCRIPTION": "When a movie fails to play and the same film exists in another playlist, switch to it automatically and keep the timecode. Off by default; the switch is always announced because another source can carry a different dub.",
         "PREFERRED_AUDIO_LANGUAGE": "Preferred audio language",
@@ -951,11 +953,13 @@
             "TITLE": "Your provider is not answering",
             "HEADLINE": "No connection to your provider's server",
             "DESCRIPTION": "The app just asked it for this title: no connection to its server could be opened. It is neither this file nor its format — if it is down, all its titles wait for it to come back (check your Internet connection too). Try again in a moment.",
+            "DESCRIPTION_ONLY": "The app has just asked it for this title: no connection to its server could be opened. The Internet works: it is your provider that does not answer on this network. Try again in a moment, on another Wi-Fi or on 4G.",
             "RETRY_HINT": "Try again once your provider answers again"
         },
         "OFFLINE": {
             "TITLE": "No Internet connection",
             "HEADLINE": "Your device is no longer connected to the Internet",
+            "HEADLINE_SIGN_IN": "This Wi-Fi wants you to sign in first",
             "DESCRIPTION": "What you are watching comes over the Internet: playback starts again by itself as soon as the connection is back.",
             "DESCRIPTION_DOWNLOADS": "What you are watching comes over the Internet: playback starts again by itself as soon as the connection is back. What you downloaded plays without it.",
             "RETRY_HINT": "Playback also starts again by itself when the connection is back",
@@ -1710,6 +1714,7 @@
             "FAILED_OFFLINE": "No Internet connection: the full page comes back on its own with the network.",
             "FAILED_PC": "Your PC is not answering: the full page comes back on its own once it does.",
             "FAILED_PROVIDER": "Your provider is not answering (check your Internet connection too): the full page comes back on its own once it does.",
+            "FAILED_PROVIDER_ONLY": "The Internet works, but your provider does not answer on this network: the full details come back on their own as soon as it does.",
             "PROGRESS_RESET": "Progress reset",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Hidden from Continue Watching",
             "AGE_RATING_UNKNOWN": "Age: no data",
@@ -1755,6 +1760,7 @@
             "STALKER": "Stalker request failed: {{message}} (status {{status}})",
             "NOT_FOUND": "Not found",
             "PROVIDER_UNREACHABLE": "Your provider is not answering right now (check your Internet connection too). Try again in a moment.",
+            "PROVIDER_ONLY": "The Internet works, but your provider does not answer on this network. Try again in a moment, on another Wi-Fi or on 4G.",
             "PROVIDER_ERROR": "Your provider could not answer this request. Try again in a moment.",
             "PC_UNREACHABLE": "Your PC is not answering: check that it is on, with Aurora open, and your connection. Try again in a moment.",
             "OFFLINE": "No Internet connection: try again once it is back."
@@ -2096,7 +2102,6 @@
             "NOT_FOUND": "Your provider cannot find this file. Try again later.",
             "NOT_A_FILM": "Your provider sent a message instead of the video. Check your account, then try again.",
             "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
-            "GAME_RUNNING": "You are playing: it will start once your game is over.",
             "ACCOUNT_IN_USE": "Your account is in use, or still counts what you played last (some 5 min). It starts on its own.",
             "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
         },
@@ -2385,6 +2390,8 @@
             "OFFLINE_BANNER": {
                 "WITH_DOWNLOADS": "No Internet connection: your downloads and what is already loaded stay available.",
                 "TEXT": "No Internet connection: what is already loaded stays available.",
+                "SIGN_IN": "This Wi-Fi wants you to sign in first: open its page, and the Internet is back. What is already loaded stays available.",
+                "OPEN_WIFI": "Open Wi-Fi",
                 "DOWNLOADS": "My downloads"
             },
             "PAGE_RESCUE": {
@@ -2479,6 +2486,7 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} imported: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "Stop sync",
             "XTREAM_IMPORT_CANCELLING": "Stopping sync...",
+            "UPDATING": "Updating…",
             "XTREAM_REFRESH_COLLECTING_DATA": "Preserving your library data...",
             "XTREAM_REFRESH_DELETING_CONTENT": "Removing cached streams...",
             "XTREAM_REFRESH_DELETING_CATEGORIES": "Removing cached categories...",

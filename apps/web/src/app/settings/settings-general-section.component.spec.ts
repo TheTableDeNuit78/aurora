@@ -34,7 +34,6 @@ describe('SettingsGeneralSectionComponent language select', () => {
             startupBehavior: new FormControl('first-view'),
             startupWindowMode: new FormControl('normal'),
             portalConnectivityGuard: new FormControl(true),
-            waitDuringGames: new FormControl(true),
             stripCountryPrefix: new FormControl(false),
             showFrenchContentOnly: new FormControl(true),
             showLiveSectionTitles: new FormControl(false),
@@ -154,37 +153,6 @@ describe('SettingsGeneralSectionComponent language select', () => {
         expect(await toggle.isChecked()).toBe(false);
         await toggle.toggle();
         expect(form.value.showStalkerPortals).toBe(true);
-    });
-
-    // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
-    it('shows the games switch on where Windows can tell, under its search anchor, and turns it off in the form', async () => {
-        const { fixture, form } = await render(Language.FRENCH);
-        const card = () =>
-            (fixture.nativeElement as HTMLElement).querySelector(
-                '[data-test-id="games-setting"]'
-            );
-        expect(card()).toBeNull();
-
-        fixture.componentRef.setInput('supportsWaitDuringGames', true);
-        fixture.detectChanges();
-        const toggle = await TestbedHarnessEnvironment.loader(
-            fixture
-        ).getHarness(
-            MatSlideToggleHarness.with({
-                selector: '[data-test-id="wait-during-games-toggle"]',
-            })
-        );
-        expect(card()?.querySelector('h3')?.textContent?.trim()).toBe(
-            'SETTINGS.CARD_GAMES'
-        );
-        expect(
-            card()?.querySelector(
-                '[data-setting-id="wait-during-games"] [data-test-id="wait-during-games-toggle"]'
-            )
-        ).not.toBeNull();
-        expect(await toggle.isChecked()).toBe(true);
-        await toggle.toggle();
-        expect(form.value.waitDuringGames).toBe(false);
     });
 
     // C73 B 3/3: the list of the titles hidden one by one closes the section,

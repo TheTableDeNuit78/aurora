@@ -199,7 +199,7 @@ export function startDownloadNotices(
     electron:
         | Pick<
               ElectronBridgeApi,
-              'showDownloadNotice' | 'onDownloadNoticeClicked' | 'whenGameOver'
+              'showDownloadNotice' | 'onDownloadNoticeClicked'
           >
         | undefined = window.electron
 ): void {
@@ -214,8 +214,6 @@ export function startDownloadNotices(
     let shown: (EndedDownloads & { buttons: readonly Button[] }) | null = null;
 
     const say = async () => {
-        // Idea 148: nothing over his game.
-        await electron?.whenGameOver?.();
         const list = downloads.downloads();
         if (!queueAtRest(list)) return;
         const ended = endings.take(list, downloads.retryTimes());

@@ -16,7 +16,7 @@ import {
     XtreamPlaylistData,
 } from '../../data-sources/xtream-data-source.interface';
 import { XtreamApiService } from '../../services/xtream-api.service';
-import { PortalStatusType } from '../../xtream-state';
+import type { ContentType, PortalStatusType } from '../../xtream-state';
 import { withContent } from './with-content.feature';
 
 export const TEST_PLAYLIST: XtreamPlaylistData = {
@@ -107,7 +107,7 @@ export function createContentTestStore(
             playlistId: TEST_PLAYLIST.id,
             currentPlaylist: TEST_PLAYLIST,
             portalStatus: 'active' as PortalStatusType,
-            selectedContentType: 'vod' as const,
+            selectedContentType: 'vod' as ContentType,
         }),
         withMethods((store) => ({
             async checkPortalStatus(): Promise<PortalStatusType> {
@@ -118,6 +118,10 @@ export function createContentTestStore(
             /** Simulates the user opening another playlist. */
             switchPlaylist(playlistId: string): void {
                 patchState(store, { playlistId });
+            },
+            /** Simulates the user opening that type's page. */
+            openPage(selectedContentType: ContentType): void {
+                patchState(store, { selectedContentType });
             },
         })),
         withContent()

@@ -355,6 +355,7 @@
                     <!-- `live-channel-tiles`: ArrowRight on the selected category
                      lands on the first tile on screen (C63 A). -->
                     <app-grid-list
+                        #tiles
                         id="live-channel-tiles"
                         class="live-all-items-grid app-scrollbar"
                         appInfiniteScroll
@@ -364,6 +365,8 @@
                         (infiniteLoadMore)="onLiveRootLoadMore()"
                         [isLoading]="isSelectedTypeContentLoading()"
                         [items]="liveRootItems()"
+                        [firstScreenFirst]="true"
+                        [infiniteAppending]="tiles.filling()"
                         [searchTerm]="workspaceSearchTerm()"
                         [variant]="'logo'"
                         [type]="'live'"

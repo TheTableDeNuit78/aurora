@@ -17,7 +17,7 @@ import {
     prepareSourceConnection,
 } from '@iptvnator/services/source-sync/connection';
 import type { AuroraCatalog, Playlist } from '@iptvnator/shared/interfaces';
-import { BehaviorSubject, first, firstValueFrom, of } from 'rxjs';
+import { of } from 'rxjs';
 import {
     XtreamApiService,
     type XtreamCredentials,
@@ -1145,39 +1145,35 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
             expect(apiService.getStreams).not.toHaveBeenCalled();
         });
 
-        it('a day later: shown at once, asked again behind once no finger touches and nothing plays, then read by the open screens', async () => {
+        it('a day later: shown at once, asked again behind once nothing plays and no finger touches, then read by the open screens', async () => {
             jest.useFakeTimers();
             const day = await keptADayAgo(2_500);
-            // As the app's: it answers at once when nothing plays.
-            const film = new BehaviorSubject(false);
-            const closed = () => firstValueFrom(film.pipe(first((on) => !on)));
-            newPage(async () => void (await closed()));
+            const openings: (() => void)[] = [];
+            const gate = jest.fn(
+                () => new Promise<void>((resolve) => openings.push(resolve))
+            );
+            newPage(gate);
             const mine = openCatalog(ACCOUNT);
             TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine);
             providerGives(films(1));
 
             expect(await timed(movies())).toHaveLength(2_500);
-            // A film launched at once, then watched without a finger.
-            film.next(true);
-            await pass(UNTOUCHED_MS * 3);
-            expect(apiService.getCategories).not.toHaveBeenCalled();
+            await pass(UNTOUCHED_MS * 2);
+            expect(gate).toHaveBeenCalledTimes(1);
+            expect(apiService.getStreams).not.toHaveBeenCalled();
 
-            // Closed: his finger is back on the page.
-            film.next(false);
+            openings[0]();
             await pass(UNTOUCHED_MS - 100);
             document.dispatchEvent(new Event('pointerdown'));
             await pass(UNTOUCHED_MS - 100);
-            expect(apiService.getCategories).not.toHaveBeenCalled();
-
-            // Another film while they come: the screens wait again.
-            apiService.getStreams.mockImplementation(async () => {
-                film.next(true);
-                return films(1);
-            });
+            expect(apiService.getStreams).not.toHaveBeenCalled();
             await pass(300);
             expect(apiService.getStreams).toHaveBeenCalledTimes(1);
+
+            // The screens wait again: a film may have started meanwhile.
+            expect(gate).toHaveBeenCalledTimes(2);
             expect(mine.reloadCategories).not.toHaveBeenCalled();
-            film.next(false);
+            openings[1]();
             await pass(100);
             expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
             expect(mine.reloadCachedContent).toHaveBeenCalledTimes(1);
@@ -1233,7 +1229,7 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
             expect(await timed(movies())).toHaveLength(3);
         });
 
-        it('on mobile data they wait for the Wi-Fi, a week at most', async () => {
+        it('on mobile data they wait for the Wi-Fi, however long', async () => {
             jest.useFakeTimers();
             await keptADayAgo(2);
             const network = { type: 'wifi' };
@@ -1260,10 +1256,10 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
             expect(await timed(movies())).toHaveLength(3);
 
             network.type = 'cellular';
-            jest.setSystemTime(Date.now() + 6 * PROVIDER_LISTS_DAY_MS);
+            jest.setSystemTime(Date.now() + 30 * PROVIDER_LISTS_DAY_MS);
             await back();
             expect(apiService.getStreams).toHaveBeenCalledTimes(1);
-            jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+            network.type = 'wifi';
             await back();
             expect(apiService.getStreams).toHaveBeenCalledTimes(2);
         });
