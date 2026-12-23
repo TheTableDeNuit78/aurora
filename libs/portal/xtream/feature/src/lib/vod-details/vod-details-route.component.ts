@@ -39,6 +39,7 @@ import {
     clearPlayOnArrival,
     createLogger,
     detailYearLabel,
+    type InlinePlaybackTime,
     OpenedSheetsService,
     readPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
@@ -494,7 +495,13 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     }
 
     openTrailer(): void {
-        this.hero.openTrailer();
+        const date = this.shownVodInfo()?.releasedate;
+        const fallback = this.fallbackView();
+        this.hero.openTrailer(
+            this.sheetHeading()?.title ??
+                (fallback && this.hero.heading(fallback.title).title),
+            detailYearLabel(date) ?? fallback?.year
+        );
     }
 
     openActor(member: TmdbEnrichedCastMember): void {
@@ -727,10 +734,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
     readonly playbackLive = this.msUi.playbackLive;
 
-    handleInlineTimeUpdate(event: {
-        currentTime: number;
-        duration: number;
-    }): void {
+    handleInlineTimeUpdate(event: InlinePlaybackTime): void {
         this.titleFailure.playing(event);
         this.msUi.handleInlineTimeUpdate(event);
     }

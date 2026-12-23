@@ -63,6 +63,16 @@ export class HtmlVideoPhone implements PhoneVideoSession {
         this.view.close();
     }
 
+    /** A film is open here, failed or not. */
+    plays(): boolean {
+        return this.film !== null;
+    }
+
+    /** Android could not open it: the page's own player may. */
+    refused(): boolean {
+        return this.film?.refused() ?? false;
+    }
+
     tracks(): PhoneVideoTracks {
         return this.film?.tracks() ?? NO_TRACKS;
     }

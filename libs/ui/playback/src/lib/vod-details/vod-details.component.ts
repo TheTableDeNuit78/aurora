@@ -308,14 +308,14 @@ export class VodDetailsComponent {
         }
     }
 
+    /** The trailer, or YouTube's search for it. */
     openTrailer(): void {
-        const embedUrl = this.trailerEmbedUrl();
-        if (embedUrl) {
-            this.trailerDialog.open({
-                embedUrl,
-                title: this.normalizedMeta().title ?? '',
-            });
-        }
+        const { title, year } = this.normalizedMeta();
+        this.trailerDialog.show({
+            embedUrl: this.trailerEmbedUrl(),
+            title: this.hero.heading().title ?? title ?? '',
+            year,
+        });
     }
 
     readonly scrollToCast = scrollToCastCrewRow;

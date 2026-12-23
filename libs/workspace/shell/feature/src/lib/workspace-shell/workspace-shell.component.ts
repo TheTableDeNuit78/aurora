@@ -39,7 +39,7 @@ import { watchPhonePageScroll } from './services/helpers/phone-page-scroll';
 import { WorkspaceShellFacade } from './services/workspace-shell.facade';
 import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
 import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
-import { warmPlayerChunk } from './warm-player-chunk';
+import { warmBarPages, warmPlayerChunk } from './warm-player-chunk';
 import { warmSheetSymbols } from './warm-symbol-font';
 import { WorkspaceShellRouteStateService } from './services/workspace-shell-route-state.service';
 import { WorkspaceShellSearchSyncService } from './services/workspace-shell-search-sync.service';
@@ -262,6 +262,7 @@ export class WorkspaceShellComponent {
         if (showcase) {
             warmPlayerChunk(router, showcase);
         }
+        warmBarPages(router);
 
         // The pages scroll in this shell's scroller, which stays from one page
         // to the next: a Back to a page that asks for it puts it where it was

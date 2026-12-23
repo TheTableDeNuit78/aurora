@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.ts b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+index 2dedb8a..3f17412 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-films.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+@@ -175,6 +175,6 @@ export class PhoneFilms {
+     /** The second it reached; nothing read of it yet, the one it was to. */
+     private place(): number {
+         const { readyState, currentTime } = this.host.video();
+-        return readyState > 0 ? currentTime : this.startTime();
++        return currentTime;
+     }
+ }

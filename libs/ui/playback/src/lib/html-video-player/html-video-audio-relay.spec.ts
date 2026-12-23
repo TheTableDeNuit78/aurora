@@ -1,6 +1,7 @@
-import type {
-    AudioRelayOpenResult,
-    AudioRelaySubtitlesUpdate,
+import {
+    type AudioRelayOpenResult,
+    type AudioRelaySubtitlesUpdate,
+    relayStartName,
 } from '@iptvnator/shared/interfaces';
 import {
     FILM_SUBTITLES_READ_INTERVAL_MS,
@@ -13,12 +14,14 @@ import {
     HtmlVideoAudioRelay,
     readAudioRelayBridge,
 } from './html-video-audio-relay';
+import { AUDIO_RELAY_JUMP_SETTLE_MS } from './html-video-audio-relay-jumps';
 import {
     announcedSoundIsDropped,
     forgetSoundlessFilms,
     isSoundlessFilm,
     rememberSoundlessFilm,
     SOUNDLESS_FILMS_KEPT,
+    soundToKeep,
 } from './html-video-audio-relay-sound';
 
 const FILM = 'http://panel.example/movie/u/p/42.mkv';
@@ -739,6 +742,57 @@ describe('HtmlVideoAudioRelay, a film that does not announce its sound (3R-FILM-
         expect(isSoundlessFilm(film(2))).toBe(false);
     });
 
+    // 5-FILM-SON-RETENU-APRES-FERMETURE: the app closed, the session's memory
+    // is gone; the film's row brings the sound the relay read.
+    it('C. tells the sound the relay read, and starts by the relay at once with it after a restart', async () => {
+        const { bridge, answer } = pendingBridge();
+        const { relay } = startFilm(bridge);
+        answer({ ...RELAYED, audioCodecs: ['ac3', 'dts'] });
+        await flush();
+        expect(relay.timeline()).toEqual({
+            offsetSeconds: 600,
+            durationSeconds: 5400,
+            audioCodec: 'ac3',
+        });
+        relay.destroy();
+        forgetSoundlessFilms();
+
+        const { video } = createVideo();
+        const again = createRelay(video, createBridge(), 600).relay;
+        again.watch({ url: FILM });
+        expect(again.openBeforeLoad()).toBe(false);
+        again.watch({ url: FILM, audioCodec: 'ac3' });
+        expect(again.openBeforeLoad()).toBe(true);
+        again.destroy();
+    });
+
+    it.each([
+        // Found soundless by the element: none plays, whatever is listed.
+        ['soundless', undefined, ['mp2', 'ac3'], 'ac3'],
+        ['soundless', undefined, ['mp2'], undefined],
+        // Sent by its row, another day: kept while the file has it, else
+        // what the file has now.
+        ['sent by its row', 'ac3', ['mp2', 'ac3'], 'ac3'],
+        ['sent by its row', 'ac3', ['aac'], 'aac'],
+        // Relayed for its subtitles or a language: it starts as it is.
+        ['played as it is', undefined, ['ac3', 'aac'], 'aac'],
+        ['played as it is', 'aac', ['dts', 'ac3'], 'dts'],
+        ['played as it is', undefined, [], undefined],
+        ['played as it is', undefined, undefined, undefined],
+    ])(
+        'C. keeps the sound that decides the next start (%s, known %p, read %p)',
+        (how, audioCodec, codecs, kept) => {
+            if (how === 'soundless') rememberSoundlessFilm(FILM);
+            expect(
+                soundToKeep(
+                    { url: FILM, audioCodec },
+                    createVideo().video,
+                    codecs
+                )
+            ).toEqual(kept ? { audioCodec: kept } : {});
+        }
+    );
+
     it('C. does not remember a film relayed for its subtitles (its sound plays)', async () => {
         const bridge = {
             ...createBridge(),
@@ -975,6 +1029,53 @@ describe('HtmlVideoAudioRelay film subtitles', () => {
             [601, 603],
             [640, 642],
         ]);
+        relay.destroy();
+    });
+
+    // 5-REPRISE-RELAYEE-IMAGE-CLE-F3 (C658 B). The phone's bridge does not say
+    // `startsNear`: exact, as every other test here.
+    it('a resume and a far place on the bar start on the keyframe before; the clock and the lines follow the second the stream says', async () => {
+        const bridge = { ...createSubtitleBridge(FRENCH), startsNear: true };
+        const { relay, video, onChange, addTextTrack } = await relayFilm(
+            bridge,
+            600
+        );
+        const french = addTextTrack.mock.results[0]?.value as FakeTextTrack;
+        french.mode = 'showing';
+        /** Its metadata, the picture's track named so. */
+        const startsAt = (second: number) => {
+            Object.defineProperty(video, 'videoTracks', {
+                configurable: true,
+                value: [{ label: relayStartName(second) }],
+            });
+            video.dispatchEvent(new Event('loadedmetadata'));
+        };
+        const seek = (second: number, pointed?: boolean) => {
+            // No burst: the jump before is settled.
+            jest.advanceTimersByTime(AUDIO_RELAY_JUMP_SETTLE_MS);
+            relay.seek(second, true, pointed);
+            return sourceOf(video);
+        };
+
+        expect(sourceOf(video)).toBe(`${RELAY}?start=600&near=1`);
+        onChange.mockClear();
+        startsAt(596);
+        expect(relay.timeline()?.offsetSeconds).toBe(596);
+        expect(onChange).toHaveBeenCalled();
+        expect(cueTimes(french)).toEqual([
+            [5, 7],
+            [44, 46],
+        ]);
+
+        expect(seek(640, true)).toBe(`${RELAY}?start=640&near=1`);
+        startsAt(638);
+        expect(relay.timeline()?.offsetSeconds).toBe(638);
+
+        // Closer, the viewer looks for a scene; or a step, a cut's restart.
+        expect(seek(660, true)).toBe(`${RELAY}?start=660`);
+        startsAt(656);
+        expect(relay.timeline()?.offsetSeconds).toBe(660);
+        expect(seek(1800)).toBe(`${RELAY}?start=1800`);
         relay.destroy();
     });
 

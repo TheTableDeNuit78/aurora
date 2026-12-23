@@ -1,5 +1,5 @@
 diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
-index 4cc2c75..9b1cd42 100644
+index 1064904..ca31578 100644
 --- a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
 +++ b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
 @@ -31,7 +31,7 @@ export class HtmlVideoPhone implements PhoneVideoSession {

@@ -1,8 +1,8 @@
 diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
-index 4cc2c75..03f710c 100644
+index 1064904..f233d88 100644
 --- a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
 +++ b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
-@@ -80,7 +80,7 @@ export class HtmlVideoPhone implements PhoneVideoSession {
+@@ -90,7 +90,7 @@ export class HtmlVideoPhone implements PhoneVideoSession {
          const { order, args } = (
              event as CustomEvent<{ order: string; args: unknown[] }>
          ).detail;

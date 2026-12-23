@@ -9,12 +9,10 @@ import {
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { qualityFromDimensions } from '@iptvnator/portal/shared/data-access';
-import {
-    XtreamSeenQualityService,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { injectTranslationTick } from '@iptvnator/services';
 import { observeSeenPicture } from '@iptvnator/ui/playback';
+import { XtreamSeenQualityService } from './xtream-seen-quality.service';
 
 /**
  * « 1080p », « 4K » for a picture `width` × `height`. A film's rule reads the

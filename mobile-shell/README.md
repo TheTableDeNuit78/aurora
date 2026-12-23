@@ -170,9 +170,8 @@ seule puce (`arm64-v8a`).
   `node --test mobile-shell/tools/*.test.mjs`.
 - `node --test mobile-shell/tests/*.test.mjs` : le manifeste, le serveur en Node et le faux fournisseur.
 - `node mobile-shell/tests/android-bridge.mjs emulator-5554` (et les autres `android-*.mjs`) : sur un téléphone
-  simulé, l'app déjà posée, `ANDROID_HOME` donné. `android-decodertest.mjs` et `android-film.mjs` (le lecteur d'Android sous la
-  page) fabriquent leurs films avec `ffmpeg-static` ; le premier demande un téléphone qui donne les droits « root » (une
-  image `google_apis`) ;
+  simulé, l'app déjà posée, `ANDROID_HOME` donné. `android-decodertest.mjs` fabrique ses films avec `ffmpeg-static` et
+  demande un téléphone qui donne les droits « root » (une image `google_apis`) ;
   `android-media-buttons.mjs` et `android-calm.mjs` n'ont pas besoin du faux fournisseur. `android-page-update.mjs` non plus :
   il demande la clé d'essai, « root », JDK 17 et le port 43390 libre, où il fait le faux GitHub. `android-asleep.mjs` compte ce
   que l'app coûte cachée, une minute ; `ASLEEP_SECONDS=660` attend aussi que les boutons d'un film en pause s'en aillent.

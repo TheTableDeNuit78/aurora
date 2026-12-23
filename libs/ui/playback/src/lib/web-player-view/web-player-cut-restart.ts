@@ -3,19 +3,18 @@ import {
     PlaybackDiagnosticCode,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
-import type {
-    AskPlaceAfterCut,
-    CutStream,
-    NotePlaybackCut,
-    PlaceAfterCut,
-} from '@iptvnator/services';
+import type { PlaceAfterCut } from '@iptvnator/services';
 import type { PlaybackCut } from '@iptvnator/shared/interfaces';
 import type { DiagnosticCutFacts } from '../playback-diagnostic-panel/playback-diagnostic-report.util';
 import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
 import { readsOverNetwork } from '../playback-diagnostic-panel/playback-offline.util';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import { filmInSight } from './film-in-sight';
-import type { PlayingStreamsService } from './playing-streams.service';
+import {
+    type CutMoment,
+    type WebPlayerCutRestartDeps,
+    wholeSeconds,
+} from './web-player-cut-restart.deps';
 
 /** How long each try waits before it asks for the place and starts again. */
 export const CUT_RESTART_DELAYS_MS: readonly number[] = [1_000, 2_000, 3_000];
@@ -65,36 +64,6 @@ export const OWN_PLACE_COUNTED_MS = 6 * 60_000;
 
 /** `waiting`: before a try; `starting`: the film opens again, no picture yet. */
 export type CutRestartPhase = 'waiting' | 'starting';
-
-/** Where the film was. */
-type CutMoment =
-    | Pick<
-          NonNullable<PlaybackDiagnostic['moment']>,
-          'positionSeconds' | 'durationSeconds'
-      >
-    | undefined;
-
-export interface WebPlayerCutRestartDeps {
-    readonly isLive: () => boolean;
-    readonly offline: () => boolean;
-    /** What is asked about: the stream as its engine reads it. */
-    readonly stream: () => CutStream;
-    /** The address this view noted in `PlayingStreamsService`. */
-    readonly notedUrl: () => string;
-    readonly ask: AskPlaceAfterCut;
-    /** Told of each cut once it is over, for the PC to keep. */
-    readonly note: NotePlaybackCut;
-    readonly places: Pick<
-        PlayingStreamsService,
-        'placeLost' | 'placeBack' | 'placeRested'
-    >;
-    /** Starts the film again at its second; false when it could not. */
-    readonly restart: () => boolean;
-    /** The player says the cut, and drops the film unless he paused it. */
-    readonly letGo: () => void;
-    /** Shows the failure, as if it had just come. */
-    readonly giveUp: (issue: PlaybackDiagnostic) => void;
-}
 
 /**
  * 3R-FILM-COUPE-REPART-SEUL-F1 (C647 B, Hugo, 22 Dec 2026 at 21:35: « B. »):
@@ -156,6 +125,8 @@ export class WebPlayerCutRestart {
     private taken = false;
     /** Cut during his pause, and when: it waits for his « Lecture ». */
     private held: { issue: PlaybackDiagnostic; at: number } | null = null;
+    /** The failure the try to come answers, for {@link appPaused}. */
+    private awaited: PlaybackDiagnostic | null = null;
     /** Asleep in a long pause: when its connection closed. */
     private asleep: number | null = null;
     /** Its place asked at his « Lecture »: one question, however many wait. */
@@ -181,7 +152,11 @@ export class WebPlayerCutRestart {
     private place: PlaceAfterCut | null = null;
     private attempts = 0;
 
-    constructor(private readonly deps: WebPlayerCutRestartDeps) {}
+    /** `hushed`: `WebPlayerCutReturns.hushed`. */
+    constructor(
+        private readonly deps: WebPlayerCutRestartDeps,
+        private readonly hushed: () => boolean
+    ) {}
 
     /** True when this failure is a cut the film is brought back from. */
     take(issue: PlaybackDiagnostic): boolean {
@@ -202,10 +177,8 @@ export class WebPlayerCutRestart {
             // The silent connection closed at last: its panel is up already.
             if (this.silent) return true;
         }
-        if (issue.moment?.paused) {
-            this.held = { issue, at: Date.now() };
-            this.taken = false;
-            this.finish('paused');
+        if (issue.moment?.paused || this.hushed()) {
+            this.hold(issue);
             return true;
         }
         if (offline) {
@@ -379,9 +352,27 @@ export class WebPlayerCutRestart {
         if (!this.blind) this.tries = 0;
         this.attempts = 0;
         this.go = go;
+        this.awaited = issue;
         this.phaseState.set('waiting');
         this.later(0, (ticket) => this.tryAgain(issue, ticket));
         return true;
+    }
+
+    /**
+     * Aurora paused what plays (the PC locked or asleep, its window hidden):
+     * no film starts after it. The one about to is now a film cut during his
+     * pause: it waits for his « Lecture ».
+     */
+    appPaused(): void {
+        if (this.fullState()) return this.dropWait();
+        const phase = this.phaseState();
+        if (phase === null) return;
+        this.dropWait();
+        this.go = null;
+        this.phaseState.set(null);
+        if (phase === 'waiting' && this.awaited) this.hold(this.awaited);
+        // Its connection is open again: paused, it has nothing to ask.
+        else this.finish('paused');
     }
 
     /** « Réessayer », or the network back: his start, not this one's. */
@@ -411,9 +402,7 @@ export class WebPlayerCutRestart {
     }
 
     cancel(): void {
-        this.ticket += 1;
-        if (this.timer !== null) clearTimeout(this.timer);
-        this.timer = null;
+        this.dropWait();
         this.silent = false;
         this.taken = false;
         this.held = null;
@@ -421,6 +410,19 @@ export class WebPlayerCutRestart {
         this.phaseState.set(null);
         this.fullState.set(false);
         this.finish('left');
+    }
+
+    private dropWait(): void {
+        this.ticket += 1;
+        if (this.timer !== null) clearTimeout(this.timer);
+        this.timer = null;
+    }
+
+    /** Cut during his pause: nothing said, his « Lecture » starts it. */
+    private hold(issue: PlaybackDiagnostic): void {
+        this.held = { issue, at: Date.now() };
+        this.taken = false;
+        this.finish('paused');
     }
 
     private wasCut(issue: PlaybackDiagnostic): boolean {
@@ -440,6 +442,7 @@ export class WebPlayerCutRestart {
         if (this.tries >= CUT_RESTART_DELAYS_MS.length) return false;
         this.tries += 1;
         this.attempts += 1;
+        this.awaited = issue;
         this.phaseState.set('waiting');
         this.later(delay, (ticket) => this.tryAgain(issue, ticket));
         return true;
@@ -583,10 +586,4 @@ export class WebPlayerCutRestart {
             void run(ticket);
         }, delayMs);
     }
-}
-
-function wholeSeconds(value: number | undefined): number | null {
-    return typeof value === 'number' && Number.isFinite(value)
-        ? Math.floor(value)
-        : null;
 }

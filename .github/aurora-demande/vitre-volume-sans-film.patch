@@ -1,8 +1,8 @@
 diff --git a/libs/ui/playback/src/lib/phone-player/phone-video.ts b/libs/ui/playback/src/lib/phone-player/phone-video.ts
-index 4761bbc..141081e 100644
+index ec880a5..ae5598a 100644
 --- a/libs/ui/playback/src/lib/phone-player/phone-video.ts
 +++ b/libs/ui/playback/src/lib/phone-player/phone-video.ts
-@@ -378,7 +378,6 @@ export class PhoneVideo {
+@@ -383,7 +383,6 @@ export class PhoneVideo {
          order: PhoneVideoOrder,
          details: Record<string, unknown> = {}
      ): void {

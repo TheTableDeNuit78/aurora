@@ -1,5 +1,12 @@
 import { getWorkerSqlite } from './database.worker-connection';
 import {
+    beginCatalogChangeApart,
+    catalogRevision,
+    endCatalogChangeApart,
+    noteCatalogChange,
+    trackCatalogRevision,
+} from './catalog-revision';
+import {
     isDatabaseCheckOperation,
     runDatabaseCheckOperation,
 } from './database-check.worker-ops';
@@ -183,7 +190,11 @@ import {
     getXtreamDetailAnswers,
     keepXtreamDetailAnswer,
 } from '../database/operations/xtream-detail-answers.operations';
-import { syncXtreamCatalogAnswers } from '../database/operations/xtream-catalog-answers';
+import {
+    besideTheClicks,
+    canSyncCatalogApart,
+    syncXtreamCatalogAnswers,
+} from '../database/operations/xtream-catalog-answers';
 import {
     deleteXtreamContent,
     restoreXtreamUserData,
@@ -597,6 +608,9 @@ async function executeRequest(
             return countContentByType(db, payload.playlistId);
         }
 
+        case 'DB_GET_CATALOG_REVISION':
+            return catalogRevision();
+
         case 'DB_TITLES_TOLD_APART_BY_COUNTRY': {
             const payload = message.payload as { playlistId: string };
             return titlesToldApartByCountryInPlaylist(db, payload.playlistId);
@@ -716,7 +730,25 @@ async function executeRequest(
             );
         }
 
-        case 'DB_SYNC_XTREAM_CATALOG': {
+        // Around an update another worker writes (`xtream-catalog-sync-apart.ts`).
+        case 'DB_BEGIN_CATALOG_SYNC_APART': {
+            const { playlistId, type, mark } = message.payload as {
+                playlistId: string;
+                type: 'live' | 'movie' | 'series';
+                mark: string;
+            };
+            const apart = await canSyncCatalogApart(db, playlistId, type);
+            if (apart) beginCatalogChangeApart(mark);
+            return apart;
+        }
+
+        case 'DB_END_CATALOG_SYNC_APART':
+            endCatalogChangeApart((message.payload as { mark: string }).mark);
+            return true;
+
+        case 'DB_SYNC_XTREAM_CATALOG':
+        case 'DB_SYNC_XTREAM_CATALOG_APART': {
+            const apart = message.operation === 'DB_SYNC_XTREAM_CATALOG_APART';
             const payload = message.payload as {
                 playlistId: string;
                 type: 'live' | 'movie' | 'series';
@@ -749,8 +781,13 @@ async function executeRequest(
                         payload.type,
                         payload.categories,
                         payload.streams,
-                        controller.control,
-                        payload.acceptShrunk === true
+                        apart
+                            ? besideTheClicks(controller.control)
+                            : controller.control,
+                        {
+                            acceptShrunk: payload.acceptShrunk === true,
+                            apart,
+                        }
                     );
                     controller.emitCompleted({
                         phase: DB_OPERATION_PHASES.SAVING_CONTENT,
@@ -1532,6 +1569,7 @@ async function executeRequest(
                     episodeNumber?: number;
                     positionSeconds: number;
                     durationSeconds?: number;
+                    audioCodec?: string | null;
                     playlistType?:
                         | 'xtream'
                         | 'stalker'
@@ -1623,6 +1661,7 @@ async function executeRequest(
                     episodeNumber?: number;
                     positionSeconds: number;
                     durationSeconds?: number;
+                    audioCodec?: string | null;
                     playlistType?:
                         | 'xtream'
                         | 'stalker'
@@ -1666,6 +1705,7 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
 
     if (message.type === 'french-content-only') {
         setFrenchContentOnlyFilter(message.active === true);
+        noteCatalogChange();
         return;
     }
 
@@ -1687,6 +1727,7 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
     if (isDatabaseCheckOperation(message.operation)) {
         // 4-24 c: answered before executeRequest, which opens the worker's
         // own connection — the base is checked, maybe swapped, unopened.
+        noteCatalogChange();
         try {
             postMessage({
                 type: 'response',
@@ -1724,10 +1765,12 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
             return await executeWithWorkerPerformanceCapture(
                 performanceCapture,
                 () =>
-                    executeRequest(
-                        message,
-                        preRegisteredOperation?.state,
-                        performanceCapture
+                    trackCatalogRevision(message.operation, () =>
+                        executeRequest(
+                            message,
+                            preRegisteredOperation?.state,
+                            performanceCapture
+                        )
                     )
             );
         } finally {

@@ -245,6 +245,11 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId },
     },
     {
+        operation: 'DB_GET_CATALOG_REVISION',
+        args: [],
+        payload: {},
+    },
+    {
         operation: 'DB_TITLES_TOLD_APART_BY_COUNTRY',
         args: [playlistId],
         payload: { playlistId },

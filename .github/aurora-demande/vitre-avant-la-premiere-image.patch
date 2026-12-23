@@ -1,8 +1,8 @@
 diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
-index 4cc2c75..e4a540c 100644
+index 1064904..8ce61fd 100644
 --- a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
 +++ b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
-@@ -84,6 +84,6 @@ export class HtmlVideoPhone implements PhoneVideoSession {
+@@ -94,6 +94,6 @@ export class HtmlVideoPhone implements PhoneVideoSession {
          if (order !== 'engine') return;
          this.film?.hear(args[0] as PhoneVideoReport);
          // Until then the box keeps its black; a film without picture, all along.

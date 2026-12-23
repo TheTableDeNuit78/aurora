@@ -87,6 +87,17 @@ const loadXtreamActorRouteComponent: ComponentLoader = () =>
         (c) => c.XtreamActorRouteComponent
     );
 
+/**
+ * What the first click on Films, Series, Direct or a search waits for: the
+ * account's gate, then the page.
+ */
+export const XTREAM_PAGE_LOADERS: readonly ComponentLoader[] = [
+    loadXtreamContentGateComponent,
+    loadCategoryContentViewComponent,
+    loadLiveStreamLayoutComponent,
+    loadSearchResultsComponent,
+];
+
 /** The code of a film's sheet and of a series' sheet, each its own chunk. */
 export const XTREAM_SHEET_LOADERS: readonly ComponentLoader[] = [
     loadVodDetailsRouteComponent,

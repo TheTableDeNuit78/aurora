@@ -19,7 +19,6 @@ import { MatMenuModule } from '@angular/material/menu';
 import { ActivatedRoute } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { map } from 'rxjs';
 import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { dialogSize } from '@iptvnator/ui/components';
 import {
@@ -27,7 +26,10 @@ import {
     SourceStatusService,
     sourceStatusBucket,
 } from '@iptvnator/portal/shared/data-access';
-import { CATALOG_LIST_SEARCH } from '@iptvnator/portal/shared/util';
+import {
+    CATALOG_LIST_SEARCH,
+    injectListSearchTerm,
+} from '@iptvnator/portal/shared/util';
 import {
     PlaylistInfoComponent,
     playlistInfoDialogConfig,
@@ -71,7 +73,6 @@ import {
     isCatalogueAsked,
     keepPcCatalogueCounted,
 } from './pc-catalogue-counts';
-import { PhonePrepareService, phonePrepares } from './phone-prepare.service';
 import { isAccount, showsAccountPoster } from './account-poster';
 import {
     AccountCatalogue,
@@ -132,10 +133,7 @@ export class WorkspaceSourcesComponent {
     private readonly currentSort = toSignal(this.sortService.getSortOptions(), {
         requireSync: true,
     });
-    readonly searchQuery = toSignal(
-        this.route.queryParamMap.pipe(map((params) => params.get('q') ?? '')),
-        { initialValue: '' }
-    );
+    readonly searchQuery = injectListSearchTerm(this.route);
     /**
      * Accounts' own field (C200 b, Hugo, 29 Nov 2026 at 18:05: « Q2, oui »):
      * while the bar's magnifier looks through the active account, this one
@@ -245,23 +243,12 @@ export class WorkspaceSourcesComponent {
             !!this.openAccount()?.serverUrl &&
             !!this.runtime.supportsXtreamSqliteDataSource
     );
-    private readonly phonePrepare = inject(PhonePrepareService);
-    /** 4.15: in the phone app, without a PC, it asks the provider itself. */
-    readonly phonePrepares = computed(() => {
-        const open = this.openAccount();
-        return !!open && !this.canPrepareOpen() && phonePrepares(open);
-    });
-    readonly phonePreparing = computed(() => {
-        const open = this.openAccount();
-        return !!open && this.phonePrepare.isPreparing(open._id);
-    });
     /** Held by a refresh, an import or a delete: Préparer and the bin wait. */
     readonly openAccountBusy = computed(() => {
         const open = this.openAccount();
         if (!open) return false;
         const refresh = this.injector.get(PlaylistRefreshActionService);
         return (
-            this.phonePreparing() ||
             this.injector.get(SourceActivityService).isBusy(open._id) ||
             refresh.isSourceBusy(open._id) ||
             (this.canPrepareOpen() && !refresh.canRefresh(open))
@@ -375,10 +362,6 @@ export class WorkspaceSourcesComponent {
     }
 
     prepareAccount(account: PlaylistMeta): void {
-        if (this.phonePrepares()) {
-            void this.phonePrepare.prepare(account);
-            return;
-        }
         this.injector.get(PlaylistRefreshActionService).refresh(account);
     }
 

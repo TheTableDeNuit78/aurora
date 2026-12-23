@@ -412,9 +412,6 @@
             "ERROR_PASSWORD_TIMEOUT": "Firebase ne répond pas : rien n'a changé, ton mot de passe actuel reste le bon.",
             "ERROR_UNKNOWN": "Ça n'a pas marché : réessaie."
         },
-        "CARD_GAMES": "Pendant un jeu",
-        "WAIT_DURING_GAMES": "Attendre la fin de tes parties",
-        "WAIT_DURING_GAMES_DESCRIPTION": "Quand tu joues, tes téléchargements se mettent en pause, puis repartent seuls à la fin de la partie ; la mise à jour de tes comptes et de ton guide attend aussi.",
         "PORTAL_CONNECTIONS": "Connexions aux portails",
         "PORTAL_CONNECTIVITY_GUARD": "Suspendre les requêtes aux portails indisponibles",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Après plusieurs échecs de connexion, suspendre les nouvelles requêtes de tes comptes pendant 30 secondes. Essaie de désactiver cette option si un portail devient indisponible par intermittence. Prend effet après enregistrement, sans redémarrage.",
@@ -1663,6 +1660,7 @@
                 "SEASON_UNAVAILABLE_REASON": "l’app n’a pas pu lire le téléchargement, réessaie"
             },
             "TRAILER": "Bande-annonce",
+            "TRAILER_SEARCH": "Chercher la bande-annonce sur YouTube",
             "BAR_FAVORITES": "Favoris",
             "BAR_WATCHED": "Vu",
             "BAR_SEASON_WATCHED": "Saison vue",
@@ -2096,7 +2094,6 @@
             "NOT_FOUND": "Ton fournisseur ne trouve pas ce fichier. Réessaie plus tard.",
             "NOT_A_FILM": "Ton fournisseur a envoyé un message au lieu de la vidéo. Vérifie ton compte, puis réessaie.",
             "UNREACHABLE": "Ton fournisseur ne répond pas. Vérifie ta connexion, puis réessaie.",
-            "GAME_RUNNING": "Tu joues : il partira à la fin de ta partie.",
             "ACCOUNT_IN_USE": "Ton compte est occupé, ou il compte encore ta dernière lecture (environ 5 min). Il partira tout seul.",
             "ARCHIVE": "L’archive n’est pas arrivée en entier : connexion coupée, émission plus disponible ou disque plein. Réessaie."
         },

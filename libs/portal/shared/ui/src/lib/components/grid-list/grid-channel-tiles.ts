@@ -1,11 +1,8 @@
 import { computed, type Signal } from '@angular/core';
-import {
-    channelsToldApartByCountry,
-    type TitleCountries,
-} from '@iptvnator/shared/interfaces';
+import type { TitleCountries } from '@iptvnator/shared/interfaces';
+import { accountCountriesApart } from '@iptvnator/shared/m3u-utils';
 import {
     type GridChannelTile,
-    gridChannelName,
     gridChannelTile,
     type GridChannelTileSource,
 } from './grid-channel-tile';
@@ -68,21 +65,11 @@ export function createGridChannelTiles(
     language: Signal<string>,
     categoryNames: () => ReadonlyMap<string, string> | null = () => null
 ): GridChannelTiles {
-    // Worked out once per account list, not per language.
-    const apart = computed(() => {
-        const channels = scope();
-        if (!channels) return null;
-        return channelsToldApartByCountry(
-            (function* () {
-                for (const item of channels) {
-                    yield gridChannelName(item as GridChannelTileSource);
-                }
-            })()
-        );
-    });
     const countries = computed<TitleCountries | null>(() => {
-        const told = apart();
-        return told ? { apart: told, language: language() } : null;
+        const channels = scope();
+        return channels
+            ? { apart: accountCountriesApart(channels), language: language() }
+            : null;
     });
     const cache = new WeakMap<
         object,

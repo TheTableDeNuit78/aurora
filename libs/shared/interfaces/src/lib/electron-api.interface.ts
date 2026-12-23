@@ -992,11 +992,6 @@ export interface ElectronBridgeApi
      */
     databaseCheckRunning?: () => Promise<boolean>;
     /**
-     * Idea 148 — resolves once he plays no game, at once when he does not;
-     * `true` when it had to wait.
-     */
-    whenGameOver?: () => Promise<boolean>;
-    /**
      * 4b-1 b — the pin of the mini out of the app: its little window kept
      * over the other windows (`true`) or let go behind them. Resolves with
      * the state the little window is in (`false` when there is none).
@@ -1395,6 +1390,11 @@ export interface ElectronBridgeApi
     dbCountContentByType?: (
         playlistId: string
     ) => Promise<{ live: number; movie: number; series: number }>;
+    /**
+     * 5-FILMS-F3: the saved catalogs' revision, null while one may be
+     * changing. Optional: without it, no list is read ahead.
+     */
+    dbGetCatalogRevision?: () => Promise<number | null>;
     /**
      * D798: per type, the keys (`titlesToldApartByCountry`) of a playlist's
      * films and series that a closing country tells apart, read in the

@@ -38,6 +38,7 @@ import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-play
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 import { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
 import { exitOwnedFullscreen } from '../web-video-support/exit-owned-fullscreen.util';
+import { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
 import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
 import {
     clearNativeVideoSources,
@@ -73,7 +74,6 @@ import {
 import { htmlVideoRelayControls } from './html-video-player-relay-controls';
 import { filmForRelay, relaySourceReach } from './html-video-relay-source';
 import { followPhoneLive } from './phone-live-connection';
-import { HtmlVideoPhone } from '../phone-player/html-video-phone';
 import { SlowPlaybackNoticeComponent } from './slow-playback-notice.component';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import { SubtitlePictureComponent } from './subtitle-picture.component';
@@ -138,7 +138,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     @Output() nextEpisodeRequested = new EventEmitter<void>();
     /** The stream stopped on the network and starts again on the same URL. */
     @Output() playbackReconnecting = new EventEmitter<void>();
-    /** The phone app, hidden, closed the channel: its place may be taken. */
+    /** The phone app hid, or a paused channel was cut: its place may go. */
     @Output() connectionLetGo = new EventEmitter<void>();
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
@@ -169,13 +169,16 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         emitPlaybackIssue: (issue) => this.emitPlaybackIssue(issue),
         onReconnecting: () => this.playbackReconnecting.emit(),
         askPlace: () => this.askPlace(),
+        paused: () => this.getVideoSession().pausedByHand(),
+        onHeld: () => this.connectionLetGo.emit(),
     };
     /** hls.js, back after a fatal error (H26-5-1). */
-    private readonly hls = new HtmlVideoHls(this.engineConfig);
+    private readonly hls = new HtmlVideoHls(
+        this.engineConfig,
+        inject(HlsWorkerHandover)
+    );
     /** mpegts.js for raw MPEG-TS streams, back after a live cut (H26-5-1b) */
     private readonly mpegTs = new HtmlVideoMpegTs(this.engineConfig);
-    /** The phone app's own player, once the app has one (4.19). */
-    private readonly phone = new HtmlVideoPhone(this.engineConfig);
     /** The phone app, hidden: a channel gives its connection back (3.19). */
     private readonly phoneLive = followPhoneLive({
         video: () => this.videoPlayer.nativeElement,
@@ -316,14 +319,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             // receives the channel. Re-issuing the three-header call here
             // would overwrite that richer override.
 
-            if (this.phone.isThere()) {
-                const language = this.preferredLanguages?.audio() ?? '';
-                this.phone.start(
-                    { url, at: this.isLive() ? 0 : this.startTime, language },
-                    (session) =>
-                        this.bindControlsSource({ kind: 'phone', session })
-                );
-            } else if (sourceKind === PlaybackSourceKind.Dash) {
+            if (sourceKind === PlaybackSourceKind.Dash) {
                 const session = this.getShakaSession();
                 this.bindControlsSource({ kind: 'shaka', session });
                 session.start(this.videoPlayer.nativeElement, url, channel.drm);
@@ -383,12 +379,12 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.clearControlsSource();
         this.mpegTs.stop();
         this.hls.stop();
-        this.phone.stop();
         this.shakaSession?.stop();
         clearNativeVideoSources(this.videoPlayer.nativeElement);
     }
 
     private bindControlsSource(source: HtmlVideoControlsSource): void {
+        if (source.kind !== 'hls') this.hls.release();
         this.controlsSource = source;
         this.controlsBridge?.setSource(source);
         this.captionTracks?.setSource(source);
@@ -446,7 +442,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.videoSession = null;
         this.mpegTs.stop();
         this.hls.stop();
-        this.phone.stop();
         this.shakaSession?.destroy();
         this.shakaSession = null;
     }
