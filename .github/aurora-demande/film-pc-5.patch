@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/hosted-pc-film.ts b/apps/electron-backend/src/app/services/hosted-pc-film.ts
+index 38b2a4a..aac445c 100644
+--- a/apps/electron-backend/src/app/services/hosted-pc-film.ts
++++ b/apps/electron-backend/src/app/services/hosted-pc-film.ts
+@@ -75,7 +75,6 @@ export function createHostedPcFilm() {
+         /** The server is ready: it takes it at once. */
+         attach(process: PcFilmWorker): void {
+             worker = process;
+-            if (film) process.postMessage({ pcFilm: film });
+         },
+         /** The server exited: the next one takes it when ready. */
+         detach(process: PcFilmWorker): void {

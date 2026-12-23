@@ -23,7 +23,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
-import { epgProviderClockMs, EpgProgram } from '@iptvnator/shared/interfaces';
+import { EpgProgram } from '@iptvnator/shared/interfaces';
 import type {
     EpgGuideChannel,
     EpgGuideScope,
@@ -36,11 +36,15 @@ import { injectXtreamGuideFavorites } from './xtream-guide-favorites';
 import { xtreamGuideGroupScopes } from './xtream-guide-scopes';
 import { createXtreamGuideCatchUp } from './xtream-live-archive-actions';
 import { createXtreamGuideNowPlaying } from './xtream-guide-now-playing';
-import { searchXtreamGuide } from './xtream-guide-programme-search';
-import { xtreamGuideScopeRows } from './xtream-guide-scope-rows';
+import {
+    sameXtreamGuideRows,
+    xtreamGuideScopeRows,
+} from './xtream-guide-scope-rows';
 import {
     injectXtreamGuideSchedules,
     scheduleKey,
+    isNewGuideSearchMatch,
+    searchGuideProgrammes,
 } from './xtream-guide-schedules';
 import {
     xtreamCategoryKey as categoryKey,
@@ -52,6 +56,7 @@ import {
 
 const ALL = 'all';
 const FAVORITES = 'favorites';
+const SEARCH_LIMIT = 20;
 
 function channelEpgKey(item: XtreamLiveChannelItem): string {
     return `${categoryKey(item.category_id)}:${scheduleKey(item)}`;
@@ -164,7 +169,11 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
                 : ALL,
     });
 
-    private readonly scopedRows = computed(() => {
+    private readonly scopedRows = computed(() => this.rowsOfScope(), {
+        equal: sameXtreamGuideRows,
+    });
+
+    private rowsOfScope(): Map<string, XtreamLiveChannelItem> {
         const scope = this.scopeId();
         const items = this.items();
         if (scope === FAVORITES) {
@@ -173,14 +182,15 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
                 items.filter((item) => favorites.get(item.xtream_id) === item)
             );
         }
-        // As Direct's tiles (C87 A, idea 3). The favorites, above,
+        // As Direct's tiles (C87 A, ideas 3 and 44). The favorites, above,
         // stay as they are, as the Favorites screen keeps them.
         return xtreamGuideScopeRows(
             scope,
             this.items(),
-            this.store.getCategoriesBySelectedType()
+            this.store.getCategoriesBySelectedType(),
+            this.store.liveLines()
         );
-    });
+    }
 
     private readonly scopedItems = computed(() => [
         ...this.scopedRows().values(),
@@ -223,7 +233,8 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         this.revision,
         this.session,
         this.scopedRows,
-        (key, revision, schedule) => this.dock.publish(key, revision, schedule)
+        (key, revision, schedule) => this.dock.publish(key, revision, schedule),
+        (item) => this.store.liveLines().guideLenderOf(item)
     );
     private readonly dock = createXtreamGuideNowPlaying(
         computed(() => {
@@ -366,24 +377,48 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         signal?: AbortSignal,
         report?: (update: EpgGuideSearchUpdate) => void
     ): Promise<EpgGuideSearchHit[]> {
-        return searchXtreamGuide({
-            playlistId: this.playlist()?.id,
-            query,
-            nowMs: epgProviderClockMs(
-                Date.now(),
-                this.settings.resolvedEpgOffsetMinutes()
-            ),
-            scoped: this.scopedItems(),
-            looksAtAll: this.scopeId() === ALL,
-            items: this.items(),
-            reader: this.schedules.reader(signal),
-            hitOf: (channel, program) => ({
-                channelId: String(channel.xtream_id),
-                channelEpgKey: channelEpgKey(channel),
-                channelName: this.displayChannelName(channel),
-                program,
-            }),
-            report,
-        });
+        const { order, read, checkCurrent } = this.schedules.reader(signal);
+        const catalog = new Map<string, XtreamLiveChannelItem>();
+        // What is looked at stays ahead of the rest: the search ends at its
+        // limit. In each, this PC's channels first.
+        const { oneLine, linesOf } = this.store.liveLines();
+        const all = oneLine() ? linesOf(this.items()) : this.items();
+        for (const rows of [this.scopedItems(), all]) {
+            const listed = rows.filter(
+                (item) => !catalog.has(scheduleKey(item))
+            );
+            const ordered = order(listed, (item) => item);
+            for (const item of ordered ? await ordered : listed) {
+                const key = scheduleKey(item);
+                if (!catalog.has(key)) catalog.set(key, item);
+            }
+        }
+        const hits: EpgGuideSearchHit[] = [];
+        let checked = 0;
+        let failed = false;
+        for (const channel of catalog.values()) {
+            const programs = await read(channel).catch(() => {
+                checkCurrent();
+                failed = true;
+                return [];
+            });
+            const channelId = String(channel.xtream_id);
+            for (const program of searchGuideProgrammes(programs, query)) {
+                if (!isNewGuideSearchMatch(channelId, program, hits)) continue;
+                hits.push({
+                    channelId,
+                    channelEpgKey: channelEpgKey(channel),
+                    channelName: this.displayChannelName(channel),
+                    program,
+                });
+                if (hits.length === SEARCH_LIMIT) break;
+            }
+            checked++;
+            report?.({ matches: hits.slice(), checked, total: catalog.size });
+            if (hits.length === SEARCH_LIMIT) break;
+        }
+        if (failed && !hits.length)
+            throw new Error('Programme search could not check the catalogue');
+        return hits;
     }
 }

@@ -9,7 +9,6 @@ import {
     searchedTitleText,
     titleLanguageLabel,
 } from '@iptvnator/shared/interfaces';
-import { groupLiveTwins } from '../../live-twin-channels.util';
 import { ContentType } from '../../xtream-state';
 import {
     ParentSelectionStoreLike,
@@ -323,24 +322,17 @@ export const mergeOn = (
 
 /**
  * « Sans doublons » (C61 2 B): each title's first copy, in the list's order,
- * when it is on for the screen shown; the list itself otherwise. Direct
- * always shows a channel its provider sends twice under the same name once
- * (idea 3, as the old Direct did without a switch): its first row, in the
- * list's order.
+ * when it is on for the screen shown; the list itself otherwise, Direct's
+ * always: its own lines are `injectLiveLines`' (ideas 3 and 44).
  */
 export const mergeWhenOn = (
     type: ContentType,
     merge: XtreamMergeDuplicates,
     items: XtreamSelectionItem[]
 ): XtreamSelectionItem[] =>
-    type === 'live'
-        ? (groupLiveTwins(items) as XtreamSelectionItem[])
-        : mergeOn(type, merge)
-          ? (mergeDuplicateTitles(
-                items,
-                duplicateKeyOf
-            ) as XtreamSelectionItem[])
-          : items;
+    mergeOn(type, merge)
+        ? (mergeDuplicateTitles(items, duplicateKeyOf) as XtreamSelectionItem[])
+        : items;
 
 export const buildCountMap = (
     streams: XtreamSelectionItem[]

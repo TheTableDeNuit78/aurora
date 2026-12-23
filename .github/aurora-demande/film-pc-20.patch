@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
+index 432c422..b3a7f53 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
+@@ -96,7 +96,6 @@ export function tellPcFilm(
+                     positionSeconds: Math.floor(now.startTime ?? 0),
+                 }),
+                 // This viewing ends here: the other device's is its own.
+-                sessionId: undefined,
+                 activitySessionId: undefined,
+             },
+             at: film?.at ?? 0,

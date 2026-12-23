@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts
+index 26a7c9c..3f5854f 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts
+@@ -144,7 +144,6 @@ export class DashboardPcFilmComponent {
+         const next = () => {
+             // Hidden, nothing is read: its return reads at once. Kept aside
+             // under another page, it waits.
+-            if (page.visibilityState === 'hidden') return;
+             if (host.isConnected) void read();
+             else timer = setTimeout(next, READ_EVERY_MS);
+         };

@@ -728,63 +728,6 @@ test.describe('Dashboard Continue Watching', () => {
             await expect(seriesCard).toContainText('S1·E4', {
                 timeout: 20_000,
             });
-
-            // Idea 76: that episode 4 has just come from the provider. An
-            // update wrote it (the renderer's storage); its message was read.
-            await seriesCard.screenshot({
-                animations: 'disabled',
-                path: test.info().outputPath('nouvel-episode-avant.png'),
-            });
-            await expect(seriesCard.getByTestId('rail-card-new')).toHaveCount(
-                0
-            );
-            await page.evaluate(
-                ({ id, seriesId, title }) =>
-                    localStorage.setItem(
-                        'aurora-new-episodes',
-                        JSON.stringify([
-                            {
-                                playlistId: id,
-                                seriesId,
-                                changed: 1,
-                                arrived: {
-                                    season: 1,
-                                    number: 4,
-                                    at: Date.now(),
-                                    title,
-                                    count: 1,
-                                },
-                                said: true,
-                            },
-                        ])
-                    ),
-                {
-                    id: playlistId,
-                    seriesId: Number(played.seriesXtreamId),
-                    title: seriesTitle,
-                }
-            );
-            await reloadFromMainProcess(app);
-            await expect(page.locator('html[data-e2e-pre-reload]')).toHaveCount(
-                0,
-                { timeout: 20_000 }
-            );
-            await goToDashboard(page);
-            await expect(seriesCard).toContainText('S1·E4', {
-                timeout: 20_000,
-            });
-            // Its poster is still there, read again since the reload.
-            await seriesCard
-                .locator('img')
-                .first()
-                .evaluate((image: HTMLImageElement) => image.decode());
-            await seriesCard.screenshot({
-                animations: 'disabled',
-                path: test.info().outputPath('nouvel-episode-apres.png'),
-            });
-            await expect(seriesCard.getByTestId('rail-card-new')).toHaveText(
-                'NEW EPISODE'
-            );
             await seriesCard
                 .locator(`[data-test-id="${RAIL}-card-actions"]`)
                 .click();

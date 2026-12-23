@@ -19,6 +19,7 @@ describe('default-on settings coercion', () => {
             showFrenchContentOnly: true,
             subtitlesWhenMuted: true,
             subtitlesAfterBack: true,
+            oneLinePerChannel: true,
         });
     });
 

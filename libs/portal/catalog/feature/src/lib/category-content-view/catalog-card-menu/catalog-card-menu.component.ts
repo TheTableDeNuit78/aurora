@@ -161,7 +161,124 @@ export const CARD_MENU_EDGE_PX = 8;
             </button>
         </mat-menu>
     `,
-    styleUrl: './catalog-card-menu.component.scss',
+    styles: `
+        :host {
+            display: contents;
+        }
+
+        /* A zero-size point the menu opens from, placed at the pointer. */
+        .catalog-card-menu-anchor {
+            position: fixed;
+            width: 0;
+            height: 0;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /*
+         * C80 B (Hugo, 19 Nov 2026 at 16:25): the old .ctxMenu
+         * (notes/ecrans-ancien/fiche-film.md:98-108, bibliotheque.md:390-398),
+         * on this menu's panel only: every other menu keeps the app's
+         * (styles.scss, controls.menu-panel). The Aurora roles: the raised
+         * surface #15151c, the line and the hover #24242e, the text #eeeef2.
+         */
+        ::ng-deep
+            .cdk-overlay-pane
+            .mat-mdc-menu-panel.catalog-card-menu-panel {
+            --mat-menu-container-color: var(--app-content-bg, #15151c);
+            --mat-menu-container-shape: 9px;
+            --mat-menu-item-label-text-color: var(--app-heading-color, #eeeef2);
+            --mat-menu-item-label-text-size: 13px;
+            --mat-menu-item-label-text-line-height: 1.5;
+            /* The old icon took the colour of its words. */
+            --mat-menu-item-icon-color: currentColor;
+            --mat-menu-item-icon-size: 15px;
+            --mat-menu-item-spacing: 9px;
+            --mat-menu-item-hover-state-layer-color: var(
+                --app-card-hover-bg,
+                #24242e
+            );
+            /*
+             * The old menu focused nothing as it opened: the row Material
+             * focuses then stays unlit; the keyboard's focus is lit below.
+             */
+            --mat-menu-item-focus-state-layer-color: transparent;
+            min-width: 200px;
+            border: 1px solid var(--app-separator, #24242e);
+            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+        }
+
+        ::ng-deep
+            .cdk-overlay-pane
+            .mat-mdc-menu-panel.catalog-card-menu-panel
+            .mat-mdc-menu-content {
+            padding: 4px;
+        }
+
+        /* 8px 10px around 19.5px of words: 35.5px, as the old rows. */
+        ::ng-deep
+            .cdk-overlay-pane
+            .mat-mdc-menu-panel.catalog-card-menu-panel
+            .mat-mdc-menu-item {
+            min-height: 0;
+            padding: 8px 10px;
+            border-radius: 9px;
+        }
+
+        /* Under a finger, 48px a row, as every other menu (3.31). */
+        @media (hover: none) and (pointer: coarse) {
+            ::ng-deep
+                .cdk-overlay-pane
+                .mat-mdc-menu-panel.catalog-card-menu-panel
+                .mat-mdc-menu-item {
+                min-height: 48px;
+            }
+        }
+
+        ::ng-deep
+            .cdk-overlay-pane
+            .mat-mdc-menu-panel.catalog-card-menu-panel
+            .mat-mdc-menu-item
+            .mat-icon {
+            font-size: 15px;
+            line-height: 15px;
+        }
+
+        ::ng-deep
+            .cdk-overlay-pane
+            .mat-mdc-menu-panel.catalog-card-menu-panel
+            .mat-mdc-menu-item:not([disabled]):focus-visible {
+            background-color: var(--app-card-hover-bg, #24242e);
+        }
+
+        ::ng-deep
+            .cdk-overlay-pane
+            .mat-mdc-menu-panel.catalog-card-menu-panel
+            .mat-mdc-menu-item[disabled] {
+            opacity: 0.45;
+        }
+
+        /*
+         * In: the old fadeUp, 130ms on its ease. Material only follows its
+         * own animations, so this one never holds the panel's clicks. Out:
+         * at once, as every menu (styles.scss).
+         */
+        ::ng-deep
+            .cdk-overlay-pane
+            .mat-mdc-menu-panel.catalog-card-menu-panel:not(
+                .mat-menu-panel-exit-animation
+            ):not(.mat-menu-panel-animations-disabled) {
+            animation: catalog-card-menu-fade-up 130ms
+                cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
+        }
+
+        @keyframes catalog-card-menu-fade-up {
+            from {
+                opacity: 0;
+                transform: translateY(6px);
+            }
+        }
+    `,
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogCardMenuComponent {

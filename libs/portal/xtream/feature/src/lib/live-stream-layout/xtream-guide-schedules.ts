@@ -1,5 +1,6 @@
 import { inject, Injector, type Signal } from '@angular/core';
 import {
+    type LiveLineRow,
     XtreamApiService,
     XtreamFullEpgService,
     type XtreamCredentials,
@@ -8,7 +9,6 @@ import {
     createFoldedTextFilter,
     type EpgItem,
     type EpgProgram,
-    searchTextForms,
 } from '@iptvnator/shared/interfaces';
 import type { EpgGuideSearchHit, EpgGuideWindow } from '@iptvnator/ui/epg';
 import { toSharedEpgProgram } from '../portal-channels-list/epg-preview-program';
@@ -24,21 +24,17 @@ const EMPTY: XtreamGuideSchedule = { items: [], programs: [] };
 /** `rows`, the channels this PC answers for ahead of those the provider is asked for. */
 function thisPcFirst<T>(
     rows: readonly T[],
-    itemOf: (row: T) => XtreamLiveChannelItem | undefined,
+    guideIdOf: (row: T) => string | null | undefined,
     here: ReadonlySet<string> | null
 ): readonly T[] {
     if (!here?.size) return rows;
-    const isHere = (row: T) =>
-        here.has(itemOf(row)?.epg_channel_id?.trim() ?? '');
+    const isHere = (row: T) => here.has(guideIdOf(row)?.trim() ?? '');
     return [...rows.filter(isHere), ...rows.filter((row) => !isHere(row))];
 }
 
 export function scheduleKey(item: XtreamLiveChannelItem): string {
     return `${item.xtream_id}:${item.epg_channel_id ?? ''}`;
 }
-
-const programmeText = ({ title, desc }: EpgProgram): string =>
-    `${title} ${desc ?? ''}`;
 
 /**
  * 5-GUIDE-CHERCHER-REPLIE-TOUT-F6 — the programmes whose title or description
@@ -47,38 +43,9 @@ const programmeText = ({ title, desc }: EpgProgram): string =>
  * the schedules read so far come back from the cache in one go, the page held
  * meanwhile. A schedule's index goes with it (the array the cache keeps).
  */
-const searchGlued = createFoldedTextFilter<EpgProgram>(programmeText);
-/** The same, a hyphen or an apostrophe read as a space, not taken out. */
-const searchSpaced = createFoldedTextFilter<EpgProgram>(
-    (program) => searchTextForms(programmeText(program)).spaced
+export const searchGuideProgrammes = createFoldedTextFilter<EpgProgram>(
+    ({ title, desc }) => `${title} ${desc ?? ''}`
 );
-
-/**
- * Idea 57: « koh lanta » finds « Koh-Lanta », which the first form alone reads
- * « kohlanta ». Both are looked in, as for a title of the catalogue
- * (`createSearchTitleMatcher`). A word alone is in the first whenever it is
- * in the second, which is then never folded.
- */
-export function searchGuideProgrammes(
-    programs: readonly EpgProgram[],
-    query: string
-): readonly EpgProgram[] {
-    const glued = searchGlued(programs, query);
-    const { spaced } = searchTextForms(query);
-    if (!spaced.includes(' ')) return glued;
-    const found = new Set([...glued, ...searchSpaced(programs, spaced)]);
-    return programs.filter((program) => found.has(program));
-}
-
-/** One title at the same hours, whatever the channel. */
-export function isSameAiring(one: EpgProgram, other: EpgProgram): boolean {
-    return (
-        one.title === other.title &&
-        (one.startTimestamp ?? one.start) ===
-            (other.startTimestamp ?? other.start) &&
-        (one.stopTimestamp ?? one.stop) === (other.stopTimestamp ?? other.stop)
-    );
-}
 
 /** Whether a programme found is not already among the hits, from a copy. */
 export function isNewGuideSearchMatch(
@@ -88,7 +55,12 @@ export function isNewGuideSearchMatch(
 ): boolean {
     return !hits.some(
         ({ channelId: id, program: previous }) =>
-            id === channelId && isSameAiring(previous, program)
+            id === channelId &&
+            previous.title === program.title &&
+            (previous.startTimestamp ?? previous.start) ===
+                (program.startTimestamp ?? program.start) &&
+            (previous.stopTimestamp ?? previous.stop) ===
+                (program.stopTimestamp ?? program.stop)
     );
 }
 
@@ -113,9 +85,13 @@ export function injectXtreamGuideSchedules(
         key: string,
         revision: unknown,
         schedule: XtreamGuideSchedule
-    ) => void
+    ) => void,
+    /** The version whose guide a row without one shows (idea 44). */
+    lenderOf: (item: XtreamLiveChannelItem) => LiveLineRow | null
 ) {
     const injector = inject(Injector);
+    const guideIdOf = (item: XtreamLiveChannelItem | undefined) =>
+        item && (lenderOf(item) ?? item).epg_channel_id;
     let api: XtreamApiService | undefined;
     let cachedRevision: ScheduleRevision | undefined;
     // A channel left empty weighs nothing: it stays known beyond the schedules
@@ -151,11 +127,14 @@ export function injectXtreamGuideSchedules(
                 key,
                 checkCurrent,
                 async (options) => {
+                    const lender = lenderOf(item);
                     const items = await fullEpg.load(
                         playlist,
                         item.xtream_id,
-                        item.epg_channel_id ?? null,
-                        options
+                        (lender ?? item).epg_channel_id ?? null,
+                        lender
+                            ? { ...options, guideStreamId: lender.xtream_id }
+                            : options
                     );
                     return { items, programs: items.map(toSharedEpgProgram) };
                 },
@@ -176,7 +155,7 @@ export function injectXtreamGuideSchedules(
         ) => {
             const here = await asked;
             checkCurrent();
-            return thisPcFirst(rows, itemOf, here);
+            return thisPcFirst(rows, (row) => guideIdOf(itemOf(row)), here);
         };
         return {
             /** `null`: the rows are read as they come, the provider first. */
@@ -185,7 +164,7 @@ export function injectXtreamGuideSchedules(
                 itemOf: (row: T) => XtreamLiveChannelItem | undefined
             ): Promise<readonly T[]> | null {
                 const asked = fullEpg.answeredHere(
-                    rows.map((row) => itemOf(row)?.epg_channel_id)
+                    rows.map((row) => guideIdOf(itemOf(row)))
                 );
                 return asked && inReadingOrder(rows, itemOf, asked);
             },

@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/source-sync/source-api.ts b/libs/services/src/lib/source-sync/source-api.ts
+index f0b1095..ced867c 100644
+--- a/libs/services/src/lib/source-sync/source-api.ts
++++ b/libs/services/src/lib/source-sync/source-api.ts
+@@ -191,7 +191,7 @@ export async function requestSourceServer(
+         // it fails each time the phone sleeps, and would undo the check the
+         // page makes as it wakes — « offline » for 15 s. The next request
+         // says whether the server is there, as before.
+-        if (request.operation !== 'film-wait') invalidateSourceVerification();
++        invalidateSourceVerification();
+         throw new Error('SOURCE_SYNC.OFFLINE');
+     }
+ }

@@ -1,0 +1,13 @@
+diff --git a/apps/web-backend/src/app/storage/aurora-phone-film-router.ts b/apps/web-backend/src/app/storage/aurora-phone-film-router.ts
+index 48210b4..d81e691 100644
+--- a/apps/web-backend/src/app/storage/aurora-phone-film-router.ts
++++ b/apps/web-backend/src/app/storage/aurora-phone-film-router.ts
+@@ -31,7 +31,7 @@ export function isPhoneDevice(device: unknown): device is string {
+     return (
+         typeof device === 'string' &&
+         AURORA_PLAYING_DEVICE_PATTERN.test(device) &&
+-        device !== AURORA_PLAYING_PC_DEVICE
++        device !== `${AURORA_PLAYING_PC_DEVICE}.`
+     );
+ }
+ 

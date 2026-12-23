@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/hosted-playing-relay.ts b/apps/electron-backend/src/app/services/hosted-playing-relay.ts
+index 7710694..f1acb42 100644
+--- a/apps/electron-backend/src/app/services/hosted-playing-relay.ts
++++ b/apps/electron-backend/src/app/services/hosted-playing-relay.ts
+@@ -203,7 +203,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
+             );
+             // What was read stays until it would have expired anyway; the
+             // stops too, the page judging their age (C407 D).
+-            if (now() >= knownUntil && (shown.urls.length || shown.film))
++            if (now() >= knownUntil && shown.urls.length)
+                 await show({ ...NOTHING, stops: shown.stops }, gen).catch(
+                     () => undefined
+                 );

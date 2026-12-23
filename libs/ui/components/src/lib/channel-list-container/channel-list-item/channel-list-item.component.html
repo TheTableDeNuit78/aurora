@@ -45,15 +45,6 @@
         <div class="channel-details">
             <div class="channel-name-row">
                 <div class="channel-name">{{ displayName() }}</div>
-                @if (showEpg() ? null : seenQuality(); as seen) {
-                    <!-- The guide off, the row has this line only. -->
-                    <span
-                        class="epg-time epg-seen"
-                        data-test-id="channel-seen-quality"
-                        [attr.title]="'CHANNELS.SEEN_QUALITY' | translate"
-                        >{{ seen }}</span
-                    >
-                }
                 @if (showEpg() && catchupAvailable()) {
                     <mat-icon
                         class="catchup-badge"
@@ -77,20 +68,7 @@
                     <div class="epg-title epg-title--now">
                         {{ program.title }}
                     </div>
-                    <div
-                        class="epg-timeline"
-                        [class.epg-timeline--seen]="seenQuality()"
-                    >
-                        @if (seenQuality(); as seen) {
-                            <span
-                                class="epg-time epg-seen"
-                                data-test-id="channel-seen-quality"
-                                [attr.title]="
-                                    'CHANNELS.SEEN_QUALITY' | translate
-                                "
-                                >{{ seen }}</span
-                            >
-                        }
+                    <div class="epg-timeline">
                         <span class="epg-time">{{
                             programDisplayMs(
                                 program.start,
@@ -114,22 +92,28 @@
                     </div>
                 } @else {
                     <div class="epg-placeholder">
-                        @if (seenQuality(); as seen) {
-                            <span
-                                class="epg-seen"
-                                data-test-id="channel-seen-quality"
-                                [attr.title]="
-                                    'CHANNELS.SEEN_QUALITY' | translate
-                                "
-                                >{{ seen }}</span
-                            >
-                        }
                         {{ 'EPG.NO_PROGRAM_INFO' | translate }}
                     </div>
                 }
             }
         </div>
     </button>
+    @if (version() !== null) {
+        @let versionHint = 'CHANNELS.CHOOSE_VERSION' | translate;
+        <button
+            type="button"
+            class="channel-version"
+            data-test-id="channel-version"
+            aria-haspopup="menu"
+            [attr.aria-label]="
+                versionHint + (version() ? ' · ' + version() : '')
+            "
+            [matTooltip]="versionHint"
+            (click)="onVersionClick($event)"
+        >
+            {{ version() }}
+        </button>
+    }
     @if (
         (showProgramInfoButton() && showEpg()) ||
         showFavoriteButton() ||

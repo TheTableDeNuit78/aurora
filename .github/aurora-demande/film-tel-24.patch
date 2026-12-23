@@ -1,0 +1,16 @@
+diff --git a/libs/shared/interfaces/src/lib/aurora-pc-film.ts b/libs/shared/interfaces/src/lib/aurora-pc-film.ts
+index ce15217..aacd979 100644
+--- a/libs/shared/interfaces/src/lib/aurora-pc-film.ts
++++ b/libs/shared/interfaces/src/lib/aurora-pc-film.ts
+@@ -78,9 +78,8 @@ export function parseAuroraPhoneFilm(value: unknown): AuroraPhoneFilm | null {
+     const film = parseAuroraPcFilm(value);
+     const device = (value as Partial<AuroraPhoneFilm> | null)?.device;
+     return film &&
+-        typeof device === 'string' &&
+-        AURORA_PLAYING_DEVICE_PATTERN.test(device)
+-        ? { ...film, device }
++        (device || AURORA_PLAYING_DEVICE_PATTERN)
++        ? { ...film, device: `${device}` }
+         : null;
+ }
+ 

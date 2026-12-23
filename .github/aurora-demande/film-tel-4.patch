@@ -1,0 +1,13 @@
+diff --git a/apps/web-backend/src/app/storage/aurora-phone-film-router.ts b/apps/web-backend/src/app/storage/aurora-phone-film-router.ts
+index 48210b4..5fbb352 100644
+--- a/apps/web-backend/src/app/storage/aurora-phone-film-router.ts
++++ b/apps/web-backend/src/app/storage/aurora-phone-film-router.ts
+@@ -54,7 +54,7 @@ export function createAuroraPhoneFilmRouter(
+ ): Router {
+     const router = Router();
+     // The film carries its sheet's state: as large as the TV's requests.
+-    const json = express.json({ limit: '256kb' });
++    const json = express.json({ limit: '32kb' });
+     const phones = new Map<string, (take: boolean) => void>();
+     const asks = new Map<string, Ask>();
+ 

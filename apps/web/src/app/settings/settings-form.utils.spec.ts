@@ -83,6 +83,17 @@ describe('settings form utils — strip country prefix', () => {
         ).toBe(false);
     });
 
+    // Idea 44: one line per channel in Direct, unless the settings say no.
+    it('defaults one line per channel on and carries an opt-out', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        const saved = () =>
+            createSettingsFromFormValue(form, {} as Settings).oneLinePerChannel;
+        expect(form.get('oneLinePerChannel')?.value).toBe(true);
+        expect(saved()).toBe(true);
+        form.patchValue({ oneLinePerChannel: false });
+        expect(saved()).toBe(false);
+    });
+
     // C546 D: « Portails Stalker », off unless the settings say on.
     it('defaults the Stalker portals off and carries an opt-in', () => {
         const form = createSettingsForm(new FormBuilder(), true);
@@ -207,39 +218,6 @@ describe('settings form utils — preferred track languages', () => {
 
         expect(settings.preferredAudioLanguage).toBe('');
         expect(settings.preferredSubtitleLanguage).toBe('');
-    });
-});
-
-// Idea 4: the picture format a film, a series or a channel starts in.
-describe('settings form utils — start picture formats', () => {
-    it('are whole until picked, then carried into the settings; an unknown one is whole', () => {
-        const form = createSettingsForm(new FormBuilder(), true);
-        const formats = () => {
-            const settings = createSettingsFromFormValue(form, {} as Settings);
-            return [
-                settings.filmPictureFormat,
-                settings.seriesPictureFormat,
-                settings.channelPictureFormat,
-            ];
-        };
-        expect(form.getRawValue()).toMatchObject({
-            filmPictureFormat: 'no',
-            seriesPictureFormat: 'no',
-            channelPictureFormat: 'no',
-        });
-
-        form.patchValue({
-            filmPictureFormat: 'cover',
-            seriesPictureFormat: 'zoom',
-        });
-        expect(formats()).toEqual(['cover', 'zoom', 'no']);
-
-        form.patchValue({
-            filmPictureFormat: '16:9' as never,
-            seriesPictureFormat: null,
-            channelPictureFormat: 'cover',
-        });
-        expect(formats()).toEqual(['no', 'no', 'cover']);
     });
 });
 

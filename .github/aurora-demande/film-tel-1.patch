@@ -1,0 +1,12 @@
+diff --git a/apps/web-backend/src/app/storage/aurora-playing-router.ts b/apps/web-backend/src/app/storage/aurora-playing-router.ts
+index 00bbe53..47cf6bf 100644
+--- a/apps/web-backend/src/app/storage/aurora-playing-router.ts
++++ b/apps/web-backend/src/app/storage/aurora-playing-router.ts
+@@ -170,7 +170,6 @@ export function createAuroraPlayingRouter(
+                     'Too many devices say they play.'
+                 );
+             // Its film starts: the last one of several phones'.
+-            if (film && !before?.film) devices.delete(device);
+             devices.set(device, {
+                 urls,
+                 lost,

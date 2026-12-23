@@ -70,7 +70,7 @@ final class PhonePlayer {
 
         private static Extractor[] withOurs(Extractor[] extractors) {
             for (int i = 0; i < extractors.length; i++) {
-                if (extractors[i] instanceof MatroskaExtractor) extractors[i] = new HoledMatroskaExtractor();
+                if (extractors[i] instanceof MatroskaExtractor) extractors[i] = new ShortLengthMatroskaExtractor();
                 else if (extractors[i] instanceof TsExtractor) extractors[i] = channel();
             }
             return extractors;

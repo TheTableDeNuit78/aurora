@@ -34,16 +34,8 @@
                 [style.height.px]="height"
             ></div>
         }
-        <!-- Those between the focused card and the screen, on the row they
-             are told: the cards, placed in turn, go around. -->
-        @if (gridWindow.middleSpacer(); as middle) {
-            <div
-                class="grid-list__spacer"
-                aria-hidden="true"
-                [style.grid-row]="middle.row"
-                [style.height.px]="middle.px"
-            ></div>
-        }
+        @let versionHint =
+            channelVersion() ? ('CHANNELS.CHOOSE_VERSION' | translate) : '';
         @for (
             cell of gridWindow.rendered();
             track gridWindow.trackKey($index, cell);
@@ -69,7 +61,6 @@
                     : (badge?.text ?? null);
             @let starting = inTitleIds(startingIds(), item);
             @let unavailable = unavailableKey(item);
-            @let seen = seenQuality()?.(i.xtream_id);
             <mat-card
                 [attr.data-catalog-focus-key]="
                     i.id ??
@@ -94,15 +85,13 @@
                         ? channelTiles.rowLabel(
                               i,
                               title,
-                              tileNow?.program?.title,
-                              seen
+                              tileNow?.program?.title
                           )
                         : auroraTiles()
                           ? channelTiles.tileLabel(
                                 i,
                                 title,
-                                tileNow?.program?.title,
-                                seen
+                                tileNow?.program?.title
                             ) +
                             (unavailable
                                 ? ' · ' + (unavailable | translate)
@@ -194,14 +183,26 @@
                                     >4K</span
                                 >
                             }
-                            @if (seen) {
+                            <!-- Idea 44: its version, and the menu of the others.
+                                 A click target never focusable, as the star. -->
+                            @if (tile.version !== null) {
                                 &ngsp;<span
-                                    class="channel-row-seen"
-                                    data-test-id="channel-row-seen"
-                                    [attr.title]="
-                                        'CHANNELS.SEEN_QUALITY' | translate
+                                    role="button"
+                                    class="channel-version"
+                                    data-test-id="channel-version"
+                                    aria-haspopup="menu"
+                                    [attr.aria-label]="
+                                        versionHint +
+                                        (tile.version
+                                            ? ' · ' + tile.version
+                                            : '')
                                     "
-                                    >{{ seen }}</span
+                                    [attr.title]="versionHint"
+                                    (click)="onVersionClick($event, item)"
+                                    (dblclick)="$event.stopPropagation()"
+                                    (keydown.enter)="$event.stopPropagation()"
+                                    (keydown.space)="$event.stopPropagation()"
+                                    >{{ tile.version }}</span
                                 >
                             }
                         </span>
@@ -379,6 +380,28 @@
                                     >4K</span
                                 >
                             }
+                            <!-- Idea 44: its version, and the menu of the others.
+                                 A click target never focusable, as the star. -->
+                            @if (tile.version !== null) {
+                                &ngsp;<span
+                                    role="button"
+                                    class="channel-version"
+                                    data-test-id="channel-version"
+                                    aria-haspopup="menu"
+                                    [attr.aria-label]="
+                                        versionHint +
+                                        (tile.version
+                                            ? ' · ' + tile.version
+                                            : '')
+                                    "
+                                    [attr.title]="versionHint"
+                                    (click)="onVersionClick($event, item)"
+                                    (dblclick)="$event.stopPropagation()"
+                                    (keydown.enter)="$event.stopPropagation()"
+                                    (keydown.space)="$event.stopPropagation()"
+                                    >{{ tile.version }}</span
+                                >
+                            }
                             @if (unavailable) {
                                 <!-- The « ⚠ » of a favourite channel gone
                                      from the catalogue: not in the logo, so it
@@ -398,17 +421,6 @@
                         >&ngsp;
                         @let program = tileNow?.program;
                         <span class="channel-tile-now">
-                            @if (seen) {
-                                <!-- Idea 50: never on the name's line, where
-                                     a long name is cut already. -->
-                                <span
-                                    class="channel-tile-seen"
-                                    data-test-id="channel-tile-seen"
-                                    [attr.title]="
-                                        'CHANNELS.SEEN_QUALITY' | translate
-                                    "
-                                    >{{ seen }}</span>&ngsp;
-                            }
                             @if (program) {
                                 <!-- Its whole title on hover, cut by « … »
                                      (the old `.nnNow`, direct.md § 3). -->

@@ -1,0 +1,13 @@
+diff --git a/apps/web-backend/src/app/storage/aurora-phone-film-router.ts b/apps/web-backend/src/app/storage/aurora-phone-film-router.ts
+index 48210b4..d4466b8 100644
+--- a/apps/web-backend/src/app/storage/aurora-phone-film-router.ts
++++ b/apps/web-backend/src/app/storage/aurora-phone-film-router.ts
+@@ -95,7 +95,7 @@ export function createAuroraPhoneFilmRouter(
+         const device = requirePhone(req.query['device']);
+         // Its older request: its page went, or another page of it listens.
+         phones.get(device)?.(false);
+-        if (phones.size >= MAX_PHONES)
++        if (phones.size > MAX_PHONES)
+             throw new StorageRequestError(
+                 429,
+                 'too_many_devices',

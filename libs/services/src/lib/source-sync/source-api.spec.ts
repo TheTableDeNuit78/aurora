@@ -186,6 +186,34 @@ describe('source transport identity revocation', () => {
         ).toBe(409);
         expect(globalThis.fetch).toHaveBeenCalledTimes(1);
     });
+    it('keeps the server verified when the request a phone keeps open fails: it slept (idea 174)', async () => {
+        globalThis.fetch = jest.fn().mockRejectedValue(new TypeError('slept'));
+        await expect(
+            requestSourceServer({ operation: 'film-wait', id: 'tel-1' })
+        ).rejects.toThrow('SOURCE_SYNC.OFFLINE');
+        const take = `${connection.apiUrl}/v1/aurora/playing/take`;
+        expect(globalThis.fetch).toHaveBeenCalledWith(
+            `${take}?device=tel-1`,
+            expect.objectContaining({ method: 'GET' })
+        );
+        expect(sourceAuthorization(take)).toHaveProperty('Authorization');
+
+        // Its film, given to the PC.
+        globalThis.fetch = jest.fn().mockResolvedValue({
+            status: 200,
+            headers: new Headers(),
+            json: async () => ({}),
+        });
+        const film = { device: 'tel-1', film: null };
+        await requestSourceServer({ operation: 'film-give', film });
+        expect(globalThis.fetch).toHaveBeenCalledWith(
+            take,
+            expect.objectContaining({
+                method: 'PUT',
+                body: JSON.stringify(film),
+            })
+        );
+    });
     it('sends a change to the current instance alone, with its server token', async () => {
         globalThis.fetch = jest.fn().mockResolvedValue({
             status: 200,

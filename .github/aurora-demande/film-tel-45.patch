@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/services/aurora-phone-film.ts b/apps/web/src/app/services/aurora-phone-film.ts
+index 18e0577..4660cac 100644
+--- a/apps/web/src/app/services/aurora-phone-film.ts
++++ b/apps/web/src/app/services/aurora-phone-film.ts
+@@ -77,7 +77,7 @@ export function listenForPc(
+         // Let go before its time: another page of this phone listens.
+         return held < AURORA_PHONE_FILM_HOLD_MS / 2
+             ? AURORA_PLAYING_RENEW_MS
+-            : 0;
++            : AURORA_PLAYING_RENEW_MS;
+     };
+ 
+     const listen = async () => {

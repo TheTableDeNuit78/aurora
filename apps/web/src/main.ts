@@ -113,12 +113,6 @@ Promise.all([
         void import('./app/forget-muted-titles').then(({ forgetMutedTitles }) =>
             forgetMutedTitles(localStorage)
         );
-        // IDEE-199: the journal of errors reads what this console says; the
-        // built app alone (`file:`), a developer's console keeps its objects.
-        if (window.electron && window.location.protocol === 'file:')
-            void import('./app/services/page-errors-in-words').then(
-                ({ putErrorsInWords }) => putErrorsInWords(console)
-            );
         // C277 b1: « Retirer de ton accueil », shared with the PC's server.
         if (!window.electron)
             void Promise.all([
@@ -159,6 +153,7 @@ Promise.all([
                         ...pc,
                         playingNow: streams.playingNow,
                         withoutPlaceNow: streams.withoutPlaceNow,
+                        filmNow: streams.filmNow,
                         injector: appRef.injector,
                     });
                 }

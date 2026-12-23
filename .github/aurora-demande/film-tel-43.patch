@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/services/aurora-playing-report.ts b/apps/web/src/app/services/aurora-playing-report.ts
+index 0297fe3..4a31bb8 100644
+--- a/apps/web/src/app/services/aurora-playing-report.ts
++++ b/apps/web/src/app/services/aurora-playing-report.ts
+@@ -95,7 +95,7 @@ export function startAuroraPlayingReport(
+                         device,
+                         urls,
+                         ...(lost.length > 0 ? { lost } : {}),
+-                        ...(film ? { film } : {}),
++                        ...(film && urls.length ? { film } : {}),
+                     },
+                 });
+                 if (response.status === 404) stop();

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
+index 432c422..6a6299f 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
+@@ -76,7 +76,7 @@ export function tellPcFilm(
+                     .instant(
+                         pc
+                             ? 'WORKSPACE.DASHBOARD.PC_FILM_TAKEN'
+-                            : 'WORKSPACE.DASHBOARD.PHONE_FILM_TAKEN'
++                            : 'WORKSPACE.DASHBOARD.PC_FILM_TAKEN'
+                     ),
+                 undefined,
+                 { duration: 5000 }

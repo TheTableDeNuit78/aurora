@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/aurora-tv.ts b/libs/shared/interfaces/src/lib/aurora-tv.ts
+index 2814e2d..beb0ab2 100644
+--- a/libs/shared/interfaces/src/lib/aurora-tv.ts
++++ b/libs/shared/interfaces/src/lib/aurora-tv.ts
+@@ -104,7 +104,7 @@ export function parseAuroraTvRequest(value: unknown): AuroraTvRequest | null {
+     const body = value as Partial<AuroraTvRequest> | null | undefined;
+     if (!body || typeof body !== 'object') return null;
+     if (!isAuroraTvRequestId(body.id)) return null;
+-    if (body.kind === 'discover' || body.kind === 'take-film')
++    if (body.kind === 'discover')
+         return { id: body.id, kind: body.kind };
+     if (body.kind === 'control') {
+         const control = parseCastControl(body.control);

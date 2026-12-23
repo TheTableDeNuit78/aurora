@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/hosted-tv-relay.ts b/apps/electron-backend/src/app/services/hosted-tv-relay.ts
+index f31f2fc..ba18ea7 100644
+--- a/apps/electron-backend/src/app/services/hosted-tv-relay.ts
++++ b/apps/electron-backend/src/app/services/hosted-tv-relay.ts
+@@ -79,7 +79,7 @@ export async function doTvRequest(
+                 await cast.control(request.control);
+                 return { kind: 'control' };
+             case 'take-film':
+-                return { kind: 'take-film', film: await takeFilm() };
++                return { kind: 'take-film', film: (await takeFilm()) && null };
+         }
+     } catch {
+         return { kind: 'error' };

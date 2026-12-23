@@ -18,6 +18,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { EpgProgrammeDialogService, getProgramTimeMs } from '@iptvnator/ui/epg';
 import {
     channelNameWithoutFrames,
+    channelNameWithoutQuality,
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
 import { SettingsStore } from '@iptvnator/services';
@@ -61,22 +62,23 @@ export class ChannelListItemComponent {
      */
     readonly starting = input(false);
     readonly statusLabel = input('');
-    /**
-     * Idea 50: what the channel really sent when it was watched here
-     * (« 1080p · 50 i/s »), at the start of the row's last line: the name's
-     * is cut already. Null: never watched, nothing is said.
-     */
-    readonly seenQuality = input<string | null>(null);
     /** The name without its frames (idea 7, C104 A: « FR - TF1 FHD ◉ »). */
     private readonly shownName = computed(() =>
         channelNameWithoutFrames(this.name())
     );
-    readonly displayName = computed(() =>
-        applyChannelNameStrip(
+    readonly displayName = computed(() => {
+        const name = applyChannelNameStrip(
             this.shownName(),
             this.settingsStore.stripCountryPrefix?.()
-        )
-    );
+        );
+        return this.version() === null ? name : channelNameWithoutQuality(name);
+    });
+    /**
+     * Idea 44: « FHD », the button that asks for the channel's other versions,
+     * '' when this one says no quality; the name then leaves its quality to
+     * it. Null: a single version, no button.
+     */
+    readonly version = input<string | null>(null);
     /** The logo slot's letters when the channel has no picture (TF1, DA1). */
     readonly initials = computed(() => channelInitials(this.shownName()));
     readonly showFavoriteButton = input(false);
@@ -106,6 +108,8 @@ export class ChannelListItemComponent {
     /** Explicit keyboard playback (Enter or Space on the row's button). */
     readonly keyboardActivated = output<void>();
     readonly favoriteToggled = output<MouseEvent>();
+    /** The version's button, for the menu to open under it. */
+    readonly versionClicked = output<HTMLElement>();
     readonly auxActionClicked = output<MouseEvent>();
     readonly contextMenuRequested = output<MouseEvent>();
 
@@ -140,6 +144,11 @@ export class ChannelListItemComponent {
     /** Programme boundary in display time (raw time + the EPG display offset). */
     programDisplayMs(value: string, timestamp?: number | null): number {
         return getProgramTimeMs(value, timestamp, this.epgOffsetMinutes());
+    }
+
+    onVersionClick(event: MouseEvent): void {
+        event.stopPropagation();
+        this.versionClicked.emit(event.currentTarget as HTMLElement);
     }
 
     onFavoriteClick(event: MouseEvent): void {

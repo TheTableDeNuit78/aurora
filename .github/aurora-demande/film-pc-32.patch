@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts
+index 26a7c9c..415de08 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts
+@@ -169,7 +169,6 @@ export class DashboardPcFilmComponent {
+         try {
+             const film = await this.from.take();
+             if (!film) {
+-                this.say(this.words.gone);
+                 return;
+             }
+             await keepFilmSecond(this.positions, film);

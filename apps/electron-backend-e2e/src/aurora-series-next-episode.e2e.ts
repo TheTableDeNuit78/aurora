@@ -457,68 +457,6 @@ test('@electron @aurora announces the next episode under a series title, on a sh
         // time to land, then nothing may be there.
         await page.waitForTimeout(1_000);
         await expect(line).toHaveCount(0);
-
-        // Idea 77 (IDEES-DEC-2026.md:806): « Cette semaine dans tes séries »,
-        // on the home page. The two series starred, the days asked while he is
-        // there show at his next visit: no row comes in under his eyes.
-        await test.step('the home page has the week’s episodes of his series, by day, at the next visit', async () => {
-            const star = page.locator(
-                'app-season-container [data-testid="series-favorite-toggle"]'
-            );
-            const rail = page.getByTestId('dashboard-upcoming-rail');
-            await star.click();
-            await expect(star).toHaveAttribute('aria-pressed', 'true');
-            await page.goBack();
-            await openSeries(page, 'Skyline Sentinels');
-            await star.click();
-            await expect(star).toHaveAttribute('aria-pressed', 'true');
-
-            await goToDashboard(page);
-            await expect
-                .poll(
-                    () =>
-                        page.evaluate(
-                            () =>
-                                Object.keys(
-                                    JSON.parse(
-                                        localStorage.getItem(
-                                            'aurora:dashboard-upcoming-episodes'
-                                        ) ?? '{}'
-                                    )
-                                ).length
-                        ),
-                    { timeout: 20_000 }
-                )
-                .toBe(2);
-            await expect(
-                page.getByTestId('dashboard-favorite-vod-rail')
-            ).toBeVisible();
-            await expect(rail).toHaveCount(0);
-            await page.screenshot({
-                path: test.info().outputPath('cette-semaine-avant.png'),
-            });
-
-            await page.getByTestId('bar-tab-series').click();
-            await expect(page).toHaveURL(/\/series/);
-            await goToDashboard(page);
-            const cards = page.getByTestId('dashboard-upcoming-rail-card');
-            await expect(cards).toHaveCount(2);
-            await expect(rail).toContainText('This week in your series');
-            await expect(cards.nth(0)).toContainText('Skyline Sentinels');
-            await expect(cards.nth(0)).toContainText('S3·E7');
-            await expect(cards.nth(0)).toContainText('Tomorrow');
-            await expect(cards.nth(1)).toContainText('The Aegis Club');
-            await expect(cards.nth(1)).toContainText('S3·E6');
-            await page.screenshot({
-                path: test.info().outputPath('cette-semaine-apres.png'),
-            });
-
-            await cards.nth(0).click();
-            await expect(page.locator('.details__title')).toContainText(
-                'Skyline Sentinels',
-                { timeout: 20_000 }
-            );
-        });
     } finally {
         await closeElectronApp(app);
     }

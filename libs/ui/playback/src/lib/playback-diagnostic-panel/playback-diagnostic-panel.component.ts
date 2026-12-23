@@ -40,10 +40,9 @@ import {
     NetworkStatusService,
     StreamProbeService,
 } from '@iptvnator/services';
-import {
-    comingFilmRest,
-    type ResolvedPortalPlayback,
-    type VodSourceDescriptor,
+import type {
+    ResolvedPortalPlayback,
+    VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
 import { VodSourceRowComponent } from '@iptvnator/ui/components';
 import {
@@ -188,20 +187,6 @@ export class PlaybackDiagnosticPanelComponent {
                 )
     );
 
-    /**
-     * Idea 130: the file this player could not read, for the system's — once
-     * the whole of it is there (idea 131).
-     */
-    readonly localFile = computed(() => {
-        const file = this.playback().localFile;
-        const coming =
-            !!file &&
-            this.downloads
-                .downloads()
-                .some((row) => row.filePath === file && !!comingFilmRest(row));
-        return coming ? undefined : file;
-    });
-
     readonly retryRequested = output<void>();
     readonly alternativeSourceRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
@@ -254,15 +239,10 @@ export class PlaybackDiagnosticPanelComponent {
         void this.injector.get(Router).navigateByUrl(DOWNLOADS_PAGE);
     }
 
-    openOutside(filePath: string): void {
-        void this.downloads.playDownload(filePath);
-    }
-
     private readonly document = inject(DOCUMENT);
     private readonly copyResult = signal<{
         issue: PlaybackDiagnostic;
-        /** What was copied, in its own words; null when it was not. */
-        copied: string | null;
+        success: boolean;
     } | null>(null);
     /**
      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
@@ -320,14 +300,13 @@ export class PlaybackDiagnosticPanelComponent {
     readonly copyStatusKey = computed(() => {
         const result = this.copyResult();
         if (!result || result.issue !== this.diagnostic()) return '';
-        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
+        return result.success
+            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
+            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
     });
 
-    onCopied(success: boolean, copied: string): void {
-        this.copyResult.set({
-            issue: this.diagnostic(),
-            copied: success ? copied : null,
-        });
+    onReportCopied(success: boolean): void {
+        this.copyResult.set({ issue: this.diagnostic(), success });
     }
 
     readonly visibleAlternatives = computed(() =>

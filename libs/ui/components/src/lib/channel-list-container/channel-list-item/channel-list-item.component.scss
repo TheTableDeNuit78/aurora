@@ -1,4 +1,5 @@
 @use '../../../../../styles/focus-ring';
+@use '../../../../../styles/touch-zone';
 
 :host {
     display: block;
@@ -225,20 +226,6 @@
     gap: 10px;
 }
 
-// Idea 50: what the channel really sent, a column before the times, whole:
-// the bar gives it its room.
-.epg-timeline--seen {
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
-}
-
-.channel-name-row .epg-seen {
-    flex-shrink: 0;
-}
-
-.epg-placeholder .epg-seen {
-    margin-inline-end: 8px;
-}
-
 .epg-time {
     font-size: 0.75rem;
     line-height: 1;
@@ -290,6 +277,54 @@
     font-size: 0.78rem;
     line-height: 1.2;
     opacity: 0.52;
+}
+
+// Idea 44: « FHD » and a small triangle, the menu of the channel's versions,
+// as on Direct's tiles (`grid-list-tiles.scss`).
+.channel-version {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    box-sizing: border-box;
+    height: 22px;
+    min-width: 24px;
+    padding: 0 6px;
+    border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &::before {
+        content: '';
+        order: 1;
+        border: 3.5px solid transparent;
+        border-top-color: currentColor;
+        border-bottom-width: 0;
+    }
+
+    &:hover {
+        background: color-mix(in srgb, currentColor 10%, transparent);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+
+    @media (hover: none) and (pointer: coarse) {
+        min-width: 38px;
+
+        @include touch-zone.sides(-13px -5px);
+    }
 }
 
 .action-buttons {
@@ -386,10 +421,6 @@
         gap: 5px;
     }
 
-    .epg-timeline--seen {
-        grid-template-columns: auto auto minmax(24px, 1fr);
-    }
-
     .epg-time:last-child {
         display: none;
     }
@@ -424,8 +455,7 @@
         grid-template-columns: minmax(24px, 1fr);
     }
 
-    .channel-list-item:not(.compact) .epg-time:first-child,
-    .channel-list-item:not(.compact) .epg-seen + .epg-time {
+    .channel-list-item:not(.compact) .epg-time:first-child {
         display: none;
     }
 

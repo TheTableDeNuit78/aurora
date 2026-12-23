@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
+index 432c422..61c2a03 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
+@@ -59,7 +59,6 @@ export function tellPcFilm(
+         // At once, a small player's sheet kept aside included: its second is
+         // written on the way. `release` then takes the small one away.
+         client.close();
+-        player.release(client);
+     };
+ 
+     const take = async (): Promise<PhoneAppFilm | null> => {

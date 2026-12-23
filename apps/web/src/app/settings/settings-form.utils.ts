@@ -17,10 +17,8 @@ import {
     normalizeDashboardRailsSettings,
     normalizeEpgOffsetMinutes,
     normalizePreferredTrackLanguage,
-    normalizeStartPictureFormat,
     normalizeStartupWindowMode,
     Settings,
-    type StartPictureFormat,
     StartupBehavior,
     StartupWindowMode,
     StreamFormat,
@@ -54,10 +52,6 @@ export function createSettingsForm(
         // Idea 36 (C105): « none », the stream's own default track.
         preferredAudioLanguage: '',
         preferredSubtitleLanguage: '',
-        // Idea 4: the whole picture, until another one is picked.
-        filmPictureFormat: 'no' as StartPictureFormat,
-        seriesPictureFormat: 'no' as StartPictureFormat,
-        channelPictureFormat: 'no' as StartPictureFormat,
         m3uVodDetails: true,
         ageRatingCountry: 'auto',
         ...(supportsEpg
@@ -75,7 +69,6 @@ export function createSettingsForm(
             liveFavorites: DEFAULT_DASHBOARD_RAILS_SETTINGS.liveFavorites,
             recentlyWatchedLive:
                 DEFAULT_DASHBOARD_RAILS_SETTINGS.recentlyWatchedLive,
-            upcomingEpisodes: DEFAULT_DASHBOARD_RAILS_SETTINGS.upcomingEpisodes,
             favoriteMoviesAndSeries:
                 DEFAULT_DASHBOARD_RAILS_SETTINGS.favoriteMoviesAndSeries,
             xtreamRecentlyAdded:
@@ -88,6 +81,7 @@ export function createSettingsForm(
         startupWindowMode: 'normal' as StartupWindowMode,
         stripCountryPrefix: false,
         showLiveSectionTitles: false,
+        oneLinePerChannel: true,
         showStalkerPortals: false,
         portalConnectivityGuard: true,
         showFrenchContentOnly: true,
@@ -179,13 +173,6 @@ export function createSettingsFromFormValue(
         preferredSubtitleLanguage: normalizePreferredTrackLanguage(
             value.preferredSubtitleLanguage
         ),
-        filmPictureFormat: normalizeStartPictureFormat(value.filmPictureFormat),
-        seriesPictureFormat: normalizeStartPictureFormat(
-            value.seriesPictureFormat
-        ),
-        channelPictureFormat: normalizeStartPictureFormat(
-            value.channelPictureFormat
-        ),
         m3uVodDetails: value.m3uVodDetails ?? true,
         ageRatingCountry: normalizeAgeRatingCountry(value.ageRatingCountry),
         streamFormat: value.streamFormat ?? StreamFormat.AutoStreamFormat,
@@ -199,6 +186,7 @@ export function createSettingsFromFormValue(
         startupWindowMode: normalizeStartupWindowMode(value.startupWindowMode),
         stripCountryPrefix: value.stripCountryPrefix ?? false,
         showLiveSectionTitles: value.showLiveSectionTitles === true,
+        oneLinePerChannel: value.oneLinePerChannel !== false,
         showStalkerPortals: value.showStalkerPortals === true,
         portalConnectivityGuard: value.portalConnectivityGuard !== false,
         showFrenchContentOnly: value.showFrenchContentOnly !== false,

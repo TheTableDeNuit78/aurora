@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/hosted-server.service.ts b/apps/electron-backend/src/app/services/hosted-server.service.ts
+index e39e99f..2771b45 100644
+--- a/apps/electron-backend/src/app/services/hosted-server.service.ts
++++ b/apps/electron-backend/src/app/services/hosted-server.service.ts
+@@ -324,7 +324,6 @@ async function start(lanAddress: string): Promise<void> {
+         // C407 D: the PC's own stops, for its phone's « Compte plein ».
+         hostedPcStops.attach(process);
+         // Idea 174: the film the PC plays, for its phone's Home.
+-        hostedPcFilm.attach(process);
+         mirror.schedule();
+         stopSweep();
+         sweep = setInterval(() => mirror.schedule(), ACTIVITY_SWEEP_MS);

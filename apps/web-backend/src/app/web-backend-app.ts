@@ -21,6 +21,7 @@ import {
     type AuroraElsewhereStop,
     type ParsedPlaylist,
 } from '@iptvnator/shared/interfaces';
+import type { AuroraPcFilm } from '@iptvnator/shared/interfaces/aurora-pc-film';
 import { createPlaylistObject as createM3uPlaylist } from '@iptvnator/shared/m3u-utils';
 import {
     admitProviderRequest,
@@ -98,8 +99,10 @@ export interface WebBackendAppOptions {
      * now, sent with its stops, for its phone's « Compte plein ».
      */
     readonly pcPlaying?: () => readonly string[];
-    /** 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: the places lost, sent with them. */
-    readonly pcLost?: () => readonly AuroraElsewhereStop[];
+    /** Idea 174: the film the PC plays now, for its phone's Home. */
+    readonly pcFilm?: () => AuroraPcFilm | null;
+    /** The server stops: the requests it keeps open end at once. */
+    readonly stopping?: AbortSignal;
 }
 
 export function createWebBackendApp(
@@ -174,7 +177,8 @@ export function createWebBackendApp(
             options.maxDocumentBytes ?? DEFAULT_MAX_DOCUMENT_BYTES,
         pcStops: options.pcStops,
         pcPlaying: options.pcPlaying,
-        pcLost: options.pcLost,
+        pcFilm: options.pcFilm,
+        stopping: options.stopping,
     });
     // After the storage: under its access guard when there is a code.
     mountTmdbProxy(app, corsMiddleware, {

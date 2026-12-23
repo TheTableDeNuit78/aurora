@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts
+index 26a7c9c..20877c7 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts
+@@ -114,7 +114,7 @@ export class DashboardPcFilmComponent {
+      * though the other device closed it at once.
+      */
+     private readonly asked = signal<AuroraPcFilm | null>(null);
+-    protected readonly film = computed(() => this.asked() ?? this.from.film());
++    protected readonly film = computed(() => this.from.film());
+     /** The other device is asked: the button waits. */
+     protected readonly busy = computed(() => this.asked() !== null);
+     /** A picture that did not come: the icon in its place. */

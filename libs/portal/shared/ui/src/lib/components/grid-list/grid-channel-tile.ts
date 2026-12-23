@@ -1,6 +1,7 @@
 import {
     channelNameShown,
     channelNameWithoutFrames,
+    channelNameWithoutQuality,
     channelTagShown,
     type TitleCountries,
     titleQualityTags,
@@ -34,6 +35,12 @@ export interface GridChannelTile {
      * 4K and its name writes no definition of its own — Films' rule.
      */
     readonly ultraHd: boolean;
+    /**
+     * Idea 44: « FHD », the button that opens the channel's versions, '' when
+     * this one says no quality — the name then leaves its own quality to it.
+     * Null for a channel with a single version: no button.
+     */
+    readonly version: string | null;
 }
 
 export interface GridChannelTileSource {
@@ -142,17 +149,20 @@ export function gridChannelTile(
     item: GridChannelTileSource,
     fallback: string,
     countries: TitleCountries | null = null,
-    categoryName: string | null = null
+    categoryName: string | null = null,
+    version: string | null = null
 ): GridChannelTile {
     const split = gridChannelName(item);
     const raw = shownName(item);
     const tags = categoryName ? titleQualityTags(raw) : null;
+    const name = split.name
+        ? channelNameShown(split.prefix, split.name, countries)
+        : fallback;
     return {
         prefix: split.prefix ? channelTagShown(split.prefix) : null,
         number: channelNumber(item.num),
-        name: split.name
-            ? channelNameShown(split.prefix, split.name, countries)
-            : fallback,
+        name: version === null ? name : channelNameWithoutQuality(name),
+        version,
         // IPTVnator's initials cut the 2-3 letter tags themselves; a 4-letter
         // code is cut here (« CAFR - LCN HD » → « LCN », not « CA »), and
         // nothing more, so « ES - A3 - Sports » still reads « A3 ».

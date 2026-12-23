@@ -80,10 +80,13 @@ import {
 } from './epg-refresh-coordinator.service';
 import { XtreamFavoriteMarksService } from './xtream-favorite-marks.service';
 import {
+    type LiveVersionChoice,
+    LiveVersionMenuComponent,
+} from '../live-stream-layout/live-version-menu.component';
+import {
     prepareLiveChannelSearch,
     searchLiveChannels,
 } from '../live-stream-layout/live-channel-search';
-import { injectSeenQualityText } from '../live-stream-layout/live-seen-quality';
 
 export interface XtreamChannelListItem {
     readonly category_id?: string | number;
@@ -109,6 +112,7 @@ export interface XtreamChannelListItem {
         ChannelScrollFocusDirective,
         ChannelListItemComponent,
         ChannelListSkeletonComponent,
+        LiveVersionMenuComponent,
         MatButtonModule,
         MatIcon,
         ScrollingModule,
@@ -118,6 +122,8 @@ export interface XtreamChannelListItem {
 export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
     readonly playClicked = output<XtreamChannelListItem>();
     readonly playbackRequested = output<XtreamChannelListItem>();
+    /** Another version of a channel, from its menu (idea 44). */
+    readonly versionChosen = output<LiveVersionChoice>();
     readonly sortMode = input<PortalChannelSortMode>('server');
     readonly channelsOverride = input<XtreamChannelListItem[] | null>(null);
     readonly searchTermInput = input('');
@@ -141,8 +147,6 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
     readonly startingIds = input<ReadonlySet<string> | null>(null);
 
     readonly xtreamStore = inject(XtreamStore);
-    /** Idea 50: what each channel watched here really sent. */
-    protected readonly seenQualityText = injectSeenQualityText();
     private readonly favoritesService = inject(FavoritesService);
     private readonly favoriteMarks = inject(XtreamFavoriteMarksService);
     private readonly epgQueueService = inject(EpgQueueService);
@@ -176,13 +180,38 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
 
         return this.xtreamStore.selectItemsFromSelectedCategory() as XtreamChannelListItem[];
     });
-    readonly sortedChannels = computed(() => {
-        const mode = this.sortMode();
+    readonly sortedChannels = computed(() => this.inOrder(this.channels()));
+    /**
+     * Idea 44: every version of them, for the search — « canal 4k » finds the
+     * 4K under its line. The fullscreen copy is handed the store's own lines.
+     */
+    private readonly searchedChannels = computed(() => {
         const channels = this.channels();
+        return this.inOrder(
+            channels === this.xtreamStore.selectItemsFromSelectedCategory()
+                ? (this.xtreamStore.liveVersionRows() as XtreamChannelListItem[])
+                : channels
+        );
+    });
+    readonly filteredChannels = computed(() => {
+        const term = this.searchTermInput();
+        if (!term.trim()) {
+            prepareLiveChannelSearch(this.searchedChannels);
+            return this.sortedChannels();
+        }
+        // The sorted list is folded once, not at each letter (3R-FILTRES-PLI-LENTEUR-F5).
+        return this.xtreamStore
+            .liveLines()
+            .linesOf(searchLiveChannels(this.searchedChannels(), term), {
+                searched: true,
+            }) as XtreamChannelListItem[];
+    });
+
+    private inOrder(channels: XtreamChannelListItem[]) {
         // A-Z reads the name as the row writes it, frames off (idea 7).
         const sorted = sortPortalChannelItems(
             channels,
-            mode,
+            this.sortMode(),
             liveChannelShownName
         );
         // The platforms' channels stay last, as in the grid (C84 A); inside
@@ -192,17 +221,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
             sorted,
             this.xtreamStore.getCategoriesBySelectedType()
         ) as XtreamChannelListItem[];
-    });
-    readonly filteredChannels = computed(() => {
-        const term = this.searchTermInput();
-        const channels = this.sortedChannels();
-        if (!term.trim()) {
-            prepareLiveChannelSearch(channels);
-            return channels;
-        }
-        // The sorted list is folded once, not at each letter (3R-FILTRES-PLI-LENTEUR-F5).
-        return searchLiveChannels(channels, term) as XtreamChannelListItem[];
-    });
+    }
 
     favorites = new Map<string, boolean>();
     private readonly clickedStars = new ClickedStars();
@@ -689,7 +708,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
             // anything outside the visible set it was last handed.
             visibleStreamIds: channels.map((channel) => channel.xtream_id),
             staleEntries: staleChannels.map((channel) =>
-                epgQueueEntryFor(channel, playlist.id)
+                this.epgEntryFor(channel, playlist.id)
             ),
         };
     }
@@ -710,7 +729,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         this.epgQueueService
             .enqueue(
                 channels.map((channel) =>
-                    epgQueueEntryFor(channel, playlist.id)
+                    this.epgEntryFor(channel, playlist.id)
                 ),
                 new Set(visibleChannels.map((channel) => channel.xtream_id)),
                 xtreamCredentialsOf(playlist)
@@ -720,6 +739,15 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
                 // of the username and password.
                 this.logger.warn('EPG enqueue failed', error);
             });
+    }
+
+    /** Idea 44: a version without a guide asks for its sister's. */
+    private epgEntryFor(channel: XtreamChannelListItem, playlistId: string) {
+        return epgQueueEntryFor(
+            channel,
+            playlistId,
+            this.xtreamStore.liveLines().guideLenderOf(channel)
+        );
     }
 
     private updateProgramProgress(streamId: number, program: EpgProgram) {
@@ -732,7 +760,18 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         this.currentProgramsProgress.set(streamId, progress);
     }
 
-    toggleFavorite(event: Event, item: XtreamChannelListItem) {
+    /** « FHD », the button of the row's versions; null for a single one. */
+    protected versionOf(item: XtreamChannelListItem): string | null {
+        return this.xtreamStore.liveLines().qualityOf(item);
+    }
+
+    /** A line's star is the one of its version that has it (idea 44). */
+    private starredOf(line: XtreamChannelListItem): XtreamChannelListItem {
+        return this.xtreamStore.liveLines().starredOf(line);
+    }
+
+    toggleFavorite(event: Event, line: XtreamChannelListItem) {
+        const item = this.starredOf(line);
         event.stopPropagation();
         const playlistId = this.xtreamStore.currentPlaylist()?.id;
         if (!playlistId) {
@@ -741,7 +780,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
 
         const favoriteKey = this.favoriteKeyFor(item);
         const contentType = this.getContentTypeForItem(item);
-        const starred = !this.isFavoriteShown(item);
+        const starred = !this.isFavorite(item);
         const over = this.clickedStars.click(favoriteKey, starred);
 
         void this.xtreamStore
@@ -771,7 +810,11 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
             .catch(() => undefined);
     }
 
-    protected isFavoriteShown(item: XtreamChannelListItem): boolean {
+    protected isFavoriteShown(line: XtreamChannelListItem): boolean {
+        return this.isFavorite(this.starredOf(line));
+    }
+
+    private isFavorite(item: XtreamChannelListItem): boolean {
         const key = this.favoriteKeyFor(item);
         return this.clickedStars.shown(key) ?? this.favorites.get(key) ?? false;
     }

@@ -1,6 +1,3 @@
-import { copyFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import type { Page } from '@playwright/test';
 import {
     addXtreamPortal,
@@ -13,11 +10,7 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import {
-    failDownloads,
-    seedDownloadStyles,
-    styleDownloads,
-} from './downloads-style.fixture';
+import { seedDownloadStyles, styleDownloads } from './downloads-style.fixture';
 import { chooseDownloadsTab } from './downloads-disk.helpers';
 import { openDownloads } from './workspace-bar.helpers';
 
@@ -118,22 +111,6 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
             await expect(
                 row(4).locator('[data-test-action="redownload"]')
             ).toContainText('Retélécharger');
-            // Idea 132: what the disk has left (under 10 GB, the figure
-            // warns), and what the paused one waits for.
-            const free = page.getByTestId('downloads-free-space');
-            await expect(free).toContainText(/6\sGo de libre/);
-            await expect(free).toHaveClass(/is-low/);
-            await expect(
-                row(2).getByTestId('download-waits-for-space')
-            ).toContainText(/il faut 5,4\sGo de libre/);
-            // Idea 136: a reason the app does not know is said plainly, the
-            // main process's own words in its tooltip.
-            const failure = row(3).locator('.download-queue__error');
-            await expect(failure).toHaveText('Le téléchargement a raté.');
-            await expect(failure).toHaveAttribute(
-                'title',
-                /^The connection was interrupted/
-            );
             // A file gone from the disk: « Terminé », then « Fichier introuvable ».
             await expect(
                 row(4).locator('.download-queue__status')
@@ -329,49 +306,6 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
             ).toBeVisible();
         });
 
-        // Idea 136: what fails while the app runs is tried again on its own, and
-        // its line says when; « Tout réessayer » takes every failed one.
-        await test.step('a film cut by the network says when it is tried again, « Tout réessayer » takes them all', async () => {
-            const history = page.getByTestId('downloads-history-section');
-            const heading = history.getByRole('heading');
-            const list = history.locator('.download-queue__list');
-            const gap = async () => {
-                const top = (await heading.boundingBox())?.y ?? 0;
-                return ((await list.boundingBox())?.y ?? 0) - top;
-            };
-            const before = await gap();
-            await expect(page.getByTestId('downloads-retry-all')).toHaveCount(
-                0
-            );
-            const tried = await failDownloads(app, {
-                1: 'DOWNLOAD_NETWORK_INTERRUPTED (ECONNRESET): Retry to continue from the saved partial file',
-                2: 'DOWNLOAD_REFUSED (404): Retry to continue from the saved partial file',
-            });
-            const failure = (id: number) =>
-                page
-                    .getByTestId(`download-queue-item-${id}`)
-                    .locator('.download-queue__error');
-            await expect(failure(1)).toHaveText(
-                /^\s*La connexion s’est coupée avant la fin\. Nouvel essai à \d\d:\d\d\.\s*$/
-            );
-            await expect(failure(2)).toHaveText(
-                'Ton fournisseur ne trouve pas ce fichier. Réessaie plus tard.'
-            );
-            const retryAll = page.getByTestId('downloads-retry-all');
-            await expect(retryAll).toHaveText('Tout réessayer');
-            // The button beside the title does not push the list down.
-            await expect.poll(gap).toBeCloseTo(before, 0);
-            await page.screenshot({
-                animations: 'disabled',
-                path: test.info().outputPath('telechargements-rates.png'),
-            });
-
-            await retryAll.click();
-            await expect
-                .poll(async () => (await tried()).sort())
-                .toEqual([1, 2, 3]);
-        });
-
         // 3R-TELECHARGEMENT-COUPE-REPREND-LA-PLACE-F1: somebody reads from
         // the account, so the download waits: it has not failed.
         await test.step('a download that waits for the account’s place says so, in the color of a wait', async () => {
@@ -400,7 +334,7 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
             ).toContainText('En file');
             const said = waiting.locator('.download-queue__error');
             await expect(said).toHaveText(
-                'Ton compte est occupé, ou il compte encore ta dernière lecture (environ 5 min). Il partira tout seul.'
+                'Ton compte est occupé. Il repartira tout seul dès que la place sera libre.'
             );
             await expect(said).toHaveCSS('color', 'rgb(242, 179, 74)');
             await page.screenshot({
@@ -481,61 +415,6 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
                 path: test
                     .info()
                     .outputPath('telechargements-disque-series.png'),
-            });
-        });
-
-        // Idea 138 (Hugo's pick, 23 Dec 2026): « hors ligne, tes films
-        // téléchargés gardent leur affiche au lieu d'une case vide ». The app
-        // names a kept picture by the sha1 of its address, without extension:
-        // only the real page tells that Chromium draws it. The address itself
-        // leads nowhere, as without Internet.
-        await test.step('a film on the disk wears its poster kept on this PC, without Internet', async () => {
-            const posterUrl = 'https://media.example.test/city-lights.jpg';
-            const kept = join(dataDir, 'a'.repeat(40));
-            await copyFile(
-                resolve(
-                    __dirname,
-                    '../../web/src/assets/icons/apple-touch-icon.png'
-                ),
-                kept
-            );
-            await app.electronApp.evaluate(
-                ({ BrowserWindow, ipcMain }, downloads) => {
-                    ipcMain.removeHandler('DOWNLOADS_GET_LIST');
-                    ipcMain.handle('DOWNLOADS_GET_LIST', () => downloads);
-                    for (const window of BrowserWindow.getAllWindows()) {
-                        window.webContents.send('DOWNLOADS_UPDATE_EVENT');
-                    }
-                },
-                styleDownloads.map((item) =>
-                    item.id === 5
-                        ? {
-                              ...item,
-                              posterUrl,
-                              keptImages: {
-                                  [posterUrl]: pathToFileURL(kept).href,
-                              },
-                          }
-                        : item
-                )
-            );
-
-            const poster = page
-                .getByTestId('download-library-movie-5')
-                .locator('img');
-            await expect(poster).toHaveAttribute('src', /^file:/);
-            await expect
-                .poll(() =>
-                    poster.evaluate(
-                        (image) => (image as HTMLImageElement).naturalWidth
-                    )
-                )
-                .toBeGreaterThan(0);
-            await page.screenshot({
-                animations: 'disabled',
-                path: test
-                    .info()
-                    .outputPath('telechargements-disque-affiche-gardee.png'),
             });
         });
     } finally {

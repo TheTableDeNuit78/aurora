@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
+index 432c422..3e395c8 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
+@@ -85,7 +85,6 @@ export function tellPcFilm(
+         // « Compte plein » must know by then that this one gave it back (a
+         // phone's report follows this tick).
+         app.tick();
+-        await streams.tellStopsNow();
+         return {
+             playlistId: info.playlistId,
+             position: {

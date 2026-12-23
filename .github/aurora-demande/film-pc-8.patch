@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/aurora-pc-film.ts b/libs/shared/interfaces/src/lib/aurora-pc-film.ts
+index ce15217..415ac6c 100644
+--- a/libs/shared/interfaces/src/lib/aurora-pc-film.ts
++++ b/libs/shared/interfaces/src/lib/aurora-pc-film.ts
+@@ -93,7 +93,6 @@ export function parseTakenPcFilm(value: unknown): PhoneAppFilm | null {
+     const position = film?.position;
+     return isText(film?.playlistId, MAX_TITLE) &&
+         isText(film.url, MAX_ADDRESS) &&
+-        film.url.startsWith('/workspace/') &&
+         isCount(film.at) &&
+         isCount(position?.contentXtreamId) &&
+         isCount(position.positionSeconds) &&

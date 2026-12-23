@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
+index 432c422..d802b1a 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
+@@ -138,7 +138,6 @@ export function tellPcFilm(
+     // says « nothing » as it opens again, and the browser may bring it back
+     // as it was, its film still there.
+     const gone = () => say(null);
+-    if (pc) window.addEventListener('pagehide', gone);
+     inject(DestroyRef).onDestroy(() => {
+         window.removeEventListener('pagehide', gone);
+         // Another player may have taken its place already: only its own.

@@ -11,21 +11,8 @@
 }
 
 // `.sectionTitle` (l. 156-157): 15 px, 600, −0.01em, 20 px above, 12 below.
-.download-queue__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin: 20px 0 12px;
-
-    // « Tout réessayer » is taller than the title: it never moves the list.
-    .download-queue__btn {
-        margin-block: -5px;
-    }
-}
-
 .download-queue__heading {
-    margin: 0;
+    margin: 20px 0 12px;
     color: var(--app-downloads-ink, var(--app-heading-color));
     font-size: 15px;
     font-weight: 600;
@@ -223,10 +210,6 @@
 
 .download-queue__note {
     color: var(--app-downloads-dim, var(--app-muted-color));
-}
-
-.download-queue__space {
-    color: var(--app-downloads-warn, var(--app-expiry-warn-text));
 }
 
 // `.dlActions` (l. 135-137): never wrapping, 6 px apart, against the right.

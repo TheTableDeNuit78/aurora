@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts
+index 26a7c9c..f20a979 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts
+@@ -176,7 +176,6 @@ export class DashboardPcFilmComponent {
+             await this.router.navigateByUrl(film.url, {
+                 state: withPlayOnArrival(filmSheetState(film.state)),
+             });
+-            this.from.gone();
+         } catch {
+             this.say(this.words.away);
+         } finally {

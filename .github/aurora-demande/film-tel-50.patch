@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/services/aurora-phone-film.ts b/apps/web/src/app/services/aurora-phone-film.ts
+index 18e0577..bf26d7e 100644
+--- a/apps/web/src/app/services/aurora-phone-film.ts
++++ b/apps/web/src/app/services/aurora-phone-film.ts
+@@ -67,7 +67,6 @@ export function listenForPc(
+             id: deps.device,
+         });
+         // A server without the route.
+-        if (status === 404) end();
+         if (status !== 200) return AURORA_PLAYING_RENEW_MS;
+         const held = Date.now() - since;
+         if ((body as { take?: unknown } | undefined)?.take === true) {

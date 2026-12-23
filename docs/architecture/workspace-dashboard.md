@@ -42,17 +42,17 @@ Core implementation:
 │  Continue Watching · See all →                                      │
 │  [poster][poster][poster][poster] →→                                │
 ├─────────────────────────────────────────────────────────────────────┤
-│  Recently watched live TV · See all →                               │
+│  Live now on your favorites · See all →                             │
 │  [channel][channel][channel][channel] →→                            │
 ├─────────────────────────────────────────────────────────────────────┤
-│  This week in your series (TMDB, opt-in)                            │
-│  [poster][poster][poster] →→                                        │
-├─────────────────────────────────────────────────────────────────────┤
-│  Live now on your favorites · See all →                             │
+│  Recently watched live TV · See all →                               │
 │  [channel][channel][channel][channel] →→                            │
 ├─────────────────────────────────────────────────────────────────────┤
 │  Favorite movies & series · See all →                               │
 │  [poster][poster][poster][poster] →→                                │
+├─────────────────────────────────────────────────────────────────────┤
+│  Recently Used Sources · See all →                                  │
+│  [tile][tile][tile][tile] →→                                        │
 ├─────────────────────────────────────────────────────────────────────┤
 │  Recently Added on Xtream (aggregated across providers)             │
 │  [poster][poster][poster] →→                                        │
@@ -103,6 +103,13 @@ Render rules:
    favorites load has completed for both Xtream-backed and playlist-backed
    favorites. This avoids first-paint partial counts such as a single Stalker
    favorite appearing before M3U favorites finish resolving.
+8. `lib-dashboard-pc-film` (idea 174) shows the film its PC plays, on a phone
+   joined to its PC, and the film its phone plays, on the PC: above the hero on
+   a phone held upright, under it on a wider page. The phone reads it every 15 s
+   while the page is in front, every 2 s (five times) while the server has not
+   answered, never while hidden; the PC asks for nothing, its server's relay
+   says it. See « The PC's film, continued on its phone » and « The phone's
+   film, continued on its PC » in `pwa-self-hosted.md`.
 
 ## Cinematic Hero
 
@@ -374,13 +381,6 @@ all, and none inside the hero.
        from `formatRemainingLabel`), and the row is not rendered when both are
        absent. The hero subtitle is the source name alone, through
        `playlistDisplayLabel`.
-       A series of his history the provider added an episode to since says so
-       on its poster (idea 76), and comes back to the row even when all he
-       had of it was watched, until he starts that episode or one after it,
-       two weeks at most: `NewEpisodesService`
-       (`libs/portal/shared/data-access`), filled after each catalog update
-       by `apps/web/src/app/xtream-new-episodes.ts`, which asks the provider
-       only for the series whose own date moved.
     3. `liveFavoriteCardsEnriched` and `recentLiveCardsEnriched` — two
        independent rails (`dashboard-live-favorites-rail` and
        `dashboard-recent-live-rail`); there is no fallback from one to the
@@ -499,18 +499,10 @@ all, and none inside the hero.
        titles (the old global-search address, redirected since R3).
        Contracts: `docs/architecture/tmdb-metadata-enrichment.md`
        ("Dashboard Integration").
-    6. `upcoming.cards` — « This week in your series » (idea 77,
-       `injectDashboardUpcoming` in `rails/dashboard-upcoming.ts`): the
-       episodes TMDB announces within seven days for the series of his
-       history and favorites, by day. Drawn from what was known when the page
-       opened, once both lists are read; the days asked meanwhile, after the
-       page's own reads, show at the next visit.
 3. `DashboardDataService` is passive on construction. The dashboard feature
    owns the initial reloads for recent items, favorites, and Xtream recently
    added rows on page entry.
-4. No dashboard-local `Layout` state, no localStorage keys (the days TMDB
-   announced, kept by `DashboardUpcomingService`, are answers, not a
-   layout), no migrations.
+4. No dashboard-local `Layout` state, no localStorage keys, no migrations.
    Per-rail visibility is the one persisted preference, and it lives in the
    global settings store (`Settings.dashboardRails`), not in a
    dashboard-owned layout blob.

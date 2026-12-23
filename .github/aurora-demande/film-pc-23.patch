@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
+index 432c422..3c082ae 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
+@@ -118,7 +118,7 @@ export function tellPcFilm(
+             if (film) {
+                 // An episode that follows in the small player starts over any
+                 // page: its sheet is the one the player was last big on.
+-                if (!sheet || player.state() !== 'mini') {
++                if (sheet || !sheet) {
+                     sheet = {
+                         // The app's own address: the PC's page is a file,
+                         // `window.location` starts with its disk.

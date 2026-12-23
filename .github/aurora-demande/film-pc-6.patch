@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/hosted-pc-film.ts b/apps/electron-backend/src/app/services/hosted-pc-film.ts
+index 38b2a4a..804c439 100644
+--- a/apps/electron-backend/src/app/services/hosted-pc-film.ts
++++ b/apps/electron-backend/src/app/services/hosted-pc-film.ts
+@@ -79,7 +79,7 @@ export function createHostedPcFilm() {
+         },
+         /** The server exited: the next one takes it when ready. */
+         detach(process: PcFilmWorker): void {
+-            if (worker === process) worker = undefined;
++            worker = undefined;
+         },
+     };
+ }

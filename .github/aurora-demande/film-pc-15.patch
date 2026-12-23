@@ -1,0 +1,12 @@
+diff --git a/apps/web-backend/src/app/storage/aurora-tv-router.ts b/apps/web-backend/src/app/storage/aurora-tv-router.ts
+index c3c35f2..c280434 100644
+--- a/apps/web-backend/src/app/storage/aurora-tv-router.ts
++++ b/apps/web-backend/src/app/storage/aurora-tv-router.ts
+@@ -26,7 +26,6 @@ const RESULT_KINDS = new Set([
+     'discover',
+     'start',
+     'control',
+-    'take-film',
+     'error',
+ ]);
+ 

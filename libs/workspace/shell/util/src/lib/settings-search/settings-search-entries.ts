@@ -154,14 +154,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     // No « Sources récemment utilisées » row: that rail never shows on the
     // Home page (Hugo, 17 Nov 2026 at 21:13).
     dashboardRail('xtream-added', 'XTREAM_ADDED', ['xtream', 'new']),
-    dashboardRail('upcoming', 'UPCOMING', [
-        'tmdb',
-        'next episode',
-        'upcoming',
-        'week',
-        'prochain épisode',
-        'semaine',
-    ]),
     dashboardRail('tmdb-trending', 'TMDB_TRENDING', ['tmdb', 'trending']),
     dashboardRail('tmdb-recommendations', 'TMDB_RECOMMENDATIONS', [
         'tmdb',

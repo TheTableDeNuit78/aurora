@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/services/aurora-phone-film.ts b/apps/web/src/app/services/aurora-phone-film.ts
+index 18e0577..c42defc 100644
+--- a/apps/web/src/app/services/aurora-phone-film.ts
++++ b/apps/web/src/app/services/aurora-phone-film.ts
+@@ -85,7 +85,7 @@ export function listenForPc(
+         listening = true;
+         win.clearTimeout(later);
+         // A server out of reach is not asked again at once.
+-        const wait = await hear().catch(() => AURORA_PLAYING_RENEW_MS);
++        const wait = await hear().catch(() => 1_000);
+         listening = false;
+         if (over) return;
+         if (wait) later = win.setTimeout(listen, wait);

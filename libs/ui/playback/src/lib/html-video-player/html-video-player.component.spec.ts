@@ -25,7 +25,6 @@ import {
 } from '../player-controls';
 import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-player/series-playback-navigation-controls.component';
 import { HtmlVideoPlayerComponent } from './html-video-player.component';
-import { SlowPlaybackNoticeComponent } from './slow-playback-notice.component';
 
 describe('HtmlVideoPlayerComponent', () => {
     let component: HtmlVideoPlayerComponent;
@@ -240,29 +239,6 @@ describe('HtmlVideoPlayerComponent', () => {
         expect(loadSpy.mock.invocationCallOrder[1]).toBeLessThan(
             playSpy.mock.invocationCallOrder[1]
         );
-    });
-
-    it('watches its own picture for a stutter, quiet while another word is up (idea 198)', () => {
-        const find = () =>
-            fixture.debugElement.query(
-                By.directive(SlowPlaybackNoticeComponent)
-            );
-        // Nothing chosen yet, nothing to watch.
-        expect(find()).toBeNull();
-        fixture.componentRef.setInput('channel', TEST_CHANNEL);
-        fixture.detectChanges();
-        const notice = find().componentInstance as SlowPlaybackNoticeComponent;
-        expect(notice.video()).toBe(component.videoPlayer.nativeElement);
-        expect(notice.address()).toBe(TEST_CHANNEL.url);
-        expect(notice.quiet()).toBe(false);
-
-        fixture.componentRef.setInput('reconnecting', true);
-        fixture.detectChanges();
-        expect(notice.quiet()).toBe(true);
-        fixture.componentRef.setInput('reconnecting', false);
-        fixture.componentRef.setInput('interactionEnabled', false);
-        fixture.detectChanges();
-        expect(notice.quiet()).toBe(true);
     });
 
     describe('C329 a: a sound the provider announces as dropped', () => {

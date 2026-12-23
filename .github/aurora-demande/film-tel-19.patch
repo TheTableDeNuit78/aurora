@@ -1,0 +1,12 @@
+diff --git a/apps/web-backend/src/app/storage/aurora-phone-film-router.ts b/apps/web-backend/src/app/storage/aurora-phone-film-router.ts
+index 48210b4..681e1c7 100644
+--- a/apps/web-backend/src/app/storage/aurora-phone-film-router.ts
++++ b/apps/web-backend/src/app/storage/aurora-phone-film-router.ts
+@@ -107,7 +107,6 @@ export function createAuroraPhoneFilmRouter(
+         };
+         const tell = (take: boolean) => {
+             leave();
+-            if (stopping?.aborted) res.set('Connection', 'close');
+             res.json({ take });
+         };
+         const timer = setTimeout(tell, holdMs, false);

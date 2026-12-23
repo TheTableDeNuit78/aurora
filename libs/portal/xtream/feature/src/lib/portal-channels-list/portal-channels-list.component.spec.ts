@@ -17,11 +17,11 @@ import {
     FavoriteItem,
     EpgQueueService,
     FavoritesService,
-    XtreamSeenQualityService,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { ChannelListItemComponent } from '@iptvnator/ui/components';
+import { eachRowItsLine } from '../live-stream-layout/live-lines.test-fixture';
 import { PortalChannelsListComponent } from './portal-channels-list.component';
 import { XtreamFavoriteMarksService } from './xtream-favorite-marks.service';
 import { EpgRefreshCoordinator } from './epg-refresh-coordinator.service';
@@ -73,6 +73,8 @@ describe('PortalChannelsListComponent', () => {
     const liveCategories = signal<unknown[]>([]);
     const storeSignals = {
         selectItemsFromSelectedCategory: selectedChannels,
+        liveVersionRows: selectedChannels,
+        liveLines: () => eachRowItsLine(),
         getCategoriesBySelectedType: liveCategories,
         selectedItem,
         epgItems,
@@ -1016,15 +1018,6 @@ describe('PortalChannelsListComponent', () => {
             .injector.get(ChannelListItemComponent);
         expect(virtualScroll.itemSize).toBe(52);
         expect(channelRow.showEpg()).toBe(false);
-        // Idea 50: said once the channel was watched here.
-        expect(channelRow.seenQuality()).toBeNull();
-        currentPlaylist.set(demoPlaylist);
-        TestBed.inject(XtreamSeenQualityService).note(demoPlaylist.id, 50, {
-            quality: '4K',
-            frameRate: null,
-        });
-        fixture.detectChanges();
-        expect(channelRow.seenQuality()).toBe('4K');
         expect(
             fixture.nativeElement
                 .querySelector('.channel-list-item')

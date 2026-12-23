@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/hosted-pc-film.ts b/apps/electron-backend/src/app/services/hosted-pc-film.ts
+index 38b2a4a..118bf7c 100644
+--- a/apps/electron-backend/src/app/services/hosted-pc-film.ts
++++ b/apps/electron-backend/src/app/services/hosted-pc-film.ts
+@@ -152,7 +152,6 @@ export function registerHostedPcFilm(
+         return takePhoneFilm(phone, device);
+     });
+     ipcMain.handle(HOSTED_SERVER_PC_FILM, (event, value: unknown) => {
+-        checkSender(event);
+         hostedPcFilm.set(value);
+     });
+ }

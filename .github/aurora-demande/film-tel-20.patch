@@ -1,0 +1,13 @@
+diff --git a/apps/web-backend/src/app/storage/aurora-phone-film-router.ts b/apps/web-backend/src/app/storage/aurora-phone-film-router.ts
+index 48210b4..1f6700b 100644
+--- a/apps/web-backend/src/app/storage/aurora-phone-film-router.ts
++++ b/apps/web-backend/src/app/storage/aurora-phone-film-router.ts
+@@ -85,7 +85,7 @@ export function createAuroraPhoneFilmRouter(
+                 'instance_changed',
+                 'Verify the server identity before asking for a film.'
+             );
+-        if (stopping?.aborted)
++        if (stopping?.aborted && !storage)
+             throw new StorageRequestError(503, 'stopping', 'The server stops.');
+         next();
+     });

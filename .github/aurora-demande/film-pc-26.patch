@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts
+index 26a7c9c..753aa8f 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts
+@@ -122,7 +122,6 @@ export class DashboardPcFilmComponent {
+ 
+     constructor() {
+         // On the PC, its server says it: nothing to ask.
+-        if (!this.pc.available) return;
+         const page = inject(DOCUMENT);
+         const host: HTMLElement = inject(ElementRef).nativeElement;
+         let timer: ReturnType<typeof setTimeout> | undefined;

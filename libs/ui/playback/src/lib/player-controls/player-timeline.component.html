@@ -87,13 +87,6 @@
                     [style.width]="segment.width"
                     [attr.data-segment-title]="segment.title"
                 >
-                    @if (arrivedPercent(segment); as percent) {
-                        <div
-                            class="player-controls__timeline-arrived"
-                            [style.width.%]="percent"
-                            data-test-id="player-controls-arrived"
-                        ></div>
-                    }
                     <div
                         class="player-controls__timeline-fill"
                         [style.width.%]="timeline().fillPercent(segment)"
@@ -129,29 +122,18 @@
                 data-test-id="player-controls-timeline-label"
                 aria-hidden="true"
             >
-                @if (picture(); as picture) {
-                    <div
-                        #pictureFrame
-                        class="player-controls__timeline-picture"
-                        [style.width.px]="picture.width"
-                        [style.height.px]="picture.height"
-                        data-test-id="player-controls-timeline-picture"
-                    ></div>
-                }
-                <div class="player-controls__timeline-label-text">
-                    @if (text.title) {
-                        <span
-                            class="player-controls__timeline-label-title"
-                            data-test-id="player-controls-timeline-label-title"
-                            >{{ text.title }}</span
-                        >
-                    }
+                @if (text.title) {
                     <span
-                        class="player-controls__timeline-label-time"
-                        data-test-id="player-controls-timeline-label-time"
-                        >{{ text.time }}</span
+                        class="player-controls__timeline-label-title"
+                        data-test-id="player-controls-timeline-label-title"
+                        >{{ text.title }}</span
                     >
-                </div>
+                }
+                <span
+                    class="player-controls__timeline-label-time"
+                    data-test-id="player-controls-timeline-label-time"
+                    >{{ text.time }}</span
+                >
             </div>
         }
         <input

@@ -10,7 +10,6 @@ import {
 import type {
     ElectronBridgeFavoriteReorderUpdate,
     HeardFrenchEntry,
-    ProgrammeSearchRequest,
     SoundTracksOfTitle,
     XtreamFavoriteRemovalRef,
 } from '@iptvnator/shared/interfaces';
@@ -80,8 +79,6 @@ import {
     type PhoneCatalogText,
 } from '../database/operations/phone-catalog-text';
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
-import { pictureSitesOfAccounts } from '../database/operations/picture-sites.operations';
-import { searchProgrammes } from '../database/operations/programme-search.operations';
 import { titlesToldApartByCountryInPlaylist } from '../database/operations/title-countries.operations';
 import {
     replaceAllPlaybackPositions,
@@ -602,12 +599,6 @@ async function executeRequest(
             return titlesToldApartByCountryInPlaylist(db, payload.playlistId);
         }
 
-        case 'DB_SEARCH_PROGRAMMES':
-            return searchProgrammes(
-                db,
-                message.payload as ProgrammeSearchRequest
-            );
-
         case 'DB_GET_CONTENT': {
             const payload = message.payload as {
                 playlistId: string;
@@ -815,7 +806,6 @@ async function executeRequest(
                 searchTerm: string;
                 types: string[];
                 excludeHidden?: boolean;
-                nearly?: boolean;
             };
             const capturePhase =
                 createWorkerPerformancePhaseAdapter(performanceCapture);
@@ -825,8 +815,7 @@ async function executeRequest(
                 payload.searchTerm,
                 payload.types,
                 payload.excludeHidden,
-                capturePhase,
-                payload.nearly
+                capturePhase
             );
         }
 
@@ -1038,10 +1027,6 @@ async function executeRequest(
                 payload.entries
             );
         }
-
-        // Idea 55, asked to a worker of its own (`moved-pictures.instance.ts`).
-        case 'DB_PICTURE_SITES':
-            return pictureSitesOfAccounts(db);
 
         // The phone's catalog, asked to a worker of its own
         // (`hosted-catalog-push.ts`): every row, each marked `fr`, as text.

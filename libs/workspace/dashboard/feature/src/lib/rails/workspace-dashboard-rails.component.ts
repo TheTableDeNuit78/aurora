@@ -65,7 +65,6 @@ import {
     dashboardTmdbCardCatalog,
     dashboardTmdbCardSubtitle,
 } from './dashboard-tmdb-rails';
-import { injectDashboardUpcoming } from './dashboard-upcoming';
 import { connectDashboardRecentlyAdded } from './dashboard-recently-added-reload';
 import { injectNewTitlesLink } from './dashboard-new-titles-link';
 import { connectDashboardSeenPositions } from './dashboard-rail-seen';
@@ -78,6 +77,7 @@ import type {
 } from './dashboard-rail.component';
 import { DashboardPortalLiveEpgPresenter } from './dashboard-portal-live-epg.presenter';
 import { DashboardHeroComponent } from './dashboard-hero.component';
+import { DashboardPcFilmComponent } from './dashboard-pc-film.component';
 import { DashboardProviderNoticeComponent } from './dashboard-provider-notice.component';
 import { DashboardOfflineRailComponent } from './dashboard-offline-rail.component';
 import { buildLiveEpgCardsForEnabledRails } from './dashboard-live-epg.utils';
@@ -119,6 +119,7 @@ export const CLEAR_RECENT_UNDO_MS = 10_000;
     imports: [
         DashboardHeroComponent,
         DashboardOfflineRailComponent,
+        DashboardPcFilmComponent,
         DashboardProviderNoticeComponent,
         DashboardRailComponent,
         DashboardRailSkeletonComponent,
@@ -362,17 +363,6 @@ export class WorkspaceDashboardRailsComponent {
             : this.t('WORKSPACE.DASHBOARD.TMDB_RECOMMENDED');
     });
 
-    /** Idea 77: « Cette semaine dans tes séries »; see injectDashboardUpcoming. */
-    readonly upcoming = injectDashboardUpcoming({
-        rails: this.dashboardRails,
-        data: this.data,
-        languageTick: this.languageTick,
-        seriesCard: (series) =>
-            series.from === 'recent'
-                ? this.toRecentCard(series.item)
-                : this.toFavoriteCard(series.item),
-    });
-
     /** Per-rail skeleton gates; see createDashboardRailSkeletons. */
     readonly railSkeletons = createDashboardRailSkeletons(this);
 
@@ -390,7 +380,6 @@ export class WorkspaceDashboardRailsComponent {
                 () =>
                     rails.recentlyWatchedLive &&
                     this.recentLiveCardsEnriched().length > 0,
-                () => this.upcoming.cards().length > 0,
                 () =>
                     rails.liveFavorites &&
                     this.liveFavoriteCardsEnriched().length > 0,
@@ -727,12 +716,6 @@ export class WorkspaceDashboardRailsComponent {
             id: this.recentCardId(item),
             catalogStatus: item.catalogStatus,
             title: item.title,
-            // Idea 76, where a new title says « NOUVEAU ».
-            posterBadge: this.data.hasNewEpisode(item)
-                ? this.translate.instant(
-                      'WORKSPACE.DASHBOARD.NEW_EPISODE_BADGE'
-                  )
-                : null,
             imageUrl: dashboardPosterUrl(item.poster_url),
             icon: this.typeIcon(item.type),
             contentType: item.type,

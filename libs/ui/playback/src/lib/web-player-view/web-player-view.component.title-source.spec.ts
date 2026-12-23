@@ -18,7 +18,6 @@ import {
     StubFullscreenChannelPanelComponent,
     StubHtmlVideoPlayerComponent,
 } from './web-player-view.spec-stubs';
-import { PLAYER_START_PICTURE_FORMAT } from '../player-controls/picture-format';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
 
 async function createView(settings: Record<string, unknown>) {
@@ -135,41 +134,6 @@ describe('WebPlayerViewComponent — the title its controls remember', () => {
         back.set(false);
         muted.set(true);
         expect(read()).toEqual([true, false, 'de']);
-        fixture.destroy();
-    });
-
-    // Idea 4 (CHOISIES.md:35): with no format of the title's own, its
-    // controls start in the one the settings give films, series or channels.
-    it('gives its controls the picture format of the settings for what plays', async () => {
-        const channel = signal('no');
-        const fixture = await createView({
-            filmPictureFormat: signal('cover'),
-            seriesPictureFormat: signal('zoom'),
-            channelPictureFormat: channel,
-        });
-        const CHANNEL = '4:live|2:p1|1:7|0:|0:|0:';
-        const plays = (key: string, streamUrl: string, title = 'Canal') => {
-            fixture.componentRef.setInput('playbackSessionKey', key);
-            fixture.componentRef.setInput('streamUrl', streamUrl);
-            fixture.componentRef.setInput('title', title);
-            return fixture.debugElement.injector.get(
-                PLAYER_START_PICTURE_FORMAT
-            )();
-        };
-        const LIVE = 'https://example.com/live/u/p/7.ts';
-        const FILE = 'https://example.com/films/7.mkv';
-
-        expect(plays('3:vod|2:p1|1:7|0:|0:|0:', LIVE)).toBe('cover');
-        expect(plays('7:episode|2:p1|1:7|1:3|1:1|1:2', LIVE)).toBe('zoom');
-        expect(plays(CHANNEL, LIVE)).toBe('no');
-        // Changed in the settings, followed at once.
-        channel.set('cover');
-        expect(plays(CHANNEL, LIVE)).toBe('cover');
-        channel.set('no');
-
-        // An M3U list plays its films and episodes under a channel's key.
-        expect(plays(CHANNEL, FILE, 'Le film')).toBe('cover');
-        expect(plays(CHANNEL, FILE, 'La série S01E02')).toBe('zoom');
         fixture.destroy();
     });
 });

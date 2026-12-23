@@ -59,9 +59,6 @@ function otherValue(value: unknown): unknown {
 const handPicked: Partial<Settings> = {
     preferredAudioLanguage: 'en',
     preferredSubtitleLanguage: 'fr',
-    filmPictureFormat: 'cover',
-    seriesPictureFormat: 'zoom',
-    channelPictureFormat: 'cover',
     streamFormat: StreamFormat.M3u8StreamFormat,
     language: Language.ENGLISH,
     startupBehavior: StartupBehavior.RestoreLastView,

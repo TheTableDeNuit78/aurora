@@ -82,6 +82,5 @@ export * from './lib/dialog-shell/dialog-shell.directives';
 export * from './lib/dialog-shell/dialog-size';
 
 export * from './lib/detail-ui/age-rating-chip.component';
-export * from './lib/detail-ui/next-episode-day';
 export * from './lib/detail-ui/next-episode-line.component';
 export * from './lib/list-search-field/list-search-field.component';

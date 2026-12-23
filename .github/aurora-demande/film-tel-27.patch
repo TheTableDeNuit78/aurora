@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/hosted-pc-film.ts b/apps/electron-backend/src/app/services/hosted-pc-film.ts
+index 38b2a4a..0492fe8 100644
+--- a/apps/electron-backend/src/app/services/hosted-pc-film.ts
++++ b/apps/electron-backend/src/app/services/hosted-pc-film.ts
+@@ -115,7 +115,7 @@ export async function takePhoneFilm(
+                     Authorization: `Bearer ${session.code}`,
+                     'Content-Type': 'application/json',
+                     'x-iptvnator-instance-id': session.instanceId,
+-                    [HOSTED_MIRROR_HEADER]: '1',
++                    [HOSTED_MIRROR_HEADER]: '',
+                 },
+                 body: JSON.stringify({ device }),
+                 redirect: 'error',

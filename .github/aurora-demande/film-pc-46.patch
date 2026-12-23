@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/hosted-pc-film.ts b/apps/electron-backend/src/app/services/hosted-pc-film.ts
+index 38b2a4a..6265ae2 100644
+--- a/apps/electron-backend/src/app/services/hosted-pc-film.ts
++++ b/apps/electron-backend/src/app/services/hosted-pc-film.ts
+@@ -69,7 +69,7 @@ export function createHostedPcFilm() {
+             if (!taken) set(null);
+             return (
+                 taken &&
+-                withFilmAccount(taken, remoteAccountId(taken.playlistId))
++                taken
+             );
+         },
+         /** The server is ready: it takes it at once. */

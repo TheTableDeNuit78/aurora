@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
+index 432c422..07951a5 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-pc-film.ts
+@@ -34,7 +34,6 @@ export function tellPcFilm(
+ ): void {
+     if (typeof window === 'undefined') return;
+     const pc = window.electron;
+-    if (pc && typeof pc.hostedServerPcFilm !== 'function') return;
+     const player = inject(MiniPlayerService);
+     const injector = inject(Injector);
+     const app = inject(ApplicationRef);

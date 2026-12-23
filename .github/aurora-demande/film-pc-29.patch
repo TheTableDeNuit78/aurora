@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/util/src/lib/phone-film.ts b/libs/portal/shared/util/src/lib/phone-film.ts
+index 535d26b..121bed1 100644
+--- a/libs/portal/shared/util/src/lib/phone-film.ts
++++ b/libs/portal/shared/util/src/lib/phone-film.ts
+@@ -8,7 +8,6 @@ import type { PortalPlaybackPositions } from './portal-playback-positions';
+ 
+ /** Of the entry itself, or of what lies over its page: not what it shows. */
+ const NOT_ITS_PAGE = [
+-    'navigationId',
+     'ɵrouterPageId',
+     PLAY_ON_ARRIVAL_STATE_KEY,
+     FULL_PLAYER_STATE_KEY,
