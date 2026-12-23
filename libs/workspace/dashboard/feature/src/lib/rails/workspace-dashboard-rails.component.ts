@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -8,7 +7,6 @@ import {
     untracked,
 } from '@angular/core';
 import {
-    normalizeDashboardRailOrder,
     normalizeDashboardRailsSettings,
     playlistDisplayLabel,
 } from '@iptvnator/shared/interfaces';
@@ -100,7 +98,7 @@ import {
     CONTINUE_WATCHING_RAIL_LIMIT,
     liveRailTitleKeyForSource,
     RAIL_ITEM_LIMIT,
-    recentContentSkeletonRail,
+    recentContentSkeletonLayout,
     recentlyAddedSeeAllLink,
     shouldShowLiveFavoritesSkeleton,
     shouldShowRecentContentSkeleton,
@@ -127,7 +125,6 @@ export const CLEAR_RECENT_UNDO_MS = 10_000;
         DashboardRailSkeletonComponent,
         EmptyStateComponent,
         MatIcon,
-        NgTemplateOutlet,
         RouterLink,
         TranslatePipe,
     ],
@@ -173,10 +170,6 @@ export class WorkspaceDashboardRailsComponent {
     readonly liveRailTitleKeyForSource = liveRailTitleKeyForSource;
     readonly dashboardRails = computed(() =>
         normalizeDashboardRailsSettings(this.settingsStore.dashboardRails?.())
-    );
-    /** The rows' order, his own once chosen (idea 195). */
-    readonly railOrder = computed(() =>
-        normalizeDashboardRailOrder(this.settingsStore.dashboardRailOrder?.())
     );
 
     readonly continueWatchingBaseCards = computed<DashboardRailCard[]>(() => {
@@ -232,9 +225,8 @@ export class WorkspaceDashboardRailsComponent {
         )
     );
 
-    /** The row that skeleton waits for: it stands in that row's place. */
-    readonly recentContentRail = computed(() =>
-        recentContentSkeletonRail(
+    readonly recentContentSkeletonLayout = computed(() =>
+        recentContentSkeletonLayout(
             this.dashboardRails(),
             this.recentContentLoading()
         )

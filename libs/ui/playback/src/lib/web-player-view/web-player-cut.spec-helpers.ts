@@ -40,7 +40,6 @@ const page = window as unknown as {
         onFilmRedemand: (
             asked: (url: string, cut: boolean) => Promise<boolean>
         ) => void;
-        onWindowHiddenToTray: (heard: () => void) => () => void;
         filmsRested: (urls: readonly string[]) => void;
     };
 };
@@ -59,9 +58,6 @@ export function cutFilmView() {
     const notes: PlaybackCut[] = [];
     /** What the PC asks before Chromium's own request leaves. */
     let redemand: (url: string, cut?: boolean) => Promise<boolean>;
-    /** Aurora hidden, the PC locked or asleep: what plays was paused. */
-    let appPaused: () => void;
-    const forgetsAppPaused = jest.fn();
     /** The films the page says asleep to the PC. */
     const filmsRested = jest.fn();
     const ask = jest.fn(() =>
@@ -79,19 +75,11 @@ export function cutFilmView() {
         failures.length = 0;
         notes.length = 0;
         ask.mockClear();
-        forgetsAppPaused.mockClear();
         filmsRested.mockClear();
         page.electron = {
             filmsRested,
             onFilmRedemand: (asked) =>
                 (redemand = (url, cut = true) => asked(url, cut)),
-            onWindowHiddenToTray: (heard) => {
-                appPaused = () => {
-                    heard();
-                    fixture.detectChanges();
-                };
-                return forgetsAppPaused;
-            },
         };
         await TestBed.configureTestingModule({
             deferBlockBehavior: DeferBlockBehavior.Playthrough,
@@ -164,14 +152,12 @@ export function cutFilmView() {
         },
         redemand: (url: string, cut?: boolean) => redemand(url, cut),
         after,
-        appPaused: () => appPaused(),
         ask,
         cut,
         cutInPause,
         ends,
         engineAsks,
         failures,
-        forgetsAppPaused,
         filmsRested,
         notes,
         panel,
@@ -207,16 +193,9 @@ export function cutFilmView() {
         fixture.detectChanges();
     }
 
-    /**
-     * Lets `ms` pass, the answers and the screen with it. Ten seconds at a
-     * time: in one leap the screen never follows, and a second try goes unseen.
-     */
+    /** Lets `ms` pass, the answers and the screen with it. */
     async function after(ms: number): Promise<void> {
-        for (let left = ms; left > 0; left -= 10_000) {
-            await jest.advanceTimersByTimeAsync(Math.min(left, 10_000));
-            fixture.detectChanges();
-        }
-        await jest.advanceTimersByTimeAsync(0);
+        await jest.advanceTimersByTimeAsync(ms);
         fixture.detectChanges();
         await jest.advanceTimersByTimeAsync(0);
         fixture.detectChanges();

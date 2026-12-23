@@ -1,1910 +1,340 @@
 {
- "source": "eee0cddf0e5055d82d8bb4f6b66dde7aaa4864f5",
+ "source": "801a67bfe42c94d891fe65c75aaf61298e2a3e84",
  "lots": [
   "commit",
-  "categories-rejeu.json",
-  "categories-ecran-petits.json",
-  "cartes-tmdb.json",
-  "etape4.json",
-  "categories-ecran.json",
-  "etape4-ecrans.json"
+  "preparer-comptes.cjs",
+  "preparer-garde.cjs",
+  "preparer-comptes-e2e.json"
  ],
- "base": "510a7a441cb2f22c9079ce22170296e680bfd32d",
+ "base": "9b631f7307d30060b20f00954476f647455ca587",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 1,
-   "captures": "apres",
    "images": [
-    "tel-firebase-bienvenue-apres.png",
-    "tel-firebase-remplie-apres.png",
-    "tel-firebase-lue-apres.png",
-    "tel-categories-films-apres.png",
-    "tel-cartes-titres-apres.png",
-    "tel-categories-sans-pc-apres.png",
-    "tel-firebase-coffre-perdu-apres.png"
+    "tel-comptes-preparer.png",
+    "tel-comptes-prepare.png"
    ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "captures": "apres",
-   "images": [
-    "tel-firebase-bienvenue-apres.png",
-    "tel-firebase-remplie-apres.png",
-    "tel-firebase-lue-apres.png",
-    "tel-firebase-coffre-perdu-apres.png"
-   ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/backup-restore.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/settings-controls.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
-   "sorte": "web",
-   "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "categories-ecran-avant",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "id": "preparer-avant",
+   "e2e": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 1,
-   "captures": "avant",
    "images": [
-    "tel-categories-films-avant.png"
+    "tel-comptes-preparer.png"
    ],
-   "nom": "la catégorie cachée sur son PC se voit au téléphone (l’image d’avant)",
+   "nom": "Comptes dans l’app du téléphone, sans « Préparer », comme avant",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 589,
-    "a": 590
-   }
-  },
-  {
-   "id": "categories-ecran-titres",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "nom": "ses films restent dans « Tout »",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 620,
-    "a": 621
-   }
-  },
-  {
-   "id": "categories-ecran-fenetre",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "nom": "« Gérer les catégories » sans PC ne dit pas la cachée",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 617,
-    "a": 618
-   }
-  },
-  {
-   "id": "categories-ecran-zero",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "nom": "« Gérer les catégories » dit « (0) » de la cachée",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 620,
-    "a": 621
-   }
-  },
-  {
-   "id": "categories-ecran-marge",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "nom": "les champs de la carte touchent son bord",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 527,
-    "a": 528
-   }
-  },
-  {
-   "id": "categories-ecran-cartes-avant",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "captures": "avant",
-   "images": [
-    "tel-cartes-titres-avant.png"
-   ],
-   "nom": "les cartes du téléphone gardent le nom du fournisseur (l’image d’avant)",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 601,
-    "a": 602
-   }
-  },
-  {
-   "id": "categories-ecran-cartes-gardees",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "nom": "les titres français se perdent à la page suivante",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 639,
-    "a": 640
-   }
-  },
-  {
-   "id": "etape4-ecrans-avant",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "captures": "avant",
-   "images": [
-    "tel-firebase-bienvenue-avant.png"
-   ],
-   "nom": "la Bienvenue ne dit rien de la sauvegarde (l’image d’avant)",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 489,
-    "a": 490
-   }
-  },
-  {
-   "id": "etape4-ecrans-cachee",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "nom": "l’adresse de la sauvegarde retombe sur « Général »",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 492,
-    "a": 493
-   }
-  },
-  {
-   "id": "etape4-ecrans-coffre",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "nom": "un coffre perdu ne se dit pas",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 662,
-    "a": 663
-   }
-  },
-  {
-   "id": "etape4-ecrans-fiches",
-   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "le téléphone ne garde aucune fiche TMDB",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-    "de": 501,
-    "a": 502
+    "fichier": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
+    "de": 230,
+    "a": 231
    }
   }
  ],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/firebase-backup/backup-base-settings.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-base.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-big-account.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-category-twins.held.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-category-twins.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-clock.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-config.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-crypto.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-key.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-newest.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-start.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-lists-mirror.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-manual-send.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-network.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-old-key.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-password-change.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-password-change.two-pcs.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-restore-heard-link.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-restore-retry.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-restore.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.clock.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.key-heard.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.network.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-schedule.retry-now.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-schedule.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-send-catchup.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.stop-key.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.cancel-send.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.key-changed.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.network.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.password.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-settings-mirror.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-category-show-again.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-clock.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-hidden-categories.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-listen.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-race.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-verify.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-watch.category.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-watch.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/firebase-key.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.fake.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
-   "apps/web/src/app/backup-lists.spec.ts",
-   "apps/web/src/app/firebase-applied-refresh.spec.ts",
-   "apps/web/src/app/firebase-restore-reload.spec.ts",
-   "apps/web/src/app/french-history-name.spec.ts",
-   "apps/web/src/app/french-no-break-spaces.spec.ts",
-   "apps/web/src/app/french-only.spec.ts",
-   "apps/web/src/app/french-remaining-time.spec.ts",
-   "apps/web/src/app/french-source-words.spec.ts",
-   "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/phone-back-closes.spec.ts",
-   "apps/web/src/app/phone-copy.spec.ts",
-   "apps/web/src/app/phone-download-pause.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
-   "apps/web/src/app/phone-reopen.spec.ts",
-   "apps/web/src/app/phone-steps.spec.ts",
-   "apps/web/src/app/phone-turn-back.component.spec.ts",
-   "apps/web/src/app/same-gesture-words.spec.ts",
-   "apps/web/src/app/server-code-texts.spec.ts",
-   "apps/web/src/app/settings/backup-download-folder.spec.ts",
-   "apps/web/src/app/settings/backup-file-import.spec.ts",
-   "apps/web/src/app/settings/epg-import-display-url.spec.ts",
-   "apps/web/src/app/settings/epg-import-error.spec.ts",
-   "apps/web/src/app/settings/epg-import-failures.component.spec.ts",
-   "apps/web/src/app/settings/french-only-switch-phone.spec.ts",
-   "apps/web/src/app/settings/french-only-switch.spec.ts",
-   "apps/web/src/app/settings/phone-code.spec.ts",
-   "apps/web/src/app/settings/setting-changed.directive.spec.ts",
-   "apps/web/src/app/settings/settings-activity-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-appearance-section.bar-order.spec.ts",
-   "apps/web/src/app/settings/settings-backup-download-folder.spec.ts",
-   "apps/web/src/app/settings/settings-backup-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-backup.facade.spec.ts",
-   "apps/web/src/app/settings/settings-cards-height.spec.ts",
-   "apps/web/src/app/settings/settings-change-tracking.spec.ts",
-   "apps/web/src/app/settings/settings-delete-all-playlists-dialog.component.spec.ts",
-   "apps/web/src/app/settings/settings-epg-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-epg.facade.spec.ts",
-   "apps/web/src/app/settings/settings-error-report.component.spec.ts",
-   "apps/web/src/app/settings/settings-favorites-conflicts.spec.ts",
-   "apps/web/src/app/settings/settings-favorites-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-fields.look.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-backup.cancel.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-backup.component.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-backup.import-offer.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-backup.key-changed.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-backup.password.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-password.component.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts",
-   "apps/web/src/app/settings/settings-form.utils.spec.ts",
-   "apps/web/src/app/settings/settings-french-switch-phone.spec.ts",
-   "apps/web/src/app/settings/settings-french-switch.spec.ts",
-   "apps/web/src/app/settings/settings-general-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-hidden-titles.component.spec.ts",
-   "apps/web/src/app/settings/settings-history-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-hosted-phone-code.component.spec.ts",
-   "apps/web/src/app/settings/settings-hosted-server.component.spec.ts",
-   "apps/web/src/app/settings/settings-options.spec.ts",
-   "apps/web/src/app/settings/settings-overview-cards.component.spec.ts",
-   "apps/web/src/app/settings/settings-overview.spec.ts",
-   "apps/web/src/app/settings/settings-page-head-phone.spec.ts",
-   "apps/web/src/app/settings/settings-page-head.component.spec.ts",
-   "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-playback-section.auto-failover.spec.ts",
-   "apps/web/src/app/settings/settings-playback-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-playback-section.track-languages.spec.ts",
-   "apps/web/src/app/settings/settings-playlist-reset.facade.spec.ts",
-   "apps/web/src/app/settings/settings-search-hint.spec.ts",
-   "apps/web/src/app/settings/settings-search-registry.spec.ts",
-   "apps/web/src/app/settings/settings-search-results.component.spec.ts",
-   "apps/web/src/app/settings/settings-search.facade.spec.ts",
-   "apps/web/src/app/settings/settings-server-section.code.spec.ts",
-   "apps/web/src/app/settings/settings-server-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-server-section.phone.spec.ts",
-   "apps/web/src/app/settings/settings-switch.look.spec.ts",
-   "apps/web/src/app/settings/settings-sync-blocks.spec.ts",
-   "apps/web/src/app/settings/settings-sync-status.component.spec.ts",
-   "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-track-languages.spec.ts",
-   "apps/web/src/app/settings/settings-trial-panel.component.spec.ts",
-   "apps/web/src/app/settings/settings-unload-guard.service.spec.ts",
-   "apps/web/src/app/settings/settings-unsaved-changes-dialog.component.spec.ts",
-   "apps/web/src/app/settings/settings-unsaved-changes.guard.spec.ts",
-   "apps/web/src/app/settings/settings.component.form.spec.ts",
-   "apps/web/src/app/settings/settings.component.search.spec.ts",
-   "apps/web/src/app/settings/settings.component.spec.ts",
-   "apps/web/src/app/settings/settings.component.storage-failure.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/m3u-empty.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/channel-list-hidden-state/channel-list-hidden-state.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/content-card/content-card.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-countries.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-labels.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.aurora-cards.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.card-menu.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.category-language.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.eager-logos.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.favorites.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.list-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.poster-twins.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.sort-posters.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.starting.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.tmdb-posters.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.unavailable.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.visible-items.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.window-edges.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.windowing.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-flight.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-initials.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-above.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-title-ids.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-anchor.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-window.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/logo-loaded.directive.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/open-in-playlist-chip/open-in-playlist-chip.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/playlist-error-view/playlist-error-view.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/portal-empty-state/portal-empty-state.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/search-layout/search-layout-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/search-layout/search-layout.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-loading.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-empty-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-empty.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-french-only.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone-column.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.favorites-all.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.page-search.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.reload-feedback.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-prefetch.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-skeleton.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions-prefetch.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-grid-tab.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-resume.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup-timeline.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-epg-summary.util.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-playback-session-key.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-selection.epg.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab-sheet.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.channels-for-list.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.open-in-playlist.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
-   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts",
-   "libs/services/src/lib/phone-calm.spec.ts",
-   "libs/services/src/lib/playlist-backup-epg-preference.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.activity-export.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.all-settings.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.backup-servers.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.deferred.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.explicit-visibility.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.firebase-connection.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.partial-restore.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.pins.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.pwa-xtream.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.retained-history.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.roundtrip.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.stalker-activity.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.validation.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.xtream-restore.spec.ts",
-   "libs/services/src/lib/tmdb/phone-card-names.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-airing.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-cache-payload.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-poster-lookup.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-posters.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-titles.auto-poster.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-titles.auto-sheet.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-titles.original.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-titles.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-titles.sheet-name.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-titles.sheet.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-titles.sort-tick.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-certification-merge.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-collection.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-episode-merge.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-id-resolver.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-manual-selection.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-match.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-merge-series-cast.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-merge-stalker.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-merge.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-pc-relay.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-person.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-sheet-names.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-title-choice.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-trending.service.spec.ts",
-   "libs/shared/database/src/lib/app-playlist-codec.spec.ts",
-   "libs/shared/database/src/lib/backup-items.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-account-lists.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-catalog.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-heard-link.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-heard.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-setting.spec.ts",
-   "libs/shared/database/src/lib/backup-lists.spec.ts",
-   "libs/shared/database/src/lib/backup-outbox.spec.ts",
-   "libs/shared/database/src/lib/backup-read-back.spec.ts",
-   "libs/shared/database/src/lib/backup-restore-items.spec.ts",
-   "libs/shared/database/src/lib/backup-setting-merge.spec.ts",
-   "libs/shared/database/src/lib/backup-settings.spec.ts",
-   "libs/shared/interfaces/src/lib/phone-app-back.spec.ts",
-   "libs/shared/interfaces/src/lib/phone-app-film.spec.ts",
-   "libs/shared/interfaces/src/lib/phone-app-place.spec.ts",
-   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-store-titles.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-cleared-toast.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-draw.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slide-fields.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.utils.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-styles.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-vignette.directive.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-empty.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-texts.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg-clock.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.presenter.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.utils.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-new-title.utils.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-new-titles-link.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-offline-rail.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pictures-kept.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-playing-streams-entry.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-progress-colour.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-provider-notice.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-countries.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen-badge.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-sheet-prefetch.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeleton.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-recently-added-reload.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-skeleton-grace.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-title-display.util.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/rails-source-text.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "categories-2",
+    "id": "preparer-comptes-1",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": null,
-    "dit": "les listes ouvertes n’apprennent pas le choix"
+    "tombe": "one download for the two",
+    "dit": "deux téléchargements des mêmes listes ensemble"
    },
    {
-    "id": "categories-7",
+    "id": "preparer-comptes-2",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": null,
-    "dit": "un compte supprimé laisse ses choix"
+    "tombe": "one download for the two",
+    "dit": "la mise à jour du jour les redemande après « Préparer »"
    },
    {
-    "id": "categories-12",
+    "id": "preparer-comptes-3",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": null,
-    "dit": "une page web ordinaire cache aussi"
+    "tombe": "asks the three at once, on any network",
+    "dit": "l’écran garde ses anciennes listes"
    },
    {
-    "id": "categories-13",
+    "id": "preparer-comptes-4",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": null,
-    "dit": "la catégorie cachée reste listée"
+    "tombe": "a list that fails, or comes empty",
+    "dit": "une liste vide prend la place de la sienne"
    },
    {
-    "id": "categories-14",
+    "id": "preparer-comptes-5",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": null,
-    "dit": "ses films restent listés"
+    "tombe": "the open screens read them again once",
+    "dit": "elle attend la fin d’un film avant de demander"
    },
    {
-    "id": "categories-15",
+    "id": "preparer-comptes-6",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": null,
-    "dit": "la catégorie montrée à la main ne l’est pas"
+    "tombe": "the open screens read them again once",
+    "dit": "les écrans relus sous un film"
    },
    {
-    "id": "categories-16",
+    "id": "preparer-comptes-7",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": null,
-    "dit": "ses films montrés à la main ne le sont pas"
+    "tombe": "a list that fails, or comes empty",
+    "dit": "les écrans relus quand rien n’est venu"
    },
    {
-    "id": "categories-17",
+    "id": "preparer-comptes-8",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": null,
-    "dit": "un choix ne relit aucune liste ouverte"
+    "tombe": "a list that fails, or comes empty",
+    "dit": "une liste qui rate arrête les suivantes"
    },
    {
-    "id": "categories-18",
+    "id": "preparer-comptes-9",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": null,
-    "dit": "la recherche ne trouve plus ce qui est caché"
+    "tombe": "a list that fails, or comes empty",
+    "dit": "tout est dit lu quand une liste manque"
    },
    {
-    "id": "categories-19",
+    "id": "preparer-comptes-10",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": null,
-    "dit": "« Sans ce que tu as caché » ne fait rien (le code d’avant)"
+    "tombe": "asks the three at once, on any network",
+    "dit": "« Français seulement » oublié dans les nouveaux"
    },
    {
-    "id": "categories-20",
+    "id": "preparer-comptes-11",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": null,
-    "dit": "les films montrés à la main ne sont pas marqués"
+    "tombe": "asks the three at once, on any network",
+    "dit": "un film rangé deux fois compté deux fois"
    },
    {
-    "id": "categories-21",
+    "id": "preparer-comptes-12",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": null,
-    "dit": "la catégorie montrée à la main n’est pas marquée"
+    "tombe": "a first catalog is not",
+    "dit": "une liste vide lue d’abord : tout est « nouveau »"
    },
    {
-    "id": "categories-22",
+    "id": "preparer-comptes-13",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": null,
-    "dit": "un compte supprimé : l’appel oublié"
+    "tombe": "asks the three at once, on any network",
+    "dit": "les titres gardés sur le téléphone pas regardés"
    },
    {
-    "id": "categories-23",
+    "id": "preparer-comptes-14",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": null,
-    "dit": "la fenêtre reste vide sans PC (le code d’avant)"
+    "tombe": "a first catalog is not",
+    "dit": "un premier catalogue est « nouveau » en entier"
    },
    {
-    "id": "categories-24",
+    "id": "preparer-comptes-15",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": null,
-    "dit": "la fenêtre lit les listes d’une autre adresse"
+    "tombe": "a first catalog is not",
+    "dit": "l’ouverture suivante croit encore que rien n’est gardé"
    },
    {
-    "id": "categories-25",
+    "id": "preparer-comptes-16",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": null,
-    "dit": "la fenêtre d’une page web ordinaire se remplit"
+    "tombe": "is not offered with the PC",
+    "dit": "« Préparer » offert dans la page web du téléphone"
    },
    {
-    "id": "categories-26",
+    "id": "preparer-comptes-17",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": null,
-    "dit": "une page web ordinaire garde un choix"
+    "tombe": "is not offered with the PC",
+    "dit": "« Préparer » offert avec le serveur du PC"
    },
    {
-    "id": "categories-27",
+    "id": "preparer-comptes-18",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": null,
-    "dit": "la case éteinte efface celles montrées à la main"
+    "tombe": "is not offered with the PC",
+    "dit": "« Préparer » offert pour un portail Stalker"
    },
    {
-    "id": "categories-28",
+    "id": "preparer-comptes-19",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": null,
-    "dit": "une catégorie remontrée reste cachée"
+    "tombe": "asks the provider itself, the button held meanwhile",
+    "dit": "le bouton pas tenu"
    },
    {
-    "id": "categories-29",
+    "id": "preparer-comptes-20",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": null,
-    "dit": "« ⊘ » compte une catégorie montrée à la main"
+    "tombe": "asks the provider itself, the button held meanwhile",
+    "dit": "un second appui redemande"
    },
    {
-    "id": "categories-41",
+    "id": "preparer-comptes-21",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": null,
-    "dit": "un mot mal tapé cache toujours les titres d’une catégorie cachée"
+    "tombe": "asks the provider itself, the button held meanwhile",
+    "dit": "le bouton tenu pour toujours"
    },
    {
-    "id": "categories-ecran-petits-1",
+    "id": "preparer-comptes-22",
     "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": null,
-    "dit": "« Retirer de ton accueil » ne vient pas de la sauvegarde"
+    "tombe": "asks the provider itself, the button held meanwhile",
+    "dit": "« Voir » sans les plus récents d’abord"
    },
    {
-    "id": "categories-ecran-petits-2",
+    "id": "preparer-comptes-23",
     "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": null,
-    "dit": "les recherches en attente ne viennent pas"
+    "tombe": "asks the provider itself, the button held meanwhile",
+    "dit": "« Voir » avec un mot que Films ne lit pas"
    },
    {
-    "id": "categories-ecran-petits-3",
+    "id": "preparer-comptes-24",
     "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": null,
-    "dit": "les fiches choisies à la main ne viennent pas"
+    "tombe": "says a list not read, nothing new, only series",
+    "dit": "« Voir » ouvre toujours Films"
    },
    {
-    "id": "categories-ecran-petits-4",
+    "id": "preparer-comptes-25",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": null,
-    "dit": "une catégorie cachée dit « (0) »"
+    "tombe": "says a list not read, nothing new, only series",
+    "dit": "une liste pas lue n’est pas dite"
    },
    {
-    "id": "categories-ecran-petits-5",
+    "id": "preparer-comptes-26",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": null,
-    "dit": "une catégorie d’une autre langue dit « (0) »"
+    "tombe": "says a list not read, nothing new, only series",
+    "dit": "rien de choisi n’est pas dit"
    },
    {
-    "id": "cartes-tmdb-1",
+    "id": "preparer-comptes-27",
     "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": null,
-    "dit": "une carte redessinée garde sa vieille place"
+    "tombe": "says a list not read, nothing new, only series",
+    "dit": "rien de nouveau dit comme du nouveau"
    },
    {
-    "id": "cartes-tmdb-2",
+    "id": "preparer-comptes-28",
     "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": null,
-    "dit": "les dernières dessinées ne passent pas devant"
+    "tombe": "asks the provider itself, the button held meanwhile",
+    "dit": "le bouton jamais montré dans l’app"
    },
    {
-    "id": "cartes-tmdb-3",
+    "id": "preparer-comptes-29",
     "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": null,
-    "dit": "une carte de plus change de tour : l’ordre de l’écran perdu"
+    "tombe": "asks the provider itself, the button held meanwhile",
+    "dit": "l’app envoie sa demande au PC"
    },
    {
-    "id": "cartes-tmdb-4",
+    "id": "preparer-comptes-30",
     "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": null,
-    "dit": "tout l’écran est demandé d’un coup"
+    "tombe": "asks the provider itself, the button held meanwhile",
+    "dit": "la corbeille et le bouton libres pendant la mise à jour"
    },
    {
-    "id": "cartes-tmdb-5",
+    "id": "preparer-comptes-31",
     "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": null,
-    "dit": "l’attente n’a plus de limite"
+    "tombe": "asks the provider itself, the button held meanwhile",
+    "dit": "le catalogue pas recompté après (la page)"
    },
    {
-    "id": "cartes-tmdb-6",
+    "id": "preparer-comptes-32",
     "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts"
     ],
-    "tombe": null,
-    "dit": "une carte dessinée plus tard attend une heure"
+    "tombe": "in the phone app, without the PC: counted",
+    "dit": "le catalogue pas recompté après (le compte)"
    },
    {
-    "id": "cartes-tmdb-7",
+    "id": "preparer-garde-1",
     "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": null,
-    "dit": "une carte dessinée avant les noms gardés est redemandée"
+    "tombe": "asks the provider itself, the button held meanwhile",
+    "dit": "la garde du fournisseur pas oubliée"
    },
    {
-    "id": "cartes-tmdb-8",
+    "id": "preparer-garde-2",
     "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": null,
-    "dit": "l’app qui s’ouvre attend une minute, comme le PC"
-   },
-   {
-    "id": "cartes-tmdb-9",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "l’app qui s’ouvre demande aussitôt"
-   },
-   {
-    "id": "cartes-tmdb-10",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une carte dessinée attend dix secondes, comme au PC"
-   },
-   {
-    "id": "cartes-tmdb-11",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le pas du PC entre deux demandes"
-   },
-   {
-    "id": "cartes-tmdb-12",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "demandé écran éteint"
-   },
-   {
-    "id": "cartes-tmdb-13",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "demandé sans réseau"
-   },
-   {
-    "id": "cartes-tmdb-14",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "demandé avec l’économiseur de données"
-   },
-   {
-    "id": "cartes-tmdb-15",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "demandé par un téléphone calme"
-   },
-   {
-    "id": "cartes-tmdb-16",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le retour dans l’app ne redemande rien"
-   },
-   {
-    "id": "cartes-tmdb-17",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le réseau revenu ne redemande rien"
-   },
-   {
-    "id": "cartes-tmdb-18",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "rien n’est gardé"
-   },
-   {
-    "id": "cartes-tmdb-19",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un nom trouvé n’est gardé que 7 jours"
-   },
-   {
-    "id": "cartes-tmdb-20",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un nom trouvé est gardé 60 jours"
-   },
-   {
-    "id": "cartes-tmdb-21",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un titre inconnu est redemandé chaque jour"
-   },
-   {
-    "id": "cartes-tmdb-22",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un titre inconnu est gardé 30 jours"
-   },
-   {
-    "id": "cartes-tmdb-23",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la ligne grossit sans fin"
-   },
-   {
-    "id": "cartes-tmdb-24",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un nom redemandé garde sa vieille place"
-   },
-   {
-    "id": "cartes-tmdb-25",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une écriture par paquet"
-   },
-   {
-    "id": "cartes-tmdb-26",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "l’app qui se cache n’écrit pas"
-   },
-   {
-    "id": "cartes-tmdb-27",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "réécrit alors que rien n’est neuf"
-   },
-   {
-    "id": "cartes-tmdb-28",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une ligne abîmée perd toutes les autres"
-   },
-   {
-    "id": "cartes-tmdb-29",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "« Vider le cache » garde les noms"
-   },
-   {
-    "id": "cartes-tmdb-30",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "« Vider le cache » laisse écrire ceux d’avant"
-   },
-   {
-    "id": "cartes-tmdb-31",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "l’affiche gardée est perdue quand la fiche donne le nom"
-   },
-   {
-    "id": "cartes-tmdb-32",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "l’affiche manquante n’est jamais demandée"
-   },
-   {
-    "id": "cartes-tmdb-33",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une affiche connue est redemandée"
-   },
-   {
-    "id": "cartes-tmdb-34",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le nom lu par une fiche ne va pas à la carte"
-   },
-   {
-    "id": "cartes-tmdb-35",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le titre choisi sur une fiche ne va pas à la carte"
-   },
-   {
-    "id": "cartes-tmdb-36",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la grille se retrie à chaque paquet"
-   },
-   {
-    "id": "cartes-tmdb-37",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la grille se retrie quand une fiche donne un nom"
-   },
-   {
-    "id": "cartes-tmdb-38",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le nom lu par une fiche se perd : la méthode du pont sans son objet"
-   },
-   {
-    "id": "cartes-tmdb-39",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une page web ordinaire demande aussi"
-   },
-   {
-    "id": "cartes-tmdb-40",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "les cartes dessinées ne sont pas suivies"
-   },
-   {
-    "id": "cartes-tmdb-41",
-    "specs": [
-     "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une carte dessinée avant le départ est oubliée"
-   },
-   {
-    "id": "cartes-tmdb-42",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-card-posters.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un navigateur dit ses cartes"
-   },
-   {
-    "id": "cartes-tmdb-43",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-card-posters.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "l’affiche du fournisseur passe pour celle de TMDB"
-   },
-   {
-    "id": "cartes-tmdb-44",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-card-posters.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "l’affiche de TMDB n’est pas dite"
-   },
-   {
-    "id": "cartes-tmdb-45",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-card-posters.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une carte sans titre est dite"
-   },
-   {
-    "id": "cartes-tmdb-46",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le cache vidé au téléphone ne le dit pas (le code d’avant)"
-   },
-   {
-    "id": "cartes-tmdb-47",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le cache pas vidé dit qu’il l’est"
-   },
-   {
-    "id": "cartes-tmdb-48",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la grille ne dit pas ses cartes"
-   },
-   {
-    "id": "cartes-tmdb-49",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une chaîne passe pour un film"
-   },
-   {
-    "id": "cartes-tmdb-50",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "l’Accueil dit toutes ses cartes d’un coup"
-   },
-   {
-    "id": "cartes-tmdb-51",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "l’Accueil d’un navigateur dit ses cartes"
-   },
-   {
-    "id": "cartes-tmdb-52",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une rangée défilée ne dit que ses premières cartes"
-   },
-   {
-    "id": "etape4-1",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la réunion perd les favoris du téléphone"
-   },
-   {
-    "id": "etape4-2",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une suppression du PC efface plus récent qu’elle"
-   },
-   {
-    "id": "etape4-3",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "ce que le téléphone a ôté revient à chaque lecture"
-   },
-   {
-    "id": "etape4-4",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la reprise la plus vieille gagne"
-   },
-   {
-    "id": "etape4-5",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une catégorie remontrée au PC reste cachée"
-   },
-   {
-    "id": "etape4-6",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un compte supprimé ici revient sans ses favoris"
-   },
-   {
-    "id": "etape4-7",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un mot de passe changé au PC n’arrive jamais"
-   },
-   {
-    "id": "etape4-8",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le compte du PC écrase toujours celui du téléphone"
-   },
-   {
-    "id": "etape4-9",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une place de listes abîmée est prise pour une liste vide"
-   },
-   {
-    "id": "etape4-10",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un second compte du PC remplace le premier"
-   },
-   {
-    "id": "etape4-11",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "les chaînes rafraîchies au téléphone sont perdues"
-   },
-   {
-    "id": "etape4-12",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la mémoire garde l’adresse d’une chaîne"
-   },
-   {
-    "id": "etape4-13",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une chaîne ôtée au PC reste au téléphone"
-   },
-   {
-    "id": "etape4-14",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une chaîne ôtée au téléphone revient"
-   },
-   {
-    "id": "etape4-15",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une place abîmée fait oublier la dernière lecture"
-   },
-   {
-    "id": "etape4-16",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la clé TMDB n’arrive pas sur un téléphone sans clé"
-   },
-   {
-    "id": "etape4-17",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une sauvegarde sans clé remet ses réglages TMDB"
-   },
-   {
-    "id": "etape4-18",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le dossier de téléchargement du PC arrive au téléphone"
-   },
-   {
-    "id": "etape4-19",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un réglage remis comme au départ repart"
-   },
-   {
-    "id": "etape4-20",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une adresse de guide ôtée ici revient"
-   },
-   {
-    "id": "etape4-21",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une mémoire qui ne tient plus garde celle d’avant"
-   },
-   {
-    "id": "etape4-22",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la mémoire s’écrit malgré un compte refusé"
-   },
-   {
-    "id": "etape4-23",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une place abîmée ne se dit pas"
-   },
-   {
-    "id": "etape4-24",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un message d’erreur dit ce qu’il ne doit pas dire"
-   },
-   {
-    "id": "etape4-25",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une connexion finie n’est pas renouvelée"
-   },
-   {
-    "id": "etape4-26",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "les titres cachés n’arrivent pas"
-   },
-   {
-    "id": "etape4-27",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le mot de passe est gardé dans le téléphone"
-   },
-   {
-    "id": "etape4-28",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le mot de passe reste dans la page"
-   },
-   {
-    "id": "etape4-29",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "deux lectures partent ensemble"
-   },
-   {
-    "id": "etape4-30",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le réseau coupé déconnecte"
-   },
-   {
-    "id": "etape4-31",
-    "specs": [
-     "apps/web/src/app/settings/settings-options.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la page Sauvegarde reste cachée dans l’app"
-   },
-   {
-    "id": "etape4-32",
-    "specs": [
-     "apps/web/src/app/settings/settings-options.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la page Sauvegarde s’ouvre dans un navigateur de téléphone"
-   },
-   {
-    "id": "etape4-33",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la recherche ne trouve pas la sauvegarde dans l’app"
-   },
-   {
-    "id": "etape4-34",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "« Importer » promet un export dans l’app"
-   },
-   {
-    "id": "etape4-35",
-    "specs": [
-     "apps/web/src/app/settings/settings-backup-section.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "« Tout supprimer » s’offre au téléphone"
-   },
-   {
-    "id": "etape4-36",
-    "specs": [
-     "apps/web/src/app/settings/settings-backup-section.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la carte du téléphone se montre au PC"
-   },
-   {
-    "id": "etape4-37",
-    "specs": [
-     "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la Bienvenue de l’app parle d’un fichier à déposer"
-   },
-   {
-    "id": "etape4-38",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une valeur mise à une autre place s’ouvre"
-   },
-   {
-    "id": "etape4-39",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un texte pas exact passe pour une valeur scellée"
-   },
-   {
-    "id": "etape4-40",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une valeur trop grosse prend toute la mémoire"
-   },
-   {
-    "id": "etape4-41",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un mauvais mot de passe rend une sauvegarde vide"
-   },
-   {
-    "id": "etape4-42",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "des listes abîmées ne se disent pas"
-   },
-   {
-    "id": "etape4-43",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le coffre garde la connexion après « Se déconnecter »"
-   },
-   {
-    "id": "etape4-44",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le coffre garde la connexion d’un mot de passe changé"
-   },
-   {
-    "id": "etape4-45",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un coffre perdu se dit connecté"
-   },
-   {
-    "id": "etape4-46",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un coffre perdu ne se dit pas"
-   },
-   {
-    "id": "etape4-47",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le coffre perdu n’a pas ses mots"
-   },
-   {
-    "id": "etape4-48",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "connecté au démarrage sans que l’app ait gardé quoi que ce soit"
-   },
-   {
-    "id": "etape4-49",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une réponse en retard reconnecte après « Se déconnecter »"
-   },
-   {
-    "id": "etape4-50",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une connexion incomplète sort du coffre"
-   },
-   {
-    "id": "etape4-51",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une app muette au démarrage n’est jamais redemandée"
-   },
-   {
-    "id": "etape4-52",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "« Se déconnecter » juste après le démarrage oublie ce qui a été lu"
-   },
-   {
-    "id": "etape4-53",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la page prend la réponse d’une autre demande"
-   },
-   {
-    "id": "etape4-54",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le mot de passe va dans le coffre"
-   },
-   {
-    "id": "etape4-55",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la relecture n’a plus la clé"
-   },
-   {
-    "id": "etape4-56",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la clé ne sort pas en texte"
-   },
-   {
-    "id": "etape4-57",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une clé abîmée ne se dit pas"
-   },
-   {
-    "id": "etape4-58",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une fiche gardée n’est pas relue"
-   },
-   {
-    "id": "etape4-59",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un navigateur garde des fiches"
-   },
-   {
-    "id": "etape4-60",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une fiche en route survit au vidage"
-   },
-   {
-    "id": "etape4-61",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "les Réglages comptent la mémoire, pas ce que le téléphone garde"
-   },
-   {
-    "id": "etape4-62",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "« Vider le cache » laisse les fiches du téléphone"
-   },
-   {
-    "id": "etape4-63",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "rien ne part jamais"
-   },
-   {
-    "id": "etape4-64",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "les fiches relues ne sont plus de la plus vieille à la plus neuve"
-   },
-   {
-    "id": "etape4-65",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une fiche redemandée reste la plus vieille"
-   },
-   {
-    "id": "etape4-66",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une fiche partie reste dans la base"
-   },
-   {
-    "id": "etape4-67",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le poids d’une fiche partie reste"
-   },
-   {
-    "id": "etape4-68",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "vidées, les fiches restent dans la base"
-   },
-   {
-    "id": "etape4-69",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un vidage raté se dit réussi"
-   },
-   {
-    "id": "etape4-70",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une écriture ratée reste comptée"
-   },
-   {
-    "id": "etape4-71",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une base refusée une fois l’est pour toujours"
-   },
-   {
-    "id": "etape4-72",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une base qui ne répond pas retient la fiche"
-   },
-   {
-    "id": "etape4-73",
-    "specs": [
-     "apps/web/src/app/phone-copy.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "les fiches TMDB remplissent la copie de l’app"
+    "tombe": "asks the provider itself, the button held meanwhile",
+    "dit": "la garde oubliée pour une autre adresse"
    }
   ],
   "formes": [
-   "apps/electron-backend/build-worker.js",
-   "apps/electron-backend/jest.config.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-crypto.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-key.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-restore-children.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-restore.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/bounded-exchange.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/firebase-key.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
-   "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "apps/web-e2e/src/fixtures/phone-firebase-backup.json",
-   "apps/web-e2e/src/phone-firebase.fixture.ts",
-   "apps/web/src/app/backup-lists.ts",
-   "apps/web/src/app/phone-ask.ts",
-   "apps/web/src/app/phone-copy.spec.ts",
-   "apps/web/src/app/phone-copy.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-lists.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-manifest.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-memory.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-settings.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-union.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.service.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.ts",
-   "apps/web/src/app/phone-firebase/phone-vault.ts",
-   "apps/web/src/app/settings/backup-file-export.ts",
-   "apps/web/src/app/settings/settings-backup-section.component.html",
-   "apps/web/src/app/settings/settings-backup-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-backup-section.component.ts",
-   "apps/web/src/app/settings/settings-backup.facade.ts",
-   "apps/web/src/app/settings/settings-firebase-phone.component.html",
-   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-phone.component.ts",
-   "apps/web/src/app/settings/settings-options.spec.ts",
-   "apps/web/src/app/settings/settings-options.ts",
-   "apps/web/src/app/settings/settings-search-registry.spec.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.html",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.welcome-restore.scss",
-   "libs/portal/shared/ui/src/lib/components/content-card/content-card.component.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/french-only-rows.ts",
+   "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-head.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-quiet.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-category-lists.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-category-lists.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.store.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.ts",
-   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.html",
-   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts",
-   "libs/services/src/lib/playlist-backup-entries.ts",
-   "libs/services/src/lib/playlist-backup-fingerprint.ts",
-   "libs/services/src/lib/playlist-backup.service.ts",
-   "libs/services/src/lib/pwa-xtream-backup-storage.progress.spec.ts",
-   "libs/services/src/lib/pwa-xtream-backup-storage.ts",
-   "libs/services/src/lib/tmdb/phone-card-names.spec.ts",
-   "libs/services/src/lib/tmdb/phone-card-names.ts",
-   "libs/services/src/lib/tmdb/phone-tmdb-sheets.ts",
-   "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-cache.service.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-posters.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-posters.service.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-titles-bridge.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-titles.service.ts",
-   "libs/services/src/lib/xtream-phone-categories.ts",
-   "libs/shared/database/src/lib/app-playlist-codec.ts",
-   "libs/shared/firebase-backup/jest.config.ts",
-   "libs/shared/firebase-backup/package.json",
-   "libs/shared/firebase-backup/project.json",
-   "libs/shared/firebase-backup/src/index.ts",
-   "libs/shared/firebase-backup/src/lib/backup-tree.ts",
-   "libs/shared/firebase-backup/src/lib/bounded-exchange.ts",
-   "libs/shared/firebase-backup/src/lib/firebase-key.ts",
-   "libs/shared/firebase-backup/src/lib/firebase-rest-client.ts",
-   "libs/shared/firebase-backup/src/lib/phone/phone-crypto.ts",
-   "libs/shared/firebase-backup/src/lib/phone/phone-read.ts",
-   "libs/shared/firebase-backup/src/lib/sealed-value.ts",
-   "libs/shared/firebase-backup/src/phone.ts",
-   "libs/shared/firebase-backup/tsconfig.json",
-   "libs/shared/firebase-backup/tsconfig.lib.json",
-   "libs/shared/firebase-backup/tsconfig.spec.json",
-   "libs/shared/interfaces/src/lib/phone-app.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-pictures.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-phone.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-sections.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
   ]
  }
 }

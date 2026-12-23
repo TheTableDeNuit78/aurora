@@ -2,7 +2,6 @@ import { and, eq } from 'drizzle-orm';
 import { basename, dirname, join, parse } from 'node:path';
 import { getDatabase } from '../../database/connection';
 import * as schema from '../../database/schema';
-import { localFilms } from '../../services/local-film/local-film.server';
 import {
     moveArchiveProof,
     readArchiveFinalizations,
@@ -48,8 +47,7 @@ export function filesAt(
 /**
  * The row says where its files are now. Only a finished download still at the
  * old place is changed, all of it or nothing. `updatedAt` stays: it dates the
- * download and its details, which did not change. A player reading the film
- * goes on from there too.
+ * download and its details, which did not change.
  */
 export async function pointRowAt(
     id: number,
@@ -96,5 +94,4 @@ export async function pointRowAt(
         if (changes !== 1) throw new DownloadRowChangedError();
         if (movedProof) moveArchiveProof(tx, id, movedProof);
     });
-    localFilms.follow(film.from, film.to);
 }

@@ -71,6 +71,7 @@ import {
     isCatalogueAsked,
     keepPcCatalogueCounted,
 } from './pc-catalogue-counts';
+import { PhonePrepareService, phonePrepares } from './phone-prepare.service';
 import { isAccount, showsAccountPoster } from './account-poster';
 import {
     AccountCatalogue,
@@ -244,12 +245,23 @@ export class WorkspaceSourcesComponent {
             !!this.openAccount()?.serverUrl &&
             !!this.runtime.supportsXtreamSqliteDataSource
     );
+    private readonly phonePrepare = inject(PhonePrepareService);
+    /** 4.15: in the phone app, without a PC, it asks the provider itself. */
+    readonly phonePrepares = computed(() => {
+        const open = this.openAccount();
+        return !!open && !this.canPrepareOpen() && phonePrepares(open);
+    });
+    readonly phonePreparing = computed(() => {
+        const open = this.openAccount();
+        return !!open && this.phonePrepare.isPreparing(open._id);
+    });
     /** Held by a refresh, an import or a delete: Préparer and the bin wait. */
     readonly openAccountBusy = computed(() => {
         const open = this.openAccount();
         if (!open) return false;
         const refresh = this.injector.get(PlaylistRefreshActionService);
         return (
+            this.phonePreparing() ||
             this.injector.get(SourceActivityService).isBusy(open._id) ||
             refresh.isSourceBusy(open._id) ||
             (this.canPrepareOpen() && !refresh.canRefresh(open))
@@ -363,6 +375,10 @@ export class WorkspaceSourcesComponent {
     }
 
     prepareAccount(account: PlaylistMeta): void {
+        if (this.phonePrepares()) {
+            void this.phonePrepare.prepare(account);
+            return;
+        }
         this.injector.get(PlaylistRefreshActionService).refresh(account);
     }
 

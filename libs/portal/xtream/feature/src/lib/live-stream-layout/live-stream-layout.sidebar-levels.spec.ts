@@ -96,8 +96,6 @@ class StubGridListComponent {
     readonly type = input<string>();
     readonly auroraTiles = input(false);
     readonly listRows = input(false);
-    readonly firstScreenFirst = input(false);
-    readonly filling = signal(false);
     readonly countryScope = input<readonly object[] | null>(null);
     readonly countryLanguage = input('en');
     readonly favoriteIds = input<ReadonlySet<string> | null>(null);

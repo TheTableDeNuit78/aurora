@@ -1,0 +1,14 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+index bd32eea3..1402b68b 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+@@ -52,8 +52,7 @@ export async function prepareProviderLists(
+     }
+     // The open screens read them again once, and never under a film.
+     if (came > 0)
+-        void owner
+-            .catalogReloadGate()
++        void Promise.resolve()
+             .then(() => owner.reloadOpenCatalogs(playlistId));
+     return {
+         whole: came === types.length,

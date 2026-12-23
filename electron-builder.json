@@ -40,6 +40,8 @@
         "!**/*.map",
         "!**/better-sqlite3/prebuilds/!(win32-x64).node",
         "!**/better-sqlite3/{deps,src}{,/**/*}",
+        "!**/koffi/{doc,lib,vendor}{,/**/*}",
+        "!**/koffi/src/**/*.{asm,cc,def,hh,inc,S,txt}",
         "!**/node_modules/{@angular,@ngrx,@ngx-pwa,@standard-schema}{,/**/*}",
         "!**/node_modules/{angularx-qrcode,ansi-regex,ansi-styles,camelcase,cliui,color-convert,color-name,date-fns,dayjs,decamelize,dijkstrajs,emoji-regex,entities,epg-parser,es6-promise,events,find-up,get-caller-file,hls.js,is-fullwidth-code-point,locate-path,lodash.groupby,marked,mpegts.js,ngx-indexed-db,ngx-skeleton-loader,p-limit,p-locate,p-try,parse5,path-exists,pngjs,preact,qrcode,require-directory,require-main-filename,rxjs,sax,saxes,set-blocking,shaka-player,string-width,strip-ansi,tslib,which-module,wrap-ansi,xml-js,xmlchars,xz-decompress,y18n,yargs,yargs-parser,zod,zone.js}{,/**/*}"
     ],

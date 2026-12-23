@@ -1,6 +1,4 @@
 import { DestroyRef } from '@angular/core';
-import { createBrowserUserDataStorage } from '@iptvnator/services';
-import { forgetPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
 import {
     type AuroraCatalogType,
     type XtreamCategory,
@@ -15,7 +13,7 @@ import {
     sourceOf,
     type KeptHead,
 } from './provider-catalog-head';
-import { onMobileData, untouched } from './provider-catalog-quiet';
+import { onMobileData, sharedAsk, untouched } from './provider-catalog-quiet';
 import {
     PROVIDER_RECENT_TYPES,
     keepProviderRecent,
@@ -25,6 +23,7 @@ import type { XtreamCachedContentItem } from './pwa-cached-content';
 import {
     PWA_CATALOG_OBJECT_STORE,
     notePwaCatalogWritten,
+    type PwaCatalogLists,
     type PwaCatalogStore,
 } from './pwa-catalog-cache';
 import { normalizePwaCatalogContent } from './pwa-content-metadata';
@@ -275,39 +274,55 @@ async function askAgain(
     await untouched(owner.catalogReloadGate);
     // The Wi-Fi may have gone during a whole film.
     if (!isDue(lists)) return;
-    const playlist = await owner.getPlaylist(playlistId);
-    if (!playlist) return;
-    const credentials = credentialsOf(playlist);
-    // Asked by nobody: a failure says nothing on the screen.
-    const quiet = { suppressErrorLog: true };
-    const categories = await owner.apiService.getCategories(
-        credentials,
-        categoryTypeOf(type),
-        quiet
-    );
-    const rows: readonly XtreamCachedContentItem[] =
-        await owner.apiService.getStreams(credentials, type, quiet);
-    if (
-        !(await keep(
-            owner,
-            store,
-            playlistId,
-            credentials,
-            type,
-            categories,
-            rows
-        ))
-    )
-        return;
-    lists.savedAt = Date.now();
-    // The session left this account meanwhile: its next opening reads them.
-    if (!owner.contentCache.has(`${playlistId}-${type}-content`)) return;
-    owner.applyAuroraCatalog(playlistId, type, {
-        categories,
-        items: normalizePwaCatalogContent(rows, type),
-    });
+    if (!(await askProviderLists(owner, store, playlistId, type))) return;
     await owner.catalogReloadGate();
     owner.reloadOpenCatalogs(playlistId);
+}
+
+/**
+ * Asked at once, kept, and this session's when it holds this type: the day's
+ * update, or « Préparer » (4.15). `null`: nothing to take, he keeps his.
+ */
+export function askProviderLists(
+    owner: ProviderListsOwner,
+    store: PwaCatalogStore,
+    playlistId: string,
+    type: AuroraCatalogType
+): Promise<PwaCatalogLists | null> {
+    const key = keyOf(playlistId, type);
+    return sharedAsk(owner, key, async () => {
+        const playlist = await owner.getPlaylist(playlistId);
+        if (!playlist) return null;
+        const asked = credentialsOf(playlist);
+        // A failure says nothing on the screen by itself.
+        const quiet = { suppressErrorLog: true };
+        const categories = await owner.apiService.getCategories(
+            asked,
+            categoryTypeOf(type),
+            quiet
+        );
+        const rows: readonly XtreamCachedContentItem[] =
+            await owner.apiService.getStreams(asked, type, quiet);
+        if (
+            !(await keep(
+                owner,
+                store,
+                playlistId,
+                asked,
+                type,
+                categories,
+                rows
+            ))
+        )
+            return null;
+        const followed = followings.get(owner)?.lists.get(key);
+        if (followed) followed.savedAt = Date.now();
+        const items = normalizePwaCatalogContent(rows, type);
+        // Left by the session meanwhile: its next opening reads them.
+        if (owner.contentCache.has(`${playlistId}-${type}-content`))
+            owner.applyAuroraCatalog(playlistId, type, { categories, items });
+        return { categories, items };
+    });
 }
 
 /**
@@ -426,13 +441,12 @@ export async function keepProviderLists(
     if (taken) follow(owner, store, { playlistId, type, savedAt: Date.now() });
 }
 
-/** An account that leaves takes its lists with it, and his categories (4.5). */
+/** An account that leaves takes its lists with it. */
 export async function forgetProviderLists(
     owner: ProviderListsOwner,
     store: PwaCatalogStore,
     playlistId: string
 ): Promise<void> {
-    forgetPhoneCategories(createBrowserUserDataStorage(), playlistId);
     const following = followings.get(owner);
     const database = await store.open?.();
     if (!database) return;

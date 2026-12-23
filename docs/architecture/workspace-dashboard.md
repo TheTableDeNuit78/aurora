@@ -12,20 +12,12 @@ Related:
 - The dashboard is the default `/workspace` landing page.
 - It is a **rail-based** content surface (Netflix / Apple TV pattern), not a
   customizable widget grid.
-- There is no edit mode, drag-drop, or size stepper on the page. Each rail has
-  a persisted show/hide toggle (`Settings.dashboardRails`,
-  `DashboardRailsSettings` in
+- Layout order is static and curated — there is no edit mode, drag-drop, or
+  size stepper. Each rail has a persisted show/hide toggle
+  (`Settings.dashboardRails`, `DashboardRailsSettings` in
   `libs/shared/interfaces/src/lib/settings.interface.ts`, surfaced under
   Settings → Dashboard); every template rail is gated by
   `dashboardRails().<key>`. Rails additionally auto-hide when empty.
-- The order of the rails is his (idea 195): `Settings.dashboardRailOrder`, a
-  list of rail keys (every one but `hero`, which opens the page), edited under
-  the toggles with the arrows of the top bar's order
-  (`settings-order-list.component`). `normalizeDashboardRailOrder` drops an
-  unknown key and puts a missing one back at its place of origin, so a new rail
-  shows without a migration. The template writes each rail once, in an
-  `<ng-template #key>`, and draws them in `railOrder()`: the DOM order, never
-  the CSS `order`, so the keyboard and a screen reader follow it.
 - First-run users see the shared welcome empty-state with a single primary
   CTA to add their first playlist.
 
@@ -81,8 +73,7 @@ Render rules:
    slow rail does not hide already available content. A rail skeleton is a
    `lib-dashboard-rail-skeleton` with the layout of the rail it precedes,
    sized from the rail's own geometry partial, so the rail replaces it at the
-   same height (UI guidelines, Loading States). None opens above a rail that
-   already has cards; "above" is read in `railOrder()`.
+   same height (UI guidelines, Loading States).
 2. `hasPlaylists() === false` → render `<app-empty-state [type]="'welcome-dashboard'">`
    full-bleed. All rails and the hero are skipped.
 3. The hero (`lib-dashboard-hero`) renders when it has at least one slide;
@@ -607,9 +598,9 @@ Current workflow:
 
 Intentionally out of scope:
 
-1. Customizable layout (drag/drop, resize, rails placed freely). (Per-rail
-   show/hide toggles and the order of the rails have since shipped, in
-   Settings — see Summary.)
+1. Customizable layout (drag/drop, resize, freeform reordering). The rail
+   order stays curated and opinionated. (Per-rail show/hide toggles have
+   since shipped via `Settings.dashboardRails` — see Summary.)
 2. Freeform widget grid with collision management.
 3. External data rails such as RSS, sports, or news adapters.
 4. Per-user A/B variants of rail ordering.

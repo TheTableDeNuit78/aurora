@@ -2,7 +2,6 @@ import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
 import { HlsFatalRecovery } from '../web-video-support/hls-fatal-recovery';
 import { HLS_LIVE_HELD } from '../web-video-support/hls-live-held';
 import { hlsWorkerConfig } from '../web-video-support/hls-worker-config';
-import { PausedCut } from '../web-video-support/paused-cut';
 import type { HtmlVideoMpegTsConfig } from './html-video-mpegts';
 import {
     emitFatalHlsPlaybackError,
@@ -39,7 +38,6 @@ export class HtmlVideoHls {
             play: () => this.config.play(),
             onReconnecting: () => this.config.onReconnecting?.(),
             askPlace: this.config.askPlace?.(),
-            pausedCut: new PausedCut(this.config),
         });
         // A replaced engine's late events are not the channel's.
         hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {

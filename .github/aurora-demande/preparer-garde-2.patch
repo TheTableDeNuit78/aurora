@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
+index 11671d41..df9eec97 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
+@@ -64,7 +64,7 @@ export class PhonePrepareService {
+             // set aside after two silences would refuse these lists unasked.
+             await resetHostConnectivityGuard(
+                 this.injector.get(DataService),
+-                account.serverUrl
++                account._id
+             );
+             const lists = await this.injector
+                 .get(PwaXtreamDataSource)

@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
+index 11671d41..932122c2 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
+@@ -53,7 +53,7 @@ export class PhonePrepareService {
+         const id = account._id;
+         if (this.isPreparing(id)) return;
+         const types = normalizeXtreamContentTypes(account.xtreamContentTypes);
+-        if (types.length === 0) {
++        if (types.length < 0) {
+             this.say('NOTHING_SELECTED', account, 6000);
+             return;
+         }

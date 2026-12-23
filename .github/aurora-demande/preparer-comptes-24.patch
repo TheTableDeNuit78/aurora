@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
+index 11671d41..24f75698 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
+@@ -108,7 +108,7 @@ export class PhonePrepareService {
+                                 '/workspace',
+                                 'xtreams',
+                                 account._id,
+-                                movies > 0 ? 'vod' : 'series',
++                                movies >= 0 ? 'vod' : 'series',
+                             ],
+                             { state: { [CATALOG_SORT_STATE]: 'date-desc' } }
+                         )

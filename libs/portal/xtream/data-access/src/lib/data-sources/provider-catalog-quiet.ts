@@ -1,6 +1,6 @@
 /**
  * When the phone app may ask the provider for its lists again (3.39, 3.42):
- * not on his mobile data, nor under his finger.
+ * not on his mobile data, nor under his finger, nor twice at once (4.15).
  */
 
 /**
@@ -34,6 +34,24 @@ export async function untouched(
         // At once when nothing plays. After a film, his finger is back.
         if (Date.now() - asked < UNTOUCHED_MS) return;
     }
+}
+
+const asking = new WeakMap<object, Map<string, Promise<unknown>>>();
+
+/** The same lists asked again while they come: what is on its way, shared. */
+export function sharedAsk<T>(
+    owner: object,
+    key: string,
+    ask: () => Promise<T>
+): Promise<T> {
+    const onTheWay = asking.get(owner) ?? new Map<string, Promise<unknown>>();
+    asking.set(owner, onTheWay);
+    let asked = onTheWay.get(key) as Promise<T> | undefined;
+    if (!asked) {
+        asked = ask().finally(() => onTheWay.delete(key));
+        onTheWay.set(key, asked);
+    }
+    return asked;
 }
 
 function noFinger(): Promise<void> {

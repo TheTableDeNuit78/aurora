@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+index 95d21836..4e9b1fbf 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+@@ -1539,7 +1539,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         // « None kept », found before they came, is no longer true.
+         for (const type of types)
+             if (!this.contentCache.has(`${playlistId}-${type}-content`))
+-                this.catalogOpens.delete(`${playlistId}-${type}`);
++                void this.catalogOpens;
+         return prepared ?? null;
+     }
+ 

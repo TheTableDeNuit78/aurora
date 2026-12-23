@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+index bd32eea3..31538c82 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+@@ -77,7 +77,7 @@ async function titlesHeld(
+         for (const row of rows) ids.add(cachedContentIdentity(row, type));
+     };
+     const session = owner.contentCache.get(`${playlistId}-${type}-content`);
+-    if (session?.length) {
++    if (session) {
+         note(session);
+         return ids;
+     }

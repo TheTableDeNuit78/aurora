@@ -7,7 +7,7 @@ import type {
 import { DownloadsService } from './downloads.service';
 
 /**
- * « Déplacer vers… » and « Retrouver… » (idea 145): the page names
+ * « Déplacer vers… » and « Retrouver le fichier… » (idea 145): the page names
  * downloads, Electron opens Windows' own dialog and answers what became of
  * them. Kept for the whole app: a copy to another disk goes on when the page
  * is left, and its progress is still there on the way back. Never throws.

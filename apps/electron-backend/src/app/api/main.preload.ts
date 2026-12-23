@@ -34,6 +34,7 @@ import {
     ANNOUNCE_PLAYLIST_OPEN_LISTENER,
     OPEN_FILE,
     DATABASE_CHECK_RUNNING,
+    GAME_WHEN_OVER,
     WINDOW_BACK_REQUESTED,
     WINDOW_FOCUS_APP,
     WINDOW_MINI_FLOAT_ON_TOP,
@@ -516,6 +517,7 @@ const electronApi: ElectronBridgeApi = {
     },
     toggleFullScreenWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_FULLSCREEN),
     databaseCheckRunning: () => ipcRenderer.invoke(DATABASE_CHECK_RUNNING),
+    whenGameOver: () => ipcRenderer.invoke(GAME_WHEN_OVER),
     onWindowBackRequested: (
         callback: (source: ElectronBridgeBackGestureSource) => void
     ) => {

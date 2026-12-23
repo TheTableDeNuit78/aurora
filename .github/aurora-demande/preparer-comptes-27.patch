@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
+index 11671d41..52d612ca 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
+@@ -88,7 +88,7 @@ export class PhonePrepareService {
+         series: number
+     ): void {
+         const titles = xtreamNewTitlesText(this.translate, { movies, series });
+-        if (!titles) {
++        if (titles === null) {
+             this.say('UPDATED', account, 3000);
+             return;
+         }

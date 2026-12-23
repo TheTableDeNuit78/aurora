@@ -100,23 +100,12 @@ export class ControlsTimelinePicture {
     }
 
     private follow(seconds: number | null): void {
-        const file = seconds === null ? '' : this.file();
-        if (seconds !== null && file) {
-            this.frames.show(file, seconds);
+        const url = seconds === null ? '' : this.video()?.currentSrc;
+        if (seconds !== null && url && isLocalFilmUrl(url)) {
+            this.frames.show(url, seconds);
         } else {
             this.frames.rest();
         }
-    }
-
-    /**
-     * The address of the film's file, if it is on this PC's disk. The title
-     * says it too while the player reads the relay that converts its sound:
-     * the picture needs none.
-     */
-    private file(): string {
-        const video = this.video();
-        const title = this.title?.resolvedPlayback?.().streamUrl;
-        return (video && [video.currentSrc, title].find(isLocalFilmUrl)) || '';
     }
 
     private video(): HTMLVideoElement | null {

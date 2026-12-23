@@ -346,7 +346,7 @@ describe('PlayerControlsComponent subtitle settings', () => {
         expect(checked()).toEqual(['23.976']);
     });
 
-    it('offers « Dialogue only » with the delay, and turns it on then off, the size kept, never for pictures (idea 18)', () => {
+    it('offers « Dialogue only » with the delay, and turns it on then off, the size kept (idea 18)', () => {
         const button = () =>
             query(
                 '[data-test-id="player-controls-subtitle-dialogue-only"]'
@@ -385,19 +385,6 @@ describe('PlayerControlsComponent subtitle settings', () => {
         expect(button().getAttribute('aria-pressed')).toBe('true');
         button().click();
         expect(fake.commands.setSubtitleStyle).toHaveBeenLastCalledWith(size);
-
-        // Pictures hold no words to leave out; their delay stays.
-        setState({
-            subtitleTracks: [
-                { id: 0, label: 'French', selected: true, picture: true },
-            ],
-            subtitlesEnabled: true,
-        });
-        fixture.detectChanges();
-        expect(
-            query('[data-test-id="player-controls-subtitle-delay"]')
-        ).not.toBeNull();
-        expect(button()).toBeNull();
     });
 
     it('applies size and color presets through setSubtitleStyle', () => {

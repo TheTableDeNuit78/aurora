@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
+index 095b8a88..559cd857 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
+@@ -261,7 +261,6 @@ export class WorkspaceSourcesComponent {
+         if (!open) return false;
+         const refresh = this.injector.get(PlaylistRefreshActionService);
+         return (
+-            this.phonePreparing() ||
+             this.injector.get(SourceActivityService).isBusy(open._id) ||
+             refresh.isSourceBusy(open._id) ||
+             (this.canPrepareOpen() && !refresh.canRefresh(open))
