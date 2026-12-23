@@ -1,6 +1,4 @@
-import { wantFilm } from './film-wanted';
-import type { PlayerLiveHeld, PlayerStatus } from './player-controls.model';
-import { isCutInPause } from './web-video-cut-in-pause';
+import type { PlayerStatus } from './player-controls.model';
 
 const HAVE_FUTURE_DATA = 3;
 const NETWORK_EMPTY = 0;
@@ -48,7 +46,7 @@ export function toggleVideoPlay(video: HTMLVideoElement | null): void {
         return;
     }
     if (video.paused || video.ended) {
-        wantFilm(video, () => void video.play().catch(() => undefined));
+        void video.play().catch(() => undefined);
     } else {
         video.pause();
     }
@@ -65,13 +63,11 @@ export function applyVideoCurrentTime(
     }
     const duration = getDuration();
     const upperBound = Number.isFinite(duration) ? duration : seconds;
-    wantFilm(video, () => {
-        try {
-            video.currentTime = Math.max(0, Math.min(seconds, upperBound));
-        } catch {
-            // Some media implementations reject writes while changing source.
-        }
-    });
+    try {
+        video.currentTime = Math.max(0, Math.min(seconds, upperBound));
+    } catch {
+        // Some media implementations reject writes while changing source.
+    }
 }
 
 export function applyVideoVolume(
@@ -175,64 +171,6 @@ export function jumpVideoTowardLive(
     }
 }
 
-/**
- * Left alone at the old end of what a live channel holds. The browser, its
- * memory full, only frees what is behind the picture: from the very end it
- * would find nothing, and the channel would stop coming in.
- */
-export const LIVE_HELD_MARGIN_SECONDS = 15;
-
-/** Idea 43: the unbroken stretch of a live channel held around the picture. */
-export function readLiveHeld(
-    video: HTMLVideoElement | null
-): PlayerLiveHeld | null {
-    try {
-        const ranges = video?.buffered;
-        const place = video?.currentTime ?? NaN;
-        for (let at = 0; at < (ranges?.length ?? 0); at += 1) {
-            const start = ranges?.start(at) ?? NaN;
-            const end = ranges?.end(at) ?? NaN;
-            if (start <= place && place <= end) {
-                return {
-                    behindSeconds: Math.max(
-                        0,
-                        place - start - LIVE_HELD_MARGIN_SECONDS
-                    ),
-                    aheadSeconds: Math.max(
-                        0,
-                        end - place - LIVE_EDGE_MARGIN_SECONDS
-                    ),
-                };
-            }
-        }
-    } catch {
-        // The source is changing: nothing is held.
-    }
-    return null;
-}
-
-/** ±10 s on a live channel, never out of what is held. */
-export function jumpInsideLive(
-    video: HTMLVideoElement | null,
-    deltaSeconds: number
-): void {
-    const held = readLiveHeld(video);
-    if (!video || !held || !Number.isFinite(deltaSeconds)) {
-        return;
-    }
-    const step = Math.max(
-        -held.behindSeconds,
-        Math.min(deltaSeconds, held.aheadSeconds)
-    );
-    if (step !== 0) {
-        try {
-            video.currentTime += step;
-        } catch {
-            // A source that refuses the jump stays where it is.
-        }
-    }
-}
-
 function lastRangeEnd(ranges: TimeRanges | null | undefined): number | null {
     try {
         const count = ranges?.length ?? 0;
@@ -304,9 +242,6 @@ export function readVideoIsLive(
 export function mapVideoStatus(video: HTMLVideoElement | null): PlayerStatus {
     if (!video) {
         return 'idle';
-    }
-    if (isCutInPause(video)) {
-        return 'paused';
     }
     if (video.error) {
         return 'error';

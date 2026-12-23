@@ -172,7 +172,7 @@ export const routes: Routes = [
             {
                 path: 'sources',
                 loadComponent: () =>
-                    import('@iptvnator/workspace/shell/feature').then(
+                    import('@iptvnator/workspace/shell/feature/sources').then(
                         (c) => c.WorkspaceSourcesComponent
                     ),
             },

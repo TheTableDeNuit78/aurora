@@ -348,6 +348,10 @@ export class SeasonDownloadPresenter {
             download.fileAvailability === 'available' &&
             download.filePath
         ) {
+            const adapter = this.sources()?.adapter();
+            if (await adapter?.playHere?.(row.episode, download.filePath)) {
+                return;
+            }
             await this.downloadsService.playDownload(download.filePath);
         }
     }

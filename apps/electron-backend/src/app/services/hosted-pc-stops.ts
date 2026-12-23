@@ -7,7 +7,7 @@ import {
     type AuroraElsewhereStop,
     type HostedServerParentMessage,
 } from '@iptvnator/shared/interfaces';
-import { noteStops } from './streams-let-go';
+import { downloadsCut, noteStops } from './streams-let-go';
 
 interface PcStopsWorker {
     postMessage(message: HostedServerParentMessage): void;
@@ -59,7 +59,10 @@ export function createHostedPcStops() {
 
 export const hostedPcStops = createHostedPcStops();
 
-/** Only the PC's main page gives its stops (`checkSender`). */
+/**
+ * Only the PC's main page gives its stops (`checkSender`). It hears back the
+ * downloads the provider cut (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
+ */
 export function registerHostedPcStops(
     checkSender: (event: IpcMainInvokeEvent) => void
 ): void {
@@ -68,6 +71,7 @@ export function registerHostedPcStops(
         (event, value: unknown, reading: unknown) => {
             checkSender(event);
             hostedPcStops.set(value, reading);
+            return downloadsCut();
         }
     );
 }

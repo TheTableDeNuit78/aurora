@@ -18,8 +18,10 @@ import type {
     PlayerSubtitleStyle,
     PlayerTrack,
 } from './player-controls.model';
-import { DEFAULT_SUBTITLE_STYLE } from './subtitle-style';
-import { followPhoneUpright } from './touch-phone';
+import {
+    DEFAULT_SUBTITLE_STYLE,
+    type SubtitleFrameRate,
+} from './subtitle-style';
 import {
     injectSubtitleFallback,
     interfaceLocale,
@@ -34,11 +36,9 @@ import {
     canJumpNowhere,
     hasSeekableRange,
     isVideoStalled,
-    jumpInsideLive,
     jumpVideoTowardLive,
     mapVideoStatus,
     normalizeVideoDuration,
-    readLiveHeld,
     readVideoDuration,
     readVideoIsLive,
     readVideoVolume,
@@ -71,6 +71,9 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
     setSubtitleDelay?: (seconds: number) => void | Promise<void>;
     /** Runtime gate for the delay UI (e.g. only once a file is loaded). */
     canAdjustSubtitleDelay?: () => boolean;
+    /** Idea 19: undefined unless a loaded file is the subtitle shown. */
+    getSubtitleFrameRate?: () => SubtitleFrameRate | undefined;
+    setSubtitleFrameRate?: (rate: SubtitleFrameRate) => void;
     getSubtitleStyle?: () => PlayerSubtitleStyle;
     setSubtitleStyle?: (style: PlayerSubtitleStyle) => void | Promise<void>;
     getQualityLevels?: () => PlayerTrack[];
@@ -117,13 +120,6 @@ export class WebVideoControlsAdapter implements PlayerController {
     /** One of `pictureFormats`; a new player starts with the whole picture. */
     private pictureFormat = 'no';
     private readonly pictureFormats = supportedPictureFormats();
-    /**
-     * 3R-TEL-FORMAT-COUCHE-SEULEMENT-F1 (Hugo, 22 Dec 2026 at 23:53: « ne pas
-     * le faire en vertical juste en horitontal »): held upright, a phone shows
-     * the whole picture and offers no format; the one chosen comes back when
-     * it lies down.
-     */
-    private upright = false;
 
     /** Bumped whenever DOM or engine-specific state must be re-read. */
     private readonly tick = signal(0);
@@ -169,7 +165,6 @@ export class WebVideoControlsAdapter implements PlayerController {
         return {
             ...DEFAULT_PLAYER_CAPABILITIES,
             seek: !isLive,
-            liveBack: isLive && !this.opts.timeline?.(),
             volume: true,
             playbackSpeed: true,
             fullscreen: true,
@@ -182,7 +177,7 @@ export class WebVideoControlsAdapter implements PlayerController {
                 (this.opts.canAdjustSubtitleDelay?.() ?? true),
             subtitleStyle: typeof this.opts.setSubtitleStyle === 'function',
             qualityLevels: hasQualityLevels,
-            aspectRatio: !this.upright,
+            aspectRatio: true,
             pictureInPicture: pictureInPicture.supported,
             seriesNavigation: !isLive && this.seriesNavigation() !== null,
         };
@@ -224,8 +219,6 @@ export class WebVideoControlsAdapter implements PlayerController {
         // 0. Its timeline stays a timeline (time left, end time); its jumps go.
         const jumpsBlocked =
             canSeek && timeline === null && canJumpNowhere(video);
-        const liveHeld =
-            isLive && timeline === null ? readLiveHeld(video) : null;
 
         return {
             // C1, C2: a burst of jumps holds the element empty until its
@@ -246,12 +239,12 @@ export class WebVideoControlsAdapter implements PlayerController {
             isLive,
             canSeek,
             ...(jumpsBlocked ? { jumpsBlocked } : {}),
-            ...(liveHeld ? { liveHeld } : {}),
             volume: readVideoVolume(video),
             audioTracks,
             subtitleTracks,
             subtitlesEnabled: subtitleTracks.some((track) => track.selected),
             subtitleDelaySeconds: this.opts.getSubtitleDelay?.() ?? 0,
+            subtitleFrameRate: this.opts.getSubtitleFrameRate?.(),
             subtitleStyle:
                 this.opts.getSubtitleStyle?.() ?? DEFAULT_SUBTITLE_STYLE,
             filmSubtitles: this.opts.getFilmSubtitles?.() ?? null,
@@ -303,15 +296,6 @@ export class WebVideoControlsAdapter implements PlayerController {
                 }
                 return;
             }
-            if (
-                Number.isFinite(delta) &&
-                readVideoIsLive(this.video, this.opts)
-            ) {
-                jumpInsideLive(this.video, delta);
-                // The place is read at once: the delay follows it.
-                this.refresh();
-                return;
-            }
             applyVideoCurrentTime(
                 this.video,
                 (this.video?.currentTime ?? 0) + delta,
@@ -349,6 +333,10 @@ export class WebVideoControlsAdapter implements PlayerController {
             applyTrackSelection(this.opts.setSubtitleDelay, seconds, () =>
                 this.refresh()
             ),
+        setSubtitleFrameRate: (rate) => {
+            this.opts.setSubtitleFrameRate?.(rate);
+            this.refresh();
+        },
         setSubtitleStyle: (style) =>
             applyTrackSelection(this.opts.setSubtitleStyle, style, () =>
                 this.refresh()
@@ -366,7 +354,7 @@ export class WebVideoControlsAdapter implements PlayerController {
                 return;
             }
             this.pictureFormat = value;
-            this.drawPicture(this.video);
+            applyPictureFormat(this.video, value);
             this.refresh();
         },
         togglePictureInPicture: () => this.pictureInPicture.toggle(),
@@ -386,28 +374,20 @@ export class WebVideoControlsAdapter implements PlayerController {
 
         const onEvent = () => {
             if (this.video === video && this.bindingGeneration === generation) {
-                this.drawPicture(video);
+                applyPictureFormat(video, this.pictureFormat);
                 this.refresh();
             }
         };
         for (const eventName of WEB_VIDEO_EVENTS) {
             video.addEventListener(eventName, onEvent);
         }
-        // Says it at once, which primes the initial snapshot.
-        const stopFollowing = followPhoneUpright((upright) => {
-            this.upright = upright;
-            onEvent();
-        });
         this.detachFn = () => {
-            stopFollowing();
             for (const eventName of WEB_VIDEO_EVENTS) {
                 video.removeEventListener(eventName, onEvent);
             }
         };
-    }
-
-    private drawPicture(video: HTMLVideoElement): void {
-        applyPictureFormat(video, this.upright ? 'no' : this.pictureFormat);
+        // Prime the initial snapshot.
+        onEvent();
     }
 
     /**

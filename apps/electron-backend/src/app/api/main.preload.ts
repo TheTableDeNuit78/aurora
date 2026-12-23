@@ -125,20 +125,6 @@ const WAITED_ARRIVAL_NOTICE_CLOSE = 'WAITED_ARRIVAL:NOTICE_CLOSE';
 const WAITED_ARRIVAL_NOTICE_CLICKED = 'WAITED_ARRIVAL:NOTICE_CLICKED';
 const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
 const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
-const PLAYBACK_REDEMAND_ASKED = 'PLAYBACK:REDEMAND_ASKED';
-const PLAYBACK_REDEMAND_ANSWERED = 'PLAYBACK:REDEMAND_ANSWERED';
-
-// Always answered: before any player is there, nothing holds a request back.
-type FilmMayGoOn = (url: string, cut: boolean) => Promise<boolean>;
-let filmMayGoOn: FilmMayGoOn = async () => true;
-ipcRenderer.on(
-    PLAYBACK_REDEMAND_ASKED,
-    (_event, question: number, url: string, cut: boolean) => {
-        const answer = (mayGoOn: boolean) =>
-            ipcRenderer.send(PLAYBACK_REDEMAND_ANSWERED, question, mayGoOn);
-        filmMayGoOn(url, cut).then(answer, () => answer(false));
-    }
-);
 
 const dbSaveContentProgressListeners = new Set<
     (
@@ -554,9 +540,6 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke(PLAYBACK_SET_KEEP_AWAKE, active === true),
     notePlaybackCut: (cut: PlaybackCut) =>
         ipcRenderer.invoke(PLAYBACK_NOTE_CUT, cut),
-    onFilmRedemand: (mayGoOn: FilmMayGoOn) => {
-        filmMayGoOn = mayGoOn;
-    },
     fetchPlaylistByUrl: (
         url: string,
         title?: string,
@@ -860,13 +843,8 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_COUNT_CONTENT_BY_TYPE', playlistId),
     dbTitlesToldApartByCountry: (playlistId: string) =>
         ipcRenderer.invoke('DB_TITLES_TOLD_APART_BY_COUNTRY', playlistId),
-    dbGetContent: (playlistId: string, type: string, form?: 'columns') =>
-        ipcRenderer.invoke(
-            'DB_GET_CONTENT',
-            playlistId,
-            type,
-            ...(form === undefined ? [] : [form])
-        ),
+    dbGetContent: (playlistId: string, type: string) =>
+        ipcRenderer.invoke('DB_GET_CONTENT', playlistId, type),
     dbSaveContent: (
         playlistId: string,
         streams: ElectronBridgeXtreamContentStream[],
@@ -1243,12 +1221,15 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DOWNLOADS_GET_DEFAULT_FOLDER'),
     downloadsFolderExists: (folder: string) =>
         ipcRenderer.invoke('DOWNLOADS_FOLDER_EXISTS', folder),
+    downloadsDiskSpace: () => ipcRenderer.invoke('DOWNLOADS_DISK_SPACE'),
     downloadsSelectFolder: (defaultPath?: string) =>
         ipcRenderer.invoke('DOWNLOADS_SELECT_FOLDER', defaultPath),
     downloadsRevealFile: (filePath: string) =>
         ipcRenderer.invoke('DOWNLOADS_REVEAL_FILE', filePath),
     downloadsPlayFile: (filePath: string) =>
         ipcRenderer.invoke('DOWNLOADS_PLAY_FILE', filePath),
+    downloadsOpenFileHere: (filePath: string) =>
+        ipcRenderer.invoke('DOWNLOADS_OPEN_FILE_HERE', filePath),
     downloadsClearCompleted: (playlistId?: string) =>
         ipcRenderer.invoke('DOWNLOADS_CLEAR_COMPLETED', playlistId),
     onDownloadsUpdate: (callback: () => void) => {

@@ -22,6 +22,7 @@ import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import {
     PlaybackPositionData,
     PlayerContentInfo,
+    LocalFilmCopy,
     ResolvedPortalPlayback,
     XtreamVodDetails,
     XtreamVodInfo,
@@ -153,12 +154,14 @@ export class VodDetailsPlaybackService {
      */
     buildVodPlayback(
         vodItem: XtreamVodDetails | null,
-        resume: boolean
+        resume: boolean,
+        localUrl?: string
     ): ResolvedPortalPlayback | null {
         const playback = buildXtreamVodPlayback({
             vodItem,
             playlist: this.xtreamStore.currentPlaylist(),
-            streamUrlOf: (item) => this.xtreamStore.constructVodStreamUrl(item),
+            streamUrlOf: (item) =>
+                localUrl ?? this.xtreamStore.constructVodStreamUrl(item),
             routeVodId: this.bindings()?.vodId(),
             // The ROUTE copy's row, not the last position seen: Resume starts
             // the route's stream, and an alternative's timecode belongs to a
@@ -199,6 +202,23 @@ export class VodDetailsPlaybackService {
     async resumeVod(vodItem: XtreamVodDetails | null): Promise<boolean> {
         const playback = this.buildVodPlayback(vodItem, true);
         return playback ? await this.startPlayback(playback) : false;
+    }
+
+    /**
+     * Idea 130: the downloaded copy, through the same start as the
+     * provider's — the same position, « seen » and history. Its address is
+     * no account's: « Compte plein » asks nothing for it.
+     */
+    async playLocalCopy(
+        vodItem: XtreamVodDetails | null,
+        copy: LocalFilmCopy,
+        resume: boolean
+    ): Promise<boolean> {
+        const { localFile, streamUrl } = copy;
+        const playback = this.buildVodPlayback(vodItem, resume, streamUrl);
+        return playback
+            ? await this.startPlayback({ ...playback, localFile })
+            : false;
     }
 
     closeInlinePlayer(): void {

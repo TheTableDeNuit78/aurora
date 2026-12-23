@@ -1,4 +1,4 @@
-import { FULL_PLAYER_STATE_KEY } from '@iptvnator/shared/interfaces';
+const FULL_ENTRY = 'auroraMiniPlayerFull';
 
 /** Our own `history.back()`s still to come: the window outlives a service. */
 let ownBacks = 0;
@@ -8,7 +8,7 @@ export function isFullEntry(state: unknown): boolean {
     return (
         !!state &&
         typeof state === 'object' &&
-        (state as Record<string, unknown>)[FULL_PLAYER_STATE_KEY] === true
+        (state as Record<string, unknown>)[FULL_ENTRY] === true
     );
 }
 
@@ -19,7 +19,7 @@ export function addFullEntry(history: History | undefined): void {
     }
     const state =
         history.state && typeof history.state === 'object' ? history.state : {};
-    history.pushState({ ...state, [FULL_PLAYER_STATE_KEY]: true }, '');
+    history.pushState({ ...state, [FULL_ENTRY]: true }, '');
 }
 
 /**

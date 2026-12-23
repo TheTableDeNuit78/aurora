@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-runtime.ts b/apps/electron-backend/src/app/events/database/download-runtime.ts
+index ad4ff57..c607e68 100644
+--- a/apps/electron-backend/src/app/events/database/download-runtime.ts
++++ b/apps/electron-backend/src/app/events/database/download-runtime.ts
+@@ -385,7 +385,6 @@ async function startDownload(task: DownloadTask): Promise<void> {
+         const progress = await (task.catchup
+             ? transferCatchupToPartialFile(db, task, reservation)
+             : transferWithReconnects(db, task, reservation));
+-        leavePlace(task);
+         if (await settleStop(db, task)) return;
+ 
+         await completeDownloadFromPartial(db, task, reservation, progress);

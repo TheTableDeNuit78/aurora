@@ -13,27 +13,15 @@
     />
 }
 
-<!-- A new element each time: its 700 ms start over with it. One that takes
-     another's place starts past the fade-in (18 %), or it would blink. -->
-@for (fb of [feedback.current()]; track fb?.key) {
-    @if (fb) {
-        <div
-            class="player-controls__feedback"
-            [attr.data-feedback-key]="fb.key"
-            [class.player-controls__feedback--aim]="fb.detail"
-            [style.animation-delay.ms]="fb.again ? -126 : null"
-            [style.animation-name]="fb.held ? 'none' : null"
-            aria-hidden="true"
-        >
-            @if (fb.icon) {
-                <mat-icon [svgIcon]="fb.icon" />
-            }
-            <span>{{ fb.label }}</span>
-            @if (fb.detail) {
-                <small>{{ fb.detail }}</small>
-            }
-        </div>
-    }
+@if (feedback.current(); as fb) {
+    <div
+        class="player-controls__feedback"
+        [attr.data-feedback-key]="fb.key"
+        aria-hidden="true"
+    >
+        <mat-icon [svgIcon]="fb.icon" />
+        <span>{{ fb.label }}</span>
+    </div>
 }
 
 @if (topChrome.showTopScrim()) {
@@ -187,7 +175,6 @@
             [canSeek]="state().canSeek"
             [isLive]="state().isLive"
             [liveLag]="liveLag.text()"
-            [held]="jumps.held()"
             [remaining]="remainingTimeText()"
             [endsAt]="endTime.text()"
             (scrubInput)="onTimelineInput($event)"
@@ -303,22 +290,6 @@
             </div>
 
             <div class="player-controls__transport">
-                @if (channelButtons.shown()) {
-                    <button
-                        mat-icon-button
-                        type="button"
-                        class="player-controls__button"
-                        data-test-id="player-controls-channel-before"
-                        [disabled]="channelButtons.alone()"
-                        (click)="channelButtons.zap('previous')"
-                        [attr.aria-label]="
-                            'EMBEDDED_MPV.PLAYER.CHANNEL_BEFORE' | translate
-                        "
-                    >
-                        <mat-icon svgIcon="skip_previous" />
-                    </button>
-                }
-
                 @if (capabilities().seriesNavigation) {
                     <button
                         mat-icon-button
@@ -339,12 +310,12 @@
                     </button>
                 }
 
-                @if (jumps.shown()) {
+                @if (capabilities().seek) {
                     <button
                         mat-icon-button
                         type="button"
                         class="player-controls__button"
-                        [disabled]="!jumps.canGoBack()"
+                        [disabled]="!state().canSeek"
                         (click)="seekBy(-10)"
                         [attr.aria-label]="
                             'EMBEDDED_MPV.PLAYER.BACK_10_SECONDS' | translate
@@ -381,12 +352,12 @@
                     <mat-icon [svgIcon]="isPaused() ? 'play_arrow' : 'pause'" />
                 </button>
 
-                @if (jumps.shown()) {
+                @if (capabilities().seek) {
                     <button
                         mat-icon-button
                         type="button"
                         class="player-controls__button"
-                        [disabled]="!jumps.canGoForward()"
+                        [disabled]="!state().canSeek"
                         (click)="seekBy(10)"
                         [attr.aria-label]="
                             'EMBEDDED_MPV.PLAYER.FORWARD_10_SECONDS' | translate
@@ -415,22 +386,6 @@
                             'EMBEDDED_MPV.PLAYER.NEXT_EPISODE' | translate
                         "
                         matTooltipPosition="above"
-                    >
-                        <mat-icon svgIcon="skip_next" />
-                    </button>
-                }
-
-                @if (channelButtons.shown()) {
-                    <button
-                        mat-icon-button
-                        type="button"
-                        class="player-controls__button"
-                        data-test-id="player-controls-channel-after"
-                        [disabled]="channelButtons.alone()"
-                        (click)="channelButtons.zap('next')"
-                        [attr.aria-label]="
-                            'EMBEDDED_MPV.PLAYER.CHANNEL_AFTER' | translate
-                        "
                     >
                         <mat-icon svgIcon="skip_next" />
                     </button>

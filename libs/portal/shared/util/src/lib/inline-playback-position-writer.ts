@@ -1,8 +1,7 @@
 import type { Signal } from '@angular/core';
-import {
-    createPhoneAppFilmTeller,
-    type PlaybackPositionData,
-    type ResolvedPortalPlayback,
+import type {
+    PlaybackPositionData,
+    ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 
 /**
@@ -22,9 +21,6 @@ import {
  * bien enregistrer la dernière position ») — closing the window or quitting
  * the app tears the page down without the player ever being closed, so no
  * caller gets the chance to `flush()`: up to 15s were lost.
- *
- * In the phone app, each believed second is the app's to know too: closed in
- * front of the user, the page writes nothing more (`phone-app-film.ts`).
  */
 
 /** The player fires ~4x/second; persisting that often would hammer SQLite. */
@@ -121,7 +117,6 @@ export function createInlinePlaybackPositionWriter(
     const page = typeof window === 'undefined' ? null : window;
     /** Whether the page-exit listener is on `page` right now. */
     let hooked = false;
-    const phoneFilm = createPhoneAppFilmTeller();
 
     /**
      * Every change of `pending` goes through here, so the page-exit listener
@@ -162,7 +157,6 @@ export function createInlinePlaybackPositionWriter(
     const write = (playlistId: string, position: PlaybackPositionData) => {
         lastSaveTime = Date.now();
         hold(null);
-        phoneFilm.tell(playlistId, position, true);
         config.save(playlistId, position);
         config.onSaved?.(position);
     };
@@ -235,7 +229,6 @@ export function createInlinePlaybackPositionWriter(
                 now - lastSaveTime > throttleMs ||
                 (seeked && now - lastSaveTime >= SEEK_MIN_GAP_MS);
             if (!due) {
-                phoneFilm.tell(playlistId, position);
                 hold({ playlistId, position });
                 return true;
             }
@@ -253,7 +246,6 @@ export function createInlinePlaybackPositionWriter(
             resumeSettled = false;
             hold(null);
             lastSeen = null;
-            phoneFilm.forget();
         },
     };
 }

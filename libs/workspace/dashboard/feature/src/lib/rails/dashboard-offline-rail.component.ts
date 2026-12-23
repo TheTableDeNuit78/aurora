@@ -14,6 +14,8 @@ import {
     DownloadsService,
     NetworkStatusService,
 } from '@iptvnator/services';
+import { withPlayOnArrival } from '@iptvnator/portal/shared/util';
+import { playsOnItsSheet } from '@iptvnator/shared/interfaces';
 import {
     DashboardDataService,
     DashboardProviderStatusService,
@@ -38,9 +40,8 @@ function stamp(value: string | undefined): number {
 /**
  * What can be watched without a network: the finished downloads whose file
  * is still on the disk (the main process checks each file on every list,
- * `library-rescan.ts`), the one finished last first. A file played by the
- * system's player keeps no position here, so the old Aurora's « started
- * first » has nothing to read: the newest is what was just fetched for it.
+ * `library-rescan.ts`), the one finished last first: the newest is what was
+ * just fetched for it.
  */
 export function dashboardOfflineItems(
     downloads: readonly DownloadItem[],
@@ -96,8 +97,8 @@ export function dashboardOfflineCard(
  * en panne), une rangée en tête de l'Accueil montre ce qui est téléchargé, et
  * le catalogue se recharge seul quand internet revient. »): the old Aurora's
  * « À regarder sans internet » (`HomePage.tsx`, `sur-ce-pc.ts`) — what is on
- * the disk, read in one click by the system's player, as the old one did;
- * better: ⋮ opens its offline sheet (its summary, its episodes), and a file
+ * the disk, read in one click; better: in the app's own player, where it was
+ * left (idea 130), ⋮ opens its offline sheet (its summary, its episodes), and a file
  * gone from the disk is dropped at once with a word, as Downloads does.
  * Shown without any network, or while a provider does not answer if there is
  * something to watch; the desktop app only, where downloads exist. Offline,
@@ -212,6 +213,13 @@ export class DashboardOfflineRailComponent {
     async play(card: DashboardRailCard): Promise<void> {
         const item = this.itemOf(card);
         if (!item?.filePath) return;
+        // Idea 130: its offline sheet has the app's own player.
+        if (playsOnItsSheet(item)) {
+            await this.router.navigate(card.link, {
+                state: withPlayOnArrival({ returnUrl: this.router.url }),
+            });
+            return;
+        }
         const result = await this.downloads.playDownload(item.filePath);
         if (result.success) return;
         const missing = result.error === 'File not found';

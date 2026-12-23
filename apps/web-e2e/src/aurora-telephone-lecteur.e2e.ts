@@ -633,24 +633,13 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         });
 
         // Debout, sans fermer : repliées dans ⚙ ; tourné, revenues.
-        // 3R-TEL-FORMAT-COUCHE-SEULEMENT-F1 (Hugo, 22 déc. 2026 à 23:53 :
-        // « cache le bouton en vertical et horizontal le fair apparaitre ») :
-        // debout, ni bouton du format ni image agrandie ; tourné, les deux.
         await page.setViewportSize(DEBOUT);
         await expect(sousTitres).toHaveCount(0);
         await expect(vitesse).toHaveCount(0);
         await expect(lecteur(page)).toBeVisible();
-        await page.mouse.move(DEBOUT.width / 2, DEBOUT.height / 2);
-        await page.screenshot({
-            path: test.info().outputPath('format-debout.png'),
-        });
-        await expect(format).toHaveCount(0);
-        await expect(film).toHaveCSS('object-fit', 'contain');
         await page.setViewportSize(TOURNE);
         await expect(sousTitres).toBeVisible();
         await expect(vitesse).toBeVisible();
-        await expect(format).toBeVisible();
-        await expect(film).toHaveCSS('object-fit', 'cover');
 
         // Un toucher sur la vitesse : son réglage, dans la feuille du bas (le
         // panneau à côté de la vidéo reste au PC large). La souris montre
