@@ -1,0 +1,113 @@
+{
+ "source": "652f32d9f3e14a94579d122892f31856700f744d",
+ "lots": [
+  "commit",
+  "page-vue-a-travers.json"
+ ],
+ "base": "ffddde4b2177f4c2002d8d046dbfe284fff12714",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "vitre-la-balise-seule",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "from its first picture on, the page is seen through the player’s box: big, small, alone",
+    "dit": ""
+   },
+   {
+    "id": "vitre-jamais-en-petit",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "from its first picture on, the page is seen through the player’s box: big, small, alone",
+    "dit": ""
+   },
+   {
+    "id": "vitre-ne-suit-pas-la-boite",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "from its first picture on, the page is seen through the player’s box: big, small, alone",
+    "dit": ""
+   },
+   {
+    "id": "vitre-ne-dit-pas-la-place",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "from its first picture on, the page is seen through the player’s box: big, small, alone",
+    "dit": ""
+   },
+   {
+    "id": "vitre-reste-apres-le-film",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "from its first picture on, the page is seen through the player’s box: big, small, alone",
+    "dit": ""
+   },
+   {
+    "id": "vitre-garde-la-petite-fenetre",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "from its first picture on, the page is seen through the player’s box: big, small, alone",
+    "dit": ""
+   },
+   {
+    "id": "vitre-avant-la-premiere-image",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "from its first picture on, the page is seen through the player’s box: big, small, alone",
+    "dit": ""
+   },
+   {
+    "id": "vitre-sourde-a-la-petite-fenetre",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "from its first picture on, the page is seen through the player’s box: big, small, alone",
+    "dit": ""
+   },
+   {
+    "id": "vitre-trou-decale",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "the hole is the small player’s own shape, wherever the page starts",
+    "dit": ""
+   },
+   {
+    "id": "vitre-sur-une-tablette",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "is there only in an app that says it has one, and on a phone’s own player",
+    "dit": ""
+   },
+   {
+    "id": "vitre-volume-sans-film",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts"
+    ],
+    "tombe": "the sound’s volume follows the element; remove() gives the plain element back",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video-window.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts"
+  ]
+ }
+}

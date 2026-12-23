@@ -1,6 +1,7 @@
 import { WebVideoSourceTracks } from '../web-video-support/web-video-source-tracks';
 import { HtmlVideoPhone } from './html-video-phone';
 import type { PhoneVideoReport, PhoneVideoTrack } from './phone-video.model';
+import { holeIn } from './phone-video-window';
 
 const FILM = 'http://provider.test/movie/film.mkv';
 
@@ -13,7 +14,11 @@ const track = (
 describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus (4.19)', () => {
     const page = globalThis as { AuroraPhone?: unknown };
     const lang = document.documentElement.lang;
+    const observer = globalThis.ResizeObserver;
     let tell: jest.Mock;
+    /** The phone's player, as it is laid out: its box, its stage, its video. */
+    let shell: HTMLElement;
+    let stage: HTMLElement;
     let video: HTMLVideoElement;
     let phone: HtmlVideoPhone;
     let menus: WebVideoSourceTracks;
@@ -26,7 +31,18 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
         document.documentElement.lang = 'fr';
         tell = jest.fn();
         page.AuroraPhone = { tell, player: true };
-        video = document.createElement('video');
+        globalThis.ResizeObserver = class {
+            observe = () => undefined;
+            unobserve = () => undefined;
+            disconnect = () => undefined;
+        };
+        shell = document.createElement('section');
+        shell.className = 'player-shell player-shell--phone';
+        stage = shell.appendChild(document.createElement('div'));
+        video = stage.appendChild(document.createElement('video'));
+        document.body
+            .appendChild(document.createElement('app-root'))
+            .append(shell);
         phone = new HtmlVideoPhone({
             video: () => video,
             play: () => void video.play().catch(() => undefined),
@@ -59,6 +75,8 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
         phone.stop();
         delete page.AuroraPhone;
         document.documentElement.lang = lang;
+        document.body.replaceChildren();
+        globalThis.ResizeObserver = observer;
     });
 
     function start(): void {
@@ -89,8 +107,12 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
     const shown = () =>
         menus.getSubtitleTracks().find(({ selected }) => selected)?.id;
 
-    it('is there only in an app that says it has one', () => {
+    it('is there only in an app that says it has one, and on a phone’s own player', () => {
         expect(phone.isThere()).toBe(true);
+        // A tablet, or a phone unfolded.
+        shell.classList.remove('player-shell--phone');
+        expect(phone.isThere()).toBe(false);
+        shell.classList.add('player-shell--phone');
         page.AuroraPhone = { tell };
         expect(phone.isThere()).toBe(false);
         delete page.AuroraPhone;
@@ -198,6 +220,71 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
         showCaptions = true;
         menus.refreshInputs();
         expect(asked()).toEqual([]);
+    });
+
+    it('from its first picture on, the page is seen through the player’s box: big, small, alone', async () => {
+        const root = document.documentElement;
+        const seen = () => root.getAttribute('data-phone-film');
+        const glass = () => [
+            ...document.querySelectorAll('[data-phone-film-glass]'),
+        ];
+        const hole = () => root.style.getPropertyValue('--phone-film-hole');
+        const smallWindow = (on: boolean) =>
+            window.dispatchEvent(
+                new CustomEvent('aurora:app', {
+                    detail: { order: 'smallWindow', args: [on] },
+                })
+            );
+        const places = jest.fn();
+        window.addEventListener('aurora:place', places);
+        try {
+            start();
+            // A sound alone keeps the player's black.
+            report({ width: 0, height: 0 });
+            expect([seen(), glass()]).toEqual([null, []]);
+
+            report({ width: 1920, height: 1080 });
+            expect(seen()).toBe('big');
+            expect(glass()).toEqual([shell, stage, video]);
+            report({ at: 1 });
+            expect(places).toHaveBeenCalledTimes(1);
+
+            // Made small: taken out of its page, then given its place.
+            const parking = document.createElement('div');
+            parking.className = 'mini-parking';
+            document.body.append(parking);
+            parking.append(shell);
+            shell.style.left = '10px';
+            await new Promise((resolve) => setTimeout(resolve));
+            expect(seen()).toBe('mini');
+            expect(hole()).toMatch(/^path\(evenodd/);
+            expect(places).toHaveBeenCalledTimes(2);
+
+            smallWindow(true);
+            expect(seen()).toBe('alone');
+            smallWindow(false);
+            expect(seen()).toBe('mini');
+
+            smallWindow(true);
+            phone.stop();
+            expect([seen(), glass(), hole()]).toEqual([null, [], '']);
+            // The next film does not start in a window that is gone.
+            start();
+            report({ at: 0 });
+            expect(seen()).toBe('mini');
+        } finally {
+            window.removeEventListener('aurora:place', places);
+        }
+    });
+
+    it('the hole is the small player’s own shape, wherever the page starts', () => {
+        const page = { left: 0, top: 24, width: 390, height: 800 };
+        const box = { left: 10, top: 124, width: 200, height: 112 };
+        expect(holeIn(page, box, 12)).toBe(
+            'path(evenodd, "M-9999 -9999H99999V99999H-9999Z' +
+                'M22 100h176a12 12 0 0 1 12 12v88a12 12 0 0 1 -12 12' +
+                'h-176a12 12 0 0 1 -12 -12v-88a12 12 0 0 1 12 -12Z")'
+        );
     });
 
     it('stopped, or its source gone: nothing more is heard, the element is a plain one', () => {

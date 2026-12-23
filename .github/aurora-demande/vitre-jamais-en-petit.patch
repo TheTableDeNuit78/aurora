@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-video-window.ts b/libs/ui/playback/src/lib/phone-player/phone-video-window.ts
+index d4c4a5c..bcb1576 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-video-window.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-video-window.ts
+@@ -127,7 +127,7 @@ export class PhoneVideoWindow {
+         const { box } = this;
+         if (!box) return;
+         const page = document.documentElement;
+-        const mini = box.closest(`.${MINI_PARKING_CLASS}`) !== null;
++        const mini = box.closest(`.${MINI_PARKING_CLASS}`) === box;
+         const root = document.querySelector('app-root');
+         if (mini && !this.alone && root) {
+             const hole = holeIn(

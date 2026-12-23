@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
+index 4cc2c75..03f710c 100644
+--- a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
++++ b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
+@@ -80,7 +80,7 @@ export class HtmlVideoPhone implements PhoneVideoSession {
+         const { order, args } = (
+             event as CustomEvent<{ order: string; args: unknown[] }>
+         ).detail;
+-        if (order === 'smallWindow') this.view.setAlone(args[0] === true);
++        if (order === 'small') this.view.setAlone(args[0] === true);
+         if (order !== 'engine') return;
+         this.film?.hear(args[0] as PhoneVideoReport);
+         // Until then the box keeps its black; a film without picture, all along.
