@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-first-rows.ts b/libs/ui/components/src/lib/season-container/season-first-rows.ts
+--- a/libs/ui/components/src/lib/season-container/season-first-rows.ts
++++ b/libs/ui/components/src/lib/season-container/season-first-rows.ts
+@@ -71,7 +71,7 @@
+         /** The page may open further down, or its head be shorter than told. */
+         const inSight = () => {
+             const room = host.querySelector('.episodes-room');
+-            return !room || room.getBoundingClientRect().top < view.innerHeight;
++            return !!room && room.getBoundingClientRect().top < view.innerHeight;
+         };
+         afterNextRender(() => {
+             if (!waiting()) {

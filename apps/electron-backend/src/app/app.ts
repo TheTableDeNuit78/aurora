@@ -134,10 +134,7 @@ export function getMainWindowWebPreferences(): Electron.BrowserWindowConstructor
         // 43.8.7 on 17 Nov 2026, `notes/mesures-hooks/sonde-son`), and the
         // HTML5 player hands it to the audio relay at once instead of playing
         // it mute. A read-only media API; it opens nothing to the network.
-        // The other one lets V8 read the functions named first in each file of
-        // the screens, and compile them while it loads (startup-code-hints.cjs).
-        enableBlinkFeatures:
-            'AudioVideoTracks,JavaScriptCompileHintsPerFunctionMagicRuntime',
+        enableBlinkFeatures: 'AudioVideoTracks',
         preload: join(__dirname, 'main.preload.js'),
     };
 }

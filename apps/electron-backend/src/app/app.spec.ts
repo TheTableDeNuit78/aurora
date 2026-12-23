@@ -167,9 +167,9 @@ describe('Electron app security helpers', () => {
         );
     });
 
-    it('exposes video.audioTracks, the first sign of a sound Chromium cannot decode, and reads the startup code hints', () => {
+    it('exposes video.audioTracks, the first sign of a sound Chromium cannot decode', () => {
         expect(getMainWindowWebPreferences()?.enableBlinkFeatures).toBe(
-            'AudioVideoTracks,JavaScriptCompileHintsPerFunctionMagicRuntime'
+            'AudioVideoTracks'
         );
     });
 

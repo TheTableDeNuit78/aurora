@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-first-rows.ts b/libs/ui/components/src/lib/season-container/season-first-rows.ts
+--- a/libs/ui/components/src/lib/season-container/season-first-rows.ts
++++ b/libs/ui/components/src/lib/season-container/season-first-rows.ts
+@@ -45,7 +45,7 @@
+ }): SeasonFirstRows {
+     const view = inject(DOCUMENT).defaultView;
+     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+-    const painted = signal(!view || list.phone());
++    const painted = signal(!view);
+     const shown = Math.max(
+         1,
+         Math.ceil(

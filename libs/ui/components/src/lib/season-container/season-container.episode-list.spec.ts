@@ -17,7 +17,11 @@ import {
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
 import { DownloadsService, type DownloadItem } from '@iptvnator/services';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { PHONE_UPRIGHT_MEDIA } from './phone-upright';
 import { SeasonContainerComponent } from './season-container.component';
+import { EPISODE_ROW_STEP, SHEET_HEAD_HEIGHT } from './season-first-rows';
 
 // The episode list of the selected season: the "now playing / continue"
 // highlight, the header counter, the episode menu, the season description
@@ -523,5 +527,194 @@ describe('SeasonContainerComponent episode list', () => {
             (image) => image.getAttribute('src')
         );
         expect(sources).toEqual(['still-1.jpg', 'series-poster.jpg']);
+    });
+
+    // The lock of the cause: a series' sheet built every row of its season,
+    // each with three tooltips and a menu, before its first image.
+    describe('the rows it builds first (5-FICHES-EPISODES-SOUS-L-ECRAN-F4)', () => {
+        const season = (length: number, first = 1) =>
+            Array.from({ length }, (_, index) =>
+                createEpisode({
+                    id: String(first + index),
+                    episode_num: index + 1,
+                })
+            );
+        /** jsdom's window: 768 px, the sheet's head and four rows. */
+        const SHOWN = 4;
+        const matchMedia = window.matchMedia;
+        let frames: FrameRequestCallback[];
+
+        beforeEach(() => {
+            jest.useFakeTimers();
+            frames = [];
+            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
+                (callback) => frames.push(callback)
+            );
+        });
+
+        afterEach(() => {
+            fixture.destroy();
+            jest.restoreAllMocks();
+            jest.useRealTimers();
+            window.matchMedia = matchMedia;
+        });
+
+        const host = () => fixture.nativeElement as HTMLElement;
+        const rows = () =>
+            Array.from(host().querySelectorAll<HTMLElement>('.episode-item'));
+        const room = () =>
+            host().querySelector<HTMLElement>('.episodes-room')?.style.height;
+
+        /** The place of the rows still to build starts `top` px down the window. */
+        function roomAt(top: number): void {
+            jest.spyOn(
+                Element.prototype,
+                'getBoundingClientRect'
+            ).mockReturnValue({
+                top,
+                bottom: top,
+                left: 0,
+                right: 0,
+                width: 0,
+                height: 0,
+            } as DOMRect);
+        }
+        function open(episodes = season(24)): void {
+            setRequiredInputs({ '1': episodes });
+            fixture.detectChanges();
+        }
+        /** The frame's callbacks, which run before the image is drawn. */
+        function runFrame(): void {
+            frames.splice(0).forEach((frame) => frame(0));
+            fixture.detectChanges();
+        }
+        function drawFirstImage(): void {
+            runFrame();
+            jest.runOnlyPendingTimers();
+            fixture.detectChanges();
+        }
+
+        it('builds those the window shows, the room of the others kept, and the others once the first image is drawn', () => {
+            roomAt(window.innerHeight);
+            open();
+            const first = rows();
+            expect(first).toHaveLength(SHOWN);
+            expect(room()).toBe('2020px');
+
+            runFrame();
+            expect(rows()).toHaveLength(SHOWN);
+
+            drawFirstImage();
+            const all = rows();
+            expect(all.map((row) => row.dataset['episodeId'])).toEqual(
+                season(24).map(({ id }) => id)
+            );
+            // The first ones are the same elements: nothing is drawn twice.
+            expect(first.every((row, index) => row === all[index])).toBe(true);
+            expect(room()).toBeUndefined();
+        });
+
+        it('builds them all within the first image where the window shows the place of one', () => {
+            roomAt(window.innerHeight - 1);
+            open();
+            expect(rows()).toHaveLength(SHOWN);
+
+            runFrame();
+            expect(rows()).toHaveLength(24);
+            expect(room()).toBeUndefined();
+        });
+
+        it('builds a season two rows longer than the window at once', () => {
+            open(season(SHOWN + 2));
+            expect(rows()).toHaveLength(SHOWN + 2);
+            expect(room()).toBeUndefined();
+        });
+
+        it('builds the rows that replace the waiting ones all at once', () => {
+            roomAt(window.innerHeight);
+            fixture.componentRef.setInput('isLoading', true);
+            open();
+            expect(rows()).toHaveLength(0);
+            runFrame();
+
+            fixture.componentRef.setInput('isLoading', false);
+            fixture.detectChanges();
+            expect(rows()).toHaveLength(24);
+        });
+
+        it('builds a season chosen later all at once', () => {
+            roomAt(window.innerHeight);
+            setRequiredInputs({ '1': season(24), '2': season(30, 201) });
+            fixture.detectChanges();
+            drawFirstImage();
+
+            component.selectSeason('2');
+            fixture.detectChanges();
+            expect(rows()).toHaveLength(30);
+        });
+
+        it('builds the grid whole', () => {
+            localStorage.setItem('iptvnator_episode_view_mode', 'grid');
+            open();
+            expect(rows()).toHaveLength(24);
+            expect(room()).toBeUndefined();
+        });
+
+        it('builds the list whole on a phone held upright, whose rows have another height', () => {
+            fixture.destroy();
+            window.matchMedia = ((media: string) => ({
+                matches: media === PHONE_UPRIGHT_MEDIA,
+                media,
+                addEventListener: jest.fn(),
+                removeEventListener: jest.fn(),
+            })) as unknown as typeof window.matchMedia;
+            fixture = TestBed.createComponent(SeasonContainerComponent);
+            open();
+            expect(rows()).toHaveLength(24);
+            expect(room()).toBeUndefined();
+        });
+
+        it('leaves nothing behind when its sheet goes before the first image', () => {
+            roomAt(window.innerHeight);
+            const cancelled = jest.spyOn(window, 'cancelAnimationFrame');
+            open();
+            expect(frames).toHaveLength(1);
+            fixture.destroy();
+            expect(cancelled).toHaveBeenCalledWith(1);
+
+            frames = [];
+            fixture = TestBed.createComponent(SeasonContainerComponent);
+            open();
+            const wait = jest.spyOn(window, 'setTimeout');
+            const stop = jest.spyOn(window, 'clearTimeout');
+            frames.splice(0).forEach((frame) => frame(0));
+            expect(wait).toHaveBeenCalledTimes(1);
+            fixture.destroy();
+            expect(stop).toHaveBeenCalledWith(wait.mock.results[0].value);
+        });
+
+        it('knows the heights the sheets give the head and a row', () => {
+            const sheet = (path: string) =>
+                readFileSync(
+                    resolve(process.cwd(), 'libs/ui/components/src/lib', path),
+                    'utf8'
+                );
+            expect(sheet('content-hero/content-hero.component.scss')).toContain(
+                `height: calc(${SHEET_HEAD_HEIGHT}px + `
+            );
+
+            const items = sheet('season-container/episode-item.component.scss');
+            const row = items.slice(
+                items.indexOf(':host(.episode-list-item) {')
+            );
+            expect(row).toMatch(
+                /^[^}]*padding: 8px 18px 8px var\(--ep-row-start\);\s*border-bottom: 1px solid/
+            );
+            const still =
+                /\.episode-item__thumb \{[^}]*?\bheight: (\d+)px/.exec(
+                    row
+                )?.[1];
+            expect(Number(still) + 2 * 8 + 1).toBe(EPISODE_ROW_STEP);
+        });
     });
 });
