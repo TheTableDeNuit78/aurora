@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/global-collection-route.component.ts b/apps/web/src/app/global-collection-route.component.ts
+index 817e90c..2fddea2 100644
+--- a/apps/web/src/app/global-collection-route.component.ts
++++ b/apps/web/src/app/global-collection-route.component.ts
+@@ -383,7 +383,7 @@ export class GlobalCollectionRouteComponent {
+      */
+     readonly sheetOpen = computed(() => {
+         const page = this.page();
+-        return !!page && (!!page.detailContext() || page.isDetailPending());
++        return !!page && !!page.detailContext();
+     });
+ 
+     private readonly playlists = this.store.selectSignal(

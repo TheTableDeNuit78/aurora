@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index bedd1e7..422adfb 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -224,7 +224,6 @@ export class WebPlayerLiveReturn {
+             this.deps.isLive() &&
+             issue.code === PlaybackDiagnosticCode.NetworkError &&
+             (status === undefined || status < 400 || status > 499) &&
+-            !issue.moment?.paused &&
+             readsOverNetwork(issue.sourceUrl)
+         );
+     }

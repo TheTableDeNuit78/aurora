@@ -10,7 +10,6 @@ import fr.aurora.telephone.Crashes;
 import fr.aurora.telephone.R;
 import fr.aurora.telephone.ShellApp;
 
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -26,20 +25,11 @@ final class CrashScreen extends PhonePart {
     void onCreate(Bundle saved) {
         app.findViewById(R.id.error_share).setOnClickListener(v -> share());
         app.findViewById(R.id.error_images).setOnClickListener(v -> clearImages());
-        app.findViewById(R.id.error_before).setOnClickListener(v -> app.onOrder("pageBefore", Collections.emptyList()));
     }
 
     /** It closes again and again: the error screen offers what may stop that. */
     void onLoop() {
         app.findViewById(R.id.error_images).setVisibility(View.VISIBLE);
-        offerPageBefore();
-    }
-
-    /** If there is one: known once the server was looked for, beside the screen ({@link ShellApp#pages}). */
-    void offerPageBefore() {
-        ((ShellApp) app.getApplication()).withServer(server -> {
-            if (ShellApp.pages().hasBefore()) app.findViewById(R.id.error_before).setVisibility(View.VISIBLE);
-        });
     }
 
     /** {@code shareReport}, {@code clearImages}: the page's own buttons. */

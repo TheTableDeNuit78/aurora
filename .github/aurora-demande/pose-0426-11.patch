@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index bedd1e7..be10edd 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -97,7 +97,6 @@ export class WebPlayerLiveReturn {
+         if (!this.deps.isLive()) return;
+         // Before Direct may play it from another address of the account: a
+         // start asks for a place this player lost, never for one it holds.
+-        if (this.cutAgain()) this.lose();
+         if (!this.played) return;
+         if (this.noticeTimer !== null || this.noticeState()) return;
+         this.noticeTimer = setTimeout(() => {

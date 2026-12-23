@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index bedd1e7..14cc925 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -220,7 +220,6 @@ export class WebPlayerLiveReturn {
+     private isOutage(issue: PlaybackDiagnostic): boolean {
+         const status = getDiagnosticHttpStatus(issue);
+         return (
+-            this.played &&
+             this.deps.isLive() &&
+             issue.code === PlaybackDiagnosticCode.NetworkError &&
+             (status === undefined || status < 400 || status > 499) &&

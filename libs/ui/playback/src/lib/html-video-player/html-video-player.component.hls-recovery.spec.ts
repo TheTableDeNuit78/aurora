@@ -67,6 +67,32 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
         expect(hls.loadSource).toHaveBeenCalledWith(TEST_CHANNEL.url);
     });
 
+    // 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8.
+    it('asks for the place of a cut channel, and shows the failure when it is taken', async () => {
+        const ask = jest.fn().mockResolvedValue('full');
+        const { fixture, component, issues } = playLive();
+        fixture.componentRef.setInput('askPlace', ask);
+        component.playChannel(TEST_CHANNEL);
+        const hls = hlsInstances[1];
+        hls.emit(MockHls.Events.FRAG_BUFFERED);
+        hls.loadSource.mockClear();
+
+        hls.emit(MockHls.Events.ERROR, {
+            type: ErrorTypes.NETWORK_ERROR,
+            details: ErrorDetails.FRAG_LOAD_TIMEOUT,
+            fatal: true,
+        });
+        expect(issues).toEqual([]);
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(ask).toHaveBeenCalledTimes(1);
+        expect(issues).toEqual([
+            expect.objectContaining({ code: 'network-error' }),
+        ]);
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(hls.loadSource).not.toHaveBeenCalled();
+    });
+
     it('recovers a fatal decode error mid-stream (capture 3, 23:39)', () => {
         const { hls, issues } = playLive();
         hls.emit(MockHls.Events.FRAG_BUFFERED);

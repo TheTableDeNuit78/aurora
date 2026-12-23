@@ -79,5 +79,10 @@
             android:name=".ui.MediaButtonsService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <activity
+            android:name=".ui.SettingsActivity"
+            android:exported="false"
+            android:label="@string/settings_title" />
     </application>
 </manifest>

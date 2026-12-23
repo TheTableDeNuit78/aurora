@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index bedd1e7..528ab01 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -197,7 +197,6 @@ export class WebPlayerLiveReturn {
+         this.cancel();
+         // The same channel chosen again: the address noted has not changed,
+         // so its place would stay lost, and the next channel ask for it.
+-        this.giveBack();
+     }
+ 
+     cancel(): void {

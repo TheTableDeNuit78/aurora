@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index bedd1e7..fc77a8a 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -129,7 +129,7 @@ export class WebPlayerLiveReturn {
+     take(issue: PlaybackDiagnostic): boolean {
+         if (this.phaseState() === 'waiting') return true;
+         if (this.fullState()) return false;
+-        if (this.engineFull) {
++        if (this.engineFull && !issue) {
+             // The account just said so: no need to ask it once more.
+             this.engineFull = false;
+             this.issue = issue;

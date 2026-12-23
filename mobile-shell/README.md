@@ -36,7 +36,6 @@ SA classe, sans toucher `MainActivity` ni `TvShellBridge` :
 - `AppPage` : la page « L'app » des Réglages ;
 - `AppUpdate` : une version plus neuve, de la page ou de l'app ; `CalmMode` : la page calmée quand le téléphone chauffe ou se vide ;
 - `PosterCache` : la place des affiches gardées (100 Mo, dès la version 151 de la page d'Android) ;
-- `TextSize` : la taille des caractères du téléphone, suivie jusqu'à 130 % (le texte seul, jamais les cadres ni les icônes) ;
 - `WebLinks` : une adresse hors de l'app (un lien touché, ou « openLink ») ; « openTrailer », une bande-annonce que YouTube
   refuse à la page : elle s'ouvre chez lui, ou la recherche des autres quand il ne la lit pas non plus (`YouTubeVideo`).
 
@@ -65,13 +64,12 @@ petite fenêtre n'arrêtent rien : la page y est encore visible.
 
 **L'app fermée se rouvre où elle en était** (`Reopen`) : le même écran, ses pas en arrière, la place dans la liste, et le film en
 pause à sa seconde, sans aucun son. Fermée par Android une fois cachée, fermée devant toi (une panne, la batterie vide) ou sa page
-morte : le même enregistrement sert aux trois, tenu à jour tant que la page vit (deux fichiers hors de toute sauvegarde). La page dit
-ses pas par « steps » (`phone-steps.ts`), le film par « film » (`phone-app-film.ts`) ; la suivante les reçoit avant son premier
-script (`AuroraReopenSteps`, `AuroraReopenFilm`), refait ses pas elle-même, puis reprend le film (`phone-reopen.ts`). Rendus par
-Android (`restoreState`), ils seraient autant de pages à relire : Retour serait lent, et couperait le film en petit. Tant qu'aucun
-doigt n'a touché la page, son moteur ne compte pas ces pas-là : elle répond pour eux (« stepsBehind », « stepBack »). Glissée hors
-des récentes, « Forcer l'arrêt », ou fermée deux fois de suite en moins d'une minute : l'Accueil. Trois fois : l'écran d'erreur,
-fait sans la page, qui offre de vider les images et de partager le rapport (`CrashScreen`).
+morte : le même enregistrement sert aux trois, tenu à jour tant que la page vit (deux fichiers hors de toute sauvegarde). Un pas
+rendu ainsi est une page que le moteur d'Android relit au premier Retour : elle se dit « prête » une fois de plus, et les pas
+d'avant restent (l'historique ne se vide qu'à une page ouverte par son adresse). La page dit
+le film par « film » (`phone-app-film.ts`) et le reprend au démarrage (`phone-reopen.ts`). Glissée hors des récentes, « Forcer
+l'arrêt », ou fermée deux fois de suite en moins d'une minute : l'Accueil. Trois fois : l'écran d'erreur, fait sans la page, qui
+offre de vider les images et de partager le rapport (`CrashScreen`).
 
 **Pourquoi l'app s'est fermée se lit dans le diagnostic** (`Crashes`) : sa propre panne, écrite avant qu'Android la ferme (la
 date, la version, l'erreur, sans adresse ni compte), et la raison qu'Android garde de la dernière fermeture. Le rapport ne part
@@ -82,7 +80,7 @@ place prise, le lecteur à ouvrir quand Aurora ne lit pas, le carnet (rien n'est
 « askApp », l'app répond « appState » ; ce qu'Android ne dit pas n'y est pas, et la page n'a pas sa ligne. Un réglage part aussitôt
 (« setApp », le nom et la valeur) : l'app le garde, pas la page. « Gérer l'espace », dans les réglages d'Android, ouvre cette page au
 lieu de tout effacer. « clearData » efface tout, après une question posée par Android lui-même ; la page part AVANT ses données :
-vivante, elle les réécrirait. L'écran d'erreur a le même bouton : quand la page ne s'ouvre plus, « Gérer l'espace » n'y mène pas.
+vivante, elle les réécrirait.
 
 **Android peut vider la page** quand la place manque, d'un bloc et sans le dire, et une page dans une app n'a pas le droit de
 demander à garder ses données. L'app en tient donc une copie dans ses fichiers (`SettingsCopy`, `phone-copy.ts`) : les comptes, les
@@ -113,8 +111,7 @@ par heure au plus, l'app lit `aurora.json` sur GitHub, signé par la clé de l'a
 (`SignedUpdate`). **La page se remplace seule** : son zip arrive à côté (`files/page/`) et s'ouvre avec la page suivante que l'app
 fait, au prochain lancement ou au retour après 30 minutes cachée, jamais sous celle qui est ouverte. Elle est à l'essai tant
 qu'elle n'a pas dit « prête » : pas prête en 12 secondes à l'écran, ou fermée avec l'app, celle d'avant revient aussitôt ; au
-deuxième raté, elle n'est plus jamais ouverte. Même quand elle marche, celle d'avant reste à côté : « Revenir à la version d'avant »
-(« pageBefore », dans « L'app » et sur l'écran d'erreur) la rouvre, et celle qu'on quitte ne revient plus, la suivante si. **L'app, elle, se propose seulement**, une fois par jour au plus, quand son code
+deuxième raté, elle n'est plus jamais ouverte. **L'app, elle, se propose seulement**, une fois par jour au plus, quand son code
 Android a changé : le navigateur la télécharge, Android l'installe. Revenir à la page d'avant suppose que la base des listes n'a
 pas changé de forme : le jour où `libs/shared/interfaces/src/lib/indexed-db.config.ts` passe à la version 2, y penser d'abord.
 

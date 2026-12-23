@@ -1659,15 +1659,16 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
 
     /**
      * 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the newest films and series of the PC's
-     * Home, or of the provider's lists in the phone app, as the phone's box
-     * says (`pwa-pc-recent`). Never throws.
+     * Home, as the phone's box says (`pwa-pc-recent`). Never throws.
      */
     async getPcRecentlyAdded(
         french: boolean
     ): Promise<AuroraRecentLists | null> {
         try {
-            const { phoneRecentlyAdded } = await import('./pwa-pc-recent');
-            return await phoneRecentlyAdded(this, french);
+            const http = this.injector.get(HttpClient, null);
+            if (!http) return null;
+            const { fetchPcRecentlyAdded } = await import('./pwa-pc-recent');
+            return await fetchPcRecentlyAdded(http, french);
         } catch {
             return null;
         }

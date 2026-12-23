@@ -454,8 +454,6 @@
             "WIFI": "Wi-Fi, this month",
             "MOBILE": "4G and 5G, this month",
             "TROUBLE": "If it breaks",
-            "PAGE_BEFORE": "Go back to the version before",
-            "PAGE_BEFORE_HINT": "If the last update bothers you. Your accounts and settings stay, and the next update will still come.",
             "SHARE_REPORT": "Share the report",
             "SHARE_REPORT_HINT": "Without your accounts or addresses. You choose who gets it.",
             "WEB_DEBUG": "Debugging from a PC",
@@ -875,7 +873,9 @@
             "RETRY_HINT": "Resumes at the same second, but may cut the other person off"
         },
         "CUT_RESTART": {
-            "RECONNECTING": "Reconnecting…"
+            "RECONNECTING": "Reconnecting…",
+            "CHANNEL_DOWN": "The channel is down, trying again",
+            "STOP": "Stop"
         },
         "ACCOUNT_IN_USE": {
             "TITLE": "Somebody is already on this account",

@@ -8,11 +8,6 @@ import type {
     CategoryType,
     XtreamCredentials,
 } from '../services/xtream-api.service';
-import {
-    PROVIDER_RECENT_TYPES,
-    keepProviderRecent,
-    providerRecentKey,
-} from './provider-recent';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import {
     PWA_CATALOG_OBJECT_STORE,
@@ -101,9 +96,7 @@ export const sourceOf = ({
 }: Pick<XtreamCredentials, 'serverUrl' | 'username'>): string =>
     `${normalizeXtreamServerUrl(serverUrl)} ${username}`;
 
-export const credentialsOf = (
-    playlist: XtreamPlaylistData
-): XtreamCredentials => ({
+const credentialsOf = (playlist: XtreamPlaylistData): XtreamCredentials => ({
     serverUrl: playlist.serverUrl,
     username: playlist.username,
     password: playlist.password,
@@ -232,7 +225,7 @@ interface Following {
 const followings = new WeakMap<ProviderListsOwner, Following>();
 
 /** Or data saved on purpose; a page that cannot tell counts as Wi-Fi. */
-export function onMobileData(): boolean {
+function onMobileData(): boolean {
     const { connection } = navigator as Navigator & {
         connection?: { type?: string; saveData?: boolean };
     };
@@ -272,7 +265,7 @@ function follow(
     void askDueAgain(owner, store, following);
 }
 
-export function untouched(): Promise<void> {
+function untouched(): Promise<void> {
     return new Promise((resolve) => {
         const listening = { capture: true, passive: true };
         const still = () => {
@@ -386,15 +379,6 @@ async function keep(
             { savedAt: Date.now(), source, categories },
             rows
         );
-        // The Home's newest titles, a few rows of them (3.42).
-        await keepProviderRecent(
-            database,
-            playlistId,
-            type,
-            source,
-            categories,
-            rows
-        );
     }
     return true;
 }
@@ -480,7 +464,5 @@ export async function forgetProviderLists(
                 kept.delete(key);
             };
         }
-        for (const type of PROVIDER_RECENT_TYPES)
-            kept.delete(providerRecentKey(playlistId, type));
     });
 }

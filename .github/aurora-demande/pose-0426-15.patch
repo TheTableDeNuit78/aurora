@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index bedd1e7..5acac5c 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -304,7 +304,6 @@ export class WebPlayerLiveReturn {
+ 
+     /** Without a network nothing is asked: its return tries at once. */
+     private async askAccount(): Promise<PlaceAfterCut> {
+-        if (this.deps.offline()) return 'unreachable';
+         return this.deps
+             .ask(this.deps.stream())
+             .catch((): PlaceAfterCut => 'unreachable');

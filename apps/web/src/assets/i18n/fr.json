@@ -454,8 +454,6 @@
             "WIFI": "Wi-Fi, ce mois-ci",
             "MOBILE": "4G et 5G, ce mois-ci",
             "TROUBLE": "En cas de panne",
-            "PAGE_BEFORE": "Revenir à la version d’avant",
-            "PAGE_BEFORE_HINT": "Si la dernière mise à jour te gêne. Tes comptes et tes réglages restent, et la prochaine mise à jour arrivera quand même.",
             "SHARE_REPORT": "Partager le rapport",
             "SHARE_REPORT_HINT": "Sans tes comptes ni tes adresses. Tu choisis à qui.",
             "WEB_DEBUG": "Débogage depuis un PC",
@@ -875,7 +873,9 @@
             "RETRY_HINT": "Reprend à la même seconde, mais peut couper l’autre personne"
         },
         "CUT_RESTART": {
-            "RECONNECTING": "Reconnexion…"
+            "RECONNECTING": "Reconnexion…",
+            "CHANNEL_DOWN": "La chaîne est coupée, je réessaie",
+            "STOP": "Arrêter"
         },
         "ACCOUNT_IN_USE": {
             "TITLE": "Quelqu’un est déjà sur ce compte",

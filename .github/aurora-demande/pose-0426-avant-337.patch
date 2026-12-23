@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/global-collection-route.component.ts b/apps/web/src/app/global-collection-route.component.ts
+index 817e90c..7b68bef 100644
+--- a/apps/web/src/app/global-collection-route.component.ts
++++ b/apps/web/src/app/global-collection-route.component.ts
+@@ -232,7 +232,7 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
+                  address, so the bar's « ‹ » leaves the screen instead of
+                  going back to the other segment (T-ENTETE, 2nd step;
+                  favoris.html and historique.html both lead to Accueil). -->
+-            @if (!sheetOpen()) {
++            @if (true) {
+                 <nav
+                     class="collection-switch"
+                     [attr.aria-label]="
