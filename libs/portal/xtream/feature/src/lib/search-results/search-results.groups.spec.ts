@@ -59,7 +59,6 @@ class MockXtreamStore {
     clearSearchResults = jest.fn();
     forgetSearchAnswer = jest.fn();
     searchContent = jest.fn();
-    prepareSearch = jest.fn();
     setSelectedContentType = jest.fn();
 }
 
@@ -70,6 +69,8 @@ const DOWNLOADS = [
         xtreamId: 10,
         contentType: 'vod',
         title: 'Dune',
+        posterUrl: 'http://x/dune.jpg',
+        keptImages: { 'http://x/dune.jpg': 'file:///dune' },
         status: 'completed',
     },
     {
@@ -216,6 +217,10 @@ describe('SearchResultsComponent — C200 account groups', () => {
                 ids: ['download-series:42', 'download:1'],
             },
         ]);
+        // The film's poster kept on this PC (idea 138).
+        expect(component.extraGroups()[0].cards[1].poster_url).toBe(
+            'file:///dune'
+        );
         expect(component.leadingGroups()).toEqual([]);
         expect(component.trailingGroups().length).toBe(1);
         expect(component.extraResultsCount()).toBe(2);

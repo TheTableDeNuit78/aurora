@@ -30,8 +30,6 @@ export class StubHtmlVideoPlayerComponent {
     readonly interactionEnabled = input(true);
     /** 3R-FILM-COUPE-SORT-PLEIN-ECRAN-F5: a cut film's wait, or its opening. */
     readonly reconnecting = input(false);
-    /** 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: before the engine's tries. */
-    readonly askPlace = input<(() => Promise<unknown>) | null>(null);
     readonly startTime = input(0);
     readonly seriesNavigation = input<unknown>(null);
     readonly timeUpdate = output<PlayerTimeUpdate>();
@@ -43,11 +41,6 @@ export class StubHtmlVideoPlayerComponent {
     readonly nextEpisodeRequested = output<void>();
     /** A player without a cut relay: nothing to restart in it. */
     restartCut = (): boolean => false;
-
-    /** 3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1: the test says what it does. */
-    letGoOfCutFilm(): void {
-        return undefined;
-    }
 }
 
 @Component({

@@ -58,6 +58,7 @@ import {
     stopCastBeforeQuit,
 } from '../events/cast.events';
 import { registerConnectivityGuardHandlers } from '../events/connectivity-guard.events';
+import { openConnectionsAhead } from '../services/connections-ahead';
 import { traceStartupPhase } from '../services/debug-trace';
 import { databaseWorkerClient } from '../services/database-worker-client';
 import { settleHeldWrites } from '../services/held-writes';
@@ -123,6 +124,8 @@ export function bootstrapDeferredEvents(): void {
     registerM3uSourceProbe();
     registerSourceProbeCancellation();
     registerConnectivityGuardHandlers();
+    // Idea 172: the connection a fiche's film starts on, open before its click.
+    openConnectionsAhead();
     // 3R-FIREBASE: Settings → Backup's commands (nothing starts here).
     registerFirebaseBackupEvents();
     // 3R-FIREBASE-TOUT-PETIT: the ⚠ titles and the Home page's, for the backup.

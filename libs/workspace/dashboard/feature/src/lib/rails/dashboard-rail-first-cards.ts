@@ -41,8 +41,6 @@ export interface DashboardRailFirstCards {
 
 /** Under it a window can wear the phone's tokens (`$phone-media`). */
 const PHONE_BELOW = 700;
-/** A « Reprendre » card on a phone, in CSS pixels (`$phone-resume-width`). */
-export const DASHBOARD_RAIL_PHONE_RESUME_WIDTH = 252;
 /**
  * From one card's start to the next, at the least, gap included: a step too
  * short only builds a card more. `_dashboard-rail-geometry.scss` sets them;
@@ -53,7 +51,7 @@ export const DASHBOARD_RAIL_STEPS = {
     channel: 224 + 18,
     phoneCover: 112 + 12,
     phoneChannel: 152 + 12,
-    phoneResume: DASHBOARD_RAIL_PHONE_RESUME_WIDTH + 12,
+    phoneResume: 252 + 12,
 } as const;
 /** `--cover-rail-width` of each cover size (`_cover-size.scss`). */
 export const DASHBOARD_RAIL_COVERS: Readonly<Record<CoverSize, number>> = {

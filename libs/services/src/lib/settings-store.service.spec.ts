@@ -299,6 +299,39 @@ describe('SettingsStore dashboard rail settings', () => {
         );
     });
 
+    // Idea 4: the format a film, a series or a channel starts in.
+    it('keeps the start picture formats, whole by default and only from the list', async () => {
+        storedSettings = {
+            filmPictureFormat: 'cover',
+            seriesPictureFormat: '4:3',
+        } as unknown as Partial<Settings>;
+        const store = injector.get(SettingsStore);
+        const formats = () => {
+            const settings = store.getSettings();
+            return [
+                settings.filmPictureFormat,
+                settings.seriesPictureFormat,
+                settings.channelPictureFormat,
+            ];
+        };
+        expect(formats()).toEqual(['no', 'no', 'no']);
+        await store.loadSettings();
+        // The one that distorts is not a start; the one never saved is whole.
+        expect(formats()).toEqual(['cover', 'no', 'no']);
+
+        // One changed alone leaves the others.
+        await store.updateSettings({ channelPictureFormat: 'zoom' });
+        expect(formats()).toEqual(['cover', 'no', 'zoom']);
+        expect(storage.set).toHaveBeenLastCalledWith(
+            STORE_KEY.Settings,
+            expect.objectContaining({
+                filmPictureFormat: 'cover',
+                seriesPictureFormat: 'no',
+                channelPictureFormat: 'zoom',
+            })
+        );
+    });
+
     // Aurora ships English and French only (Hugo, 16 nov. 2026): a language an
     // older version saved falls back without touching the other settings.
     it('replaces a language Aurora no longer ships without losing unrelated settings', async () => {

@@ -85,6 +85,15 @@ describe('dashboardOfflineCard', () => {
         expect(card.actions?.map((action) => action.id)).toEqual([
             'open-detail',
         ]);
+        // Kept on this PC (idea 138): there without Internet.
+        const kept = dashboardOfflineCard(
+            download(4, {
+                posterUrl: 'http://img/4.jpg',
+                keptImages: { 'http://img/4.jpg': 'file:///kept/4' },
+            }),
+            translate
+        );
+        expect(kept.imageUrl).toBe('file:///kept/4');
     });
 
     it('an episode: the series name, the episode under it, its S·E badge', () => {

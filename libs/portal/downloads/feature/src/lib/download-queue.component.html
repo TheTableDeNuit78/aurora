@@ -108,12 +108,7 @@
                         ) {
                             <div class="download-queue__alert">
                                 @if (row.item.errorMessage?.trim(); as error) {
-                                    <span
-                                        class="download-queue__error"
-                                        [class.is-waiting]="
-                                            row.item.status === 'queued'
-                                        "
-                                    >
+                                    <span class="download-queue__error">
                                         @if (failureKey(error); as key) {
                                             {{ key | translate }}
                                         } @else {

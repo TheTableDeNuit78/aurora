@@ -125,20 +125,6 @@ const WAITED_ARRIVAL_NOTICE_CLOSE = 'WAITED_ARRIVAL:NOTICE_CLOSE';
 const WAITED_ARRIVAL_NOTICE_CLICKED = 'WAITED_ARRIVAL:NOTICE_CLICKED';
 const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
 const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
-const PLAYBACK_REDEMAND_ASKED = 'PLAYBACK:REDEMAND_ASKED';
-const PLAYBACK_REDEMAND_ANSWERED = 'PLAYBACK:REDEMAND_ANSWERED';
-
-// Always answered: before any player is there, nothing holds a request back.
-type FilmMayGoOn = (url: string, cut: boolean) => Promise<boolean>;
-let filmMayGoOn: FilmMayGoOn = async () => true;
-ipcRenderer.on(
-    PLAYBACK_REDEMAND_ASKED,
-    (_event, question: number, url: string, cut: boolean) => {
-        const answer = (mayGoOn: boolean) =>
-            ipcRenderer.send(PLAYBACK_REDEMAND_ANSWERED, question, mayGoOn);
-        filmMayGoOn(url, cut).then(answer, () => answer(false));
-    }
-);
 
 const dbSaveContentProgressListeners = new Set<
     (
@@ -330,8 +316,10 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke(HOSTED_SERVER_TMDB_KEY, key),
     // C407 D: the PC's own stops, kept in memory for its phone; and what it
     // reads now, when it reads (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1).
-    hostedServerPcStops: (stops, ...more) =>
-        ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops, ...more),
+    hostedServerPcStops: (stops, playing) =>
+        playing === undefined
+            ? ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops)
+            : ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops, playing),
     // T3 (C245 b): the phone's accounts, written by the PC page.
     onHostedMirrorIncoming: (callback) => {
         const handler = (
@@ -552,9 +540,6 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke(PLAYBACK_SET_KEEP_AWAKE, active === true),
     notePlaybackCut: (cut: PlaybackCut) =>
         ipcRenderer.invoke(PLAYBACK_NOTE_CUT, cut),
-    onFilmRedemand: (mayGoOn: FilmMayGoOn) => {
-        filmMayGoOn = mayGoOn;
-    },
     fetchPlaylistByUrl: (
         url: string,
         title?: string,
@@ -858,13 +843,8 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_COUNT_CONTENT_BY_TYPE', playlistId),
     dbTitlesToldApartByCountry: (playlistId: string) =>
         ipcRenderer.invoke('DB_TITLES_TOLD_APART_BY_COUNTRY', playlistId),
-    dbGetContent: (playlistId: string, type: string, form?: 'columns') =>
-        ipcRenderer.invoke(
-            'DB_GET_CONTENT',
-            playlistId,
-            type,
-            ...(form === undefined ? [] : [form])
-        ),
+    dbGetContent: (playlistId: string, type: string) =>
+        ipcRenderer.invoke('DB_GET_CONTENT', playlistId, type),
     dbSaveContent: (
         playlistId: string,
         streams: ElectronBridgeXtreamContentStream[],

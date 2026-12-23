@@ -4,6 +4,7 @@ import {
     computed,
     inject,
     input,
+    model,
     output,
     signal,
 } from '@angular/core';
@@ -16,14 +17,15 @@ import {
 } from '@iptvnator/services';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type { DownloadItemAction } from '../download-actions';
-import type {
-    DownloadLibraryEntity,
-    DownloadSeriesCardViewModel,
+import {
+    libraryArtwork,
+    type DownloadLibraryEntity,
+    type DownloadSeriesCardViewModel,
 } from '../download-library.viewmodel';
 import { libraryGroupOf, libraryTitle } from './download-library-layout';
 import {
-    injectLibraryPositions,
     libraryProgressOf,
+    type LibraryPositionIndex,
 } from './download-library-progress';
 import {
     DEFAULT_LIBRARY_SORT,
@@ -83,6 +85,10 @@ function minutesText(minutes: number): string {
 export class DownloadLibraryListComponent {
     readonly entities = input.required<readonly DownloadLibraryEntity[]>();
     readonly pendingIds = input<ReadonlySet<number>>(new Set());
+    /** What was watched, by source: read once, by the tab. */
+    readonly positions = input<ReadonlyMap<string, LibraryPositionIndex>>(
+        new Map()
+    );
     readonly itemAction = output<DownloadItemAction>();
     readonly openRequested = output<DownloadItem>();
     readonly episodesOpened = output<DownloadSeriesCardViewModel>();
@@ -94,7 +100,7 @@ export class DownloadLibraryListComponent {
 
     readonly sort = signal<LibrarySort>(DEFAULT_LIBRARY_SORT);
     /** The ticked rows, by key; a row filtered out is no longer chosen. */
-    readonly selected = signal<ReadonlySet<string>>(new Set());
+    readonly selected = model<ReadonlySet<string>>(new Set());
     protected readonly columns = COLUMNS;
     protected readonly kindLabels = KIND_LABELS;
     protected readonly failedArtwork = signal<ReadonlySet<string>>(new Set());
@@ -119,7 +125,6 @@ export class DownloadLibraryListComponent {
         );
     });
 
-    private readonly positions = injectLibraryPositions(this.entities);
     /** « Où vous en êtes », by row key; null leaves the cell empty. */
     protected readonly progress = computed(() => {
         const sources = this.positions();
@@ -214,15 +219,11 @@ export class DownloadLibraryListComponent {
     }
 
     protected artwork(entity: DownloadLibraryEntity): string | undefined {
-        const raw =
-            entity.kind === 'series' ? entity.posterUrl : entity.item.posterUrl;
-        return raw?.trim() && !this.failedArtwork().has(entity.key)
-            ? raw
-            : undefined;
+        return libraryArtwork(entity, this.failedArtwork());
     }
 
-    protected markArtworkFailed(entity: DownloadLibraryEntity): void {
-        this.failedArtwork.update((failed) => new Set(failed).add(entity.key));
+    protected markArtworkFailed(url: string): void {
+        this.failedArtwork.update((failed) => new Set(failed).add(url));
     }
 
     /** « 1 h 52 » for a film whose length is known, as in the mock-up. */

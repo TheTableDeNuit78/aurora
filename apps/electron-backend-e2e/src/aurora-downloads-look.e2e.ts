@@ -1,3 +1,6 @@
+import { copyFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import type { Page } from '@playwright/test';
 import {
     addXtreamPortal,
@@ -306,43 +309,6 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
             ).toBeVisible();
         });
 
-        // 3R-TELECHARGEMENT-COUPE-REPREND-LA-PLACE-F1: somebody reads from
-        // the account, so the download waits: it has not failed.
-        await test.step('a download that waits for the account’s place says so, in the color of a wait', async () => {
-            await app.electronApp.evaluate(
-                ({ BrowserWindow, ipcMain }, downloads) => {
-                    ipcMain.removeHandler('DOWNLOADS_GET_LIST');
-                    ipcMain.handle('DOWNLOADS_GET_LIST', () => downloads);
-                    for (const window of BrowserWindow.getAllWindows()) {
-                        window.webContents.send('DOWNLOADS_UPDATE_EVENT');
-                    }
-                },
-                styleDownloads.map((item) =>
-                    item.id === 1
-                        ? {
-                              ...item,
-                              status: 'queued' as const,
-                              errorMessage:
-                                  'DOWNLOAD_WAITS_FOR_PLACE: The account is in use, it then starts on its own',
-                          }
-                        : item
-                )
-            );
-            const waiting = page.getByTestId('download-queue-item-1');
-            await expect(
-                waiting.locator('.download-queue__status')
-            ).toContainText('En file');
-            const said = waiting.locator('.download-queue__error');
-            await expect(said).toHaveText(
-                'Ton compte est occupé, ou il compte encore ta dernière lecture (environ 5 min). Il partira tout seul.'
-            );
-            await expect(said).toHaveCSS('color', 'rgb(242, 179, 74)');
-            await page.screenshot({
-                animations: 'disabled',
-                path: test.info().outputPath('telechargements-attente.png'),
-            });
-        });
-
         // 3R-TELECHARGEMENTS-DISQUE-SERIES-JAMAIS-CAPTURE-F1 (Hugo #2251, 8 Dec 2026
         // at 08:24: « La maquette du PC, faudrait voir si toute la maquette est bien
         // ce qui correspond aux écrans. »): frame 2 of
@@ -415,6 +381,61 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
                 path: test
                     .info()
                     .outputPath('telechargements-disque-series.png'),
+            });
+        });
+
+        // Idea 138 (Hugo's pick, 23 Dec 2026): « hors ligne, tes films
+        // téléchargés gardent leur affiche au lieu d'une case vide ». The app
+        // names a kept picture by the sha1 of its address, without extension:
+        // only the real page tells that Chromium draws it. The address itself
+        // leads nowhere, as without Internet.
+        await test.step('a film on the disk wears its poster kept on this PC, without Internet', async () => {
+            const posterUrl = 'https://media.example.test/city-lights.jpg';
+            const kept = join(dataDir, 'a'.repeat(40));
+            await copyFile(
+                resolve(
+                    __dirname,
+                    '../../web/src/assets/icons/apple-touch-icon.png'
+                ),
+                kept
+            );
+            await app.electronApp.evaluate(
+                ({ BrowserWindow, ipcMain }, downloads) => {
+                    ipcMain.removeHandler('DOWNLOADS_GET_LIST');
+                    ipcMain.handle('DOWNLOADS_GET_LIST', () => downloads);
+                    for (const window of BrowserWindow.getAllWindows()) {
+                        window.webContents.send('DOWNLOADS_UPDATE_EVENT');
+                    }
+                },
+                styleDownloads.map((item) =>
+                    item.id === 5
+                        ? {
+                              ...item,
+                              posterUrl,
+                              keptImages: {
+                                  [posterUrl]: pathToFileURL(kept).href,
+                              },
+                          }
+                        : item
+                )
+            );
+
+            const poster = page
+                .getByTestId('download-library-movie-5')
+                .locator('img');
+            await expect(poster).toHaveAttribute('src', /^file:/);
+            await expect
+                .poll(() =>
+                    poster.evaluate(
+                        (image) => (image as HTMLImageElement).naturalWidth
+                    )
+                )
+                .toBeGreaterThan(0);
+            await page.screenshot({
+                animations: 'disabled',
+                path: test
+                    .info()
+                    .outputPath('telechargements-disque-affiche-gardee.png'),
             });
         });
     } finally {

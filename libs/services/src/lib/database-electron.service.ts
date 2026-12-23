@@ -11,8 +11,6 @@ import { Injectable } from '@angular/core';
 import {
     getXtreamPendingRestoreStorageKey,
     normalizeContentMetadataPatch,
-    XTREAM_CONTENT_AS_COLUMNS,
-    xtreamContentFromColumns,
 } from '@iptvnator/shared/interfaces';
 import { sourceProfileStorageKey } from './source-sync/source-profile-storage';
 import type {
@@ -544,15 +542,7 @@ export class DatabaseService {
         playlistId: string,
         type: 'live' | 'movie' | 'series'
     ): Promise<XtreamContent[]> {
-        const answer = await window.electron.dbGetContent(
-            playlistId,
-            type,
-            XTREAM_CONTENT_AS_COLUMNS
-        );
-        // Rows: from a bridge that does not know the text.
-        return typeof answer === 'string'
-            ? xtreamContentFromColumns<XtreamContent>(answer)
-            : answer;
+        return await window.electron.dbGetContent(playlistId, type);
     }
 
     /**

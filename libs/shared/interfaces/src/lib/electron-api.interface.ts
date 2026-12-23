@@ -797,6 +797,8 @@ export interface ElectronDownloadItem {
     filePath?: string;
     posterUrl?: string;
     metadataSnapshot?: DownloadMetadataSnapshot;
+    /** Its pictures kept on this PC (idea 138): the address, its `file:`. */
+    keptImages?: Readonly<Record<string, string>>;
     status: ElectronBridgeDownloadStatus;
     fileAvailability: ElectronDownloadFileAvailability;
     bytesDownloaded?: number;
@@ -903,15 +905,12 @@ export interface ElectronBridgeApi
      * C407 D: the PC page's own stops (its players', its probes'), kept in
      * memory by the main process for its server's phone; and what its
      * players read now (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2:
-     * left out when they read nothing), and the places it knows lost a
-     * moment ago (left out without any). Answers the downloads the provider
-     * cut a moment ago, and when (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
+     * left out when they read nothing).
      */
     hostedServerPcStops?: (
         stops: import('./aurora-playing').AuroraElsewhereStop[],
-        playing?: string[],
-        lost?: import('./aurora-playing').AuroraElsewhereStop[]
-    ) => Promise<import('./aurora-playing').AuroraElsewhereStop[]>;
+        playing?: string[]
+    ) => Promise<void>;
     /** T3 (C245 b): accounts the phone added or changed on the PC's server. */
     onHostedMirrorIncoming?: (
         callback: (
@@ -1026,15 +1025,6 @@ export interface ElectronBridgeApi
     setPlaybackKeepAwake: (active: boolean) => Promise<void>;
     /** C647 B: a film its provider cut, kept on the PC without its address. */
     notePlaybackCut?: (cut: PlaybackCut) => Promise<void>;
-    /**
-     * 3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1: asked before the player's own
-     * request for the rest of a film whose connection was cut (`cut`), or
-     * closed long ago, leaves the PC; `false` drops it. One callback for the
-     * page; without it, it leaves.
-     */
-    onFilmRedemand?: (
-        mayGoOn: (url: string, cut: boolean) => Promise<boolean>
-    ) => void;
     fetchPlaylistByUrl: (
         url: string,
         title?: string,
@@ -1344,21 +1334,10 @@ export interface ElectronBridgeApi
     dbTitlesToldApartByCountry?: (
         playlistId: string
     ) => Promise<{ movie: string[]; series: string[] }>;
-    /**
-     * A whole list. `'columns'`: as one text (`xtreamContentFromColumns`), not
-     * copied row by row on its way (5-TRAJET-DES-LISTES-F3).
-     */
-    dbGetContent: {
-        (
-            playlistId: string,
-            type: string
-        ): Promise<ElectronBridgeXtreamContent[]>;
-        (
-            playlistId: string,
-            type: string,
-            form: 'columns'
-        ): Promise<string | ElectronBridgeXtreamContent[]>;
-    };
+    dbGetContent: (
+        playlistId: string,
+        type: string
+    ) => Promise<ElectronBridgeXtreamContent[]>;
     dbSaveContent: (
         playlistId: string,
         streams: ElectronBridgeXtreamContentStream[],

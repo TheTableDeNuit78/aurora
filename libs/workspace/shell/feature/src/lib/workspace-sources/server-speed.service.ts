@@ -7,7 +7,7 @@ import {
     isXtreamAccountPlaylist,
     PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
-import { PlayingAnywhereService } from '@iptvnator/ui/playback/playing-anywhere';
+import { PlayingAnywhereService } from '@iptvnator/ui/playback/playing-streams';
 import { AccountFactsService } from './account-facts.service';
 
 /** One account's « Débit »: being read, its rate, or why there is none. */

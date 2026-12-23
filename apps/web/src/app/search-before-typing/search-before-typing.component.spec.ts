@@ -1,5 +1,3 @@
-import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -615,28 +613,6 @@ describe('SearchBeforeTypingComponent', () => {
         expect(texts(host, '.colonne--reprendre .rang')[0]).toBe('À reprendre');
         expect(data.reloadGlobalRecentItems).toHaveBeenCalledTimes(1);
         expect(data.reloadPlaybackPositions).toHaveBeenCalled();
-    });
-
-    // 3R-RECHERCHE-A-REPRENDRE-IMAGE-CASSEE-F6: the sheet gave the poster a
-    // `display`, which won over the `hidden` a failed one gets.
-    it('leaves the slot bare when a poster does not come, never the browser’s broken image', () => {
-        const { compile } = createRequire(
-            resolve('node_modules/@angular/build/package.json')
-        )('sass') as { compile(path: string): { css: string } };
-        const sheet = document.createElement('style');
-        sheet.textContent = compile(
-            resolve(
-                'apps/web/src/app/search-before-typing/search-before-typing.component.scss'
-            )
-        ).css;
-        document.head.append(sheet);
-        continueWatching.set([recentItem(1, 'Sous la Glace', 'movie')]);
-        const poster = render().querySelector('.ligne__affiche img') as Element;
-
-        expect(getComputedStyle(poster).display).toBe('block');
-        poster.dispatchEvent(new Event('error'));
-        expect(getComputedStyle(poster).display).toBe('none');
-        sheet.remove();
     });
 
     // R3-noms-reprendre (seen on 30 Nov 2026 at 01:14 in the exe: « FR -
