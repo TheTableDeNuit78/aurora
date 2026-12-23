@@ -63,6 +63,7 @@ describe('the programme search of an account guide', () => {
     const read = jest.fn<Promise<EpgProgram[]>, [XtreamLiveChannelItem]>();
     const checkCurrent = jest.fn();
     const report = jest.fn();
+    let turn: XtreamGuideSearch['turn'];
 
     const search = (more: Partial<XtreamGuideSearch> = {}) =>
         searchXtreamGuide({
@@ -82,6 +83,7 @@ describe('the programme search of an account guide', () => {
                 program: hit,
             }),
             report,
+            turn,
             ...more,
         });
     /** « 1 @ 20 »: the channel, the hour. */
@@ -93,6 +95,7 @@ describe('the programme search of an account guide', () => {
     const readChannels = () => read.mock.calls.map(([row]) => row.xtream_id);
 
     beforeEach(() => {
+        turn = { reading: null };
         dbSearchProgrammes.mockReset().mockResolvedValue([]);
         read.mockReset().mockResolvedValue([]);
         checkCurrent.mockReset();
@@ -193,15 +196,55 @@ describe('the programme search of an account guide', () => {
 
         // Another letter came with the pause: nothing is read for this one.
         read.mockClear();
-        checkCurrent
-            .mockReturnValueOnce(undefined)
-            .mockImplementation(() => {
-                throw new DOMException('Given up', 'AbortError');
-            });
+        checkCurrent.mockReturnValueOnce(undefined).mockImplementation(() => {
+            throw new DOMException('Given up', 'AbortError');
+        });
         await expect(
             search({ typed: Promise.resolve() })
         ).rejects.toMatchObject({ name: 'AbortError' });
         expect(read).not.toHaveBeenCalled();
+    });
+
+    // Seen by the sixth window: the database answers in line and drops nothing.
+    it('asks this PC one search at a time, and of the letters typed meanwhile only the last', async () => {
+        let answered!: (hits: ProgrammeSearchHit[]) => void;
+        dbSearchProgrammes.mockReturnValueOnce(
+            new Promise((resolve) => (answered = resolve))
+        );
+        let typed = '';
+        /** One letter more gives up the search of the one before. */
+        const type = (query: string) => {
+            typed = query;
+            return search({
+                query,
+                reader: {
+                    order: () => null,
+                    read,
+                    checkCurrent: () => {
+                        if (query !== typed)
+                            throw new DOMException('Given up', 'AbortError');
+                    },
+                } as never,
+            });
+        };
+        const asked = () =>
+            dbSearchProgrammes.mock.calls.map(([{ term }]) => term);
+
+        const givenUp = ['ko', 'koh', 'koh l'].map((query) =>
+            expect(type(query)).rejects.toMatchObject({ name: 'AbortError' })
+        );
+        const kept = type('koh la');
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(asked()).toEqual(['ko']);
+        answered([]);
+        await Promise.all([...givenUp, kept]);
+        expect(asked()).toEqual(['ko', 'koh la']);
+
+        // One that fails leaves its place too.
+        dbSearchProgrammes.mockRejectedValueOnce(new Error('locked'));
+        await type('koh lan');
+        await type('koh lant');
+        expect(asked().slice(2)).toEqual(['koh lan', 'koh lant']);
     });
 
     it('never lets what is found elsewhere hide what is looked at', async () => {

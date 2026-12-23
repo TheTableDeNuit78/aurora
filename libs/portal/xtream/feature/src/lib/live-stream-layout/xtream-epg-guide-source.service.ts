@@ -36,7 +36,10 @@ import { injectXtreamGuideFavorites } from './xtream-guide-favorites';
 import { xtreamGuideGroupScopes } from './xtream-guide-scopes';
 import { createXtreamGuideCatchUp } from './xtream-live-archive-actions';
 import { createXtreamGuideNowPlaying } from './xtream-guide-now-playing';
-import { searchXtreamGuide } from './xtream-guide-programme-search';
+import {
+    searchXtreamGuide,
+    type XtreamGuideSearch,
+} from './xtream-guide-programme-search';
 import { xtreamGuideScopeRows } from './xtream-guide-scope-rows';
 import {
     injectXtreamGuideSchedules,
@@ -70,6 +73,10 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     private readonly session = signal<AbortController | null>(null);
     /** The guides on this PC changed: what was read is read anew at the next opening. */
     private outdated = false;
+    /** One search at a time in the guide on this PC. */
+    private readonly programmeTurn: XtreamGuideSearch['turn'] = {
+        reading: null,
+    };
 
     constructor() {
         merge(this.sources.imported$, this.sources.edited$)
@@ -386,6 +393,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
             }),
             report,
             typed,
+            turn: this.programmeTurn,
         });
     }
 }

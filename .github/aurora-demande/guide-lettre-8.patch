@@ -1,8 +1,8 @@
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts
-index 3b251aa4..07a286c0 100644
+index 60dc0c95..3556d3fd 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts
-@@ -94,7 +94,6 @@ export class EpgGuideSearchController {
+@@ -99,7 +99,6 @@ export class EpgGuideSearchController {
                  this.status.set('idle');
              } catch {
                  if (request.signal.aborted) return;

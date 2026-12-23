@@ -1,10 +1,10 @@
 {
- "source": "dc1e45cf0e521a57b351a48e8a5a70f5ef0996f0",
+ "source": "6e20430954a1c825a7d0a5039c9c75194f315b8e",
  "lots": [
   "f1",
   "guide-lettre.cjs"
  ],
- "base": "86e7d7c7cb720e5829b0945e7f0144cbeff37eac",
+ "base": "0bba9c88d8c462d89ccc8ec12a92aef16844e078",
  "copie": "f1",
  "verts": [],
  "fausses": [],
@@ -144,6 +144,46 @@
     ],
     "tombe": "forwards programme search to the bridge, once the typing pauses",
     "dit": "le guide d’une liste M3U n’attend pas la pause"
+   },
+   {
+    "id": "guide-lettre-15",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+    ],
+    "tombe": "asks this PC one search at a time, and of the letters typed meanwhile only the last",
+    "dit": "la lecture part sans attendre celle d’avant"
+   },
+   {
+    "id": "guide-lettre-16",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+    ],
+    "tombe": "asks this PC one search at a time, and of the letters typed meanwhile only the last",
+    "dit": "une lettre abandonnée demande quand même"
+   },
+   {
+    "id": "guide-lettre-17",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+    ],
+    "tombe": "asks this PC one search at a time, and of the letters typed meanwhile only the last",
+    "dit": "une lecture en panne garde la place"
+   },
+   {
+    "id": "guide-lettre-18",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
+    ],
+    "tombe": "searches eligible channels outside the current scope and never queries hidden channels",
+    "dit": "une place par recherche"
+   },
+   {
+    "id": "guide-lettre-19",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts"
+    ],
+    "tombe": "asks at each letter, keeps the last answer until the next one, and says when the typing pauses",
+    "dit": "une espace de plus redemande le même mot"
    }
   ],
   "formes": [

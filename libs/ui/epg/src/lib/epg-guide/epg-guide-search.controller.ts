@@ -43,6 +43,11 @@ export class EpgGuideSearchController {
     }
 
     setQuery(query: string): void {
+        // A space more, before or after: the same word, asked already.
+        if (query !== this.query() && query.trim() === this.query().trim()) {
+            this.query.set(query);
+            return;
+        }
         // The same words asked again (another scope, a guide refreshed): the
         // hits on screen are of what was there before.
         const isTyping = query !== this.query();

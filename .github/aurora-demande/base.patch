@@ -53,38 +53,76 @@ index 0c907ed4..9f8a5851 100644
              (await this.epgBridge.searchPrograms(query, SEARCH_LIMIT)) ?? [];
          const byKey = new Map<string, EpgGuideChannel>();
 diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts
-index 485faff4..383b0767 100644
+index 4aa05a57..383b0767 100644
 --- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts
 +++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts
-@@ -1110,23 +1110,6 @@ describe('XtreamEpgGuideSourceService', () => {
+@@ -1092,27 +1092,24 @@ describe('XtreamEpgGuideSourceService', () => {
+         load.mockImplementation(async (_playlist, id) =>
+             id === 102 ? [program(102)] : []
+         );
+-        // Idea 57: the guide on this PC, asked at the provider's clock. While
+-        // the letters are typed, one search at a time, and the provider asked
+-        // nothing (first here: a search over, its pause would hide a request).
++        const result = await service.searchPrograms('programme');
++        expect(result).toEqual([
++            expect.objectContaining({
++                channelId: '102',
++                channelName: two.title,
++            }),
++        ]);
++        expect(load.mock.calls.map((call) => call[1])).toEqual([101, 102]);
++
++        // Idea 57: the guide on this PC, asked at the provider's clock.
+         const asked = jest.fn().mockResolvedValue([]);
+         Object.assign(window, { electron: { dbSearchProgrammes: asked } });
+         epgOffsetMinutes.set(60);
+-        const typed = new Promise<void>(() => undefined);
+-        void service.searchPrograms('else', undefined, undefined, typed);
+-        void service.searchPrograms('elsewhere', undefined, undefined, typed);
+-        expect(asked).toHaveBeenCalledTimes(1);
+-        await new Promise((resolve) => setTimeout(resolve));
+-        expect(load).not.toHaveBeenCalled();
++        await service.searchPrograms('elsewhere');
+         Reflect.deleteProperty(window, 'electron');
          const [{ ahead, nowMs }] = asked.mock.calls[0];
          expect(ahead).toEqual([101]);
          expect(Math.round((Date.now() - nowMs) / 60_000)).toBe(60);
 -
--        // The provider is asked nothing while the letters are typed.
--        sourceRevision.update((value) => value + 1);
--        load.mockClear();
--        let pause!: () => void;
--        const typed = new Promise<void>((resolve) => (pause = resolve));
--        const found = service.searchPrograms(
--            'programme',
--            undefined,
--            undefined,
--            typed
--        );
--        await new Promise((resolve) => setTimeout(resolve));
--        expect(load).not.toHaveBeenCalled();
--        pause();
--        await found;
--        expect(load).toHaveBeenCalledTimes(2);
+-        expect(await service.searchPrograms('programme')).toMatchObject([
+-            { channelId: '102', channelName: two.title },
+-        ]);
+-        expect(load.mock.calls.map((call) => call[1])).toEqual([101, 102]);
      });
  
      it('reads what this PC knows before asking the provider, in a search and in the coverage check', async () => {
 diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-index ca8cc692..e1f05013 100644
+index 4d15774f..e1f05013 100644
 --- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
 +++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-@@ -364,8 +364,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
+@@ -36,10 +36,7 @@ import { injectXtreamGuideFavorites } from './xtream-guide-favorites';
+ import { xtreamGuideGroupScopes } from './xtream-guide-scopes';
+ import { createXtreamGuideCatchUp } from './xtream-live-archive-actions';
+ import { createXtreamGuideNowPlaying } from './xtream-guide-now-playing';
+-import {
+-    searchXtreamGuide,
+-    type XtreamGuideSearch,
+-} from './xtream-guide-programme-search';
++import { searchXtreamGuide } from './xtream-guide-programme-search';
+ import { xtreamGuideScopeRows } from './xtream-guide-scope-rows';
+ import {
+     injectXtreamGuideSchedules,
+@@ -73,10 +70,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
+     private readonly session = signal<AbortController | null>(null);
+     /** The guides on this PC changed: what was read is read anew at the next opening. */
+     private outdated = false;
+-    /** One search at a time in the guide on this PC. */
+-    private readonly programmeTurn: XtreamGuideSearch['turn'] = {
+-        reading: null,
+-    };
+ 
+     constructor() {
+         merge(this.sources.imported$, this.sources.edited$)
+@@ -371,8 +364,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
      async searchPrograms(
          query: string,
          signal?: AbortSignal,
@@ -94,19 +132,44 @@ index ca8cc692..e1f05013 100644
      ): Promise<EpgGuideSearchHit[]> {
          return searchXtreamGuide({
              playlistId: this.playlist()?.id,
-@@ -385,7 +384,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
+@@ -392,8 +384,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
                  program,
              }),
              report,
 -            typed,
+-            turn: this.programmeTurn,
          });
      }
  }
 diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts
-index dea95da5..3712f38e 100644
+index 8eb26643..3712f38e 100644
 --- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts
 +++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts
-@@ -112,8 +112,7 @@ describe('the programme search of an account guide', () => {
+@@ -63,7 +63,6 @@ describe('the programme search of an account guide', () => {
+     const read = jest.fn<Promise<EpgProgram[]>, [XtreamLiveChannelItem]>();
+     const checkCurrent = jest.fn();
+     const report = jest.fn();
+-    let turn: XtreamGuideSearch['turn'];
+ 
+     const search = (more: Partial<XtreamGuideSearch> = {}) =>
+         searchXtreamGuide({
+@@ -83,7 +82,6 @@ describe('the programme search of an account guide', () => {
+                 program: hit,
+             }),
+             report,
+-            turn,
+             ...more,
+         });
+     /** « 1 @ 20 »: the channel, the hour. */
+@@ -95,7 +93,6 @@ describe('the programme search of an account guide', () => {
+     const readChannels = () => read.mock.calls.map(([row]) => row.xtream_id);
+ 
+     beforeEach(() => {
+-        turn = { reading: null };
+         dbSearchProgrammes.mockReset().mockResolvedValue([]);
+         read.mockReset().mockResolvedValue([]);
+         checkCurrent.mockReset();
+@@ -115,8 +112,7 @@ describe('the programme search of an account guide', () => {
                  answer(20 + index, [looked[0]])
              )
          );
@@ -116,7 +179,7 @@ index dea95da5..3712f38e 100644
  
          expect(dbSearchProgrammes.mock.calls).toEqual([
              [
-@@ -171,39 +170,6 @@ describe('the programme search of an account guide', () => {
+@@ -174,79 +170,6 @@ describe('the programme search of an account guide', () => {
          });
      });
  
@@ -142,34 +205,118 @@ index dea95da5..3712f38e 100644
 -
 -        // Another letter came with the pause: nothing is read for this one.
 -        read.mockClear();
--        checkCurrent
--            .mockReturnValueOnce(undefined)
--            .mockImplementation(() => {
--                throw new DOMException('Given up', 'AbortError');
--            });
+-        checkCurrent.mockReturnValueOnce(undefined).mockImplementation(() => {
+-            throw new DOMException('Given up', 'AbortError');
+-        });
 -        await expect(
 -            search({ typed: Promise.resolve() })
 -        ).rejects.toMatchObject({ name: 'AbortError' });
 -        expect(read).not.toHaveBeenCalled();
 -    });
 -
+-    // Seen by the sixth window: the database answers in line and drops nothing.
+-    it('asks this PC one search at a time, and of the letters typed meanwhile only the last', async () => {
+-        let answered!: (hits: ProgrammeSearchHit[]) => void;
+-        dbSearchProgrammes.mockReturnValueOnce(
+-            new Promise((resolve) => (answered = resolve))
+-        );
+-        let typed = '';
+-        /** One letter more gives up the search of the one before. */
+-        const type = (query: string) => {
+-            typed = query;
+-            return search({
+-                query,
+-                reader: {
+-                    order: () => null,
+-                    read,
+-                    checkCurrent: () => {
+-                        if (query !== typed)
+-                            throw new DOMException('Given up', 'AbortError');
+-                    },
+-                } as never,
+-            });
+-        };
+-        const asked = () =>
+-            dbSearchProgrammes.mock.calls.map(([{ term }]) => term);
+-
+-        const givenUp = ['ko', 'koh', 'koh l'].map((query) =>
+-            expect(type(query)).rejects.toMatchObject({ name: 'AbortError' })
+-        );
+-        const kept = type('koh la');
+-        await new Promise((resolve) => setTimeout(resolve));
+-        expect(asked()).toEqual(['ko']);
+-        answered([]);
+-        await Promise.all([...givenUp, kept]);
+-        expect(asked()).toEqual(['ko', 'koh la']);
+-
+-        // One that fails leaves its place too.
+-        dbSearchProgrammes.mockRejectedValueOnce(new Error('locked'));
+-        await type('koh lan');
+-        await type('koh lant');
+-        expect(asked().slice(2)).toEqual(['koh lan', 'koh lant']);
+-    });
+-
      it('never lets what is found elsewhere hide what is looked at', async () => {
          dbSearchProgrammes.mockResolvedValue(
              Array.from({ length: 20 }, (_, index) =>
 diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
-index adf28b72..88d3e993 100644
+index 9110e79b..88d3e993 100644
 --- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
 +++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
-@@ -40,8 +40,6 @@ export interface XtreamGuideSearch {
+@@ -40,10 +40,6 @@ export interface XtreamGuideSearch {
          program: EpgProgram
      ) => EpgGuideSearchHit;
      readonly report?: (update: EpgGuideSearchUpdate) => void;
 -    /** Resolves once the typing pauses: no channel is read before. */
 -    readonly typed?: Promise<void>;
+-    /** The reading of the guide on this PC under way, from one search to the next. */
+-    readonly turn: { reading: Promise<void> | null };
  }
  
  /** A programme the guide on this PC gave, and every channel it is on. */
-@@ -137,11 +135,10 @@ function searchThisPc({
+@@ -96,11 +92,6 @@ function channelPicker(rows: Channels) {
+  * Idea 57: what the guide already on this PC finds, by its word index — on
+  * now first, then to come. `null` where there is no such guide to ask. An
+  * error finds nothing: the channels are read all the same.
+- *
+- * The app's database runs its queries in line and never drops one: a letter
+- * every 30 ms (Backspace held) against 9 to 118 ms a query would leave the
+- * last word behind all the others. So one is sent at a time, and of the
+- * letters typed meanwhile only the last is asked, as in the Search.
+  */
+ function searchThisPc({
+     playlistId,
+@@ -109,28 +100,17 @@ function searchThisPc({
+     scoped,
+     looksAtAll,
+     items,
+-    reader,
+-    turn,
+ }: XtreamGuideSearch): Promise<FoundHere[]> | null {
+     const search = window.electron?.dbSearchProgrammes;
+     if (!search || !playlistId) return null;
+-    const free = () => {
+-        turn.reading = null;
+-    };
+     const read = async () => {
+-        while (turn.reading) {
+-            await turn.reading;
+-            reader.checkCurrent();
+-        }
+-        const asked = search({
++        const answers = await search({
+             playlistId,
+             term: query,
+             nowMs,
+             excludeHidden: true,
+             ahead: looksAtAll ? [] : scoped.map(({ xtream_id }) => xtream_id),
+         });
+-        turn.reading = asked.then(free, free);
+-        const answers = await asked;
+         if (answers.length === 0) return [];
+         const inScope = channelPicker(scoped);
+         const anywhere = channelPicker(items);
+@@ -155,11 +135,10 @@ function searchThisPc({
  
  /**
   * The programme search of an account's guide. The guide on this PC answers
@@ -185,7 +332,7 @@ index adf28b72..88d3e993 100644
   *
   * What is looked at keeps its place: its channels are read to the last, or to
   * the limit, whatever was found elsewhere. The lines on screen never move
-@@ -151,9 +148,23 @@ function searchThisPc({
+@@ -169,9 +148,23 @@ function searchThisPc({
  export async function searchXtreamGuide(
      search: XtreamGuideSearch
  ): Promise<EpgGuideSearchHit[]> {
@@ -210,7 +357,7 @@ index adf28b72..88d3e993 100644
  
      const hits: EpgGuideSearchHit[] = [];
      /** For each line of `hits`, whether its channel is one looked at. */
-@@ -179,32 +190,8 @@ export async function searchXtreamGuide(
+@@ -197,32 +190,8 @@ export async function searchXtreamGuide(
      if (asked) checkCurrent();
      for (const { channel, program, isScoped } of here)
          add(channel, program, isScoped);
@@ -246,10 +393,10 @@ index adf28b72..88d3e993 100644
      const isSaid = (channel: XtreamLiveChannelItem, program: EpgProgram) =>
          here.some(
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts
-index 5b3fbc3f..6e2b5cd3 100644
+index 27dde45f..6e2b5cd3 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts
-@@ -5,83 +5,18 @@ describe('EpgGuideSearchController', () => {
+@@ -5,85 +5,18 @@ describe('EpgGuideSearchController', () => {
      beforeEach(() => jest.useFakeTimers());
      afterEach(() => jest.useRealTimers());
  
@@ -275,8 +422,7 @@ index 5b3fbc3f..6e2b5cd3 100644
 -        const controller = new EpgGuideSearchController(
 -            (term, _signal, report, typed) => {
 -                asked.push(term);
--                answer = (matches) =>
--                    report({ matches, checked: 0, total: 3 });
+-                answer = (matches) => report({ matches, checked: 0, total: 3 });
 -                void typed.then(() => paused.push(term));
 -                return new Promise((resolve) => (finish = resolve));
 -            }
@@ -285,6 +431,9 @@ index 5b3fbc3f..6e2b5cd3 100644
 -        expect(asked).toEqual(['new']);
 -        answer([match]);
 -        controller.setQuery('news');
+-        // A space more is the same word: nothing is asked again.
+-        controller.setQuery('news ');
+-        expect(controller.query()).toBe('news ');
 -        expect(asked).toEqual(['new', 'news']);
 -        expect(controller.results()).toEqual([match]);
 -        expect(controller.status()).toBe('loading');
@@ -344,7 +493,7 @@ index 5b3fbc3f..6e2b5cd3 100644
          let finish!: (hits: EpgGuideSearchHit[]) => void;
          const controller = new EpgGuideSearchController((...[, , report]) => {
              report({ matches: [match], checked: 1, total: 4000 });
-@@ -125,16 +60,11 @@ describe('EpgGuideSearchController', () => {
+@@ -127,16 +60,11 @@ describe('EpgGuideSearchController', () => {
      it('distinguishes a failed provider search from a successful search with no results', async () => {
          const search = jest
              .fn<Promise<EpgGuideSearchHit[]>, unknown[]>()
@@ -362,7 +511,7 @@ index 5b3fbc3f..6e2b5cd3 100644
          controller.setQuery('sample');
          await jest.advanceTimersByTimeAsync(300);
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts
-index 3b251aa4..135e8900 100644
+index 60dc0c95..135e8900 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts
 @@ -1,20 +1,12 @@
@@ -388,7 +537,7 @@ index 3b251aa4..135e8900 100644
  export class EpgGuideSearchController {
      readonly query = signal('');
      readonly results = signal<EpgGuideSearchHit[]>([]);
-@@ -35,72 +27,49 @@ export class EpgGuideSearchController {
+@@ -35,77 +27,49 @@ export class EpgGuideSearchController {
          private readonly search?: (
              query: string,
              signal: AbortSignal,
@@ -401,6 +550,11 @@ index 3b251aa4..135e8900 100644
      }
  
      setQuery(query: string): void {
+-        // A space more, before or after: the same word, asked already.
+-        if (query !== this.query() && query.trim() === this.query().trim()) {
+-            this.query.set(query);
+-            return;
+-        }
 -        // The same words asked again (another scope, a guide refreshed): the
 -        // hits on screen are of what was there before.
 -        const isTyping = query !== this.query();

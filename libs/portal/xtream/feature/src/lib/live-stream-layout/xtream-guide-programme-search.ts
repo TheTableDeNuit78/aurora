@@ -42,6 +42,8 @@ export interface XtreamGuideSearch {
     readonly report?: (update: EpgGuideSearchUpdate) => void;
     /** Resolves once the typing pauses: no channel is read before. */
     readonly typed?: Promise<void>;
+    /** The reading of the guide on this PC under way, from one search to the next. */
+    readonly turn: { reading: Promise<void> | null };
 }
 
 /** A programme the guide on this PC gave, and every channel it is on. */
@@ -94,6 +96,11 @@ function channelPicker(rows: Channels) {
  * Idea 57: what the guide already on this PC finds, by its word index — on
  * now first, then to come. `null` where there is no such guide to ask. An
  * error finds nothing: the channels are read all the same.
+ *
+ * The app's database runs its queries in line and never drops one: a letter
+ * every 30 ms (Backspace held) against 9 to 118 ms a query would leave the
+ * last word behind all the others. So one is sent at a time, and of the
+ * letters typed meanwhile only the last is asked, as in the Search.
  */
 function searchThisPc({
     playlistId,
@@ -102,17 +109,28 @@ function searchThisPc({
     scoped,
     looksAtAll,
     items,
+    reader,
+    turn,
 }: XtreamGuideSearch): Promise<FoundHere[]> | null {
     const search = window.electron?.dbSearchProgrammes;
     if (!search || !playlistId) return null;
+    const free = () => {
+        turn.reading = null;
+    };
     const read = async () => {
-        const answers = await search({
+        while (turn.reading) {
+            await turn.reading;
+            reader.checkCurrent();
+        }
+        const asked = search({
             playlistId,
             term: query,
             nowMs,
             excludeHidden: true,
             ahead: looksAtAll ? [] : scoped.map(({ xtream_id }) => xtream_id),
         });
+        turn.reading = asked.then(free, free);
+        const answers = await asked;
         if (answers.length === 0) return [];
         const inScope = channelPicker(scoped);
         const anywhere = channelPicker(items);

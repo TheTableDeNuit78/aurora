@@ -27,8 +27,7 @@ describe('EpgGuideSearchController', () => {
         const controller = new EpgGuideSearchController(
             (term, _signal, report, typed) => {
                 asked.push(term);
-                answer = (matches) =>
-                    report({ matches, checked: 0, total: 3 });
+                answer = (matches) => report({ matches, checked: 0, total: 3 });
                 void typed.then(() => paused.push(term));
                 return new Promise((resolve) => (finish = resolve));
             }
@@ -37,6 +36,9 @@ describe('EpgGuideSearchController', () => {
         expect(asked).toEqual(['new']);
         answer([match]);
         controller.setQuery('news');
+        // A space more is the same word: nothing is asked again.
+        controller.setQuery('news ');
+        expect(controller.query()).toBe('news ');
         expect(asked).toEqual(['new', 'news']);
         expect(controller.results()).toEqual([match]);
         expect(controller.status()).toBe('loading');
