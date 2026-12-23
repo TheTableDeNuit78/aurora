@@ -1,3 +1,5 @@
+@use '../../../../styles/touch-zone';
+
 :host {
     position: absolute;
     inset: 0;
@@ -5,7 +7,9 @@
     pointer-events: none;
 }
 
-// The shared controls' round (`.player-controls__waiting`), at its place.
+// The shared controls' round (`.player-controls__waiting`), at its place. A
+// mini-player shows it alone (`--player-reconnecting-words: none`): the words
+// fell on its title, « Arrêter » out of its picture.
 .web-player-reconnecting__round {
     position: absolute;
     inset: 0;
@@ -16,6 +20,7 @@
 }
 
 .web-player-reconnecting__text {
+    display: var(--player-reconnecting-words, block);
     position: absolute;
     top: calc(50% + 40px);
     left: 50%;
@@ -29,4 +34,35 @@
     line-height: 20px;
     white-space: nowrap;
     transform: translateX(-50%);
+}
+
+// The host lets every press through; this one is for him.
+.web-player-reconnecting__stop {
+    @include touch-zone.zone;
+
+    display: var(--player-reconnecting-words, block);
+    position: absolute;
+    top: calc(50% + 84px);
+    left: 50%;
+    padding: 6px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    cursor: pointer;
+    pointer-events: auto;
+    transform: translateX(-50%);
+
+    &:hover {
+        background: rgba(0, 0, 0, 0.8);
+    }
+
+    &:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+    }
 }

@@ -33,10 +33,7 @@
                 [value]="search.query()"
                 [attr.aria-label]="'SETTINGS.TITLE' | translate"
                 [placeholder]="
-                    (phone()
-                        ? 'SETTINGS.OVERVIEW_SEARCH_PLACEHOLDER_PHONE'
-                        : 'SETTINGS.OVERVIEW_SEARCH_PLACEHOLDER'
-                    ) | translate
+                    'SETTINGS.OVERVIEW_SEARCH_PLACEHOLDER' | translate
                 "
                 (input)="onSearchInput($event)"
                 (keydown.enter)="onSearchEnter($event)"

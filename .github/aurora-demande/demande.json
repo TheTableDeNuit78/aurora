@@ -1,0 +1,480 @@
+{
+ "source": "7c0545a4bb579b795033e053898d786e3c0439a7",
+ "lots": [
+  "f8",
+  "reste-0516.json",
+  "reste-0516-ecrans.json"
+ ],
+ "base": "23232fd3c984a9ead7f3fc84813c535c20e57d2b",
+ "copie": "f8",
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "captures": "apres",
+   "images": [
+    "IDEE-198-fournisseur-lent-apres.png",
+    "IDEE-198-fournisseur-lent-telephone-apres.png",
+    "IDEE-46-chaine-attendue-apres.png",
+    "IDEE-46-chaine-attendue-telephone-apres.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 3,
+   "captures": "apres",
+   "images": [
+    "IDEE-46-mini-telephone-apres.png",
+    "IDEE-46-mini-pc-apres.png"
+   ]
+  }
+ ],
+ "fausses": [
+  {
+   "id": "reste-0516-ecrans-avant-198",
+   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "captures": "avant",
+   "images": [
+    "IDEE-198-fournisseur-lent-avant.png"
+   ],
+   "nom": "l’attente ne dit rien (l’image d’avant)",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
+    "de": 294,
+    "a": 295
+   }
+  },
+  {
+   "id": "reste-0516-ecrans-avant-46",
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 3,
+   "captures": "avant",
+   "images": [
+    "IDEE-46-mini-telephone-avant.png",
+    "IDEE-46-mini-pc-avant.png"
+   ],
+   "nom": "le mot de la coupure tombe sur le mini (les images d’avant)",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+    "de": 585,
+    "a": 586
+   }
+  }
+ ],
+ "petits": {
+  "verts": [
+   "apps/web/src/app/firebase-applied-refresh.spec.ts",
+   "apps/web/src/app/firebase-restore-reload.spec.ts",
+   "apps/web/src/app/french-history-name.spec.ts",
+   "apps/web/src/app/french-no-break-spaces.spec.ts",
+   "apps/web/src/app/french-only.spec.ts",
+   "apps/web/src/app/french-remaining-time.spec.ts",
+   "apps/web/src/app/french-source-words.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/same-gesture-words.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-lines.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.known-length.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.reach.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-legacy-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture-rewrap.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-read-sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.spec.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.spec.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/catchup-timeline-segments.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-caption-lift.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-chrome-interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-end-time.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-feedback.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-format.utils.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.orientation.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-layout.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-selection.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-pause-screen.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-phone-app.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-sounds-heard.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-label.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-segments.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-up-next.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-visibility.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-volume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/legacy-player-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/picture-format.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-defaults.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-phone-chips.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.ends-at.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.jumps-refused.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-title.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.pause.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.timeline.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-phone-above-dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-progress.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-settings-panel.a11y.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-timeline-phone.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-up-next-card.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/pointer-focus-release.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/preferred-language.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/subtitle-style.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/subtitle-track-names.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-player-controls.flag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.events.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.quality.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.track-commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/app-away.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/history.spec-helpers.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/idle-controls-visibility.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-heading.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-lock.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-pause.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-box.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-aspect.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-pause.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-up-next.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playback-recovery-session.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/stopped-streams-storage.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-playback-state.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-recovery-policy.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-sounds-heard.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.history.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.resume-offer.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.title-source.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "reste-0516-1",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : l’horloge part avant le premier octet"
+   },
+   {
+    "id": "reste-0516-2",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : la 2e image seule gardée"
+   },
+   {
+    "id": "reste-0516-3",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : une seule image lente suffit"
+   },
+   {
+    "id": "reste-0516-4",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : la 2e image demandée pour rien"
+   },
+   {
+    "id": "reste-0516-5",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : une image sans réponse n’arrête pas la mesure"
+   },
+   {
+    "id": "reste-0516-6",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : une page « introuvable » compte"
+   },
+   {
+    "id": "reste-0516-7",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : lue plus de 3 s"
+   },
+   {
+    "id": "reste-0516-8",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : coupée à temps, elle ne dit rien"
+   },
+   {
+    "id": "reste-0516-9",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : une image muette jamais lâchée"
+   },
+   {
+    "id": "reste-0516-10",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : l’image reprise du cache"
+   },
+   {
+    "id": "reste-0516-11",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : les cookies partent"
+   },
+   {
+    "id": "reste-0516-12",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : l’adresse de l’app part"
+   },
+   {
+    "id": "reste-0516-13",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : l’horloge de lecture reste après l’image"
+   },
+   {
+    "id": "reste-0516-14",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : l’horloge de réponse reste après le premier octet"
+   },
+   {
+    "id": "reste-0516-15",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : une image trop petite compte"
+   },
+   {
+    "id": "reste-0516-16",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : trop petite, elle prouve quand même"
+   },
+   {
+    "id": "reste-0516-17",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : arrivée d’un seul bloc, elle ne dit rien"
+   },
+   {
+    "id": "reste-0516-18",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : comptée depuis son premier octet, une image lointaine passe pour rapide"
+   },
+   {
+    "id": "reste-0516-19",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "198 : arrivée d’un seul bloc, elle prouve une connexion lente"
+   },
+   {
+    "id": "reste-0516-20",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "46 : « Revenir au direct » reste pendant une coupure"
+   },
+   {
+    "id": "reste-0516-21",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "46 : le mot reste dans un mini"
+   },
+   {
+    "id": "reste-0516-22",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "46 : « Arrêter » reste dans un mini"
+   },
+   {
+    "id": "reste-0516-23",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "46 : le mot dans les minis du PC"
+   },
+   {
+    "id": "reste-0516-24",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "46 : le mot dans le mini d’un film au téléphone"
+   },
+   {
+    "id": "reste-0516-25",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "46 : le mot dans le mini d’une chaîne au téléphone"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "apps/web-e2e/src/hls-live-recovery.e2e.ts",
+   "apps/web-e2e/src/touch-target.fixture.ts",
+   "apps/web/src/app/firebase-applied-refresh.spec.ts",
+   "apps/web/src/app/firebase-applied-refresh.ts",
+   "apps/web/src/app/firebase-restore-reload.spec.ts",
+   "apps/web/src/app/firebase-restore-reload.ts",
+   "apps/web/src/app/firebase-stopped-notice.ts",
+   "apps/web/src/app/xtream-new-titles-notice.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.html",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/html-video-player/internet-speed.ts",
+   "libs/ui/playback/src/lib/html-video-player/slow-playback-notice.component.scss",
+   "libs/ui/playback/src/lib/html-video-player/slow-playback-notice.component.ts",
+   "libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/_mini-desktop-box.scss",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-mini.scss",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts",
+   "libs/workspace/shell/util/src/index.ts",
+   "libs/workspace/shell/util/src/lib/backup-stopped.ts"
+  ]
+ }
+}

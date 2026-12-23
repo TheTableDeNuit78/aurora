@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+index d6521ad..7d7487b 100644
+--- a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
++++ b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+@@ -81,7 +81,7 @@ async function pictureSpeed(
+     // only be faster than this: that proves a fast line, never a slow one.
+     const all = firstBytes + bytes;
+     const least = megabitsPerSecond(all, last - asked);
+-    return all >= SPEED_ENOUGH_BYTES && least >= enough ? least : null;
++    return null;
+ }
+ 
+ /**

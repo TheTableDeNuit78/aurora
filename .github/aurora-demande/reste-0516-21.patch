@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss b/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss
+index 2fdf755..3ea730d 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss
+@@ -20,7 +20,7 @@
+ }
+ 
+ .web-player-reconnecting__text {
+-    display: var(--player-reconnecting-words, block);
++    display: block;
+     position: absolute;
+     top: calc(50% + 40px);
+     left: 50%;

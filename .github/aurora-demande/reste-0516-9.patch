@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+index d6521ad..4fe2fbf 100644
+--- a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
++++ b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+@@ -32,7 +32,7 @@ async function pictureSpeed(
+     enough: number
+ ): Promise<number | null> {
+     const abort = new AbortController();
+-    let timer = setTimeout(() => abort.abort(), SPEED_ANSWER_MS);
++    let timer = setTimeout(() => undefined, SPEED_ANSWER_MS);
+     const asked = performance.now();
+     let bytes = 0;
+     let firstBytes = 0;

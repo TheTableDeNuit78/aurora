@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+index ecaf62c..4b3b5fe 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+@@ -263,7 +263,6 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
+     // The mini's surface takes every touch; what plays under it only shows,
+     // a cut its round alone.
+     #{$mini} > app-web-player-view {
+-        --player-reconnecting-words: none;
+ 
+         display: block;
+         width: 100%;

@@ -300,6 +300,58 @@ describe('the fiches’ player on a phone: its sheets', () => {
         ).toContain('var(--player-captions-floor, 0px)');
     });
 
+    it('keeps only the round of a cut in every mini, a film’s and a channel’s, on a phone and on a PC; big, its words stay (IDEE-46)', () => {
+        const alone = '--player-reconnecting-words: none';
+        const sheet = (path: string) => read(resolve(LIB, path));
+        for (const mini of [
+            declarations(
+                sheet(
+                    'portal-inline-player/portal-inline-player-mini-desktop.scss'
+                ).outside,
+                ':host(.portal-inline-player--mini-desktop) .player-shell__viewport'
+            ),
+            declarations(
+                sheet('live-player-phone/live-player-desktop.scss').outside,
+                '.video-player.live-player-desktop--mini:not(.live-player-phone) > app-web-player-view'
+            ),
+            declarations(
+                sheet('portal-inline-player/portal-inline-player-mini.scss')
+                    .phone,
+                ':host(.portal-inline-player--mini) .player-shell__viewport'
+            ),
+            declarations(
+                sheet('live-player-phone/live-player-phone.scss').phone,
+                '.live-player-phone.player-shell--phone.live-player-phone--mini > app-web-player-view'
+            ),
+        ]) {
+            expect(mini).toContain(alone);
+        }
+        const cut = sheet(
+            'web-player-view/web-player-reconnecting.component.scss'
+        ).outside;
+        for (const part of ['text', 'stop']) {
+            expect(
+                declarations(cut, `.web-player-reconnecting__${part}`)
+            ).toContain('display: var(--player-reconnecting-words, block)');
+        }
+        expect(
+            declarations(cut, '.web-player-reconnecting__round')
+        ).not.toContain('--player-reconnecting-words');
+        expect(player.phone).not.toContain('--player-reconnecting-words');
+    });
+
+    it('takes « Revenir au direct » away while a channel is cut, its place kept (IDEE-46)', () => {
+        const view = read(
+            resolve(LIB, 'web-player-view/web-player-view.component.scss')
+        );
+        expect(
+            declarations(
+                view.outside,
+                '.web-player-view--reconnecting .player-controls__live-badge--behind'
+            )
+        ).toBe('visibility: hidden;');
+    });
+
     it('hides the error card in the mini, which says it in one line (3R-TEL-MINI-ERREUR-DEBORDE-F5)', () => {
         const mini = read(
             resolve(LIB, 'portal-inline-player/portal-inline-player-mini.scss')

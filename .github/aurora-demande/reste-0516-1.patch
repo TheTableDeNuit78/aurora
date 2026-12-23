@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+index d6521ad..6e1de09 100644
+--- a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
++++ b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+@@ -36,7 +36,7 @@ async function pictureSpeed(
+     const asked = performance.now();
+     let bytes = 0;
+     let firstBytes = 0;
+-    let first: number | null = null;
++    let first: number | null = performance.now();
+     let last = 0;
+     let cut = false;
+     try {

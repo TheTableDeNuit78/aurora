@@ -1,0 +1,16 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+index e7b6e92..11493cf 100644
+--- a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+@@ -15,9 +15,9 @@ import { isNoPictureFilm } from './html-video-no-picture';
+ export type SlowCause = 'provider' | 'internet' | 'mobile';
+ 
+ /** Waiting this long at once, or… */
+-export const LONG_WAIT_MS = 3_000;
++export const LONG_WAIT_MS = 3_000_000;
+ /** …this many times… */
+-export const SHORT_WAITS = 3;
++export const SHORT_WAITS = 3_000;
+ /** …within this time, is a stutter. */
+ export const SHORT_WAITS_MS = 60_000;
+ 

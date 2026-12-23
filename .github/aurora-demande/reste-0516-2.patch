@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+index d6521ad..04adddf 100644
+--- a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
++++ b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+@@ -97,7 +97,7 @@ export async function measureInternetSpeed(
+     for (const url of SPEED_PICTURES) {
+         const speed = await pictureSpeed(url, enough);
+         if (speed === null) return null;
+-        best = Math.max(best, speed);
++        best = speed;
+         if (best >= enough) break;
+     }
+     return best;

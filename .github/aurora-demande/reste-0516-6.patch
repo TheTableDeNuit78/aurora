@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+index d6521ad..d3abce9 100644
+--- a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
++++ b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+@@ -46,7 +46,7 @@ async function pictureSpeed(
+             referrerPolicy: 'no-referrer',
+             signal: abort.signal,
+         });
+-        const reader = response.ok ? response.body?.getReader() : undefined;
++        const reader = response.body?.getReader();
+         if (!reader) return null;
+         for (;;) {
+             const { done, value } = await reader.read();

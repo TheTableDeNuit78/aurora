@@ -14,6 +14,11 @@ export type PlaceAfterCut = 'free' | 'full' | 'unreachable' | 'unknown';
 export interface CutStream {
     readonly streamUrl: string;
     readonly userAgent?: string;
+    /**
+     * Not cut: this app closed it itself (a phone whose screen went off). The
+     * provider still counts the streams stopped a moment ago, which are ours.
+     */
+    readonly letGo?: boolean;
 }
 
 export type AskPlaceAfterCut = (stream: CutStream) => Promise<PlaceAfterCut>;

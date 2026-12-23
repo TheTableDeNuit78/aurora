@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+index d6521ad..4044d12 100644
+--- a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
++++ b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+@@ -74,7 +74,7 @@ async function pictureSpeed(
+         clearTimeout(timer);
+     }
+     if (first === null) return null;
+-    if (cut || bytes >= SPEED_ENOUGH_BYTES)
++    if (cut || bytes >= 0)
+         return megabitsPerSecond(bytes, last - first);
+     // Nearly all of it was there at the first read: a very fast line, or a
+     // busy page. Timed from its asking, the way to the site included, it can
