@@ -1,5 +1,10 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { DownloadsService } from '@iptvnator/services';
 import { XtreamVodDetails } from '@iptvnator/shared/interfaces';
+import { PLAYER_COMING_FILM, PLAYER_DOWNLOAD } from '@iptvnator/ui/playback';
+import { PlaybackDownloadPauseService } from '../account-full/playback-download-pause.service';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
 import {
@@ -24,8 +29,11 @@ describe('VodDetailsRouteComponent — playback actions', () => {
         closeSession,
         downloadsAvailable,
         getDownloadedFilePath,
+        constructVodStreamUrl,
         getPlaybackPosition,
         isDownloaded,
+        isDownloading,
+        openDownloadHere,
         playDownload,
         routeParams,
         selectedItem,
@@ -224,6 +232,232 @@ describe('VodDetailsRouteComponent — playback actions', () => {
 
         expect(playDownload).toHaveBeenCalledWith('/downloads/example.mp4');
         expect(playPinned).not.toHaveBeenCalled();
+    });
+
+    // Idea 130: « Lire localement » plays in the sheet's own player, as the
+    // provider's copy would; the system's keeps the formats it does not read
+    // (the case above).
+    describe('the downloaded copy in the app’s own player', () => {
+        const FILE = '/downloads/example.mp4';
+        const LOCAL =
+            'http://127.0.0.1:50000/film/AAAAAAAAAAAAAAAAAAAAAAAA/film.mp4';
+        const film = {
+            movie_data: {
+                stream_id: 650020,
+                name: 'Example',
+                container_extension: 'mp4',
+            },
+        } as never;
+
+        function downloaded(
+            answer: Promise<object> = Promise.resolve({
+                success: true,
+                url: LOCAL,
+            })
+        ) {
+            currentPlaylist.set({ id: 'playlist-1' });
+            downloadsAvailable.set(true);
+            isDownloaded.mockReturnValue(true);
+            getDownloadedFilePath.mockReturnValue(FILE);
+            openDownloadHere.mockReturnValueOnce(answer);
+            const component = fixture.componentInstance;
+            const playback = fixture.debugElement.injector.get(
+                VodDetailsPlaybackService
+            );
+            playback.routePlaybackPosition.set({
+                playlistId: 'playlist-1',
+                contentXtreamId: 650020,
+                contentType: 'vod',
+                positionSeconds: 120,
+                durationSeconds: 7744,
+            });
+            return { component, playback };
+        }
+
+        it('goes on where it was left, asks nothing of the provider, and leaves every source to try', async () => {
+            const { component, playback } = downloaded();
+            const noSource = jest.spyOn(
+                component.multiSource,
+                'markLocalCopyActive'
+            );
+
+            await component.onPrimaryAction(film);
+
+            expect(playback.inlinePlayback()).toEqual(
+                expect.objectContaining({
+                    localFile: FILE,
+                    streamUrl: LOCAL,
+                    startTime: 120,
+                    contentInfo: {
+                        playlistId: 'playlist-1',
+                        contentXtreamId: 650020,
+                        contentType: 'vod',
+                    },
+                })
+            );
+            expect(noSource).toHaveBeenCalledTimes(1);
+            expect(constructVodStreamUrl).not.toHaveBeenCalled();
+            expect(playDownload).not.toHaveBeenCalled();
+        });
+
+        it('« Recommencer » plays the same file from its start', async () => {
+            const { component, playback } = downloaded();
+
+            await component.restartVod(film);
+
+            expect(playback.inlinePlayback()?.streamUrl).toBe(LOCAL);
+            expect(playback.inlinePlayback()?.startTime).toBeUndefined();
+        });
+
+        it('opens nothing for a film the page has left meanwhile', async () => {
+            let open!: (answer: object) => void;
+            const { component, playback } = downloaded(
+                new Promise((resolve) => (open = resolve))
+            );
+            const started = component.onPrimaryAction(film);
+            routeParams.next({ vodId: '650021', categoryId: '235' });
+            open({ success: true, url: LOCAL });
+            await started;
+
+            expect(playback.inlinePlayback()).toBeNull();
+            expect(playDownload).not.toHaveBeenCalled();
+        });
+
+        // Idea 131: the same film while the rest of it downloads.
+        describe('still downloading', () => {
+            function arriving(share: number, answer?: Promise<object>) {
+                const row = {
+                    id: 42,
+                    bytesDownloaded: share * 1000,
+                    filePath: FILE,
+                    status: 'downloading',
+                    totalBytes: 1000,
+                };
+                const rows = signal([row]);
+                Object.assign(TestBed.inject(DownloadsService), {
+                    downloads: rows,
+                    getDownloadByContent: () => row,
+                });
+                const opened = downloaded(answer);
+                isDownloaded.mockReturnValue(false);
+                getDownloadedFilePath.mockReturnValue(undefined);
+                isDownloading.mockReturnValue(true);
+                return { ...opened, rows };
+            }
+
+            it('« Lecture » goes on from the disk, and asks nothing of the provider', async () => {
+                const { component, playback, rows } = arriving(0.5);
+
+                await component.onPrimaryAction(film);
+
+                expect(openDownloadHere).toHaveBeenCalledWith(FILE);
+                expect(playback.inlinePlayback()).toEqual(
+                    expect.objectContaining({
+                        localFile: FILE,
+                        startTime: 120,
+                        streamUrl: LOCAL,
+                    })
+                );
+                expect(constructVodStreamUrl).not.toHaveBeenCalled();
+                // What the bar shows, and what a wait says.
+                const { rest } =
+                    fixture.debugElement.injector.get(PLAYER_COMING_FILM);
+                expect(rest()).toEqual({ arrived: 0.5, stopped: false });
+                rows.update(([row]) => [{ ...row, status: 'failed' }]);
+                expect(rest()).toEqual({ arrived: 0.5, stopped: true });
+            });
+
+            it('says « Ouverture… » while its end is asked for, and starts once', async () => {
+                let open!: (answer: object) => void;
+                const { component, playback, rows } = arriving(
+                    0.5,
+                    new Promise((resolve) => (open = resolve))
+                );
+                selectedItem.set({
+                    ...(film as XtreamVodDetails),
+                    info: { name: 'Example' },
+                } as XtreamVodDetails);
+                const primary = () => {
+                    fixture.detectChanges();
+                    return fixture.nativeElement.querySelector(
+                        '[data-testid="vod-primary-action"]'
+                    ) as HTMLButtonElement;
+                };
+                expect(primary().disabled).toBe(false);
+
+                const started = component.onPrimaryAction(film);
+                expect(primary().textContent).toContain('XTREAM.PLAY_OPENING');
+                expect(primary().disabled).toBe(true);
+                // « Vu » and « Recommencer » wait too.
+                expect(playback.playbackStartPending()).toBe(true);
+
+                open({ success: true, url: LOCAL });
+                await started;
+                expect(component.opening()).toBe(false);
+                expect(playback.playbackStartPending()).toBe(false);
+                expect(playback.inlinePlayback()?.streamUrl).toBe(LOCAL);
+
+                // Whole on the disk, it opens in a few ms: nothing to say.
+                isDownloaded.mockReturnValue(true);
+                getDownloadedFilePath.mockReturnValue(FILE);
+                rows.update((all) => [...all]);
+                openDownloadHere.mockReturnValueOnce(new Promise(() => null));
+                void component.playFromLocal(film);
+                expect(playback.playbackStartPending()).toBe(true);
+                expect(component.opening()).toBe(false);
+            });
+
+            it('the provider serves where it was left when that is not there yet, the disk its start', async () => {
+                const { component, playback } = arriving(0.03);
+
+                await component.onPrimaryAction(film);
+                expect(openDownloadHere).not.toHaveBeenCalled();
+                expect(playback.inlinePlayback()?.streamUrl).toBe(
+                    'http://example.com/movie/650020.mp4'
+                );
+
+                await component.restartVod(film);
+                expect(playback.inlinePlayback()?.streamUrl).toBe(LOCAL);
+                expect(playback.inlinePlayback()?.startTime).toBeUndefined();
+            });
+
+            it('another copy pinned by hand stays the one « Lecture » plays', async () => {
+                const { component } = arriving(0.5);
+                Object.defineProperty(
+                    component['msUi'],
+                    'primaryIsPinnedCopy',
+                    {
+                        value: () => true,
+                    }
+                );
+                const pinned = jest
+                    .spyOn(component.multiSource, 'playPinnedSource')
+                    .mockResolvedValue('played');
+
+                await component.onPrimaryAction(film);
+                await component.restartVod(film);
+
+                expect(pinned).toHaveBeenCalledTimes(2);
+                expect(openDownloadHere).not.toHaveBeenCalled();
+            });
+        });
+
+        it('without its detail (no internet), its offline sheet plays it', async () => {
+            const { component } = downloaded();
+            TestBed.inject(DownloadsService).getDownloadByContent = () =>
+                ({ id: 42 }) as never;
+            const navigate = jest
+                .spyOn(TestBed.inject(Router), 'navigate')
+                .mockResolvedValue(true);
+
+            await component.onPrimaryAction(null);
+
+            expect(navigate).toHaveBeenCalledWith(
+                ['/workspace', 'downloads', '42'],
+                { state: expect.objectContaining({ playOnArrival: true }) }
+            );
+            expect(playDownload).not.toHaveBeenCalled();
+        });
     });
 
     // A reset still writing holds every start (the menu's « Remettre à
@@ -548,6 +782,88 @@ describe('VodDetailsRouteComponent — playback actions', () => {
                 }),
             })
         );
+    });
+
+    // Idea 146: without leaving the film.
+    it('gives its player « Télécharger »: asks once, then says where the film is', async () => {
+        const row = signal<object | undefined>(undefined);
+        const resumeDownload = jest.fn();
+        const resuming = signal(false);
+        const rows = signal<object[]>([]);
+        Object.assign(TestBed.inject(DownloadsService), {
+            downloads: rows,
+            getDownloadByContent: () => row(),
+            getProgressPercent: () => 40,
+            isResuming: () => resuming(),
+            resumeDownload,
+        });
+        const held = jest
+            .spyOn(
+                TestBed.inject(PlaybackDownloadPauseService),
+                'pausedForPlayback'
+            )
+            .mockReturnValue(true);
+        const keep = fixture.debugElement.injector.get(PLAYER_DOWNLOAD);
+        const at = (status: string, totalBytes = 0) => {
+            row.set({ id: 42, status, totalBytes });
+            return [keep.state(), keep.percent()];
+        };
+        currentPlaylist.set({ id: 'playlist-1' });
+        selectedItem.set({
+            movie_data: {
+                stream_id: 650020,
+                name: 'Example',
+                container_extension: 'mp4',
+            },
+        } as XtreamVodDetails);
+        // On the phone: the PC's downloads are not its own.
+        expect(keep.state()).toBeNull();
+        downloadsAvailable.set(true);
+        expect(keep.state()).toBe('none');
+
+        let answer!: (value: object) => void;
+        stubs.startDownload.mockReturnValueOnce(
+            new Promise((resolve) => (answer = resolve))
+        );
+        keep.press();
+        expect(keep.state()).toBe('waiting');
+        keep.press();
+        answer({ success: true });
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(stubs.startDownload.mock.calls).toEqual([
+            [expect.objectContaining({ xtreamId: 650020 })],
+        ]);
+        expect(stubs.snackBarOpen).toHaveBeenCalledTimes(1);
+
+        expect(at('queued')).toEqual(['waiting', null]);
+        expect(at('downloading')).toEqual(['coming', null]);
+        expect(at('downloading', 1000)).toEqual(['coming', 40]);
+        // Paused for the film that plays, it starts again on its own; by
+        // hand, a press goes on with it.
+        expect(at('paused')[0]).toBe('waiting');
+        held.mockReturnValue(false);
+        expect(at('paused')[0]).toBe('paused');
+        keep.press();
+        expect(resumeDownload.mock.calls).toEqual([[42]]);
+        resuming.set(true);
+        expect(keep.state()).toBe('waiting');
+        // It failed: asked for again.
+        expect(at('failed')[0]).toBe('none');
+
+        isDownloaded.mockReturnValue(true);
+        rows.set([]);
+        expect(at('completed')[0]).toBe('done');
+        keep.press();
+        expect(stubs.startDownload).toHaveBeenCalledTimes(1);
+
+        window.history.replaceState(
+            { detailPresentation: 'provider-only' },
+            ''
+        );
+        routeParams.next({ vodId: '650020', categoryId: '235' });
+        const providerOnly = keep.state();
+        window.history.replaceState({}, '');
+        expect(providerOnly).toBeNull();
     });
 
     it('replaces an alternative’s timecode when Resume starts the route copy', async () => {

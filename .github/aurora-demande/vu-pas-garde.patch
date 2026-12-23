@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-seen-quality.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-seen-quality.service.ts
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-seen-quality.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-seen-quality.service.ts
+@@ -78,7 +78,7 @@ export class XtreamSeenQualityService {
+             ]);
+             localStorage.setItem(
+                 SEEN_QUALITY_STORAGE_KEY,
+-                JSON.stringify(saved)
++                saved.length ? '[]' : ''
+             );
+         } catch {
+             // A storage that refuses keeps them for the session only.

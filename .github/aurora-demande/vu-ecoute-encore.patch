@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/seen-picture/observe-seen-picture.ts b/libs/ui/playback/src/lib/seen-picture/observe-seen-picture.ts
+--- a/libs/ui/playback/src/lib/seen-picture/observe-seen-picture.ts
++++ b/libs/ui/playback/src/lib/seen-picture/observe-seen-picture.ts
+@@ -121,7 +121,6 @@ export function observeSeenPicture(
+     }
+     return () => {
+         element.removeEventListener('playing', onEvent, true);
+-        element.removeEventListener('resize', onEvent, true);
+         stopReading();
+     };
+ }

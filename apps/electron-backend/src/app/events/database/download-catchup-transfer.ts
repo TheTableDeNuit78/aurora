@@ -10,12 +10,13 @@ import { finished, pipeline } from 'node:stream/promises';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
 import { validateCatchupDownload } from './download-catchup';
 import type { ReservedPartialDownloadFile } from './download-file-path';
-import { isStopped, losesPlace } from './download-place';
+import { failedWithPlace, isStopped } from './download-place';
 import type {
     DownloadsDatabase,
     DownloadTask,
     TransferProgress,
 } from './download-task';
+import { ArchiveCutError } from './download-transfer-errors';
 import {
     persistProgress,
     persistTransferStart,
@@ -46,7 +47,9 @@ export function createTsValidator(): Transform {
         flush(callback) {
             callback(
                 bytes < 188 * 3 || bytes % 188 !== 0
-                    ? new Error('The archive stream is empty or incomplete')
+                    ? new ArchiveCutError(
+                          'The archive stream is empty or incomplete'
+                      )
                     : undefined
             );
         },
@@ -95,7 +98,7 @@ export async function transferCatchupToPartialFile(
         ) {
             throw new Error('The provider did not return a TS archive');
         }
-        task.place = 'held';
+        task.hasPlace = true;
         const length = Number(response.headers['content-length']);
         const totalBytes =
             Number.isSafeInteger(length) && length > 0 ? length : null;
@@ -145,12 +148,14 @@ export async function transferCatchupToPartialFile(
             { signal: controller.signal }
         );
         if (totalBytes !== null && bytesDownloaded !== totalBytes) {
-            throw new Error('The archive stream ended before it was complete');
+            throw new ArchiveCutError(
+                'The archive stream ended before it was complete'
+            );
         }
         await assertArchiveCopyHeadroom(task.directory, bytesDownloaded);
         return { bytesDownloaded, totalBytes: totalBytes ?? bytesDownloaded };
     } catch (error) {
-        if (!isStopped(task) && losesPlace(task, error)) task.place = 'lost';
+        if (!isStopped(task)) failedWithPlace(task, error);
         // eslint-disable-next-line preserve-caught-error -- network errors can embed credential-bearing request URLs
         throw new Error(
             'Archive download failed: the stream was interrupted, expired, exceeded the size or free-space limit, or is not a complete TS response. Retry starts from the beginning.'

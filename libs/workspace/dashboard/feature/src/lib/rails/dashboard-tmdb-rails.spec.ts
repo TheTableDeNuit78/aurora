@@ -5,13 +5,21 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { announceContentLanguageChange } from '@iptvnator/services';
+import { XTREAM_CATALOG_CHANGED_EVENT } from '@iptvnator/services/xtream-daily-refresh';
 import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
+import {
+    DashboardUpcomingService,
+    type DashboardUpcomingEpisode,
+} from '@iptvnator/workspace/dashboard/data-access';
+import { TranslateService } from '@ngx-translate/core';
+import type { DashboardRailCard } from './dashboard-rail.component';
 import {
     connectDashboardTmdbRails,
     dashboardTmdbCardCatalog,
     dashboardTmdbCardSubtitle,
     type DashboardTmdbRailsHost,
 } from './dashboard-tmdb-rails';
+import { injectDashboardUpcoming } from './dashboard-upcoming';
 
 // Window 5, 22 Nov 2026: « Claws » on « Recommandations pour toi », with no
 // « FR » and no year, while every other card of « FR - Claws (2017) (US) »
@@ -198,6 +206,15 @@ describe('connectDashboardTmdbRails', () => {
 
         expect(trendingLoad).toHaveBeenCalledTimes(2);
         expect(recommendationsLoad).toHaveBeenCalledTimes(2);
+
+        // 3.51: in the phone app, so do new lists, the Home still open.
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn() };
+        window.dispatchEvent(new Event(XTREAM_CATALOG_CHANGED_EVENT));
+        delete app.AuroraPhone;
+        TestBed.tick();
+        expect(trendingLoad).toHaveBeenCalledTimes(3);
+        expect(recommendationsLoad).toHaveBeenCalledTimes(3);
     });
 
     // 3R-TEL-ACCUEIL-TMDB-F5: on a phone, TMDB is its PC's, known once the
@@ -218,5 +235,194 @@ describe('connectDashboardTmdbRails', () => {
 
         expect(trendingLoad).toHaveBeenCalledTimes(1);
         expect(recommendationsLoad).toHaveBeenCalledTimes(1);
+    });
+});
+
+// Idea 77 (IDEES-DEC-2026.md:806): « Cette semaine dans tes séries ».
+describe('injectDashboardUpcoming', () => {
+    /** What the row knows: here, the episodes it would show. */
+    type Known = { episodes?: DashboardUpcomingEpisode[] };
+    const WORDS: Record<string, string> = {
+        'PORTALS.DETAIL.NEXT_EPISODE_TODAY': "aujourd'hui",
+        'PORTALS.DETAIL.NEXT_EPISODE_TOMORROW': 'demain',
+    };
+    const loaded = signal(true);
+    const settled = signal(true);
+    const recentVod = signal<unknown[]>([]);
+    const on = signal(true);
+    const available = signal(true);
+    let service: {
+        answers: Known;
+        readonly isAvailable: boolean;
+        week: jest.Mock;
+        isExpected: jest.Mock;
+        load: jest.Mock;
+    };
+
+    const episode = (title: string, date: string) =>
+        ({
+            series: { from: 'recent', item: { title } },
+            season: 3,
+            episode: 7,
+            date,
+        }) as unknown as DashboardUpcomingEpisode;
+
+    /** The home page opened: a new row, on the same service. */
+    function openHome() {
+        const injector = createEnvironmentInjector(
+            [
+                { provide: DashboardUpcomingService, useValue: service },
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        currentLang: 'fr',
+                        instant: (
+                            key: string,
+                            values?: { season: number; episode: number }
+                        ) =>
+                            values
+                                ? `S${values.season}·E${values.episode}`
+                                : WORDS[key],
+                    },
+                },
+            ],
+            TestBed.inject(EnvironmentInjector)
+        );
+        const row = injector.runInContext(() =>
+            injectDashboardUpcoming({
+                rails: () => ({ upcomingEpisodes: on() }),
+                data: {
+                    globalFavoritesLoaded: () => loaded(),
+                    continueWatchingSettled: () => settled(),
+                    globalRecentVodItems: () => recentVod(),
+                    globalFavoriteItems: () => [],
+                    playlists: () => [],
+                },
+                languageTick: () => 0,
+                // The card « Reprendre » shows of it, with all it says there.
+                seriesCard: ({ item }) =>
+                    ({
+                        id: `recent-${item.title}`,
+                        title: item.title,
+                        subtitle: 'S1·E4',
+                        imageUrl: 'poster.jpg',
+                        contentType: 'series',
+                        link: ['/series', '7'],
+                        episodeBadge: 'S1·E4',
+                        watchProgress: 40,
+                        remainingLabel: '20 min',
+                        actions: [{ id: 'remove' }],
+                        favorite: { active: true },
+                    }) as unknown as DashboardRailCard,
+            })
+        );
+        TestBed.tick();
+        return row;
+    }
+
+    beforeEach(() => {
+        // Sunday 22 November 2026.
+        jest.useFakeTimers({ now: new Date(2026, 10, 22, 12) });
+        for (const state of [loaded, settled, on, available]) state.set(true);
+        recentVod.set([]);
+        service = {
+            answers: {},
+            get isAvailable() {
+                return available();
+            },
+            week: jest.fn(({ episodes }: Known) => episodes ?? []),
+            isExpected: jest.fn(() => true),
+            load: jest.fn(() => Promise.resolve()),
+        };
+    });
+
+    afterEach(() => jest.useRealTimers());
+
+    it('says the episode on the poster and its day under the name, and nothing of where he is in it', () => {
+        service.answers = {
+            episodes: [
+                episode('Silo', '2026-11-22'),
+                episode('Dark', '2026-11-23'),
+                episode('Fallout', '2026-11-26'),
+            ],
+        };
+
+        const cards = openHome().cards();
+
+        expect(cards.map(({ title, subtitle }) => [title, subtitle])).toEqual([
+            ['Silo', "Aujourd'hui"],
+            ['Dark', 'Demain'],
+            ['Fallout', 'Jeudi 26 nov.'],
+        ]);
+        expect(cards[0]).toEqual({
+            id: 'upcoming-recent-Silo',
+            title: 'Silo',
+            subtitle: "Aujourd'hui",
+            posterBadge: 'S3·E7',
+            imageUrl: 'poster.jpg',
+            contentType: 'series',
+            link: ['/series', '7'],
+        });
+        expect(service.week).toHaveBeenCalledWith(
+            service.answers,
+            '2026-11-22'
+        );
+    });
+
+    it('is away, and its place too, with its row or TMDB turned off', () => {
+        service.answers = { episodes: [episode('Silo', '2026-11-22')] };
+        const row = openHome();
+        expect([row.cards().length, row.expected()]).toEqual([1, true]);
+
+        on.set(false);
+        expect([row.cards().length, row.expected()]).toEqual([0, false]);
+
+        on.set(true);
+        available.set(false);
+        expect([row.cards().length, row.expected()]).toEqual([0, false]);
+    });
+
+    it('shows what it learns at the next visit, never under his eyes', () => {
+        const row = openHome();
+        expect(row.cards()).toEqual([]);
+
+        service.answers = { episodes: [episode('Silo', '2026-11-22')] };
+        recentVod.set([{ title: 'Silo' }]);
+        on.set(false);
+        on.set(true);
+        TestBed.tick();
+        expect(row.cards()).toEqual([]);
+
+        expect(openHome().cards()).toHaveLength(1);
+    });
+
+    it('asks once the home page’s own reads are through, and again when his history changes', () => {
+        loaded.set(false);
+        settled.set(false);
+        openHome();
+        loaded.set(true);
+        TestBed.tick();
+        expect(service.load).not.toHaveBeenCalled();
+
+        settled.set(true);
+        TestBed.tick();
+        expect(service.load).toHaveBeenCalledTimes(1);
+
+        recentVod.set([{ title: 'Silo' }]);
+        TestBed.tick();
+        expect(service.load).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks nothing with its row or TMDB turned off', () => {
+        on.set(false);
+        openHome();
+        on.set(true);
+        available.set(false);
+        TestBed.tick();
+        expect(service.load).not.toHaveBeenCalled();
+
+        available.set(true);
+        TestBed.tick();
+        expect(service.load).toHaveBeenCalledTimes(1);
     });
 });

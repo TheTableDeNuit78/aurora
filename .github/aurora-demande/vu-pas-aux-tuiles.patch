@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+@@ -376,7 +376,6 @@
+                         (favoriteToggled)="liveRootFavorites.toggle($event)"
+                         [startingIds]="liveStartingIds()"
+                         [tilePrograms]="liveTileEpg.programs()"
+-                        [seenQuality]="seenQualityText"
+                         (visibleItemsChange)="liveTileEpg.onVisible($event)"
+                         (itemClicked)="onLiveRootItemClick($event)"
+                     >

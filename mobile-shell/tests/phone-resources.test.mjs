@@ -47,12 +47,12 @@ function declared() {
     return names;
 }
 
-test('every resource named exists', () => {
+test('every resource named exists, and every one is named', () => {
     const known = declared();
-    let named = 0;
+    const used = new Set();
     for (const file of [...xml, `${MAIN}AndroidManifest.xml`]) {
         for (const [, name] of read(file).matchAll(/[">]@(\w+\/[\w.]+)/g)) {
-            named++;
+            used.add(name);
             assert.ok(known.has(name), `${file} names @${name}`);
         }
     }
@@ -60,14 +60,19 @@ test('every resource named exists', () => {
         for (const [, type, name] of read(file).matchAll(
             /(?<!android\.)\bR\.(\w+)\.(\w+)/g
         )) {
-            named++;
+            used.add(`${type}/${name}`);
             assert.ok(
                 known.has(`${type}/${name}`),
                 `${file} names R.${type}.${name}`
             );
         }
     }
-    assert.ok(named > 100, `${named} names read`);
+    assert.ok(known.size > 50, `${known.size} declared`);
+    assert.deepEqual(
+        [...known].filter((name) => !used.has(name)),
+        [],
+        'left behind by what was taken away'
+    );
 });
 
 test('says « tu », and the same things in both languages', () => {

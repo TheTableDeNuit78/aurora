@@ -25,6 +25,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.PublicKey;
 import java.security.cert.CertificateFactory;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -125,6 +126,17 @@ final class AppUpdate extends PhonePart {
     private void endTrial() {
         trial = false;
         handler.removeCallbacks(notStarted);
+    }
+
+    /** {@code pageBefore}, from « L'app » or the error screen. A new screen: the page opens where it was. */
+    @Override
+    boolean onOrder(String order, List<?> args) {
+        if (!order.equals("pageBefore")) return false;
+        if (ShellApp.pages().goBack()) {
+            Log.i(ShellApp.TAG, "back to page " + ShellApp.pages().shownVersion() + ", the user asked");
+            app.recreate();
+        }
+        return true;
     }
 
     // ------------------------------------------------------- hidden, and back

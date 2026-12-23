@@ -889,6 +889,7 @@ describe('Recent rail availability projection', () => {
                 getPlaybackPositionForItem: () => null,
                 getRecentItemLink: () => null,
                 getRecentItemDetailNavigationState: () => undefined,
+                hasNewEpisode: () => false,
             };
             component.titleCountries = () => null;
             component.categoryName = () => null;
@@ -956,6 +957,7 @@ describe('Home cards and their category', () => {
             getRecentItemLink: () => [],
             getRecentItemDetailNavigationState: () => undefined,
             getRecentItemResumeNavigation: () => null,
+            hasNewEpisode: () => false,
             getGlobalFavoriteLink: () => [],
             getGlobalFavoriteNavigationState: () => undefined,
             getRecentlyAddedLink: () => [],
@@ -999,6 +1001,41 @@ describe('Home cards and their category', () => {
             [favorite],
             [added],
         ]);
+    });
+
+    it('says « Nouvel épisode » on the card of a series the provider added to, and nothing on the others (idea 76)', () => {
+        const component = Object.create(
+            WorkspaceDashboardRailsComponent.prototype
+        ) as {
+            data: object;
+            translate: { instant: (key: string) => string };
+            titleCountries: () => null;
+            categoryName: () => null;
+            toRecentCard: (item: GlobalRecentItem) => DashboardRailCard;
+        };
+        component.data = {
+            getPlaybackPositionForItem: () => null,
+            getRecentItemLink: () => [],
+            getRecentItemDetailNavigationState: () => undefined,
+            getRecentItemResumeNavigation: () => null,
+            hasNewEpisode: (item: GlobalRecentItem) => item.xtream_id === 70,
+        };
+        component.translate = { instant: (key) => key };
+        component.titleCountries = () => null;
+        component.categoryName = () => null;
+        const badge = (xtream_id: number) =>
+            component.toRecentCard({
+                id: xtream_id,
+                title: 'Dark',
+                type: 'series',
+                source: 'xtream',
+                playlist_id: 'xt',
+                xtream_id,
+                viewed_at: '2026-12-01',
+            } as GlobalRecentItem).posterBadge;
+
+        expect(badge(70)).toBe('WORKSPACE.DASHBOARD.NEW_EPISODE_BADGE');
+        expect(badge(71)).toBeNull();
     });
 
     // Window 5, 22 Nov 2026: « Tendances » and « Recommandations » wrote the

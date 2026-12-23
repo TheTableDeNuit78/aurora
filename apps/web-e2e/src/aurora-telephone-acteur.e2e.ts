@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { setSwitch } from './e2e-helpers';
 import { configureMockProviderBackend } from './provider-target-route';
+import { tropPetits } from './touch-target.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -434,6 +435,11 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
             const onglet = await boite(page.locator('a.bottom-tab').first());
             const derniere = await boite(grille.last());
             expect(derniere.y + derniere.height).toBeLessThanOrEqual(onglet.y);
+
+            // Chaque bouton se touche sur 48 points (l'app mobile, 3.31).
+            await expect
+                .poll(() => tropPetits(page), { message: 'trop petits' })
+                .toEqual([]);
         });
 
         await test.step('son nom tapé dans la Recherche : sa photo au-dessus des titres, puis sa fiche', async () => {

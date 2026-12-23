@@ -490,6 +490,18 @@ describe('main preload DB IPC contract', () => {
         await expect(second).resolves.toBe(true);
     });
 
+    it('asks the room on the disk of the download folder (idea 132)', async () => {
+        const space = { freeBytes: 5, ready: [7] };
+        mockIpcRenderer.invoke.mockResolvedValueOnce(space);
+
+        await expect(getExposedApi().downloadsDiskSpace?.()).resolves.toBe(
+            space
+        );
+        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
+            'DOWNLOADS_DISK_SPACE'
+        );
+    });
+
     it('forwards the folder the folder dialog opens on, and undefined without one', async () => {
         const api = getExposedApi();
         mockIpcRenderer.invoke.mockClear();

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
+@@ -45,7 +45,7 @@
+         <div class="channel-details">
+             <div class="channel-name-row">
+                 <div class="channel-name">{{ displayName() }}</div>
+-                @if (showEpg() ? null : seenQuality(); as seen) {
++                @if (seenQuality(); as seen) {
+                     <!-- The guide off, the row has this line only. -->
+                     <span
+                         class="epg-time epg-seen"

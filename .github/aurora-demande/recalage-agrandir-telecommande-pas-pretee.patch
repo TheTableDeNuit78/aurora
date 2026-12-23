@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
+@@ -313,7 +313,6 @@ export class PlayerControlsComponent implements OnDestroy {
+         hideCursorOnSurface(this);
+         liftCaptionsAboveDock(this);
+         tellSoundsHeard(this.controller);
+-        lendRemote(this, this.host);
+         followPhoneApp(this, () => this.closePopovers());
+         effect(() => {
+             const state = this.state();

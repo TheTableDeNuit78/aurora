@@ -14,7 +14,6 @@ import { transferCatchupToPartialFile } from './download-catchup-transfer';
 import { eq, sql } from 'drizzle-orm';
 import { getDatabase } from '../../database/connection';
 import * as schema from '../../database/schema';
-import { noteDownloadStop } from '../../services/streams-let-go';
 import { broadcastDownloadUpdate } from './download-broadcast';
 import type { ReservedPartialDownloadFile } from './download-file-path';
 import {
@@ -23,7 +22,7 @@ import {
     handleDownloadFailure,
     removePartialFile,
 } from './download-finalize';
-import { waitForPlaceToStart } from './download-place';
+import { leavePlace, waitForPlaceToStart } from './download-place';
 import { transferWithReconnects } from './download-reconnect';
 import { readQueueOrder, RUNNING_QUEUE_POSITION } from './download-queue-order';
 import {
@@ -175,6 +174,11 @@ export function hasRuntimeDownload(downloadId: number): boolean {
         activeDownload?.id === downloadId ||
         downloadQueue.some((task) => task.id === downloadId)
     );
+}
+
+/** Idea 131: the download writing `filePath` right now. */
+export function runningDownloadOf(filePath: string): DownloadTask | null {
+    return activeDownload?.filePath === filePath ? activeDownload : null;
 }
 
 export function isDownloadCommitting(downloadId: number): boolean {
@@ -386,6 +390,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
         const progress = await (task.catchup
             ? transferCatchupToPartialFile(db, task, reservation)
             : transferWithReconnects(db, task, reservation));
+        leavePlace(task);
         if (await settleStop(db, task)) return;
 
         await completeDownloadFromPartial(db, task, reservation, progress);
@@ -394,7 +399,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
 
         await handleDownloadFailure(db, task, reservation, error);
     } finally {
-        if (task.place) noteDownloadStop(task.url, task.place === 'lost');
+        leavePlace(task);
         task.abortController = undefined;
         finishTask(task);
     }

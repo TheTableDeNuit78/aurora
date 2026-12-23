@@ -114,8 +114,9 @@ export const WINDOW_SET_CLOSE_GUARD = 'WINDOW:SET_CLOSE_GUARD';
 export const WINDOW_CONFIRM_CLOSE = 'WINDOW:CONFIRM_CLOSE';
 export const WINDOW_CANCEL_CLOSE = 'WINDOW:CANCEL_CLOSE';
 export const WINDOW_CLOSE_REQUESTED = 'WINDOW:CLOSE_REQUESTED';
-// Aurora: the close button hid the window in the notification area (Windows);
-// the renderer pauses what was playing so it resumes where it was left.
+// Aurora: the close button hid the window in the notification area (Windows),
+// or the PC locked or went to sleep; the renderer pauses what was playing so
+// it resumes where it was left.
 export const WINDOW_HIDDEN_TO_TRAY = 'WINDOW:HIDDEN_TO_TRAY';
 // Aurora (idea 15, 4-15-B): Windows' notification for the titles he was
 // waiting for, shown by the main process only when the window is not in

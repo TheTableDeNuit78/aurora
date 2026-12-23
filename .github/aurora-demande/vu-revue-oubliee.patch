@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-seen-quality.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-seen-quality.service.ts
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-seen-quality.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-seen-quality.service.ts
+@@ -63,7 +63,6 @@ export class XtreamSeenQualityService {
+             now.frameRate ??
+             (before?.quality === now.quality ? before.frameRate : null);
+         const next = new Map(this.seen());
+-        next.delete(key);
+         next.set(key, { quality: now.quality, frameRate });
+         for (const oldest of next.keys()) {
+             if (next.size <= MAX_SEEN_QUALITIES) break;

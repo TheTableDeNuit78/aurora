@@ -376,6 +376,7 @@
                         (favoriteToggled)="liveRootFavorites.toggle($event)"
                         [startingIds]="liveStartingIds()"
                         [tilePrograms]="liveTileEpg.programs()"
+                        [seenQuality]="seenQualityText"
                         (visibleItemsChange)="liveTileEpg.onVisible($event)"
                         (itemClicked)="onLiveRootItemClick($event)"
                     >

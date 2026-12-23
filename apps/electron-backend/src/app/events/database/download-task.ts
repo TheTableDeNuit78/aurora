@@ -1,6 +1,7 @@
 import type { ArchiveFileIdentity } from './download-catchup-output';
 import type { CatchupDownloadMetadata } from '@iptvnator/shared/interfaces';
 import type { getDatabase } from '../../database/connection';
+import type { FilmEnd } from '../../services/local-film/local-film.server';
 import type { SlowRelaunchState } from './download-slow-relaunch';
 
 export type DownloadsDatabase = Awaited<ReturnType<typeof getDatabase>>;
@@ -67,10 +68,16 @@ export interface DownloadTask {
     /** Somebody has the account's place: nothing is open (`download-place.ts`). */
     waitsForPlace?: boolean;
     /**
-     * The account's place: this download's since the film came, or lost to
-     * whoever cut or refused it (`losesPlace`). Absent: it never had it.
+     * The account's place is this download's, since the film came and until
+     * somebody has it: lost, it is noted then (`download-place.ts`).
      */
-    place?: 'held' | 'lost';
+    hasPlace?: boolean;
+    /** Idea 131: the player waits for the film from this byte on (`download-film-end.ts`). */
+    endAsked?: number;
+    /** Its last bytes, fetched ahead; void once `transferRestarts` moved on. */
+    filmEnd?: FilmEnd & { readonly restarts: number };
+    /** Closes the running answer, for that end to be asked. */
+    reopen?: () => void;
 }
 
 export function requestDownloadCancellation(task: DownloadTask): boolean {

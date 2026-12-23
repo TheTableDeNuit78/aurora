@@ -208,7 +208,11 @@
             [disabled]="download.disabled"
             [attr.data-test-id]="'episode-download-' + item.id"
             [attr.aria-label]="downloadLabel"
-            [matTooltip]="downloadLabel"
+            [matTooltip]="
+                download.action === 'download' && downloadSize()
+                    ? downloadLabel + ' · ' + downloadSize()
+                    : downloadLabel
+            "
             (click)="downloadPresenter.runEpisodeAction($event, item)"
         >
             <mat-icon [svgIcon]="download.icon" />

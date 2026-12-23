@@ -19,7 +19,10 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import { DownloadsService } from '@iptvnator/services';
 import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
-import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
+import {
+    phoneSaysCopied,
+    type XtreamVodDetails,
+} from '@iptvnator/shared/interfaces';
 
 /** The film page's toasts: 5 s for « vu » (its toggle), 3 s for the link. */
 const WATCHED_TOAST_MS = 5000;
@@ -225,10 +228,11 @@ export function createXtreamCardActions(
                 if (!link) throw new Error('No stream link for this film');
                 await copyTextToClipboard(link);
                 // The old toast's words, « Lien copié ».
-                toast(
-                    translate.instant('WORKSPACE.CARD_MENU.LINK_COPIED'),
-                    LINK_TOAST_MS
-                );
+                if (!phoneSaysCopied())
+                    toast(
+                        translate.instant('WORKSPACE.CARD_MENU.LINK_COPIED'),
+                        LINK_TOAST_MS
+                    );
                 return true;
             } catch (error) {
                 logger.error('Copying the film link failed', error);

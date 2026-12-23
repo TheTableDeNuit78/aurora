@@ -130,6 +130,10 @@ import { AccountFullCheckService } from '../account-full/account-full-check.serv
 import { XtreamStreamFailoverService } from './xtream-stream-failover.service';
 import { LiveStartSlowNotice } from './live-start-slow-notice';
 import { injectLiveSessionFailures } from './live-session-failures';
+import {
+    injectSeenQualityText,
+    injectSeenQualityWatch,
+} from './live-seen-quality';
 import { injectXtreamRecentHistory } from '../xtream-recent-history';
 import { injectXtreamGridFavorites } from '../xtream-grid-favorites';
 import { createXtreamLiveCategoryNames } from '../xtream-catalog-category-names';
@@ -441,6 +445,8 @@ export class LiveStreamLayoutComponent
     readonly liveView = createLiveTilesView();
     /** What the player saw of the channels he started here (C179, C236 a). */
     private readonly liveStarts = injectLiveSessionFailures();
+    /** Idea 50: what each channel watched here really sent, on its tile. */
+    readonly seenQualityText = injectSeenQualityText();
     /**
      * C179 (Hugo, 29 Nov 2026 at 02:27: « s'il y a déjà une personne dessus,
      * mettre du coup le message. Pour dire qu'il y a quelqu'un sur le
@@ -542,6 +548,11 @@ export class LiveStreamLayoutComponent
             ? this.panelPlayback()
             : null;
     });
+    /** Idea 50: reads it on the picture of the channel playing. */
+    private readonly seenQualityWatch = injectSeenQualityWatch(
+        this.inlinePlayerElement,
+        this.activePlayback
+    );
     private readonly activeLiveItemId = signal<number | null>(null);
     private readonly activeGuideItem = signal<XtreamLiveChannelItem | null>(
         null
@@ -1168,6 +1179,11 @@ export class LiveStreamLayoutComponent
         const account = this.xtreamStore.currentPlaylist();
         if (!item || !account || this.panelCatchupProgram()) return;
         this.liveStarts.playing(account, item);
+        this.seenQualityWatch.started({
+            accountId: account.id,
+            channelId: item.xtream_id,
+            playback,
+        });
         // The versions that died before this one: the next click on the
         // channel starts the one that plays at once, without losing on them
         // the seconds they just took (3R-JUMELLES-MORTES-WARN).

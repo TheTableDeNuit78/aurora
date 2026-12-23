@@ -332,10 +332,8 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke(HOSTED_SERVER_TMDB_KEY, key),
     // C407 D: the PC's own stops, kept in memory for its phone; and what it
     // reads now, when it reads (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1).
-    hostedServerPcStops: (stops, playing) =>
-        playing === undefined
-            ? ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops)
-            : ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops, playing),
+    hostedServerPcStops: (...said) =>
+        ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, ...said),
     // T3 (C245 b): the phone's accounts, written by the PC page.
     onHostedMirrorIncoming: (callback) => {
         const handler = (
@@ -1253,12 +1251,15 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DOWNLOADS_GET_DEFAULT_FOLDER'),
     downloadsFolderExists: (folder: string) =>
         ipcRenderer.invoke('DOWNLOADS_FOLDER_EXISTS', folder),
+    downloadsDiskSpace: () => ipcRenderer.invoke('DOWNLOADS_DISK_SPACE'),
     downloadsSelectFolder: (defaultPath?: string) =>
         ipcRenderer.invoke('DOWNLOADS_SELECT_FOLDER', defaultPath),
     downloadsRevealFile: (filePath: string) =>
         ipcRenderer.invoke('DOWNLOADS_REVEAL_FILE', filePath),
     downloadsPlayFile: (filePath: string) =>
         ipcRenderer.invoke('DOWNLOADS_PLAY_FILE', filePath),
+    downloadsOpenFileHere: (filePath: string) =>
+        ipcRenderer.invoke('DOWNLOADS_OPEN_FILE_HERE', filePath),
     downloadsClearCompleted: (playlistId?: string) =>
         ipcRenderer.invoke('DOWNLOADS_CLEAR_COMPLETED', playlistId),
     onDownloadsUpdate: (callback: () => void) => {

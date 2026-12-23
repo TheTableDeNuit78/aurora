@@ -25,6 +25,7 @@ import type {
 } from './catchup-download.interface';
 import { ContentMetadataPatch } from './content-metadata.interface';
 import { DownloadMetadataSnapshot } from './download-metadata.interface';
+import type { ElectronDownloadDiskSpace } from './download-space-wait';
 import { EpgChannelMetadata } from './epg-channel-metadata.model';
 import { EpgProgram } from './epg-program.model';
 import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
@@ -907,12 +908,17 @@ export interface ElectronBridgeApi
      * C407 D: the PC page's own stops (its players', its probes'), kept in
      * memory by the main process for its server's phone; and what its
      * players read now (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2:
-     * left out when they read nothing). Answers the downloads the provider
-     * cut a moment ago, and when (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
+     * left out when they read nothing), and the places it knows lost a
+     * moment ago (left out without any). `playing` holds the download that
+     * runs too: `players`, said with one, is the players' alone — no download
+     * takes their place (idea 146). Answers the downloads the provider cut a
+     * moment ago, and when (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
      */
     hostedServerPcStops?: (
         stops: import('./aurora-playing').AuroraElsewhereStop[],
-        playing?: string[]
+        playing?: string[],
+        lost?: import('./aurora-playing').AuroraElsewhereStop[],
+        players?: string[]
     ) => Promise<import('./aurora-playing').AuroraElsewhereStop[]>;
     /** T3 (C245 b): accounts the phone added or changed on the PC's server. */
     onHostedMirrorIncoming?: (
@@ -1007,8 +1013,9 @@ export interface ElectronBridgeApi
     ) => () => void;
     /**
      * Aurora: fires when the window's close button hid the app in the
-     * notification area instead of quitting (Windows). Playback pauses —
-     * it does not stop — so the window comes back to the same moment.
+     * notification area instead of quitting (Windows), and when the PC locks
+     * or goes to sleep. Playback pauses — it does not stop — so the window
+     * comes back to the same moment.
      */
     onWindowHiddenToTray?: (callback: () => void) => () => void;
     /**
@@ -1734,6 +1741,11 @@ export interface ElectronBridgeApi
      */
     downloadsFolderExists?: (folder: string) => Promise<boolean>;
     /**
+     * Idea 132: the free space of the download folder's disk, and the
+     * downloads waiting for room that fit again. Older preloads lack it.
+     */
+    downloadsDiskSpace?: () => Promise<ElectronDownloadDiskSpace>;
+    /**
      * Opens the native folder dialog on `defaultPath` when it is a folder on
      * this PC (the `downloadsFolderExists` rules), else on the system
      * Downloads folder; resolves the folder picked, which the main then
@@ -1746,6 +1758,13 @@ export interface ElectronBridgeApi
         filePath: string
     ) => Promise<ElectronBridgeErrorResult>;
     downloadsPlayFile: (filePath: string) => Promise<ElectronBridgeErrorResult>;
+    /**
+     * Idea 130: the address the app's own player reads a downloaded film at,
+     * checked as `downloadsPlayFile` does. Older preloads lack it.
+     */
+    downloadsOpenFileHere?: (
+        filePath: string
+    ) => Promise<ElectronBridgeErrorResult & { url?: string }>;
     downloadsClearCompleted: (
         playlistId?: string
     ) => Promise<DownloadRecoveryResult>;

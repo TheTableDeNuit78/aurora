@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-seen-quality.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-seen-quality.service.ts
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-seen-quality.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-seen-quality.service.ts
+@@ -16,7 +16,7 @@ export const MAX_SEEN_QUALITIES = 2000;
+ type Saved = readonly [channel: string, quality: string, rate: number | null];
+ 
+ const keyOf = (playlistId: string, channelId: number) =>
+-    `${playlistId}:${channelId}`;
++    `${playlistId.length}:${channelId}`;
+ 
+ function readSeen(): Map<string, SeenQuality> {
+     try {

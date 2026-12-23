@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { formatTime } from '../player-controls/controls-format.utils';
+import { noteMiniOut } from '../web-player-view/film-in-sight';
 import { playerRemoteIn } from '../player-controls/player-remote';
 import { AppAway } from './app-away';
 import { MiniFloat } from './inline-player-mini-float';
@@ -331,11 +332,13 @@ export class InlinePlayerMiniDesktopComponent {
             progressColor: style.getPropertyValue('--pc-progress'),
             fontFamily: style.fontFamily,
         });
+        noteMiniOut(this.float);
     }
 
     private closeFloat(): void {
         const float = this.float;
         this.float = null;
+        noteMiniOut(null);
         float?.close();
     }
 

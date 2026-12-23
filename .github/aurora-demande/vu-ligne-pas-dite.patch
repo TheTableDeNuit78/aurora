@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts
+@@ -132,7 +132,7 @@ export function createGridChannelTiles(
+         rowLabel(item, title, programme, seen) {
+             const shown = tile(item, title);
+             return spoken(
+-                [shown.number, shown.prefix, shown.name, ultraHd(shown), seen],
++                [shown.number, shown.prefix, shown.name, ultraHd(shown)],
+                 programme
+             );
+         },

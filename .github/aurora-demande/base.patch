@@ -1,442 +1,760 @@
-diff --git a/apps/web-e2e/src/player-controls-keyboard.e2e.ts b/apps/web-e2e/src/player-controls-keyboard.e2e.ts
-index 99bc459a..43bae281 100644
---- a/apps/web-e2e/src/player-controls-keyboard.e2e.ts
-+++ b/apps/web-e2e/src/player-controls-keyboard.e2e.ts
-@@ -25,9 +25,6 @@ import {
-  * player the tune button opens a bottom sheet that a tap on the video
-  * dismisses. Runs against the built-in HTML5 player and a local clip so no
-  * remote media is involved.
-- *
-- * The right-click menu of the picture (idea 34) offers the same choices, at
-- * the pointer, in full screen too.
-  */
+diff --git a/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts
+index 088bc653..259d7d7d 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts
+@@ -123,34 +123,12 @@ test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () =
  
- test.use({ serviceWorkers: 'block' });
-@@ -412,78 +409,6 @@ test('@web @playback the settings of the player: from the speed chip, from the k
-         await expect.poll(fullscreen).toBe(false);
-     });
- 
--    await test.step('a right-click on the picture offers the same choices at the pointer, in full screen too', async () => {
--        const state = () =>
--            video.evaluate((el: HTMLVideoElement) => ({
--                paused: el.paused,
--                rate: el.playbackRate,
--            }));
--        const menu = page.locator('.mat-mdc-menu-panel').first();
--        const row = (id: string) =>
--            page.locator(`[data-test-id="player-context-${id}"]`);
--        /** Right-clicks there: the corner of the menu comes to it. */
--        const openAt = async (x: number, y: number) => {
--            const player = await view.evaluate((el) => {
--                const { left, top } = el.getBoundingClientRect();
--                return { left, top };
+             // The mouse's Back button.
+             await playFirstChannel(page);
+-            // Idea 50: what it really sends, read on its picture, whatever
+-            // its name says; the channels never watched say nothing.
+-            const seen = /^\s*90p · 25 fps\s*$/;
+-            await expect(page.getByTestId('channel-seen-quality')).toHaveText(
+-                [seen],
+-                { timeout: 30_000 }
+-            );
+-            await page.screenshot({
+-                path: test.info().outputPath('direct-qualite-vue-liste.png'),
 -            });
--            const at = [
--                Math.round(player.left + x),
--                Math.round(player.top + y),
--            ];
--            await page.mouse.click(at[0], at[1], { button: 'right' });
--            await expect(menu).toBeVisible();
--            // Its entrance slides it: its pane is where it ends.
--            const corner = () =>
--                menu.evaluate((panel) => {
--                    const pane = panel.closest('.cdk-overlay-pane') ?? panel;
--                    const { left, top } = pane.getBoundingClientRect();
--                    return [Math.round(left), Math.round(top)];
--                });
--            await expect.poll(corner).toEqual(at);
--        };
--
--        await openAt(300, 200);
--        await expect(row('speed')).toContainText('2×');
--        // Another one beside it, over its veil: the menu goes there (on the
--        // menu itself, a right-click does nothing).
--        await openAt(200, 120);
--        await row('speed').click();
--        const rates = page.getByRole('menuitemradio');
--        await expect(rates.filter({ hasText: /^\s*2×\s*$/ })).toHaveAttribute(
--            'aria-checked',
--            'true'
+             await pressMouseBack(cdp, await backPoint(page));
+             await expectDirectGrid(page);
+-            await expect(page.getByTestId('channel-tile-seen')).toHaveText([
+-                seen,
+-            ]);
+             await page.mouse.move(0, 0);
+             await page.screenshot({
+                 path: test.info().outputPath('direct-precedent-grille.png'),
+             });
+-            await page.getByTestId('live-view-list').click();
+-            await expect(page.getByTestId('channel-row-seen')).toHaveText([
+-                seen,
+-            ]);
+-            await page.screenshot({
+-                path: test.info().outputPath('direct-qualite-vue-lignes.png'),
+-            });
+-            await page.getByTestId('live-view-grid').click();
+-            await expect(tiles(page).first()).toBeVisible();
+             await pressMouseBack(cdp, await backPoint(page));
+             await expect(page).toHaveURL(/\/series$/);
+ 
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index 9c3757ff..cfc65272 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -1024,7 +1024,6 @@
+         "NO_GROUPS_FOUND": "No groups found",
+         "CATCHUP_AVAILABLE": "Catchup available",
+         "CATCHUP_AVAILABLE_DAYS": "Catchup available — {{days}} days",
+-        "SEEN_QUALITY": "What this channel really sends, seen when you watched it",
+         "TRY_DIFFERENT_SEARCH": "Try a different search term",
+         "DETAILS_DIALOG": {
+             "GROUP": "Group",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 461aafff..91f70f92 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -1024,7 +1024,6 @@
+         "NO_GROUPS_FOUND": "Aucun groupe trouvé",
+         "CATCHUP_AVAILABLE": "Replay disponible",
+         "CATCHUP_AVAILABLE_DAYS": "Replay disponible — {{days}} jours",
+-        "SEEN_QUALITY": "Ce que la chaîne envoie vraiment, vu quand tu l'as regardée",
+         "TRY_DIFFERENT_SEARCH": "Essaie un autre terme de recherche",
+         "DETAILS_DIALOG": {
+             "GROUP": "Groupe",
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts
+index 4f5f65e9..b6de0889 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts
+@@ -40,14 +40,6 @@ describe('createGridChannelTiles — what Direct’s tiles and rows read', () =>
+         expect(tiles.rowLabel(item, 'FR: Gulli (FR)', null)).toBe(
+             '522 FR Gulli'
+         );
+-        // Idea 50: what it really sent, before its programme.
+-        const seen = '720p · 25 i/s';
+-        expect(tiles.tileLabel(item, item.title, 'Totally Spies', seen)).toBe(
+-            'FR 522 Gulli 720p · 25 i/s, Totally Spies'
 -        );
--        await pictureForCase(page, 'MENU-CLIC-DROIT-lecteur');
--        await rates.filter({ hasText: /^\s*1×\s*$/ }).click();
--        await expect(menu).toHaveCount(0);
--        await expect.poll(state).toEqual({ paused: true, rate: 1 });
--
--        await openAt(300, 200);
--        await row('fullscreen').click();
--        await expect
--            .poll(() => page.evaluate(() => !!document.fullscreenElement))
--            .toBe(true);
--        await expect(menu).toHaveCount(0);
--        await openAt(500, 300);
--        await expect(row('fullscreen')).toContainText('Exit fullscreen');
--        await pictureForCase(page, 'MENU-CLIC-DROIT-plein-ecran');
--        // The click that closes it is not one on the picture.
--        await page.mouse.click(60, 60);
--        await expect(menu).toHaveCount(0);
--        expect(await state()).toEqual({ paused: true, rate: 1 });
--        await openAt(500, 300);
--        await row('fullscreen').click();
--        await expect
--            .poll(() => page.evaluate(() => !!document.fullscreenElement))
--            .toBe(false);
--        await expect(menu).toHaveCount(0);
--        await openAt(300, 200);
--        await row('speed').click();
--        await rates.filter({ hasText: /^\s*2×\s*$/ }).click();
--        await expect.poll(state).toEqual({ paused: true, rate: 2 });
--    });
--
-     await test.step('a compact player folds the chips into a tune button with a bottom sheet', async () => {
-         await page.setViewportSize({ width: 900, height: 700 });
-         // The speed is remembered for the title: 2× since the part above.
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
-index 81b4d129..6863c007 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
-@@ -161,7 +161,114 @@ export const CARD_MENU_EDGE_PX = 8;
-             </button>
-         </mat-menu>
-     `,
--    styleUrl: './catalog-card-menu.component.scss',
-+    styles: `
-+        :host {
-+            display: contents;
-+        }
-+
-+        /* A zero-size point the menu opens from, placed at the pointer. */
-+        .catalog-card-menu-anchor {
-+            position: fixed;
-+            width: 0;
-+            height: 0;
-+            opacity: 0;
-+            pointer-events: none;
-+        }
-+
-+        /*
-+         * C80 B (Hugo, 19 Nov 2026 at 16:25): the old .ctxMenu
-+         * (notes/ecrans-ancien/fiche-film.md:98-108, bibliotheque.md:390-398),
-+         * on this menu's panel only: every other menu keeps the app's
-+         * (styles.scss, controls.menu-panel). The Aurora roles: the raised
-+         * surface #15151c, the line and the hover #24242e, the text #eeeef2.
-+         */
-+        ::ng-deep
-+            .cdk-overlay-pane
-+            .mat-mdc-menu-panel.catalog-card-menu-panel {
-+            --mat-menu-container-color: var(--app-content-bg, #15151c);
-+            --mat-menu-container-shape: 9px;
-+            --mat-menu-item-label-text-color: var(--app-heading-color, #eeeef2);
-+            --mat-menu-item-label-text-size: 13px;
-+            --mat-menu-item-label-text-line-height: 1.5;
-+            /* The old icon took the colour of its words. */
-+            --mat-menu-item-icon-color: currentColor;
-+            --mat-menu-item-icon-size: 15px;
-+            --mat-menu-item-spacing: 9px;
-+            --mat-menu-item-hover-state-layer-color: var(
-+                --app-card-hover-bg,
-+                #24242e
-+            );
-+            /*
-+             * The old menu focused nothing as it opened: the row Material
-+             * focuses then stays unlit; the keyboard's focus is lit below.
-+             */
-+            --mat-menu-item-focus-state-layer-color: transparent;
-+            min-width: 200px;
-+            border: 1px solid var(--app-separator, #24242e);
-+            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
-+        }
-+
-+        ::ng-deep
-+            .cdk-overlay-pane
-+            .mat-mdc-menu-panel.catalog-card-menu-panel
-+            .mat-mdc-menu-content {
-+            padding: 4px;
-+        }
-+
-+        /* 8px 10px around 19.5px of words: 35.5px, as the old rows. */
-+        ::ng-deep
-+            .cdk-overlay-pane
-+            .mat-mdc-menu-panel.catalog-card-menu-panel
-+            .mat-mdc-menu-item {
-+            min-height: 0;
-+            padding: 8px 10px;
-+            border-radius: 9px;
-+        }
-+
-+        ::ng-deep
-+            .cdk-overlay-pane
-+            .mat-mdc-menu-panel.catalog-card-menu-panel
-+            .mat-mdc-menu-item
-+            .mat-icon {
-+            font-size: 15px;
-+            line-height: 15px;
-+        }
-+
-+        ::ng-deep
-+            .cdk-overlay-pane
-+            .mat-mdc-menu-panel.catalog-card-menu-panel
-+            .mat-mdc-menu-item:not([disabled]):focus-visible {
-+            background-color: var(--app-card-hover-bg, #24242e);
-+        }
-+
-+        ::ng-deep
-+            .cdk-overlay-pane
-+            .mat-mdc-menu-panel.catalog-card-menu-panel
-+            .mat-mdc-menu-item[disabled] {
-+            opacity: 0.45;
-+        }
-+
-+        /*
-+         * In: the old fadeUp, 130ms on its ease. Material only follows its
-+         * own animations, so this one never holds the panel's clicks. Out:
-+         * at once, as every menu (styles.scss).
-+         */
-+        ::ng-deep
-+            .cdk-overlay-pane
-+            .mat-mdc-menu-panel.catalog-card-menu-panel:not(
-+                .mat-menu-panel-exit-animation
-+            ):not(.mat-menu-panel-animations-disabled) {
-+            animation: catalog-card-menu-fade-up 130ms
-+                cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
-+        }
-+
-+        @keyframes catalog-card-menu-fade-up {
-+            from {
-+                opacity: 0;
-+                transform: translateY(6px);
-+            }
-+        }
-+    `,
-     changeDetection: ChangeDetectionStrategy.OnPush,
- })
- export class CatalogCardMenuComponent {
-diff --git a/libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts b/libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts
-index f7aaee0f..3c644a3b 100644
---- a/libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts
-+++ b/libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts
-@@ -32,21 +32,6 @@ describe('ControlsMenuState', () => {
-         expect(menus.anyOpen()).toBe(false);
+-        expect(tiles.rowLabel(item, item.title, null, seen)).toBe(
+-            '522 FR Gulli 720p · 25 i/s'
+-        );
      });
  
--    // Idea 34: a press on one of its rows is a press out of the player,
--    // which closes the others.
--    it('opens the right-click menu alone, and leaves it to close itself', () => {
--        const menus = new ControlsMenuState();
--        menus.open('settings');
--
--        menus.openContext();
--        expect(menus.settingsOpen()).toBe(false);
--        menus.closeAll();
--        expect(menus.anyOpen()).toBe(true);
--
--        menus.contextOpen.set(false);
--        expect(menus.anyOpen()).toBe(false);
--    });
--
-     it('remembers the group the settings panel was opened for', () => {
-         const menus = new ControlsMenuState();
- 
-diff --git a/libs/ui/playback/src/lib/player-controls/controls-menu-state.ts b/libs/ui/playback/src/lib/player-controls/controls-menu-state.ts
-index 62baf286..c4c60b59 100644
---- a/libs/ui/playback/src/lib/player-controls/controls-menu-state.ts
-+++ b/libs/ui/playback/src/lib/player-controls/controls-menu-state.ts
-@@ -40,16 +40,8 @@ export class ControlsMenuState {
-     readonly volumeOpen = signal(false);
-     readonly settingsOpen = signal(false);
-     readonly settingsFocus = signal<SettingsGroup | null>(null);
--    /**
--     * The right-click menu (idea 34). Out of {@link closeAll}: it lies outside
--     * the player, so the press on one of its rows is a press elsewhere, which
--     * would take the row away before its click. It closes itself.
--     */
--    readonly contextOpen = signal(false);
- 
--    readonly anyOpen = computed(
--        () => this.volumeOpen() || this.settingsOpen() || this.contextOpen()
--    );
-+    readonly anyOpen = computed(() => this.volumeOpen() || this.settingsOpen());
- 
-     toggle(menu: ControlsMenu): void {
-         const target = this.signalFor(menu);
-@@ -72,11 +64,6 @@ export class ControlsMenuState {
-         this.settingsFocus.set(group);
-     }
- 
--    openContext(): void {
--        this.closeAll();
--        this.contextOpen.set(true);
--    }
--
-     close(menu: ControlsMenu): void {
-         this.signalFor(menu).set(false);
-         if (menu === 'settings') {
-diff --git a/libs/ui/playback/src/lib/player-controls/controls-settings.ts b/libs/ui/playback/src/lib/player-controls/controls-settings.ts
-index aacc7565..47d16f47 100644
---- a/libs/ui/playback/src/lib/player-controls/controls-settings.ts
-+++ b/libs/ui/playback/src/lib/player-controls/controls-settings.ts
-@@ -114,11 +114,6 @@ export class ControlsSettings {
-         }
-         this.deps.reveal({ scheduleHide: false });
-         this.deps.menus.openSettings(group);
--        this.listTracks();
--    }
--
--    /** C416 A: the film's languages, read once, when the choices open. */
--    listTracks(): void {
-         this.deps.commands().listFilmTracks?.();
-     }
- 
-@@ -128,7 +123,9 @@ export class ControlsSettings {
-         }
-         this.deps.reveal();
-         this.deps.menus.toggle('settings');
--        if (this.deps.menus.settingsOpen()) this.listTracks();
-+        // C416 A: the film's languages, read once, when ⚙ opens.
-+        if (this.deps.menus.settingsOpen())
-+            this.deps.commands().listFilmTracks?.();
-     }
- 
-     close(): void {
-diff --git a/libs/ui/playback/src/lib/player-controls/controls-volume.ts b/libs/ui/playback/src/lib/player-controls/controls-volume.ts
-index 47abecd2..00228988 100644
---- a/libs/ui/playback/src/lib/player-controls/controls-volume.ts
-+++ b/libs/ui/playback/src/lib/player-controls/controls-volume.ts
-@@ -1,13 +1,10 @@
--import { type Signal, effect, signal, untracked } from '@angular/core';
-+import { signal } from '@angular/core';
- import {
-     persistVolume,
-     readStoredVolume,
-     volumeIcon,
- } from './controls-format.utils';
--import type {
--    PlayerControlsCapabilities,
--    PlayerController,
--} from './player-controls.model';
-+import type { PlayerController } from './player-controls.model';
- import { isTouchPhone } from './touch-phone';
- 
- const VOLUME_POPOVER_CLOSE_DELAY_MS = 220;
-@@ -156,36 +153,3 @@ export class ControlsVolume {
-         }
-     }
+     // The 4K badge of Direct (Hugo, 27 Nov 2026 at 12:45: « le badge 4K sur
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts
+index fa2886ee..16757015 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts
+@@ -21,26 +21,23 @@ export interface GridChannelTiles {
+     /**
+      * A tile's name (axe « label-content-name-mismatch », WCAG 2.5.3, 20 Nov
+      * 2026): the words it shows, in their order — the framed country, the
+-     * number, the name, its « 4K », what it really sent when it was watched
+-     * (idea 50) —, then its programme. A voice user names a tile by what is
+-     * written on it; the name alone left the number out.
++     * number, the name, its « 4K » —, then its programme. A voice user names
++     * a tile by what is written on it; the name alone left the number out.
+      */
+     tileLabel(
+         item: GridChannelTileSource,
+         title: string,
+-        programme: string | null | undefined,
+-        seen?: string | null
++        programme: string | null | undefined
+     ): string;
+     /**
+      * A row's name, as {@link tileLabel}: the words it shows in their order —
+      * the number, the framed country, the name (the old `.chNum` before
+-     * `TitreMedia`), its « 4K », what it really sent —, then its programme.
++     * `TitreMedia`), its « 4K » —, then its programme.
+      */
+     rowLabel(
+         item: GridChannelTileSource,
+         title: string,
+-        programme: string | null | undefined,
+-        seen?: string | null
++        programme: string | null | undefined
+     ): string;
  }
--
--/**
-- * Gives each new engine the volume, then follows the one it reports. Moved
-- * out of the controls unchanged, so that the component stays under its line
-- * limit; call it from an injection context (the component's constructor).
-- */
--export function followControllerVolume(
--    volume: ControlsVolume,
--    controls: {
--        readonly controller: Signal<PlayerController>;
--        readonly capabilities: Signal<PlayerControlsCapabilities>;
--    },
--    reported: Signal<number>
--): void {
--    effect(() => {
--        const controller = controls.controller();
--        if (
--            !volume.beginCapabilityEpoch(
--                controller,
--                controls.capabilities().volume
--            )
--        ) {
--            return;
+ 
+@@ -122,17 +119,17 @@ export function createGridChannelTiles(
+     };
+     return {
+         tile,
+-        tileLabel(item, title, programme, seen) {
++        tileLabel(item, title, programme) {
+             const shown = tile(item, title);
+             return spoken(
+-                [shown.prefix, shown.number, shown.name, ultraHd(shown), seen],
++                [shown.prefix, shown.number, shown.name, ultraHd(shown)],
+                 programme
+             );
+         },
+-        rowLabel(item, title, programme, seen) {
++        rowLabel(item, title, programme) {
+             const shown = tile(item, title);
+             return spoken(
+-                [shown.number, shown.prefix, shown.name, ultraHd(shown), seen],
++                [shown.number, shown.prefix, shown.name, ultraHd(shown)],
+                 programme
+             );
+         },
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss
+index 36f48f1e..dcf2c613 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss
+@@ -128,11 +128,6 @@
+             }
+         }
+ 
+-        // The line's own 6px gap sets it apart.
+-        .channel-tile-seen {
+-            margin-inline-end: 0;
 -        }
--        const snapshot = reported();
--        untracked(() => volume.initializeController(controller, snapshot));
--    });
--    effect(() => {
--        const controller = controls.controller();
--        const snapshot = reported();
--        untracked(() => volume.reconcileController(controller, snapshot));
--    });
--}
-diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.html b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
-index 2d2b4e3c..0cee4c65 100644
---- a/libs/ui/playback/src/lib/player-controls/player-controls.component.html
-+++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
-@@ -655,21 +655,6 @@
-         />
+-
+         .channel-tile-live-dot {
+             width: 6px;
+             height: 6px;
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss
+index 28e4bdf0..1b2f17a7 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss
+@@ -258,16 +258,6 @@
+         white-space: nowrap;
      }
  
--    <!-- Idea 34: the same choices, at the pointer. -->
--    <app-player-context-menu
--        [controller]="controller()"
--        [settings]="settings"
--        [selection]="menuSelection"
--        [menus]="menus"
--        [surface]="playerSurface()"
--        [isFullscreen]="isFullscreen()"
--        [canFullscreen]="canFullscreen()"
--        [loading]="isLoading()"
--        (nextEpisode)="requestNextEpisode()"
--        (fullscreen)="toggleFullscreen()"
--        (closed)="reveal()"
--    />
+-    // Idea 50: what the channel really sent, kept whole after a long name.
+-    .channel-row-seen {
+-        flex: none;
+-        color: var(--app-faint-color, #8b8b94);
+-        font-size: 12px;
+-        font-variant-numeric: tabular-nums;
+-        font-weight: 400;
+-        white-space: nowrap;
+-    }
 -
-     @if (resume.visible()) {
-         <app-player-resume-offer
-             [resume]="resume"
-diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
-index 691540a5..67b40caa 100644
---- a/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
-+++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
-@@ -37,7 +37,7 @@ import { ControlsResume, resumeOf } from './controls-resume';
- import { ControlsUpNext, upNextOf } from './controls-up-next';
- import { ControlsVisibility } from './controls-visibility';
- import { createControlsViewModel } from './controls-view-model';
--import { ControlsVolume, followControllerVolume } from './controls-volume';
-+import { ControlsVolume } from './controls-volume';
- import { ControlsVolumeInteractions } from './controls-volume-interactions';
- import { waitingRoundOf } from './controls-waiting-round';
- import { ControlsSubtitleSettings } from './controls-subtitle-settings';
-@@ -62,7 +62,6 @@ import { PlayerResumeOfferComponent } from './player-resume-offer.component';
- import { PlayerSettingsPanelComponent } from './player-settings-panel.component';
- import { PlayerTimelineComponent } from './player-timeline.component';
- import { PlayerUpNextCardComponent } from './player-up-next-card.component';
--import { PlayerContextMenuComponent } from './player-context-menu.component';
- import { isTouchPhone } from './touch-phone';
+     // `.titrePrefixe` (communs.md C8), as on the tile.
+     .channel-row-prefix {
+         flex: none;
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+index ef9105e2..6b5ae192 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+@@ -207,15 +207,6 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+         color: var(--app-muted-color, #9494a4);
+     }
  
- @Component({
-@@ -84,7 +83,6 @@ import { isTouchPhone } from './touch-phone';
-         PlayerSettingsPanelComponent,
-         PlayerTimelineComponent,
-         PlayerUpNextCardComponent,
--        PlayerContextMenuComponent,
-     ],
-     changeDetection: ChangeDetectionStrategy.OnPush,
-     host: {
-@@ -302,7 +300,28 @@ export class PlayerControlsComponent implements OnDestroy {
-             this.fullscreen.sync();
-             onCleanup(this.surface.attachSurface(surface));
-         });
--        followControllerVolume(this.volume, this, this.controllerVolume);
-+        effect(() => {
-+            const controller = this.controller();
-+            if (
-+                !this.volume.beginCapabilityEpoch(
-+                    controller,
-+                    this.capabilities().volume
-+                )
-+            ) {
-+                return;
-+            }
-+            const volume = this.controllerVolume();
-+            untracked(() =>
-+                this.volume.initializeController(controller, volume)
-+            );
-+        });
-+        effect(() => {
-+            const controller = this.controller();
-+            const volume = this.controllerVolume();
-+            untracked(() =>
-+                this.volume.reconcileController(controller, volume)
-+            );
-+        });
-         hideCursorOnSurface(this);
-         liftCaptionsAboveDock(this);
-         tellSoundsHeard(this.controller);
+-    // Idea 50: what the channel really sent, whole, before the programme.
+-    .channel-tile-seen {
+-        flex: none;
+-        margin-inline-end: 8px;
+-        color: var(--app-faint-color, #8b8b94);
+-        font-variant-numeric: tabular-nums;
+-        white-space: nowrap;
+-    }
+-
+     .channel-tile-now-title {
+         min-width: 0;
+         overflow: hidden;
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts
+index a01debc5..39e87c4c 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts
+@@ -152,25 +152,6 @@ describe('GridListComponent — the old list view of Direct (auroraTiles + listR
+         ).not.toBeNull();
+     });
+ 
+-    it('says after the name what a channel really sent, once it was watched (idea 50)', () => {
+-        fixture.componentRef.setInput('seenQuality', (id: number) =>
+-            id === 3 ? '4K' : null
+-        );
+-        const [golf, , bolivia] = render();
+-        expect(
+-            Array.from(bolivia.querySelectorAll('.channel-row-name > *')).map(
+-                (part) => [part.className, part.textContent?.trim()]
+-            )
+-        ).toEqual([
+-            ['channel-row-title', 'BOLIVIA'],
+-            ['channel-row-seen', '4K'],
+-        ]);
+-        expect(bolivia.getAttribute('aria-label')).toBe(
+-            'BOLIVIA 4K, Noticias de la mañana'
+-        );
+-        expect(golf.querySelector('.channel-row-seen')).toBeNull();
+-    });
+-
+     it('opens the channel on a click, and its star, after the row, toggles without opening it', () => {
+         const opened: GridListItem[] = [];
+         const toggled: GridListItem[] = [];
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts
+index 8987dd4f..3b31f6c3 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts
+@@ -276,30 +276,6 @@ describe('GridListComponent — the old live tiles (auroraTiles)', () => {
+         ).toBeNull();
+     });
+ 
+-    it('says what a channel really sent, before its programme, once it was watched (idea 50)', () => {
+-        const cards = render(true, {
+-            tilePrograms: new Map([
+-                ['3', { program: { title: 'Noticias' }, progress: 40 }],
+-            ]),
+-            seenQuality: (id: number) => (id === 3 ? '1080p · 50 i/s' : null),
+-        }).map((card) => card.nativeElement as HTMLElement);
+-        const line = cards[2].querySelector('.channel-tile-now');
+-        expect(
+-            Array.from(line?.children ?? []).map((part) => [
+-                part.className,
+-                part.textContent?.trim(),
+-            ])
+-        ).toEqual([
+-            ['channel-tile-seen', '1080p · 50 i/s'],
+-            ['channel-tile-now-title', 'Noticias'],
+-            ['channel-tile-live-dot', ''],
+-        ]);
+-        expect(cards[2].getAttribute('aria-label')).toBe(
+-            'BOLIVIA 1080p · 50 i/s, Noticias'
+-        );
+-        expect(cards[0].querySelector('.channel-tile-seen')).toBeNull();
+-    });
+-
+     it('shows the logo, or the initials — never a TV icon', () => {
+         const cards = render(true);
+         expect(
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+index 0eb8e387..c97a9fe3 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+@@ -59,7 +59,6 @@
+                     : (badge?.text ?? null);
+             @let starting = inTitleIds(startingIds(), item);
+             @let unavailable = unavailableKey(item);
+-            @let seen = seenQuality()?.(i.xtream_id);
+             <mat-card
+                 [attr.data-catalog-focus-key]="
+                     i.id ??
+@@ -84,15 +83,13 @@
+                         ? channelTiles.rowLabel(
+                               i,
+                               title,
+-                              tileNow?.program?.title,
+-                              seen
++                              tileNow?.program?.title
+                           )
+                         : auroraTiles()
+                           ? channelTiles.tileLabel(
+                                 i,
+                                 title,
+-                                tileNow?.program?.title,
+-                                seen
++                                tileNow?.program?.title
+                             ) +
+                             (unavailable
+                                 ? ' · ' + (unavailable | translate)
+@@ -184,16 +181,6 @@
+                                     >4K</span
+                                 >
+                             }
+-                            @if (seen) {
+-                                &ngsp;<span
+-                                    class="channel-row-seen"
+-                                    data-test-id="channel-row-seen"
+-                                    [attr.title]="
+-                                        'CHANNELS.SEEN_QUALITY' | translate
+-                                    "
+-                                    >{{ seen }}</span
+-                                >
+-                            }
+                         </span>
+                         @if (program) {
+                             &ngsp;<span
+@@ -388,17 +375,6 @@
+                         >&ngsp;
+                         @let program = tileNow?.program;
+                         <span class="channel-tile-now">
+-                            @if (seen) {
+-                                <!-- Idea 50: never on the name's line, where
+-                                     a long name is cut already. -->
+-                                <span
+-                                    class="channel-tile-seen"
+-                                    data-test-id="channel-tile-seen"
+-                                    [attr.title]="
+-                                        'CHANNELS.SEEN_QUALITY' | translate
+-                                    "
+-                                    >{{ seen }}</span>&ngsp;
+-                            }
+                             @if (program) {
+                                 <!-- Its whole title on hover, cut by « … »
+                                      (the old `.nnNow`, direct.md § 3). -->
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
+index 06d89e5c..f627da3d 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
+@@ -229,14 +229,6 @@ export class GridListComponent {
+     readonly tilePrograms = input<ReadonlyMap<string, GridTileProgram> | null>(
+         null
+     );
+-    /**
+-     * Idea 50: Direct's tiles, what a channel really sent when it was watched
+-     * here (« 1080p · 50 i/s »), by its `xtream_id`; null for one never
+-     * watched. Null (every other grid) says nothing.
+-     */
+-    readonly seenQuality = input<
+-        ((id: string | number | null | undefined) => string | null) | null
+-    >(null);
+     // Before its output: on destroy it still reports an empty slice.
+     protected readonly visibleItems = watchGridVisibleItems(
+         this.items,
+diff --git a/libs/portal/xtream/data-access/src/lib/services/index.ts b/libs/portal/xtream/data-access/src/lib/services/index.ts
+index a85ed5b4..39741c59 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/index.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/index.ts
+@@ -4,7 +4,6 @@ export * from './favorites.service';
+ export * from './xtream-api.service';
+ export * from './xtream-full-epg.service';
+ export * from './xtream-hidden-titles.service';
+-export * from './xtream-seen-quality.service';
+ export * from './xtream-url.service';
+ export * from './xtream-vod-playback-source';
+ export * from './xtream-xmltv-fallback.service';
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
+index 5eb0a4a1..f5c850d1 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
+@@ -61,8 +61,6 @@ export class StubGridListComponent {
+     readonly startingIds = input<ReadonlySet<string> | null>(null);
+     /** The programme on air under each tile on screen (C88 A). */
+     readonly tilePrograms = input<ReadonlyMap<string, unknown> | null>(null);
+-    /** What a channel really sent when it was watched here (idea 50). */
+-    readonly seenQuality = input<((id: number) => string | null) | null>(null);
+     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
+     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
+     readonly visibleItemsChange = output<Record<string, unknown>[]>();
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+index d40a46ea..481ba54a 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+@@ -376,7 +376,6 @@
+                         (favoriteToggled)="liveRootFavorites.toggle($event)"
+                         [startingIds]="liveStartingIds()"
+                         [tilePrograms]="liveTileEpg.programs()"
+-                        [seenQuality]="seenQualityText"
+                         (visibleItemsChange)="liveTileEpg.onVisible($event)"
+                         (itemClicked)="onLiveRootItemClick($event)"
+                     >
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index fd201499..62a54c18 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -130,10 +130,6 @@ import { AccountFullCheckService } from '../account-full/account-full-check.serv
+ import { XtreamStreamFailoverService } from './xtream-stream-failover.service';
+ import { LiveStartSlowNotice } from './live-start-slow-notice';
+ import { injectLiveSessionFailures } from './live-session-failures';
+-import {
+-    injectSeenQualityText,
+-    injectSeenQualityWatch,
+-} from './live-seen-quality';
+ import { injectXtreamRecentHistory } from '../xtream-recent-history';
+ import { injectXtreamGridFavorites } from '../xtream-grid-favorites';
+ import { createXtreamLiveCategoryNames } from '../xtream-catalog-category-names';
+@@ -445,8 +441,6 @@ export class LiveStreamLayoutComponent
+     readonly liveView = createLiveTilesView();
+     /** What the player saw of the channels he started here (C179, C236 a). */
+     private readonly liveStarts = injectLiveSessionFailures();
+-    /** Idea 50: what each channel watched here really sent, on its tile. */
+-    readonly seenQualityText = injectSeenQualityText();
+     /**
+      * C179 (Hugo, 29 Nov 2026 at 02:27: « s'il y a déjà une personne dessus,
+      * mettre du coup le message. Pour dire qu'il y a quelqu'un sur le
+@@ -548,11 +542,6 @@ export class LiveStreamLayoutComponent
+             ? this.panelPlayback()
+             : null;
+     });
+-    /** Idea 50: reads it on the picture of the channel playing. */
+-    private readonly seenQualityWatch = injectSeenQualityWatch(
+-        this.inlinePlayerElement,
+-        this.activePlayback
+-    );
+     private readonly activeLiveItemId = signal<number | null>(null);
+     private readonly activeGuideItem = signal<XtreamLiveChannelItem | null>(
+         null
+@@ -1179,11 +1168,6 @@ export class LiveStreamLayoutComponent
+         const account = this.xtreamStore.currentPlaylist();
+         if (!item || !account || this.panelCatchupProgram()) return;
+         this.liveStarts.playing(account, item);
+-        this.seenQualityWatch.started({
+-            accountId: account.id,
+-            channelId: item.xtream_id,
+-            playback,
+-        });
+         // The versions that died before this one: the next click on the
+         // channel starts the one that plays at once, without losing on them
+         // the seconds they just took (3R-JUMELLES-MORTES-WARN).
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
+index 651bd82f..63040d70 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
+@@ -1,15 +1,10 @@
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { By } from '@angular/platform-browser';
+-import { XtreamSeenQualityService } from '@iptvnator/portal/xtream/data-access';
+ import { NetworkStatusService } from '@iptvnator/services';
+ import { PlayingStreamsService } from '@iptvnator/ui/playback';
+ import { LiveStreamLayoutComponent } from './live-stream-layout.component';
+ import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
+-import {
+-    playlist,
+-    sampleChannel,
+-    StubWebPlayerViewComponent,
+-} from './live-stream-layout-stubs.spec-data';
++import { sampleChannel } from './live-stream-layout-stubs.spec-data';
+ 
+ /** Lets the `.then` after `moveOn` run. */
+ const settle = async () => {
+@@ -143,30 +138,12 @@ describe('Direct plays the version that plays, for a channel that just failed',
+         const playback = component.activePlayback();
+         if (playback?.streamUrl !== urlOf(france2Hd.xtream_id))
+             throw new Error('France 2 HD does not play.');
+-        // Its name says « HD », its picture 1080p (idea 50).
+-        fixture.detectChanges();
+-        const video = document.createElement('video');
+-        Object.defineProperties(video, {
+-            videoWidth: { value: 1920 },
+-            videoHeight: { value: 1080 },
+-            paused: { value: false },
+-        });
+-        fixture.debugElement
+-            .query(By.directive(StubWebPlayerViewComponent))
+-            .nativeElement.append(video);
+ 
+         component.onInlinePlaybackStarted(playback);
+-        fixture.detectChanges();
+ 
+-        const seen = TestBed.inject(XtreamSeenQualityService);
+         expect(startOf(france2Hd.xtream_id)).toBe(true);
+-        expect(seen.of(playlist.id, france2Hd.xtream_id)?.quality).toBe(
+-            '1080p'
+-        );
+-        expect(component.seenQualityText(france2Hd.xtream_id)).toBe('1080p');
+         // France 2 FHD's own stream never played.
+         expect(startOf(france2.xtream_id)).toBe(false);
+-        expect(seen.of(playlist.id, france2.xtream_id)).toBeNull();
+     });
+ 
+     it('never starts a version that is not known to play, nor another country’s', () => {
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
+index 6e1a0d44..7fd40edb 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
+@@ -107,8 +107,6 @@ class StubGridListComponent {
+     > | null>(null);
+     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
+     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
+-    /** What a channel really sent when it was watched here (idea 50). */
+-    readonly seenQuality = input<((id: number) => string | null) | null>(null);
+     readonly visibleItemsChange = output<Record<string, unknown>[]>();
+     readonly itemClicked = output<unknown>();
+ }
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts
+index 840926e4..ca60ceda 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts
+@@ -33,10 +33,6 @@ describe("LiveStreamLayoutComponent — the programme under Direct's tiles", ()
+             By.directive(StubGridListComponent)
+         ).componentInstance as StubGridListComponent;
+         expect(grid.tilePrograms()).toEqual(new Map());
+-        // Idea 50: what each channel sent when it was watched here.
+-        expect(grid.seenQuality()).toBe(
+-            fixture.componentInstance.seenQualityText
+-        );
+ 
+         grid.visibleItemsChange.emit([channel]);
+         const start = Math.floor(Date.now() / 1000) - 600;
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
+index 157ef01c..1f313baf 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
+@@ -46,7 +46,6 @@
+                 "
+                 [showEpg]="supportsProviderEpg"
+                 [starting]="isStarting(item)"
+-                [seenQuality]="seenQualityText(item.xtream_id)"
+                 [catchupAvailable]="isCatchupAvailable(item)"
+                 [catchupDays]="catchupDays(item)"
+                 [showFavoriteButton]="true"
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
+index 56ed70fa..2c298a75 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
+@@ -17,7 +17,6 @@ import {
+     FavoriteItem,
+     EpgQueueService,
+     FavoritesService,
+-    XtreamSeenQualityService,
+     XtreamStore,
+ } from '@iptvnator/portal/xtream/data-access';
+ import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+@@ -1016,15 +1015,6 @@ describe('PortalChannelsListComponent', () => {
+             .injector.get(ChannelListItemComponent);
+         expect(virtualScroll.itemSize).toBe(52);
+         expect(channelRow.showEpg()).toBe(false);
+-        // Idea 50: said once the channel was watched here.
+-        expect(channelRow.seenQuality()).toBeNull();
+-        currentPlaylist.set(demoPlaylist);
+-        TestBed.inject(XtreamSeenQualityService).note(demoPlaylist.id, 50, {
+-            quality: '4K',
+-            frameRate: null,
+-        });
+-        fixture.detectChanges();
+-        expect(channelRow.seenQuality()).toBe('4K');
+         expect(
+             fixture.nativeElement
+                 .querySelector('.channel-list-item')
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+index 467389e4..22d2b906 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+@@ -83,7 +83,6 @@ import {
+     prepareLiveChannelSearch,
+     searchLiveChannels,
+ } from '../live-stream-layout/live-channel-search';
+-import { injectSeenQualityText } from '../live-stream-layout/live-seen-quality';
+ 
+ export interface XtreamChannelListItem {
+     readonly category_id?: string | number;
+@@ -141,8 +140,6 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
+     readonly startingIds = input<ReadonlySet<string> | null>(null);
+ 
+     readonly xtreamStore = inject(XtreamStore);
+-    /** Idea 50: what each channel watched here really sent. */
+-    protected readonly seenQualityText = injectSeenQualityText();
+     private readonly favoritesService = inject(FavoritesService);
+     private readonly favoriteMarks = inject(XtreamFavoriteMarksService);
+     private readonly epgQueueService = inject(EpgQueueService);
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
+index f1b5a83f..4dd2d4ef 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
+@@ -45,15 +45,6 @@
+         <div class="channel-details">
+             <div class="channel-name-row">
+                 <div class="channel-name">{{ displayName() }}</div>
+-                @if (showEpg() ? null : seenQuality(); as seen) {
+-                    <!-- The guide off, the row has this line only. -->
+-                    <span
+-                        class="epg-time epg-seen"
+-                        data-test-id="channel-seen-quality"
+-                        [attr.title]="'CHANNELS.SEEN_QUALITY' | translate"
+-                        >{{ seen }}</span
+-                    >
+-                }
+                 @if (showEpg() && catchupAvailable()) {
+                     <mat-icon
+                         class="catchup-badge"
+@@ -77,20 +68,7 @@
+                     <div class="epg-title epg-title--now">
+                         {{ program.title }}
+                     </div>
+-                    <div
+-                        class="epg-timeline"
+-                        [class.epg-timeline--seen]="seenQuality()"
+-                    >
+-                        @if (seenQuality(); as seen) {
+-                            <span
+-                                class="epg-time epg-seen"
+-                                data-test-id="channel-seen-quality"
+-                                [attr.title]="
+-                                    'CHANNELS.SEEN_QUALITY' | translate
+-                                "
+-                                >{{ seen }}</span
+-                            >
+-                        }
++                    <div class="epg-timeline">
+                         <span class="epg-time">{{
+                             programDisplayMs(
+                                 program.start,
+@@ -114,16 +92,6 @@
+                     </div>
+                 } @else {
+                     <div class="epg-placeholder">
+-                        @if (seenQuality(); as seen) {
+-                            <span
+-                                class="epg-seen"
+-                                data-test-id="channel-seen-quality"
+-                                [attr.title]="
+-                                    'CHANNELS.SEEN_QUALITY' | translate
+-                                "
+-                                >{{ seen }}</span
+-                            >
+-                        }
+                         {{ 'EPG.NO_PROGRAM_INFO' | translate }}
+                     </div>
+                 }
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
+index 6ad21596..d10cfdfb 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
+@@ -225,20 +225,6 @@
+     gap: 10px;
+ }
+ 
+-// Idea 50: what the channel really sent, a column before the times, whole:
+-// the bar gives it its room.
+-.epg-timeline--seen {
+-    grid-template-columns: auto auto minmax(0, 1fr) auto;
+-}
+-
+-.channel-name-row .epg-seen {
+-    flex-shrink: 0;
+-}
+-
+-.epg-placeholder .epg-seen {
+-    margin-inline-end: 8px;
+-}
+-
+ .epg-time {
+     font-size: 0.75rem;
+     line-height: 1;
+@@ -386,10 +372,6 @@
+         gap: 5px;
+     }
+ 
+-    .epg-timeline--seen {
+-        grid-template-columns: auto auto minmax(24px, 1fr);
+-    }
+-
+     .epg-time:last-child {
+         display: none;
+     }
+@@ -424,8 +406,7 @@
+         grid-template-columns: minmax(24px, 1fr);
+     }
+ 
+-    .channel-list-item:not(.compact) .epg-time:first-child,
+-    .channel-list-item:not(.compact) .epg-seen + .epg-time {
++    .channel-list-item:not(.compact) .epg-time:first-child {
+         display: none;
+     }
+ 
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts
+index de715ae6..e4371f2e 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts
+@@ -108,49 +108,6 @@ describe('ChannelListItemComponent', () => {
+         expect(button.textContent).toContain('Evening bulletin');
+     });
+ 
+-    // Idea 50: on the row's last line, whichever it is.
+-    it.each([
+-        ['before its programme’s times', true, true, '.epg-timeline--seen'],
+-        ['before « no programme »', true, false, '.epg-placeholder'],
+-        ['after its name, the guide off', false, true, '.channel-name-row'],
+-    ])(
+-        'says what the channel really sent %s, once it was watched',
+-        (_where, showEpg, onAir, line) => {
+-            fixture.componentRef.setInput('name', 'News');
+-            fixture.componentRef.setInput('showEpg', showEpg);
+-            fixture.componentRef.setInput(
+-                'epgProgram',
+-                onAir
+-                    ? {
+-                          start: '2026-11-02T19:00:00Z',
+-                          stop: '2026-11-02T20:00:00Z',
+-                          channel: '1',
+-                          title: 'Evening bulletin',
+-                          desc: null,
+-                          category: null,
+-                      }
+-                    : null
+-            );
+-            fixture.detectChanges();
+-            const said = () =>
+-                Array.from(
+-                    (
+-                        fixture.nativeElement as HTMLElement
+-                    ).querySelectorAll<HTMLElement>(
+-                        '[data-test-id="channel-seen-quality"]'
+-                    )
+-                );
+-            expect(said()).toEqual([]);
+-
+-            fixture.componentRef.setInput('seenQuality', '1080p · 50 i/s');
+-            fixture.detectChanges();
+-            expect(said().map((part) => part.textContent)).toEqual([
+-                '1080p · 50 i/s',
+-            ]);
+-            expect(said()[0].parentElement?.matches(line)).toBe(true);
+-        }
+-    );
+-
+     it('formats preview times from timestamp fields when raw strings are offset', () => {
+         const startTimestamp = Math.floor(
+             Date.parse('2026-04-05T05:30:00.000Z') / 1000
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts
+index 954db33d..61819ee3 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts
+@@ -61,12 +61,6 @@ export class ChannelListItemComponent {
+      */
+     readonly starting = input(false);
+     readonly statusLabel = input('');
+-    /**
+-     * Idea 50: what the channel really sent when it was watched here
+-     * (« 1080p · 50 i/s »), at the start of the row's last line: the name's
+-     * is cut already. Null: never watched, nothing is said.
+-     */
+-    readonly seenQuality = input<string | null>(null);
+     /** The name without its frames (idea 7, C104 A: « FR - TF1 FHD ◉ »). */
+     private readonly shownName = computed(() =>
+         channelNameWithoutFrames(this.name())
+diff --git a/libs/ui/playback/src/index.ts b/libs/ui/playback/src/index.ts
+index 09326cd0..2cda0c5a 100644
+--- a/libs/ui/playback/src/index.ts
++++ b/libs/ui/playback/src/index.ts
+@@ -12,7 +12,6 @@ export * from './lib/portal-inline-player/mini-player.service';
+ export * from './lib/portal-inline-player/series-playback-navigation';
+ export * from './lib/portal-inline-player/up-next-rail.component';
+ export * from './lib/portal-inline-player/up-next-rail.util';
+-export * from './lib/seen-picture/observe-seen-picture';
+ export * from './lib/video-player/sidebar/sidebar.component';
+ export * from './lib/vod-details/vod-details.component';
+ export * from './lib/web-player-view/electron-stream-headers.service';

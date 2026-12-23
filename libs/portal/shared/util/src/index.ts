@@ -52,6 +52,7 @@ export * from './lib/xtream-catchup.util';
 export * from './lib/inline-playback-position-writer';
 export * from './lib/downloads/download-metadata-snapshot';
 export * from './lib/downloads/episode-download-identity';
+export * from './lib/downloads/file-size-estimate';
 export * from './lib/portal-watch-state';
 export * from './lib/vod-watched-toggle';
 export * from './lib/clicked-stars';

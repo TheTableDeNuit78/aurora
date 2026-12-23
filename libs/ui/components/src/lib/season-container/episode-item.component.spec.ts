@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
 import {
@@ -50,6 +52,8 @@ describe('EpisodeItemComponent', () => {
                     provide: SeasonDownloadPresenter,
                     useValue: {
                         presentationVisible: () => downloadsShown,
+                        sizeText: (bytes: number | null) =>
+                            bytes === null ? null : `about ${bytes}`,
                         rowFor: () => ({
                             presentation: {
                                 action: downloadAction,
@@ -125,6 +129,28 @@ describe('EpisodeItemComponent', () => {
             expect(q('[data-testid="episode-on-disk"]')).toBeNull();
         }
     );
+
+    it('says an episode’s size in its button’s tooltip, before its download only (idea 133)', () => {
+        const button = () =>
+            fixture.debugElement.query(By.css('.download-btn'));
+        const tip = () => button().injector.get(MatTooltip).message;
+        const scanned = { bitrate: 2000, duration: '00:40:00' };
+        downloadsShown = true;
+        fixture.detectChanges();
+        expect(tip()).toBe('DOWNLOADS.DOWNLOAD');
+
+        fixture.componentRef.setInput('episode', episode(scanned));
+        fixture.detectChanges();
+        expect(tip()).toBe('DOWNLOADS.DOWNLOAD · about 600000000');
+        expect(button().nativeElement.getAttribute('aria-label')).toBe(
+            'DOWNLOADS.DOWNLOAD'
+        );
+
+        downloadAction = 'resume';
+        fixture.componentRef.setInput('episode', episode(scanned));
+        fixture.detectChanges();
+        expect(tip()).toBe('DOWNLOADS.DOWNLOAD');
+    });
 
     it('says nothing more where downloads are off', () => {
         downloadAction = 'play';

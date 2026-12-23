@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.ts
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.ts
+@@ -46,7 +46,6 @@ export function injectSeenQualityText(): (
+         const was = account ? seen.of(account, Number(channelId)) : null;
+         if (!was) return null;
+         if (was.frameRate === null) return was.quality;
+-        tick();
+         const rate: string = translate.instant(
+             'PORTALS.DETAIL.FRAME_RATE_CHIP',
+             { value: was.frameRate }

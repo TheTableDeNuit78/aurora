@@ -229,6 +229,14 @@ export class GridListComponent {
     readonly tilePrograms = input<ReadonlyMap<string, GridTileProgram> | null>(
         null
     );
+    /**
+     * Idea 50: Direct's tiles, what a channel really sent when it was watched
+     * here (« 1080p · 50 i/s »), by its `xtream_id`; null for one never
+     * watched. Null (every other grid) says nothing.
+     */
+    readonly seenQuality = input<
+        ((id: string | number | null | undefined) => string | null) | null
+    >(null);
     // Before its output: on destroy it still reports an empty slice.
     protected readonly visibleItems = watchGridVisibleItems(
         this.items,
@@ -260,8 +268,8 @@ export class GridListComponent {
     readonly itemPrefetch = output<{ item: GridListItem; urgent: boolean }>();
     readonly retryLoadMore = output<void>();
     /**
-     * The PC's Films and Series: only the rows near the screen stay in the
-     * page, each with its own height (`grid-near-rows.ts`).
+     * Films and Series, PC and phone: only the rows near the screen stay in
+     * the page, each with its own height (`grid-near-rows.ts`).
      */
     readonly nearRows = input(false);
     /** The rows drawn: those, the TV shell's (`grid-window.ts`), or all. */

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -1182,7 +1182,7 @@ export class LiveStreamLayoutComponent
+         this.seenQualityWatch.started({
+             accountId: account.id,
+             channelId: item.xtream_id,
+-            playback,
++            playback: {},
+         });
+         // The versions that died before this one: the next click on the
+         // channel starts the one that plays at once, without losing on them

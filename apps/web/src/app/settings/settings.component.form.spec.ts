@@ -207,11 +207,20 @@ describe('SettingsComponent form', () => {
             false
         );
         expect(settingsStore.updateSettings).not.toHaveBeenCalled();
+        // Idea 16: turned off on the Playback page, saved with the rest.
+        component.settingsForm.patchValue({
+            subtitlesWhenMuted: false,
+            subtitlesAfterBack: false,
+        });
 
         await component.form.save(() => undefined);
 
         expect(settingsStore.updateSettings).toHaveBeenCalledWith(
-            expect.objectContaining({ showCoverTitles: false }),
+            expect.objectContaining({
+                showCoverTitles: false,
+                subtitlesWhenMuted: false,
+                subtitlesAfterBack: false,
+            }),
             expect.anything()
         );
     });

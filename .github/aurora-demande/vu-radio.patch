@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/seen-picture/observe-seen-picture.ts b/libs/ui/playback/src/lib/seen-picture/observe-seen-picture.ts
+--- a/libs/ui/playback/src/lib/seen-picture/observe-seen-picture.ts
++++ b/libs/ui/playback/src/lib/seen-picture/observe-seen-picture.ts
+@@ -95,7 +95,7 @@ export function observeSeenPicture(
+     element: HTMLElement,
+     onSeen: (picture: SeenPicture) => void
+ ): () => void {
+-    let largest = 0;
++    let largest = -1;
+     let current: HTMLVideoElement | null = null;
+     let stopReading = (): void => undefined;
+     const read = (video: HTMLVideoElement) => {
