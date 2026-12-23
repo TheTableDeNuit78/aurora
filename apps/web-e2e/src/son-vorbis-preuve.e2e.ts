@@ -24,7 +24,12 @@ const BLOCK_GROUP = 0xa0;
 const BLOCK = 0xa1;
 const SIMPLE_BLOCK = 0xa3;
 const VOID = 0xec;
+const CHECKSUM = 0xbf;
+const TRACKS = 0x1654ae6b;
+const TRACK = 0xae;
 const AUDIO_TRACK = 0x82;
+/** 1024 samples at 48000 Hz, in nanoseconds: what a piece of this sound lasts. */
+const LENGTH_SAID = Buffer.from('23e3838401458555', 'hex');
 
 interface Element {
     readonly id: number;
@@ -71,6 +76,13 @@ function element(id: number, inside: Buffer): Buffer {
     return Buffer.concat([head, inside]);
 }
 
+/** As it is; a checksum, wrong once anything moves, becomes empty space. */
+function withoutChecksum(film: Buffer, part: Element): Buffer {
+    const bytes = Buffer.from(film.subarray(part.start, part.end));
+    if (part.id === CHECKSUM) bytes[0] = VOID;
+    return bytes;
+}
+
 /** Up to eight pieces in one block, their sizes said as Xiph does: only the block has a time. */
 function lacedBlock(pieces: readonly Buffer[]): Buffer {
     // Each piece is a whole block: its track, its time on two bytes, its flags, then its sound.
@@ -108,7 +120,7 @@ function lacedCluster(film: Buffer, cluster: Element): Buffer {
             k = inside.end;
         }
         if (!block || film[block.body] !== AUDIO_TRACK) {
-            parts.push(film.subarray(part.start, part.end));
+            parts.push(withoutChecksum(film, part));
             continue;
         }
         if (!pieces.length) place = parts.push(Buffer.alloc(0)) - 1;
@@ -117,6 +129,42 @@ function lacedCluster(film: Buffer, cluster: Element): Buffer {
     }
     flush();
     return element(CLUSTER, Buffer.concat(parts));
+}
+
+/** The film's start; the sound's track says how long a piece lasts, whatever this ffmpeg wrote (64 samples on Linux). */
+function headSaying(film: Buffer, several: 0 | 1): Buffer {
+    const tracks = elementAt(
+        film,
+        film.lastIndexOf(Buffer.from('1654ae6b', 'hex'))
+    );
+    const parts: Buffer[] = [];
+    let changed = 0;
+    for (let at = tracks.body; at < tracks.end;) {
+        const track = elementAt(film, at);
+        at = track.end;
+        const whole = film.subarray(track.body, track.end);
+        const lacing = whole.indexOf(Buffer.from('9c8100', 'hex'));
+        const length = whole.indexOf(Buffer.from('23e383', 'hex'), lacing);
+        if (track.id !== TRACK || !whole.includes('A_VORBIS')) {
+            parts.push(withoutChecksum(film, track));
+            continue;
+        }
+        expect(lacing).toBeGreaterThan(0);
+        expect(length).toBeGreaterThan(lacing);
+        const inside = Buffer.concat([
+            whole.subarray(0, length),
+            LENGTH_SAID,
+            whole.subarray(length + 4 + (whole[length + 3] & 0x7f)),
+        ]);
+        inside[lacing + 2] = several;
+        parts.push(element(TRACK, inside));
+        changed++;
+    }
+    expect(changed).toBe(1);
+    return Buffer.concat([
+        film.subarray(0, tracks.start),
+        element(TRACKS, Buffer.concat(parts)),
+    ]);
 }
 
 interface Films {
@@ -129,37 +177,28 @@ interface Films {
 }
 
 function makeFilms(): Films {
-    const plain = ffmpeg([
+    const made = ffmpeg([
         ...['-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=25'],
         ...['-f', 'lavfi', '-i', 'anoisesrc=r=48000:c=pink:a=0.5:seed=7'],
         ...['-c:v', 'libvpx', '-deadline', 'realtime', '-ac', '2'],
         ...['-c:a', 'libvorbis', '-t', `${FILM_SECONDS}`, '-live', '1'],
         ...['-f', 'matroska', 'pipe:1'],
     ]);
-    const tracks = elementAt(
-        plain,
-        plain.lastIndexOf(Buffer.from('1654ae6b', 'hex'))
+    const { end } = elementAt(
+        made,
+        made.lastIndexOf(Buffer.from('1654ae6b', 'hex'))
     );
-    const lacing = plain.lastIndexOf(Buffer.from('9c8100', 'hex'), tracks.end);
-    const length = plain.lastIndexOf(Buffer.from('23e383', 'hex'), tracks.end);
-    expect(lacing).toBeGreaterThan(tracks.body);
-    expect(length).toBeGreaterThan(lacing);
-    // 1024 samples at 48000 Hz, on four bytes.
-    expect(plain[length + 3]).toBe(0x84);
-    expect(Math.round(plain.readUInt32BE(length + 4) / 1e5)).toBe(213);
-
     const clusters: Buffer[] = [];
-    for (let at = tracks.end; at < plain.length;) {
-        const part = elementAt(plain, at);
-        if (part.id === CLUSTER) clusters.push(lacedCluster(plain, part));
+    for (let at = end; at < made.length;) {
+        const part = elementAt(made, at);
+        if (part.id === CLUSTER) clusters.push(lacedCluster(made, part));
         at = part.end;
     }
     expect(clusters.length).toBeGreaterThan(0);
-    const head = Buffer.from(plain.subarray(0, tracks.end));
-    head[lacing + 2] = 1;
-    const said = Buffer.concat([head, ...clusters]);
+    const plain = Buffer.concat([headSaying(made, 0), made.subarray(end)]);
+    const said = Buffer.concat([headSaying(made, 1), ...clusters]);
     const silent = Buffer.from(said);
-    silent.set([VOID, 0x86], length);
+    silent.set([VOID, 0x86], silent.indexOf(LENGTH_SAID));
     return { plain, silent, said };
 }
 

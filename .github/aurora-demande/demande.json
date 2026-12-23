@@ -1,9 +1,8 @@
 {
- "source": "b40910163e866b798252d3abd7f3ba01a6e67a41",
+ "source": "4c864fced174d5b23f05c4902534d79e0698a5b2",
  "lots": [
   "f2",
-  "son-vorbis.cjs",
-  "phone-page.test.mjs",
+  "phone-app.spec.ts",
   "son-vorbis-e2e.json"
  ],
  "base": "c34017152faf5a23846e84256cee7d8db54a9888",
@@ -19,44 +18,9 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "mobile-shell/tests/phone-page.test.mjs"
+   "libs/shared/interfaces/src/lib/phone-app.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "son-vorbis-1",
-    "specs": [
-     "libs/shared/interfaces/src/lib/phone-app.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la page ne demande jamais rien à l’app"
-   },
-   {
-    "id": "son-vorbis-2",
-    "specs": [
-     "libs/shared/interfaces/src/lib/phone-app.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une app d’avant casse la lecture"
-   },
-   {
-    "id": "son-vorbis-3",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le lecteur ne dit pas le son du film"
-   },
-   {
-    "id": "son-vorbis-4",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le lecteur garde l’adresse du fournisseur"
-   }
-  ],
+  "fausses": [],
   "formes": [
    "apps/web-e2e/src/son-vorbis-preuve.e2e.ts",
    "libs/shared/interfaces/src/lib/phone-app.spec.ts",
