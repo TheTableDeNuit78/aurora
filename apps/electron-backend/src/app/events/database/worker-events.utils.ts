@@ -10,8 +10,9 @@ import type {
 /**
  * Block until the main process has created and migrated the schema.
  *
- * The renderer is loaded BEFORE `initDatabase()` runs (deliberately — see
- * `main.ts`), and the worker opens the database file directly: it runs no
+ * The renderer starts loading BEFORE `initDatabase()` runs (deliberately —
+ * see `openDatabaseWhileWindowLoads` and `finishStartupAfterFirstLoad`,
+ * `startup/deferred-events.ts`), and the worker opens the database file directly: it runs no
  * `CREATE TABLE` and no `ALTER TABLE`, and shares no promise with the main
  * process. So without this, a worker query issued during startup can reach
  * an upgraded install whose new columns do not exist yet, and SQLite rejects

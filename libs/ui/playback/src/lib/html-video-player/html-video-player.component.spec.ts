@@ -3,6 +3,7 @@ import { SimpleChange } from '@angular/core';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
+import { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
 import { DataService } from '@iptvnator/services';
 import { verifySourceInstance } from '@iptvnator/services/source-sync/authorization';
 import {
@@ -461,6 +462,44 @@ describe('HtmlVideoPlayerComponent', () => {
                 component.controlsAdapter.commands.togglePlay();
                 expect(toggle).toHaveBeenCalledTimes(1);
                 expect(component.controlsAdapter.state().status).toBe('paused');
+            });
+
+            // 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: the view hears of the
+            // cut, asks the account, then brings this same player back.
+            it('a cut on an account is told to the view, which starts the relay again', async () => {
+                const openAudioRelay = relayWithoutLength();
+                fixture.componentRef.setInput('knownDurationSeconds', 10690);
+                fixture.componentRef.setInput('startTime', 14);
+                const { video } = playEpisode('eac3');
+                await flush();
+                const issues: unknown[] = [];
+                component.playbackIssue.subscribe((issue) =>
+                    issues.push(issue)
+                );
+                const ended = jest.fn();
+                component.playbackEnded.subscribe(ended);
+                const source = () =>
+                    video.querySelector('source')?.getAttribute('src');
+
+                video.currentTime = 1500;
+                video.dispatchEvent(new Event('ended'));
+                expect(issues).toEqual([
+                    expect.objectContaining({
+                        code: PlaybackDiagnosticCode.NetworkError,
+                        sourceUrl: EPISODE,
+                        moment: expect.objectContaining({
+                            positionSeconds: 1514,
+                            durationSeconds: 10690,
+                        }),
+                    }),
+                ]);
+                expect(source()).toContain('/tok?start=14');
+
+                expect(component.restartCut()).toBe(true);
+                expect(source()).toContain('/tok?start=1514');
+                expect(component.restartCut()).toBe(false);
+                expect(openAudioRelay).toHaveBeenCalledTimes(1);
+                expect(ended).not.toHaveBeenCalled();
             });
 
             // 3R-SAUT-RELAIS-FERME-AUSSITOT: the element's own events may

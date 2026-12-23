@@ -117,4 +117,18 @@ describe('main.ts', () => {
             main.indexOf('bootstrapApplication(AppComponent')
         );
     });
+
+    // 5-LANCEMENT-CODE-ACCUEIL-DES-LE-DEPART-F4, its lock: asked for later, the
+    // home page waits for its own code again.
+    it('asks for the home page’s code before it asks Angular to boot', () => {
+        const main = readFileSync(
+            mainPath ?? 'apps/web/src/main.ts',
+            'utf8'
+        ).replace(/\r\n/g, '\n');
+        const asked = main.search(
+            /^requestHomeCode\(restoredHref \?\? window\.location\.href, document\.baseURI\);$/m
+        );
+        expect(asked).toBeGreaterThan(-1);
+        expect(asked).toBeLessThan(main.indexOf('Promise.all('));
+    });
 });

@@ -20,6 +20,7 @@
                     [showCaptions]="showCaptions()"
                     [isLive]="resolvedIsLive()"
                     [interactionEnabled]="playbackInteractionEnabled()"
+                    [reconnecting]="reconnecting()"
                     [startTime]="effectiveStartTime()"
                     [seriesNavigation]="seriesNavigation()"
                     (timeUpdate)="handleTimeUpdate($event, application)"

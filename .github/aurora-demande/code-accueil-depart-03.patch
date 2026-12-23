@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/app.routes.ts b/apps/web/src/app/app.routes.ts
+--- a/apps/web/src/app/app.routes.ts
++++ b/apps/web/src/app/app.routes.ts
+@@ -46,7 +46,7 @@ export function requestHomeCode(
+     const home =
+         path === 'workspace/dashboard'
+             ? tabs.includes('home')
+-            : opensHome && ['', 'index.html', 'workspace'].includes(path);
++            : ['', 'index.html', 'workspace'].includes(path);
+     if (!home) return;
+     // A failure stays silent here: the route asks again, and says it.
+     for (const load of code) load().catch(() => undefined);

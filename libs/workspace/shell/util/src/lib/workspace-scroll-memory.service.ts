@@ -34,7 +34,12 @@ export const WORKSPACE_SCROLL_HOLD_MS = 1000;
 const KEPT_ENTRIES = 50;
 
 /** What ends a restore at once: the user moving the page, or acting on it. */
-const USER_GESTURES = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+const USER_GESTURES = [
+    'wheel',
+    'touchstart',
+    'keydown',
+    'pointerdown',
+] as const;
 
 export type WorkspaceScrollPosition = {
     top: number;
@@ -116,6 +121,17 @@ export class WorkspaceScrollMemoryService {
         return key !== null && (this.restoring?.holdsRail(key) ?? false);
     }
 
+    /**
+     * How far down the page being opened will stand: where a Back puts it, or
+     * its top. Known from the navigation's start, so a page can tell what its
+     * window will show before anything is laid out.
+     */
+    openingTop(): number {
+        return this.popstate
+            ? (this.positions.get(this.restoredId)?.top ?? 0)
+            : 0;
+    }
+
     private remember(id: number, position: WorkspaceScrollPosition): void {
         this.positions.delete(id);
         this.positions.set(id, position);
@@ -126,7 +142,8 @@ export class WorkspaceScrollMemoryService {
     }
 
     private keepsScrollOnBack(): boolean {
-        let route: ActivatedRouteSnapshot = this.router.routerState.snapshot.root;
+        let route: ActivatedRouteSnapshot =
+            this.router.routerState.snapshot.root;
         while (route.firstChild) route = route.firstChild;
         return route.data[WORKSPACE_KEEP_SCROLL_ON_BACK] === true;
     }

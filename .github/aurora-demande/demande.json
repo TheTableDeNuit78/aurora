@@ -1,753 +1,94 @@
 {
- "source": "d240bd8c1157e429ace3b652b0fcf563ced4717e",
+ "source": "e1bd54ca33f0c16b9aef5b0a126ff819d038d6d6",
  "lots": [
-  "f1",
-  "telephone.cjs",
-  "retenue.cjs",
-  "pause.cjs",
-  "veille.cjs"
+  "f4",
+  "code-accueil-depart.json"
  ],
- "base": "10fe8575a149a073a11432c3a4a4961aa47652ff",
- "copie": "f1",
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "film-coupe-compte-plein.png",
-    "film-coupe-en-pause.png"
-   ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [
-    "film-coupe-reconnexion.png",
-    "film-coupe-compte-plein.png"
-   ]
-  }
- ],
- "fausses": [
-  {
-   "id": "reprise-retenue",
-   "e2e": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "le lecteur reprend la place sans demander au compte, comme avant",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
-    "de": 322,
-    "a": 324
-   }
-  },
-  {
-   "id": "reprise-lecture",
-   "e2e": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "coupé en pause, son « Lecture » pas entendu : le film ne repart pas",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
-    "de": 394,
-    "a": 396
-   }
-  },
-  {
-   "id": "reprise-parade",
-   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "le lecteur du téléphone reprend la place tout seul, comme avant",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-    "de": 540,
-    "a": 543
-   }
-  }
- ],
+ "base": "6564fbfcbbaf99f0b9d9159cb29d607d950c9ef1",
+ "copie": "f4",
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/api/main.preload.spec.ts",
-   "apps/electron-backend/src/app/events/player.events.spec.ts",
-   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
-   "apps/electron-backend/src/app/services/request-header-overrides.service.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+   "apps/web/src/app/app-startup-lost.spec.ts",
+   "apps/web/src/app/app-startup-recovery.component.spec.ts",
+   "apps/web/src/app/app-startup-status.component.spec.ts",
+   "apps/web/src/app/app.routes.spec.ts",
+   "apps/web/src/app/early-theme.spec.ts",
+   "apps/web/src/pin-base-href.spec.ts",
+   "libs/workspace/shell/util/src/lib/startup-bar.spec.ts"
   ],
   "fausses": [
    {
-    "id": "telephone-1",
+    "id": "code-accueil-depart-00",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+     "apps/web/src/app/early-theme.spec.ts"
     ],
-    "tombe": "lets go of the film before Chromium asks for the rest, and says it as Chromium does",
-    "dit": "jamais lâché, comme avant"
+    "tombe": "asks for the home page’s code before it asks Angular to boot",
+    "dit": ""
    },
    {
-    "id": "telephone-2",
+    "id": "code-accueil-depart-01",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+     "apps/web/src/app/early-theme.spec.ts"
     ],
-    "tombe": "lets go of the film before Chromium asks for the rest, and says it as Chromium does",
-    "dit": "lâché aussitôt, un saut pris pour une coupure"
+    "tombe": "asks for the home page’s code before it asks Angular to boot",
+    "dit": ""
    },
    {
-    "id": "telephone-3",
+    "id": "code-accueil-depart-02",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+     "apps/web/src/app/app.routes.spec.ts"
     ],
-    "tombe": "leaves it to Chromium: a request that ended a moment before (its sound far from its picture)",
-    "dit": "cru dès la première demande finie"
+    "tombe": "is left alone when the app opens on another page",
+    "dit": ""
    },
    {
-    "id": "telephone-4",
+    "id": "code-accueil-depart-03",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+     "apps/web/src/app/app.routes.spec.ts"
     ],
-    "tombe": "after a jump back, leaves it until the download is past what was held",
-    "dit": "le morceau déjà gardé pris pour une coupure"
+    "tombe": "is left alone when « Accueil » is hidden, or when the app reopens the last page",
+    "dit": ""
    },
    {
-    "id": "telephone-5",
+    "id": "code-accueil-depart-04",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+     "apps/web/src/app/app.routes.spec.ts"
     ],
-    "tombe": "leaves it to Chromium: the film downloaded to its end",
-    "dit": "la fin du film prise pour une coupure"
+    "tombe": "is left alone when « Accueil » is hidden, or when the app reopens the last page",
+    "dit": ""
    },
    {
-    "id": "telephone-6",
+    "id": "code-accueil-depart-05",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+     "apps/web/src/app/app.routes.spec.ts"
     ],
-    "tombe": "leaves it to Chromium: a network that has just changed",
-    "dit": "son réseau qui change pris pour une coupure"
+    "tombe": "is asked for at once when the app opens on it",
+    "dit": ""
    },
    {
-    "id": "telephone-7",
+    "id": "code-accueil-depart-06",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+     "apps/web/src/app/app.routes.spec.ts"
     ],
-    "tombe": "leaves it to Chromium: a network that changed in the pause where it ended",
-    "dit": "son réseau changé pendant la pause pris pour une coupure"
+    "tombe": "is asked for at once when the app opens on it",
+    "dit": ""
    },
    {
-    "id": "telephone-8",
+    "id": "code-accueil-depart-07",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+     "apps/web/src/app/app.routes.spec.ts"
     ],
-    "tombe": "lets go of a film cut in a pause, heard of as it plays on",
-    "dit": "coupé en pause, entendu à « Lecture » : la place reprise"
-   },
-   {
-    "id": "telephone-9",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "leaves it to Chromium: no network",
-    "dit": "hors ligne pris pour une coupure"
-   },
-   {
-    "id": "telephone-10",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "leaves it to Chromium: an end heard too late: the request has left",
-    "dit": "lâché après le départ de la redemande"
-   },
-   {
-    "id": "telephone-11",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "lets go of the film before Chromium asks for the rest, and says it as Chromium does",
-    "dit": "l'adresse où il est envoyé pas reconnue"
-   },
-   {
-    "id": "telephone-12",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "hears nothing on the PC, where Electron holds the request",
-    "dit": "au PC aussi"
-   },
-   {
-    "id": "telephone-13",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "lets go of the film before Chromium asks for the rest, and says it as Chromium does",
-    "dit": "le 0 du lecteur vidé gardé comme sa seconde"
-   },
-   {
-    "id": "telephone-14",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "lets go of the film before Chromium asks for the rest, and says it as Chromium does",
-    "dit": "le film reparti plus écouté"
-   },
-   {
-    "id": "telephone-15",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "leaves it to Chromium: a channel",
-    "dit": "une chaîne lâchée"
-   },
-   {
-    "id": "telephone-16",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "takes a speed guessed again for no other network: a film that downloads makes it so",
-    "dit": "son débit deviné pris pour un autre réseau"
-   },
-   {
-    "id": "telephone-17",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "after a jump back, leaves it until the download is past what was held",
-    "dit": "ce qui est gardé pas relevé à la fin d'une demande"
-   },
-   {
-    "id": "telephone-18",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "hears nothing on a computer, which says no network but its speed",
-    "dit": "écoutée sur un ordinateur, qui ne dit que sa vitesse"
-   },
-   {
-    "id": "telephone-19",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "leaves it to Chromium: a jump under way",
-    "dit": "un saut en cours pris pour une coupure"
-   },
-   {
-    "id": "retenue-1",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "holds the request after a cut until the page answers, then lets it go",
-    "dit": "le PC ne retient jamais"
-   },
-   {
-    "id": "retenue-2",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "asks after each cut, however long after",
-    "dit": "coupé en pause, redemandé des minutes après : parti sans demander"
-   },
-   {
-    "id": "retenue-3",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "asks nothing after his own network gone",
-    "dit": "une panne de SON réseau retenue"
-   },
-   {
-    "id": "retenue-4",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "takes for no cut a request ended while another of the film is open",
-    "dit": "son propre saut pris pour une coupure"
-   },
-   {
-    "id": "retenue-5",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "holds a jump made while the page has not answered, however long",
-    "dit": "un saut pendant la réponse part sans attendre"
-   },
-   {
-    "id": "retenue-6",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "holds the request after a cut until the page answers, then lets it go",
-    "dit": "la coupure réparée retient encore"
-   },
-   {
-    "id": "retenue-7",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "drops it when the page cannot answer, or stays silent",
-    "dit": "une page muette : envoyée dans le doute"
-   },
-   {
-    "id": "retenue-8",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "follows a film sent elsewhere: the address it was sent to asked again",
-    "dit": "un film envoyé à une autre adresse oublié"
-   },
-   {
-    "id": "retenue-9",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "knows it still after a jump, which asks for that address alone",
-    "dit": "l'autre adresse, redemandée seule après un saut, prise pour un autre film"
-   },
-   {
-    "id": "retenue-10",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "is dropped while somebody holds the place: « Compte plein » at once",
-    "dit": "la page dit toujours oui"
-   },
-   {
-    "id": "retenue-11",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "« Réessayer » leaves unasked: his own choice",
-    "dit": "son propre départ redemande le compte"
-   },
-   {
-    "id": "retenue-12",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "« Réessayer » leaves unasked: his own choice",
-    "dit": "un départ permis le reste après son image"
-   },
-   {
-    "id": "retenue-13",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "is dropped while somebody holds the place: « Compte plein » at once",
-    "dit": "la page attend la panne de Chromium, 31 s"
-   },
-   {
-    "id": "retenue-14",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "waits for an account that does not answer, thirty seconds, the film playing on",
-    "dit": "un compte muet arrête le film"
-   },
-   {
-    "id": "retenue-15",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "is told on the PC that its place is taken: lets go; a film he has paused says it, and keeps its picture",
-    "dit": "un film en pause vidé"
-   },
-   {
-    "id": "retenue-16",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "is told on the PC that its place is taken: lets go; a film he has paused says it, and keeps its picture",
-    "dit": "coupé en pause : rien de dit"
-   },
-   {
-    "id": "retenue-17",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "is told on the PC that its place is taken: lets go; a film he has paused says it, and keeps its picture",
-    "dit": "coupé en pause : ses deux dernières secondes crues un film reparti"
-   },
-   {
-    "id": "retenue-18",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "is told on the PC that its place is taken: lets go; a film he has paused says it, and keeps its picture",
-    "dit": "coupé en pause puis rouvert, jamais dit reparti"
-   },
-   {
-    "id": "retenue-19",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "is dropped while somebody holds the place: « Compte plein » at once",
-    "dit": "« Compte plein » pas dit aussitôt"
-   },
-   {
-    "id": "retenue-20",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "waits for an account that does not answer, thirty seconds, the film playing on",
-    "dit": "un compte muet jamais redemandé"
-   },
-   {
-    "id": "retenue-21",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "waits for an account that does not answer, thirty seconds, the film playing on",
-    "dit": "un compte muet redemandé sans fin"
-   },
-   {
-    "id": "retenue-22",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "leaves once the account has a place, the cut unseen but noted",
-    "dit": "la place perdue pas dite"
-   },
-   {
-    "id": "retenue-23",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "leaves once the account has a place, the cut unseen but noted",
-    "dit": "la coupure réparée pas notée"
-   },
-   {
-    "id": "retenue-24",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "leaves once the account has a place, the cut unseen but noted",
-    "dit": "l'adresse comparée telle quelle"
-   },
-   {
-    "id": "retenue-25",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "goes on as before for a player closed",
-    "dit": "un lecteur fermé suivi encore"
-   },
-   {
-    "id": "pause-1",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "says nothing; his « Lecture » asks for the place, then starts it at the same second",
-    "dit": "le panneau pendant la pause, comme avant"
-   },
-   {
-    "id": "pause-2",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "says nothing; his « Lecture » asks for the place, then starts it at the same second",
-    "dit": "« Lecture » n'est pas entendu"
-   },
-   {
-    "id": "pause-3",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "says « Compte plein » at his « Lecture » only, and never starts before it",
-    "dit": "la redemande de Chromium demande encore le compte pendant la pause"
-   },
-   {
-    "id": "pause-4",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "forgets what the account said during the pause",
-    "dit": "la réponse de la pause gardée pour la coupure suivante"
-   },
-   {
-    "id": "pause-5",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "has its three tries back at his « Lecture »",
-    "dit": "ses trois essais pas rendus"
-   },
-   {
-    "id": "pause-6",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "stays paused when his network comes back; long after, a place counted is not his",
-    "dit": "son réseau coupé en pause : le panneau"
-   },
-   {
-    "id": "pause-7",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "stays paused when his network comes back; long after, a place counted is not his",
-    "dit": "sa place crue à lui pour toujours"
-   },
-   {
-    "id": "pause-8",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "stays paused when his network comes back; long after, a place counted is not his",
-    "dit": "sa place dite perdue aussitôt : « Compte plein » de lui-même"
-   },
-   {
-    "id": "pause-9",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "forgets it when he leaves for another film",
-    "dit": "le film d'avant repris sous un autre"
-   },
-   {
-    "id": "pause-10",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts"
-    ],
-    "tombe": "takes no « playing » of a cut film for a film that plays",
-    "dit": "le film mort cru reparti"
-   },
-   {
-    "id": "pause-11",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts"
-    ],
-    "tombe": "maps a film cut while paused",
-    "dit": "le bouton « Lecture » grisé"
-   },
-   {
-    "id": "pause-12",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts"
-    ],
-    "tombe": "maps a film cut while it plays",
-    "dit": "un film coupé en pleine lecture dit en pause"
-   },
-   {
-    "id": "pause-13",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts"
-    ],
-    "tombe": "keeps a film cut while he had it paused: still a paused film",
-    "dit": "quitter la page ferme le film en pause"
-   },
-   {
-    "id": "veille-1",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "put to sleep: asked about once its place is not his",
-    "dit": "au PC, une longue pause ne demande rien, comme avant"
-   },
-   {
-    "id": "veille-2",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "put to sleep: asked about once its place is not his",
-    "dit": "au PC, demandé trop tôt : « Compte plein » de nous-mêmes"
-   },
-   {
-    "id": "veille-3",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "read to its end: asked about once its place is not his",
-    "dit": "au PC, une demande lue jusqu'au bout oubliée"
-   },
-   {
-    "id": "veille-4",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "asks nothing while another of its requests is open",
-    "dit": "au PC, demandé pendant qu'une autre demande du film est ouverte"
-   },
-   {
-    "id": "veille-5",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "does not count as open a request dropped while it waited",
-    "dit": "au PC, une demande lâchée pendant la question crue ouverte"
-   },
-   {
-    "id": "veille-6",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "put to sleep: asked about once its place is not his",
-    "dit": "au PC, la page croit à une coupure"
-   },
-   {
-    "id": "veille-7",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "leaves the same way for a film asleep in a long pause, which was not cut",
-    "dit": "une coupure notée alors qu'il n'y en a pas"
-   },
-   {
-    "id": "veille-8",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "holds « Lecture » and a jump, and says where the film is",
-    "dit": "au téléphone, « Lecture » part sans prévenir, comme avant"
-   },
-   {
-    "id": "veille-9",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "holds « Lecture » and a jump, and says where the film is",
-    "dit": "au téléphone, un saut part sans prévenir"
-   },
-   {
-    "id": "veille-10",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "leaves it sooner: the provider still counts his own place",
-    "dit": "au téléphone, demandé trop tôt"
-   },
-   {
-    "id": "veille-11",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "leaves it while on screen: its connection stays open",
-    "dit": "au téléphone, une demande finie avant la pause prise pour une fermeture"
-   },
-   {
-    "id": "veille-12",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "leaves it once it read again",
-    "dit": "au téléphone, reparti, la vieille fermeture reste"
-   },
-   {
-    "id": "veille-13",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "leaves it once he jumped in it",
-    "dit": "au téléphone, un saut fait, la vieille fermeture reste"
-   },
-   {
-    "id": "veille-14",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "leaves it once another film came",
-    "dit": "au téléphone, un autre film garde la fermeture du premier"
-   },
-   {
-    "id": "veille-15",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "leaves it once the audio relay reads it",
-    "dit": "au téléphone, un film au son converti retenu"
-   },
-   {
-    "id": "veille-16",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "asks for the place, then goes on as it was",
-    "dit": "la vue n'écoute pas"
-   },
-   {
-    "id": "veille-17",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "asks for the place, then goes on as it was",
-    "dit": "sa place jamais rendue quand il repart"
-   },
-   {
-    "id": "veille-18",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "asks for the place, then goes on as it was",
-    "dit": "le film rouvert au lieu de repartir"
-   },
-   {
-    "id": "veille-19",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "says « Compte plein » without a request, then starts once the place is free",
-    "dit": "sous « Compte plein », une touche du casque relance la demande"
-   },
-   {
-    "id": "veille-20",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "says « Compte plein » without a request, then starts once the place is free",
-    "dit": "pris, puis libre : l'ancien geste rejoué au lieu du film"
-   },
-   {
-    "id": "veille-21",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "waits for an account that does not answer; left meanwhile, it moves no more",
-    "dit": "le film quitté repart sous le suivant"
-   },
-   {
-    "id": "veille-22",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "holds nothing else: Direct, a film that never played, a connection still his",
-    "dit": "un film jamais lu retenu"
+    "tombe": "is the code the two routes load, the workspace’s then the page’s",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
-   "apps/electron-backend/src/app/api/main.preload.ts",
-   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
-   "apps/electron-backend/src/app/services/media-redemand-gate.ts",
-   "apps/electron-backend/src/main.ts",
-   "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
-   "libs/shared/interfaces/src/lib/ipc-commands.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
-   "libs/ui/playback/src/lib/player-controls/film-wanted.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-cut-in-pause.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-link.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/film-redemands.service.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts"
+   "apps/web/src/app/app.routes.spec.ts",
+   "apps/web/src/app/app.routes.ts",
+   "apps/web/src/app/early-theme.spec.ts",
+   "apps/web/src/main.ts"
   ]
  }
 }
