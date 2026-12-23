@@ -8,6 +8,9 @@ export const LOOPING_LIVE_PERIOD_MS = 6_000;
 let fixture: Buffer | null = null;
 /** The lives still being sent, for `cutLoopingLives`. */
 const sending = new Set<Response>();
+const journal: { at: number; what: string; port: number }[] = [];
+const note = (what: string, port: number) =>
+    journal.push({ at: Date.now(), what, port });
 
 /**
  * Drops every live still being sent, mid-stream, as a network cut does to
@@ -22,7 +25,12 @@ export function cutLoopingLives(): number {
 
 /** `POST /cut-live`: the lives a player reads, broken off as by a cut. */
 export function answerCutLive(_request: Request, response: Response): void {
-    response.json({ cut: cutLoopingLives() });
+    if (_request.query['look']) {
+        response.json({ open: sending.size, journal });
+        return;
+    }
+    const open = sending.size;
+    response.json({ cut: cutLoopingLives(), open, journal });
 }
 
 /**
@@ -47,7 +55,10 @@ export function streamLoopingLive(
     ));
     let stopped = false;
     let timer: unknown;
+    const port = request.socket.remotePort ?? 0;
+    note('ouvre', port);
     const stop = () => {
+        if (!stopped) note('ferme', port);
         stopped = true;
         sending.delete(response);
         if (timer !== undefined) timers.clear(timer);

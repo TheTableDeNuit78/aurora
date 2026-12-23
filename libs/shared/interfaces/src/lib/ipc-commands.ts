@@ -78,9 +78,6 @@ export const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
 // no)
 export const PLAYBACK_REDEMAND_ASKED = 'PLAYBACK:REDEMAND_ASKED';
 export const PLAYBACK_REDEMAND_ANSWERED = 'PLAYBACK:REDEMAND_ANSWERED';
-// IDEE-160: a film asleep in a long pause gave its place back (its addresses):
-// its next request asks too, however soon
-export const PLAYBACK_FILMS_RESTED = 'PLAYBACK:FILMS_RESTED';
 
 // OS-level window fullscreen toggle (F11). The exit path from a fullscreen
 // launch, where the title bar is hidden.

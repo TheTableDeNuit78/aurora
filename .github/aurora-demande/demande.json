@@ -1,70 +1,48 @@
 {
- "source": "2edc9f4cd567ce020dfb3538cefdc9682f024729",
+ "source": "94147e38498397e87da87667bf10dcf07ec09d03",
  "lots": [
   "commit",
-  "playing-streams.service.spec.ts",
-  "longue-pause-electron-2.json"
+  "icon-templates.spec.ts",
+  "sonde-2"
  ],
- "base": "9fe3c339cb99a43bce56a0dd614dc7592f7a7538",
+ "base": "1ca87153b949c8765df88c485764fc2e61896514",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "longue-pause-avant.png",
-    "longue-pause-endormi.png"
-   ]
-  }
- ],
- "fausses": [
-  {
-   "id": "longue-pause-endort",
-   "e2e": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "le film n'est pas rendu petit : Chromium garde sa connexion",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
-    "de": 390,
-    "a": 392
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
+   "libs/ui/icons/src/lib/icon-templates.spec.ts"
   ],
   "fausses": [],
-  "formes": [
-   "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
-   "apps/electron-backend-e2e/src/sound-film.fixture.ts",
-   "apps/electron-backend-e2e/src/support/slow-xtream-portal.ts",
-   "apps/electron-backend/src/app/api/main.preload.ts",
-   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
-   "apps/electron-backend/src/app/services/media-redemand-gate.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts",
-   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
-   "libs/shared/interfaces/src/lib/ipc-commands.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-rest.ts",
-   "libs/ui/playback/src/lib/web-player-view/film-redemands.service.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts"
-  ]
- }
+  "formes": []
+ },
+ "tours": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 36,
+   "fois": 40,
+   "workers": 1,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 36,
+   "fois": 60,
+   "workers": 4,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 36,
+   "fois": 60,
+   "workers": 3,
+   "machine": 3
+  }
+ ]
 }
