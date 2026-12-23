@@ -148,6 +148,7 @@ final class TouchHold implements ServiceConnection, AudioManager.OnModeChangedLi
             update();
             if (gone) off.run();
             else ask(() -> {
+                mute = false;
                 update();
             });
         }

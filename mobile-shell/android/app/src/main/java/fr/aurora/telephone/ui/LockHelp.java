@@ -63,7 +63,7 @@ final class LockHelp {
         if (TouchHold.runs(app)) {
             app.toast(app.getString(R.string.lock_ready));
             runs.run();
-        } else if (looks > 0) {
+        } else if (!TouchHold.switchedOn(app)) {
             show(R.string.lock_refused_title, R.string.lock_refused_message, R.string.lock_app_info, this::openAppInfo);
         } else if (looks > 0) {
             handler.postDelayed(() -> back(looks - 1), START_MS);

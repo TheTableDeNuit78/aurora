@@ -2,17 +2,7 @@
  * installed (PhoneBack.java, PhoneLock.java, LockService.java):
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-back.mjs emulator-5554
  */
-import strict from 'node:assert/strict';
-const reds = [];
-const soft = (name) => (...args) => {
-    try {
-        strict[name](...args);
-    } catch (error) {
-        reds.push(error.message.split('\n')[0]);
-        console.log('ROUGE ' + error.message.split('\n')[0]);
-    }
-};
-const assert = Object.fromEntries(['ok', 'equal', 'deepEqual', 'fail'].map((name) => [name, soft(name)]));
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -92,7 +82,6 @@ async function until(read, right, message) {
     assert.fail(
         `${message} Last read: ${JSON.stringify(value)}. ${keysGoTo()}`
     );
-    return value;
 }
 
 const before = navigation();
@@ -501,11 +490,7 @@ try {
     await until(runs, Boolean, 'Android must start our service.');
     await delay(1500);
     assert.ok(!(await leaves()), 'Just switched on, the lock must hold.');
-    const left = !inFront();
-    if (left) await reopen('It must come back, 1.');
     await lock(false);
-    if (left) back();
-    await delay(1000);
     await tell('player', false);
     console.log('PASS our service: switched on, the lock holds at once');
 
@@ -610,10 +595,6 @@ try {
     await frozen;
     await reopen('The app must come back after the frozen page.');
     assert.ok(!(await leaves()), 'The page back, its lock must hold again.');
-    if (!inFront()) {
-        await reopen('It must come back, 2.');
-        await relock();
-    }
     console.log('PASS our service: a page that answers nothing gives it back');
 
     adb('shell', 'settings', 'delete', 'secure', SERVICES);
@@ -633,7 +614,6 @@ try {
     assert.ok(adb('shell', 'pidof', 'aurora.app:lock').trim(), 'Not both.');
     assert.ok(await pullsDown(), 'The app dead, the phone must be given back.');
     console.log('PASS our service: the app dead, the phone is given back');
-    if (reds.length) throw new Error(`${reds.length} ROUGES : ${reds.join(' | ')}`);
 } finally {
     adb('shell', 'settings', 'delete', 'secure', SERVICES);
     adb('shell', 'settings', 'delete', 'global', 'hide_error_dialogs');
