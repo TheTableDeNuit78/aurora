@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts
+index 46850897..d7cde412 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts
+@@ -154,7 +154,7 @@ export function offlineDurationLabel(minutes: number | undefined) {
+ /** Its rating, to one decimal as well: « 5.5 », never « 5.538 ». */
+ export function offlineRatingLabel(rating: number | undefined): string | null {
+     return rating !== undefined && offlinePositiveFinite(rating)
+-        ? ratingChipLabel(rating)
++        ? String(rating)
+         : null;
+ }
+ 

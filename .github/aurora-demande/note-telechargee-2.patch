@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts
+index 46850897..7e162b88 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts
+@@ -148,7 +148,7 @@ export function offlineFileByteCount(
+ 
+ /** The duration as the title's own sheet writes it: « 1 h 59 ». */
+ export function offlineDurationLabel(minutes: number | undefined) {
+-    return durationChipLabel((minutes ?? 0) * 60);
++    return durationChipLabel(minutes ?? 0);
+ }
+ 
+ /** Its rating, to one decimal as well: « 5.5 », never « 5.538 ». */

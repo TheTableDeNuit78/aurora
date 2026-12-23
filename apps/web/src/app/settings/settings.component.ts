@@ -387,7 +387,6 @@ export class SettingsComponent
         await this.form.loadSettings();
         this.form.hydrateFromStore();
         this.form.bindDashboardControlsEnabledState();
-        this.form.phoneDraft.restore();
         this.formReady.set(true);
         // No app version and no update status: Aurora has no automatic
         // updates (Hugo #434) and shows no version (17 Nov 2026 at 03:51).

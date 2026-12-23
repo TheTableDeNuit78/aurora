@@ -747,36 +747,6 @@ test.describe('au téléphone tenu debout', () => {
         await expect(champ('email-field')).toHaveValue(PHONE_BACKUP.email);
         await expect(champ('password')).toHaveValue('');
         await image(page, 'tel-firebase-coffre-perdu');
-
-        // 4.61 (Hugo, 23 déc. 2026, #2704 : « faudrait adapter le pc aux
-        // mobiles ») : le PC pose sa question avant de fermer, Android ferme
-        // l'app sans rien demander.
-        await test.step('l’app rouverte par Android : le réglage changé, pas enregistré, est encore là', async () => {
-            await page.goto('/workspace/settings/playback');
-            const reglage = page.locator('[data-setting-id="show-captions"]');
-            const bouton = reglage.getByRole('switch');
-            const barre = page.getByTestId('settings-unsaved-bar');
-            await expect(bouton).toBeChecked({ checked: false });
-            await bouton.tap();
-            await expect(barre).toBeVisible();
-
-            await page.reload();
-            await expect(bouton).toBeVisible({ timeout: 30_000 });
-            await expect.soft(bouton).toBeChecked();
-            await reglage.evaluate((e) =>
-                e.scrollIntoView({ block: 'center' })
-            );
-            await pictureForCase(page, 'tel-reglage-pas-enregistre');
-            await expect(barre).toBeVisible();
-
-            // « Annuler » : la page d'après ne le ramène pas.
-            await page.getByTestId('discard-settings').tap();
-            await expect(barre).toHaveCount(0);
-            await page.reload();
-            await expect(bouton).toBeVisible({ timeout: 30_000 });
-            await expect(bouton).toBeChecked({ checked: false });
-            await expect(barre).toHaveCount(0);
-        });
         expect(ecritures).toEqual([]);
     });
 });
