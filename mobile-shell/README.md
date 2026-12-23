@@ -1,0 +1,111 @@
+# Aurora pour un téléphone Android
+
+L'app de téléphone : la version navigateur d'Aurora (`apps/web`) dans une page Android, servie par un petit
+serveur Java contenu dans l'app (`http://127.0.0.1:43330`, jamais ouvert au réseau). Elle ne passe pas par le PC.
+
+Elle part de l'app de télé d'IPTVnator ([tv-shell](../tv-shell/README.md)), dont le mode d'emploi décrit encore
+les morceaux communs ; `tv-shell/` ne change pas.
+
+## Ce qui n'est pas comme dans `tv-shell/`
+
+- **L'identifiant** : `aurora.app`. Il part chez chaque site avec chaque affiche (`X-Requested-With`) : il ne dit pas
+  ce qu'est l'app. Le changer ferait une autre app, vide. Le code garde son nom à lui, `fr.aurora.telephone` : une
+  commande `adb` nomme donc les deux, `aurora.app/fr.aurora.telephone.ui.MainActivity`.
+- **L'identité de la page** est celle du téléphone, sans rien d'ajouté ; sa largeur aussi : plus de largeur forcée, de
+  `tv.js` ni de touches de télécommande.
+- **Le manifeste** est celui d'un téléphone : ni lanceur de télé, ni bannière, ni permission de le tenir éveillé (celle
+  que le lecteur de Google apporte est retirée), et jamais celle d'installer des apps : Google bloquerait la nôtre.
+- **Les données** : rien ne sort par une sauvegarde, ni vers Google ni par la copie vers un autre téléphone
+  (`res/xml/`) ; à la désinstallation, Android demande s'il faut les garder.
+
+- **Le logo** est un seul dessin en tracés (`res/drawable/aurora_logo.xml`) : l'icône, l'écran de départ d'Android et la
+  vue d'attente de l'app le montrent tous les trois, sans texte ni rond, sur la couleur de la page (`aurora_page`).
+- **Les textes** disent « tu », les mêmes clés en français et en anglais (`tests/phone-resources.test.mjs`).
+
+## Une classe par sujet
+
+`MainActivity` fait la page, surveille son ouverture, l'endort et la réveille ; le reste est à une classe par sujet, toutes
+des `PhonePart`, appelées à chaque moment de la vie de l'app (la liste : `PhonePart.java`). Changer un sujet, c'est changer
+SA classe, sans toucher `MainActivity` ni `TvShellBridge` :
+
+- `PhoneScreen` : l'écran, debout ou couché, et ce qu'Android montre autour ; `PhoneBack` : Retour ;
+- `MediaButtons` (et son `MediaButtonsService`) : les boutons d'un casque et de l'écran verrouillé ; `SmallWindow` : la petite
+  fenêtre par-dessus les autres apps ;
+- `Reopen` : où la page se rouvre ; `SettingsCopy` : la copie des réglages hors de la page ; `CrashScreen` : pourquoi l'app
+  s'est fermée ;
+- `AppUpdate` : une version plus neuve ; `CalmMode` : la page calmée quand le téléphone chauffe ou se vide.
+
+**L'app et la page se parlent dans les deux sens** (`assets/tvshell/phone.js`) :
+
+- la page dit `AuroraPhone.tell('nom', …)` ; un nom que `TvShellBridge` ne connaît pas va à `onOrder` de chaque classe ;
+- l'app dit `app.tell("nom", …)` ; la page l'entend dans l'évènement `aurora:app` de `window` (`detail: { order, args }`).
+
+**Retour se sait avant le geste** : Android montre l'accueil sous le doigt quand l'app n'a rien à faire de Retour. Ce qui
+s'ouvre dans la page (une feuille, un panneau du lecteur, le cadenas) le demande tant que c'est ouvert (`takePhoneBack`,
+`libs/shared/interfaces`) ; la page dit alors « takesBack », et l'app lui rend Retour par « takeBack » : le dernier ouvert
+répond. Sinon : sortir du plein écran, un pas en arrière, puis l'accueil du téléphone, l'app restant ouverte. Tant que les
+commandes du lecteur sont là, « keepEdges » garde à sa barre les deux bords où commence le geste Retour.
+
+**Cachée, la page s'arrête pour de vrai** : à `onStop()` (une autre app, l'écran éteint), l'app dit « leave » ; la page coupe ses
+vidéos aussitôt, attend ce qu'on lui a confié (évènement `aurora:leave`, `detail.waitUntil(promesse)` : écrire, envoyer), puis
+répond « quiet », et ses minuteries s'arrêtent. Sans réponse en 20 secondes, elles s'arrêtent quand même. L'écran partagé et la
+petite fenêtre n'arrêtent rien : la page y est encore visible.
+
+**Le premier dessin n'attend rien** : le moteur de la page et le petit serveur démarrent à côté (`ShellApp`) ; la page est faite
+quand les trois sont là. Un autre port est une autre adresse : une page neuve, jamais l'ancienne déplacée.
+
+**L'écran** (`PhoneScreen`) : debout partout ; le grand lecteur tourne avec le téléphone (la page dit « player ») ; une vidéo en
+plein écran se couche d'elle-même. L'heure se voit partout sauf dans le grand lecteur, qui garde la barre du bas ; le plein
+écran cache les deux. La place de l'heure et de l'encoche se garde une seule fois : par l'app autour de la page, par la page dans
+le lecteur couché (`_phone-notch.scss`) ; celle du bas et du clavier est à la page. Un moteur de page d'avant le 144 ne lui en dit
+rien : l'app garde alors tout elle-même.
+
+**Les boutons et la petite fenêtre** (`MediaButtons`, `SmallWindow`) : la page d'une app n'a pas de `navigator.mediaSession` ;
+`phone.js` lui en donne une, que le lecteur remplit comme dans un navigateur (`controls-media-keys.ts`). La page redit « media »
+(le titre, la place, ce qui suit) et « video » (où est l'image, sans ses bandes noires) quand ils changent, jamais à chaque
+seconde. L'app en fait la carte d'Android : `PagePlayer` y tient la place de la vidéo, sans jamais demander le son à Android ; la
+page le tient déjà, et le film s'arrêterait et repartirait sans fin. En pause, la carte reste 10 minutes au plus. Cachée, l'app ne
+peut pas s'ouvrir d'elle-même (Android l'interdit) : la carte n'a plus de bouton, la toucher ouvre l'app et relance le film.
+La petite fenêtre rétrécit l'app entière ; la page y montre sa vidéo seule, sans la déplacer (elle se rechargerait) : un `popover`
+la dessine par-dessus. « smallWindow » l'ouvre ; « smallWindowAuto » dit si elle s'ouvre seule quand on quitte l'app.
+
+**Une chaîne rend sa connexion dès que l'app est cachée** (`phone-live-connection.ts`) : en pause, son moteur téléchargerait
+encore, et un compte n'a souvent qu'une connexion. Au retour, celle qui jouait repart au direct ; celle en pause attend
+« Lecture ». Un film garde sa source et sa place.
+
+**Le mode calme** (`CalmMode`) : 10 % de batterie ou moins sans chargeur, « Économie d'énergie », ou le téléphone chaud. Une page
+n'en sait rien : l'app le lui dit (« calm ») quand ça change, et à chaque page neuve. La page le lit dans `PHONE_CALM`, ses
+feuilles dans la classe `phone-calm` : plus de flou, la vitrine à l'arrêt, aucune fiche demandée d'avance. Rien ne disparaît.
+
+Un second processus (`android:process`) relancerait `ShellApp`, donc un second serveur, sur un autre port, sans les données.
+
+## Les dossiers
+
+- `android/app` : la page, l'écran, les réglages ; `android/backend` : le serveur, en Java pur, essayé sans Android.
+- `devserver` : le même serveur en Node et un faux fournisseur ; `tests` : les essais ; `tools`, `scripts` : ce qui
+  fabrique les listes d'essai, et copie la page dans l'app.
+
+## Fabriquer et essayer
+
+JDK 17 et les outils Android, puis, depuis la racine du dépôt :
+
+```bash
+pnpm nx build web --configuration=pwa
+mobile-shell/scripts/bundle-pwa.sh dist/apps/web
+cd mobile-shell/android && ./gradlew :backend:check :app:assembleRelease -PtestKey
+```
+
+`-PtestKey` signe avec la clé d'essai publique (`app/debug.keystore`), et la version finit par « -essai ». Sans lui, il
+faut la vraie clé, par quatre variables : `TVSHELL_KEYSTORE_PATH`, `TVSHELL_KEYSTORE_PASSWORD`, `TVSHELL_KEY_ALIAS`,
+`TVSHELL_KEY_PASSWORD` ; sinon la fabrication s'arrête. L'app vise Android 16, accepte Android 14 et plus, pour une
+seule puce (`arm64-v8a`).
+
+- `./gradlew :backend:check` : les onze suites du serveur.
+- `node mobile-shell/tests/release-key.mjs` : la fabrication refuse sans la clé.
+- `node mobile-shell/tools/check-apk.mjs <app.apk>` : lit l'app construite et la refuse si elle demande un accord ou
+  porte un service qui n'est pas dans `tools/apk-rights.json`, si elle dit ou montre « IPTVnator », s'il manque une
+  licence. `ANDROID_HOME` donné ; ses essais : `node --test mobile-shell/tools/*.test.mjs`.
+- `node --test mobile-shell/tests/*.test.mjs` : le manifeste, le serveur en Node et le faux fournisseur.
+- `node mobile-shell/tests/android-bridge.mjs emulator-5554` (et les autres `android-*.mjs`) : sur un téléphone
+  simulé, l'app déjà posée, `ANDROID_HOME` donné. `android-media-buttons.mjs` et `android-calm.mjs` n'ont pas besoin du faux
+  fournisseur.

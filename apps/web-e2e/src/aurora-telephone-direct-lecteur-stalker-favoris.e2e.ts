@@ -74,6 +74,27 @@ async function toutLEcran(page: Page, hote: string) {
     await expect(page.locator('.live-player-phone__title')).not.toBeEmpty();
 }
 
+/** ⏮ ou ⏭ touché ; la barre, si elle s'est cachée, ramenée d'abord. */
+async function changerDeChaine(
+    page: Page,
+    sens: 'before' | 'after'
+): Promise<void> {
+    await expect(async () => {
+        const barre = lecteur(page, FAVORIS).locator('.player-controls__bar');
+        const classes = (await barre.getAttribute('class')) ?? '';
+        if (!classes.includes('player-controls__bar--visible')) {
+            const b = await boite(lecteur(page, FAVORIS).locator('video'));
+            await page.touchscreen.tap(
+                b.x + b.width / 2,
+                b.y + b.height * 0.15
+            );
+        }
+        await lecteur(page, FAVORIS)
+            .getByTestId(`player-controls-channel-${sens}`)
+            .click({ timeout: 1_500 });
+    }).toPass({ timeout: 15_000 });
+}
+
 /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
 async function boutonDuMini(page: Page, testId: string): Promise<Locator> {
     const bouton = page.locator(`[data-testid="${testId}"]`);
@@ -211,23 +232,23 @@ test.describe('@telephone le lecteur du Direct des Favoris', () => {
         await interceptXtreamRequests(page);
     });
 
-    test('une chaîne favorite : tout l’écran ; ‹ en petit sur la liste, qui prend la page ; ✕', async ({
+    test('une chaîne favorite : tout l’écran ; ⏭ puis ⏮, la favorite d’après et celle d’avant ; ‹ en petit sur la liste, qui prend la page ; ✕', async ({
         page,
     }) => {
-        // L'étoile posée au doigt sur la 1re chaîne du Direct
+        // L'étoile posée au doigt sur les deux premières chaînes du Direct
         // (aurora-telephone-favoris.e2e.ts, etoilerUneChaine).
         await addXtreamPortal(page, COMPTE);
         await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
         await page.goto(page.url().replace(/\/vod.*$/, '/live'));
-        const tuile = page
-            .locator(
-                'app-grid-list#live-channel-tiles mat-card.grid-card--tile'
-            )
-            .first();
-        await expect(tuile).toBeVisible({ timeout: 20_000 });
-        const etoile = tuile.getByTestId('grid-card-fav');
-        await etoile.tap();
-        await expect(etoile).toHaveAttribute('aria-pressed', 'true');
+        const tuiles = page.locator(
+            'app-grid-list#live-channel-tiles mat-card.grid-card--tile'
+        );
+        await expect(tuiles.first()).toBeVisible({ timeout: 20_000 });
+        for (const rang of [0, 1]) {
+            const etoile = tuiles.nth(rang).getByTestId('grid-card-fav');
+            await etoile.tap();
+            await expect(etoile).toHaveAttribute('aria-pressed', 'true');
+        }
 
         await page.goto('/workspace/global-favorites');
         const pastille = page.locator('.fav-pills .fav-pill[data-pill="live"]');
@@ -235,9 +256,23 @@ test.describe('@telephone le lecteur du Direct des Favoris', () => {
         await expect(pastille).toHaveAttribute('aria-pressed', 'true');
         const chaine = page.locator(`${FAVORIS} app-channel-list-item`).first();
         await expect(chaine).toBeVisible({ timeout: 20_000 });
+        await expect(
+            page.locator(`${FAVORIS} app-channel-list-item`)
+        ).toHaveCount(2);
 
         await jouer(page, FAVORIS, chaine);
         await toutLEcran(page, FAVORIS);
+
+        // De chaque côté de Lecture : l'autre favorite, puis la première,
+        // sans repasser par la liste (3.35).
+        const nom = page.locator('.live-player-phone__title');
+        const premiere = await nom.innerText();
+        await changerDeChaine(page, 'after');
+        await expect(nom).not.toHaveText(premiere);
+        await toutLEcran(page, FAVORIS);
+        await expect(page.locator('video')).toHaveCount(1);
+        await changerDeChaine(page, 'before');
+        await expect(nom).toHaveText(premiere);
         await enPetitPuisFerme(page, FAVORIS);
         await laListeEstLaPage(page, FAVORIS);
         await fermer(page, FAVORIS);

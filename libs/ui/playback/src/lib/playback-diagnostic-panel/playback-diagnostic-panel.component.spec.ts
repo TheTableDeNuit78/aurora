@@ -658,7 +658,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         });
     });
 
-    it('publishes only the issue code after render, including repeated codes on new issues', () => {
+    it('publishes the issue and what was playing after render, once per issue, repeated codes included', () => {
         const events: unknown[] = [];
         fixture.nativeElement.addEventListener(
             'iptvnator:playback-issue',
@@ -666,7 +666,21 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         );
         fixture.detectChanges();
         TestBed.tick();
-        expect(events).toEqual([{ code: DIAGNOSTIC.code }]);
+        const issue = {
+            code: DIAGNOSTIC.code,
+            url: PLAYBACK.streamUrl,
+            title: PLAYBACK.title,
+        };
+        expect(events).toEqual([issue]);
+        // The next video, before it has failed: the issue shown is not its own.
+        const next = {
+            streamUrl: 'https://synthetic.example/next.m3u8',
+            title: 'Next Movie',
+        };
+        fixture.componentRef.setInput('playback', next);
+        fixture.detectChanges();
+        TestBed.tick();
+        expect(events).toEqual([issue]);
         fixture.componentRef.setInput('diagnostic', {
             ...DIAGNOSTIC,
             sourceUrl: 'https://synthetic.example/next.m3u8',
@@ -674,8 +688,8 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         fixture.detectChanges();
         TestBed.tick();
         expect(events).toEqual([
-            { code: DIAGNOSTIC.code },
-            { code: DIAGNOSTIC.code },
+            issue,
+            { code: DIAGNOSTIC.code, url: next.streamUrl, title: next.title },
         ]);
     });
 
@@ -978,7 +992,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         expect(JSON.parse(copy.text).code).toBe('network-error');
     });
 
-    it('always renders Copy URL and Technical details utilities', () => {
+    it('always renders Copy URL, whose click is answered too, and Technical details', () => {
         fixture.detectChanges();
 
         const copy = fixture.nativeElement.querySelector(
@@ -992,6 +1006,14 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         expect(copy.type).toBe('button');
         expect(copy.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
+        );
+        fixture.debugElement
+            .query(By.css('[data-test-id="playback-copy-url"]'))
+            .injector.get(CdkCopyToClipboard)
+            .copied.emit(true);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain(
+            'PORTALS.STREAM_URL_COPIED'
         );
         expect(details).not.toBeNull();
         expect(details.textContent).toContain(
