@@ -1,0 +1,28 @@
+{
+ "source": "681ef4af7d5c53baded5cab5ba8ef656835144a5",
+ "lots": [
+  "f6",
+  "pwa-pc-recent.spec.ts"
+ ],
+ "base": "a7f1856ab5f2f5963bac6e39bb07f56daf89214c",
+ "copie": "f6",
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-accueil.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "accueil-sans-pc-avant.png",
+    "accueil-sans-pc.png"
+   ]
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
+  ],
+  "fausses": [],
+  "formes": []
+ }
+}

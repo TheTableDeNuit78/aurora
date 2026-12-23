@@ -341,7 +341,7 @@ const PLACE = 3800; // une annotation : 4 096 octets
 const PAR_ETAPE = 9; // 10 par étape et par genre
 const ETAPES = 4;
 /** Met de côté les captures demandées, avant que l'essai suivant vide leur dossier ; une absente se dit, elle ne fait rien tomber. */
-export function garderImages(x, nom, depuis, racines = ['dist', 'apps/web-e2e/test-results', 'apps/electron-backend-e2e/test-results']) {
+export function garderImages(x, nom, depuis, racines = ['dist', 'apps/web-e2e/dist', 'apps/web-e2e/test-results', 'apps/electron-backend-e2e/dist', 'apps/electron-backend-e2e/test-results']) {
     for (const image of x.images ?? []) {
         const vues = racines
             .filter((r) => existsSync(r))

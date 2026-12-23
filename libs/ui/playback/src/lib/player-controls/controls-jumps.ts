@@ -1,5 +1,9 @@
 import { Signal, computed } from '@angular/core';
-import type { PlayerControlsState } from './player-controls.model';
+import type { ControlsFeedback } from './controls-feedback';
+import type {
+    PlayerControlsCommands,
+    PlayerControlsState,
+} from './player-controls.model';
 
 export interface ControlsJumpsDeps {
     readonly state: Signal<PlayerControlsState>;
@@ -8,6 +12,8 @@ export interface ControlsJumpsDeps {
     readonly value: () => number;
     /** Says why it cannot jump (`ControlsResume.refuseJump`). */
     readonly refuse: () => void;
+    readonly commands: () => Pick<PlayerControlsCommands, 'seekBy' | 'seekTo'>;
+    readonly feedback: ControlsFeedback;
 }
 
 /**
@@ -36,6 +42,30 @@ export class ControlsJumps {
     refuse(): boolean {
         if (!this.refused()) return false;
         this.deps.refuse();
+        return true;
+    }
+
+    /**
+     * Jumps `seconds` and says « +10s » — or `total`, once several touches
+     * add up. False when nothing jumped.
+     */
+    by(seconds: number, total = seconds): boolean {
+        if (this.refuse() || !this.canSeek()) return false;
+        this.deps.commands().seekBy(seconds);
+        this.deps.feedback.flash(
+            seconds >= 0 ? 'forward_10' : 'replay_10',
+            `${total >= 0 ? '+' : ''}${Math.round(total)}s`
+        );
+        return true;
+    }
+
+    /**
+     * Goes to `seconds` and says nothing: the finger's slide showed it on the
+     * way. False when nothing jumped.
+     */
+    to(seconds: number): boolean {
+        if (this.refuse() || !this.canSeek()) return false;
+        this.deps.commands().seekTo(seconds);
         return true;
     }
 

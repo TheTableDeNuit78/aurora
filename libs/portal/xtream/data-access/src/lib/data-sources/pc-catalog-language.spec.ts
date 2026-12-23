@@ -6,7 +6,11 @@ import {
     setHeardFrenchLabel,
     titleDisplay,
 } from '@iptvnator/shared/interfaces';
-import { frenchOnlyBox, type PcCatalogOwner } from './pc-catalog-language';
+import {
+    followFrenchBox,
+    frenchOnlyBox,
+    type PcCatalogOwner,
+} from './pc-catalog-language';
 import { toPwaCatalogLists } from './pwa-catalog-cache';
 
 /**
@@ -353,6 +357,11 @@ describe('the PC catalog under the phone’s « French only »', () => {
     it('the box changed: each account listed forgets its lists and its open screens read them again, once', () => {
         toPwaCatalogLists(markedFilms(), owner, 'acc-1');
         toPwaCatalogLists({ ...markedFilms(), type: 'series' }, owner, 'acc-1');
+        // 3.38: its channels come from the provider: it keeps the PC's way. An
+        // account of the provider's alone has its own.
+        const relist = jest.fn();
+        expect(followFrenchBox(owner, 'acc-1', 'provider', relist)).toBe(true);
+        expect(followFrenchBox(owner, 'acc-2', 'provider', relist)).toBe(true);
         TestBed.tick();
         // Listing alone asks nothing again.
         expect(owner.clearCacheForPlaylist).not.toHaveBeenCalled();
@@ -361,6 +370,7 @@ describe('the PC catalog under the phone’s « French only »', () => {
         TestBed.tick();
         expect(owner.clearCacheForPlaylist.mock.calls).toEqual([['acc-1']]);
         expect(owner.reloadOpenCatalogs.mock.calls).toEqual([['acc-1']]);
+        expect(relist.mock.calls).toEqual([['acc-2']]);
 
         // The same value again changes nothing.
         frenchOnly.set(false);

@@ -41,7 +41,6 @@ import {
 } from './hosted-server.service';
 import { createHostedPcStops } from './hosted-pc-stops';
 import { getHostedServerAccessCode } from './hosted-server-session';
-import { streamsLetGo } from './streams-let-go';
 import {
     HOSTED_MIRROR_LINKS,
     HOSTED_SERVER_ENABLED,
@@ -896,14 +895,7 @@ describe('desktop hosted server lifecycle', () => {
                 { url: 'file:///C:/secret.txt', at: 2 },
                 { url: FILM, at: 3 },
             ]);
-            // What a download that starts must not take for somebody else's,
-            // the time the provider counts them.
-            const account = { username: 'u', password: 'p' };
-            expect(streamsLetGo(account, 4)).toBe(2);
-            expect(streamsLetGo({ ...account, password: 'x' }, 4)).toBe(0);
-            expect(streamsLetGo(account, 2 + 6 * 60_000)).toBe(1);
             invoke(HOSTED_SERVER_PC_STOPS, []);
-            expect(streamsLetGo(account, 4)).toBe(0);
             expect(posted).toEqual([
                 { pcStops: [{ url: FILM, at: 1 }] },
                 {

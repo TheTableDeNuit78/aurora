@@ -1,3 +1,5 @@
+@use '../../../../../../../../ui/styles/touch-zone';
+
 :host {
     display: block;
     min-width: 0;
@@ -608,8 +610,10 @@
         --bar-round-filter: blur(8px);
     }
 
-    // The mock-up's rounds: 40px, the surface and its line, 20px icons.
+    // The mock-up's rounds: 40px, the surface and its line, 20px icons; 48px
+    // under the finger, the bar's 8px gaps shared.
     .app-rail .bar-round {
+        @include touch-zone.zone;
         width: 40px;
         height: 40px;
         border: 1px solid var(--bar-round-line, #2a2a36);

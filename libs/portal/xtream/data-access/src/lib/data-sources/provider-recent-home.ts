@@ -1,0 +1,151 @@
+import { PlaylistsService } from '@iptvnator/services';
+import {
+    AURORA_RECENT_LIMIT,
+    normalizeXtreamContentTypes,
+    type AuroraRecentLists,
+    type AuroraRecentRow,
+} from '@iptvnator/shared/interfaces';
+import { firstValueFrom } from 'rxjs';
+import {
+    PROVIDER_LISTS_DAY_MS,
+    credentialsOf,
+    onMobileData,
+    sourceOf,
+    untouched,
+    type ProviderListsOwner,
+} from './provider-catalog-kept';
+import {
+    PROVIDER_RECENT_TYPES,
+    keepProviderRecent,
+    readProviderRecent,
+    type ProviderRecentType,
+} from './provider-recent';
+import type { PwaCatalogStore } from './pwa-catalog-cache';
+import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
+import type { XtreamPlaylistData } from './xtream-data-source.interface';
+
+/**
+ * The phone app's Home, without a PC to ask (3.42): the newest titles kept
+ * from the provider's lists (`provider-recent`), at once. An account that has
+ * none yet, or whose lists are a day old, has them asked behind — the Home may
+ * be the only screen of the day —, then the Home reads again.
+ */
+export type ProviderRecentOwner = ProviderListsOwner &
+    Pick<PwaXtreamDataSource, 'getContent'>;
+
+interface WantedLists {
+    readonly playlist: XtreamPlaylistData;
+    readonly type: ProviderRecentType;
+}
+
+/** Asked once a page, whatever the answer: the next page tries again. */
+const asked = new WeakMap<ProviderRecentOwner, Set<string>>();
+
+/** What each of this phone's Xtream accounts may list. */
+async function homeLists(owner: ProviderRecentOwner): Promise<WantedLists[]> {
+    const accounts = await firstValueFrom(
+        owner.injector.get(PlaylistsService).getAllPlaylists()
+    );
+    const lists: WantedLists[] = [];
+    for (const { _id, serverUrl, xtreamContentTypes } of accounts) {
+        const playlist = serverUrl ? await owner.getPlaylist(_id) : null;
+        if (!playlist) continue;
+        const chosen = normalizeXtreamContentTypes(xtreamContentTypes);
+        for (const type of PROVIDER_RECENT_TYPES)
+            if (chosen.includes(type)) lists.push({ playlist, type });
+    }
+    return lists;
+}
+
+const newest = (rows: readonly AuroraRecentRow[]): AuroraRecentRow[] =>
+    [...rows]
+        .sort(
+            (left, right) =>
+                Number(right['added_at']) - Number(left['added_at'])
+        )
+        .slice(0, AURORA_RECENT_LIMIT);
+
+/** `french`: as this device's « Show French content only » says. */
+export async function providerRecentlyAdded(
+    owner: ProviderRecentOwner,
+    store: PwaCatalogStore,
+    french: boolean
+): Promise<AuroraRecentLists | null> {
+    const database = await store.open?.();
+    if (!database) return null;
+    const rows: Record<ProviderRecentType, AuroraRecentRow[]> = {
+        movie: [],
+        series: [],
+    };
+    const wanted: WantedLists[] = [];
+    for (const list of await homeLists(owner)) {
+        const { playlist, type } = list;
+        const kept = await readProviderRecent(database, playlist.id, type);
+        const his = kept?.source === sourceOf(playlist) ? kept : null;
+        if (!his || Math.abs(Date.now() - his.savedAt) >= PROVIDER_LISTS_DAY_MS)
+            wanted.push(list);
+        for (const row of (french ? his?.french : his?.all) ?? [])
+            rows[type].push({
+                ...row,
+                playlist_name: playlist.title || playlist.name,
+            });
+    }
+    if (wanted.length > 0) void askBehind(owner, database, wanted);
+    return { movies: newest(rows.movie), series: newest(rows.series) };
+}
+
+/**
+ * Once nothing plays and no finger is on the page; never on his mobile data,
+ * 40 MB of films for a Home he only crosses. A failure says nothing.
+ */
+async function askBehind(
+    owner: ProviderRecentOwner,
+    database: IDBDatabase,
+    wanted: readonly WantedLists[]
+): Promise<void> {
+    const tried = asked.get(owner) ?? new Set<string>();
+    asked.set(owner, tried);
+    for (const { playlist, type } of wanted) {
+        const key = `${playlist.id}:${type}`;
+        if (tried.has(key) || onMobileData()) continue;
+        tried.add(key);
+        try {
+            await owner.catalogReloadGate();
+            await untouched();
+            await drawFromLists(owner, database, playlist, type);
+        } catch {
+            // The rows he has stay; the next page asks again.
+        }
+    }
+}
+
+/**
+ * The session's lists, those kept on this phone, or the provider's: a day
+ * old, they are asked again by what keeps them, and drawn again there.
+ */
+async function drawFromLists(
+    owner: ProviderRecentOwner,
+    database: IDBDatabase,
+    playlist: XtreamPlaylistData,
+    type: ProviderRecentType
+): Promise<void> {
+    const credentials = credentialsOf(playlist);
+    const categoryType = type === 'movie' ? 'vod' : type;
+    await owner.getCategories(playlist.id, credentials, categoryType);
+    await owner.getContent(playlist.id, credentials, type);
+    const kept = await readProviderRecent(database, playlist.id, type);
+    if (kept?.source === sourceOf(playlist)) return;
+    const rows = owner.contentCache.get(`${playlist.id}-${type}-content`);
+    const categories = owner.categoryCache.get(
+        `${playlist.id}-${categoryType}-categories`
+    );
+    if (rows?.length && categories?.length)
+        await keepProviderRecent(
+            database,
+            playlist.id,
+            type,
+            sourceOf(playlist),
+            categories,
+            rows
+        );
+}
