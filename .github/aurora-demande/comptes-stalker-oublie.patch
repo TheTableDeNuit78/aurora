@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/legacy-profile-recovery.ts b/apps/electron-backend/src/app/services/legacy-profile-recovery.ts
+--- a/apps/electron-backend/src/app/services/legacy-profile-recovery.ts
++++ b/apps/electron-backend/src/app/services/legacy-profile-recovery.ts
+@@ -111,7 +111,7 @@
+         );
+         if (imported !== '1') return false;
+         await recoverLegacyProfile();
+-        return stalker === '1';
++        return stalker !== '';
+     })());
+ }
+ 

@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/playlists.service.ts b/libs/services/src/lib/playlists.service.ts
+--- a/libs/services/src/lib/playlists.service.ts
++++ b/libs/services/src/lib/playlists.service.ts
+@@ -563,7 +563,7 @@
+                     // Leaves right behind the check runOnSqlite just sent; the
+                     // main process answers that one first. Anything left to
+                     // migrate drops this answer for a fresh read.
+-                    ahead = this.documentStore?.dbGetAppPlaylistMetas?.();
++                    ahead = undefined;
+                     ahead?.catch(() => undefined);
+                 }
+                 this.startupMetas = read;

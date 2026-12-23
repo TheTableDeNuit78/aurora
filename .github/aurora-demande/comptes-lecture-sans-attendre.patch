@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/events/database/playlist.events.ts b/apps/electron-backend/src/app/events/database/playlist.events.ts
+--- a/apps/electron-backend/src/app/events/database/playlist.events.ts
++++ b/apps/electron-backend/src/app/events/database/playlist.events.ts
+@@ -48,7 +48,7 @@
+ handleWorkerRequest(
+     'DB_GET_APP_PLAYLIST_METAS',
+     () => ({}),
+-    startupMigrationsChecked
++    () => void startupMigrationsChecked
+ );
+ handleWorkerRequest('DB_GET_APP_PLAYLIST', (playlistId: string) => ({
+     playlistId,

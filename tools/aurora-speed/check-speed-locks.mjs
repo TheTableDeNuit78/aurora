@@ -25,7 +25,7 @@
 // Exit: 0 all pass · 1 a lock fell · 2 unreadable input · 3 a witness is over its ceiling (absolute ceilings not judged), the
 // window changed from one pass to another (nothing judged): run again; or a measure has no lock for the sheet measured (said).
 // « dessin » (window 4, 23 Dec 2026): a sheet kept waiting for its provider is judged from its address to its first image. On the click
-// alone, the ceiling had to leave room for the answer (0 to 150 ms), and the drawing went from 60 to 100 ms under it, unseen (4-9).
+// alone, the ceiling had to leave room for the answer (0 to 150 ms): a drawing almost twice as long would have passed under it (4-9).
 // Its test: node --test tools/aurora-speed/check-speed-locks.test.mjs
 import fs from 'node:fs';
 import path from 'node:path';

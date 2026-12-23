@@ -764,9 +764,7 @@ test('the C156 b lock of today reads the drawing alone: a later answer never mov
         drawn(passes, ms).map((p) => ({
             ...p,
             etapes: p.etapes.map((e) =>
-                e.ecran === lock.ecran
-                    ? { ...e, adresse: e.adresse + ms }
-                    : e
+                e.ecran === lock.ecran ? { ...e, adresse: e.adresse + ms } : e
             ),
         }));
     const late = judge(answered(n, 100), answered(r, 100), ceilings80);

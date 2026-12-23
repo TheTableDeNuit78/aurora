@@ -6,7 +6,10 @@
 import { ipcMain } from 'electron';
 import { XTREAM_HISTORY_RECOVERY_PREFIX } from '@iptvnator/shared/interfaces';
 import type { XtreamCatalogStateCondition } from '@iptvnator/shared/interfaces';
-import { recoverLegacyProfile } from '../../services/legacy-profile-recovery';
+import {
+    checkStartupMigrations,
+    startupMigrationsChecked,
+} from '../../services/legacy-profile-recovery';
 import { databaseWorkerClient } from '../../services/database-worker-client';
 import { signalAccountsRemoved } from '../../services/catalog-imported-signal';
 import { pcAccountsChanged } from '../../services/hosted-mirror-signal';
@@ -15,7 +18,7 @@ import {
     requestWorkerWithEvents,
 } from './worker-events.utils';
 
-ipcMain.handle('DB_RECOVER_LEGACY_PLAYLISTS', () => recoverLegacyProfile());
+ipcMain.handle('DB_RECOVER_LEGACY_PLAYLISTS', () => checkStartupMigrations());
 // T3 (C245 b): each account write reaches the PC's own server too.
 handleWorkerRequest(
     'DB_MIGRATE_APP_PLAYLISTS',
@@ -42,7 +45,11 @@ handleWorkerRequest(
     pcAccountsChanged
 );
 handleWorkerRequest('DB_GET_APP_PLAYLISTS', () => ({}));
-handleWorkerRequest('DB_GET_APP_PLAYLIST_METAS', () => ({}));
+handleWorkerRequest(
+    'DB_GET_APP_PLAYLIST_METAS',
+    () => ({}),
+    startupMigrationsChecked
+);
 handleWorkerRequest('DB_GET_APP_PLAYLIST', (playlistId: string) => ({
     playlistId,
 }));

@@ -43,10 +43,11 @@ export function forwardWorkerEvent(
 export function handleWorkerRequest<TArgs extends unknown[]>(
     channel: DbWorkerOperation,
     buildPayload: (...args: TArgs) => unknown,
+    /** A promise holds the request back until it settles. */
     beforeRequest?: (
         event: Electron.IpcMainInvokeEvent,
         ...args: TArgs
-    ) => void,
+    ) => void | Promise<void>,
     /** Told once the worker answered (not when it threw). */
     afterRequest?: () => void,
     /** Quitting waits for this write (`held-writes.ts`): a resume point. */
@@ -55,7 +56,8 @@ export function handleWorkerRequest<TArgs extends unknown[]>(
     const run = async (event: Electron.IpcMainInvokeEvent, args: TArgs) => {
         try {
             await awaitSchemaReady();
-            beforeRequest?.(event, ...args);
+            const held = beforeRequest?.(event, ...args);
+            if (held) await held;
             const result = await databaseWorkerClient.request(
                 channel,
                 buildPayload(...args)

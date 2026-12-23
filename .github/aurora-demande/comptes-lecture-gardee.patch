@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/playlists.service.ts b/libs/services/src/lib/playlists.service.ts
+--- a/libs/services/src/lib/playlists.service.ts
++++ b/libs/services/src/lib/playlists.service.ts
+@@ -549,7 +549,7 @@
+                 this.runOnSqlite(async (upToDate) => {
+                     const store = this.documentStore;
+                     const playlists = store
+-                        ? await ((upToDate ? ahead : undefined) ??
++                        ? await (ahead ??
+                               store.dbGetAppPlaylistMetas?.() ??
+                               store.dbGetAppPlaylists())
+                         : [];

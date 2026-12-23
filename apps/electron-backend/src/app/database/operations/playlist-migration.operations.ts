@@ -6,6 +6,9 @@ import { buildPlaylistRow } from './playlist.operations';
 export const PLAYLIST_MIGRATION_KEY = 'm3u-playlists-indexeddb-to-sqlite-v1';
 export const LEGACY_PROFILE_MIGRATION_KEY =
     'playlists-electron-backend-profile-v1';
+/** Written by the page once every Stalker row carries its portal flag. */
+export const STALKER_METADATA_MIGRATION_KEY =
+    'm3u-playlists-stalker-metadata-v1';
 
 /** All rows and the receipt commit together; retries never replay a finished import. */
 export function migrateAppPlaylists(
