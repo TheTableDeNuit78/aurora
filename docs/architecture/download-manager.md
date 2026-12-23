@@ -205,46 +205,10 @@ available after restart and after the source archive expires.
   reappeared. Otherwise it conditionally claims the completed row, preserves
   its owned destination, re-applies the stored header allowlist and URL safety
   policy, and enqueues a fresh transfer without overwriting an existing file.
-- **Pictures kept on this PC** (idea 138)
-  `download-kept-artwork.ts` keeps the poster, the backdrop and the still of
-  each completed download in `<userData>/download-artwork`, never in the
-  downloads folder: one file per address, named by its sha1. Reading the list
-  is the only trigger. The list never waits for the network: each row says the
-  pictures already there (`keptImages`, the address to its `file:` URL), and a
-  pass ten seconds later fetches the missing ones, one after the other, then
-  sends one `DOWNLOADS_UPDATE_EVENT`. An address refused while online is not
-  asked again before the next start. A file no row names any more is erased, on
-  the unscoped list only. The renderer draws `keptImage(rows, url) ?? url`; what
-  identifies a download or opens its portal page keeps the address.
-- **Files moved to another folder, or found again** (idea 145)
-  The page only names downloads: the folder and the file come from Windows'
-  own dialogs, opened by the main process (`download-relocate.events.ts`).
-  `download-relocate-files.ts` moves one lot at a time. Before anything moves
-  it writes and removes a folder at the destination, then checks the room for
-  the files that change disk, beside the reserve of idea 132. Each move is
-  noted first in `<userData>/download-relocations.json`
-  (`download-relocate-journal.ts`): a file goes by a rename, or on another
-  disk by a `.part` copy compared with the original before it takes its name
-  (`download-relocate-copy.ts`); its subtitles follow under the same name; the
-  row then points at the new place in one transaction, only if it still says
-  `completed` and the old path (`download-relocate-row.ts`); last, the other
-  place is emptied. The same step ends a move cut by a crash, at the next
-  start and before each new move: the place the row does not name is emptied,
-  and nothing is erased without its twin of the same size. No file at the
-  destination is ever replaced (`Movie (1).mkv`). An old file a player holds
-  goes at the next start. `updatedAt` does not change: it chooses the freshest
-  sheet of a series.
-  `download-find-file.ts` points a missing row at the file chosen, if it is a
-  video of the recorded size that no other row claims; the other missing files
-  of the same old folder, when they lie beside it under their own name and
-  size, are found with it.
 - **IPC surface**  
   The backend exposes `DOWNLOADS_*` handlers for list retrieval,
   start/pause/resume/cancel/retry/missing-file recovery/remove operations,
-  folder selection/reveal, `DOWNLOADS_RELOCATE_FILES` /
-  `DOWNLOADS_STOP_RELOCATION` / `DOWNLOADS_FIND_FILE` with the
-  `DOWNLOADS_RELOCATE_PROGRESS` notice (four times a second at most, to the
-  page that asked), and the `DOWNLOADS_UPDATE_EVENT` emitter that the
+  folder selection/reveal, and the `DOWNLOADS_UPDATE_EVENT` emitter that the
   renderer listens to in order to refresh its signal store.
 
 ## Renderer architecture
@@ -397,12 +361,7 @@ available after restart and after the source archive expires.
   file directly. A legacy standalone episode without a usable series id
   resolves to a single-episode offline detail built from its own row.
   Missing completed rows show `File missing` under Needs attention with
-  « Find the file… » and `Download again`; Play and Show in folder are
-  withheld. « Move to… » sits in the ⋮ of a poster (a series: all its files)
-  and beside the ticked rows of the list. `DownloadRelocationService` lives for
-  the whole app, so a copy to another disk is still shown, with « Stop », when
-  the page is opened again; a move on one disk is instant and shows no strip.
-  A file-action race
+  `Download again`; Play and Show in folder are withheld. A file-action race
   that returns `File not found` refreshes the authoritative list and returns
   the user from focused details to the manager.
 
@@ -419,9 +378,8 @@ available after restart and after the source archive expires.
   episode rows take the values of `season-tabs.component.scss`
   (`look="text"`) and `episode-item.component.scss` (a list row), which
   `download-offline-detail.look.spec.ts` compares. A row shows the episode's
-  stored still, else the series poster, else its number: each is the file kept
-  on this PC when there is one, else its address on the Internet, and one that
-  fails gives way to the next.
+  stored still, else the series poster, else its number: both images may need
+  the Internet, so one that fails gives way to the next.
 - `View in portal` resolves an exact category/item route for Xtream. For
   Stalker it accepts a matching recently-viewed snapshot only when its raw
   movie/regular-series/VOD-series markers agree with the download type, so
@@ -510,46 +468,13 @@ available after restart and after the source archive expires.
   `DOWNLOAD_WAITS_FOR_PLACE`, the queue does not go on, and the account is
   asked again every 30 s. At the start, this app's own streams that stopped
   less than 6 min ago (`streams-let-go.ts`: the PC, the phone, the downloads)
-  are taken out, since the provider still counts them — all of them when it
-  counts more than the plan, only those of the last 10 s when it says exactly
-  the plan: some accounts never say more, and an older one of ours would hide
-  whoever came since. A download leaves its place at its last byte. After a
-  cut, nothing is taken out. A connection this app relaunched because it was slow, still receiving,
-  is no cut: its own place is taken out, and no answer lets it go on. Once the
-  account was full without what is ours, somebody came: only what stops after
-  that is taken out. An account that does not say its places never makes a
-  download wait; one that does not answer lets a start go, and counts as a
-  stalled attempt after a cut. A clean short answer asks nothing: it is the
-  server's own cap. An archive without an announced size that ends before it is
-  whole counts as cut; a cut that falls between two packets cannot be told from
-  its end.
+  are taken out, since the provider still counts them; after a cut, nothing
+  is. An account that does not say its places never makes a download wait; one
+  that does not answer lets a start go, and counts as a stalled attempt after
+  a cut. A clean short answer asks nothing: it is the server's own cap.
 - Retained `filePath`s recorded in the database stay usable after the user switches download folders — resume/retry of a retained row does not re-require the folder to be the current selection. Fresh downloads still authorize against the currently selected folder.
 - Startup recovery recognizes a finalization that crashed between creating the final file and committing the row (`downloading` row, no partial, final file present with the recorded size) and marks it `completed` instead of failing it and orphaning the file.
 - Pause/resume is covered end to end by `apps/electron-backend-e2e/src/downloads.e2e.ts`: a throttled Range-capable mock server verifies the paused `.part` on disk, the `Range`/`If-Range` resume request, and byte-exact assembly of the final file. Automatic reconnects are covered by `apps/electron-backend-e2e/src/download-reliability.e2e.ts`: a validator-carrying interrupting server must complete without a manual Retry via `Range`/`If-Range`, and a validator-less interrupting server must complete through the rewound overlap-verification `Range` request. Both fixtures hold the response until the test observes the exact prefix in the `.part` file, then reset the connection. A timer after the server write does not prove the prefix reached disk and makes exact resume-offset assertions nondeterministic across platforms.
-- Disk room (idea 132, `download-disk-space.ts`). Once the answer states its
-  size, and before the `.part` is opened, what is still to come must fit
-  beside a reserve (512 MiB, or 2 % of a small disk: the app's own database is
-  usually on the same one). During the transfer the free space is read every
-  2 s, and under half the reserve the answer is stopped before the disk itself
-  is full. In both cases, and when the disk refuses a write for want of room,
-  the row becomes `paused` rather than `failed`, its bytes and validator kept;
-  its `errorMessage` is `DOWNLOAD_WAITS_FOR_SPACE (<free bytes needed>)`
-  (`download-space-wait.ts`), so the wait outlives a restart without a column
-  of its own, and a pause by hand ends it. A disk that refuses with room to
-  spare (a quota, a failing disk) keeps the retained failure: resumed on its
-  own, it would fail in a loop. A disk that cannot tell its free space refuses
-  nothing. A film over 4 GB on a FAT32 disk is refused before its first byte
-  (`DOWNLOAD_TOO_LARGE_FOR_DISK`): the empty `.part` is given that size for a
-  moment, and the disk itself says no.
-- The renderer resumes those rows, never the engine, which does not know
-  whether a film is playing: started then, a download would take the only place
-  of a one-connection plan and cut the film. `DownloadSpaceWatch` (loaded with
-  the first waiting row, not at startup) asks `DOWNLOADS_DISK_SPACE` every 20 s
-  and when the window regains focus, skips its turn while
-  `DownloadPlaceService.taken` is set by `PlaybackDownloadPauseService`, and
-  resumes the rows whose disk has the room again, in queue order. The same call
-  gives the free space shown beside the download folder. Replay (catch-up)
-  downloads keep their own rule: they always restart from the beginning.
 - The OS downloads path is always authorized. A custom folder becomes
   authorized only after native folder selection, and the main process persists
   that selection under Electron `userData`. Renderer settings may display the
@@ -579,5 +504,5 @@ the renderer has nothing to ask the preload about recordings.
 
 Keeping the backend queue, IPC handlers, shared schema, and renderer signals
 synchronized minimizes drift between platform rules and the UI. Future work
-might cover queue reordering, bulk pause/cancel actions, or playback
-analytics.
+might cover queue reordering, bulk pause/cancel actions, disk-free space
+telemetry, or playback analytics.

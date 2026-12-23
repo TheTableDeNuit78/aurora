@@ -505,7 +505,6 @@
         "CARD_ACCOUNT_KINDS": "Types de comptes",
         "CARD_PLAYER": "Lecteur",
         "CARD_TRACK_LANGUAGES": "Langues des pistes",
-        "CARD_PICTURE_FORMAT": "Format de l'image",
         "CARD_WATCHING": "Visionnage",
         "CARD_XTREAM": "Xtream",
         "CARD_GUIDE": "Guide",
@@ -720,12 +719,6 @@
         "PREFERRED_SUBTITLE_LANGUAGE": "Langue des sous-titres préférée",
         "PREFERRED_SUBTITLE_LANGUAGE_DESCRIPTION": "Les sous-titres dans cette langue sont choisis d'office quand le titre en a.",
         "PREFERRED_LANGUAGE_NONE": "Aucune",
-        "FILM_PICTURE_FORMAT": "Format de l'image des films",
-        "FILM_PICTURE_FORMAT_DESCRIPTION": "Remplie : tout l'écran, les bords de l'image coupés. Agrandie : coupe aussi les bandes noires du fichier. Un film réglé à la main garde le sien.",
-        "SERIES_PICTURE_FORMAT": "Format de l'image des séries",
-        "SERIES_PICTURE_FORMAT_DESCRIPTION": "Remplie ou Agrandie coupe le haut et le bas d'une vieille série en 4:3. Une série réglée à la main garde le sien.",
-        "CHANNEL_PICTURE_FORMAT": "Format de l'image des chaînes",
-        "CHANNEL_PICTURE_FORMAT_DESCRIPTION": "Remplie ou Agrandie coupe le haut et le bas d'une chaîne en 4:3. Une chaîne réglée à la main garde le sien.",
         "AGE_RATING_COUNTRY_LABEL": "Pays de classification par âge",
         "AGE_RATING_COUNTRY_DESCRIPTION": "Choisis le pays de classification. Sans donnée locale, les données américaines ou du fournisseur peuvent être utilisées.",
         "AGE_RATING_COUNTRY_AUTO": "Automatique — {{country}}",
@@ -796,6 +789,8 @@
             "ASPECT_FILLED": "Remplie",
             "ASPECT_ENLARGED": "Agrandie",
             "ASPECT_STRETCHED": "Étirée",
+            "RTX_VIDEO": "Image améliorée par ta carte",
+            "RTX_VIDEO_NOTE": "Ta carte RTX peut rendre plus nets les films en 720 et en 1080. Dans l'app NVIDIA, ouvre Système, puis Vidéo, et allume « Super Resolution » ; « Afficher l'indicateur d'état sur la vidéo » te montre quand elle agit.",
             "ENTER_PICTURE_IN_PICTURE": "Activer le mode image dans l’image",
             "EXIT_PICTURE_IN_PICTURE": "Quitter le mode image dans l’image",
             "ENTER_FULLSCREEN": "Passer en plein écran",
@@ -875,14 +870,12 @@
         },
         "ACCOUNT_FULL": {
             "TITLE": "Compte plein",
-            "HEADLINE": "Plus de place libre sur ton compte pour l’instant",
-            "DESCRIPTION": "Ta lecture s’est coupée : quelqu’un regarde ailleurs avec ce compte, ou ton fournisseur n’a pas encore rendu ta place. Pour ne couper personne, l’app attend : elle reprend seule si une place se libère dans les 6 minutes.",
+            "HEADLINE": "Ce compte est déjà utilisé sur un autre appareil",
+            "DESCRIPTION": "Ta lecture s’est coupée : quelqu’un regarde ailleurs avec ce compte, ou ton fournisseur n’a pas encore rendu ta place. L’app n’a rien relancé, pour ne couper personne.",
             "RETRY_HINT": "Reprend à la même seconde, mais peut couper l’autre personne"
         },
         "CUT_RESTART": {
-            "RECONNECTING": "Reconnexion…",
-            "CHANNEL_DOWN": "La chaîne est coupée, je réessaie",
-            "STOP": "Arrêter"
+            "RECONNECTING": "Reconnexion…"
         },
         "ACCOUNT_IN_USE": {
             "TITLE": "Quelqu’un est déjà sur ce compte",
@@ -1436,7 +1429,7 @@
             "ERROR_TITLE": "La recherche a échoué",
             "ERROR_DESCRIPTION": "Ta recherche et tes filtres sont conservés. Réessaie.",
             "INITIAL_TITLE": "Rechercher du contenu",
-            "INITIAL_DESCRIPTION": "Saisis au moins 3 caractères pour effectuer une recherche dans la TV en direct, les films et les séries.",
+            "INITIAL_DESCRIPTION": "Saisis le nom d’une chaîne, d’un film ou d’une série.",
             "RESULTS_FOUND": "{{count}} résultats trouvés",
             "RESULTS_FOUND_ONE": "1 résultat trouvé",
             "NO_RESULTS_FOR": "Aucun résultat trouvé pour \"{{term}}\"",
@@ -1444,10 +1437,16 @@
             "STALKER_INITIAL_DESCRIPTION": "Saisis le titre d’un film ou d’une série pour rechercher dans ce compte.",
             "KINDS_LABEL": "Chercher parmi les films ou les séries",
             "GROUP_CATALOG": "Direct, Films et Séries",
+            "GROUP_PEOPLE": "Acteurs et réalisateurs",
             "GROUP_DOWNLOADS": "Téléchargements",
             "GROUP_FAVORITES": "Favoris",
             "GROUP_RECENT": "Historique",
             "GROUP_SOURCES": "Comptes",
+            "GROUP_TV": "À la télé",
+            "TV_NOW": "{{channel}} · en ce moment, jusqu’à {{time}}",
+            "TV_TODAY": "{{channel}} · aujourd’hui à {{time}}",
+            "TV_TOMORROW": "{{channel}} · demain à {{time}}",
+            "TV_DAY": "{{channel}} · {{day}} à {{time}}",
             "WAIT": {
                 "ASK": "Me prévenir quand il arrive",
                 "HINT": "Aurora refait cette recherche à chaque mise à jour du catalogue.",
@@ -1685,7 +1684,8 @@
         },
         "MINI_FLOAT": {
             "ALWAYS_ON_TOP": "Toujours au-dessus",
-            "OPEN_APP": "Ouvrir Aurora"
+            "OPEN_APP": "Ouvrir Aurora",
+            "NEXT_CHANNEL": "Chaîne suivante"
         },
         "REQUEST_ERRORS": {
             "XTREAM": "Échec de la requête Xtream : {{message}}",
@@ -1828,8 +1828,6 @@
             },
             "CHOOSE_COLUMN": "Choisir",
             "CHOOSE": "Choisir {{title}}",
-            "CHOOSE_FINISHED": "Choisir ce qui est fini",
-            "CHOOSE_FINISHED_HINT": "Coche ce que tu as vu en entier. Rien n’est effacé avant ton accord.",
             "CHOSEN_LABEL": "Ce qui est choisi",
             "CHOSEN_ONE": "1 choisi · {{size}}",
             "CHOSEN_OTHER": "{{count}} choisis · {{size}}",
@@ -1851,7 +1849,7 @@
                 "REASON": {
                     "NOT_FOUND": "déjà retiré de la liste",
                     "NOT_FINISHED": "téléchargement pas fini",
-                    "BUSY": "téléchargement ou déplacement en cours",
+                    "BUSY": "téléchargement en cours",
                     "NOT_MEDIA": "pas un fichier vidéo ou audio",
                     "SHARED_PATH": "utilisé aussi par un autre téléchargement ou un enregistrement",
                     "MISSING": "fichier déjà absent du disque",
@@ -1865,36 +1863,6 @@
             },
             "EMPTY_TITLE": "Rien sur le disque pour l’instant",
             "EMPTY_BODY": "Un film ou un épisode téléchargé arrive ici dès qu’il est fini."
-        },
-        "RELOCATE": {
-            "ACTION": "Déplacer vers…",
-            "MOVING": "Déplacement de « {{title}} »",
-            "STOP": "Arrêter",
-            "MOVED_ONE": "1 fichier déplacé dans {{folder}}",
-            "MOVED_OTHER": "{{count}} fichiers déplacés dans {{folder}}",
-            "LEFTOVER": "l’ancien fichier est ouvert dans un lecteur : Aurora l’effacera à son prochain lancement",
-            "UNMOVED_ONE": "1 fichier resté à sa place : {{reasons}}",
-            "UNMOVED_OTHER": "{{count}} fichiers restés à leur place : {{reasons}}",
-            "NO_ROOM": "Rien n’a bougé : il faut {{needed}} libres sur ce disque, il en reste {{free}}",
-            "BUSY": "Un déplacement est déjà en cours",
-            "FOLDER_REFUSED": "Rien n’a bougé : Windows refuse d’écrire dans ce dossier",
-            "UNAVAILABLE": "Le déplacement n’a pas pu se faire",
-            "REASON": {
-                "SAME_FOLDER": "déjà dans ce dossier",
-                "NO_ROOM": "plus de place sur le disque",
-                "TOO_LARGE": "ce disque refuse les fichiers de plus de 4 Go",
-                "STOPPED": "tu as arrêté",
-                "FAILED": "Windows a refusé le déplacement"
-            }
-        },
-        "FIND_FILE": {
-            "ACTION": "Retrouver le fichier…",
-            "ARIA": "Retrouver le fichier de {{title}}",
-            "FOUND_ONE": "Fichier retrouvé : il est dans « Sur le disque »",
-            "FOUND_OTHER": "{{count}} fichiers retrouvés : ils sont dans « Sur le disque »",
-            "REFUSED": "Ce n’est pas le bon fichier : {{reason}}",
-            "SIZE_CHANGED": "il n’a pas la taille du fichier téléchargé",
-            "UNAVAILABLE": "Le fichier n’a pas pu être retrouvé"
         },
         "BYTES_OF": "{{done}} sur {{total}}",
         "THROUGHPUT": {
@@ -1997,13 +1965,7 @@
             "RESTART_ARCHIVE": "Retélécharger {{title}} depuis le début"
         },
         "DOWNLOAD_AGAIN": "Retélécharger",
-        "SPACE": {
-            "FREE": "{{size}} de libre",
-            "WAITS": "Pas assez de place : il faut {{size}} de libre sur ce disque. Il repartira tout seul.",
-            "NOTICE": "Pas assez de place pour « {{title}} » : il faut {{size}} de libre. Il repartira tout seul."
-        },
         "FAILURE": {
-            "TOO_LARGE": "Ce disque refuse les fichiers de plus de 4 Go. Choisis un dossier sur un autre disque, puis réessaie.",
             "DISK_FULL": "Ton disque est plein : fais de la place, puis réessaie.",
             "DISK_WRITE": "Ton disque n’a pas pu écrire ce fichier : vérifie qu’il est bien branché, puis réessaie.",
             "CONNECTION_LOST": "La connexion s’est coupée avant la fin. Réessaie.",
@@ -2012,7 +1974,7 @@
             "NOT_FOUND": "Ton fournisseur ne trouve pas ce fichier. Réessaie plus tard.",
             "NOT_A_FILM": "Ton fournisseur a envoyé un message au lieu de la vidéo. Vérifie ton compte, puis réessaie.",
             "UNREACHABLE": "Ton fournisseur ne répond pas. Vérifie ta connexion, puis réessaie.",
-            "ACCOUNT_IN_USE": "Ton compte est occupé, ou il compte encore ta dernière lecture (environ 5 min). Il partira tout seul.",
+            "ACCOUNT_IN_USE": "Ton compte est occupé. Il repartira tout seul dès que la place sera libre.",
             "ARCHIVE": "L’archive n’est pas arrivée en entier : connexion coupée, émission plus disponible ou disque plein. Réessaie."
         },
         "ARCHIVE_RESTART_NOTE": "Après une interruption, le téléchargement de l’archive reprend depuis le début.",
@@ -2828,8 +2790,6 @@
     },
     "NATIVE": {
         "SELECT_DOWNLOAD_FOLDER": "Choisir le dossier des téléchargements",
-        "MOVE_DOWNLOADS": "Déplacer vers quel dossier ?",
-        "FIND_DOWNLOAD": "Retrouver « {{name}} »",
         "PLAYLIST_FILES": "Playlists",
         "ALL_FILES": "Tous les fichiers",
         "LOCAL_EPG_TITLE": "Autoriser ce fichier de guide ?",

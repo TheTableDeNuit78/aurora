@@ -350,7 +350,7 @@ test.describe('Aurora: a film its provider no longer sends (3R-DIAG-CONTENEUR-PA
 
             // The place given back: the film again, by itself.
             shared.account.taken = 0;
-            await expect(banner).toHaveCount(0, { timeout: 45_000 });
+            await expect(banner).toHaveCount(0, { timeout: 30_000 });
             await expect.poll(second, { timeout: 30_000 }).toBeGreaterThan(0);
             // read once: waiting would let a film started over get there
             expect(await second()).toBeGreaterThan(stoppedAt - 2);

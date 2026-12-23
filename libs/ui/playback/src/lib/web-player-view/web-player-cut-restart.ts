@@ -34,18 +34,13 @@ export const CUT_RESTART_SETTLED_MS = 30_000;
 
 /**
  * « Compte plein » is on screen: the place is asked again this often, this
- * many times — six minutes in all, as for a channel (idea 46). Zapping cannot
- * fool it: the provider counts a stream somebody stopped 305 to 307 s more
- * (`RELEASED_STREAM_GRACE_MS`), so a free place means nobody watched for five
- * minutes.
- *
- * 3R-COMPTE-PLEIN-DIT-DE-NOUS-MEMES-F1: one minute was never enough. A film
- * its server closed, nobody else on the account, was still counted 302 s
- * later (measured on 23 Dec 2026 at 04:20): the place the film waits for may
- * be its own.
+ * many times. One minute, not more: a film must not start by itself in a room
+ * he left. Zapping cannot fool it: the provider counts a stream somebody
+ * stopped 305 to 307 s more (`RELEASED_STREAM_GRACE_MS`), so a free place
+ * means nobody watched for five minutes.
  */
-export const PLACE_ASKED_AGAIN_MS = 30_000;
-export const PLACE_ASKED_AGAIN_TIMES = 12;
+export const PLACE_ASKED_AGAIN_MS = 10_000;
+export const PLACE_ASKED_AGAIN_TIMES = 6;
 
 /**
  * {@link WebPlayerCutRestart.mayGoOn}: an account that does not answer is
@@ -335,8 +330,7 @@ export class WebPlayerCutRestart {
             this.played = false;
             this.playingSince = null;
             this.blind = false;
-            // The same film chosen again keeps its address: its place too.
-            this.giveBack();
+            this.lost = false;
             this.allowed = false;
         }
         // Its own restart is already `starting`: only that one goes on.
@@ -405,17 +399,13 @@ export class WebPlayerCutRestart {
         if (!this.wait(issue)) this.stopTrying(issue, 'failed');
     }
 
-    /**
-     * « Compte plein » is up: the place asked again. Not while the app is
-     * hidden, or a phone's screen off: no film starts by itself in his pocket.
-     */
+    /** « Compte plein » is up: the place asked again, for a minute. */
     private watchPlace(issue: PlaybackDiagnostic, left: number): void {
         if (left <= 0) return;
         this.later(PLACE_ASKED_AGAIN_MS, async (ticket) => {
-            const place =
-                this.deps.offline() || document.visibilityState === 'hidden'
-                    ? 'unreachable'
-                    : await this.askPlace();
+            const place = this.deps.offline()
+                ? 'unreachable'
+                : await this.askPlace();
             if (ticket !== this.ticket) return;
             if (place !== 'free') return this.watchPlace(issue, left - 1);
             this.place = place;

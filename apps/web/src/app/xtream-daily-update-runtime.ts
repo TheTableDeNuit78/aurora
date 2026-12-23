@@ -491,7 +491,7 @@ function followPlayback(injector: Injector): Promise<PlaybackFollower> {
         // In its own chunk, as everywhere in this app (`main.ts`): the
         // players' library is loaded lazily, never imported statically
         // (@nx/enforce-module-boundaries).
-        follower = import('@iptvnator/ui/playback/playing-anywhere').then(
+        follower = import('@iptvnator/ui/playback/playing-streams').then(
             ({ PlayingAnywhereService }) =>
                 runInInjectionContext(
                     injector,

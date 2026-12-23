@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+@@ -92,7 +92,7 @@ export class XtreamLiveGuideService {
+         });
+         effect(() => {
+             const awaited = this.awaited();
+-            if (!awaited || !this.available() || !awaited.isItsChannel())
++            if (!awaited || !awaited.isItsChannel())
+                 return;
+             untracked(() => {
+                 this.awaited.set(null);

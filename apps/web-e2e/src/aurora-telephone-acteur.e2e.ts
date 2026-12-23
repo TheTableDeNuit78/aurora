@@ -21,6 +21,8 @@ import {
  *
  * Capture (`CAPTURE_DIR`, `CAPTURE_TAG`) :
  * 3R-TEL-ACTEUR-NOM-SOUS-AFFICHE-F6-<tag>.png, la rangée « Dans ton IPTV ».
+ * Et recherche-personne-<ecran>.png, rangées par l'essai : son nom tapé dans la
+ * Recherche (l'idée 116).
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium --grep @telephone`.
  */
@@ -37,6 +39,18 @@ const BIO =
     'au cinéma comme à la télévision, et a fondé un studio qui a reçu plusieurs prix. ' +
     'Elle a aussi écrit le scénario de plusieurs films, dont un film d’horreur remarqué. ' +
     'Elle vit entre Paris et Montréal.';
+
+/** Qui TMDB trouve par son nom : la page garde celui que le mot tapé nomme. */
+const TROUVES = [
+    { id: PERSONNE, name: 'Mara Venn', connuPour: 'Black Harbor' },
+    { id: 7001, name: 'Nadia Harbor', connuPour: 'Crimson Skylark' },
+].map(({ id, name, connuPour }) => ({
+    id,
+    name,
+    profile_path: '/photo.jpg',
+    popularity: 8,
+    known_for: [{ id: ORIGINE, title: connuPour, vote_count: 5000 }],
+}));
 
 const film = (
     id: number,
@@ -69,7 +83,11 @@ async function servirTmdb(page: Page): Promise<void> {
     await page.route('https://api.themoviedb.org/**', (route) => {
         const chemin = new URL(route.request().url()).pathname;
         if (!chemin.includes('/person/'))
-            return route.fulfill({ json: { results: [] } });
+            return route.fulfill({
+                json: {
+                    results: chemin.endsWith('/search/person') ? TROUVES : [],
+                },
+            });
         return route.fulfill({
             json: {
                 id: PERSONNE,
@@ -168,6 +186,60 @@ async function boite(locator: Locator) {
     const b = await locator.boundingBox();
     if (!b) throw new Error('élément sans boîte');
     return b;
+}
+
+/**
+ * L'idée 116 : « tu tapes « Jason Statham » : sa photo sort en haut des
+ * résultats, et un clic ouvre sa fiche, avec ses films qui sont chez toi ».
+ * Une partie du nom, au-dessus des titres trouvés, son titre à `marge` px de
+ * leur bord ; puis le nom entier, sans « Aucun résultat », et sa fiche.
+ */
+async function chercherParSonNom(
+    page: Page,
+    marge: number,
+    ecran: 'telephone' | 'pc'
+): Promise<void> {
+    const recherche = page.url().replace(/\/actor\/.*$/, '/search');
+    const rangee = page.getByTestId('search-people');
+    const personnes = rangee.locator('.person');
+
+    await page.goto(`${recherche}?q=harbor`);
+    const affiche = page
+        .locator('app-search-results .results-grid app-content-card')
+        .first();
+    await expect(affiche).toBeVisible({ timeout: 30_000 });
+    await expect(personnes).toHaveCount(1);
+    await expect(personnes).toContainText('Nadia Harbor');
+    await expect(personnes).toContainText('Crimson Skylark');
+    const titre = rangee.getByRole('heading');
+    await expect(titre).toHaveText('Acteurs et réalisateurs');
+    const [t, r, a] = [
+        await boite(titre),
+        await boite(rangee),
+        await boite(affiche),
+    ];
+    expect(Math.round(t.x - a.x)).toBe(marge);
+    expect(r.y + r.height).toBeLessThan(a.y);
+    // Une rangée de fiche va jusqu'aux bords : ici, la liste ne glisse pas.
+    expect(
+        await page
+            .locator('app-search-results .results-container')
+            .evaluate((liste) => liste.scrollWidth - liste.clientWidth)
+    ).toBe(0);
+    await page.screenshot({
+        path: test.info().outputPath(`recherche-personne-${ecran}.png`),
+    });
+
+    await page.goto(`${recherche}?q=mara%20venn`);
+    await expect(personnes).toContainText('Mara Venn', { timeout: 30_000 });
+    await expect(page.locator('app-search-results')).not.toContainText(
+        'Aucun résultat'
+    );
+    await personnes.click();
+    await expect(page).toHaveURL(new RegExp(`/actor/${PERSONNE}$`));
+    await expect(page.locator('app-actor-view h1')).toHaveText('Mara Venn', {
+        timeout: 20_000,
+    });
 }
 
 /** La capture de la case (avant : sur l'ancien code ; après : le neuf). */
@@ -363,10 +435,14 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
             const derniere = await boite(grille.last());
             expect(derniere.y + derniere.height).toBeLessThanOrEqual(onglet.y);
         });
+
+        await test.step('son nom tapé dans la Recherche : sa photo au-dessus des titres, puis sa fiche', async () => {
+            await chercherParSonNom(page, 0, 'telephone');
+        });
     });
 });
 
-test('@telephone sur le PC, la fiche d’un acteur ne change pas', async ({
+test('@telephone sur le PC, la fiche d’un acteur ne change pas, et son nom tapé dans la Recherche l’ouvre', async ({
     page,
 }) => {
     test.setTimeout(90_000);
@@ -382,4 +458,5 @@ test('@telephone sur le PC, la fiche d’un acteur ne change pas', async ({
         (await boite(vue.locator('.actor-view__row--iptv .actor-card').first()))
             .width
     ).toBe(132);
+    await chercherParSonNom(page, 8, 'pc');
 });

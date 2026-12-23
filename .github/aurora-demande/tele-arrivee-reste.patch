@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+@@ -151,7 +151,6 @@ export class XtreamLiveGuideService {
+                     '.epg-guide-host, app-epg-guide-now-playing'
+                 ));
+         this.isOpen.set(false);
+-        this.arrival.set(null);
+         this.source.close();
+         if (restoreFocus && !this.destroyRef.destroyed) {
+             const previous = this.returnFocus;

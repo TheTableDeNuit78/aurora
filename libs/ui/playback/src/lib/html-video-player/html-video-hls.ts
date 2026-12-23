@@ -1,6 +1,6 @@
 import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
 import { HlsFatalRecovery } from '../web-video-support/hls-fatal-recovery';
-import { hlsWorkerConfig } from '../web-video-support/hls-worker-config';
+import { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
 import type { HtmlVideoMpegTsConfig } from './html-video-mpegts';
 import {
     emitFatalHlsPlaybackError,
@@ -17,6 +17,8 @@ export class HtmlVideoHls {
     /** The engine playing now; null between channels. */
     player: Hls | null = null;
     private recovery: HlsFatalRecovery | null = null;
+    /** Hands the worker that cuts a channel up to the next channel. */
+    private readonly handover = new HlsWorkerHandover();
 
     /** What both live engines ask of the player is the same. */
     constructor(private readonly config: HtmlVideoMpegTsConfig) {}
@@ -26,14 +28,13 @@ export class HtmlVideoHls {
      * media attachment and loading.
      */
     start(url: string, beforeLoad: (hls: Hls) => void): void {
-        const hls = new Hls(hlsWorkerConfig());
+        const hls = this.handover.start();
         this.player = hls;
         this.recovery = new HlsFatalRecovery(hls, {
             url,
             isLive: () => this.config.isLive(),
             play: () => this.config.play(),
             onReconnecting: () => this.config.onReconnecting?.(),
-            askPlace: this.config.askPlace?.(),
         });
         // A replaced engine's late events are not the channel's.
         hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
@@ -56,7 +57,12 @@ export class HtmlVideoHls {
         this.recovery = null;
         const hls = this.player;
         this.player = null;
-        hls?.destroy();
+        if (hls) this.handover.leave(hls);
+    }
+
+    /** No hls.js channel follows: the worker ends too. */
+    release(): void {
+        this.handover.release();
     }
 
     private handleManifestParsed(url: string, data: ManifestParsedData): void {
@@ -68,13 +74,12 @@ export class HtmlVideoHls {
     }
 
     private handleError(url: string, data: ErrorData): void {
-        const fail = (): void =>
-            emitFatalHlsPlaybackError(
-                url,
-                data,
-                this.config.emitPlaybackIssue,
-                this.player?.levels ?? []
-            );
-        if (!this.recovery?.handle(data, fail)) fail();
+        if (this.recovery?.handle(data)) return;
+        emitFatalHlsPlaybackError(
+            url,
+            data,
+            this.config.emitPlaybackIssue,
+            this.player?.levels ?? []
+        );
     }
 }

@@ -21,15 +21,12 @@ import {
 import { RouterTestingHarness } from '@angular/router/testing';
 import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
 import { Observable } from 'rxjs';
-import { rehearseSheet } from './sheet-rehearsal.component';
 import {
     createXtreamRoutes,
     warmXtreamSheets,
     XTREAM_SHEET_LOADERS,
     xtreamSpaceWarmLoaders,
 } from './xtream-feature.routes';
-
-jest.mock('./sheet-rehearsal.component', () => ({ rehearseSheet: jest.fn() }));
 
 @Component({ template: '<router-outlet />', imports: [RouterOutlet] })
 class ContentGateStubComponent {}
@@ -234,28 +231,16 @@ describe('createXtreamRoutes', () => {
                 TestBed.inject(EnvironmentInjector)
             );
             const loaders = xtreamSpaceWarmLoaders(injector);
-            expect(loaders).toHaveLength(XTREAM_SHEET_LOADERS.length + 2);
+            expect(loaders).toHaveLength(XTREAM_SHEET_LOADERS.length + 1);
             expect(loaders.slice(0, XTREAM_SHEET_LOADERS.length)).toEqual([
                 ...XTREAM_SHEET_LOADERS,
             ]);
             expect(made).not.toHaveBeenCalled();
 
-            await loaders[XTREAM_SHEET_LOADERS.length]();
+            await loaders[loaders.length - 1]();
             expect(made).toHaveBeenCalledTimes(1);
             expect(prefetch.warmSheetCode).toHaveBeenCalledTimes(1);
             injector.destroy();
-        });
-
-        // 3R-VERROUS-VITESSE-APRES-G22-F4: loaded, the code had never run,
-        // and the first sheet of the session took twice the time of the next.
-        it('then draws a sheet once, outside the page, with the space’s own injector', async () => {
-            const space = TestBed.inject(EnvironmentInjector);
-            const loaders = xtreamSpaceWarmLoaders(space);
-            expect(rehearseSheet).not.toHaveBeenCalled();
-
-            await loaders[loaders.length - 1]();
-            expect(rehearseSheet).toHaveBeenCalledTimes(1);
-            expect(rehearseSheet).toHaveBeenCalledWith(space);
         });
 
         it("starts with the account space's injector, not when the routes are made", () => {

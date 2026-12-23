@@ -8,6 +8,7 @@ import {
     HOSTED_SERVER_TMDB_KEY,
     type HostedMirrorIncoming,
     type HostedMirrorWatchedChanged,
+    type ProgrammeSearchRequest,
 } from '@iptvnator/shared/interfaces';
 import { createAppMenuListener } from './app-menu-listener';
 import { firebaseBackupPasswordPorts } from './firebase-backup-password.preload';
@@ -36,6 +37,7 @@ import {
     WINDOW_BACK_REQUESTED,
     WINDOW_FOCUS_APP,
     WINDOW_MINI_FLOAT_ON_TOP,
+    WINDOW_MINI_FLOAT_POINTER,
     WINDOW_SET_NATIVE_THEME,
     FIREBASE_BACKUP_CONNECT,
     FIREBASE_BACKUP_DISCONNECT,
@@ -67,7 +69,6 @@ import type {
     ElectronBridgeDbOperationEvent,
     ElectronBridgeDownloadStartPayload,
     ElectronDownloadMovePlacement,
-    ElectronDownloadRelocationProgress,
     ElectronBridgeCurrentProgramsOptions,
     ElectronBridgeEpgGuideWindow,
     ElectronBridgeEpgLookupOptions,
@@ -331,8 +332,10 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke(HOSTED_SERVER_TMDB_KEY, key),
     // C407 D: the PC's own stops, kept in memory for its phone; and what it
     // reads now, when it reads (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1).
-    hostedServerPcStops: (stops, ...more) =>
-        ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops, ...more),
+    hostedServerPcStops: (stops, playing) =>
+        playing === undefined
+            ? ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops)
+            : ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops, playing),
     // T3 (C245 b): the phone's accounts, written by the PC page.
     onHostedMirrorIncoming: (callback) => {
         const handler = (
@@ -502,6 +505,12 @@ const electronApi: ElectronBridgeApi = {
     focusAppWindow: () => ipcRenderer.invoke(WINDOW_FOCUS_APP),
     setMiniFloatOnTop: (onTop: boolean) =>
         ipcRenderer.invoke(WINDOW_MINI_FLOAT_ON_TOP, onTop === true),
+    onMiniFloatPointer: (callback: (over: boolean) => void) => {
+        const handler = (_event: Electron.IpcRendererEvent, over: unknown) =>
+            callback(over === true);
+        ipcRenderer.on(WINDOW_MINI_FLOAT_POINTER, handler);
+        return () => ipcRenderer.off(WINDOW_MINI_FLOAT_POINTER, handler);
+    },
     toggleFullScreenWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_FULLSCREEN),
     databaseCheckRunning: () => ipcRenderer.invoke(DATABASE_CHECK_RUNNING),
     onWindowBackRequested: (
@@ -859,6 +868,8 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_COUNT_CONTENT_BY_TYPE', playlistId),
     dbTitlesToldApartByCountry: (playlistId: string) =>
         ipcRenderer.invoke('DB_TITLES_TOLD_APART_BY_COUNTRY', playlistId),
+    dbSearchProgrammes: (request: ProgrammeSearchRequest) =>
+        ipcRenderer.invoke('DB_SEARCH_PROGRAMMES', request),
     dbGetContent: (playlistId: string, type: string, form?: 'columns') =>
         ipcRenderer.invoke(
             'DB_GET_CONTENT',
@@ -1223,22 +1234,6 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DOWNLOADS_SPEED_TEST_CANCEL'),
     downloadsDeleteFiles: (downloadIds: number[]) =>
         ipcRenderer.invoke('DOWNLOADS_DELETE_FILES', downloadIds),
-    downloadsRelocateFiles: (downloadIds: number[]) =>
-        ipcRenderer.invoke('DOWNLOADS_RELOCATE_FILES', downloadIds),
-    downloadsStopRelocation: () =>
-        ipcRenderer.invoke('DOWNLOADS_STOP_RELOCATION'),
-    downloadsFindFile: (downloadId: number) =>
-        ipcRenderer.invoke('DOWNLOADS_FIND_FILE', downloadId),
-    onDownloadsRelocateProgress: (
-        callback: (progress: ElectronDownloadRelocationProgress) => void
-    ) => {
-        const handler = (
-            _event: unknown,
-            progress: ElectronDownloadRelocationProgress
-        ) => callback(progress);
-        ipcRenderer.on('DOWNLOADS_RELOCATE_PROGRESS', handler);
-        return () => ipcRenderer.off('DOWNLOADS_RELOCATE_PROGRESS', handler);
-    },
     downloadsRemoveFile: (downloadId: number, mode: 'trash' | 'permanent') =>
         ipcRenderer.invoke('DOWNLOADS_REMOVE_FILE', downloadId, mode),
     downloadsRedownloadFile: (downloadId: number) =>
@@ -1258,7 +1253,6 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DOWNLOADS_GET_DEFAULT_FOLDER'),
     downloadsFolderExists: (folder: string) =>
         ipcRenderer.invoke('DOWNLOADS_FOLDER_EXISTS', folder),
-    downloadsDiskSpace: () => ipcRenderer.invoke('DOWNLOADS_DISK_SPACE'),
     downloadsSelectFolder: (defaultPath?: string) =>
         ipcRenderer.invoke('DOWNLOADS_SELECT_FOLDER', defaultPath),
     downloadsRevealFile: (filePath: string) =>

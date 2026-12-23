@@ -16,6 +16,12 @@ const soundTracks = {
     tracks: [{ language: 'fre', title: 'VFF' }],
     complete: false,
 };
+const programmeSearch = {
+    playlistId,
+    term: 'koh lanta',
+    nowMs: 1_766_520_000_000,
+    excludeHidden: true,
+};
 const playlist = { id: playlistId, name: 'Playlist', type: 'xtream' };
 const playlists = [playlist];
 const playlistUpdates = { name: 'Updated playlist' };
@@ -242,6 +248,11 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         operation: 'DB_TITLES_TOLD_APART_BY_COUNTRY',
         args: [playlistId],
         payload: { playlistId },
+    },
+    {
+        operation: 'DB_SEARCH_PROGRAMMES',
+        args: [programmeSearch],
+        payload: programmeSearch,
     },
     {
         operation: 'DB_GET_CONTENT',

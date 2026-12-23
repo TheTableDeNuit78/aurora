@@ -37,9 +37,9 @@ export interface HeldAnswer {
  * 5-RECHERCHE-FILTRES-F3: each search used to empty the page to a spinner,
  * then draw the new list. At one search a letter, that blinks under the
  * typing. The last answer stays instead — a list, « Aucun résultat » for the
- * term it was found for, or the page's start while the term was too short —
- * until the next one lands. A search that lasts says so: past
- * `SEARCH_HOLD_MS`, the spinner.
+ * term it was found for, or the page's start while the term was too short or
+ * its two letters found nothing (idea 117) — until the next one lands. A
+ * search that lasts says so: past `SEARCH_HOLD_MS`, the spinner.
  *
  * Nothing answered yet, a failed search, or an empty catalog still loading
  * (`waitsForCatalog`): nothing to hold, the spinner at once.

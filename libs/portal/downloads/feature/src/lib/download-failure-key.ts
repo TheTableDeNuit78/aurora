@@ -1,6 +1,6 @@
 /**
- * The main process names its failures in English (`download-disk-space.ts`,
- * `download-disk-write.ts`, `download-not-a-film.ts`, `download-transfer-errors.ts`,
+ * The main process names its failures in English (`download-disk-write.ts`,
+ * `download-not-a-film.ts`, `download-transfer-errors.ts`,
  * `download-recovery.ts`); the list says the
  * ones it knows in the app's language, any other as it came.
  */
@@ -8,7 +8,6 @@ const FAILURE_KEYS: readonly (readonly [RegExp, string])[] = [
     // Node's own message too: the last step (moving the file) hands it over.
     [/^(DOWNLOAD_DISK_FULL|ENOSPC)\b/, 'DOWNLOADS.FAILURE.DISK_FULL'],
     [/^DOWNLOAD_DISK_WRITE_FAILED\b/, 'DOWNLOADS.FAILURE.DISK_WRITE'],
-    [/^DOWNLOAD_TOO_LARGE_FOR_DISK\b/, 'DOWNLOADS.FAILURE.TOO_LARGE'],
     [
         /^(DOWNLOAD_NETWORK_INTERRUPTED\b|Transfer ended before the advertised size)/,
         'DOWNLOADS.FAILURE.CONNECTION_LOST',
