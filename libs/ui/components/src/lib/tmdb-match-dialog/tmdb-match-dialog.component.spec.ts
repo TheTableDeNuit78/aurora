@@ -620,13 +620,19 @@ describe('TmdbMatchDialogComponent', () => {
         });
 
         it('leaves nothing behind once closed', async () => {
+            makers.mockClear();
+            component.setQuery('ba');
+            answers[1]([named(2)]);
+            await draw();
+            await draw();
+            // On screen: who made it waits for the pause, a search is out.
             component.setQuery('bat');
             fixture!.destroy();
             fixture = undefined;
-            expect(jest.getTimerCount()).toBe(0);
-            answers[1]([named(2)]);
+            answers[2]([named(3)]);
             await jest.advanceTimersByTimeAsync(300);
-            expect(component.results()).toEqual([named(1)]);
+            expect(component.results()).toEqual([named(2)]);
+            expect(makers).not.toHaveBeenCalled();
         });
     });
 

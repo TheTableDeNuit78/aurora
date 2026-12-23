@@ -12,10 +12,10 @@ index 1117a485..094e1d7e 100644
                          {{ 'TMDB_MATCH.LOADING' | translate }}
                      </p>
 diff --git a/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts b/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts
-index 9e7cbb60..b491a25c 100644
+index c55cfc29..b491a25c 100644
 --- a/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts
 +++ b/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts
-@@ -490,144 +490,32 @@ describe('TmdbMatchDialogComponent', () => {
+@@ -490,150 +490,32 @@ describe('TmdbMatchDialogComponent', () => {
          expect(save).toHaveBeenCalledWith(data.identity, { mode: 'provider' });
      });
  
@@ -149,13 +149,19 @@ index 9e7cbb60..b491a25c 100644
 -        });
 -
 -        it('leaves nothing behind once closed', async () => {
+-            makers.mockClear();
+-            component.setQuery('ba');
+-            answers[1]([named(2)]);
+-            await draw();
+-            await draw();
+-            // On screen: who made it waits for the pause, a search is out.
 -            component.setQuery('bat');
 -            fixture!.destroy();
 -            fixture = undefined;
--            expect(jest.getTimerCount()).toBe(0);
--            answers[1]([named(2)]);
+-            answers[2]([named(3)]);
 -            await jest.advanceTimersByTimeAsync(300);
--            expect(component.results()).toEqual([named(1)]);
+-            expect(component.results()).toEqual([named(2)]);
+-            expect(makers).not.toHaveBeenCalled();
 -        });
 +    it('debounces edits, skips short queries and cancels queued searches on close', async () => {
 +        jest.useFakeTimers();

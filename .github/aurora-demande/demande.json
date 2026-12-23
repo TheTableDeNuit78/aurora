@@ -1,26 +1,12 @@
 {
- "source": "110df0c0692cd47a5ba1caf159ba084fc3125ddd",
+ "source": "39ebfd7a7102835ac8d2ba16507ee7880610ae3e",
  "lots": [
-  "f7",
-  "bonne-fiche.cjs",
-  "bonne-fiche-e2e.json"
+  "commit",
+  "bonne-fiche.cjs"
  ],
  "base": "a99f3cf656a63e5d42bfa8abd01c892b110d4c9c",
- "copie": "f7",
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/tmdb-match.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": []
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-tmdb-match.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": []
-  }
- ],
+ "copie": null,
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
