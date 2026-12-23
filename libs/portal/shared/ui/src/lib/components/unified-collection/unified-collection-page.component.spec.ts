@@ -136,29 +136,38 @@ describe('UnifiedCollectionPageComponent', () => {
         }
     );
 
-    // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6
-    it.each(['favorites', 'recent'] as const)(
-        'keeps the %s row the database refuses to take off, and says so',
-        async (mode) => {
-            const item = liveRow('one');
+    // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6, and at the click since
+    // 5-FAVORIS-HISTORIQUE-OTER-AU-CLIC-F1
+    it.each([
+        ['favorites', 'one'],
+        ['recent', 'two'],
+    ] as const)(
+        'takes the %s row "%s" off at the click, back in its place and said once the database refuses',
+        async (mode, taken) => {
+            const uids = ['one', 'two', 'three'];
             (mode === 'favorites'
                 ? favoritesData.getFavorites
                 : recentData.getRecentItems
-            ).mockResolvedValueOnce([item, liveRow('two')]);
+            ).mockResolvedValueOnce(uids.map(liveRow));
             fixture.componentRef.setInput('mode', mode);
             await loaded();
             const page = fixture.componentInstance;
+            const shown = () => page.allItems().map(({ uid }) => uid);
+            let refuse: (error: Error) => void = () => undefined;
             (mode === 'favorites'
                 ? favoritesData.removeFavorite
                 : recentData.removeRecentItem
-            ).mockRejectedValueOnce(new Error('SQLite write failed'));
+            ).mockReturnValueOnce(
+                new Promise<void>((_, reject) => (refuse = reject))
+            );
 
-            await page.onRemoveItem(item);
+            const off = page.onRemoveItem(liveRow(taken));
+            expect(shown()).toEqual(uids.filter((uid) => uid !== taken));
+            expect(snackBar.open).not.toHaveBeenCalled();
+            refuse(new Error('SQLite write failed'));
+            await off;
 
-            expect(page.allItems().map(({ uid }) => uid)).toEqual([
-                'one',
-                'two',
-            ]);
+            expect(shown()).toEqual(uids);
             expect(snackBar.open).toHaveBeenCalledWith(
                 'WORKSPACE.DASHBOARD.ACTION_FAILED',
                 undefined,

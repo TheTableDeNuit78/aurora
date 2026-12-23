@@ -24,7 +24,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
 import {
     GridPosterArtwork,
-    tmdbPosterOf,
+    drawnCardPoster,
 } from '../grid-list/grid-poster-artwork';
 import { PosterDrawnDirective } from '../grid-list/poster-drawn.directive';
 import {
@@ -147,12 +147,13 @@ export class ContentCardComponent {
      * every one broke.
      */
     protected readonly poster = computed(() =>
-        this.artwork.shown(this.posterUrl(), this.type() === 'live', () =>
-            tmdbPosterOf(
-                this.tmdbPosters,
-                { title: this.title() },
-                this.type() ?? ''
-            )
+        drawnCardPoster(
+            this.artwork,
+            this.tmdbPosters,
+            { title: this.title() },
+            this.type() ?? '',
+            this.posterUrl(),
+            this.type() === 'live'
         )
     );
     protected readonly artworkMissing = computed(() => !this.poster());

@@ -19,7 +19,6 @@ import { MatMenuModule } from '@angular/material/menu';
 import { ActivatedRoute } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { map } from 'rxjs';
 import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { dialogSize } from '@iptvnator/ui/components';
 import {
@@ -27,7 +26,10 @@ import {
     SourceStatusService,
     sourceStatusBucket,
 } from '@iptvnator/portal/shared/data-access';
-import { CATALOG_LIST_SEARCH } from '@iptvnator/portal/shared/util';
+import {
+    CATALOG_LIST_SEARCH,
+    injectListSearchTerm,
+} from '@iptvnator/portal/shared/util';
 import {
     PlaylistInfoComponent,
     playlistInfoDialogConfig,
@@ -132,10 +134,7 @@ export class WorkspaceSourcesComponent {
     private readonly currentSort = toSignal(this.sortService.getSortOptions(), {
         requireSync: true,
     });
-    readonly searchQuery = toSignal(
-        this.route.queryParamMap.pipe(map((params) => params.get('q') ?? '')),
-        { initialValue: '' }
-    );
+    readonly searchQuery = injectListSearchTerm(this.route);
     /**
      * Accounts' own field (C200 b, Hugo, 29 Nov 2026 at 18:05: « Q2, oui »):
      * while the bar's magnifier looks through the active account, this one

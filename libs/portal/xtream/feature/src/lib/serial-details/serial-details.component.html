@@ -144,7 +144,7 @@
                 [providerSilent]="titleFailure.providerSilent()"
                 (playbackFailed)="handleInlinePlaybackFailed()"
                 (playbackStarted)="handleInlinePlaybackStarted($event)"
-                (timeUpdate)="handleInlineTimeUpdate($event)"
+                [hearTime]="handleInlineTimeUpdate"
                 (closed)="closeInlinePlayer()"
                 (streamUrlCopied)="showCopyNotification()"
                 [castAvailable]="tvCast.available"
@@ -238,17 +238,22 @@
                                     />
                                 }
                             }
-                            @if (heroPresenter.trailerEmbedUrl()) {
-                                <app-detail-action-button
-                                    variant="secondary"
-                                    icon="smart_display"
-                                    [label]="
-                                        'PORTALS.DETAIL.TRAILER' | translate
-                                    "
-                                    testId="series-trailer"
-                                    (pressed)="heroPresenter.openTrailer()"
-                                />
-                            }
+                            <!-- 3.57 (Hugo, 23 Dec 2026 at 13:46): on every
+                                 sheet; without a trailer, YouTube looks for
+                                 it. -->
+                            <app-detail-action-button
+                                variant="secondary"
+                                icon="smart_display"
+                                [label]="'PORTALS.DETAIL.TRAILER' | translate"
+                                [tooltip]="
+                                    heroPresenter.trailerEmbedUrl()
+                                        ? null
+                                        : ('PORTALS.DETAIL.TRAILER_SEARCH'
+                                          | translate)
+                                "
+                                testId="series-trailer"
+                                (pressed)="heroPresenter.openTrailer()"
+                            />
                             @if (menu.downloadSections().length) {
                                 <app-vod-more-menu
                                     [sections]="menu.downloadSections()"

@@ -164,7 +164,7 @@ describe('SearchResultsComponent — C200 account groups', () => {
                 },
                 {
                     provide: DownloadsService,
-                    useValue: { downloads: signal(DOWNLOADS) },
+                    useValue: { settledDownloads: signal(DOWNLOADS) },
                 },
                 {
                     provide: RuntimeCapabilitiesService,

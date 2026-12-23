@@ -1,8 +1,9 @@
 import { sql, type SQL } from 'drizzle-orm';
 import {
-    normalizeTitleKeys,
+    filmSourceYear,
+    matchFilmSource,
     titleIndexWords,
-    titleYearsCompatible,
+    wantedFilm,
     type VodSourceCandidateRow,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
@@ -97,20 +98,6 @@ export interface FindTitleSourcesRequest {
 }
 
 /**
- * A year written in brackets — "Dune (1984)", the commonest catalog form.
- *
- * `normalizeTitleKeys` strips bracketed segments wholesale, because they
- * usually hold quality and language tags. A year written that way therefore
- * survives in neither key, and both Dunes normalize to exactly "dune" — which
- * the exact tier accepts without ever consulting the year, so failover could
- * switch the user to the other film entirely.
- */
-export function bracketedYear(title: string): number | null {
-    const match = title.match(/[([{]\s*(19\d{2}|20\d{2})\s*[)\]}]/);
-    return match ? Number(match[1]) : null;
-}
-
-/**
  * The playlist the user is already on, removed IN SQL.
  *
  * Filtering it out afterwards is not enough: a playlist that lists the film in
@@ -129,6 +116,28 @@ function excludePlaylistClause(
     return typeof keepContentId === 'number'
         ? sql`AND (cat.playlist_id <> ${excludePlaylistId} OR c.xtream_id = ${keepContentId})`
         : sql`AND cat.playlist_id <> ${excludePlaylistId}`;
+}
+
+/**
+ * Whether the search can find anything: with the open account alone and no
+ * copy of it to keep, every row is left out — after the whole library was
+ * searched, or read from end to end for a title as short as « It »
+ * (5-FICHES-AUTRES-VERSIONS-POUR-RIEN-F4). The account's own other copies are
+ * read apart, below.
+ */
+async function mayBeElsewhere(
+    db: AppDatabase,
+    { excludePlaylistId, keepContentId }: FindTitleSourcesRequest
+): Promise<boolean> {
+    if (!excludePlaylistId || typeof keepContentId === 'number') {
+        return true;
+    }
+    const others = await db.all(sql`
+        SELECT 1 FROM playlists
+        WHERE type = 'xtream' AND id <> ${excludePlaylistId}
+        LIMIT 1
+    `);
+    return others.length > 0;
 }
 
 /**
@@ -153,7 +162,7 @@ function excludePlaylistClause(
  * shortest-title-first because a match is the title plus decoration
  * ("IT (2017) 1080p").
  *
- * Still a necessary-not-sufficient filter — `normalizeTitleKeys` below is what
+ * Still a necessary-not-sufficient filter — `matchFilmSource` below is what
  * confirms a match.
  */
 function scanCandidateQuery(
@@ -236,15 +245,10 @@ export async function findTitleSources(
         return [];
     }
 
-    const wanted = normalizeTitleKeys(rawTitle);
+    const wanted = wantedFilm(rawTitle, request.year);
     if (!wanted.base) {
         return [];
     }
-
-    // The year the caller knows, falling back to a release tag on the title
-    // in either of the two forms providers write it.
-    const wantedYear =
-        request.year ?? wanted.trailingYear ?? bracketedYear(rawTitle);
 
     // Search on the year-stripped form so a portal that tags the year and one
     // that does not still find each other; the year gate below re-tightens it.
@@ -257,15 +261,15 @@ export async function findTitleSources(
         request.keepContentId
     );
 
-    let rows: TitleSourceRow[];
+    let rows: TitleSourceRow[] = [];
     try {
-        rows = matchQuery
-            ? ((await db.all(
-                  ftsCandidateQuery(matchQuery, excludePlaylist)
-              )) as TitleSourceRow[])
-            : ((await db.all(
-                  scanCandidateQuery(words, rawTitle, excludePlaylist)
-              )) as TitleSourceRow[]);
+        if (await mayBeElsewhere(db, request)) {
+            rows = (await db.all(
+                matchQuery
+                    ? ftsCandidateQuery(matchQuery, excludePlaylist)
+                    : scanCandidateQuery(words, rawTitle, excludePlaylist)
+            )) as TitleSourceRow[];
+        }
     } catch {
         // Malformed FTS query for exotic titles — no sources, not a crash
         return [];
@@ -317,34 +321,8 @@ export async function findTitleSources(
             continue;
         }
 
-        const rowKeys = normalizeTitleKeys(row.title);
-        const rowBracketedYear = bracketedYear(row.title);
-        const rowYear = rowKeys.trailingYear ?? rowBracketedYear;
-        // Two films share a title far too often for this to be optional, and
-        // it applies to BOTH tiers: "Dune (1984)" normalizes to exactly the
-        // same string as "Dune", so an exact match says nothing about which
-        // film it is. When each side states a year and they disagree, it is
-        // not the same movie. An unknown year still never blocks.
-        const yearsAgree = titleYearsCompatible(rowYear, wantedYear);
-        // The exact tier reads only the BRACKETED year, though. Reaching it
-        // means both titles are the same string, so any trailing four digits
-        // belong to both — and comparing a number that is part of the NAME
-        // against a release year from metadata rejects the very copy it was
-        // meant to confirm: "Blade Runner 2049" against a stated 2017 vanishes
-        // the moment enrichment lands. Brackets are never part of a name, so
-        // that form still decides.
-        const exactYearsAgree = titleYearsCompatible(
-            rowBracketedYear,
-            wantedYear
-        );
-        const exactMatch =
-            rowKeys.exact !== '' &&
-            rowKeys.exact === wanted.exact &&
-            exactYearsAgree;
-        const baseMatch =
-            !exactMatch && rowKeys.base === wanted.base && yearsAgree;
-
-        if (!exactMatch && !baseMatch) {
+        const match = matchFilmSource(row.title, wanted);
+        if (!match) {
             continue;
         }
 
@@ -361,8 +339,8 @@ export async function findTitleSources(
             xtreamId: row.xtream_id,
             title: row.title,
             posterUrl: row.poster_url,
-            matchConfidence: exactMatch ? 'exact' : 'fuzzy',
-            year: rowYear,
+            matchConfidence: match.confidence,
+            year: match.year,
             categoryNames: categoryNames.get(dedupeKey) ?? [],
         });
     }
@@ -391,9 +369,7 @@ export async function findTitleSources(
             // the listening proved it — by its name in the same year, or by
             // TMDB's number —, or only the picture's quality tells them apart.
             matchConfidence: 'exact',
-            year:
-                normalizeTitleKeys(row.title).trailingYear ??
-                bracketedYear(row.title),
+            year: filmSourceYear(row.title),
             categoryNames: names,
         });
     }

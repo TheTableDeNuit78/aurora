@@ -7,11 +7,12 @@
 //   { source, petits: { verts: [spec], fausses: [{ id, specs, tombe, dit }], formes: [fichier] } }
 //   verts   : chaque fichier d'essais, sans défaut : vert, avec au moins un essai joué ;
 //   fausses : le défaut <id>.patch posé, ses essais joués : celui dont le titre entier porte « tombe » doit tomber ;
-//   formes  : prettier, eslint et les types de ces fichiers.
+//   formes  : prettier, eslint et les types de ces fichiers ;
+//   mesures : deux codes comparés en vitesse sur la même machine (plus bas, « LES MESURES COMPARÉES »).
 // Codes : 0 tout juste ; 1 un rouge ; 2 une panne (pas joué, pas lancé). Une chose pas jouée n'est jamais dite verte.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpus, tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DOSSIER, conclure, direMessage, git, lancer, poser, propre } from './aurora-voie-courte.mjs';
@@ -41,8 +42,11 @@ const enModules = (conf) => conf === WEB_ESM || conf === 'apps/web/jest.config.t
 export function verifier(d, existe = existsSync) {
     const p = d?.petits;
     if (!p || !Array.isArray(p.verts) || !Array.isArray(p.fausses) || !Array.isArray(p.formes)) throw new Error('demande illisible');
-    if (!p.verts.length && !p.fausses.length) throw new Error('demande vide');
-    const bon = (f) => /^(apps|libs|tools)\/[^\s"'`$;&|<>]+\.(spec\.ts|test\.[cm]js)$/.test(f) && !f.includes('..');
+    const mesures = p.mesures ?? [];
+    if (!Array.isArray(mesures)) throw new Error('mesures illisibles');
+    if (!p.verts.length && !p.fausses.length && !mesures.length) throw new Error('demande vide');
+    for (const x of mesures) verifierMesure(x, existe);
+    const bon = (f) => /^(apps|libs|tools|mobile-shell)\/[^\s"'`$;&|<>]+\.(spec\.ts|test\.[cm]js)$/.test(f) && !f.includes('..');
     for (const f of [...p.verts, ...p.fausses.flatMap((x) => x.specs)]) {
         if (!bon(f)) throw new Error(`essai refusé : ${JSON.stringify(f).slice(0, 200)}`);
         if (!existe(f)) throw new Error(`essai absent du code envoyé : ${f}`);
@@ -73,6 +77,8 @@ export function repartir(p, conf = configDe, texte = (f) => readFileSync(f, 'utf
     couper('verts', 'Verts', p.verts, (s) => `${conf(s)} ${s}`, (s) => [s]);
     couper('fausses', 'Fausses', p.fausses, (x) => `${conf(x.specs[0])} ${x.specs[0]}`, (x) => x.specs);
     if (p.formes.length) groupes.push({ nom: 'Formes 1/1', sorte: 'formes', rangs: [], navigateur: false });
+    // une machine par mesure : rien d'autre n'y tourne
+    for (const [i, x] of (p.mesures ?? []).entries()) groupes.push({ nom: `Mesure ${x.id}`, sorte: 'mesures', rangs: [i], navigateur: false });
     return groupes;
 }
 
@@ -113,6 +119,58 @@ export function jugerFausse(x, r, fin = '') {
     if (!tombes.length) return { etat: 'rouge', dit: `${x.id} : LE DÉFAUT PASSE, rien ne tombe (${joues} joué(s)${x.tombe ? ` ; attendu « ${x.tombe} »` : ''})` };
     if (x.tombe && !tombes.some((t) => t.nom.includes(x.tombe))) return { etat: 'rouge', dit: `${x.id} : TOMBE AILLEURS — ${noms} ; attendu « ${x.tombe} »` };
     return { etat: 'vert', dit: `${x.id} : vu — ${noms}${x.tombe ? '' : ' (aucun titre attendu : à lire)'}` };
+}
+
+// ——— LES MESURES COMPARÉES (5-MESURES-COMPAREES-SUR-GITHUB-F2, 23 déc. 2026) : deux codes, la même machine, en alternance.
+//   { id, banc, cle, avant, attendu, fois, tours, dit }
+//   banc    : un banc à base inventée (tools/aurora-speed/x-speed.mts), joué dans l'Electron de la machine ; cle : son temps, dans times ;
+//   avant   : « --avant », le banc joue lui-même l'ancien chemin, tour à tour avec le neuf ; « patch », <id>.patch remet l'ancien code ;
+//             « rien », le même code des deux côtés (le jugement doit dire « égal ») ;
+//   attendu : « plus rapide », « plus lent », « égal », ou null : une vraie question, le verdict se lit.
+// Les ms d'une machine de GitHub ne se comparent qu'entre elles : jamais un plafond, jamais un chiffre d'ici.
+const VERDICTS = ['plus rapide', 'plus lent', 'égal'];
+export function verifierMesure(x, existe = existsSync) {
+    const entier = (v, de, a) => Number.isInteger(v) && v >= de && v <= a;
+    const bon =
+        /^[\w.-]+$/.test(x?.id ?? '') && /^tools\/aurora-speed\/[\w-]+-speed\.mts$/.test(x.banc ?? '') && /^\w+$/.test(x.cle ?? '') &&
+        ['--avant', 'patch', 'rien'].includes(x.avant) && (x.attendu === null || VERDICTS.includes(x.attendu)) && entier(x.fois, 3, 9) && entier(x.tours, 3, 15);
+    if (!bon) throw new Error(`mesure refusée : ${JSON.stringify(x).slice(0, 200)}`);
+    if (!existe(x.banc)) throw new Error(`banc absent du code envoyé : ${x.banc}`);
+}
+
+const mediane = (l) => { const t = [...l].sort((a, b) => a - b); return t.length % 2 ? t[(t.length - 1) / 2] : (t[t.length / 2 - 1] + t[t.length / 2]) / 2; };
+/** Un passage : la médiane de ses tours, en ms et en fois le témoin du même tour ; null si un tour manque ou n'est pas un temps. */
+export function passageDe(tours, temoin) {
+    const bons = (l) => Array.isArray(l) && l.length > 0 && l.every((v) => Number.isFinite(v) && v > 0);
+    if (!bons(tours) || !bons(temoin) || tours.length !== temoin.length) return null;
+    return { ms: mediane(tours), rapport: mediane(tours.map((t, i) => t / temoin[i])) };
+}
+
+/**
+ * Le verdict de deux côtés, un nombre égal de passages chacun. Plus rapide : TOUS les passages du neuf sous TOUS ceux de l'ancien, en ms et en
+ * rapport au témoin (au hasard, cinq contre cinq : une fois sur 252). L'un des deux seulement : pas net. Aucun : égal, ou trop petit pour être vu.
+ */
+export function comparer(neuf, ancien) {
+    const sous = (a, b, k) => Math.max(...a.map((x) => x[k])) < Math.min(...b.map((x) => x[k]));
+    const [ms, rapport] = ['ms', 'rapport'].map((k) => (sous(neuf, ancien, k) ? 'plus rapide' : sous(ancien, neuf, k) ? 'plus lent' : 'égal'));
+    return ms === rapport ? ms : 'pas net';
+}
+export function jugerMesure(x, neuf, ancien, machine = '') {
+    const nombre = (v) => (v >= 100 ? v.toFixed(0) : v.toFixed(v >= 10 ? 1 : 2)).replace('.', ',');
+    const cote = (l, k) => { const v = l.map((p) => p[k]); return { m: mediane(v), min: Math.min(...v), max: Math.max(...v) }; };
+    const verdict = comparer(neuf, ancien);
+    const [n, a, rn, ra] = [cote(neuf, 'ms'), cote(ancien, 'ms'), cote(neuf, 'rapport'), cote(ancien, 'rapport')];
+    const bruit = (c) => `${Math.round((100 * (c.max - c.min)) / c.m)} %`;
+    const dit = { 'plus rapide': 'PLUS RAPIDE', 'plus lent': 'PLUS LENT', égal: 'ÉGAL, ou trop petit pour être vu', 'pas net': 'PAS NET, à relancer' }[verdict];
+    const juste = x.attendu === null || verdict === x.attendu;
+    return {
+        etat: juste ? 'vert' : 'rouge',
+        verdict,
+        dit:
+            `${x.id} : ${dit}${juste ? '' : ` ; ATTENDU « ${x.attendu} »`} — neuf ${nombre(n.m)} ms (${nombre(n.min)} à ${nombre(n.max)}), ancien ${nombre(a.m)} ms (${nombre(a.min)} à ${nombre(a.max)}), ` +
+            `écart ${nombre(Math.abs(a.m - n.m))} ms de ${a.m >= n.m ? 'moins' : 'plus'}, ancien / neuf ${nombre(a.m / n.m)} ; au témoin ${nombre(rn.m)} contre ${nombre(ra.m)}, soit ${nombre(ra.m / rn.m)} ; ` +
+            `bruit entre passages : ms ${bruit(n)} et ${bruit(a)}, témoin ${bruit(rn)} et ${bruit(ra)} ; ${neuf.length} passages de ${x.tours} tours par côté${machine ? ` ; ${machine}` : ''}`,
+    };
 }
 
 // ——— ce qui tourne sur la machine
@@ -279,6 +337,50 @@ async function formeTypes(fichiers) {
     return { etat: 'rouge', dit: `types : ${rates.map((x) => `${x.conf}, ${x.erreurs.length} erreur(s)`).join(' ; ')}${[...new Set(rates.flatMap((x) => x.erreurs))].slice(0, 20).map((e) => `\n    ${e}`).join('')}${seuls.length ? `\n    et aucun programme ne lit ${seuls.join(', ')}` : ''}` };
 }
 
+/** Un passage d'un banc, dans l'Electron de la machine (better-sqlite3 y est bâti pour lui) : ses temps, ou la raison qui manque. */
+function passer(x, cote, rang, options = []) {
+    const sortie = path.join(TMP(), `${x.id}-${cote}-${rang}.json`);
+    const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', TSX_TSCONFIG_PATH: path.join(RACINE, 'tsconfig.base.json') };
+    delete env.GROUPE;
+    const tsx = pathToFileURL(path.join(RACINE, 'node_modules/tsx/dist/loader.mjs')).href;
+    const programme = path.join(RACINE, 'node_modules/electron/dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
+    const l = lancer(`${x.id}, ${cote}, passage ${rang}`, programme, ['--import', tsx, x.banc, '-', String(x.tours), sortie, ...options], { env, timeout: 10 * 60_000 });
+    if (l.code !== 0 || !existsSync(sortie)) throw new Error(`le banc a raté (${cote}, passage ${rang}, code ${l.code}) ${queue(l.texte)}`);
+    return JSON.parse(readFileSync(sortie, 'utf8')).times;
+}
+/** L'ordre des passages : neuf, ancien, ancien, neuf… une machine qui ralentit au fil du temps pèse pareil sur les deux. */
+export const ordre = (fois) => Array.from({ length: fois }, (_, i) => (i % 2 ? ['ancien', 'neuf'] : ['neuf', 'ancien'])).flat();
+function jouerMesure(x) {
+    const t0 = Date.now();
+    const vus = { neuf: [], ancien: [] };
+    const garder = (cote, tours, temoin) => {
+        const p = passageDe(tours, temoin);
+        if (!p) throw new Error(`le banc ne dit pas « ${x.cle} » et son témoin, tour par tour (${cote})`);
+        vus[cote].push(p);
+    };
+    try {
+        if (x.avant === '--avant')
+            for (let i = 1; i <= x.fois; i++) {
+                const t = passer(x, 'les deux', i, ['--avant']);
+                garder('neuf', t[x.cle], t.temoin);
+                garder('ancien', t.avant, t.temoin);
+            }
+        else
+            for (const [i, cote] of ordre(x.fois).entries())
+                try {
+                    if (cote === 'ancien' && x.avant === 'patch') console.log(`${x.id}, l'ancien code posé : ${poser(x.id).join(', ')}`);
+                    const t = passer(x, cote, i + 1);
+                    garder(cote, t[x.cle], t.temoin);
+                } finally {
+                    git(['reset', '-q', '--hard', 'HEAD']);
+                }
+        const j = jugerMesure(x, vus.neuf, vus.ancien, `${cpus()[0]?.model.trim().replace(/\s+/g, ' ') ?? 'processeur inconnu'}, ${cpus().length} cœurs`);
+        return { ...j, dit: `${j.dit} [${Math.round((Date.now() - t0) / 1000)} s]` };
+    } catch (e) {
+        return { etat: 'panne', dit: `${x.id} : ${e.message}` };
+    }
+}
+
 /** GitHub coupe un message à 4 096 caractères : un jugement ne se coupe pas en deux, chaque paquet tient dans le sien. */
 export function paquets(jugements, max = 3900) {
     const r = [];
@@ -317,6 +419,8 @@ async function main(quoi) {
     if (g.sorte === 'verts') {
         const { r, fin } = jouer(liste);
         j = liste.map((s) => jugerVert(s, r, fin));
+    } else if (g.sorte === 'mesures') {
+        j = liste.map((x) => jouerMesure(x));
     } else if (g.sorte === 'formes') {
         j = [formePrettier(liste, existsSync(`${DOSSIER}/base.patch`)), formeEslint(liste.filter((f) => existsSync(f))), await formeTypes(liste.filter((f) => existsSync(f)))];
     } else

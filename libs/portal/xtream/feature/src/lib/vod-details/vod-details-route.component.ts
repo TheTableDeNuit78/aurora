@@ -277,6 +277,9 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         () => !this.providerOnly() && this.downloadedFromLibrary()
     );
     readonly isDownloading = this.downloads.isDownloading;
+    /** Idea 143: the phone's « Télécharger » is its PC's. */
+    readonly toPc = this.downloads.toPc;
+    readonly onPc = this.downloads.onPc;
     readonly isPausedDownload = this.downloads.isPausedDownload;
     /** The old « Dans la file » and « Ajout… » (4.3, MovieDetailPage.tsx:534-537). */
     readonly isQueuedDownload = this.downloads.isQueued;
@@ -495,7 +498,13 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     }
 
     openTrailer(): void {
-        this.hero.openTrailer();
+        const date = this.shownVodInfo()?.releasedate;
+        const fallback = this.fallbackView();
+        this.hero.openTrailer(
+            this.sheetHeading()?.title ??
+                (fallback && this.hero.heading(fallback.title).title),
+            detailYearLabel(date) ?? fallback?.year
+        );
     }
 
     openActor(member: TmdbEnrichedCastMember): void {
@@ -728,10 +737,11 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
     readonly playbackLive = this.msUi.playbackLive;
 
-    handleInlineTimeUpdate(event: InlinePlaybackTime): void {
+    /** A function of its own: the player's `hearTime` is handed it. */
+    readonly handleInlineTimeUpdate = (event: InlinePlaybackTime): void => {
         this.titleFailure.playing(event);
         this.msUi.handleInlineTimeUpdate(event);
-    }
+    };
 
     handleInlinePlaybackEnded(): void {
         this.playback.flushInlinePosition();

@@ -120,7 +120,7 @@
                 [seasonLoadStates]="vodSeasonLoadStates()"
                 (playbackStarted)="handleInlinePlaybackStarted($event)"
                 (playbackFailed)="handleInlinePlaybackFailed()"
-                (timeUpdate)="handleInlineTimeUpdate($event)"
+                [hearTime]="handleInlineTimeUpdate"
                 (closed)="closeInlinePlayer()"
                 (streamUrlCopied)="showCopyNotification()"
                 (playbackEnded)="handleInlinePlaybackEnded()"
@@ -188,15 +188,20 @@
                         } @else if (episodeListLoading()) {
                             <app-detail-action-skeleton />
                         }
-                        @if (heroPresenter.trailerEmbedUrl()) {
-                            <app-detail-action-button
-                                variant="secondary"
-                                icon="smart_display"
-                                [label]="'PORTALS.DETAIL.TRAILER' | translate"
-                                testId="series-trailer"
-                                (pressed)="heroPresenter.openTrailer()"
-                            />
-                        }
+                        <!-- 3.57: on every sheet, as on the Xtream one. -->
+                        <app-detail-action-button
+                            variant="secondary"
+                            icon="smart_display"
+                            [label]="'PORTALS.DETAIL.TRAILER' | translate"
+                            [tooltip]="
+                                heroPresenter.trailerEmbedUrl()
+                                    ? null
+                                    : ('PORTALS.DETAIL.TRAILER_SEARCH'
+                                      | translate)
+                            "
+                            testId="series-trailer"
+                            (pressed)="heroPresenter.openTrailer()"
+                        />
                         @if (menu.downloadSections().length) {
                             <app-vod-more-menu
                                 [sections]="menu.downloadSections()"

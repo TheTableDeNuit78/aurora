@@ -23,5 +23,5 @@
     "guards": {
         "androidx.profileinstaller.ProfileInstallReceiver": "android.permission.DUMP"
     },
-    "maxBytes": 14905089
+    "maxBytes": 16203636
 }

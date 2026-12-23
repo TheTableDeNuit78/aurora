@@ -266,10 +266,10 @@ describe('UnifiedHistoryDaysComponent', () => {
 
         expect(picture()?.getAttribute('src')).toBe(own);
         expect(await breakPicture()).toBe(
-            `https://image.tmdb.org/t/p/w500/${file}`
+            `https://image.tmdb.org/t/p/w342/${file}`
         );
         expect(await breakPicture()).toBe(
-            'https://image.tmdb.org/t/p/w500/named.jpg'
+            'https://image.tmdb.org/t/p/w342/named.jpg'
         );
         expect(await breakPicture()).toBeUndefined();
         expect(poster.textContent?.trim()).toBe('AE');
@@ -565,7 +565,10 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
     }
 
     it('draws the started titles as cards: title, bar, what is left, « Reprendre → »', async () => {
-        const masked = row(MASKED, 'movie', at(50), { xtreamId: 1 });
+        const masked = row(MASKED, 'movie', at(50), {
+            xtreamId: 1,
+            posterUrl: 'masked.jpg',
+        });
         setCardTitleTranslator((raw) => FRENCH_NAMES.get(raw));
         const host = await render({
             items: [masked, DARK, TF1, BLADE],
@@ -602,6 +605,25 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
         expect(card?.type).toBe('button');
         // The provider's whole name on hover, as in the old app.
         expect(card?.getAttribute('title')).toBe(MASKED);
+
+        // Series 5: a picture that comes, the card's or its row's, shows
+        // itself and has nothing on the page checked again.
+        const pictures = [
+            ...host.querySelectorAll<HTMLImageElement>('.hist-poster img'),
+        ];
+        await fixture.whenStable();
+        const checked = jest.spyOn(fixture.componentInstance, 'picture');
+        pictures.forEach((img) => img.dispatchEvent(new Event('load')));
+        await fixture.whenStable();
+        expect(pictures.map((img) => img.className)).toEqual([
+            'shown',
+            'shown',
+        ]);
+        expect(checked).not.toHaveBeenCalled();
+        // The spy sees a check when one is owed: a break needs it.
+        pictures[0].dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(checked).toHaveBeenCalled();
     });
 
     it('shows four cards at most, the newest', async () => {

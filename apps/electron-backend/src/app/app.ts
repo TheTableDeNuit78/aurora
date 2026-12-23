@@ -593,8 +593,10 @@ export default class App {
             }
             await loadPromise;
         } else {
-            await clearElectronServiceWorkerStorage();
             await mainWindow.loadFile(getPackagedRendererIndexPath());
+            // After the page, and waited for by nothing: a file:// page never
+            // has a service worker, so what an old one left cannot reach it.
+            void clearElectronServiceWorkerStorage();
         }
     }
 

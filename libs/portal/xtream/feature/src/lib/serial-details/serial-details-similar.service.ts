@@ -3,9 +3,9 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
-    trackCrossPortalSimilar,
 } from '@iptvnator/services';
 import { normalizeTitleKeys } from '@iptvnator/shared/interfaces';
+import { trackOtherAccountsSimilar } from '../other-accounts-similar';
 import { injectShownRecommendations } from '../shown-recommendations.util';
 import {
     SimilarCatalogItem,
@@ -71,13 +71,9 @@ export class SerialDetailsSimilarService {
     });
 
     /** Recommendations found in the user's OTHER portals (Electron only) */
-    private readonly crossPortalItems = trackCrossPortalSimilar(
-        this.crossPortalSimilar,
-        () => ({
-            recommendations: this.recommendations(),
-            type: 'series',
-            excludePlaylistId: this.xtreamStore.currentPlaylist()?.id,
-        })
+    private readonly crossPortalItems = trackOtherAccountsSimilar(
+        'series',
+        () => this.recommendations()
     );
 
     readonly similarInPortals = computed<CrossPortalSimilarItem[]>(() => {

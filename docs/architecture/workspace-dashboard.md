@@ -97,7 +97,10 @@ Render rules:
    skeleton has gone it does not come back. An item enters recent history only after
    its stream has really played (see "Recently Viewed Confirmation" in
    `embedded-inline-playback.md`), so a channel that failed at once never
-   becomes a hero slide.
+   becomes a hero slide. Without a network the hero leaves the page to the
+   downloads — except in the phone app, which has none: there the page stays
+   complete, and TMDB's trending list, kept a week at most, shows at once
+   while the new one is fetched for the next opening.
 4. Each rail is emitted via `@if (cards.length > 0)`. Empty rails are hidden
    — there is no "empty widget" placeholder.
 5. Hero slides prefer a stored `backdrop_url`, then the TMDB backdrop; when

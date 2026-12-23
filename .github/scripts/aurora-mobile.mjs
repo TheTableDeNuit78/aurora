@@ -13,7 +13,8 @@
 // perd sans bruit : compter avant d'en ajouter une.
 // Codes : 0 tout juste ; 1 un essai tombé ; 2 une panne (pas construite, pas ouverte).
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as attendre } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
@@ -124,22 +125,6 @@ const cleDEssai = () => ({
 const mo = (f) => `${(statSync(f).size / 1048576).toFixed(2)} Mo`;
 const essaisDe = (dossier) => (existsSync(dossier) ? readdirSync(dossier).filter((f) => f.endsWith('.test.mjs')).map((f) => `${dossier}/${f}`) : []);
 
-/** Le piège de l'analyse de Google (1.11) : la même app, qui demande en plus le droit d'en installer d'autres. Il ne sort jamais d'ici. */
-async function lePiege(android, code) {
-    const manifeste = path.join(android, 'app/src/main/AndroidManifest.xml');
-    const avant = readFileSync(manifeste, 'utf8');
-    const repere = '<uses-permission android:name="android.permission.INTERNET" />';
-    if (avant.split(repere).length !== 2) throw new Error('le manifeste a changé de forme : le piège de Google ne se pose pas');
-    writeFileSync(manifeste, avant.replace(repere, `${repere}\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />`));
-    try {
-        await etape('le piège de Google', './gradlew :app:assembleRelease', { cwd: android, env: { ...cleDEssai(), TVSHELL_VERSION_CODE: String(code) }, muet: true });
-        const dossier = path.join(android, 'app/build/outputs/apk/release');
-        copyFileSync(path.join(dossier, readdirSync(dossier).find((f) => f.endsWith('.apk'))), path.join(SORTIE, 'piege.apk'));
-    } finally {
-        writeFileSync(manifeste, avant);
-    }
-}
-
 // 9 annotations justes au plus : essais Node, essais du contrôle, la page, les suites Java, la page dans l'app, la clé, ce que l'app déclare, le contrôle
 async function batir() {
     mkdirSync(SORTIE, { recursive: true });
@@ -184,8 +169,7 @@ async function batir() {
         tailles.push(`${nom} : numéro ${code}, ${mo(vers)}, construite en ${((Date.now() - t) / 1000).toFixed(0)} s`);
         if (nom === 'v1') tailles.push(...sortie.split('\n').filter((l) => /warning:/i.test(l)).slice(0, 6));
     }
-    if (process.env.AVEC_GOOGLE === 'true') await lePiege(android, n + 3);
-    writeFileSync(path.join(SORTIE, 'versions.json'), JSON.stringify({ id: identifiant(), v1: n, v2: n + 1, v3: n + 2, piege: n + 3 }));
+    writeFileSync(path.join(SORTIE, 'versions.json'), JSON.stringify({ id: identifiant(), v1: n, v2: n + 1, v3: n + 2 }));
     const google = `$(ls -d "$ANDROID_HOME"/build-tools/3[5-7].*.0 | sort -V | tail -1)`;
     await etape('ce que l’app déclare', `"${google}/aapt2" dump badging ${SORTIE}/v1.apk | grep -E "^(package|sdkVersion|targetSdkVersion|minSdkVersion|uses-permission|application-label:|application:|launchable)" ; "${google}/apksigner" verify --print-certs ${SORTIE}/v1.apk | head -4`, {
         vitale: false,
@@ -319,8 +303,17 @@ async function essayer(serie) {
     }
     // la liste s'ouvre en glissant : la photo attend que l'icône y soit, puis que rien ne bouge
     for (const fin = Date.now() + 10000; Date.now() < fin && !mots().some((m) => m.mot === 'Aurora'); ) await attendre(500);
-    await attendre(1000);
-    await photo('icône', mots().find((m) => m.mot === 'Aurora')?.place);
+    // Android ajoute sa rangée de conseils en retard, et la liste descend : la place se relit jusqu'à la même deux fois
+    // (Android 17, 23 déc. 2026, 21:03 : Chrome « de près » à la place d'Aurora)
+    const icone = () => mots().find((m) => m.mot === 'Aurora')?.place;
+    let place = icone();
+    for (let i = 0; i < 6; i++) {
+        await attendre(1000);
+        const avant = String(place);
+        place = icone();
+        if (String(place) === avant) break;
+    }
+    await photo('icône', place);
     adb('shell', 'input', 'keyevent', 'HOME');
     await attendre(1000);
     await essai('1re ouverture', async () => {
@@ -349,6 +342,9 @@ async function essayer(serie) {
         adb('root');
         adb('wait-for-device');
         await attendre(1500);
+        // Android donne à ses connexions un port au hasard, les cinq de l'app compris : 43332 pris deux fois le 23 déc. (la sonde de la 4,
+        // run 51430344561). Réservés, il ne les donne plus ; adb et l'app les prennent toujours.
+        adb('shell', 'sysctl', '-w', 'net.ipv4.ip_local_reserved_ports=43330-43334');
         fermer();
         const prefs = `/data/data/${id}/shared_prefs/tvshell.xml`;
         const avant = adb('shell', 'cat', prefs);
@@ -391,7 +387,9 @@ async function essayer(serie) {
                     r = adb('reverse', `tcp:${p}`, 'tcp:9');
                     if (!/error/i.test(r)) break;
                 }
-                vrai(!/error/i.test(r), `le port ${p} ne se prend pas : ${r}`);
+                // qui le tient : /proc/net/tcp écrit les ports en hexadécimal
+                const tenu = () => adb('shell', `cat /proc/net/tcp /proc/net/tcp6 | grep -i ':${p.toString(16)} '; cat /proc/sys/net/ipv4/ip_local_reserved_ports`);
+                vrai(!/error/i.test(r), /error/i.test(r) ? `le port ${p} ne se prend pas : ${r}\ntenu par, puis les ports réservés : ${tenu()}` : '');
                 pris.push(r);
             }
             lancer('-W');
@@ -511,7 +509,26 @@ async function misesAJour(serie) {
 }
 
 /**
- * L'app posée à la main, depuis « Fichiers », sur un téléphone qui a Google Play : ce que Google en dit (1.11). Le piège d'après doit être refusé.
+ * Le témoin (1.11) : une app publique, sans danger, que Google refusait le 21 déc. 2026 sur ce même téléphone parce qu'elle sait en poser d'autres
+ * (github.com/dyvovyzhno/uaalertwidget, n° 5). Refusée ici aussi, l'avis sur la nôtre vaut quelque chose. Jamais ouverte, et jamais une version
+ * d'Aurora arrangée pour être refusée : Google la garderait.
+ */
+const TEMOIN = {
+    id: 'se.muntian.uaalertwidget',
+    adresse: 'https://github.com/dyvovyzhno/uaalertwidget/releases/download/v1.6.3/UAAlertsWidget-1.6.3-15.apk',
+    empreinte: '6f6ab5d84f4b78279e2aea0ff28a22906cb2764259e6cde998ffee900408a416',
+};
+async function prendreLeTemoin() {
+    const r = await fetch(TEMOIN.adresse, { signal: AbortSignal.timeout(60000) });
+    if (!r.ok) throw new Error(`PAS JUGÉE : le témoin ne se télécharge pas (${r.status})`);
+    const octets = Buffer.from(await r.arrayBuffer());
+    const lue = createHash('sha256').update(octets).digest('hex');
+    if (lue !== TEMOIN.empreinte) throw new Error(`PAS JUGÉE : le témoin a changé (${lue})`);
+    writeFileSync(path.join(SORTIE, 'temoin.apk'), octets);
+}
+
+/**
+ * L'app posée à la main, depuis « Fichiers », sur un téléphone qui a Google Play : ce que Google en dit (1.11). Le témoin d'après doit être refusé.
  * Lu le 22 déc. 2026 (openampere, n° 609 à 611) : « App scan recommended », « Scan app », puis « This app looks safe » ou « Harmful app blocked » ;
  * au journal, « JIT scan response » et « overallScanResult ». 3 annotations.
  */
@@ -519,7 +536,9 @@ async function analyse(serie) {
     const tel = await telephone(serie);
     const { adb, id, codes, numero, photo, essai } = tel;
     const FICHIERS = 'com.google.android.documentsui';
-    const version = (p) => /versionName=([^\s]+)/.exec(adb('shell', 'dumpsys', 'package', p))?.[1] ?? 'absent';
+    const DEMANDEURS = [FICHIERS, 'com.android.providers.downloads'];
+    // trié sur le téléphone : la fiche des services de Google passe 1 Mo, où adb() coupe
+    const version = (p) => /versionName=([^\s]+)/.exec(adb('shell', `dumpsys package ${p} | grep -m1 versionName=`))?.[1] ?? 'absent';
     adb('logcat', '-G', '16M');
     // « vérifier les apps » accepté, comme sur un téléphone déjà en service
     adb('shell', 'settings', 'put', 'global', 'package_verifier_user_consent', '1');
@@ -527,14 +546,14 @@ async function analyse(serie) {
     dire('notice', 'Mobile Google, le téléphone', `Android ${adb('shell', 'getprop', 'ro.build.version.release')}, Play Store ${store}, services ${version('com.google.android.gms')}\n${adb('shell', 'getprop', 'ro.build.fingerprint')}`);
     if (store === 'absent') throw new Error('ce téléphone n’a pas Google Play : rien à juger');
 
-    const poserALaMain = async (nom) => {
-        const fichier = `Aurora-${nom}.apk`;
-        adb('uninstall', id);
+    const poserALaMain = async (nom, paquet = id, arrivee = () => numero() === codes[nom]) => {
+        const fichier = `${nom}.apk`;
+        adb('uninstall', paquet);
         adb('shell', 'rm -f /sdcard/Download/*.apk');
         adb('push', path.join(SORTIE, `${nom}.apk`), `/sdcard/Download/${fichier}`);
         adb('shell', 'content call --uri content://media --method scan_volume --arg external_primary');
-        // le « autoriser cette source » d'Android, déjà donné à Fichiers
-        adb('shell', 'appops', 'set', FICHIERS, 'REQUEST_INSTALL_PACKAGES', 'allow');
+        // le « autoriser cette source » d'Android : un fichier touché dans Téléchargements est ouvert par le gestionnaire de téléchargements
+        for (const p of DEMANDEURS) adb('shell', 'appops', 'set', p, 'REQUEST_INSTALL_PACKAGES', 'allow');
         adb('shell', 'am', 'force-stop', FICHIERS);
         adb('logcat', '-c');
         adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW_DOWNLOADS');
@@ -551,6 +570,7 @@ async function analyse(serie) {
         };
         let verdict = 'rien dit à l’écran';
         let posee = false;
+        let accordee = false;
         for (const fin = Date.now() + 240000; Date.now() < fin; await attendre(700)) {
             const vus = tel.mots();
             const tout = vus.map((m) => m.mot).join(' | ');
@@ -566,11 +586,22 @@ async function analyse(serie) {
             }
             if (/scan recommended|seen this app before/i.test(tout)) await prendre('à analyser');
             if (posee) break;
-            if (numero() === codes[nom]) {
+            if (arrivee()) {
                 // un avis peut suivre la pose : encore un tour
                 posee = true;
                 await attendre(8000);
                 await prendre('posée');
+                continue;
+            }
+            // la source n'a pas encore le droit : l'accorder à l'écran, une fois, comme Hugo le ferait
+            if (/allowed to install unknown apps from this source/i.test(tout)) {
+                await prendre('source à autoriser');
+                if (accordee) throw new Error(`PAS JUGÉE : Android refuse encore la source, l’app n’est pas arrivée devant Google\n${tout.slice(0, 400)}`);
+                accordee = true;
+                await tel.toucher('Settings', 5000);
+                await tel.toucher('Allow from this source', 10000);
+                adb('shell', 'input', 'keyevent', 'BACK');
+                await attendre(1500);
                 continue;
             }
             // jamais « Install anyway » ni « Install without scanning » : le mot entier
@@ -580,10 +611,8 @@ async function analyse(serie) {
             adb('shell', 'input', 'tap', String((x1 + x2) / 2), String((y1 + y2) / 2));
             await attendre(1500);
         }
-        const journal = adb('logcat', '-d')
+        const journal = adb('shell', "logcat -d | grep -iE 'JIT scan|overallScanResult|threatType|VerifyApps|PlayProtect|Play Protect|VerificationCheck' | tail -n 14")
             .split('\n')
-            .filter((l) => /JIT scan|overallScanResult|threatType|VerifyApps|PlayProtect|Play Protect|VerificationCheck/i.test(l))
-            .slice(-14)
             .map((l) => l.trim().slice(0, 330))
             .join('\n');
         const texte = `${verdict} ; posée : ${posee ? 'oui' : 'non'}\n— les écrans —\n${ecrans.slice(-8).map((e) => e.slice(0, 200)).join('\n')}\n— le journal de Google —\n${journal || '(rien)'}`;
@@ -596,9 +625,10 @@ async function analyse(serie) {
         vrai(v.analysee, `PAS JUGÉE : posée, sans trace d’une analyse\n${v.texte}`);
         return v.texte;
     });
-    await essai('Google, le piège refusé', async () => {
-        const v = await poserALaMain('piege');
-        vrai(v.mauvaise, `Google laisse passer le piège : son avis sur notre app ne prouve rien\n${v.texte}`);
+    await essai('Google, le témoin refusé', async () => {
+        await prendreLeTemoin();
+        const v = await poserALaMain('temoin', TEMOIN.id, () => adb('shell', 'pm', 'path', TEMOIN.id).startsWith('package:'));
+        vrai(v.mauvaise, `Google laisse passer le témoin, qu'il refusait le 21 déc. 2026 : son avis sur notre app ne prouve rien\n${v.texte}`);
         return v.texte;
     });
     return tombes ? 1 : 0;
@@ -620,12 +650,17 @@ async function faireLaPlanche(vers) {
         ])
         .png()
         .toBuffer();
-    for (const quality of [72, 60, 48, 36, 26, 18, 10]) {
-        const jpg = await sharp(plein).jpeg({ quality, mozjpeg: true }).toBuffer();
+    // trop d’écrans : la planche rapetisse au lieu de se perdre (28 et 30 écrans, un passage de 28 min pour rien : 23 déc. 2026, 18:19)
+    const tailles = [...[72, 60, 48, 36, 26, 18, 10].map((q) => [1, q]), ...[0.75, 0.6, 0.45].flatMap((e) => [26, 18, 10].map((q) => [e, q]))];
+    for (const [echelle, quality] of tailles) {
+        const image = echelle === 1 ? sharp(plein) : sharp(plein).resize({ width: Math.round(large * echelle) });
+        const jpg = await image.jpeg({ quality, mozjpeg: true }).toBuffer();
         writeFileSync(vers, jpg);
         if (Math.ceil(jpg.length / 3) * 4 <= MORCEAUX * PLACE) return true;
     }
     dire('error', 'Mobile la planche : TROP GROSSE', `${statSync(vers).size} octets, ${noms.length} écrans`);
+    // sans son début, une image ne se lit pas : les étapes d’après n’en écrivent pas la fin
+    rmSync(vers);
     return false;
 }
 async function images(rang) {

@@ -287,6 +287,12 @@ export function withContent() {
                         typeof dataSource.getCachedCategories
                     >;
                 } | null;
+                /**
+                 * The import statuses these reads relied on. The
+                 * initialization that follows takes them once, instead of
+                 * asking the database the same three questions again.
+                 */
+                statuses: readonly XtreamImportStatus[] | null;
             } | null = null;
             // 5-FILMS-F3 (fenêtre 3, 22 Dec 2026): the type
             // `publishWarmContent` showed before the provider answered. The
@@ -303,6 +309,18 @@ export function withContent() {
                 const read = warmContentPrefetch.reads.get(type);
                 warmContentPrefetch.reads.delete(type);
                 return read;
+            };
+            // Good for one path only: a retry asks the database again, and so
+            // does a source whose refresh emptied its catalog meanwhile.
+            const takeWarmCatalogStatuses = (
+                playlistId: string
+            ): readonly XtreamImportStatus[] | null => {
+                if (warmContentPrefetch?.playlistId !== playlistId) {
+                    return null;
+                }
+                const { statuses } = warmContentPrefetch;
+                warmContentPrefetch.statuses = null;
+                return sourceActivity.hadCatalog(playlistId) ? null : statuses;
             };
             const activeCachedHydrationPromises = new Map<
                 string,
@@ -762,6 +780,7 @@ export function withContent() {
             ): Promise<void> => {
                 const ctx = getCredentialsFromStore();
                 if (!ctx) return;
+                takeWarmCatalogStatuses(ctx.playlistId);
 
                 if (blockCacheForPendingRestore(ctx.playlistId, scope)) {
                     return;
@@ -1161,8 +1180,16 @@ export function withContent() {
 
                     // Read beside the categories, which never wait for them:
                     // the loading screen learns at once whether this is the
-                    // account's first import (idea 111).
-                    const catalogStatuses = readCatalogStatuses(ctx.playlistId);
+                    // account's first import (idea 111). A warm start already
+                    // read them for its reads ahead; after a restore they are
+                    // always read again.
+                    const warmStatuses = takeWarmCatalogStatuses(
+                        ctx.playlistId
+                    );
+                    const catalogStatuses =
+                        warmStatuses && !initialRestoreSnapshot
+                            ? Promise.resolve(warmStatuses)
+                            : readCatalogStatuses(ctx.playlistId);
                     void catalogStatuses.then((statuses) => {
                         if (store.activeImportSessionId() !== importSessionId)
                             return;
@@ -1841,12 +1868,13 @@ export function withContent() {
                         store.isContentInitialized() ||
                         store.activeImportSessionId() ||
                         hasPendingRestoreOrReadFailure(ctx.playlistId) ||
-                        hasCancelledPlaylistInitializationLock(
-                            ctx.playlistId
-                        ) ||
-                        !areAllCompleted(
-                            await readCatalogStatuses(ctx.playlistId)
-                        ) ||
+                        hasCancelledPlaylistInitializationLock(ctx.playlistId)
+                    ) {
+                        return;
+                    }
+                    const statuses = await readCatalogStatuses(ctx.playlistId);
+                    if (
+                        !areAllCompleted(statuses) ||
                         getCredentialsFromStore()?.playlistId !== ctx.playlistId
                     ) {
                         return;
@@ -1884,6 +1912,7 @@ export function withContent() {
                         playlistId: ctx.playlistId,
                         reads,
                         page,
+                        statuses,
                     };
                 },
 

@@ -22,13 +22,13 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Store } from '@ngrx/store';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
-    type DownloadItem,
     DownloadsService,
     HeardFrenchTitles,
     keptImage,
     onContentLanguageChange,
     RuntimeCapabilitiesService,
     SettingsStore,
+    type SettledDownload,
 } from '@iptvnator/services';
 import {
     buildCollectionDetailNavigation,
@@ -308,7 +308,7 @@ export class SearchResultsComponent implements AfterViewInit {
 
         const playlistId = this.xtreamStore.playlistId?.();
         if (playlistId) {
-            const downloads = this.downloadsService.downloads();
+            const downloads = this.downloadsService.settledDownloads();
             push('downloads', origin === 'downloads', [
                 ...matchingDownloadedSeries(downloads, playlistId, term).map(
                     (series) => this.downloadedSeriesCard(series, playlistId)
@@ -696,7 +696,7 @@ export class SearchResultsComponent implements AfterViewInit {
 
     /** A finished file opens as on the Downloads page (its offline sheet). */
     private downloadCard(
-        item: DownloadItem,
+        item: SettledDownload,
         playlistId: string
     ): SearchExtraCard {
         return {

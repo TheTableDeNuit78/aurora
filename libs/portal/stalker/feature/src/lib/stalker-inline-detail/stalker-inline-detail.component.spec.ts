@@ -36,7 +36,9 @@ class StubVodDetailsComponent {
     readonly favoriteToggled = output<unknown>();
     readonly watchedToggled = output<{ item: unknown; watched: boolean }>();
     readonly backClicked = output<void>();
-    readonly inlineTimeUpdated = output<unknown>();
+    readonly hearInlineTime = input<
+        ((event: { currentTime: number; duration: number }) => void) | null
+    >(null);
     readonly inlinePlaybackClosed = output<void>();
     readonly externalPlayRequested = output<unknown>();
     readonly resetProgressRequested = output<unknown>();
@@ -152,6 +154,8 @@ describe('StalkerInlineDetailComponent provider presentation', () => {
         fixture.componentRef.setInput('playbackStartPending', true);
         const watchedToggled = jest.fn();
         fixture.componentInstance.watchedToggled.subscribe(watchedToggled);
+        const hearInlineTime = jest.fn();
+        fixture.componentRef.setInput('hearInlineTime', hearInlineTime);
         await fixture.whenStable();
 
         const child = fixture.debugElement.query(
@@ -161,6 +165,7 @@ describe('StalkerInlineDetailComponent provider presentation', () => {
         expect(child.watchedToggleBusy()).toBe(true);
         expect(child.watchedToggleReady()).toBe(false);
         expect(child.playbackStartPending()).toBe(true);
+        expect(child.hearInlineTime()).toBe(hearInlineTime);
 
         child.watchedToggled.emit({ item: VOD_ITEM, watched: false });
 

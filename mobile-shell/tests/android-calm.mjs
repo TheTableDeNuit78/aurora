@@ -1,10 +1,12 @@
-/** The page made calmer on a phone hot, short of battery or saving it, on a test emulator with the app
- * installed (CalmMode.java, phone.js):
+/** What the page cannot know of its phone, on a test emulator with the app installed: hot, short of
+ * battery or saving it, it is made calmer (CalmMode.java); its network (PhoneNetwork.java), on which a
+ * silent provider is no longer asked (HostGuard.java, AndroidHttpFetcher.java); phone.js:
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-calm.mjs emulator-5554
- * Needs no provider. The phone's own battery and heat are given back at the end.
+ * Needs no provider, but the Internet. The phone's own battery, heat and network are given back at the end.
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { _android } from '@playwright/test';
@@ -32,6 +34,22 @@ const open = () =>
 const battery = (...what) => shell('cmd', 'battery', ...what);
 const heat = (...what) => shell('cmd', 'thermalservice', ...what);
 const saver = (on) => shell('cmd', 'power', 'set-mode', on ? '1' : '0');
+const wifi = (on) => shell('svc', 'wifi', on ? 'enable' : 'disable');
+const mobileData = (on) => shell('svc', 'data', on ? 'enable' : 'disable');
+const dataSaver = (on) =>
+    shell('cmd', 'netpolicy', 'set', 'restrict-background', String(on));
+const airplane = (on) =>
+    shell('cmd', 'connectivity', 'airplane-mode', on ? 'enable' : 'disable');
+/** Where Android looks to know whether a network leads to the Internet; null: its own place again. */
+const lookAt = (url) => {
+    for (const name of ['captive_portal_http_url', 'captive_portal_https_url'])
+        if (url) shell('settings', 'put', 'global', name, url);
+        else shell('settings', 'delete', 'global', name);
+};
+/** A hotel: every address answers its own page. The emulator sees this computer at 10.0.2.2. */
+const hotel = createServer((_, answer) =>
+    answer.end('<html><body>Your room number, please.</body></html>')
+);
 /** Everything as on a phone in good shape, unplugged: what each step starts from. */
 const rested = () => {
     battery('unplug');
@@ -136,6 +154,90 @@ try {
     open();
     await becomes(false, 'Cooled while hidden, it must be as before.');
     console.log('PASS what changed while the app was hidden is known at once');
+
+    const network = async (wanted, message) => {
+        let value;
+        for (let attempt = 0; attempt < 120; attempt++) {
+            value = await page.evaluate(() => window.AuroraPhone.network);
+            if (
+                Object.keys(wanted).every((key) => value?.[key] === wanted[key])
+            )
+                return;
+            await delay(250);
+        }
+        assert.fail(`${message} Last read: ${JSON.stringify(value)}`);
+    };
+    const home = {
+        ...{ state: 'internet', counted: false, saving: false },
+        waits: false,
+    };
+    await network(home, 'The Wi-Fi leads to the Internet and is free.');
+    await page.reload();
+    await ready();
+    await network(home, 'A page read again must know it too.');
+    wifi(false);
+    const outside = {
+        ...{ state: 'internet', counted: true, saving: false },
+        waits: true,
+    };
+    await network(outside, 'The mobile network is counted.');
+    // « Mettre à jour en Wi-Fi seulement », switched off in « L'app », then on again.
+    const wifiOnly = (on) =>
+        page.evaluate(
+            (value) => window.AuroraPhone.tell('wifiOnly', value),
+            on
+        );
+    const free = { ...outside, waits: false };
+    await wifiOnly(false);
+    await network(free, 'Allowed on the mobile network, nothing waits.');
+    dataSaver(true);
+    await network(
+        { ...outside, saving: true },
+        'Data is being saved: it waits, whatever was chosen.'
+    );
+    dataSaver(false);
+    await network(free, 'Data is no longer saved.');
+    await wifiOnly(true);
+    await network(outside, 'On the Wi-Fi only: it waits again.');
+
+    /** What the app's own server says of a provider: a door of the phone nobody opens. */
+    const ask = () =>
+        page.evaluate(async () => {
+            const known = await fetch('/api/provider-targets', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url: 'http://127.0.0.1:9' }),
+            });
+            const { targetId } = await known.json();
+            const answer = await fetch(`/api/xtream?targetId=${targetId}`);
+            return (await answer.json()).message;
+        });
+    const silent = /^Bad Gateway \((ECONNREFUSED|EHOSTUNREACH)\)$/;
+    assert.match(await ask(), silent);
+    assert.match(await ask(), silent);
+    assert.match(await ask(), /is not responding; skipped after repeated/);
+
+    airplane(true);
+    await network({ state: 'none' }, 'In airplane mode, no network.');
+    assert.match(await ask(), silent, 'Another network, it is asked again.');
+    console.log(
+        'PASS a silent provider is left alone, until the network changes'
+    );
+    airplane(false);
+    await network(outside, 'The mobile network is back.');
+    console.log('PASS the page knows its network: free, counted, saved, none');
+
+    await new Promise((resolve) => hotel.listen(0, resolve));
+    lookAt(`http://10.0.2.2:${hotel.address().port}/generate_204`);
+    mobileData(false);
+    wifi(true);
+    await network({ state: 'signIn' }, 'A hotel wants its own page first.');
+    lookAt(null);
+    wifi(false);
+    await network({ state: 'none' }, 'Its Wi-Fi left, no network.');
+    wifi(true);
+    await network(home, 'Home again.');
+    console.log('PASS a hotel’s Wi-Fi is known before its page is signed');
 } catch (error) {
     try {
         const seen = (text, wanted, last) =>
@@ -191,6 +293,12 @@ try {
         () => battery('reset'),
         () => heat('reset'),
         () => saver(false),
+        () => lookAt(null),
+        () => dataSaver(false),
+        () => airplane(false),
+        () => mobileData(true),
+        () => wifi(true),
+        () => hotel.close(),
         () => device?.close(),
     ]) {
         try {
