@@ -6,12 +6,6 @@ import type { NativeThemeMode } from './native-title-bar';
 export const WINDOW_BOUNDS = 'WINDOW_BOUNDS';
 
 /**
- * Idea 2: the width the user gave the mini out of the app, its height
- * following (`mini-float-window.ts`); absent means the mock-up's.
- */
-export const MINI_FLOAT_KEPT_WIDTH = 'MINI_FLOAT_KEPT_WIDTH';
-
-/**
  * Window presentation at launch (`normal` / `maximized` / `fullscreen`).
  * Mirrored here from the renderer's settings by the SETTINGS_UPDATE handler
  * because `initMainWindow` needs it synchronously, before any renderer
@@ -82,7 +76,6 @@ export type StoreType = {
     [HOSTED_MIRROR_HOME_HIDDEN]: import('./hosted-mirror-home-hidden').HomeHiddenMirrorMemory;
     [HOSTED_SERVER_ENABLED]: boolean;
     [WINDOW_BOUNDS]: Electron.Rectangle;
-    [MINI_FLOAT_KEPT_WIDTH]: number;
     [STARTUP_WINDOW_MODE]: StartupWindowMode;
     [PORTAL_CONNECTIVITY_GUARD]: boolean;
     [FRENCH_CONTENT_ONLY]: boolean;

@@ -8,7 +8,6 @@ import {
     HOSTED_SERVER_TMDB_KEY,
     type HostedMirrorIncoming,
     type HostedMirrorWatchedChanged,
-    type ProgrammeSearchRequest,
 } from '@iptvnator/shared/interfaces';
 import { createAppMenuListener } from './app-menu-listener';
 import { firebaseBackupPasswordPorts } from './firebase-backup-password.preload';
@@ -37,7 +36,6 @@ import {
     WINDOW_BACK_REQUESTED,
     WINDOW_FOCUS_APP,
     WINDOW_MINI_FLOAT_ON_TOP,
-    WINDOW_MINI_FLOAT_POINTER,
     WINDOW_SET_NATIVE_THEME,
     FIREBASE_BACKUP_CONNECT,
     FIREBASE_BACKUP_DISCONNECT,
@@ -129,6 +127,7 @@ const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
 const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
 const PLAYBACK_REDEMAND_ASKED = 'PLAYBACK:REDEMAND_ASKED';
 const PLAYBACK_REDEMAND_ANSWERED = 'PLAYBACK:REDEMAND_ANSWERED';
+const PLAYBACK_FILMS_RESTED = 'PLAYBACK:FILMS_RESTED';
 
 // Always answered: before any player is there, nothing holds a request back.
 type FilmMayGoOn = (url: string, cut: boolean) => Promise<boolean>;
@@ -332,10 +331,8 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke(HOSTED_SERVER_TMDB_KEY, key),
     // C407 D: the PC's own stops, kept in memory for its phone; and what it
     // reads now, when it reads (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1).
-    hostedServerPcStops: (stops, playing) =>
-        playing === undefined
-            ? ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops)
-            : ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops, playing),
+    hostedServerPcStops: (stops, ...more) =>
+        ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops, ...more),
     // T3 (C245 b): the phone's accounts, written by the PC page.
     onHostedMirrorIncoming: (callback) => {
         const handler = (
@@ -505,12 +502,6 @@ const electronApi: ElectronBridgeApi = {
     focusAppWindow: () => ipcRenderer.invoke(WINDOW_FOCUS_APP),
     setMiniFloatOnTop: (onTop: boolean) =>
         ipcRenderer.invoke(WINDOW_MINI_FLOAT_ON_TOP, onTop === true),
-    onMiniFloatPointer: (callback: (over: boolean) => void) => {
-        const handler = (_event: Electron.IpcRendererEvent, over: unknown) =>
-            callback(over === true);
-        ipcRenderer.on(WINDOW_MINI_FLOAT_POINTER, handler);
-        return () => ipcRenderer.off(WINDOW_MINI_FLOAT_POINTER, handler);
-    },
     toggleFullScreenWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_FULLSCREEN),
     databaseCheckRunning: () => ipcRenderer.invoke(DATABASE_CHECK_RUNNING),
     onWindowBackRequested: (
@@ -565,6 +556,8 @@ const electronApi: ElectronBridgeApi = {
     onFilmRedemand: (mayGoOn: FilmMayGoOn) => {
         filmMayGoOn = mayGoOn;
     },
+    filmsRested: (urls: readonly string[]) =>
+        ipcRenderer.send(PLAYBACK_FILMS_RESTED, urls),
     fetchPlaylistByUrl: (
         url: string,
         title?: string,
@@ -868,8 +861,6 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_COUNT_CONTENT_BY_TYPE', playlistId),
     dbTitlesToldApartByCountry: (playlistId: string) =>
         ipcRenderer.invoke('DB_TITLES_TOLD_APART_BY_COUNTRY', playlistId),
-    dbSearchProgrammes: (request: ProgrammeSearchRequest) =>
-        ipcRenderer.invoke('DB_SEARCH_PROGRAMMES', request),
     dbGetContent: (playlistId: string, type: string, form?: 'columns') =>
         ipcRenderer.invoke(
             'DB_GET_CONTENT',

@@ -250,12 +250,6 @@ It owns only transient presentation behavior:
   group-availability rule);
 - `app-player-settings-panel` — the panel / bottom sheet presentation,
   whose radio groups use `settings-radio-group.directive.ts`;
-- `app-player-context-menu` — the right-click menu of the picture (idea 34):
-  the panel's choices (`controls-context-menu.ts`, a pure list run through
-  the same `ControlsMenuSelection`), next episode and fullscreen, at the
-  pointer. It opens in the overlay container, outside the player, so
-  `ControlsMenuState.closeAll()` leaves it alone; Material's veil takes the
-  click that closes it, which therefore never pauses. Never on a phone;
 - `ControlsUpNext` and `app-player-up-next-card` — the "Up next" card's
   gate and presentation; and
 - `controls-view-model.ts` — derived display state.

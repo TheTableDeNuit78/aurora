@@ -37,7 +37,7 @@ import { ControlsResume, resumeOf } from './controls-resume';
 import { ControlsUpNext, upNextOf } from './controls-up-next';
 import { ControlsVisibility } from './controls-visibility';
 import { createControlsViewModel } from './controls-view-model';
-import { ControlsVolume, followControllerVolume } from './controls-volume';
+import { ControlsVolume } from './controls-volume';
 import { ControlsVolumeInteractions } from './controls-volume-interactions';
 import { waitingRoundOf } from './controls-waiting-round';
 import { ControlsSubtitleSettings } from './controls-subtitle-settings';
@@ -46,7 +46,6 @@ import { ControlsEndTime, endTimeOf } from './controls-end-time';
 import { ControlsMediaKeys, mediaKeysOf } from './controls-media-keys';
 import { pictureFormatOf } from './controls-picture-format';
 import { PLAYER_CHANNEL_ZAP } from './player-channel-zap';
-import { lendRemote } from './player-remote';
 import { tellSoundsHeard } from './controls-sounds-heard';
 import { followPhoneApp } from './controls-phone-app';
 import { ControlsTitleMemory } from './controls-title-memory';
@@ -62,7 +61,6 @@ import { PlayerResumeOfferComponent } from './player-resume-offer.component';
 import { PlayerSettingsPanelComponent } from './player-settings-panel.component';
 import { PlayerTimelineComponent } from './player-timeline.component';
 import { PlayerUpNextCardComponent } from './player-up-next-card.component';
-import { PlayerContextMenuComponent } from './player-context-menu.component';
 import { isTouchPhone } from './touch-phone';
 
 @Component({
@@ -84,7 +82,6 @@ import { isTouchPhone } from './touch-phone';
         PlayerSettingsPanelComponent,
         PlayerTimelineComponent,
         PlayerUpNextCardComponent,
-        PlayerContextMenuComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
@@ -302,11 +299,31 @@ export class PlayerControlsComponent implements OnDestroy {
             this.fullscreen.sync();
             onCleanup(this.surface.attachSurface(surface));
         });
-        followControllerVolume(this.volume, this, this.controllerVolume);
+        effect(() => {
+            const controller = this.controller();
+            if (
+                !this.volume.beginCapabilityEpoch(
+                    controller,
+                    this.capabilities().volume
+                )
+            ) {
+                return;
+            }
+            const volume = this.controllerVolume();
+            untracked(() =>
+                this.volume.initializeController(controller, volume)
+            );
+        });
+        effect(() => {
+            const controller = this.controller();
+            const volume = this.controllerVolume();
+            untracked(() =>
+                this.volume.reconcileController(controller, volume)
+            );
+        });
         hideCursorOnSurface(this);
         liftCaptionsAboveDock(this);
         tellSoundsHeard(this.controller);
-        lendRemote(this, this.host);
         followPhoneApp(this, () => this.closePopovers());
         effect(() => {
             const state = this.state();
@@ -343,7 +360,9 @@ export class PlayerControlsComponent implements OnDestroy {
     }
     seekBy(deltaSeconds: number): void {
         this.reveal();
-        if (this.jumps.refuse() || !this.canSeek()) return;
+        if (this.jumps.refuse() || !this.canSeek()) {
+            return;
+        }
         this.controller().commands.seekBy(deltaSeconds);
         this.feedback.flash(
             deltaSeconds >= 0 ? 'forward_10' : 'replay_10',

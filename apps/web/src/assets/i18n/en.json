@@ -789,8 +789,6 @@
             "ASPECT_FILLED": "Filled",
             "ASPECT_ENLARGED": "Enlarged",
             "ASPECT_STRETCHED": "Stretched",
-            "RTX_VIDEO": "Picture improved by your card",
-            "RTX_VIDEO_NOTE": "Your RTX card can make 720p and 1080p films sharper. In the NVIDIA app, open System, then Video, and turn on “Super Resolution”; “Show status indicator on video” shows you when it is at work.",
             "ENTER_PICTURE_IN_PICTURE": "Enter picture-in-picture",
             "EXIT_PICTURE_IN_PICTURE": "Exit picture-in-picture",
             "ENTER_FULLSCREEN": "Enter fullscreen",
@@ -870,12 +868,14 @@
         },
         "ACCOUNT_FULL": {
             "TITLE": "Account full",
-            "HEADLINE": "This account is already in use on another device",
-            "DESCRIPTION": "Your playback was cut off: somebody is watching elsewhere with this account, or your provider has not given your place back yet. The app restarted nothing, so as not to cut anybody off.",
+            "HEADLINE": "No free place on your account for now",
+            "DESCRIPTION": "Your playback was cut off: somebody is watching elsewhere with this account, or your provider has not given your place back yet. So as not to cut anybody off, the app waits: it goes on by itself if a place is free within 6 minutes.",
             "RETRY_HINT": "Resumes at the same second, but may cut the other person off"
         },
         "CUT_RESTART": {
-            "RECONNECTING": "Reconnecting…"
+            "RECONNECTING": "Reconnecting…",
+            "CHANNEL_DOWN": "The channel is down, trying again",
+            "STOP": "Stop"
         },
         "ACCOUNT_IN_USE": {
             "TITLE": "Somebody is already on this account",
@@ -1429,7 +1429,7 @@
             "ERROR_TITLE": "Search could not be completed",
             "ERROR_DESCRIPTION": "Your query and filters are kept. Try searching again.",
             "INITIAL_TITLE": "Search for content",
-            "INITIAL_DESCRIPTION": "Enter the name of a channel, a movie or a series.",
+            "INITIAL_DESCRIPTION": "Enter at least 3 characters to search across live TV, movies and series.",
             "RESULTS_FOUND": "Found {{count}} results",
             "RESULTS_FOUND_ONE": "Found 1 result",
             "NO_RESULTS_FOR": "No results found for \"{{term}}\"",
@@ -1437,16 +1437,10 @@
             "STALKER_INITIAL_DESCRIPTION": "Enter a movie or series title to search this playlist.",
             "KINDS_LABEL": "Search movies or series",
             "GROUP_CATALOG": "Live TV, Movies and Series",
-            "GROUP_PEOPLE": "Actors and directors",
             "GROUP_DOWNLOADS": "Downloads",
             "GROUP_FAVORITES": "Favorites",
             "GROUP_RECENT": "Recently viewed",
             "GROUP_SOURCES": "Accounts",
-            "GROUP_TV": "On TV",
-            "TV_NOW": "{{channel}} · on now, until {{time}}",
-            "TV_TODAY": "{{channel}} · today at {{time}}",
-            "TV_TOMORROW": "{{channel}} · tomorrow at {{time}}",
-            "TV_DAY": "{{channel}} · {{day}} at {{time}}",
             "WAIT": {
                 "ASK": "Tell me when it arrives",
                 "HINT": "Aurora runs this search again at each catalog update.",
@@ -1684,8 +1678,7 @@
         },
         "MINI_FLOAT": {
             "ALWAYS_ON_TOP": "Always on top",
-            "OPEN_APP": "Open Aurora",
-            "NEXT_CHANNEL": "Next channel"
+            "OPEN_APP": "Open Aurora"
         },
         "REQUEST_ERRORS": {
             "XTREAM": "Xtream request failed: {{message}}",

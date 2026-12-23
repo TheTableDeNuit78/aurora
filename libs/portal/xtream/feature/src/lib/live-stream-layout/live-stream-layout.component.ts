@@ -878,21 +878,6 @@ export class LiveStreamLayoutComponent
             this.xtreamStore.setSelectedItem(
                 item as unknown as Record<string, unknown>
             );
-            // Idea 57: found on « À la télé », still to come.
-            const programme = this.liveAutoOpenState.pendingProgramme();
-            if (programme) {
-                const request = this.tuneRequests.current();
-                this.guide.openAt(
-                    {
-                        channelId: String(item.xtream_id),
-                        channelName: programme.channel,
-                        program: programme,
-                    },
-                    () =>
-                        this.activeLiveItemId() === item.xtream_id &&
-                        this.tuneRequests.isCurrent(request)
-                );
-            }
             this.liveAutoOpenState.clearPendingItem();
             this.liveAutoOpenState.clearHistoryState();
         });
@@ -1708,24 +1693,10 @@ export class LiveStreamLayoutComponent
      * channels, or none playing in the list: the key then does what it did.
      */
     zapChannel(direction: PlayerChannelZapDirection): boolean {
-        if (!this.canZap()) return false;
+        if (this.activePlayback()?.isLive === false) return false;
+        if (this.getVisibleChannels().length < 2) return false;
         return this.handleRemoteChannelChange(
             direction === 'next' ? 'down' : 'up'
-        );
-    }
-
-    /** `zapChannel` has a channel to tune (idea 2). */
-    canZap(): boolean {
-        if (this.activePlayback()?.isLive === false) return false;
-        const channels = this.channelNavigation.remoteChannels();
-        return (
-            channels.length > 1 &&
-            !!getAdjacentChannelItem(
-                channels,
-                this.selectedLiveItem()?.xtream_id,
-                'down',
-                (item) => item.xtream_id
-            )
         );
     }
 

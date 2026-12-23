@@ -195,7 +195,18 @@ async function loadRuntime(options: {
         set.mock.calls
             .map(([values]) => values['status'])
             .filter((status) => status !== undefined);
+    const accountAsks = () =>
+        requestWithValidatedRedirects.mock.calls.filter(([url]) =>
+            isAccountAsk(url)
+        ).length;
+    /** A download that waits has asked again, and done what it was told. */
+    const askedAgain = async () => {
+        const before = accountAsks();
+        await waitUntil(() => accountAsks() > before);
+        await settle();
+    };
     return {
+        askedAgain,
         partialSizes,
         readQueueOrder,
         requestWithValidatedRedirects,
@@ -440,9 +451,9 @@ describe('a download waits while somebody has its account’s place', () => {
 
     it('does not take the place of the one just stopped for somebody’s', async () => {
         let taken = 0;
-        const { runtime, statuses, urls } = await loadRuntime({
+        const { askedAgain, runtime, statuses, urls } = await loadRuntime({
             headers: RESUMABLE,
-            queueOrder: async () => [42, 43],
+            queueOrder: async () => [42, 43, 44],
             taken: () => taken,
         });
         runtime.enqueueDownload(film(42));
@@ -455,6 +466,23 @@ describe('a download waits while somebody has its account’s place', () => {
         await waitUntil(() => urls().length === 2);
         expect(urls()[1]).toBe(film(43).url);
         expect(statuses()).not.toContain('queued');
+
+        // 3R-PARENT-ARRIVE-PENDANT-ATTENTE-F5: somebody comes beside the two
+        // just stopped, which the provider then forgets: the place still
+        // counted is theirs.
+        taken = 3;
+        runtime.enqueueDownload(film(44));
+        await runtime.pauseDownload(43);
+        await waitUntil(() => statuses().includes('queued'));
+        taken = 1;
+        await askedAgain();
+        expect(urls()).toHaveLength(2);
+
+        // It was a film of Hugo's, closed while the download waited.
+        const { noteStops } = await import('../../services/streams-let-go');
+        noteStops('pc', [{ url: film(9).url, at: Date.now() + 60_000 }]);
+        await waitUntil(() => urls().length === 3);
+        expect(urls()[2]).toBe(film(44).url);
     });
 
     it('cut, then stopped while it waits: the place is whoever cut it’s, the next one waits too', async () => {
@@ -489,11 +517,12 @@ describe('a download waits while somebody has its account’s place', () => {
 
     it('cut, the account silent: the next one waits for an answer, then for the place', async () => {
         let taken: number | null = 0;
-        const { partialSizes, runtime, streams, urls } = await loadRuntime({
-            headers: RESUMABLE,
-            queueOrder: async () => [43],
-            taken: () => taken,
-        });
+        const { askedAgain, partialSizes, runtime, streams, urls } =
+            await loadRuntime({
+                headers: RESUMABLE,
+                queueOrder: async () => [43],
+                taken: () => taken,
+            });
         runtime.enqueueDownload(film(42));
         await waitUntil(() => urls().length === 1);
         partialSizes.set('/downloads/film-42.mp4', 25);
@@ -505,7 +534,7 @@ describe('a download waits while somebody has its account’s place', () => {
         expect(urls()).toEqual([film(42).url]);
 
         taken = 1;
-        await settle();
+        await askedAgain();
         expect(urls()).toEqual([film(42).url]);
 
         taken = 0;
@@ -543,6 +572,64 @@ describe('a download waits while somebody has its account’s place', () => {
         await settle();
         expect(urls()).toHaveLength(2);
     });
+
+    // The place lost, said again later than it was, forgot a film Hugo had
+    // closed since (the 4th and 1st windows, 23 Dec 2026).
+    it.each([
+        ['while it waits', false],
+        ['before the account is asked', true],
+    ])(
+        'cut by a film Hugo closes %s: that place is his, the next one takes it',
+        async (_label, beforeAsked) => {
+            let clock = Date.now();
+            const now = jest.spyOn(Date, 'now').mockImplementation(() => clock);
+            try {
+                let taken = 0;
+                const {
+                    askedAgain,
+                    partialSizes,
+                    runtime,
+                    statuses,
+                    streams,
+                    urls,
+                } = await loadRuntime({
+                    headers: RESUMABLE,
+                    queueOrder: async () => [43],
+                    taken: () => taken,
+                });
+                const { noteStops } =
+                    await import('../../services/streams-let-go');
+                const closeHisFilm = () => {
+                    clock += 1_000;
+                    noteStops('pc', [{ url: film(9).url, at: clock }]);
+                };
+                runtime.enqueueDownload(film(42));
+                await waitUntil(() => urls().length === 1);
+                partialSizes.set('/downloads/film-42.mp4', 25);
+                taken = 1;
+                streams[0].destroy(cut());
+                await waitUntil(() =>
+                    quiet[1].mock.calls.some(([said]) =>
+                        String(said).includes('reconnecting')
+                    )
+                );
+                if (beforeAsked) closeHisFilm();
+                await waitUntil(() => statuses().includes('queued'));
+                if (!beforeAsked) closeHisFilm();
+                // Still counted.
+                clock += 1_000;
+                await askedAgain();
+                expect(urls()).toHaveLength(1);
+
+                runtime.enqueueDownload(film(43));
+                await runtime.pauseDownload(42);
+                await waitUntil(() => urls().length === 2);
+                expect(urls()[1]).toBe(film(43).url);
+            } finally {
+                now.mockRestore();
+            }
+        }
+    );
 
     it('refused, the account silent: the next one waits six minutes at most', async () => {
         const now = jest.spyOn(Date, 'now');

@@ -431,23 +431,6 @@ export function buildLabelledTitleLikePatterns(token: string): string[] {
     );
 }
 
-/** What `titleLanguageLabel` reads between a two-letter label and the name. */
-const LABEL_HEAD_ENDS = [' -*', '- *', ': *', ' : *', '|*', ' |*', '  *'];
-
-/**
- * GLOB patterns (they keep the case) of the titles a term of two letters
- * meets by their language label alone: « fr » and « FR - DAZN 1 », tens of
- * thousands, would hide « France 2 » (idea 117). « It - Chapter 2 » is a
- * name. [] for letters that are no label (« up », « M6 »).
- */
-export function buildLabelHeadGlobPatterns(searchTerm: string): string[] {
-    const label = normalizeSearchMatchText(searchTerm).toUpperCase();
-    return /^[A-Z]{2}$/.test(label) &&
-        titleLanguageLabel(`${label} - a`).language !== null
-        ? LABEL_HEAD_ENDS.map((end) => `${label}${end}`)
-        : [];
-}
-
 /**
  * One whitespace-delimited search word with its token groups. `compound` is
  * the intact word when it contains internal punctuation (see

@@ -30,10 +30,6 @@ import { EpgProgram } from './epg-program.model';
 import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
 import type { PlaybackCut } from './playback-cut';
 import { PlaybackPositionData } from './playback-position.interface';
-import type {
-    ProgrammeSearchHit,
-    ProgrammeSearchRequest,
-} from './programme-search.interface';
 import { AutoUpdatePlaylistsResult } from './playlist-auto-update.interface';
 import {
     XtreamBackupFavoriteItem,
@@ -907,12 +903,14 @@ export interface ElectronBridgeApi
      * C407 D: the PC page's own stops (its players', its probes'), kept in
      * memory by the main process for its server's phone; and what its
      * players read now (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2:
-     * left out when they read nothing). Answers the downloads the provider
+     * left out when they read nothing), and the places it knows lost a
+     * moment ago (left out without any). Answers the downloads the provider
      * cut a moment ago, and when (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
      */
     hostedServerPcStops?: (
         stops: import('./aurora-playing').AuroraElsewhereStop[],
-        playing?: string[]
+        playing?: string[],
+        lost?: import('./aurora-playing').AuroraElsewhereStop[]
     ) => Promise<import('./aurora-playing').AuroraElsewhereStop[]>;
     /** T3 (C245 b): accounts the phone added or changed on the PC's server. */
     onHostedMirrorIncoming?: (
@@ -970,12 +968,6 @@ export interface ElectronBridgeApi
      * the state the little window is in (`false` when there is none).
      */
     setMiniFloatOnTop?: (onTop: boolean) => Promise<boolean>;
-    /**
-     * Idea 2 — the mouse comes over the mini out of the app (`true`) or
-     * leaves it: its page does not see it where the window is dragged by.
-     * Returns the unsubscribe.
-     */
-    onMiniFloatPointer?: (callback: (over: boolean) => void) => () => void;
     /**
      * Platform Back gestures the window receives, forwarded from the main
      * process. Subscribe-only: the renderer runs the workspace Back (or
@@ -1043,6 +1035,11 @@ export interface ElectronBridgeApi
     onFilmRedemand?: (
         mayGoOn: (url: string, cut: boolean) => Promise<boolean>
     ) => void;
+    /**
+     * IDEE-160: the film of these addresses fell asleep in a long pause, its
+     * place given back: its next request asks `onFilmRedemand` too.
+     */
+    filmsRested?: (urls: readonly string[]) => void;
     fetchPlaylistByUrl: (
         url: string,
         title?: string,
@@ -1352,14 +1349,6 @@ export interface ElectronBridgeApi
     dbTitlesToldApartByCountry?: (
         playlistId: string
     ) => Promise<{ movie: string[]; series: string[] }>;
-    /**
-     * Idea 57: the programmes on now or to come whose title holds a term, on
-     * an account's channels, read in the guide already on the PC. Optional:
-     * without it, the search page has no « À la télé ».
-     */
-    dbSearchProgrammes?: (
-        request: ProgrammeSearchRequest
-    ) => Promise<ProgrammeSearchHit[]>;
     /**
      * A whole list. `'columns'`: as one text (`xtreamContentFromColumns`), not
      * copied row by row on its way (5-TRAJET-DES-LISTES-F3).

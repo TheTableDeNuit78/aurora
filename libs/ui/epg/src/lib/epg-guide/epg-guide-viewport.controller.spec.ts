@@ -1,7 +1,6 @@
 import { ListRange } from '@angular/cdk/collections';
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { DestroyRef } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
 import { config, Subject } from 'rxjs';
 import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import { EPG_GUIDE_ROW_BUFFER } from './epg-guide-layout.util';
@@ -407,10 +406,11 @@ describe('EpgGuideViewportController', () => {
     it('waits for the first rendered rows before the initial jump, once', () => {
         const test = harness();
         const callback = jest.fn();
-        TestBed.runInInjectionContext(() =>
-            test.controller.follow(test.destroyRef, callback)
+        test.controller.whenRowsRendered(
+            test.viewport,
+            test.destroyRef,
+            callback
         );
-        TestBed.tick();
 
         // The CDK reports an empty range before it has measured itself.
         test.renderedRange$.next({ start: 0, end: 0 });

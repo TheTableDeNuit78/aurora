@@ -9,9 +9,7 @@ import { pathToFileURL } from 'node:url';
 // français », the copy a film heard in French leaves the lists for is offered
 // in the « Sources » of the one that stays. On a real SQLite database with the
 // worker's functions, the copies found by the listening's own pass.
-// Idea 118 (Hugo, 23 Dec 2026): the search shows a film listed twice once, and
-// the same « Sources » offer its other copies — each one left out is there.
-it('offers in the sources the copies of the open film the lists or the search leave out', () => {
+it('offers in the sources the copy the French-only option hides beside the open film', () => {
     const moduleUrl = (path: string) =>
         pathToFileURL(resolve(process.cwd(), path)).href;
     const script = `
@@ -29,7 +27,6 @@ it('offers in the sources the copies of the open film the lists or the search le
             try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
         }
         store.ensureHeardFrenchTable(sqlite);
-        const whole = hooks.upgradeContentTitleFtsTokenizer(sqlite);
         // Every statement asked, for the plans at the end.
         const asked = new Set();
         const prepare = sqlite.prepare.bind(sqlite);
@@ -71,7 +68,7 @@ it('offers in the sources the copies of the open film the lists or the search le
             ['movie:17', heard(twin)],
             ['movie:18', heard('NL - Synthetic Twin (2001)')],
         ]);
-        const out = { whole };
+        const out = {};
         // Heard, the copies not looked for yet: every title is in the lists.
         out.beforePass = { films: await films(), heat: await sources(heat, 11) };
         out.pass = (await candidates.getFrenchAudioCandidates(db)).map((account) => account.playlistId + ' ' + account.copiesChanged).sort();
@@ -101,69 +98,10 @@ it('offers in the sources the copies of the open film the lists or the search le
         out.off = await sources(heat, 11);
         filter.setFrenchContentOnlyFilter(true);
         out.back = await sources(heat, 11);
-        filter.setFrenchContentOnlyFilter(false);
-        db.insert(schema.playlists).values([
-            { id: 'synthetic-z', name: 'Synthetic Twice', type: 'xtream', serverUrl: 'http://synthetic-z.example', username: 'u', password: 'p' },
-        ]).run();
-        db.insert(schema.categories).values([
-            { id: 21, playlistId: 'synthetic-z', xtreamId: 301, name: 'VOD | Films', type: 'movies' },
-            { id: 22, playlistId: 'synthetic-z', xtreamId: 302, name: 'EN | Films', type: 'movies' },
-            { id: 23, playlistId: 'synthetic-z', xtreamId: 303, name: 'FR | Films', type: 'movies' },
-            { id: 24, playlistId: 'synthetic-z', xtreamId: 304, name: 'VOD | Hidden', type: 'movies', hidden: true },
-            { id: 25, playlistId: 'synthetic-z', xtreamId: 305, name: 'Series', type: 'series' },
-            { id: 26, playlistId: 'synthetic-z', xtreamId: 306, name: 'Series 4K', type: 'series' },
-        ]).run();
-        const row = (id, categoryId, xtreamId, title, type = 'movie') => ({ id, categoryId, xtreamId, title, type, added: '1700000000' });
-        db.insert(schema.content).values([
-            row(41, 21, 41, 'Synthetic Dune (2021) FHD'),
-            row(42, 21, 42, 'Synthetic Dune (2021) 4K'),
-            row(43, 22, 43, 'Synthetic Dune (2021)'),
-            row(44, 21, 44, 'Synthetic Dune (1984)'),
-            row(45, 21, 45, 'Synthetic Dune (2021) VOSTFR'),
-            row(46, 24, 46, 'Synthetic Dune (2021) HD'),
-            row(47, 21, 47, 'Synthetic Dune'),
-            row(48, 21, 48, 'Synthetic DUNE 4K'),
-            row(49, 21, 49, 'Synthetic Dunes'),
-            row(50, 23, 41, 'Synthetic Dune (2021) FHD'),
-            row(51, 25, 51, 'Synthetic Dune Prophecy', 'series'),
-            row(52, 26, 51, 'Synthetic Dune Prophecy', 'series'),
-            row(53, 25, 53, 'Synthetic Dune Prophecy', 'series'),
-            row(54, 21, 54, 'فيلم العائلة الكريمة'),
-            row(55, 21, 55, 'فيلم العائلة الكريمة 4K'),
-            row(56, 21, 56, '킹덤: 아신전 (2021)'),
-            row(57, 21, 57, '킹덤: 아신전 (2021) FHD'),
-            row(58, 5, 58, '킹덤: 아신전 (2021)'),
-        ]).run();
-        const found = async (excludeHidden = true) =>
-            (await content.searchContent(db, 'synthetic-z', 'synthetic dune', ['movie', 'series'], excludeHidden)).map((r) => r.id);
-        const twice = async (title, xtreamId) =>
-            (await findTitleSources(db, { title, excludePlaylistId: 'synthetic-z', currentContentId: xtreamId }))
-                .map((s) => s.playlistId + ':' + s.xtreamId + ' ' + s.matchConfidence + ' [' + s.categoryNames.join(', ') + ']');
-        out.found = await found();
-        out.foundWithHidden = await found(false);
-        out.fields = Object.keys((await content.searchContent(db, 'synthetic-z', 'synthetic dune', ['movie'], true))[0]);
-        out.copies = {
-            41: await twice('Synthetic Dune (2021) FHD', 41),
-            42: await twice('Synthetic Dune (2021) 4K', 42),
-            43: await twice('Synthetic Dune (2021)', 43),
-            47: await twice('Synthetic Dune', 47),
-            54: await twice('فيلم العائلة الكريمة', 54),
-            57: await twice('킹덤: 아신전 (2021) FHD', 57),
-        };
-        // His copy goes first: a favorite, the place kept in a film, the last played.
-        sqlite.exec("INSERT INTO favorites (content_id, playlist_id, xtream_id, type, title) VALUES (48, 'synthetic-z', 48, 'movie', 'Synthetic DUNE 4K')");
-        sqlite.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds, updated_at) VALUES ('synthetic-z', 42, 'vod', 600, '2026-12-01 20:00:00')");
-        out.his = await found();
-        sqlite.exec("INSERT INTO recently_viewed (content_id, playlist_id, viewed_at) VALUES (41, 'synthetic-z', '2026-12-02 20:00:00')");
-        out.hisLast = await found();
-        // Without the title index, the sheet finds no copy: the search leaves none out.
-        sqlite.exec('DROP TABLE content_title_fts');
-        out.withoutIndex = (await found()).sort((a, b) => a - b);
-        const plans = (mark, without = 'no such text') => [...asked].filter((text) => text.includes(mark) && !text.includes(without)).map((text) =>
+        const plans = (mark) => [...asked].filter((text) => text.includes(mark)).map((text) =>
             prepare('EXPLAIN QUERY PLAN ' + text).all(...Array(text.split('?').length - 1).fill(null)).map((row) => row.detail).find((detail) => /^(SEARCH|SCAN) (c|content) /.test(detail)));
         out.namesPlans = plans('SELECT DISTINCT c.title AS title');
-        out.rowsPlans = plans('cat.name AS category_name', 'CROSS JOIN playlists');
-        out.openPlans = plans('SELECT c.title AS title, cat.name AS category');
+        out.rowsPlans = plans('cat.name AS category_name');
         console.log(JSON.stringify(out));
         sqlite.close();
     `;
@@ -190,17 +128,10 @@ it('offers in the sources the copies of the open film the lists or the search le
     const dutch =
         'synthetic-x:13 exact NL - Synthetic Heat (1995) [NL | Documentaire]';
 
-    // The other French copy of its own account: both are in the lists, the
-    // search shows one.
-    const twelve = 'synthetic-x:12 exact FR - Synthetic Heat (1995) [VOD | HD]';
-    const eleven =
-        'synthetic-x:11 exact FR - Synthetic Heat (1995) [VOD | Action]';
-
-    expect(out.whole).toBe(true);
-    // Nothing hidden yet: the Dutch copy is in the lists.
+    // Nothing hidden yet: the other account's copy only, as before.
     expect(out.beforePass).toEqual({
         films: [11, 12, 13, 14, 17, 18],
-        heat: [other, twelve],
+        heat: [other],
     });
 
     // The pass hides the Dutch copy beside its French ones, and the second
@@ -208,8 +139,8 @@ it('offers in the sources the copies of the open film the lists or the search le
     // (no « ~ »), with their category for the language.
     expect(out.pass).toEqual(['synthetic-x true', 'synthetic-y false']);
     expect(out.films).toEqual([11, 12, 14, 17]);
-    expect(out.heat).toEqual([other, dutch, twelve]);
-    expect(out.heatHd).toEqual([other, dutch, eleven]);
+    expect(out.heat).toEqual([other, dutch]);
+    expect(out.heatHd).toEqual([other, dutch]);
     expect(out.twin).toEqual([
         'synthetic-x:18 exact NL - Synthetic Twin (2001) [NL | Documentaire]',
     ]);
@@ -229,44 +160,16 @@ it('offers in the sources the copies of the open film the lists or the search le
     expect(out.heatAfterReuse).toEqual([other, dutch]);
     // The hidden copy's own number given to another film: that one is not
     // offered, whatever the row of copies still says.
-    expect(out.hiddenReused).toEqual([other, twelve]);
+    expect(out.hiddenReused).toEqual([other]);
 
     // In a category Hugo hid, or with the option off: not offered.
-    expect(out.categoryHidden).toEqual([other, twelve]);
-    expect(out.off).toEqual([other, twelve]);
-    expect(out.back).toEqual([other, dutch, twelve]);
-
-    // The search: one row for 41, 42 and 50 (the stream of 41 in a second
-    // category), one for 47 and 48, one for 51 and 52. The English one, the
-    // subtitled one, another year, another name, another series stay.
-    expect(out.found).toEqual([41, 43, 44, 45, 47, 49, 51, 53]);
-    // A row of a category he hid is offered by no sheet: it stays too.
-    expect(out.foundWithHidden).toEqual([41, 43, 44, 45, 46, 47, 49, 51, 53]);
-    expect(out.fields).not.toContain('hidden');
-    // Each copy left out is on the sheet of the one that stays, in letters
-    // whose words the name's folding cuts too, and in the other accounts.
-    expect(out.copies).toEqual({
-        41: ['synthetic-z:42 exact [VOD | Films]'],
-        42: ['synthetic-z:41 exact [VOD | Films, FR | Films]'],
-        43: [],
-        47: ['synthetic-z:48 exact [VOD | Films]'],
-        54: ['synthetic-z:55 exact [VOD | Films]'],
-        57: [
-            'synthetic-y:58 exact [FR | Films]',
-            'synthetic-z:56 exact [VOD | Films]',
-        ],
-    });
-    // The copy he keeps or played takes the place of the first.
-    expect(out.his).toEqual([42, 43, 44, 45, 48, 49, 51, 53]);
-    expect(out.hisLast).toEqual([41, 43, 44, 45, 48, 49, 51, 53]);
-    expect(out.withoutIndex).toEqual([
-        41, 42, 43, 44, 45, 47, 48, 49, 50, 51, 52, 53,
-    ]);
+    expect(out.categoryHidden).toEqual([other]);
+    expect(out.off).toEqual([other]);
+    expect(out.back).toEqual([other, dutch]);
 
     // Both reads start from the ids asked for, never from every film.
     expect(out.namesPlans).toHaveLength(1);
     expect(out.rowsPlans).toHaveLength(1);
-    expect(out.openPlans).toHaveLength(1);
-    for (const plan of [...out.namesPlans, ...out.rowsPlans, ...out.openPlans])
+    for (const plan of [...out.namesPlans, ...out.rowsPlans])
         expect(plan).toContain('USING INDEX idx_content_xtream (xtream_id=?)');
 });

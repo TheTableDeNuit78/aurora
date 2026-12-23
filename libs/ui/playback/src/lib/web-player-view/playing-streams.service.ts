@@ -1,4 +1,3 @@
-import { HttpClient } from '@angular/common/http';
 import {
     computed,
     DestroyRef,
@@ -16,20 +15,12 @@ import {
     TvCastService,
 } from '@iptvnator/services';
 import {
-    AURORA_ELSEWHERE_LOST_GLOBAL,
-    AURORA_ELSEWHERE_PLAYING_EVENT,
-    AURORA_ELSEWHERE_PLAYING_GLOBAL,
     AURORA_PLAYING_MAX_STOPPED,
     AURORA_PLAYING_STOPPED_MS,
     parseAuroraElsewhereStops,
-    parseAuroraPlayingStopped,
-    parseAuroraPlayingUrls,
     type AuroraElsewhereStop,
 } from '@iptvnator/shared/interfaces';
-import { firstValueFrom, timeout } from 'rxjs';
 import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
-import { readElsewhereStops, readElsewhereUrls } from './elsewhere-globals';
-import { pcStopsUrl } from './pc-stops-url';
 import { PlaceLosses } from './place-losses';
 import { refusedAtFirstRequest } from './refused-at-first-request';
 import {
@@ -54,14 +45,6 @@ const STILL_PLAYING_WRITE_MS = 30_000;
 export const PC_STOPS_SEND_MS = 1_000;
 
 /**
- * C407 D, the other way: the phone asks its PC's server for the stops it
- * keeps right before « Compte plein » would show, and shows it after this
- * long at most (an answer of a few hundred bytes on the home Wi-Fi): a PC
- * that does not answer only delays the sheet as it was before.
- */
-export const PC_STOPS_READ_TIMEOUT_MS = 2_000;
-
-/**
  * The streams this app's players read, and those it stopped a moment ago,
  * by address (« Compte plein », 20 Nov 2026). A provider still counts a stream
  * for a while after it stops — 305 to 307 s on Hugo's provider, measured by the
@@ -81,7 +64,7 @@ export class PlayingStreamsService {
     private readonly playing = new Map<number, string>();
     private readonly reading = signal<readonly string[]>([]);
     private readonly withoutPlace = signal<readonly string[]>([], {
-        equal: (a, b) => a.join('\n') === b.join('\n'),
+        equal: sameUrls,
     });
     /** By address, when a player last failed on it after an answer. */
     private readonly answers = new Map<string, number>();
@@ -92,6 +75,11 @@ export class PlayingStreamsService {
     private readonly refusedIds = new Map<number, number | null>();
     /** The players whose place the provider took back ({@link placeLost}). */
     private readonly lostIds = new Set<number>();
+    /** Of those, the films asleep in a long pause ({@link placeRested}). */
+    private readonly restingIds = new Set<number>();
+    private readonly connected = signal<readonly string[]>([], {
+        equal: sameUrls,
+    });
     /** The places lost a moment ago, wherever: {@link noteLoss}. */
     readonly losses = new PlaceLosses();
     /** This app's stops, the last run's included: read once, at the start. */
@@ -120,6 +108,17 @@ export class PlayingStreamsService {
      */
     readonly withoutPlaceNow: Signal<readonly string[]> =
         this.withoutPlace.asReadonly();
+
+    /** {@link playingNow} without the films asleep ({@link placeRested}). */
+    readonly connectedNow: Signal<readonly string[]> =
+        this.connected.asReadonly();
+
+    /**
+     * IDEE-160: of {@link playingNow}, what keeps a paused download waiting.
+     * Written by the downloads' pause, read by the player: a film in a long
+     * pause gives its place back only when something waits for it.
+     */
+    readonly awaited = signal<readonly string[]>([], { equal: sameUrls });
 
     constructor() {
         // C319 b: what was read goes back at once as it was kept (a time in
@@ -171,6 +170,9 @@ export class PlayingStreamsService {
         // address goes with theirs, and the phone's sheet says « ton PC »
         // for it too; queued, paused or done, it holds none. Followed by
         // the addresses alone: its progress wakes nothing.
+        // 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: and the places lost, when
+        // there are any — the phone's own stops from before go too, and a
+        // download that starts counts none of them.
         const tellServer =
             typeof window === 'undefined'
                 ? undefined
@@ -193,10 +195,16 @@ export class PlayingStreamsService {
                 const playing = [
                     ...new Set([...this.placesHeld(), ...pulling()]),
                 ];
+                const lost = this.losses.within(
+                    AURORA_PLAYING_STOPPED_MS,
+                    Date.now()
+                );
                 void (
-                    playing.length
-                        ? tellServer(stops, playing)
-                        : tellServer(stops)
+                    lost.length
+                        ? tellServer(stops, playing, lost)
+                        : playing.length
+                          ? tellServer(stops, playing)
+                          : tellServer(stops)
                 )
                     // Its answer: the downloads the provider cut.
                     .then((cut) =>
@@ -241,6 +249,7 @@ export class PlayingStreamsService {
             // A refused address opened no place, and a lost one went to
             // somebody else: nothing to count after either.
             const lost = this.lostIds.delete(id);
+            this.restingIds.delete(id);
             if (!this.refusedIds.delete(id) && !lost) {
                 this.stopped.push({ url, at: now() });
                 this.stopCount.update((count) => count + 1);
@@ -256,6 +265,11 @@ export class PlayingStreamsService {
     }
 
     private tellPlaces(): void {
+        this.connected.set(
+            [...this.playing]
+                .filter(([id]) => !this.restingIds.has(id))
+                .map(([, url]) => url)
+        );
         const held = this.placesHeld();
         this.withoutPlace.set([
             ...new Set(
@@ -315,7 +329,25 @@ export class PlayingStreamsService {
     }
 
     placeBack(url: string): void {
-        this.markPlace(url, (id) => this.lostIds.delete(id));
+        this.markPlace(url, (id) => {
+            this.lostIds.delete(id);
+            this.restingIds.delete(id);
+        });
+    }
+
+    /**
+     * IDEE-160: the film a player shows on `url` is asleep in a long pause,
+     * its connection closed at `at`. Told as a place lost, never as a stop of
+     * ours: somebody may have taken it while he had paused, and nothing says
+     * so. What starts next on the account asks for it, and waits until the
+     * provider counts nobody. {@link placeBack}: he plays it again.
+     */
+    placeRested(url: string, at: number): void {
+        this.markPlace(url, (id) => {
+            this.lostIds.add(id);
+            this.restingIds.add(id);
+        });
+        this.noteLoss(url, at);
     }
 
     /** The addresses the players show now without a place ({@link placeLost}). */
@@ -461,143 +493,6 @@ export class PlayingStreamsService {
 }
 
 /**
- * T3, step 5 (« le téléphone lit »): what this app's players read (above)
- * and what Hugo's phone reads, as the PC's server tells the page — for the
- * downloads' pause (3R-T3-tel-pendant-telechargement): the provider keeps the most
- * recent connection, so the phone and this PC's download of a one-place
- * account would cut each other, as this app's player did before C226 b.
- * What the phone reads never counts for « Compte plein » or a 407: there the
- * phone is someone else, as the provider sees it. So its stops are not this
- * app's (`stoppedWithin`): a stream the phone just let go, still counted by
- * the provider, must not be taken for ours, or a refusal would read as a dead
- * channel. C407 D (Hugo, 8 Dec 2026 at 13:04: « tu fais le D »): except the
- * stops the phone SAID, for « Compte plein » alone
- * ({@link elsewhereStoppedWithin}) — the place the provider keeps ~5 min
- * after Hugo closed a film on his phone is his, not someone else's. And the
- * other way, on the phone: the stops its PC said ({@link
- * refreshElsewhereStops}), read only when « Compte plein » would show.
- */
-@Injectable({ providedIn: 'root' })
-export class PlayingAnywhereService {
-    private readonly streams = inject(PlayingStreamsService);
-    /** The phone's read of its PC's stops, signed by the source interceptor. */
-    private readonly http = inject(HttpClient);
-    private readonly elsewhere = signal<readonly string[]>(
-        readElsewhereUrls(AURORA_ELSEWHERE_PLAYING_GLOBAL)
-    );
-    private readonly elsewhereLost = signal<readonly string[]>([]);
-    private readonly elsewhereStops =
-        signal<readonly AuroraElsewhereStop[]>(readElsewhereStops());
-    private readonly pcReading = signal<readonly string[]>([]);
-
-    /** What the phone alone reads now (none of this app's players). */
-    readonly elsewhereNow: Signal<readonly string[]> =
-        this.elsewhere.asReadonly();
-
-    /**
-     * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1: of {@link elsewhereNow}, what holds
-     * a place — for « Compte plein » alone: a film cut on the phone holds
-     * none, whoever cut it does, and the sheet must not say « ton
-     * téléphone ». The downloads' pause keeps the whole list: a download that
-     * went on then would take the place back from that person.
-     */
-    readonly elsewhereHeldNow: Signal<readonly string[]> = computed(() => {
-        const lost = this.elsewhereLost();
-        return this.elsewhere().filter((url) => !lost.includes(url));
-    });
-
-    /**
-     * 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (2/2): on the phone, what
-     * its PC said it reads, as {@link refreshElsewhereStops} last read it —
-     * for « Compte plein » alone, to say « ton PC ». Never on the PC.
-     */
-    readonly pcReadingNow: Signal<readonly string[]> =
-        this.pcReading.asReadonly();
-
-    readonly playingNow: Signal<readonly string[]> = computed(() => {
-        const here = this.streams.playingNow();
-        const there = this.elsewhere();
-        return there.length ? [...here, ...there] : here;
-    });
-
-    constructor() {
-        if (typeof window === 'undefined') return;
-        const take = () => {
-            this.elsewhere.set(
-                readElsewhereUrls(AURORA_ELSEWHERE_PLAYING_GLOBAL)
-            );
-            // Cut on the phone: this app's stops from before go too.
-            const known = this.elsewhereLost();
-            const lost = readElsewhereUrls(AURORA_ELSEWHERE_LOST_GLOBAL);
-            for (const url of lost)
-                if (!known.includes(url)) this.streams.noteLoss(url);
-            this.elsewhereLost.set(lost);
-            this.elsewhereStops.set(readElsewhereStops());
-        };
-        untracked(take);
-        window.addEventListener(AURORA_ELSEWHERE_PLAYING_EVENT, take);
-        inject(DestroyRef).onDestroy(() =>
-            window.removeEventListener(AURORA_ELSEWHERE_PLAYING_EVENT, take)
-        );
-    }
-
-    playingUrls(): string[] {
-        return [...this.streams.playingUrls(), ...untracked(this.elsewhere)];
-    }
-
-    /**
-     * C407 D: the streams the phone said it stopped less than `withinMs` ago,
-     * one per stop as {@link PlayingStreamsService.stoppedWithin} — for
-     * « Compte plein » alone, never a 407.
-     */
-    elsewhereStoppedWithin(withinMs: number, nowMs: number): string[] {
-        return untracked(this.elsewhereStops)
-            .filter(
-                (stop) =>
-                    nowMs - stop.at < withinMs &&
-                    this.streams.losses.mayCount(stop)
-            )
-            .map(({ url }) => url);
-    }
-
-    /**
-     * C407 D, the other way: on the phone served by the PC, the stops its PC
-     * and the other phones said, asked of the PC's server — this phone's own
-     * left out, it counts them itself — right before « Compte plein » would
-     * show; never on a timer. Read: {@link elsewhereStoppedWithin} gives
-     * them now. Nothing asked on the PC (its main process hands them over)
-     * nor on a page with no PC's server; no answer in time: what was read
-     * before stays. 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (2/2): in the
-     * same answer, what the PC reads now ({@link pcReadingNow}); with no
-     * answer, nothing — a PC not heard is never named.
-     */
-    async refreshElsewhereStops(nowMs: () => number = Date.now): Promise<void> {
-        if (typeof window === 'undefined' || window.electron) return;
-        const url = pcStopsUrl();
-        if (!url) return;
-        try {
-            const body = await firstValueFrom(
-                this.http
-                    .get<unknown>(url)
-                    .pipe(timeout(PC_STOPS_READ_TIMEOUT_MS))
-            );
-            const at = nowMs();
-            const answer = body as { stopped?: unknown; pc?: unknown } | null;
-            this.elsewhereStops.set(
-                parseAuroraPlayingStopped(answer?.stopped).map(
-                    ({ url, agoMs }) => ({ url, at: at - agoMs })
-                )
-            );
-            this.pcReading.set(parseAuroraPlayingUrls(answer?.pc));
-        } catch {
-            // No answer in time, or a failure: what was read before stays;
-            // the PC's reading, never guessed, goes.
-            this.pcReading.set([]);
-        }
-    }
-}
-
-/**
  * Called once in a player view's constructor: notes the stream it reads, and
  * gives it back when the address changes or the view closes. 3R-C361A-EXE-
  * SANS-WARN: a failure (`diagnostic`) after its server answered — a 2xx,
@@ -637,4 +532,8 @@ export function notePlayingStream(
     // the page that hears the failure reads the answer at once — the
     // effect comes after.
     return () => untracked(note);
+}
+
+function sameUrls(a: readonly string[], b: readonly string[]): boolean {
+    return a.join('\n') === b.join('\n');
 }

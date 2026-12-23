@@ -15,7 +15,6 @@ import {
     createEmptyControlsState,
 } from './player-controls-defaults';
 import { PlayerControlsComponent } from './player-controls.component';
-import { playerRemoteIn } from './player-remote';
 import type {
     PlayerControlsCapabilities,
     PlayerControlsCommands,
@@ -279,33 +278,6 @@ describe('PlayerControlsComponent — the keyboard media keys (idea 38)', () => 
         session.press('previoustrack');
 
         expect(fake.commands.seekBy.mock.calls).toEqual([[15], [-15]]);
-    });
-
-    // Idea 2: the little window over Windows drives the player by it.
-    it('lends its commands to the little window while it lives', async () => {
-        const zapChannel = jest.fn(() => true);
-        await render(
-            { isLive: false, canSeek: true, canNextEpisode: true },
-            { zap: { zapChannel, canZap: () => true } }
-        );
-        const page = fixture.nativeElement.parentElement as HTMLElement;
-        const remote = playerRemoteIn(page);
-
-        expect(remote?.canSeek()).toBe(true);
-        remote?.seekBy(-10);
-        expect(fake.commands.seekBy.mock.calls).toEqual([[-10]]);
-        expect(remote?.next()).toBe('episode');
-        // No subtitle in this title: no button for them.
-        expect(remote?.subtitles()).toBeNull();
-        fake.state.update((state) => ({ ...state, canNextEpisode: false }));
-        expect(remote?.next()).toBe('channel');
-        remote?.playNext();
-        expect(zapChannel.mock.calls).toEqual([['next']]);
-
-        // Another player's page has none of it, nor this one once closed.
-        expect(playerRemoteIn(surface)).toBeNull();
-        fixture.destroy();
-        expect(playerRemoteIn(page)).toBeNull();
     });
 
     it('gives the keys back when the player closes', async () => {

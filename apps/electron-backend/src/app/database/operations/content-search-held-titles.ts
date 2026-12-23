@@ -1,13 +1,11 @@
 import { and, or, sql, type SQL } from 'drizzle-orm';
 import { CONTENT_TITLE_INDEX_IS_WHOLE_SQL } from '@iptvnator/shared/database';
 import * as schema from '@iptvnator/shared/database/schema';
-import { createShortTermRank } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import {
     buildContentTitleFtsTokenMatchQuery,
     buildHeldWordFtsMatchQuery,
     buildIntactCompoundFtsMatchQuery,
-    buildLabelHeadGlobPatterns,
     buildLabelledTitleFtsMatchQuery,
     buildLikePatterns,
     getSearchWordPlans,
@@ -61,7 +59,6 @@ function titlesHeldByIndexes(searchTerm: string): SQL | null {
     const [first, ...others] = plans;
     if (!first || !isShortSearchTokenGroup(first.tokenGroups[0])) return null;
     const [start, ...rest] = first.tokenGroups;
-    const labelHeads = buildLabelHeadGlobPatterns(searchTerm);
     const conditions = [
         titleLike(start, 'prefix'),
         ...[
@@ -73,9 +70,6 @@ function titlesHeldByIndexes(searchTerm: string): SQL | null {
             // A spelling the folded pass asks of the index: LIKE misses some.
             .filter((tokens) => !buildContentTitleFtsTokenMatchQuery(tokens))
             .map((tokens) => titleLike(tokens, 'contains')),
-        ...labelHeads.map(
-            (pattern) => sql`${schema.content.title} NOT GLOB ${pattern}`
-        ),
     ];
     const letters = start
         .flatMap((token) => buildLikePatterns(token, 'prefix'))
@@ -85,12 +79,6 @@ function titlesHeldByIndexes(searchTerm: string): SQL | null {
             ? [
                   buildLabelledTitleFtsMatchQuery(searchTerm, 'typed'),
                   buildLabelledTitleFtsMatchQuery(searchTerm, 'folded'),
-                  // « |4K| RELAX » is such a name, « |FR| M6 » is not.
-                  labelHeads.length || others.length
-                      ? ''
-                      : buildContentTitleFtsTokenMatchQuery(
-                            start.map((token) => `|${token}`)
-                        ),
               ]
             : [buildIntactCompoundFtsMatchQuery(first.compound)];
     return sql.join(
@@ -105,21 +93,17 @@ function titlesHeldByIndexes(searchTerm: string): SQL | null {
     );
 }
 
-export const isOneOf = (ids: readonly number[]): SQL =>
-    sql`${schema.content.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
-
 /**
  * The titles to ask a search's conditions of, instead of every title of the
  * account (5-RECHERCHE-FILTRES-F3): `few`, all of them read, so their order
  * can be asked too; or many, for a pass that stops at its places. Null when
  * every title has to be read: nothing holds them all, too many, or an index
- * that is not whole. A term of two letters: all of them, uncounted, for
- * `searchContent` to rank.
+ * that is not whole.
  */
 export async function readHeldTitles(
     db: AppDatabase,
     searchTerm: string
-): Promise<{ few: boolean; count?: number; condition: SQL } | null> {
+): Promise<{ few: boolean; count: number; condition: SQL } | null> {
     try {
         const titles = titlesHeldByIndexes(searchTerm);
         if (!titles) return null;
@@ -127,23 +111,27 @@ export async function readHeldTitles(
             sql.raw(CONTENT_TITLE_INDEX_IS_WHOLE_SQL)
         )) as { whole: number }[];
         if (!index?.whole) return null;
-        const all = sql`${schema.content.id} IN (${titles})`;
-        if (createShortTermRank(searchTerm)) {
-            return { few: true, condition: all };
-        }
         const found = (await db.all(
             sql`${titles} LIMIT ${FEW_TITLES + 1}`
         )) as { id: number }[];
         if (found.length <= FEW_TITLES) {
-            const ids = found.map(({ id }) => id);
-            return { few: true, count: ids.length, condition: isOneOf(ids) };
+            const ids = JSON.stringify(found.map(({ id }) => id));
+            return {
+                few: true,
+                count: found.length,
+                condition: sql`${schema.content.id} IN (SELECT value FROM json_each(${ids}))`,
+            };
         }
         const [held] = (await db.all(
             sql`SELECT count(*) AS count FROM (${titles} LIMIT ${MANY_TITLES + 1})`
         )) as { count: number }[];
         return held.count > MANY_TITLES
             ? null
-            : { few: false, count: held.count, condition: all };
+            : {
+                  few: false,
+                  count: held.count,
+                  condition: sql`${schema.content.id} IN (${titles})`,
+              };
     } catch {
         return null;
     }

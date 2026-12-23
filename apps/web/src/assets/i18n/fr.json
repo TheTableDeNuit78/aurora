@@ -789,8 +789,6 @@
             "ASPECT_FILLED": "Remplie",
             "ASPECT_ENLARGED": "Agrandie",
             "ASPECT_STRETCHED": "Étirée",
-            "RTX_VIDEO": "Image améliorée par ta carte",
-            "RTX_VIDEO_NOTE": "Ta carte RTX peut rendre plus nets les films en 720 et en 1080. Dans l'app NVIDIA, ouvre Système, puis Vidéo, et allume « Super Resolution » ; « Afficher l'indicateur d'état sur la vidéo » te montre quand elle agit.",
             "ENTER_PICTURE_IN_PICTURE": "Activer le mode image dans l’image",
             "EXIT_PICTURE_IN_PICTURE": "Quitter le mode image dans l’image",
             "ENTER_FULLSCREEN": "Passer en plein écran",
@@ -870,12 +868,14 @@
         },
         "ACCOUNT_FULL": {
             "TITLE": "Compte plein",
-            "HEADLINE": "Ce compte est déjà utilisé sur un autre appareil",
-            "DESCRIPTION": "Ta lecture s’est coupée : quelqu’un regarde ailleurs avec ce compte, ou ton fournisseur n’a pas encore rendu ta place. L’app n’a rien relancé, pour ne couper personne.",
+            "HEADLINE": "Plus de place libre sur ton compte pour l’instant",
+            "DESCRIPTION": "Ta lecture s’est coupée : quelqu’un regarde ailleurs avec ce compte, ou ton fournisseur n’a pas encore rendu ta place. Pour ne couper personne, l’app attend : elle reprend seule si une place se libère dans les 6 minutes.",
             "RETRY_HINT": "Reprend à la même seconde, mais peut couper l’autre personne"
         },
         "CUT_RESTART": {
-            "RECONNECTING": "Reconnexion…"
+            "RECONNECTING": "Reconnexion…",
+            "CHANNEL_DOWN": "La chaîne est coupée, je réessaie",
+            "STOP": "Arrêter"
         },
         "ACCOUNT_IN_USE": {
             "TITLE": "Quelqu’un est déjà sur ce compte",
@@ -1429,7 +1429,7 @@
             "ERROR_TITLE": "La recherche a échoué",
             "ERROR_DESCRIPTION": "Ta recherche et tes filtres sont conservés. Réessaie.",
             "INITIAL_TITLE": "Rechercher du contenu",
-            "INITIAL_DESCRIPTION": "Saisis le nom d’une chaîne, d’un film ou d’une série.",
+            "INITIAL_DESCRIPTION": "Saisis au moins 3 caractères pour effectuer une recherche dans la TV en direct, les films et les séries.",
             "RESULTS_FOUND": "{{count}} résultats trouvés",
             "RESULTS_FOUND_ONE": "1 résultat trouvé",
             "NO_RESULTS_FOR": "Aucun résultat trouvé pour \"{{term}}\"",
@@ -1437,16 +1437,10 @@
             "STALKER_INITIAL_DESCRIPTION": "Saisis le titre d’un film ou d’une série pour rechercher dans ce compte.",
             "KINDS_LABEL": "Chercher parmi les films ou les séries",
             "GROUP_CATALOG": "Direct, Films et Séries",
-            "GROUP_PEOPLE": "Acteurs et réalisateurs",
             "GROUP_DOWNLOADS": "Téléchargements",
             "GROUP_FAVORITES": "Favoris",
             "GROUP_RECENT": "Historique",
             "GROUP_SOURCES": "Comptes",
-            "GROUP_TV": "À la télé",
-            "TV_NOW": "{{channel}} · en ce moment, jusqu’à {{time}}",
-            "TV_TODAY": "{{channel}} · aujourd’hui à {{time}}",
-            "TV_TOMORROW": "{{channel}} · demain à {{time}}",
-            "TV_DAY": "{{channel}} · {{day}} à {{time}}",
             "WAIT": {
                 "ASK": "Me prévenir quand il arrive",
                 "HINT": "Aurora refait cette recherche à chaque mise à jour du catalogue.",
@@ -1684,8 +1678,7 @@
         },
         "MINI_FLOAT": {
             "ALWAYS_ON_TOP": "Toujours au-dessus",
-            "OPEN_APP": "Ouvrir Aurora",
-            "NEXT_CHANNEL": "Chaîne suivante"
+            "OPEN_APP": "Ouvrir Aurora"
         },
         "REQUEST_ERRORS": {
             "XTREAM": "Échec de la requête Xtream : {{message}}",
