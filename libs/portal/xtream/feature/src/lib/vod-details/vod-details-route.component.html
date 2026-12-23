@@ -321,7 +321,7 @@
                 (sourcePinRequested)="pinSource($event)"
                 (sourceCheckRequested)="checkSource($event)"
                 (playbackFailed)="onPlaybackFailed()"
-                (timeUpdate)="handleInlineTimeUpdate($event)"
+                [hearTime]="handleInlineTimeUpdate"
                 (playbackEnded)="handleInlinePlaybackEnded()"
                 (closed)="closeInlinePlayer()"
                 (streamUrlCopied)="showCopyNotification()"

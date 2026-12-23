@@ -144,7 +144,7 @@
                 [providerSilent]="titleFailure.providerSilent()"
                 (playbackFailed)="handleInlinePlaybackFailed()"
                 (playbackStarted)="handleInlinePlaybackStarted($event)"
-                (timeUpdate)="handleInlineTimeUpdate($event)"
+                [hearTime]="handleInlineTimeUpdate"
                 (closed)="closeInlinePlayer()"
                 (streamUrlCopied)="showCopyNotification()"
                 [castAvailable]="tvCast.available"

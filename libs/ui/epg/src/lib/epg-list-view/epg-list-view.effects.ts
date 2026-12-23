@@ -1,5 +1,6 @@
 import { effect, untracked, WritableSignal } from '@angular/core';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
+import { epgListen } from '../epg-listen';
 import { EpgListScrollController } from './epg-list-scroll.controller';
 import { EpgListRow } from './epg-list-view.utils';
 
@@ -54,6 +55,8 @@ export function registerEpgListViewEffects(
         const list = ctx.list();
         if (list) {
             onCleanup(ctx.scroll.observeReturn(list));
+            const onScroll = () => ctx.scroll.updateNowStrip();
+            onCleanup(epgListen(list, 'scroll', onScroll));
         }
     });
 }

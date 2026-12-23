@@ -193,7 +193,10 @@ export function serverHealthRows(
                     : 'amber';
             const backups = accountBackupCount(account);
             const answers = backups > 0 ? answersOf(account) : null;
-            const usable = left.kind === 'active' || left.kind === 'no-date';
+            // A date read last time is no answer yet: nothing to measure.
+            const usable =
+                facts.reach === 'ok' &&
+                (left.kind === 'active' || left.kind === 'no-date');
             const { connections } = facts;
             return {
                 account,

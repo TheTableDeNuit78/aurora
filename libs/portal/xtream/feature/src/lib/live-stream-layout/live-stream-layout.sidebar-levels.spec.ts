@@ -200,6 +200,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
                     useValue: {
                         holds: () => true,
                         confirmStart: async () => true,
+                        askChannelAhead: () => false,
                     },
                 },
                 {

@@ -1,354 +1,709 @@
-diff --git a/apps/web-e2e/src/xtream-live-tile-logo.e2e.ts b/apps/web-e2e/src/xtream-live-tile-logo.e2e.ts
-index d23c8f78..e929a1ca 100644
---- a/apps/web-e2e/src/xtream-live-tile-logo.e2e.ts
-+++ b/apps/web-e2e/src/xtream-live-tile-logo.e2e.ts
+diff --git a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
+index 2f06cc45..f3276648 100644
+--- a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
 @@ -1,7 +1,6 @@
+ import type { Locator, Page } from '@playwright/test';
  import { expect, test } from './fixtures';
+ import { chainesQuiJouent } from './live-channels-playing.fixture';
+-import { glisserSurLImage } from './phone-finger.fixture';
  import { configureMockProviderBackend } from './provider-target-route';
- import { createPwaMockIdentity } from './pwa-mock-state';
--import { playXtreamLiveChannel } from './xtream-live-channel.helpers';
  import {
      addXtreamPortal,
-     interceptXtreamRequests,
-@@ -19,9 +18,7 @@ const PIXEL = Buffer.from(
- // square for seconds, then the initials — IPTVnator's tile was empty too,
- // until its error icon. The initials now show at once, under the logo,
- // which covers them once it has painted.
--// 5-CHAINES-LETTRES-AVANT-LOGO-F8 (23 Dec 2026): the rows of the list beside
--// the player had the same empty square, for 21 s on a site that is gone.
--test('@xtream a live tile, then its row, shows its initials until its logo has loaded', async ({
-+test('@xtream a live tile shows its initials until its logo has loaded', async ({
-     page,
- }, testInfo) => {
-     // Its own account (user1's catalog): resetting the shared user1 here
-@@ -41,8 +38,7 @@ test('@xtream a live tile, then its row, shows its initials until its logo has l
-         await route.fulfill({ contentType: 'image/png', body: PIXEL });
-     });
-     await addXtreamPortal(page, { username, password });
--    const live = page.url().replace(/\/vod.*$/, '/live');
--    await page.goto(live);
-+    await page.goto(page.url().replace(/\/vod.*$/, '/live'));
-     await page.locator('.context-panel .category-item').first().click();
+@@ -229,7 +228,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
+         test('une chaîne joue sur tout l’écran : ‹ puis son nom dessous, ni la colonne des chaînes ni le guide ; ‹ : la même vidéo en petit sur les chaînes ; en grand, puis ✕ ; le retour d’Android la met en petit ; une autre chaîne touchée joue en grand ; couché, ‹ et le nom sur une seule ligne', async ({
+             page,
+         }, testInfo) => {
+-            test.setTimeout(120_000);
++            test.setTimeout(90_000);
+             // La chaîne joue : tombée, le mini n'aurait pas de pause (le
+             // test « une chaîne tombée » plus bas).
+             await chainesQuiJouent(page);
+@@ -302,32 +301,8 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
+                 page.locator('video[data-marque="chaine-0"]')
+             ).toHaveCount(1);
  
-     const logo = page
-@@ -68,23 +64,7 @@ test('@xtream a live tile, then its row, shows its initials until its logo has l
-     await expect(image).not.toHaveClass(/is-loaded/);
-     await page.screenshot({ path: testInfo.outputPath('logo-waiting.png') });
- 
--    const row = await playXtreamLiveChannel(page);
--    const rowLogo = row.locator('.channel-logo');
--    const rowInitials = row.locator('[data-test-id="channel-logo-waiting"]');
--    await expect(rowLogo).toHaveCount(1);
--    // Soft: the picture is taken even without them, to compare.
--    await expect.soft(rowInitials).toBeVisible();
--    await expect(rowLogo).not.toHaveClass(/is-loaded/);
--    await page.screenshot({
--        path: testInfo.outputPath('liste-logo-attente.png'),
--    });
--
-     release();
--    await expect(rowLogo).toHaveClass(/is-loaded/);
--    await expect(rowInitials).toBeHidden();
--
--    await page.goto(live);
--    await page.locator('.context-panel .category-item').first().click();
-     await expect(image).toHaveClass(/is-loaded/);
-     await expect(initials).toBeHidden();
-     await page.screenshot({ path: testInfo.outputPath('logo-loaded.png') });
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
-index 5ff296c5..dc02c579 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
-@@ -31,7 +31,6 @@ import {
-     isXtreamCatchupAvailable,
- } from '@iptvnator/portal/shared/util';
- import { SettingsStore, TmdbCardPostersService } from '@iptvnator/services';
--import { LogoLoadedDirective } from '@iptvnator/pipes';
- import { PosterFlight, PosterTwins } from '@iptvnator/ui/components';
- import {
-     ProgressCapsuleComponent,
-@@ -57,6 +56,7 @@ import { createGridTopTitleKeeper } from './grid-top-title-keeper';
- import { createGridFirstScreen } from './grid-first-screen';
- import { watchGridVisibleItems } from './grid-visible-items';
- import { createGridRows } from './grid-near-rows.controller';
-+import { LogoLoadedDirective } from './logo-loaded.directive';
- import { PosterDrawnDirective } from './poster-drawn.directive';
- 
- export interface GridListItem {
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions.component.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions.component.ts
-index 77e9098d..f0446f91 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions.component.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions.component.ts
-@@ -18,8 +18,8 @@ import {
-     UnifiedCollectionItem,
- } from '@iptvnator/portal/shared/util';
- import { channelInitials } from '@iptvnator/shared/m3u-utils';
--import { LogoLoadedDirective } from '@iptvnator/pipes';
- import { SheetPrefetchDirective } from '@iptvnator/ui/components';
-+import { LogoLoadedDirective } from '../grid-list/logo-loaded.directive';
- import { frenchOnlyCollectionItems } from './unified-collection-french-only';
- import { prefetchCollectionSheet } from './unified-collection-prefetch';
- 
-diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
-index 20acec59..f1b5a83f 100644
---- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
-+++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
-@@ -24,29 +24,13 @@
-                      tell no channel apart (Aurora's live cards). -->
-                 <span class="channel-logo-fallback">{{ initials() }}</span>
-             }
--            <!-- One picture per address: a list that reuses its rows (M3U)
--                 kept the last channel's logo under the new name until the new
--                 one came, and a failed one hid all that followed. -->
--            @for (address of logoAddresses(); track address) {
-+            @if (logo()) {
-                 <img
--                    appLogoLoaded
-                     class="channel-logo"
--                    [src]="address"
--                    [style.display]="logoFailed() ? 'none' : null"
--                    (error)="logoFailed.set(true)"
-+                    [src]="logo()"
-+                    (error)="onLogoError($event)"
-                     alt=""
-                 />
--                @if (!logoFailed()) {
--                    <!-- Under the logo until it has painted, as on the tiles:
--                         a site that no longer answers left an empty square for
--                         21 s. Drawn from data-initials: as text, the row would
--                         say them. -->
--                    <span
--                        class="channel-logo-waiting"
--                        data-test-id="channel-logo-waiting"
--                        [attr.data-initials]="initials()"
--                    ></span>
+-            // L'idée 179, sur une chaîne : tirée un peu, l'image suit le
+-            // doigt puis remonte ; plus loin, elle devient la petite vidéo.
+-            const yDuLecteur = async () => (await boite(lecteur(page))).y;
+-            await glisserSurLImage(
+-                page,
+-                { x: 0.5, y: 0.3 },
+-                { x: 0.5, y: 0.37 },
+-                () => expect.poll(yDuLecteur).toBeGreaterThan(30)
+-            );
+-            await toutLEcran(page, DEBOUT);
+-            await expect(mini(page)).toHaveCount(0);
+-            await glisserSurLImage(
+-                page,
+-                { x: 0.5, y: 0.3 },
+-                { x: 0.5, y: 0.7 },
+-                async () => {
+-                    await expect.poll(yDuLecteur).toBeGreaterThan(250);
+-                    await page.screenshot({
+-                        path: testInfo.outputPath('tirer-une-chaine.png'),
+-                    });
 -                }
-             }
-             @if (starting()) {
-                 <!-- 3R-CASE-ROND-SONDE: it starts — over the logo, as on its
-diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
-index 4f432816..6ad21596 100644
---- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
-+++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
-@@ -110,10 +110,8 @@
-     }
+-            );
++            await reduire(page);
+             await expect(mini(page)).toBeVisible();
+-            await expect(
+-                page.locator('video[data-marque="chaine-0"]')
+-            ).toHaveCount(1);
+             await (await boutonDuMini(page, 'mini-close')).click();
+             await expect(lecteur(page)).toHaveCount(0);
+             await expect(page.locator('video')).toHaveCount(0);
+@@ -345,22 +320,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
+                 page.locator('video[data-marque="chaine-0"]')
+             ).toHaveCount(1);
+ 
+-            // En grand, puis d'un geste vif : un bout de chemin suffit.
+-            await (await boutonDuMini(page, 'mini-expand')).click();
+-            await toutLEcran(page, DEBOUT);
+-            await glisserSurLImage(
+-                page,
+-                { x: 0.5, y: 0.3 },
+-                { x: 0.5, y: 0.5 }
+-            );
+-            await expect(mini(page)).toBeVisible();
+-            await expect(
+-                page.locator('video[data-marque="chaine-0"]')
+-            ).toHaveCount(1);
+-            await page.screenshot({
+-                path: testInfo.outputPath('chaine-geste-vif.png'),
+-            });
+-
+             // Une autre chaîne touchée sous le mini joue en grand.
+             // Une chaîne d'une autre catégorie : la liste est restée sur
+             // « Tout » (sa catégorie, Newsroom, n'en a que deux).
+@@ -381,44 +340,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
+             await changerDeChaine(page, 'before');
+             await expect(nom).toHaveText(jouee);
+ 
+-            // Le doigt glissé de côté (idée 180) : vers la gauche, celle
+-            // d'après ; vers la droite, celle d'avant ; dit en grand dessous.
+-            const dit = lecteur(page).locator(
+-                '.player-controls__feedback span'
+-            );
+-            await toutLEcran(page, DEBOUT);
+-            await glisserSurLImage(
+-                page,
+-                { x: 0.8, y: 0.3 },
+-                { x: 0.3, y: 0.3 },
+-                async () => {
+-                    await expect(dit).toHaveText(
+-                        'Chaîne d’après dans la liste'
+-                    );
+-                    await page.screenshot({
+-                        path: testInfo.outputPath('glisser-chaine-apres.png'),
+-                    });
+-                    await expect(nom).toHaveText(jouee);
+-                }
+-            );
+-            await expect(nom).not.toHaveText(jouee);
+-            await toutLEcran(page, DEBOUT);
+-            await glisserSurLImage(
+-                page,
+-                { x: 0.2, y: 0.3 },
+-                { x: 0.7, y: 0.3 },
+-                async () => {
+-                    await expect(dit).toHaveText(
+-                        'Chaîne d’avant dans la liste'
+-                    );
+-                    await page.screenshot({
+-                        path: testInfo.outputPath('glisser-chaine-avant.png'),
+-                    });
+-                }
+-            );
+-            await expect(nom).toHaveText(jouee);
+-            await toutLEcran(page, DEBOUT);
+-
+             // Couché : tout l'écran, ‹ et le nom sur une seule ligne. Couchées,
+             // les chaînes disent « Tourne ton téléphone » : la chaîne s'est
+             // touchée debout, puis le téléphone se couche avec elle.
+diff --git a/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
+index 6d53b9a4..cd93acd4 100644
+--- a/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
+@@ -6,7 +6,6 @@ import {
+     interceptXtreamRequests,
+     MOCK_SERVER,
+     playFirstSeriesEpisodeUpright,
+-    readPauseScreen,
+     rewriteSeriesEpisodesToMp4,
+     routeEpisodeClip,
+     routeMovieClip,
+@@ -53,9 +52,6 @@ async function ficheEnMp4(page: Page): Promise<void> {
+         const response = await route.fetch({ url: url.toString() });
+         const body = await response.json();
+         body.payload.movie_data.container_extension = 'mp4';
+-        // Un résumé plus long que la place de l'écran de pause.
+-        body.payload.info.plot = body.payload.info.description =
+-            'Chaque hiver, la mer prend un peu plus de l’île. '.repeat(12);
+         await route.fulfill({ response, json: body });
+     });
+ }
+@@ -107,23 +103,6 @@ async function reduire(page: Page): Promise<void> {
+     }).toPass({ timeout: 15_000 });
  }
  
--// The channel's letters (TF1, DA1) centred in the slot when it has no logo, or
--// while its logo is on its way.
--.channel-logo-fallback,
--.channel-logo-waiting {
-+// The channel's letters (TF1, DA1) centred in the slot when it has no logo.
-+.channel-logo-fallback {
-     position: absolute;
-     inset: 0;
-     display: grid;
-@@ -130,27 +128,6 @@
-     }
- }
- 
--// After 300 ms, as a poster's letters: a logo already on the disk comes before,
--// and nothing flashes while the list scrolls. By `visibility`, not `opacity`:
--// each new row would take a layer of its own for that time.
--.channel-logo-waiting {
--    animation: channel-logo-waiting-in 0s 300ms both;
--
--    &::before {
--        content: attr(data-initials);
--    }
--
--    .channel-logo.is-loaded + & {
--        display: none;
--    }
+-/** L'image touchée, loin de ses boutons, tant que les commandes sont cachées. */
+-async function montrerLesCommandes(
+-    page: Page,
+-    ecran: { width: number; height: number }
+-): Promise<void> {
+-    const barre = lecteur(page).locator('.player-controls__bar');
+-    await expect(async () => {
+-        const classes = (await barre.getAttribute('class')) ?? '';
+-        if (!classes.includes('player-controls__bar--visible')) {
+-            await page.touchscreen.tap(ecran.width / 2, ecran.height * 0.3);
+-        }
+-        await expect(barre).toHaveClass(/player-controls__bar--visible/, {
+-            timeout: 1_000,
+-        });
+-    }).toPass({ timeout: 15_000 });
 -}
 -
--@keyframes channel-logo-waiting-in {
--    from {
--        visibility: hidden;
--    }
--}
+ /** Le lecteur couvre tout l'écran, à (0, 0), en noir. */
+ async function toutLEcran(
+     page: Page,
+@@ -430,7 +409,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
+     test('un film, debout, tourné, en mini et rouvert : tout l’écran en noir, ‹, le titre, le temps et les pastilles à leur place ; illisible, la barre du haut au-dessus de l’écran d’erreur', async ({
+         page,
+     }) => {
+-        test.setTimeout(150_000);
++        test.setTimeout(120_000);
+         await lireUnFilm(page);
+         await expect(lecteur(page)).toHaveClass(/player-shell--phone/);
+         await toutLEcran(page, DEBOUT);
+@@ -641,10 +620,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
+         // sur le lecteur, quand j'appuie ça change le format ») : le film 16:9
+         // sur l'écran plus large du téléphone, un toucher le remplit.
+         const format = page.getByTestId('player-controls-picture-format');
+-        await expect(
+-            lecteur(page).locator('.player-controls__bar')
+-        ).not.toHaveClass(/player-controls__bar--visible/, { timeout: 10_000 });
+-        await montrerLesCommandes(page, TOURNE);
++        await page.mouse.move(TOURNE.width / 2, TOURNE.height / 2);
+         await expect(format).toBeVisible();
+         await page.screenshot({
+             path: test.info().outputPath('format-entiere.png'),
+@@ -669,7 +645,6 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
+             path: test.info().outputPath('format-debout.png'),
+         });
+         await expect(format).toHaveCount(0);
+-        await expect(page.locator('.player-controls__volume')).toHaveCount(0);
+         await expect(film).toHaveCSS('object-fit', 'contain');
+         await page.setViewportSize(TOURNE);
+         await expect(sousTitres).toBeVisible();
+@@ -677,68 +652,20 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
+         await expect(format).toBeVisible();
+         await expect(film).toHaveCSS('object-fit', 'cover');
+ 
+-        // Un toucher sur la vitesse, puis sur les sous-titres : son réglage,
+-        // dans la feuille du bas (le panneau à côté de la vidéo reste au PC
+-        // large).
++        // Un toucher sur la vitesse : son réglage, dans la feuille du bas (le
++        // panneau à côté de la vidéo reste au PC large). La souris montre
++        // d'abord les commandes, qui s'effacent pendant la lecture.
++        await page.mouse.move(TOURNE.width / 2, TOURNE.height / 2);
++        await vitesse.tap();
+         const reglages = page.getByTestId('player-controls-settings-panel');
+-        for (const [pastille, groupe] of [
+-            [vitesse, 'speed'],
+-            [sousTitres, 'subtitles'],
+-        ] as const) {
+-            await reprendreAuDebut(page);
+-            await montrerLesCommandes(page, TOURNE);
+-            await pastille.tap();
+-            await expect(reglages).toBeVisible();
+-            await expect(reglages).toHaveClass(
+-                /player-controls__settings--sheet/
+-            );
+-            await expect(
+-                page.getByTestId(`player-settings-${groupe}`)
+-            ).toHaveClass(/player-settings__group--focused/);
+-            // Le réglage ouvert, les pastilles se cachent, comme au PC.
+-            await expect(sousTitres).toHaveCount(0);
+-            await expect(lecteur(page)).toBeVisible();
+-            await page.screenshot({
+-                path: test.info().outputPath(`reglage-${groupe}.png`),
+-            });
+-            await page.getByTestId('player-settings-close').tap();
+-            await expect(reglages).toHaveCount(0);
+-        }
 -
- .channel-logo {
-     position: relative;
-     z-index: 1;
-diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts
-index 7e7632a0..de715ae6 100644
---- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts
-+++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts
-@@ -352,61 +352,24 @@ describe('ChannelListItemComponent', () => {
-         expect(fixture.nativeElement.querySelector('.channel-logo')).toBeNull();
-     });
- 
--    // 5-CHAINES-LETTRES-AVANT-LOGO-F8: a site that no longer answers (6 462 of
--    // Hugo's 21 850 logos) left the slot empty for 21 s.
--    it("shows the channel's letters until its logo has painted, and once it failed", () => {
--        const root = fixture.nativeElement as HTMLElement;
--        const logo = () => root.querySelector<HTMLElement>('.channel-logo');
--        const waiting = () => root.querySelector('.channel-logo-waiting');
--        const letters = () =>
--            root.querySelector('.channel-logo-fallback')?.textContent?.trim();
-+    it('falls back to the letters when the logo fails to load', () => {
-         fixture.componentRef.setInput('name', 'TF1 HEVC');
-         fixture.componentRef.setInput('logo', 'http://example.invalid/tf1.png');
-         fixture.detectChanges();
--        expect(letters()).toBeUndefined();
--        expect(waiting()?.getAttribute('data-initials')).toBe('TF1');
--        // Just under the logo: the sheet hides them by its `is-loaded`.
--        expect(waiting()?.previousElementSibling).toBe(logo());
--        // Drawn, never written: the row does not say its letters.
--        expect(waiting()?.textContent).toBe('');
--
--        logo()?.dispatchEvent(new Event('load'));
--        expect(logo()?.classList.contains('is-loaded')).toBe(true);
--
--        logo()?.dispatchEvent(new Event('error'));
--        fixture.detectChanges();
--        expect(letters()).toBe('TF1');
--        expect(waiting()).toBeNull();
--        expect(logo()?.style.display).toBe('none');
--    });
--
--    // The M3U lists reuse their rows as they scroll: the last channel's logo
--    // stayed under the new name, and a failed one hid all that followed.
--    it('takes a new picture for another channel, whatever became of the last one', () => {
--        const root = fixture.nativeElement as HTMLElement;
--        const logo = () => root.querySelector<HTMLElement>('.channel-logo');
--        fixture.componentRef.setInput('name', 'TF1');
--        fixture.componentRef.setInput('logo', 'http://example.invalid/tf1.png');
--        fixture.detectChanges();
--        const first = logo();
--        first?.dispatchEvent(new Event('error'));
--        fixture.detectChanges();
-+        expect(
-+            fixture.nativeElement.querySelector('.channel-logo-fallback')
-+        ).toBeNull();
- 
--        fixture.componentRef.setInput('name', 'M6');
--        fixture.componentRef.setInput('logo', 'http://example.invalid/m6.png');
-+        fixture.nativeElement
-+            .querySelector('.channel-logo')
-+            .dispatchEvent(new Event('error'));
-         fixture.detectChanges();
- 
--        expect(logo()).not.toBe(first);
--        expect(logo()?.getAttribute('src')).toBe(
--            'http://example.invalid/m6.png'
--        );
--        expect(logo()?.style.display).toBe('');
--        expect(root.querySelector('.channel-logo-fallback')).toBeNull();
-         expect(
--            root
--                .querySelector('.channel-logo-waiting')
--                ?.getAttribute('data-initials')
--        ).toBe('M6');
-+            fixture.nativeElement
-+                .querySelector('.channel-logo-fallback')
-+                ?.textContent?.trim()
-+        ).toBe('TF1');
-     });
- 
-     it('marks the programme line that is on now, not the status line', () => {
-diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts
-index 95c37d46..954db33d 100644
---- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts
-+++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts
-@@ -4,17 +4,17 @@ import {
-     ChangeDetectionStrategy,
-     Component,
-     computed,
-+    effect,
-     inject,
-     input,
--    linkedSignal,
-     output,
-+    signal,
- } from '@angular/core';
- import { MatIconButton } from '@angular/material/button';
- import { MatIcon } from '@angular/material/icon';
- import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
- import { MatTooltip } from '@angular/material/tooltip';
- import { TranslatePipe } from '@ngx-translate/core';
--import { LogoLoadedDirective } from '@iptvnator/pipes';
- import { EpgProgrammeDialogService, getProgramTimeMs } from '@iptvnator/ui/epg';
- import {
-     channelNameWithoutFrames,
-@@ -34,7 +34,6 @@ import {
-     imports: [
-         DatePipe,
-         DragDropModule,
--        LogoLoadedDirective,
-         MatIcon,
-         MatIconButton,
-         MatProgressSpinnerModule,
-@@ -45,21 +44,12 @@ import {
- })
- export class ChannelListItemComponent {
-     private readonly programmeDialog = inject(EpgProgrammeDialogService);
-+    private readonly logoFailed = signal(false);
-     private readonly settingsStore = inject(SettingsStore);
-     readonly epgOffsetMinutes = this.settingsStore.resolvedEpgOffsetMinutes;
- 
-     readonly isDraggable = input(false);
-     readonly logo = input<string | null | undefined>('');
--    /** The logo's address, or none: the template tracks its picture by it. */
--    readonly logoAddresses = computed(() => {
--        const address = this.logo();
--        return address ? [address] : [];
--    });
--    /** This address failed; another one starts afresh. */
--    readonly logoFailed = linkedSignal({
--        source: () => this.logo(),
--        computation: () => false,
--    });
-     readonly name = input('');
-     readonly disabled = input(false);
-     /**
-@@ -119,6 +109,13 @@ export class ChannelListItemComponent {
-     readonly auxActionClicked = output<MouseEvent>();
-     readonly contextMenuRequested = output<MouseEvent>();
- 
-+    constructor() {
-+        effect(() => {
-+            this.logo();
-+            this.logoFailed.set(false);
-+        });
-+    }
-+
-     /**
-      * Opens the dialog with details about the current EPG program
-      * @param program EPG program to show details for
-@@ -181,4 +178,12 @@ export class ChannelListItemComponent {
-     showLogoFallback(): boolean {
-         return !this.logo() || this.logoFailed();
-     }
-+
-+    onLogoError(event: Event): void {
-+        this.logoFailed.set(true);
-+        (event.target as HTMLImageElement | null)?.style.setProperty(
-+            'display',
-+            'none'
+-        // 3R-TEL-PAUSE-RESUME-SUR-LA-DUREE-F1, pour un film (un épisode :
+-        // xtream-series-playback) : en pause, couché, le titre et le résumé
+-        // en lignes entières, entre le titre du haut et la barre du temps.
+-        await reprendreAuDebut(page);
+-        await expect
+-            .poll(() => film.evaluate((v: HTMLVideoElement) => v.currentTime))
+-            .toBeGreaterThan(0.5);
+-        await montrerLesCommandes(page, TOURNE);
+-        await page.locator('.player-controls__play').first().tap();
+-        await expect(page.getByTestId('player-pause-screen')).toBeVisible({
+-            timeout: 8_000,
+-        });
+-        for (const ecran of [{ width: 667, height: 375 }, TOURNE]) {
+-            await page.setViewportSize(ecran);
+-            await expect
+-                .poll(async () => {
+-                    const pause = await readPauseScreen(page);
+-                    return {
+-                        entieres: pause.lines.every(Number.isInteger),
+-                        resume: pause.lines[2] >= 2,
+-                        sousLeTitre: pause.underTheTitle >= 0,
+-                        surLaBarre: pause.aboveTheBar >= 0,
+-                    };
+-                })
+-                .toEqual({
+-                    entieres: true,
+-                    resume: true,
+-                    sousLeTitre: true,
+-                    surLaBarre: true,
+-                });
+-        }
+-        await page.screenshot({
+-            path: test.info().outputPath('pause-film-couche.png'),
+-        });
++        await expect(reglages).toBeVisible();
++        await expect(reglages).toHaveClass(/player-controls__settings--sheet/);
++        await expect(page.getByTestId('player-settings-speed')).toHaveClass(
++            /player-settings__group--focused/
 +        );
-+    }
++        // Le réglage ouvert, les pastilles se cachent, comme au PC.
++        await expect(sousTitres).toHaveCount(0);
++        await expect(lecteur(page)).toBeVisible();
+ 
+         // 3R-TEL-ERREUR-LECTEUR-CHEVAUCHE-F5 (la capture de Hugo, 10 déc. 2026
+         // à 02:00, Prison Break S01E11) : ‹, le titre, « Sur la télé » et la
+diff --git a/apps/web-e2e/src/aurora-telephone-mini.e2e.ts b/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
+index e568434e..8ba574c7 100644
+--- a/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
+@@ -1,6 +1,5 @@
+ import type { Page } from '@playwright/test';
+ import { expect, test } from './fixtures';
+-import { glisserSurLImage, passerLeDoigt } from './phone-finger.fixture';
+ import { configureMockProviderBackend } from './provider-target-route';
+ import {
+     addXtreamPortal,
+@@ -111,18 +110,38 @@ async function reduire(page: Page): Promise<void> {
+     }).toPass({ timeout: 15_000 });
  }
-diff --git a/libs/ui/pipes/eslint.config.mjs b/libs/ui/pipes/eslint.config.mjs
-index 0c21b64b..937c5f40 100644
---- a/libs/ui/pipes/eslint.config.mjs
-+++ b/libs/ui/pipes/eslint.config.mjs
-@@ -12,7 +12,7 @@ export default [
-                 'error',
-                 {
-                     type: 'attribute',
--                    prefix: ['app', 'lib'],
-+                    prefix: 'lib',
-                     style: 'camelCase',
-                 },
-             ],
-diff --git a/libs/ui/pipes/src/index.ts b/libs/ui/pipes/src/index.ts
-index dc356dee..d2c5569c 100644
---- a/libs/ui/pipes/src/index.ts
-+++ b/libs/ui/pipes/src/index.ts
-@@ -1,4 +1,3 @@
- export * from './lib/count-format.util';
- export * from './lib/date-format.util';
--export * from './lib/logo-loaded.directive';
- export * from './lib/on-touch.pipe';
+ 
+-/** Un doigt qui tire l'image vers le bas, de `part` de sa hauteur (idée 179). */
+-const tirer = (
++/**
++ * Un doigt qui tire l'image vers le bas, de `part` de sa hauteur (idée 179) :
++ * de vrais touchers, que Chromium peut prendre pour lui (`touch-action`).
++ */
++async function tirer(
+     page: Page,
+     part: number,
+     avantDeLacher?: () => Promise<void>
+-): Promise<void> =>
+-    glisserSurLImage(
+-        page,
+-        { x: 0.5, y: 0.25 },
+-        { x: 0.5, y: 0.25 + part },
+-        avantDeLacher
+-    );
++): Promise<void> {
++    const b = await page.locator('video').boundingBox();
++    expect(b).not.toBeNull();
++    if (!b) return;
++    const doigt = await page.context().newCDPSession(page);
++    const envoyer = (type: 'touchStart' | 'touchMove', fait: number) =>
++        doigt.send('Input.dispatchTouchEvent', {
++            type,
++            touchPoints: [
++                {
++                    x: b.x + b.width / 2,
++                    y: b.y + b.height * (0.25 + part * fait),
++                },
++            ],
++        });
++    await envoyer('touchStart', 0);
++    for (const fait of [0.3, 0.6, 1]) await envoyer('touchMove', fait);
++    await avantDeLacher?.();
++    await doigt.send('Input.dispatchTouchEvent', {
++        type: 'touchEnd',
++        touchPoints: [],
++    });
++    await doigt.detach();
++}
+ 
+ /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
+ async function boutonDuMini(page: Page, testId: string) {
+@@ -134,50 +153,14 @@ async function boutonDuMini(page: Page, testId: string) {
+     return bouton;
+ }
+ 
+-/** Les largeurs dessinées de ces boutons du mini. */
+-async function largeurs(page: Page, ids: readonly string[]): Promise<number[]> {
+-    const lues: number[] = [];
+-    for (const id of ids) {
++/** Les largeurs dessinées des boutons du milieu : −10 s, pause, +10 s. */
++async function largeursDuMilieu(page: Page): Promise<number[]> {
++    const largeurs: number[] = [];
++    for (const id of ['mini-back-10', 'mini-toggle', 'mini-forward-10']) {
+         const b = await (await boutonDuMini(page, id)).boundingBox();
+-        lues.push(Math.round(b?.width ?? 0));
++        largeurs.push(Math.round(b?.width ?? 0));
+     }
+-    return lues;
+-}
+-
+-/** Ceux du milieu : −10 s, pause, +10 s. */
+-const largeursDuMilieu = (page: Page) =>
+-    largeurs(page, ['mini-back-10', 'mini-toggle', 'mini-forward-10']);
+-/** Ceux des coins : « en grand », ✕. */
+-const largeursDesCoins = (page: Page) =>
+-    largeurs(page, ['mini-expand', 'mini-close']);
+-
+-/** Le mini amené du doigt à (x, y), pris sous ses boutons. */
+-async function deplacerLeMini(page: Page, x: number, y: number) {
+-    const b = await mini(page).boundingBox();
+-    expect(b).not.toBeNull();
+-    if (!b) return;
+-    const pris = { x: b.x + b.width / 2, y: b.y + b.height - 14 };
+-    const pose = { x: pris.x + x - b.x, y: pris.y + y - b.y };
+-    const milieu = { x: (pris.x + pose.x) / 2, y: (pris.y + pose.y) / 2 };
+-    await passerLeDoigt(page, [pris, milieu, pose]);
+-}
+-
+-/** Le coin du mini tiré du doigt, de `dx` pixels vers la droite. */
+-async function tirerLeCoin(page: Page, dx: number) {
+-    const coin = page.locator('[data-testid="mini-resize"]');
+-    // Remontrés d'un toucher, les boutons ont leurs 3 s devant eux.
+-    await expect(coin).toBeHidden({ timeout: 6_000 });
+-    await mini(page).click();
+-    const b = await coin.boundingBox();
+-    expect(b).not.toBeNull();
+-    if (!b) return;
+-    const y = b.y + b.height / 2;
+-    const x = b.x + b.width / 2;
+-    await passerLeDoigt(page, [
+-        { x, y },
+-        { x: x + dx / 2, y },
+-        { x: x + dx, y },
+-    ]);
++    return largeurs;
+ }
+ 
+ test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
+@@ -204,7 +187,7 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
+     test('‹ : le même film en petit, en bas à droite dans l’écran, avec ses 6 commandes, plus grandes une fois agrandi ; 2e retour, « en grand » ramène la fiche gardée, sans la recharger, même après une autre fiche ouverte ; ✕ : plus aucun film dans la page', async ({
+         page,
+     }, testInfo) => {
+-        test.setTimeout(90_000);
++        test.setTimeout(60_000);
+         await lesFilms(page);
+         const nom = await ouvrirFiche(page, 0);
+         const adresse = page.url();
+@@ -248,24 +231,6 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
+         await expect(page.locator('[data-testid="mini-resize"]')).toBeVisible();
+         // La maquette : 40, 46 et 40 px à l'ouverture (212 px de large).
+         await expect.poll(() => largeursDuMilieu(page)).toEqual([40, 46, 40]);
+-        const coins = await largeursDesCoins(page);
+-        await page.screenshot({ path: testInfo.outputPath('mini-petit.png') });
+-
+-        // 3R-TEL-MINI-BOUTONS-AGRANDIS-F1 : poussé à gauche, puis son coin
+-        // tiré jusqu'à toute la largeur : les boutons du milieu grandissent
+-        // avec lui, ceux des coins gardent leur taille.
+-        await deplacerLeMini(page, 12, 600);
+-        await tirerLeCoin(page, 160);
+-        await expect.poll(() => largeursDuMilieu(page)).toEqual([48, 56, 48]);
+-        expect(await largeursDesCoins(page)).toEqual(coins);
+-        await page.screenshot({
+-            path: testInfo.outputPath('mini-coin-tire.png'),
+-        });
+-        const grand = await mini(page).boundingBox();
+-        expect(grand?.x ?? -1).toBeGreaterThanOrEqual(0);
+-        expect((grand?.x ?? 0) + (grand?.width ?? 999)).toBeLessThanOrEqual(
+-            DEBOUT.width
+-        );
+ 
+         // 2e retour : la fiche part, le mini reste ; « en grand » ramène la
+         // fiche gardée, sans la recharger.
+@@ -292,15 +257,20 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
+         await page.locator('video').evaluate((video: HTMLVideoElement) => {
+             video.currentTime = 0;
+         });
++        // Le mini gardé en grand d'une fois sur l'autre, sur toute la largeur
++        // (3R-TEL-MINI-BOUTONS-AGRANDIS-F1) : ses boutons ont grandi avec lui.
++        await page.evaluate(() =>
++            localStorage.setItem(
++                'aurora:mini-lecteur',
++                JSON.stringify({ x: 12, y: 600, width: 366 })
++            )
++        );
+         // L'idée 179 : tirée un peu, l'image remonte ; plus loin, elle suit le
+         // doigt et devient la petite vidéo, le même film.
+         const haut = async () =>
+             Math.round((await lecteur(page).boundingBox())?.y ?? -1);
+         await tirer(page, 0.07, async () => {
+             await expect.poll(haut).toBe(Math.round(DEBOUT.height * 0.07));
+-            await page.screenshot({
+-                path: testInfo.outputPath('tirer-un-peu.png'),
+-            });
+         });
+         await expect.poll(haut).toBe(0);
+         await expect(mini(page)).toHaveCount(0);
+@@ -314,7 +284,6 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
+         await expect(page.locator('video[data-marque="le-film"]')).toHaveCount(
+             1
+         );
+-        // Le mini garde sa taille d'une fois sur l'autre.
+         await expect.poll(() => largeursDuMilieu(page)).toEqual([48, 56, 48]);
+         await page.screenshot({
+             path:
+@@ -340,17 +309,6 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
+             1
+         );
+ 
+-        // D'un geste vif, un bout de chemin suffit ; en grand, ‹ marche
+-        // toujours.
+-        await tirer(page, 0.2);
+-        await expect(mini(page)).toBeVisible();
+-        await expect(page.locator('video[data-marque="le-film"]')).toHaveCount(
+-            1
+-        );
+-        await (await boutonDuMini(page, 'mini-expand')).click();
+-        await expect(mini(page)).toHaveCount(0);
+-        await expect(lecteur(page)).toBeVisible();
+-
+         // ✕ ferme le mini, sur la liste : plus aucun film dans la page. La
+         // fiche ramenée s'est ajoutée après l'autre : deux retours.
+         await reduire(page);
+diff --git a/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts b/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
+index 4c5873de..3d490d8b 100644
+--- a/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
+@@ -436,9 +436,6 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
+             await expect(ligne).toHaveCount(0);
+             expect(demandes).toHaveLength(1);
+             expect(joue.ouvertures).toEqual([]);
+-            await page.screenshot({
+-                path: testInfo.outputPath('langues-arrivees.png'),
+-            });
+ 
+             // « French » : le film passe au relais, une fois, et le français
+             // s'affiche dès que le relais liste ses sous-titres.
+diff --git a/apps/web-e2e/src/aurora-telephone-verrou.e2e.ts b/apps/web-e2e/src/aurora-telephone-verrou.e2e.ts
+index 957eaead..6272a4b5 100644
+--- a/apps/web-e2e/src/aurora-telephone-verrou.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-verrou.e2e.ts
+@@ -1,6 +1,5 @@
+ import type { Locator, Page } from '@playwright/test';
+ import { expect, test } from './fixtures';
+-import { glisserSurLImage } from './phone-finger.fixture';
+ import { configureMockProviderBackend } from './provider-target-route';
+ import {
+     addXtreamPortal,
+@@ -90,13 +89,35 @@ async function toucherLaVue(page: Page, x = 0.5, y = 0.5): Promise<void> {
+ 
+ /** Un vrai glissement du doigt sur l'image, de `de` à `a` (fractions de sa
+  * largeur) ; `avantDeLacher` se vérifie le doigt encore posé. */
+-const glisser = (
++async function glisser(
+     page: Page,
+     de: number,
+     a: number,
+     avantDeLacher?: () => Promise<void>
+-): Promise<void> =>
+-    glisserSurLImage(page, { x: de, y: 0.3 }, { x: a, y: 0.3 }, avantDeLacher);
++): Promise<void> {
++    const b = await video(page).boundingBox();
++    expect(b).not.toBeNull();
++    if (!b) return;
++    const doigt = await page.context().newCDPSession(page);
++    const envoyer = (type: 'touchStart' | 'touchMove', part: number) =>
++        doigt.send('Input.dispatchTouchEvent', {
++            type,
++            touchPoints: [
++                {
++                    x: b.x + b.width * (de + (a - de) * part),
++                    y: b.y + b.height * 0.3,
++                },
++            ],
++        });
++    await envoyer('touchStart', 0);
++    for (const part of [0.1, 0.4, 0.7, 1]) await envoyer('touchMove', part);
++    await avantDeLacher?.();
++    await doigt.send('Input.dispatchTouchEvent', {
++        type: 'touchEnd',
++        touchPoints: [],
++    });
++    await doigt.detach();
++}
+ 
+ /** Le film repris à son début, entre deux parties : il ne dure que 30 s. */
+ const reprendreAuDebut = (page: Page) =>
+@@ -329,44 +350,33 @@ test.describe('@telephone le cadenas du lecteur au téléphone', () => {
+ 
+         // Idée 173 (Hugo, 22 déc. 2026 : « le double tap, soit à gauche, soit
+         // à droite de l'écran, à avance ou au recul du 10 secondes, mais
+-        // n'enlève plus le mode plein écran ») : chaque toucher de plus, 10 s
+-        // de plus ; les commandes restent cachées ; au milieu, deux touchers ne quittent rien non plus. Refait
++        // n'enlève plus le mode plein écran ») : les commandes restent
++        // cachées ; au milieu, deux touchers ne quittent rien non plus. Refait
+         // si la machine, chargée, a séparé les deux de plus de 300 ms. Une
+         // sortie, même brève, se lirait plus bas (appelsOrientation).
+         await expect(dock(page)).not.toHaveClass(
+             /player-controls__bar--visible/,
+             { timeout: 10_000 }
+         );
+-        const saut = page.locator('.player-controls__feedback span');
+-        for (const [cote, x, depart, touchers, dit] of [
+-            ['droite', 0.85, 2, 2, '+10s'],
+-            ['droite', 0.85, 2, 3, '+20s'],
+-            ['gauche', 0.15, 25, 2, '-10s'],
+-            ['gauche', 0.15, 25, 3, '-20s'],
+-        ] as const) {
++        for (const [x, depart, arrivee] of [
++            [0.85, 5, 15],
++            [0.15, 20, 10],
++        ]) {
+             await expect(async () => {
+-                // Le saut d'avant effacé : un toucher ne s'y ajoute plus.
+-                await expect(saut).toHaveCount(0);
+                 await video(page).evaluate((v, t) => {
+                     (v as HTMLVideoElement).currentTime = t;
+                 }, depart);
+-                for (let n = 0; n < touchers; n++) {
+-                    await toucherLaVue(page, x, 0.3);
+-                }
+-                expect(await saut.allInnerTexts()).toEqual([dit]);
+-                await page.screenshot({
+-                    path: test
+-                        .info()
+-                        .outputPath(`touchers-${cote}-${touchers}.png`),
+-                });
+-                const arrivee = depart + parseInt(dit, 10);
++                await toucherLaVue(page, x, 0.3);
++                await toucherLaVue(page, x, 0.3);
+                 expect(Math.abs((await temps(page)) - arrivee)).toBeLessThan(3);
+-            }).toPass({ timeout: 20_000 });
++            }).toPass({ timeout: 15_000 });
+             await expect(dock(page)).not.toHaveClass(
+                 /player-controls__bar--visible/
+             );
++            await page.screenshot({
++                path: test.info().outputPath(`deux-touchers-${arrivee}.png`),
++            });
+         }
+-        await expect(saut).toHaveCount(0);
+         await toucherLaVue(page, 0.5, 0.3);
+         await toucherLaVue(page, 0.5, 0.3);
+         await expect.poll(() => enPause(page)).toBe(false);
+diff --git a/apps/web-e2e/src/xtream-series-playback.e2e.ts b/apps/web-e2e/src/xtream-series-playback.e2e.ts
+index 4901613e..ab00040a 100644
+--- a/apps/web-e2e/src/xtream-series-playback.e2e.ts
++++ b/apps/web-e2e/src/xtream-series-playback.e2e.ts
+@@ -7,7 +7,6 @@ import {
+     PLAY_EPISODE_TEST_TIMEOUT_MS,
+     playFirstSeriesEpisode,
+     playFirstSeriesEpisodeUpright,
+-    readPauseScreen,
+     rewriteSeriesEpisodesToMp4,
+     routeEpisodeClip,
+     selectWebPlayer,
+@@ -594,9 +593,41 @@ test.describe('@xtream Up next on a phone', () => {
+         ] as const) {
+             await page.setViewportSize({ width, height });
+             await expect
+-                .poll(async () => (await readPauseScreen(page)).lines)
++                .poll(() =>
++                    screen.evaluate((el) =>
++                        ['title', 'line', 'overview'].map((name) => {
++                            const part = el.querySelector(
++                                `.player-pause-screen__${name}`
++                            ) as HTMLElement;
++                            const style = getComputedStyle(part);
++                            const text =
++                                part.getBoundingClientRect().height -
++                                parseFloat(style.paddingBottom);
++                            const count = text / parseFloat(style.lineHeight);
++                            return Math.round(count * 100) / 100;
++                        })
++                    )
++                )
+                 .toEqual(lines);
+-            const room = await readPauseScreen(page);
++            const room = await page.evaluate(async () => {
++                const box = (selector: string) =>
++                    (
++                        document.querySelector(selector) as HTMLElement
++                    ).getBoundingClientRect();
++                await Promise.all(
++                    document
++                        .querySelector('.player-pause-screen')
++                        ?.getAnimations({ subtree: true })
++                        .map(({ finished }) => finished) ?? []
++                );
++                const text = box('.player-pause-screen__text');
++                return {
++                    underTheTitle:
++                        text.top - box('.player-shell__phone-top').bottom,
++                    aboveTheBar:
++                        box('.player-controls__timeline-bar').top - text.bottom,
++                };
++            });
+             const size = `at ${width} × ${height}`;
+             expect(room.underTheTitle, size).toBeGreaterThanOrEqual(0);
+             expect(room.aboveTheBar, size).toBeGreaterThanOrEqual(0);
+diff --git a/apps/web-e2e/src/xtream-series-playback.fixture.ts b/apps/web-e2e/src/xtream-series-playback.fixture.ts
+index 732ab218..4c9313d2 100644
+--- a/apps/web-e2e/src/xtream-series-playback.fixture.ts
++++ b/apps/web-e2e/src/xtream-series-playback.fixture.ts
+@@ -339,47 +339,3 @@ export async function playFirstSeriesEpisodeUpright(
+     );
+     return { playerView, video: playerView.locator('video') };
+ }
+-
+-/**
+- * The pause screen, once risen in: the lines its title, its episode (or year)
+- * and its summary show — whole numbers when none is cut, 0 for a part it has
+- * not — and the room left, in px, under the phone's title and above the time
+- * bar.
+- */
+-export function readPauseScreen(page: Page): Promise<{
+-    lines: number[];
+-    underTheTitle: number;
+-    aboveTheBar: number;
+-}> {
+-    return page.evaluate(async () => {
+-        const box = (selector: string) =>
+-            (
+-                document.querySelector(selector) as HTMLElement
+-            ).getBoundingClientRect();
+-        await Promise.all(
+-            document
+-                .querySelector('.player-pause-screen')
+-                ?.getAnimations({ subtree: true })
+-                .map(({ finished }) => finished) ?? []
+-        );
+-        const lines = ['title', 'line', 'overview'].map((name) => {
+-            const part = document.querySelector(
+-                `.player-pause-screen__${name}`
+-            );
+-            if (!part) return 0;
+-            const style = getComputedStyle(part);
+-            const text =
+-                part.getBoundingClientRect().height -
+-                parseFloat(style.paddingBottom);
+-            const count = text / parseFloat(style.lineHeight);
+-            return Math.round(count * 100) / 100;
+-        });
+-        const text = box('.player-pause-screen__text');
+-        return {
+-            lines,
+-            underTheTitle: text.top - box('.player-shell__phone-top').bottom,
+-            aboveTheBar:
+-                box('.player-controls__timeline-bar').top - text.bottom,
+-        };
+-    });
+-}

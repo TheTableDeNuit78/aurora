@@ -16,9 +16,8 @@ import { GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
  *
  * A tiny layout engine for jsdom, as a browser places a CSS grid: the cards
  * `columns` a row, 16px apart, a row as tall as its tallest card (284px with
- * a long title, 266 when all are short), a spacer on a row of its own, the
- * one its style says or the next, as tall as its style says. The grid 400px
- * down a 600px scroller (the showcase
+ * a long title, 266 when all are short), a spacer on a row of its own, as
+ * tall as its style says. The grid 400px down a 600px scroller (the showcase
  * above it), the bar and the header 72px high; the offset stops at the end
  * of the page, as a real one does.
  */
@@ -29,8 +28,7 @@ const LINE = 72;
 const LONG = 284;
 const SHORT = 266;
 
-/** `cuts`: a page cut short takes its offset with it, as a browser's does. */
-const layout = { columns: 4, hidden: false, cuts: false };
+const layout = { columns: 4, hidden: false };
 
 /** A page's own words for an empty list, as the catalog's showcase gives. */
 @Component({ template: '<ng-template #own>Rien</ng-template>' })
@@ -51,7 +49,6 @@ const rect = (top: number, height: number) =>
 /** Each row on the page: its height, and the cards or the spacer in it. */
 function rowsOf(grid: Element): { height: number; nodes: Element[] }[] {
     const rows: { height: number; nodes: Element[] }[] = [];
-    const told: { at: number; height: number; nodes: Element[] }[] = [];
     let cards: Element[] = [];
     const close = () => {
         if (!cards.length) return;
@@ -66,18 +63,14 @@ function rowsOf(grid: Element): { height: number; nodes: Element[] }[] {
             cards.push(child);
             if (cards.length === layout.columns) close();
         } else if (child.classList.contains('grid-list__spacer')) {
-            const { style } = child as HTMLElement;
-            const height = Number.parseFloat(style.height);
-            const line = Number(style.getPropertyValue('grid-row'));
-            if (line) told.push({ at: line - 1, height, nodes: [child] });
-            else {
-                close();
-                rows.push({ height, nodes: [child] });
-            }
+            close();
+            rows.push({
+                height: Number.parseFloat((child as HTMLElement).style.height),
+                nodes: [child],
+            });
         }
     }
     close();
-    for (const { at, ...row } of told) rows.splice(at, 0, row);
     return rows;
 }
 
@@ -126,8 +119,6 @@ describe('GridListComponent, the rows near the screen', () => {
             each.getAttribute('aria-label')?.endsWith(` ${place}`)
         ) as HTMLElement;
     const topOf = (place: number) => card(place).getBoundingClientRect().top;
-    /** The same within the grid, wherever the page is scrolled. */
-    const topIn = (place: number) => topOf(place) - OFFSET + host.scrollTop;
     const spacers = () => host.querySelectorAll('.grid-list__spacer').length;
     const total = () => {
         const rows = rowsOf(host.querySelector('.grid-list__grid') as Element);
@@ -161,15 +152,11 @@ describe('GridListComponent, the rows near the screen', () => {
 
     function installLayout(): void {
         let scrollTop = 0;
-        const within = (value: number) =>
-            Math.max(0, Math.min(value, OFFSET + total() - VIEWPORT));
         Object.defineProperty(host, 'scrollTop', {
-            get: () => {
-                if (layout.cuts) scrollTop = within(scrollTop);
-                return scrollTop;
-            },
+            get: () => scrollTop,
             set: (value: number) => {
-                scrollTop = within(value);
+                const end = OFFSET + total() - VIEWPORT;
+                scrollTop = Math.max(0, Math.min(value, end));
             },
         });
         host.scrollTo = ((to: ScrollToOptions) => {
@@ -216,7 +203,6 @@ describe('GridListComponent, the rows near the screen', () => {
     beforeEach(() => {
         layout.columns = 4;
         layout.hidden = false;
-        layout.cuts = false;
         FakeResizeObserver.all = [];
         globalThis.ResizeObserver =
             FakeResizeObserver as unknown as typeof ResizeObserver;
@@ -320,50 +306,22 @@ describe('GridListComponent, the rows near the screen', () => {
         expect(rebuilt.length).toBeLessThanOrEqual(layout.columns);
     });
 
-    it('keeps the focused card until it loses the focus, never all that parts it from the screen', async () => {
+    it('keeps the focused card, and all that parts it from the screen, until it loses it', async () => {
         await open(movies(300, 13_000));
-        await readAll();
         await scrollTo(OFFSET + 3000);
-        const above = card(40);
-        above.focus();
+        const focused = card(40);
+        focused.focus();
 
         await scrollTo(OFFSET + 9000);
-        expect(document.activeElement).toBe(above);
-        // Its row and one on each side, then the screen's: the next Tab goes
-        // where it would with every card there.
-        const shown = places();
-        expect(shown.slice(0, 12)).toEqual(
-            Array.from({ length: 12 }, (_, i) => 36 + i)
+        expect(document.activeElement).toBe(focused);
+        expect(places()[0]).toBe(40);
+        expect(places()).toEqual(
+            Array.from({ length: cards().length }, (_, i) => 40 + i)
         );
-        expect(shown[12]).toBeGreaterThan(100);
-        // The lock on the cause: the wheel kept every row it went past.
-        expect(shown.length).toBeLessThan(45 + 12);
-        expect(spacers()).toBe(3);
-        // Every title where it is with every card drawn.
-        expect(total()).toBe(trueTop(300) - GAP);
-        expect(topIn(40)).toBe(trueTop(40));
-        expect(topIn(shown[12])).toBe(trueTop(shown[12]));
 
-        // The focus on a card of the screen: the rows left behind go.
-        const below = card(shown[24]);
-        below.focus();
+        focused.blur();
         await render();
-        expect(above.isConnected).toBe(false);
-        expect(spacers()).toBe(2);
-
-        // The wheel up to the top, as back from a sheet: the same below.
-        await scrollTo(OFFSET);
-        expect(document.activeElement).toBe(below);
-        expect(places()[0]).toBe(0);
-        expect(cards().length).toBeLessThan(45 + 12);
-        expect(spacers()).toBe(2);
-        expect(topIn(0)).toBe(0);
-        expect(topIn(shown[24])).toBe(trueTop(shown[24]));
-        expect(total()).toBe(trueTop(300) - GAP);
-
-        below.blur();
-        await render();
-        expect(below.isConnected).toBe(false);
+        expect(focused.isConnected).toBe(false);
         expect(cards().length).toBeLessThan(45);
     });
 
@@ -438,33 +396,20 @@ describe('GridListComponent, the rows near the screen', () => {
         expect(cards().length).toBeLessThan(80);
     });
 
-    it.each([
-        ['', null, 17_000],
-        [', the focused card far above it', 40, 27_000],
-    ])(
-        'keeps it too when the window alone changes the columns%s',
-        async (_far, focused, from) => {
-            await open(movies(300, from));
-            await readAll();
-            if (focused !== null) {
-                await scrollTo(OFFSET + trueTop(focused));
-                card(focused).focus();
-            }
-            await scrollTo(OFFSET + trueTop(160) - LINE + 40);
-            expect(topOf(160)).toBe(LINE - 40);
+    it('keeps it too when the window alone changes the columns', async () => {
+        await open(movies(300, 17_000));
+        await readAll();
+        await scrollTo(OFFSET + trueTop(160) - LINE + 40);
+        expect(topOf(160)).toBe(LINE - 40);
 
-            layout.columns = 5;
-            FakeResizeObserver.resized();
+        layout.columns = 5;
+        FakeResizeObserver.resized();
 
-            // At once, before the frame: 160 opens a row of five, as far over
-            // the line as it was.
-            expect(topOf(160)).toBe(LINE - 40);
-            expect(
-                places().every((place, at) => at % 5 || place % 5 === 0)
-            ).toBe(true);
-            expect(cards().length).toBeLessThan(75);
-        }
-    );
+        // At once, before the frame: 160 opens a row of five, as far over
+        // the line as it was.
+        expect(topOf(160)).toBe(LINE - 40);
+        expect(places()[0] % 5).toBe(0);
+    });
 
     it('moves nothing at the top of the page when the columns change', async () => {
         await open(movies(300, 18_000));
@@ -475,32 +420,6 @@ describe('GridListComponent, the rows near the screen', () => {
         expect(host.scrollTop).toBe(0);
         expect(places()[0]).toBe(0);
         expect(cards().length % 6).toBe(0);
-    });
-
-    it('leaves the list where it is when they are asked for down the page', async () => {
-        await open(movies(300, 27_000), false);
-        await scrollTo(OFFSET + 3000);
-        layout.cuts = true;
-
-        // The account's strip gone, Films takes its showcase and these rows.
-        fixture.componentRef.setInput('nearRows', true);
-        await render();
-        expect(host.scrollTop).toBe(OFFSET + 3000);
-        expect(places()[0]).toBeGreaterThan(0);
-        expect(topOf(places()[0])).toBeLessThan(0);
-        expect(cards().length).toBeLessThan(45);
-
-        // The strip back: every card, the list elsewhere, a wider window.
-        fixture.componentRef.setInput('nearRows', false);
-        await render();
-        expect(cards()).toHaveLength(300);
-        layout.columns = 5;
-        await scrollTo(OFFSET + 9000);
-        fixture.componentRef.setInput('nearRows', true);
-        await render();
-        expect(host.scrollTop).toBe(OFFSET + 9000);
-        expect(topOf(places()[0])).toBeLessThan(0);
-        expect(cards().length).toBeLessThan(60);
     });
 
     it('draws every card on a hidden page, then the near rows once shown', async () => {

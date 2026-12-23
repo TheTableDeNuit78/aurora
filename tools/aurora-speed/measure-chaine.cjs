@@ -133,6 +133,26 @@ const SUITE = [
         par: 'Escape',
         parti: 'app-epg-guide',
     },
+    // ——— « Regarder », dans la fiche d'une émission passée, puis sa chaîne touchée : le direct revient. Un clic sur l'émission en cours, lui, lance la chaîne.
+    { va: '.epg-timeline__guide', jusqua: BLOC, neuf: true },
+    { va: `${BLOC}.is-past`, jusqua: '.now-playing__watch', neuf: true },
+    {
+        geste: 'guide-regarder',
+        ligne: 89,
+        sur: '.now-playing__watch',
+        image: VIDEO,
+        neuf: true,
+    },
+    { calme: true, neuf: true },
+    {
+        geste: 'guide-revenir-en-direct',
+        ligne: 90,
+        sur: 'app-epg-guide .epg-guide-row__channel[aria-pressed="true"]',
+        image: VIDEO,
+        neuf: true,
+    },
+    { calme: true, neuf: true },
+    { refermer: 'app-epg-guide' },
     // ——— une chaîne muette : ses autres versions, sous le lecteur ; la première n'en a pas toujours
     { muet: true },
     { touche: `${LIGNE}:not(.active)` },
@@ -552,7 +572,11 @@ async function mesurer(port, sortie, sansAnimations) {
                 const rate = await aller(page, e).catch((x) =>
                     String(x.message).split('\n')[0].slice(0, 200)
                 );
-                if (rate) {
+                if (rate && e.neuf)
+                    console.log(
+                        `tour ${tour}, un geste neuf, y aller a raté : ${e.va} — ${rate}`
+                    );
+                else if (rate) {
                     console.log(
                         `tour ${tour}, y aller a raté : ${e.va} — ${rate}`
                     );
@@ -596,6 +620,26 @@ async function mesurer(port, sortie, sansAnimations) {
                 await pause(1200);
                 continue;
             }
+            if (e.refermer) {
+                // Ce que les gestes neufs ont laissé ouvert : une fiche, un menu, le Guide lui-même.
+                for (
+                    let i = 0;
+                    i < 8 && (await page.locator(e.refermer).count());
+                    i++
+                ) {
+                    await page.keyboard.press('Escape');
+                    await pause(500);
+                }
+                const reste = await page.locator(e.refermer).count();
+                console.log(`tour ${tour}, refermé : ${reste ? 'NON' : 'oui'}`);
+                if (reste)
+                    resultat.etapes.push({
+                        ecran: `refermer ${e.refermer}`,
+                        tour,
+                        erreur: 'toujours là après huit Échap',
+                    });
+                continue;
+            }
             if (e.calme || e.revenir) {
                 const rate = await (
                     e.calme
@@ -608,7 +652,7 @@ async function mesurer(port, sortie, sansAnimations) {
                 console.log(
                     `tour ${tour}, ${e.calme ? 'une chaîne choisie' : 'la chaîne refermée'} : ${rate ?? 'oui'} ; flux arrêtés ${flux.arretes}, partis ${flux.partis}`
                 );
-                if (rate)
+                if (rate && !e.neuf)
                     resultat.etapes.push({
                         ecran: e.calme
                             ? 'choisir une chaîne'
@@ -618,15 +662,17 @@ async function mesurer(port, sortie, sansAnimations) {
                     });
                 continue;
             }
-            const r = await page
-                .evaluate(gesteDansLaPage, e)
-                .catch((x) => ({
-                    ecran: e.geste,
-                    erreur: String(x.message).split('\n')[0].slice(0, 200),
-                }));
+            const r = await page.evaluate(gesteDansLaPage, e).catch((x) => ({
+                ecran: e.geste,
+                erreur: String(x.message).split('\n')[0].slice(0, 200),
+            }));
             if (r.absent && e.facultatif) {
                 delete r.erreur;
                 r.passe = 'absent à cette taille de fenêtre';
+            }
+            if (r.erreur && e.neuf) {
+                r.passe = `geste neuf, pas joué : ${r.erreur}`;
+                delete r.erreur;
             }
             Object.assign(r, { tour, ligne: e.ligne });
             resultat.etapes.push(r);

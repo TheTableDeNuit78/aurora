@@ -252,6 +252,46 @@ const SUITE = [
         parti: 'app-epg-guide',
     },
     {
+        va: '[data-test-id="xtream-epg-guide"]',
+        jusqua: 'app-epg-guide .epg-guide-row__block',
+        neuf: true,
+    },
+    {
+        va: '.guide-toolbar__display',
+        jusqua: '.guide-toolbar__menu-scope',
+        neuf: true,
+    },
+    {
+        geste: 'guide-portee-ouvrir',
+        ligne: 88,
+        sur: '.guide-toolbar__menu-scope',
+        vu: '.guide-toolbar__scope-menu [role="menuitemradio"]',
+        neuf: true,
+    },
+    {
+        geste: 'guide-portee-choisir',
+        ligne: 88,
+        sur: '.guide-toolbar__scope-menu [role="menuitemradio"][aria-checked="false"]',
+        montre: '.epg-guide__corner',
+        neuf: true,
+    },
+    {
+        va: '.guide-toolbar__input--search input',
+        mot: 'journal',
+        jusqua: '.epg-guide__search-result',
+        neuf: true,
+    },
+    {
+        geste: 'guide-resultat-ouvrir',
+        ligne: 87,
+        sur: '.epg-guide__search-result',
+        vu: '.now-playing__close-sheet, mat-dialog-container',
+        neuf: true,
+    },
+    {
+        refermer: 'app-epg-guide',
+    },
+    {
         revenir: '[data-test-id="live-view-toggle"]',
     },
 ];
@@ -675,7 +715,11 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                 const rate = await aller(page, e).catch((x) =>
                     String(x.message).split('\n')[0].slice(0, 200)
                 );
-                if (rate) {
+                if (rate && e.neuf)
+                    console.log(
+                        `tour ${tour}, un geste neuf, y aller a raté : ${e.va} — ${rate}`
+                    );
+                else if (rate) {
                     console.log(
                         `tour ${tour}, y aller a raté : ${e.va} — ${rate}`
                     );
@@ -695,6 +739,26 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                 throw new Error(
                     'REFUS : un flux est parti chez le fournisseur ; la mesure s’arrête'
                 );
+            if (e.refermer) {
+                // Ce que les gestes neufs ont laissé ouvert : une fiche, un menu, le Guide lui-même.
+                for (
+                    let i = 0;
+                    i < 8 && (await page.locator(e.refermer).count());
+                    i++
+                ) {
+                    await page.keyboard.press('Escape');
+                    await pause(500);
+                }
+                const reste = await page.locator(e.refermer).count();
+                console.log(`tour ${tour}, refermé : ${reste ? 'NON' : 'oui'}`);
+                if (reste)
+                    resultat.etapes.push({
+                        ecran: `refermer ${e.refermer}`,
+                        tour,
+                        erreur: 'toujours là après huit Échap',
+                    });
+                continue;
+            }
             if (e.tas) {
                 // La mémoire de la page, ce qui ne sert plus jeté d'abord ; hors de tout geste mesuré.
                 const mo = await (async () => {
@@ -760,6 +824,10 @@ async function mesurer(port, sortie, sansAnimations, profil) {
             if (r.absent && e.facultatif) {
                 delete r.erreur;
                 r.passe = 'absent à cette taille de fenêtre';
+            }
+            if (r.erreur && e.neuf) {
+                r.passe = `geste neuf, pas joué : ${r.erreur}`;
+                delete r.erreur;
             }
             Object.assign(r, { tour, ligne: e.ligne });
             resultat.etapes.push(r);

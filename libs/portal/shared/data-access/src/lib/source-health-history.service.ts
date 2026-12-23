@@ -30,12 +30,21 @@ function readHistory(): Map<string, SourceHealthHistoryEntry> {
             }
             // Only what the lists read: an entry kept by an older version also
             // holds the cause of the failure and the last success.
-            const { state, checkedAt, failingSince, connection } = entry;
+            const {
+                state,
+                checkedAt,
+                failingSince,
+                connection,
+                expiresAtSeconds,
+            } = entry;
             entries.set(id, {
                 state,
                 checkedAt,
                 ...(typeof failingSince === 'number' ? { failingSince } : {}),
                 ...(typeof connection === 'string' ? { connection } : {}),
+                ...(typeof expiresAtSeconds === 'number'
+                    ? { expiresAtSeconds }
+                    : {}),
             });
         }
         return entries;
@@ -56,9 +65,9 @@ function toRecord(
  * The last conclusive health result of each source, by playlist ID, kept
  * across restarts. Live checks stay in memory (`SourceHealthService`); this
  * keeps only what a list needs before they run again: the state, when it
- * was checked, since when a source has failed, and a fingerprint of the
- * connection checked. No URL or credential is stored, so the entries need no
- * redaction.
+ * was checked, since when a source has failed, the day its account ends, and
+ * a fingerprint of the connection checked. No URL or credential is stored, so
+ * the entries need no redaction.
  */
 @Injectable({ providedIn: 'root' })
 export class SourceHealthHistoryService {
@@ -97,7 +106,8 @@ export class SourceHealthHistoryService {
                 previous,
                 reachability,
                 snapshot.checkedAt,
-                connection
+                connection,
+                snapshot.expiresAtSeconds
             );
             if (entry && entry !== previous) {
                 next.set(id, entry);

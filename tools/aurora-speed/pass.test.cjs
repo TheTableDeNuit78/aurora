@@ -40,7 +40,13 @@ if (process.env.STANDIN_GENERATION) {
     fs.writeSync(fd, b, 0, 4, 60);
     fs.closeSync(fd);
 }
-fs.writeFileSync(process.argv[3], JSON.stringify({ port: process.argv[2], etapes: [] }));
+fs.writeFileSync(process.argv[3], JSON.stringify({ port: process.argv[2], etapes: JSON.parse(process.env.STANDIN_ETAPES || '[]') }));
+`;
+// pass.sh refuses to measure beside a running Aurora.exe (exit 3). Read on the real machine, an app opened by Hugo skipped every test
+// here (green, nothing proved) or, opened halfway, made three of them fall (window 6, 23 Dec 2026 at 13:03).
+const TASKLIST = `#!/usr/bin/env bash
+[ -n "\${STANDIN_AURORA:-}" ] && echo "Aurora.exe  4242 Console  1  100 K"
+exit 0
 `;
 // BUREAU_TRACE: where the stand-in writes the folder and the line it was given (the relative exe dir, below).
 const BUREAU = `param($Bureau, $Dossier, $Ligne)
@@ -92,6 +98,7 @@ function setup() {
         'hugo-joue.sh',
         'main-folder.sh',
         'mirror-profile.cjs',
+        'missing-steps.cjs',
         'schema-generation.cjs',
     ])
         write(speed, f, fs.readFileSync(path.join(SPEED, f)));
@@ -110,6 +117,7 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
     );
     write(t, 'standin/mode-jeu.cjs', STANDIN);
     write(t, 'exe/Aurora.exe', '');
+    write(t, 'standin/bin/tasklist', TASKLIST);
     return {
         t,
         main,
@@ -135,6 +143,7 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
                     encoding: 'utf8',
                     env: {
                         ...process.env,
+                        PATH: `${path.join(t, 'standin/bin')}${path.delimiter}${process.env.PATH}`,
                         AURORA_MAIN: slash(main),
                         SPEED_WINDOW: 'test',
                         HUGO_JOUE_MODE_JEU: slash(
@@ -154,16 +163,10 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
     };
 }
 
-// pass.sh refuses to measure beside a running Aurora.exe (exit 3): then nothing here can be told.
-function auroraTourne() {
-    const p = spawnSync('tasklist', ['/FI', 'IMAGENAME eq Aurora.exe', '/NH'], {
-        encoding: 'utf8',
-    });
-    return /aurora\.exe/i.test(p.stdout || '');
-}
-const skip = auroraTourne()
-    ? 'un Aurora.exe tourne : pass.sh refuserait (code 3)'
-    : false;
+const skip =
+    process.platform === 'win32'
+        ? false
+        : 'pass.sh needs Windows (cygpath, powershell.exe)';
 
 // What a pass leaves behind: the SQLite companions, a changed byte inside the database, a new cache entry, a new folder.
 function salir(profil) {
@@ -270,7 +273,7 @@ test(
 );
 
 test(
-    'a game seen before measures nothing (5): the profile is not touched',
+    'a game seen before measures nothing (5), nor beside an open Aurora (3): the profile is not touched',
     { skip },
     () => {
         const s = setup();
@@ -284,6 +287,11 @@ test(
             assert.equal(p.code, 5, p.out);
             assert.equal(s.lectures(), 5);
             assert.ok(!fs.existsSync(path.join(s.t, 'out/passage-2.json')));
+            assert.deepEqual(snapshot(s.profil), avant);
+            const ouverte = s.pass(3, { STANDIN_AURORA: '1' });
+            assert.equal(ouverte.code, 3, ouverte.out);
+            assert.equal(s.lectures(), 5);
+            assert.ok(!fs.existsSync(path.join(s.t, 'out/passage-3.json')));
             assert.deepEqual(snapshot(s.profil), avant);
         } finally {
             s.done();
@@ -356,6 +364,36 @@ test('a game seen after a pass throws it away (6)', { skip }, () => {
         s.done();
     }
 });
+
+// 5-MESURE-ETAPE-MANQUANTE-ARRET-F2 (window 2, 23 Dec 2026): 12 of the 13 steps that failed in a first pass failed to the last.
+test(
+    'a step that failed in the first pass: the next ones do not start (8), and say it; PASS_MALGRE=1 measures the rest',
+    { skip },
+    () => {
+        const s = setup();
+        const etapes = (...e) => ({ STANDIN_ETAPES: JSON.stringify(e) });
+        const manque = { ecran: 'fiche', erreur: 'rien à cliquer' };
+        const second = path.join(s.t, 'out/passage-2.json');
+        try {
+            const p1 = s.pass(1, etapes({ ecran: 'accueil' }, manque));
+            assert.equal(p1.code, 0, p1.out);
+            const p2 = s.pass(2);
+            assert.equal(p2.code, 8, p2.out);
+            assert.match(p2.out, /il manque : fiche \(rien à cliquer\)\./);
+            assert.ok(!fs.existsSync(second));
+            const malgre = s.pass(2, { PASS_MALGRE: '1' });
+            assert.equal(malgre.code, 0, malgre.out);
+            assert.ok(fs.existsSync(second));
+            // the first pass again, whole this time — a step only absent from an older exe is not a failure
+            const refait = s.pass(1, etapes({ ...manque, absent: true }));
+            assert.equal(refait.code, 0, refait.out);
+            const suite = s.pass(2);
+            assert.equal(suite.code, 0, suite.out);
+        } finally {
+            s.done();
+        }
+    }
+);
 
 // 3R-VERROUS-MIGRATION-MESUREE-SANS-ALERTE-F2 (window 2, 21 Dec 2026): the copy at generation 0 under a generation-3 exe — every pass
 // migrated it (start-up 3815 ms instead of 528), and nothing said so.

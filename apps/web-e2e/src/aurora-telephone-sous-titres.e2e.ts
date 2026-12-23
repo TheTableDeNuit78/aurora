@@ -436,6 +436,9 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
             await expect(ligne).toHaveCount(0);
             expect(demandes).toHaveLength(1);
             expect(joue.ouvertures).toEqual([]);
+            await page.screenshot({
+                path: testInfo.outputPath('langues-arrivees.png'),
+            });
 
             // « French » : le film passe au relais, une fois, et le français
             // s'affiche dès que le relais liste ses sous-titres.

@@ -731,10 +731,11 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
     readonly playbackLive = this.msUi.playbackLive;
 
-    handleInlineTimeUpdate(event: InlinePlaybackTime): void {
+    /** A function of its own: the player's `hearTime` is handed it. */
+    readonly handleInlineTimeUpdate = (event: InlinePlaybackTime): void => {
         this.titleFailure.playing(event);
         this.msUi.handleInlineTimeUpdate(event);
-    }
+    };
 
     handleInlinePlaybackEnded(): void {
         this.playback.flushInlinePosition();

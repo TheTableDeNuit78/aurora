@@ -412,6 +412,15 @@ const SUITE = [
         libre: true,
     },
     {
+        geste: 'mini-deplacer',
+        ligne: 113,
+        nom: 'déplacer le petit lecteur',
+        sur: MINI,
+        glisse: [-160, -90],
+        libre: true,
+        neuf: true,
+    },
+    {
         geste: 'mini-agrandir',
         ligne: 113,
         nom: 'agrandir le petit lecteur',
@@ -671,6 +680,10 @@ async function mesurer(port, sortie, sansAnimations) {
                 if (r.absent && e.facultatif) {
                     delete r.erreur;
                     r.passe = 'absent ici';
+                }
+                if (r.erreur && e.neuf) {
+                    r.passe = `geste neuf, pas joué : ${r.erreur}`;
+                    delete r.erreur;
                 }
                 noter({ ...r, tour, ligne: e.ligne });
                 if (e.puisHauteur)

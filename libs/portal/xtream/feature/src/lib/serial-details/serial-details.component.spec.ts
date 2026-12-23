@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { afterEveryRender, Injector, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
@@ -615,6 +615,28 @@ describe('SerialDetailsComponent', () => {
         player.playbackStarted.emit(playback);
         fixture.detectChanges();
         expect(container().startingEpisodeId()).toBeNull();
+
+        // 5-FILM-TEMPS-REVERIFIE-LA-FICHE-F1: the sheet hears each second of
+        // its episode, and is not checked for it.
+        const hears = jest.spyOn(
+            fixture.debugElement.injector.get(SerialDetailsPlaybackService),
+            'handleInlineTimeUpdate'
+        );
+        const plays = async (currentTime: number) => {
+            player.hearTime()?.({ currentTime, duration: 1_500 });
+            await new Promise((resolve) => setTimeout(resolve, 30));
+        };
+        await plays(8);
+        let checks = 0;
+        afterEveryRender(() => checks++, {
+            injector: TestBed.inject(Injector),
+        });
+        // The counter asks for a first check itself.
+        await plays(9);
+        checks = 0;
+        await plays(10);
+        expect(hears).toHaveBeenCalledTimes(3);
+        expect(checks).toBe(0);
     });
 
     it('resumes quick start from the stored episode position', async () => {

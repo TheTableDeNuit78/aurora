@@ -7,6 +7,7 @@ import {
     PLAY_EPISODE_TEST_TIMEOUT_MS,
     playFirstSeriesEpisode,
     playFirstSeriesEpisodeUpright,
+    readPauseScreen,
     rewriteSeriesEpisodesToMp4,
     routeEpisodeClip,
     selectWebPlayer,
@@ -593,41 +594,9 @@ test.describe('@xtream Up next on a phone', () => {
         ] as const) {
             await page.setViewportSize({ width, height });
             await expect
-                .poll(() =>
-                    screen.evaluate((el) =>
-                        ['title', 'line', 'overview'].map((name) => {
-                            const part = el.querySelector(
-                                `.player-pause-screen__${name}`
-                            ) as HTMLElement;
-                            const style = getComputedStyle(part);
-                            const text =
-                                part.getBoundingClientRect().height -
-                                parseFloat(style.paddingBottom);
-                            const count = text / parseFloat(style.lineHeight);
-                            return Math.round(count * 100) / 100;
-                        })
-                    )
-                )
+                .poll(async () => (await readPauseScreen(page)).lines)
                 .toEqual(lines);
-            const room = await page.evaluate(async () => {
-                const box = (selector: string) =>
-                    (
-                        document.querySelector(selector) as HTMLElement
-                    ).getBoundingClientRect();
-                await Promise.all(
-                    document
-                        .querySelector('.player-pause-screen')
-                        ?.getAnimations({ subtree: true })
-                        .map(({ finished }) => finished) ?? []
-                );
-                const text = box('.player-pause-screen__text');
-                return {
-                    underTheTitle:
-                        text.top - box('.player-shell__phone-top').bottom,
-                    aboveTheBar:
-                        box('.player-controls__timeline-bar').top - text.bottom,
-                };
-            });
+            const room = await readPauseScreen(page);
             const size = `at ${width} × ${height}`;
             expect(room.underTheTitle, size).toBeGreaterThanOrEqual(0);
             expect(room.aboveTheBar, size).toBeGreaterThanOrEqual(0);

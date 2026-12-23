@@ -6,6 +6,7 @@ import {
     interceptXtreamRequests,
     MOCK_SERVER,
     playFirstSeriesEpisodeUpright,
+    readPauseScreen,
     rewriteSeriesEpisodesToMp4,
     routeEpisodeClip,
     routeMovieClip,
@@ -52,6 +53,9 @@ async function ficheEnMp4(page: Page): Promise<void> {
         const response = await route.fetch({ url: url.toString() });
         const body = await response.json();
         body.payload.movie_data.container_extension = 'mp4';
+        // Un résumé plus long que la place de l'écran de pause.
+        body.payload.info.plot = body.payload.info.description =
+            'Chaque hiver, la mer prend un peu plus de l’île. '.repeat(12);
         await route.fulfill({ response, json: body });
     });
 }
@@ -100,6 +104,23 @@ async function reduire(page: Page): Promise<void> {
             );
         }
         await retour(page).click({ timeout: 1_500 });
+    }).toPass({ timeout: 15_000 });
+}
+
+/** L'image touchée, loin de ses boutons, tant que les commandes sont cachées. */
+async function montrerLesCommandes(
+    page: Page,
+    ecran: { width: number; height: number }
+): Promise<void> {
+    const barre = lecteur(page).locator('.player-controls__bar');
+    await expect(async () => {
+        const classes = (await barre.getAttribute('class')) ?? '';
+        if (!classes.includes('player-controls__bar--visible')) {
+            await page.touchscreen.tap(ecran.width / 2, ecran.height * 0.3);
+        }
+        await expect(barre).toHaveClass(/player-controls__bar--visible/, {
+            timeout: 1_000,
+        });
     }).toPass({ timeout: 15_000 });
 }
 
@@ -409,7 +430,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
     test('un film, debout, tourné, en mini et rouvert : tout l’écran en noir, ‹, le titre, le temps et les pastilles à leur place ; illisible, la barre du haut au-dessus de l’écran d’erreur', async ({
         page,
     }) => {
-        test.setTimeout(120_000);
+        test.setTimeout(150_000);
         await lireUnFilm(page);
         await expect(lecteur(page)).toHaveClass(/player-shell--phone/);
         await toutLEcran(page, DEBOUT);
@@ -620,7 +641,10 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         // sur le lecteur, quand j'appuie ça change le format ») : le film 16:9
         // sur l'écran plus large du téléphone, un toucher le remplit.
         const format = page.getByTestId('player-controls-picture-format');
-        await page.mouse.move(TOURNE.width / 2, TOURNE.height / 2);
+        await expect(
+            lecteur(page).locator('.player-controls__bar')
+        ).not.toHaveClass(/player-controls__bar--visible/, { timeout: 10_000 });
+        await montrerLesCommandes(page, TOURNE);
         await expect(format).toBeVisible();
         await page.screenshot({
             path: test.info().outputPath('format-entiere.png'),
@@ -645,6 +669,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
             path: test.info().outputPath('format-debout.png'),
         });
         await expect(format).toHaveCount(0);
+        await expect(page.locator('.player-controls__volume')).toHaveCount(0);
         await expect(film).toHaveCSS('object-fit', 'contain');
         await page.setViewportSize(TOURNE);
         await expect(sousTitres).toBeVisible();
@@ -652,20 +677,68 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         await expect(format).toBeVisible();
         await expect(film).toHaveCSS('object-fit', 'cover');
 
-        // Un toucher sur la vitesse : son réglage, dans la feuille du bas (le
-        // panneau à côté de la vidéo reste au PC large). La souris montre
-        // d'abord les commandes, qui s'effacent pendant la lecture.
-        await page.mouse.move(TOURNE.width / 2, TOURNE.height / 2);
-        await vitesse.tap();
+        // Un toucher sur la vitesse, puis sur les sous-titres : son réglage,
+        // dans la feuille du bas (le panneau à côté de la vidéo reste au PC
+        // large).
         const reglages = page.getByTestId('player-controls-settings-panel');
-        await expect(reglages).toBeVisible();
-        await expect(reglages).toHaveClass(/player-controls__settings--sheet/);
-        await expect(page.getByTestId('player-settings-speed')).toHaveClass(
-            /player-settings__group--focused/
-        );
-        // Le réglage ouvert, les pastilles se cachent, comme au PC.
-        await expect(sousTitres).toHaveCount(0);
-        await expect(lecteur(page)).toBeVisible();
+        for (const [pastille, groupe] of [
+            [vitesse, 'speed'],
+            [sousTitres, 'subtitles'],
+        ] as const) {
+            await reprendreAuDebut(page);
+            await montrerLesCommandes(page, TOURNE);
+            await pastille.tap();
+            await expect(reglages).toBeVisible();
+            await expect(reglages).toHaveClass(
+                /player-controls__settings--sheet/
+            );
+            await expect(
+                page.getByTestId(`player-settings-${groupe}`)
+            ).toHaveClass(/player-settings__group--focused/);
+            // Le réglage ouvert, les pastilles se cachent, comme au PC.
+            await expect(sousTitres).toHaveCount(0);
+            await expect(lecteur(page)).toBeVisible();
+            await page.screenshot({
+                path: test.info().outputPath(`reglage-${groupe}.png`),
+            });
+            await page.getByTestId('player-settings-close').tap();
+            await expect(reglages).toHaveCount(0);
+        }
+
+        // 3R-TEL-PAUSE-RESUME-SUR-LA-DUREE-F1, pour un film (un épisode :
+        // xtream-series-playback) : en pause, couché, le titre et le résumé
+        // en lignes entières, entre le titre du haut et la barre du temps.
+        await reprendreAuDebut(page);
+        await expect
+            .poll(() => film.evaluate((v: HTMLVideoElement) => v.currentTime))
+            .toBeGreaterThan(0.5);
+        await montrerLesCommandes(page, TOURNE);
+        await page.locator('.player-controls__play').first().tap();
+        await expect(page.getByTestId('player-pause-screen')).toBeVisible({
+            timeout: 8_000,
+        });
+        for (const ecran of [{ width: 667, height: 375 }, TOURNE]) {
+            await page.setViewportSize(ecran);
+            await expect
+                .poll(async () => {
+                    const pause = await readPauseScreen(page);
+                    return {
+                        entieres: pause.lines.every(Number.isInteger),
+                        resume: pause.lines[2] >= 2,
+                        sousLeTitre: pause.underTheTitle >= 0,
+                        surLaBarre: pause.aboveTheBar >= 0,
+                    };
+                })
+                .toEqual({
+                    entieres: true,
+                    resume: true,
+                    sousLeTitre: true,
+                    surLaBarre: true,
+                });
+        }
+        await page.screenshot({
+            path: test.info().outputPath('pause-film-couche.png'),
+        });
 
         // 3R-TEL-ERREUR-LECTEUR-CHEVAUCHE-F5 (la capture de Hugo, 10 déc. 2026
         // à 02:00, Prison Break S01E11) : ‹, le titre, « Sur la télé » et la

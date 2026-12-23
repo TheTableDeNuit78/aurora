@@ -33,6 +33,7 @@ function revelerDansLaPage() {
 
 /**
  * sur : ce qu'on touche ; par : 'clic' (par défaut), 'image' (la souris sur l'image), 'souris' (elle bouge dessus), 'curseur' (valeur) ; touche : au clavier.
+ * glisse : [dx, dy], tenu par son haut et tiré d'autant ; il a suivi quand il a fait la moitié du chemin, et se lâche une fois le temps pris.
  * puisHauteur : après la case cochée, la 1re image de l’autre qualité (« hauteur », en ms ; 15 s au plus).
  * media : l'effet dans la vidéo ; vu / parti : ce sélecteur se voit, ou plus ; coche : l'élément touché se coche.
  */
@@ -47,6 +48,7 @@ function gesteDansLaPage({
     vu,
     parti,
     coche,
+    glisse,
     autreNiveau,
     puisHauteur,
     delai,
@@ -172,7 +174,12 @@ function gesteDansLaPage({
             ecran: geste,
             erreur: 'déjà cochée avant le geste',
         });
+    const gauche = element?.getBoundingClientRect().left;
     const fait = () =>
+        (!glisse ||
+            (element.isConnected &&
+                Math.abs(element.getBoundingClientRect().left - gauche) >=
+                    Math.abs(glisse[0]) / 2)) &&
         (!media || MEDIA[media](lire())) &&
         (!vu || voir(vu)) &&
         (!parti || !voir(parti)) &&
@@ -226,8 +233,10 @@ function gesteDansLaPage({
                     r.longues.push(Math.round(e.duration));
         });
         blocages.observe({ entryTypes: ['longtask'] });
+        let lacher2 = null;
         const finir = (erreur) => {
             fini = true;
+            lacher2?.();
             blocages.disconnect();
             if (erreur) r.erreur = erreur;
             fin(r);
@@ -295,7 +304,17 @@ function gesteDansLaPage({
         )
             return finir('quelque chose couvre l’image');
         t0 = performance.now();
-        if (touche)
+        if (glisse) {
+            const e = element.getBoundingClientRect();
+            const [gx, gy] = [e.left + e.width / 2, e.top + e.height / 4];
+            const tenir = (nom, d, plus) =>
+                element.dispatchEvent(
+                    souris(nom, gx + d * glisse[0], gy + d * glisse[1], plus)
+                );
+            tenir('pointerdown', 0, { button: 0, buttons: 1 });
+            tenir('pointermove', 1, { button: -1, buttons: 1 });
+            lacher2 = () => tenir('pointerup', 1, { button: 0 });
+        } else if (touche)
             document.body.dispatchEvent(
                 new KeyboardEvent('keydown', {
                     ...touche,
