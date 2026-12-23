@@ -1,516 +1,618 @@
-diff --git a/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts b/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
-index f9371bfc..ed595808 100644
---- a/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
-+++ b/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
-@@ -692,8 +692,6 @@ async function expectBarUpDrawsFewCards(page: Page): Promise<void> {
- /**
-  * The list left at rest halfway down: every card joins it, above and below,
-  * so that the wheel builds none, and what the screen shows does not move.
-- * Off the screen they are skipped again, as tall as they were laid out: only
-- * a browser remembers a card's size.
-  */
- async function expectCardsJoinAtRest(page: Page): Promise<void> {
-     const grid = catalogGrid(page);
-@@ -738,31 +736,6 @@ async function expectCardsJoinAtRest(page: Page): Promise<void> {
-             { timeout: 20000 }
-         )
-         .toEqual({ spacers: 0, holes: 0 });
--    await expect
--        .poll(() =>
--            grid.evaluate((host: HTMLElement) => {
--                const cards = Array.from(host.querySelectorAll('mat-card'));
--                return cards.filter(
--                    (card) =>
--                        getComputedStyle(card).contentVisibility !== 'auto'
--                ).length;
--            })
--        )
--        .toBe(0);
--    const [skipped, laidOut] = await grid.evaluate((host: HTMLElement) => {
--        const cards = Array.from(
--            host.querySelectorAll<HTMLElement>('mat-card')
--        );
--        const layOut = (value: string) => {
--            for (const card of cards) card.style.contentVisibility = value;
--            return host.scrollHeight;
--        };
--        const before = host.scrollHeight;
--        const whole = layOut('visible');
--        layOut('');
--        return [before, whole];
--    });
--    expect(Math.abs(skipped - laidOut)).toBeLessThanOrEqual(1);
-     await moveBy(-600);
-     expect(Math.abs(Number(await topOfShown()) - Number(before))).toBeLessThan(
-         2
-diff --git a/apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts b/apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts
-index a53c48cb..b0a25df2 100644
---- a/apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts
-+++ b/apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts
-@@ -15,8 +15,6 @@ test.use({ serviceWorkers: 'block', viewport: { width: 1600, height: 900 } });
-  * in the exe). The account's space now loads both sheets' code at idle once
-  * it has opened. The lock of the cause: a script fetched between the click on
-  * a card and the sheet's address fails this test, whatever the machine's load.
-- * The Settings the same way (5-PAGES-CODE-AU-REPOS-F3): their 436 kB are read
-- * once the first page has rendered, not by their first click.
-  */
- const ACCOUNT = { username: 'marketing', password: 'marketing' };
- 
-@@ -83,8 +81,15 @@ async function watchNavigation(page: Page) {
+diff --git a/apps/electron-backend/src/app/app.spec.ts b/apps/electron-backend/src/app/app.spec.ts
+index 7ae166eb..40ec634c 100644
+--- a/apps/electron-backend/src/app/app.spec.ts
++++ b/apps/electron-backend/src/app/app.spec.ts
+@@ -242,35 +242,26 @@ describe('Electron app security helpers', () => {
+         ).toBe(false);
      });
- }
  
--/** The scripts the click fetched before its address; what each one holds. */
--async function expectNoScriptBeforeAddress(page: Page) {
-+test('@xtream the first film sheet fetches no script between the click and its address: the space loaded its code at idle (H26 4-7)', async ({
-+    page,
-+    request,
-+}) => {
-+    const card = await openFilms(page, request);
-+    await settle(page);
-+    await watchNavigation(page);
-+
-+    await card.click();
-     await expect
-         .poll(() =>
-             page.evaluate(
-@@ -94,6 +99,7 @@ async function expectNoScriptBeforeAddress(page: Page) {
-             )
-         )
-         .toBeGreaterThan(0);
-+    await expect(page).toHaveURL(/\/vod\/[^/]+\/[^/?#]+/);
- 
-     const fetched = await page.evaluate(() => {
-         const { clickAt, addressAt } = (
-@@ -140,23 +146,4 @@ async function expectNoScriptBeforeAddress(page: Page) {
-         `SCRIPTS ENTRE LE CLIC ET L'ADRESSE ${JSON.stringify(fetched)} ${JSON.stringify(contents)}`
-     );
-     expect(fetched, JSON.stringify(contents)).toEqual([]);
--}
+-    // 5-LANCEMENT-NETTOYAGE-SANS-ATTENDRE-F4: waited for, the cleanup kept the
+-    // window hidden at each start.
+-    it('loads the packaged renderer at once, then clears Electron service worker storage without waiting for it', async () => {
++    it('clears Electron service worker storage before loading the packaged renderer', async () => {
+         const appInternals = getAppInternals();
+         const mainWindow = createMockMainWindow();
+         appInternals.mainWindow = mainWindow;
+         (electronApp as unknown as { isPackaged: boolean }).isPackaged = true;
+-        let pageLoaded: () => void = () => undefined;
+-        mainWindow.loadFile.mockReturnValueOnce(
+-            new Promise((resolve) => (pageLoaded = resolve))
+-        );
+-        mockClearStorageData.mockReturnValueOnce(new Promise(() => undefined));
 -
--test('@xtream the first film sheet, then the first Settings, fetch no script between the click and their address: loaded at idle (H26 4-7)', async ({
--    page,
--    request,
--}) => {
--    const card = await openFilms(page, request);
--    await settle(page);
--    await watchNavigation(page);
--    await card.click();
--    await expect(page).toHaveURL(/\/vod\/[^/]+\/[^/?#]+/);
--    await expectNoScriptBeforeAddress(page);
+-        const loading = appInternals.loadMainWindow();
 -
--    await settle(page);
--    await watchNavigation(page);
--    // The web config has no `testIdAttribute`: the attribute, spelt out.
--    await page.locator('[data-test-id="bar-settings"]').click();
--    await expect(page).toHaveURL(/\/settings\/overview/);
--    await expectNoScriptBeforeAddress(page);
- });
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
-index 554e7d49..4b5802b0 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
-@@ -1,9 +1,4 @@
--import {
--    gridCards,
--    gridItemKey,
--    NearRows,
--    readGridRows,
--} from './grid-near-rows';
-+import { gridItemKey, NearRows } from './grid-near-rows';
+-        expect(mainWindow.loadFile).toHaveBeenCalledWith(
+-            expect.stringContaining('index.html')
+-        );
+-        expect(mockClearStorageData).not.toHaveBeenCalled();
  
- /**
-  * 5-FICHE-QUITTEE-LISTE-REVIENT-F3, on the PC: the near rows alone
-@@ -15,8 +10,6 @@ import {
+-        pageLoaded();
+-        await loading;
++        await appInternals.loadMainWindow();
  
- /** Nothing joins the page this soon after the list moved. */
- export const GRID_REST_MS = 150;
--/** `grid-list.component.scss`: skipped off the screen. */
--const MEASURED = 'grid-card--measured';
+         expect(mockClearStorageData).toHaveBeenCalledWith({
+             storages: ['serviceworkers', 'cachestorage'],
+         });
++        expect(mainWindow.loadFile).toHaveBeenCalledWith(
++            expect.stringContaining('index.html')
++        );
++        expect(mockClearStorageData.mock.invocationCallOrder[0]).toBeLessThan(
++            mainWindow.loadFile.mock.invocationCallOrder[0]
++        );
+     });
  
- /**
-  * The near rows, and those already on the page (`held`) when they touch. Far
-@@ -95,76 +88,9 @@ export class HeldGridRows {
- }
+-    it('says a failed Electron service worker cleanup, the packaged renderer loaded all the same', async () => {
++    it('continues packaged renderer loading when Electron service worker cleanup fails', async () => {
+         const appInternals = getAppInternals();
+         const mainWindow = createMockMainWindow();
+         const warnSpy = jest.spyOn(console, 'warn').mockImplementation();
+@@ -280,7 +271,6 @@ describe('Electron app security helpers', () => {
+         mockClearStorageData.mockRejectedValueOnce(new Error('cleanup failed'));
  
- /**
-- * The cards already measured. To be measured a card has to be laid out, off
-- * the screen too; left so, the 300 kept were all painted at each frame: down
-- * Films the wheel lost 1 408 ms, 327 without them (23 Dec 2026). Once a frame
-- * has shown it, the browser remembers a card's size (`contain-intrinsic-size:
-- * auto`): it may skip it again, its row stays as tall.
-- */
--export class MeasuredCards {
--    /** The title each card was shown with. */
--    private readonly titles = new WeakMap<Element, object>();
--    private shown: Element[] = [];
--
--    /** A frame is about to show these `cards`, `cells` their titles. */
--    show(cards: readonly HTMLElement[], cells: readonly object[]): void {
--        // On a hidden page, a card has no size to remember.
--        if (!(cards[0]?.offsetHeight > 0)) return;
--        cards.forEach((card, at) => {
--            if (this.titles.has(card) || !cells[at]) return;
--            this.titles.set(card, cells[at]);
--            this.shown.push(card);
--        });
--    }
--
--    /** That frame is over: off the screen, they are skipped again. */
--    keep(): void {
--        for (const card of this.shown) {
--            if (this.titles.has(card)) card.classList.add(MEASURED);
--        }
--        this.shown = [];
--    }
--
--    /** {@link readGridRows}, each card it has to measure laid out first. */
--    read(
--        host: HTMLElement,
--        grid: HTMLElement,
--        cells: readonly object[],
--        look: string | undefined
--    ): ReturnType<typeof readGridRows> {
--        const cards = gridCards(grid);
--        this.renew(cards, cells);
--        const seen = readGridRows(host, grid);
--        // In another look, a card skipped still has its height of before.
--        const stale = seen && seen.layout.look !== look && this.renew(cards);
--        return stale ? readGridRows(host, grid) : seen;
--    }
--
--    /**
--     * Those with another title in `cells` are laid out again, every one
--     * without `cells`; true when one of them was skipped.
--     */
--    private renew(
--        cards: readonly Element[],
--        cells?: readonly object[]
--    ): boolean {
--        let skipped = false;
--        cards.forEach((card, at) => {
--            const title = this.titles.get(card);
--            if (!title || title === cells?.[at]) return;
--            this.titles.delete(card);
--            skipped ||= card.classList.contains(MEASURED);
--            card.classList.remove(MEASURED);
--        });
--        return skipped;
--    }
--}
--
--/**
-- * Runs `step` once the list rests and the page is idle, after a frame that
-- * `frame` was told of; asked again while one waits, it waits no more. Never
-- * without `requestIdleCallback` (Safari, jest): a row is then built when the
-- * wheel reaches it.
-+ * Runs `step` once the list rests and the page is idle; asked again while
-+ * one waits, it waits no more. Never without `requestIdleCallback` (Safari,
-+ * jest): a row is then built when the wheel reaches it.
-  */
- export class GridRest {
-     private movedAt = performance.now();
-@@ -173,7 +99,6 @@ export class GridRest {
+         await appInternals.loadMainWindow();
+-        await new Promise((resolve) => setImmediate(resolve));
  
-     constructor(
-         private readonly view: Window | null,
--        private readonly frame: () => void,
-         private readonly step: () => void
-     ) {}
- 
-@@ -188,13 +113,9 @@ export class GridRest {
+         expect(mainWindow.loadFile).toHaveBeenCalledWith(
+             expect.stringContaining('index.html')
+diff --git a/apps/electron-backend/src/app/app.ts b/apps/electron-backend/src/app/app.ts
+index 57c67c92..384a3f7e 100644
+--- a/apps/electron-backend/src/app/app.ts
++++ b/apps/electron-backend/src/app/app.ts
+@@ -593,10 +593,8 @@ export default class App {
+             }
+             await loadPromise;
+         } else {
++            await clearElectronServiceWorkerStorage();
+             await mainWindow.loadFile(getPackagedRendererIndexPath());
+-            // After the page, and waited for by nothing: a file:// page never
+-            // has a service worker, so what an old one left cannot reach it.
+-            void clearElectronServiceWorkerStorage();
          }
-         this.waiting = true;
-         const left = this.movedAt + GRID_REST_MS - performance.now();
--        const next = () =>
--            view.requestAnimationFrame(() => {
--                if (!this.stopped) this.frame();
--                view.requestIdleCallback(() => this.run());
--            });
--        if (left > 0) view.setTimeout(next, left);
--        else next();
-+        const idle = () => view.requestIdleCallback(() => this.run());
-+        if (left > 0) view.setTimeout(idle, left);
-+        else idle();
      }
  
-     stop(): void {
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
-index 92fe9e88..561e769a 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
-@@ -256,10 +256,9 @@ mat-card {
- }
- 
- // ─── The rows near the screen only (Films and Series, PC and phone) ──────────
--// Each row drawn is measured, so a card skips its layout only once it was
--// (`MeasuredCards`, `grid-held-rows.ts`); the containment `auto` gave them
--// stays, and nothing paints past where it did.
--:host.grid-list--near-rows .grid-list__grid mat-card:not(.grid-card--measured) {
-+// Each row drawn is measured, so no card skips its layout; the containment
-+// `auto` gave them stays, and nothing paints past where it did.
-+:host.grid-list--near-rows .grid-list__grid mat-card {
-     content-visibility: visible;
-     contain: layout style paint;
- }
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
-index e8cc1876..e333591a 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
-@@ -321,39 +321,18 @@ describe('GridListComponent, the rows near the screen', () => {
-         expect(last.isConnected).toBe(false);
-     });
- 
--    it('builds the rows missing while the list rests, one at a time, and skips the cards measured', async () => {
--        const frames: FrameRequestCallback[] = [];
-+    it('builds the rows missing while the list rests, one at a time', async () => {
-         const idle: (() => void)[] = [];
--        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((run) =>
--            frames.push(run)
--        );
-         Object.assign(window, {
-             requestIdleCallback: (run: () => void) => idle.push(run),
-         });
--        /** A frame, then an idle moment, until none is asked for. */
--        const rest = async (each: () => void = () => undefined) => {
--            for (let turn = 0; turn < 40; turn++) {
--                if (!frames.length && !idle.length) return;
--                for (const run of frames.splice(0)) run(0);
--                idle.shift()?.();
--                await render();
--                each();
--            }
+diff --git a/apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts b/apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts
+index caead731..ac55be5e 100644
+--- a/apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts
+@@ -33,8 +33,7 @@ it('offers in the sources the copies of the open film the lists or the search le
+         // Every statement asked, for the plans at the end.
+         const asked = new Set();
+         const prepare = sqlite.prepare.bind(sqlite);
+-        const said = [];
+-        sqlite.prepare = (text) => { asked.add(text); said.push(text); return prepare(text); };
++        sqlite.prepare = (text) => { asked.add(text); return prepare(text); };
+         filter.registerContentLanguageFunctions(sqlite);
+         const db = drizzle(sqlite, { schema });
+         db.insert(schema.playlists).values([
+@@ -153,16 +152,6 @@ it('offers in the sources the copies of the open film the lists or the search le
+             54: await twice('فيلم العائلة الكريمة', 54),
+             57: await twice('킹덤: 아신전 (2021) FHD', 57),
+         };
+-        // One Xtream account alone, then beside others: how often the library is searched.
+-        const searches = async () => {
+-            said.length = 0;
+-            const copies = await twice('Synthetic Dune (2021) FHD', 41);
+-            return { copies, searched: said.filter((text) => text.includes('AS category_names')).length };
 -        };
--        const laidOut = () =>
--            cards().filter(
--                (each) => !each.classList.contains('grid-card--measured')
--            );
-         let now = 0;
-         const clock = jest.spyOn(performance, 'now');
-         clock.mockImplementation(() => (now += 1000));
-         try {
--            const list = movies(100, 28_000);
--            await openKnown(list);
-+            await openKnown(movies(100, 28_000));
-             await scrollTo(OFFSET + 3000);
-             const shown = cards();
--            // None has been through a frame at rest: all are laid out.
--            expect(laidOut()).toEqual(shown);
-             // Rows are missing above the near ones, and below.
-             expect(places()[0]).toBeGreaterThan(0);
-             const place = places()[8];
-@@ -362,44 +341,18 @@ describe('GridListComponent, the rows near the screen', () => {
- 
-             let count = shown.length;
-             expect(count).toBeLessThan(45);
--            await rest(() => {
-+            for (let turn = 0; idle.length && turn < 40; turn++) {
-+                idle.shift()?.();
-+                await render();
-                 expect(cards().length - count).toBeLessThanOrEqual(4);
-                 count = cards().length;
--            });
-+            }
- 
-             // The wheel finds every card, as when all were drawn at once.
-             expect(places()).toEqual(Array.from({ length: 100 }, (_, i) => i));
-             expect(shown.every((each) => each.isConnected)).toBe(true);
-             expect(topOf(place)).toBe(top);
-             expect(spacers()).toBe(0);
--            // The lock on the cause: 300 cards kept laid out were painted
--            // at each frame of the wheel.
--            expect(laidOut()).toEqual([]);
--
--            // Another title at that place: its card is measured again. On a
--            // hidden page it has no size to remember, so it waits.
--            const renamed = (at: number) => {
--                list[at] = { ...list[at] };
--                fixture.componentRef.setInput('items', [...list]);
--                return render();
--            };
--            await renamed(place);
--            expect(laidOut()).toEqual([card(place)]);
--            await rest();
--            expect(laidOut()).toEqual([]);
--            layout.hidden = true;
--            await renamed(place + 1);
--            await rest();
--            expect(laidOut()).toEqual([card(place + 1)]);
--            layout.hidden = false;
--            FakeResizeObserver.resized();
--            await rest();
--            expect(laidOut()).toEqual([]);
--
--            // Other columns: what they remember is another height.
--            layout.columns = 5;
--            FakeResizeObserver.resized();
--            expect(laidOut()).toEqual(cards());
-         } finally {
-             Reflect.deleteProperty(window, 'requestIdleCallback');
-         }
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-index 3ffa0d30..e66933d7 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-@@ -10,11 +10,10 @@ import {
-     signal,
-     untracked,
- } from '@angular/core';
--import { GridRest, HeldGridRows, MeasuredCards } from './grid-held-rows';
-+import { GridRest, HeldGridRows } from './grid-held-rows';
- import {
-     canKeepNearRows,
-     drawnGridRows,
--    gridCards,
-     gridItemKey,
-     gridOffsetIn,
-     gridRowAt,
-@@ -26,6 +25,7 @@ import {
-     gridSpacers,
-     isTouchPage,
-     nearGridRows,
-+    readGridRows,
-     sameGridRows,
-     sameGridRowsLayout,
- } from './grid-near-rows';
-@@ -143,7 +143,6 @@ export function createGridRows<T extends object>(
-     const held = touch ? null : new HeldGridRows();
-     /** Counts the rows that joined it at rest: the range is read again. */
-     const joined = signal(0);
--    const measured = new MeasuredCards();
- 
-     const tops = computed(() => {
-         const drawn = layout();
-@@ -225,7 +224,7 @@ export function createGridRows<T extends object>(
-         const grid = gridElement();
-         const { parts, spacers } = drawn.window;
-         if (!grid || suspended() || parts[0].end === 0) return null;
--        const seen = measured.read(host, grid, drawn.cells, layout()?.look);
-+        const seen = readGridRows(host, grid);
-         if (!seen) {
-             // Hidden before its first measure; hidden later, it stays as is.
-             if (!layout()) whole.set(true);
-@@ -237,7 +236,8 @@ export function createGridRows<T extends object>(
-         if (parts.length > 1 && layout()?.columns !== columns) {
-             // Drawn for other columns, two parts share a row: which height
-             // is a spacer's cannot be told. A card says how tall a row can be.
--            const tall = gridCards(grid).map((card) => card.offsetHeight);
-+            const cards = grid.querySelectorAll<HTMLElement>('mat-card');
-+            const tall = Array.from(cards, (card) => card.offsetHeight);
-             news = heights.guess(look, Math.max(...tall));
-         } else {
-             const rows = parts.reduce(
-@@ -321,7 +321,6 @@ export function createGridRows<T extends object>(
-     const measure = (): void =>
-         untracked(() => {
-             if (destroyRef.destroyed || !near()) return;
--            if (held) rest.ask();
-             const seen = read();
-             if (!seen) return;
-             const before = layout();
-@@ -355,12 +354,8 @@ export function createGridRows<T extends object>(
-             }
-         });
- 
--    const canRest = () => near() && !!layout() && !whole() && !suspended();
--    const show = () =>
--        measured.show(gridCards(canRest() ? gridElement() : null), drawn.cells);
--    const rest = new GridRest(host.ownerDocument.defaultView, show, () => {
--        if (!canRest()) return;
--        measured.keep();
-+    const rest = new GridRest(host.ownerDocument.defaultView, () => {
-+        if (!near() || !layout() || whole() || suspended()) return;
-         const shown = range();
-         // A row the focus already keeps changes nothing: the next one.
-         while (held?.grow(tops().length - 1)) {
-@@ -387,7 +382,8 @@ export function createGridRows<T extends object>(
- 
-     const cardPlace = (target: EventTarget | null): number | null => {
-         const card = (target as HTMLElement | null)?.closest?.('mat-card');
--        const index = gridCards(gridElement()).indexOf(card as HTMLElement);
-+        const all = gridElement()?.querySelectorAll(':scope > mat-card') ?? [];
-+        const index = Array.from(all).findIndex((each) => each === card);
-         return drawn.cells[index]?.at ?? null;
-     };
-     // By touch, the card come back to from its sheet or its menu has the
-@@ -441,6 +437,7 @@ export function createGridRows<T extends object>(
-                 resizeObserver?.observe(grid);
-             }
-             measure();
-+            if (held) rest.ask();
-         },
+-        sqlite.exec("UPDATE playlists SET type = 'm3u-url' WHERE id <> 'synthetic-z'");
+-        out.alone = await searches();
+-        sqlite.exec("UPDATE playlists SET type = 'xtream' WHERE id <> 'synthetic-z'");
+-        out.beside = await searches();
+         // His copy goes first: a favorite, the place kept in a film, the last played.
+         sqlite.exec("INSERT INTO favorites (content_id, playlist_id, xtream_id, type, title) VALUES (48, 'synthetic-z', 48, 'movie', 'Synthetic DUNE 4K')");
+         sqlite.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds, updated_at) VALUES ('synthetic-z', 42, 'vod', 600, '2026-12-01 20:00:00')");
+@@ -271,10 +260,6 @@ it('offers in the sources the copies of the open film the lists or the search le
+             'synthetic-z:56 exact [VOD | Films]',
+         ],
      });
+-    // 5-FICHES-AUTRES-VERSIONS-POUR-RIEN-F4: alone, the account's own copies
+-    // are still offered, and nothing is searched in accounts that do not exist.
+-    expect(out.alone).toEqual({ copies: out.copies[41], searched: 0 });
+-    expect(out.beside).toEqual({ copies: out.copies[41], searched: 1 });
+     // The copy he keeps or played takes the place of the first.
+     expect(out.his).toEqual([42, 43, 44, 45, 48, 49, 51, 53]);
+     expect(out.hisLast).toEqual([41, 43, 44, 45, 48, 49, 51, 53]);
+diff --git a/apps/electron-backend/src/app/database/operations/title-sources-matching.spec.ts b/apps/electron-backend/src/app/database/operations/title-sources-matching.spec.ts
+index 7a3bc943..dca19ad7 100644
+--- a/apps/electron-backend/src/app/database/operations/title-sources-matching.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/title-sources-matching.spec.ts
+@@ -248,8 +248,7 @@ describe('title-sources.operations — confirmation and scoping', () => {
+                 excludePlaylistId: 'playlist-1',
+             });
  
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
-index ab9c4ca5..582dfb44 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
-@@ -158,26 +158,19 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
-         const clock = jest.spyOn(performance, 'now');
-         clock.mockImplementation(() => now);
-         const later: [() => void, number][] = [];
--        const frames: (() => void)[] = [];
-         const idle: (() => void)[] = [];
-         const view = {
-             setTimeout: (run: () => void, ms: number) => later.push([run, ms]),
--            requestAnimationFrame: (run: () => void) => frames.push(run),
-             requestIdleCallback: (run: () => void) => idle.push(run),
-         } as unknown as Window;
--        const frame = jest.fn();
-         const step = jest.fn();
--        const rest = new GridRest(view, frame, step);
-+        const rest = new GridRest(view, step);
+-            // After the read that says another account exists.
+-            const ftsQuery = compiledQuery(fts.all, 1);
++            const ftsQuery = compiledQuery(fts.all);
+             expect(ftsQuery.sql).toContain('cat.playlist_id <> ?');
+             expect(ftsQuery.params).toContain('playlist-1');
+             expect(ftsQuery.sql.indexOf('cat.playlist_id <> ?')).toBeLessThan(
+@@ -263,7 +262,7 @@ describe('title-sources.operations — confirmation and scoping', () => {
+                 excludePlaylistId: 'playlist-1',
+             });
  
-         rest.ask();
-         rest.ask();
-         expect(later).toEqual([[expect.any(Function), GRID_REST_MS]]);
-         now = GRID_REST_MS;
-         later.pop()?.[0]();
--        // A frame first: the browser remembers the size of what it shows.
--        expect(idle).toHaveLength(0);
--        frames.pop()?.();
--        expect(frame).toHaveBeenCalledTimes(1);
-         // The wheel turns before the page is idle: from there again.
-         now += 40;
-         rest.moved();
-@@ -185,7 +178,6 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
-         expect(step).not.toHaveBeenCalled();
-         now += GRID_REST_MS;
-         later.pop()?.[0]();
--        frames.pop()?.();
-         idle.pop()?.();
-         expect(step).toHaveBeenCalledTimes(1);
- 
-@@ -193,14 +185,12 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
-         rest.ask();
-         expect(later).toHaveLength(0);
-         rest.stop();
--        frames.pop()?.();
-         idle.pop()?.();
--        expect(frame).toHaveBeenCalledTimes(2);
-         expect(step).toHaveBeenCalledTimes(1);
- 
-         // No window, or a browser without it: nothing is asked.
--        new GridRest(null, frame, step).ask();
--        new GridRest({} as Window, frame, step).ask();
-+        new GridRest(null, step).ask();
-+        new GridRest({} as Window, step).ask();
-         clock.mockRestore();
-     });
- 
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
-index 92324efc..389449b1 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
-@@ -266,11 +266,6 @@ export function sameGridRows(a: GridRowsWindow, b: GridRowsWindow): boolean {
-     );
+-            const scanQuery = compiledQuery(scan.all, 1);
++            const scanQuery = compiledQuery(scan.all);
+             expect(scanQuery.sql).toContain('cat.playlist_id <> ?');
+             expect(scanQuery.params).toContain('playlist-1');
+             // The scan takes no window, so the cost it saves here is the rows
+diff --git a/apps/electron-backend/src/app/database/operations/title-sources.operations.ts b/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
+index 31d7499e..b73f97c3 100644
+--- a/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
+@@ -131,28 +131,6 @@ function excludePlaylistClause(
+         : sql`AND cat.playlist_id <> ${excludePlaylistId}`;
  }
  
--export function gridCards(grid: HTMLElement | null): HTMLElement[] {
--    const cards = grid?.querySelectorAll<HTMLElement>(':scope > mat-card');
--    return Array.from(cards ?? []);
+-/**
+- * Whether the search can find anything: with the open account alone and no
+- * copy of it to keep, every row is left out — after the whole library was
+- * searched, or read from end to end for a title as short as « It »
+- * (5-FICHES-AUTRES-VERSIONS-POUR-RIEN-F4). The account's own other copies are
+- * read apart, below.
+- */
+-async function mayBeElsewhere(
+-    db: AppDatabase,
+-    { excludePlaylistId, keepContentId }: FindTitleSourcesRequest
+-): Promise<boolean> {
+-    if (!excludePlaylistId || typeof keepContentId === 'number') {
+-        return true;
+-    }
+-    const others = await db.all(sql`
+-        SELECT 1 FROM playlists
+-        WHERE type = 'xtream' AND id <> ${excludePlaylistId}
+-        LIMIT 1
+-    `);
+-    return others.length > 0;
 -}
 -
- /** Top of the grid's first row within the scroll content. */
- export function gridOffsetIn(host: HTMLElement, grid: HTMLElement): number {
-     const hostTop = host.getBoundingClientRect().top + host.clientTop;
+ /**
+  * The trigram tokenizer cannot index tokens shorter than three characters, so
+  * a title like "Up", "It" or "Us" produces an empty MATCH expression. Those are
+@@ -279,15 +257,15 @@ export async function findTitleSources(
+         request.keepContentId
+     );
+ 
+-    let rows: TitleSourceRow[] = [];
++    let rows: TitleSourceRow[];
+     try {
+-        if (await mayBeElsewhere(db, request)) {
+-            rows = (await db.all(
+-                matchQuery
+-                    ? ftsCandidateQuery(matchQuery, excludePlaylist)
+-                    : scanCandidateQuery(words, rawTitle, excludePlaylist)
+-            )) as TitleSourceRow[];
+-        }
++        rows = matchQuery
++            ? ((await db.all(
++                  ftsCandidateQuery(matchQuery, excludePlaylist)
++              )) as TitleSourceRow[])
++            : ((await db.all(
++                  scanCandidateQuery(words, rawTitle, excludePlaylist)
++              )) as TitleSourceRow[]);
+     } catch {
+         // Malformed FTS query for exotic titles — no sources, not a crash
+         return [];
+diff --git a/apps/electron-backend/src/main.ts b/apps/electron-backend/src/main.ts
+index 19e76623..c47fce62 100644
+--- a/apps/electron-backend/src/main.ts
++++ b/apps/electron-backend/src/main.ts
+@@ -117,6 +117,8 @@ export default class Main {
+         WindowEvents.bootstrapWindowEvents();
+         PlaylistOpenEvents.bootstrapPlaylistOpenEvents();
+         registerHostedServerEvents(() => App.mainWindow);
++        if (store.get(HOSTED_SERVER_ENABLED, false))
++            await restoreHostedServer();
+ 
+         const deferred = createDeferredBootstrap<DeferredEventsModule, void>({
+             load: () =>
+@@ -156,15 +158,6 @@ export default class Main {
+             .catch(() => undefined)
+             .then(() => deferred.trigger())
+             .catch(() => undefined);
+-        // Beside the page, never ahead of it: waited for, the phone's server
+-        // kept the window hidden until its process answered (20 s at most).
+-        // The page needs none of it: Settings reads its state again every
+-        // 3 s, and what the page hands it is kept until it is ready.
+-        if (store.get(HOSTED_SERVER_ENABLED, false)) {
+-            restoreHostedServer().catch((error: unknown) =>
+-                console.error("The phone's server could not start:", error)
+-            );
+-        }
+         await loadingMainWindow;
+         // No update check at startup: Aurora has no automatic updates
+         // (Hugo #434, 16 Nov 2026 at 23:35).
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts
+index 4ee79819..a421a3c5 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts
+@@ -13,7 +13,6 @@ import {
+ } from '@iptvnator/services';
+ import type { TmdbRecommendation } from '@iptvnator/shared/interfaces';
+ import type { TmdbPersonDetails } from '@iptvnator/shared/tmdb';
+-import { provideXtreamAccounts } from '../other-accounts-similar.testing';
+ import {
+     SerialDetailsCreatorService,
+     creatorCredits,
+@@ -163,7 +162,6 @@ describe('SerialDetailsCreatorService', () => {
+         options: {
+             series?: CrossPortalSimilarItem[];
+             films?: CrossPortalSimilarItem[];
+-            accounts?: string[];
+         } = {}
+     ) => {
+         // The real return type: TMDB may know nobody (null).
+@@ -182,9 +180,6 @@ describe('SerialDetailsCreatorService', () => {
+         TestBed.configureTestingModule({
+             providers: [
+                 SerialDetailsCreatorService,
+-                provideXtreamAccounts(
+-                    ...(options.accounts ?? ['pl-1', 'pl-2'])
+-                ),
+                 { provide: PORTAL_SHEET_PREFETCH, useValue: { prefetch } },
+                 { provide: Router, useValue: { navigate } },
+                 {
+@@ -267,14 +262,6 @@ describe('SerialDetailsCreatorService', () => {
+         });
+     });
+ 
+-    it('asks no other account when this one is the only one', async () => {
+-        const { service, matchRecommendations } = setUp({ accounts: ['pl-1'] });
+-        await settle();
+-
+-        expect(matchRecommendations).not.toHaveBeenCalled();
+-        expect(keys(service)).toEqual(['cs3', 'cs2', 'cm7']);
+-    });
+-
+     it('never shows the open show, nor a title the creator only produced', async () => {
+         const { service, matchRecommendations } = setUp();
+         await settle();
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.ts
+index 97fa80c9..c152754f 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.ts
+@@ -15,6 +15,7 @@ import {
+     CrossPortalSimilarItem,
+     CrossPortalSimilarService,
+     TmdbEnrichmentService,
++    trackCrossPortalSimilar,
+ } from '@iptvnator/services';
+ import {
+     normalizeTitleKeys,
+@@ -27,7 +28,6 @@ import {
+     type TmdbPersonDetails,
+ } from '@iptvnator/shared/tmdb';
+ import type { SimilarRailItem } from '@iptvnator/ui/components';
+-import { trackOtherAccountsSimilar } from '../other-accounts-similar';
+ import { injectShownCredits } from '../shown-recommendations.util';
+ import {
+     SimilarCatalogItem,
+@@ -315,14 +315,22 @@ export class SerialDetailsCreatorService {
+         };
+     });
+ 
+-    private readonly seriesInPortals = trackOtherAccountsSimilar(
+-        'series',
+-        () => this.credits().series
++    private readonly seriesInPortals = trackCrossPortalSimilar(
++        this.crossPortalSimilar,
++        () => ({
++            recommendations: this.credits().series,
++            type: 'series',
++            excludePlaylistId: this.xtreamStore.currentPlaylist()?.id,
++        })
+     );
+ 
+-    private readonly filmsInPortals = trackOtherAccountsSimilar(
+-        'movie',
+-        () => this.credits().films
++    private readonly filmsInPortals = trackCrossPortalSimilar(
++        this.crossPortalSimilar,
++        () => ({
++            recommendations: this.credits().films,
++            type: 'movie',
++            excludePlaylistId: this.xtreamStore.currentPlaylist()?.id,
++        })
+     );
+ 
+     /**
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts
+index 14dcca80..ab04f73c 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts
+@@ -12,7 +12,6 @@ import {
+     normalizeTitleKeys,
+     type TmdbRecommendation,
+ } from '@iptvnator/shared/interfaces';
+-import { provideXtreamAccounts } from '../other-accounts-similar.testing';
+ import type { SimilarLeaveOut } from '../vod-details/vod-details-similar.service';
+ import type { XtreamSerieDetailsView } from './serial-details-playback.service';
+ import { SerialDetailsSimilarService } from './serial-details-similar.service';
+@@ -53,14 +52,10 @@ function inPortal(title: string, xtreamId: number): CrossPortalSimilarItem {
+ describe('SerialDetailsSimilarService', () => {
+     afterEach(() => localStorage.clear());
+ 
+-    const setUp = (
+-        leaveOut?: SimilarLeaveOut,
+-        accounts: string[] = ['pl-1', 'pl-2']
+-    ) => {
++    const setUp = (leaveOut?: SimilarLeaveOut) => {
+         TestBed.configureTestingModule({
+             providers: [
+                 SerialDetailsSimilarService,
+-                provideXtreamAccounts(...accounts),
+                 {
+                     provide: XtreamStore,
+                     useValue: {
+@@ -121,18 +116,6 @@ describe('SerialDetailsSimilarService', () => {
+         ]);
+     });
+ 
+-    it('asks no other account when this one is the only one', async () => {
+-        const service = setUp(undefined, ['pl-1']);
+-        const asked = jest.spyOn(
+-            TestBed.inject(CrossPortalSimilarService),
+-            'matchRecommendations'
+-        );
+-        await settle();
+-
+-        expect(asked).not.toHaveBeenCalled();
+-        expect(service.similarItems().map((item) => item.id)).toEqual([2, 5]);
+-    });
+-
+     it('leaves out what the creator row shows, here and in the other accounts', async () => {
+         const service = setUp({
+             catalogIds: new Set([2]),
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.ts
+index 2cc8fcca..0a3c201a 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.ts
+@@ -3,9 +3,9 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+ import {
+     CrossPortalSimilarItem,
+     CrossPortalSimilarService,
++    trackCrossPortalSimilar,
+ } from '@iptvnator/services';
+ import { normalizeTitleKeys } from '@iptvnator/shared/interfaces';
+-import { trackOtherAccountsSimilar } from '../other-accounts-similar';
+ import { injectShownRecommendations } from '../shown-recommendations.util';
+ import {
+     SimilarCatalogItem,
+@@ -71,9 +71,13 @@ export class SerialDetailsSimilarService {
+     });
+ 
+     /** Recommendations found in the user's OTHER portals (Electron only) */
+-    private readonly crossPortalItems = trackOtherAccountsSimilar(
+-        'series',
+-        () => this.recommendations()
++    private readonly crossPortalItems = trackCrossPortalSimilar(
++        this.crossPortalSimilar,
++        () => ({
++            recommendations: this.recommendations(),
++            type: 'series',
++            excludePlaylistId: this.xtreamStore.currentPlaylist()?.id,
++        })
+     );
+ 
+     readonly similarInPortals = computed<CrossPortalSimilarItem[]>(() => {
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts
+index eb522f23..a1f7debc 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts
+@@ -15,7 +15,6 @@ import {
+ } from '@iptvnator/shared/interfaces';
+ import type { TmdbCollection } from '@iptvnator/shared/tmdb';
+ import { PORTAL_SHEET_PREFETCH } from '@iptvnator/portal/shared/util';
+-import { provideXtreamAccounts } from '../other-accounts-similar.testing';
+ import {
+     VodDetailsSagaService,
+     sagaNameShown,
+@@ -85,10 +84,7 @@ describe('VodDetailsSagaService', () => {
+     afterEach(() => localStorage.clear());
+ 
+     const setUp = (
+-        options: {
+-            crossPortal?: CrossPortalSimilarItem[];
+-            accounts?: string[];
+-        } = {}
++        options: { crossPortal?: CrossPortalSimilarItem[] } = {}
+     ) => {
+         const getCollection = jest.fn().mockResolvedValue(SAGA);
+         const matchRecommendations = jest
+@@ -98,9 +94,6 @@ describe('VodDetailsSagaService', () => {
+         TestBed.configureTestingModule({
+             providers: [
+                 VodDetailsSagaService,
+-                provideXtreamAccounts(
+-                    ...(options.accounts ?? ['pl-1', 'pl-2'])
+-                ),
+                 { provide: PORTAL_SHEET_PREFETCH, useValue: { prefetch } },
+                 {
+                     provide: XtreamStore,
+@@ -199,13 +192,6 @@ describe('VodDetailsSagaService', () => {
+         );
+     });
+ 
+-    it('asks no other account when this one is the only one', async () => {
+-        const { service, matchRecommendations } = setUp({ accounts: ['pl-1'] });
+-        await settle();
+-        expect(matchRecommendations).not.toHaveBeenCalled();
+-        expect(service.railItems().map((item) => item.key)).toEqual(['c2']);
+-    });
+-
+     // 3R-SIMILAIRES-TITRE-MASQUE-F3, as the old sheet's rows (D1204).
+     it('leaves out a film hidden by hand, here and in the other accounts, until it is shown again', async () => {
+         const { service, matchRecommendations } = setUp();
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.ts
+index f3e220a0..75002521 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.ts
+@@ -13,6 +13,7 @@ import {
+     CrossPortalSimilarItem,
+     CrossPortalSimilarService,
+     TmdbCollectionService,
++    trackCrossPortalSimilar,
+ } from '@iptvnator/services';
+ import {
+     normalizeTitleKeys,
+@@ -20,7 +21,6 @@ import {
+ } from '@iptvnator/shared/interfaces';
+ import type { TmdbCollection } from '@iptvnator/shared/tmdb';
+ import type { SimilarRailItem } from '@iptvnator/ui/components';
+-import { trackOtherAccountsSimilar } from '../other-accounts-similar';
+ import { injectShownRecommendations } from '../shown-recommendations.util';
+ import {
+     SimilarCatalogItem,
+@@ -141,9 +141,13 @@ export class VodDetailsSagaService {
+         })
+     );
+ 
+-    private readonly crossPortalItems = trackOtherAccountsSimilar(
+-        'movie',
+-        () => this.parts()
++    private readonly crossPortalItems = trackCrossPortalSimilar(
++        this.crossPortalSimilar,
++        () => ({
++            recommendations: this.parts(),
++            type: 'movie',
++            excludePlaylistId: this.xtreamStore.currentPlaylist()?.id,
++        })
+     );
+ 
+     /** Deduplicated as « Similaires » does: one card per title. */
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts
+index d17f9dfd..2d465f7f 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts
+@@ -1,7 +1,5 @@
+ import { signal } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+-import { MockStore } from '@ngrx/store/testing';
+-import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
+ import {
+     XtreamHiddenTitlesService,
+     XtreamStore,
+@@ -12,14 +10,9 @@ import {
+ } from '@iptvnator/services';
+ import {
+     normalizeTitleKeys,
+-    PlaylistMeta,
+     TmdbRecommendation,
+     XtreamVodInfo,
+ } from '@iptvnator/shared/interfaces';
+-import {
+-    provideXtreamAccounts,
+-    xtreamAccount,
+-} from '../other-accounts-similar.testing';
+ import {
+     SimilarLeaveOut,
+     VodDetailsSimilarService,
+@@ -64,7 +57,6 @@ describe('VodDetailsSimilarService', () => {
+         options: {
+             crossPortal?: CrossPortalSimilarItem[];
+             leaveOut?: SimilarLeaveOut;
+-            accounts?: string[];
+         } = {}
+     ) => {
+         /** The other accounts answer for what they are asked only. */
+@@ -77,9 +69,6 @@ describe('VodDetailsSimilarService', () => {
+         TestBed.configureTestingModule({
+             providers: [
+                 VodDetailsSimilarService,
+-                provideXtreamAccounts(
+-                    ...(options.accounts ?? ['pl-1', 'pl-2'])
+-                ),
+                 {
+                     provide: XtreamStore,
+                     useValue: {
+@@ -145,55 +134,6 @@ describe('VodDetailsSimilarService', () => {
+         ).toEqual([9]);
+     });
+ 
+-    // 5-FICHES-AUTRES-COMPTES-POUR-RIEN-F4: with one account, each sheet
+-    // searched the whole library for its titles, then threw every answer away.
+-    it('asks no other account when this one is the only one, until another is added', async () => {
+-        const { service, matchRecommendations } = setUp({
+-            accounts: ['pl-1'],
+-            crossPortal: [inPortal('Dune', 9)],
+-        });
+-        const list = async (...accounts: PlaylistMeta[]) => {
+-            const store = TestBed.inject(MockStore);
+-            store.overrideSelector(selectAllPlaylistsMeta, accounts);
+-            store.refreshState();
+-            await settle();
+-        };
+-        const elsewhere = () =>
+-            service.similarInPortals().map((item) => item.match.xtreamId);
+-        await settle();
+-        // Neither a Stalker portal nor an M3U list holds Xtream titles.
+-        await list(
+-            xtreamAccount('pl-1'),
+-            { ...xtreamAccount('stalker'), macAddress: '00:1A:79:00:00:01' },
+-            { _id: 'm3u', title: 'm3u' } as PlaylistMeta
+-        );
+-        expect(matchRecommendations).not.toHaveBeenCalled();
+-        expect(service.similarItems().map((item) => item.id)).toEqual([2, 3]);
+-
+-        await list(xtreamAccount('pl-1'), xtreamAccount('pl-2'));
+-        expect(elsewhere()).toEqual([9]);
+-        // An account's new name asks nothing again.
+-        await list(xtreamAccount('pl-1'), {
+-            ...xtreamAccount('pl-2'),
+-            title: 'Renamed',
+-        });
+-        expect(matchRecommendations).toHaveBeenCalledTimes(1);
+-
+-        await list(xtreamAccount('pl-1'));
+-        expect(elsewhere()).toEqual([]);
+-    });
+-
+-    it('asks as before while the accounts are not read yet', async () => {
+-        const { service } = setUp({
+-            accounts: [],
+-            crossPortal: [inPortal('Dune', 9)],
+-        });
+-        await settle();
+-        expect(
+-            service.similarInPortals().map((item) => item.match.xtreamId)
+-        ).toEqual([9]);
+-    });
+-
+     it("leaves out the saga row's films, in this playlist and the others", async () => {
+         const { service } = setUp({
+             crossPortal: [
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.ts
+index 9c4c7f8f..d7e7d3b4 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.ts
+@@ -3,12 +3,12 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+ import {
+     CrossPortalSimilarItem,
+     CrossPortalSimilarService,
++    trackCrossPortalSimilar,
+ } from '@iptvnator/services';
+ import {
+     normalizeTitleKeys,
+     XtreamVodInfo,
+ } from '@iptvnator/shared/interfaces';
+-import { trackOtherAccountsSimilar } from '../other-accounts-similar';
+ import { injectShownRecommendations } from '../shown-recommendations.util';
+ import {
+     SimilarCatalogItem,
+@@ -99,9 +99,13 @@ export class VodDetailsSimilarService {
+     });
+ 
+     /** Recommendations found in the user's OTHER portals (Electron only). */
+-    private readonly crossPortalItems = trackOtherAccountsSimilar(
+-        'movie',
+-        () => this.recommendations()
++    private readonly crossPortalItems = trackCrossPortalSimilar(
++        this.crossPortalSimilar,
++        () => ({
++            recommendations: this.recommendations(),
++            type: 'movie',
++            excludePlaylistId: this.xtreamStore.currentPlaylist()?.id,
++        })
+     );
+ 
+     readonly similarInPortals = computed<CrossPortalSimilarItem[]>(() => {

@@ -1,8 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { NavigationEnd, NavigationStart, type Router } from '@angular/router';
 import { Subject } from 'rxjs';
-import { warmBarPages, warmPlayerChunk } from './warm-player-chunk';
+import { warmPlayerChunk } from './warm-player-chunk';
 
 describe('warmPlayerChunk', () => {
     function setup(load = jest.fn(() => Promise.resolve()), navigated = false) {
@@ -56,41 +54,5 @@ describe('warmPlayerChunk', () => {
         expect(() => scheduled[0]()).not.toThrow();
         await Promise.resolve();
         expect(load).toHaveBeenCalledTimes(1);
-    });
-
-    // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
-    // de l'application est réduit »): Films, the Settings and the Downloads
-    // read their code from the disk once clicked.
-    it('loads the code of the bar’s pages after the first screen, by their routes', async () => {
-        const events = new Subject<unknown>();
-        const scheduled: Array<() => void> = [];
-        const config = [{ path: 'workspace' }];
-        const loaders = [async () => class {}];
-        const xtream = {
-            barPageLoaders: jest.fn(() => loaders),
-            loadBarPages: jest.fn(async () => undefined),
-        };
-        const feature = jest.fn(async () => xtream);
-        warmBarPages(
-            { config, events, navigated: false } as unknown as Router,
-            feature,
-            (run) => scheduled.push(run)
-        );
-
-        events.next(new NavigationEnd(1, '/', '/workspace/dashboard'));
-        expect(scheduled).toHaveLength(1);
-        expect(feature).not.toHaveBeenCalled();
-
-        scheduled[0]();
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        expect(xtream.barPageLoaders).toHaveBeenCalledWith(config);
-        expect(xtream.loadBarPages).toHaveBeenCalledWith(loaders);
-
-        // The workspace asks for it as it opens.
-        const shell = readFileSync(
-            join(__dirname, 'workspace-shell.component.ts'),
-            'utf8'
-        );
-        expect(shell).toMatch(/\n {8}warmBarPages\(router\);/);
     });
 });

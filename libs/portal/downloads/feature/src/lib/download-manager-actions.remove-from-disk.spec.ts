@@ -211,7 +211,7 @@ describe('DownloadManagerActionsService.removeFromDisk', () => {
     });
 });
 
-// Idea 145: « Déplacer vers… » and « Retrouver le fichier… », the real service
+// Idea 145: « Déplacer vers… » and « Retrouver… », the real service
 // over a stand-in for the PC side.
 describe('DownloadRelocationActionsService', () => {
     const bridge = window as unknown as { electron?: unknown };

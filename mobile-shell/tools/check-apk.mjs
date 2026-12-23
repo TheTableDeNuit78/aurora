@@ -1,7 +1,8 @@
 /**
  * Reads a built phone app and refuses what must never ship in it: a right or a
  * service nobody chose, IPTVnator's name or logo (TRADEMARK.md), a licence
- * left out, a way for the accounts to leave the phone.
+ * left out, a way for the accounts to leave the phone, a library the next
+ * phones could not open.
  *
  *   node mobile-shell/tools/check-apk.mjs <app.apk> [--aapt2 <path>]
  *
@@ -276,6 +277,65 @@ function judgeNotices(files, licence, gradle) {
     return refusals;
 }
 
+/** A native library (ELF, 64 bits): what it asks Android to map, header by header. */
+function readParts(library) {
+    if (library.toString('latin1', 0, 5) !== '\x7fELF\x02') return [];
+    const number = (at) => Number(library.readBigUInt64LE(at));
+    return Array.from({ length: library.readUInt16LE(56) }, (_, i) => {
+        const at = number(32) + i * library.readUInt16LE(54);
+        const start = number(at + 16);
+        return {
+            type: library.readUInt32LE(at),
+            start,
+            end: start + number(at + 40),
+            align: number(at + 48),
+        };
+    });
+}
+
+/**
+ * A phone may hand its memory out by 16 KB, where a library made for 4 KB does
+ * not open. Google's rules: https://developer.android.com/guide/practices/page-sizes
+ */
+function judgePages(files, apk) {
+    const PAGE = 16 * 1024;
+    const MAPPED = 1;
+    const LOCKED = 0x6474e552; // GNU_RELRO: read-only once the library is linked
+    const libraries = [...files].filter(([path]) => /^lib\/.+\.so$/.test(path));
+    const refusals = libraries.flatMap(([path, data]) => {
+        const parts = readParts(data);
+        const mapped = parts.filter(({ type }) => type === MAPPED);
+        if (!mapped.length) return [`${path} n’est pas fait pour 64 bits`];
+        const said = [];
+        if (mapped.some(({ align }) => align < PAGE)) {
+            said.push(`${path} est fait pour des pages de 4 Ko, pas de 16`);
+        }
+        const shared = parts.some(
+            ({ type, start, end }) =>
+                type === LOCKED &&
+                end % PAGE !== 0 &&
+                !mapped.some((part) => part.start <= start && part.end === end)
+        );
+        if (shared) {
+            said.push(`${path} écrit dans une page de 16 Ko verrouillée`);
+        }
+        // Not compressed, it is read in the app itself, by whole pages.
+        if (
+            data.buffer === apk.buffer &&
+            (data.byteOffset - apk.byteOffset) % PAGE !== 0
+        ) {
+            said.push(`${path} est rangé de travers pour des pages de 16 Ko`);
+        }
+        return said;
+    });
+    return {
+        refusals,
+        facts: [
+            `morceaux natifs lus, pour des pages de 16 Ko : ${libraries.length}`,
+        ],
+    };
+}
+
 const isPicture = (data) =>
     /^(\x89PNG|\xff\xd8\xff|GIF8|RIFF[^]{4}WEBP)/.test(
         data.toString('latin1', 0, 12)
@@ -348,6 +408,7 @@ export async function check({ apk, manifest, rights, art, licence, gradle }) {
     const read = readManifest(manifest);
     const declared = judgeManifest(read, rights);
     const update = judgeUpdate(read, gradle);
+    const pages = judgePages(files, apk);
     const pictures = await judgePictures(files, art);
     const megabytes = (bytes) => `${(bytes / 1e6).toFixed(1)} Mo`;
     const { maxBytes } = rights;
@@ -356,6 +417,7 @@ export async function check({ apk, manifest, rights, art, licence, gradle }) {
             ...declared.facts,
             ...update.facts,
             `${megabytes(apk.length)} (${apk.length} octets), ${files.size} fichiers, ${maxBytes ? `${megabytes(maxBytes)} au plus` : 'plafond pas encore posé'}`,
+            ...pages.facts,
             ...pictures.facts,
         ],
         refusals: [
@@ -363,6 +425,7 @@ export async function check({ apk, manifest, rights, art, licence, gradle }) {
             ...update.refusals,
             ...judgeName(files),
             ...judgeNotices(files, licence, gradle),
+            ...pages.refusals,
             ...pictures.refusals,
             ...(maxBytes && apk.length > maxBytes
                 ? [

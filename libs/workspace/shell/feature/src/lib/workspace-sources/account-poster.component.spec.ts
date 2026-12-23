@@ -453,6 +453,52 @@ describe('AccountPosterComponent (T19 Comptes)', () => {
         expect(heard).toBe(1);
     });
 
+    it('offers to take over from the other Xtream accounts, the one ending first at the head, once its catalogue is there (idea 159)', () => {
+        const stalker = { _id: 'mac', title: 'Mac', macAddress: '00' };
+        const inputs = {
+            account: OPEN,
+            others: [SALON, CHALET, stalker],
+            canPrepare: true,
+        };
+        const takeover = (element: HTMLElement) =>
+            element.querySelector<HTMLButtonElement>(
+                '[data-test-id="account-takeover"]'
+            );
+        // No other Xtream account, or an open one that is not: nothing.
+        for (const none of [
+            { ...inputs, others: [stalker] },
+            { ...inputs, canPrepare: false },
+        ])
+            expect(takeover(render(none).element)).toBeNull();
+
+        const { fixture, element } = render(inputs);
+        const button = takeover(element) as HTMLButtonElement;
+        expect(read(button)).toBe('Reprendre depuis un autre compte');
+        const ready = (catalogue: unknown, busy = false) => {
+            fixture.componentRef.setInput('catalogue', catalogue);
+            fixture.componentRef.setInput('busy', busy);
+            fixture.detectChanges();
+            return !button.disabled;
+        };
+        const full = { movies: 0, series: 0, live: 1 };
+        expect(ready(null)).toBe(false);
+        expect(ready('unknown')).toBe(false);
+        expect(ready({ movies: 0, series: 0, live: 0 })).toBe(false);
+        expect(ready(full, true)).toBe(false);
+        expect(button.title).toBe(
+            'Disponible dès que le catalogue de ce compte est prêt'
+        );
+        expect(ready(full)).toBe(true);
+        expect(button.title).toBe('');
+
+        const heard: string[][] = [];
+        fixture.componentInstance.takeOver.subscribe((from) =>
+            heard.push(from.map(({ _id }) => _id))
+        );
+        button.click();
+        expect(heard).toEqual([['chalet', 'salon']]);
+    });
+
     it('opens an expired account with its date, no timeline, and no connections, as its card', () => {
         const { element } = render({ account: CHALET });
         const q = (selector: string) => element.querySelector(selector);

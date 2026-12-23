@@ -36,9 +36,13 @@ final class MediaButtons extends PhonePart {
     private final BroadcastReceiver unplugged = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            app.onPausePressed();
-            app.tell("pause");
+            pause();
         }
+    };
+    /** The phone rings, or a call begins: after it, nothing plays by itself either (C643). */
+    private final AudioManager.OnModeChangedListener calls = mode -> {
+        if (mode == AudioManager.MODE_RINGTONE || mode == AudioManager.MODE_IN_CALL
+            || mode == AudioManager.MODE_IN_COMMUNICATION) pause();
     };
     private PagePlayer player;
     private boolean visible;
@@ -69,6 +73,12 @@ final class MediaButtons extends PhonePart {
     private void press(String button, double seconds) {
         if (button.equals("pause")) app.onPausePressed();
         app.tell("media", button, seconds);
+    }
+
+    /** Until the page itself plays again: phone.js sees to it. */
+    private void pause() {
+        app.onPausePressed();
+        app.tell("pause");
     }
 
     private void follow() {
@@ -124,6 +134,7 @@ final class MediaButtons extends PhonePart {
         visible = true;
         app.registerReceiver(unplugged, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
             Context.RECEIVER_NOT_EXPORTED);
+        app.getSystemService(AudioManager.class).addOnModeChangedListener(app.getMainExecutor(), calls);
         if (player != null) player.hide(false);
         resume();
     }
@@ -132,6 +143,7 @@ final class MediaButtons extends PhonePart {
     void onStop() {
         visible = false;
         app.unregisterReceiver(unplugged);
+        app.getSystemService(AudioManager.class).removeOnModeChangedListener(calls);
         if (player != null) player.hide(true);
         follow();
     }

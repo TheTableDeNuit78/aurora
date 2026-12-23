@@ -13,7 +13,6 @@ import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
     TmdbCollectionService,
-    trackCrossPortalSimilar,
 } from '@iptvnator/services';
 import {
     normalizeTitleKeys,
@@ -21,6 +20,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import type { TmdbCollection } from '@iptvnator/shared/tmdb';
 import type { SimilarRailItem } from '@iptvnator/ui/components';
+import { trackOtherAccountsSimilar } from '../other-accounts-similar';
 import { injectShownRecommendations } from '../shown-recommendations.util';
 import {
     SimilarCatalogItem,
@@ -141,13 +141,9 @@ export class VodDetailsSagaService {
         })
     );
 
-    private readonly crossPortalItems = trackCrossPortalSimilar(
-        this.crossPortalSimilar,
-        () => ({
-            recommendations: this.parts(),
-            type: 'movie',
-            excludePlaylistId: this.xtreamStore.currentPlaylist()?.id,
-        })
+    private readonly crossPortalItems = trackOtherAccountsSimilar(
+        'movie',
+        () => this.parts()
     );
 
     /** Deduplicated as « Similaires » does: one card per title. */

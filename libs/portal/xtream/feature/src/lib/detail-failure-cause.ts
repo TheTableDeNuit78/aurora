@@ -1,4 +1,7 @@
-import { isHostConnectivityFastFailMessage } from '@iptvnator/shared/interfaces';
+import {
+    isHostConnectivityFastFailMessage,
+    phoneApp,
+} from '@iptvnator/shared/interfaces';
 import {
     isHostUnreachableMessage,
     isProxyHostUnreachable,
@@ -51,6 +54,7 @@ const DETAIL_PROVIDER_SLOW = /\btimeout of \d+ms exceeded\b/;
  *   Internet cut but the cable in, the PC fails here (ENOTFOUND), so its
  *   words ask to check the connection too;
  * - `failed`: anything else (a 404, a broken answer) — « Réessayer » only.
+ * The phone app has no PC (4.37): an answer that never came is the provider's.
  * The first three come back alone (the `online` event, then a spaced retry).
  */
 export function detailFailureCause(
@@ -59,7 +63,7 @@ export function detailFailureCause(
 ): DetailFailureCause {
     if (!online) return 'offline';
     if (failure.status === 0 || failure.message === 'SOURCE_SYNC.OFFLINE')
-        return 'pc';
+        return phoneApp() ? 'provider' : 'pc';
     const { message, code } = failure;
     if (
         isHostUnreachableMessage(message) ||

@@ -413,21 +413,6 @@ describe('app routes', () => {
         ]);
     });
 
-    // 5-PAGES-CODE-AU-REPOS-F3: `loadBarPages` finds these pages' code by
-    // their address; one that moves would be read by its first click again.
-    it('keeps the pages loaded at idle at the addresses they are found by', () => {
-        const at = (routes: Route[] | undefined, path: string) =>
-            routes?.find((route) => route.path === path);
-        const children = workspaceRoute?.children;
-        for (const route of [
-            at(at(children, 'settings')?.children, ':section'),
-            at(children, 'downloads'),
-            at(children, 'global-favorites'),
-        ]) {
-            expect(route?.loadComponent).toEqual(expect.any(Function));
-        }
-    });
-
     it('uses a dynamic redirect for the default /workspace child route', async () => {
         const workspaceDefaultRoute = workspaceChildren.find(
             (route) => route.path === ''

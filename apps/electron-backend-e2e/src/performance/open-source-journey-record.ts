@@ -156,6 +156,8 @@ export function toOpenSourceIterationRecord(
         }),
         evidence: Object.freeze({
             capabilities: renderer.capabilities,
+            // Which component moved the mutation counter, and when, as in J3.
+            domMutationSlices: renderer.domMutationSlices ?? null,
             epochs: Object.freeze({
                 click: start.epochMs,
                 clickListener: start.listenerEpochMs,

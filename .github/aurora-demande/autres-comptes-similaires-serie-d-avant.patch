@@ -1,0 +1,32 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.ts
+index 2cc8fcca95..0a3c201ada 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.ts
+@@ -3,9 +3,9 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+ import {
+     CrossPortalSimilarItem,
+     CrossPortalSimilarService,
++    trackCrossPortalSimilar,
+ } from '@iptvnator/services';
+ import { normalizeTitleKeys } from '@iptvnator/shared/interfaces';
+-import { trackOtherAccountsSimilar } from '../other-accounts-similar';
+ import { injectShownRecommendations } from '../shown-recommendations.util';
+ import {
+     SimilarCatalogItem,
+@@ -71,9 +71,13 @@ export class SerialDetailsSimilarService {
+     });
+ 
+     /** Recommendations found in the user's OTHER portals (Electron only) */
+-    private readonly crossPortalItems = trackOtherAccountsSimilar(
+-        'series',
+-        () => this.recommendations()
++    private readonly crossPortalItems = trackCrossPortalSimilar(
++        this.crossPortalSimilar,
++        () => ({
++            recommendations: this.recommendations(),
++            type: 'series',
++            excludePlaylistId: this.xtreamStore.currentPlaylist()?.id,
++        })
+     );
+ 
+     readonly similarInPortals = computed<CrossPortalSimilarItem[]>(() => {

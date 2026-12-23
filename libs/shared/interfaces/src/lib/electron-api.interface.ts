@@ -82,6 +82,10 @@ import {
     TmdbCacheMediaType,
     TmdbCacheStats,
 } from './tmdb.interface';
+import type {
+    AccountTakeoverChoice,
+    AccountTakeoverPreview,
+} from './account-takeover.interface';
 import { XtreamCategory } from './xtream-category.interface';
 
 export const ELECTRON_BRIDGE_CONTENT_TYPES = {
@@ -1391,11 +1395,6 @@ export interface ElectronBridgeApi
         playlistId: string
     ) => Promise<{ live: number; movie: number; series: number }>;
     /**
-     * 5-FILMS-F3: the saved catalogs' revision, null while one may be
-     * changing. Optional: without it, no list is read ahead.
-     */
-    dbGetCatalogRevision?: () => Promise<number | null>;
-    /**
      * D798: per type, the keys (`titlesToldApartByCountry`) of a playlist's
      * films and series that a closing country tells apart, read in the
      * database worker as the grids list them. Optional: without it, the home
@@ -1635,6 +1634,17 @@ export interface ElectronBridgeApi
          */
         currentContentId?: number | null;
     }) => Promise<VodSourceCandidateRow[]>;
+    /** Idea 159: what `to` can take from `from`; writes nothing. */
+    dbPreviewAccountTakeover: (
+        from: string,
+        to: string
+    ) => Promise<AccountTakeoverPreview>;
+    /** Those found, and the ones he chose; `from` stays as it is. */
+    dbApplyAccountTakeover: (
+        from: string,
+        to: string,
+        choices: readonly AccountTakeoverChoice[]
+    ) => Promise<{ success: boolean }>;
     /** Per-movie pinned source; keys are passed most-trusted first */
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;
     /** Every pin pointing at this playlist — used by playlist backup. */

@@ -745,6 +745,34 @@ describe('a film that stutters says whose fault it is (idea 198)', () => {
         expect(asked).toHaveLength(2);
     });
 
+    it('a measure stopped early for a light film never says a heavier one is his internet: it is made again', async () => {
+        const light = 1;
+        const heavy = 57_500_000; // 25 Mbit/s, with its sound
+        const stutter = async (bytes: number): Promise<string | null> => {
+            counted = bytes;
+            const f = await settled();
+            await f.waitFor(LONG_WAIT_MS + 2 * SPEED_READ_MS + 1_000);
+            return f.word();
+        };
+        // A slow moment of the site, enough for the light film.
+        line = [7, 100];
+        expect(await stutter(light)).toBe(PROVIDER);
+        expect(asked).toHaveLength(1);
+        expect(await stutter(heavy)).toBe(PROVIDER);
+        expect(asked).toHaveLength(2);
+        expect(await stutter(light)).toBe(PROVIDER);
+        expect(asked).toHaveLength(2);
+
+        // Both pictures read and still short of it: that is the line's speed.
+        forgetMeasuredSpeed();
+        line = [2];
+        asked = [];
+        expect(await stutter(light)).toBeNull();
+        expect(asked).toHaveLength(2);
+        expect(await stutter(heavy)).toBe(INTERNET);
+        expect(asked).toHaveLength(2);
+    });
+
     it('a far site is not a slow line: the clock starts at its first byte', async () => {
         farMs = 900;
         const f = await settled();

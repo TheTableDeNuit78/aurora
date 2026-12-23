@@ -12,7 +12,6 @@ export * from './lib/downloads.service';
 export * from './lib/download-speed-test.service';
 export * from './lib/download-file-deletion.service';
 export * from './lib/download-queue-order.service';
-export * from './lib/download-relocation.service';
 export * from './lib/download-place.service';
 export * from './lib/download-speed-verdict';
 export * from './lib/playback-position-runtime-bridge.service';

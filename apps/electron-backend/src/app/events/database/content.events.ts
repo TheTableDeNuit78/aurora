@@ -39,9 +39,6 @@ handleWorkerRequest('DB_COUNT_CONTENT_BY_TYPE', (playlistId: string) => ({
     playlistId,
 }));
 
-// 5-FILMS-F3: a list read ahead is shown only while this stays the same.
-handleWorkerRequest('DB_GET_CATALOG_REVISION', () => ({}));
-
 // D798: the home page's cards, compared with their account's titles.
 handleWorkerRequest(
     'DB_TITLES_TOLD_APART_BY_COUNTRY',

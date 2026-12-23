@@ -97,33 +97,38 @@ export const BAR_SCREEN_DEFAULT_ORDER: readonly BarScreenKey[] = [
 ];
 
 /**
- * Any saved value as the seven screens, each once: unknown names and
- * repeats dropped; a missing screen (an older or hand-edited value, a screen
- * added later) back right after the one it follows in the order of origin,
- * wherever that one stands — at the start if none of those is there.
+ * Any saved value as every key of `origin`, each once: unknown names and
+ * repeats dropped; a missing key (an older or hand-edited value, a screen or
+ * a rail added later) back right after the one it follows in the order of
+ * origin, wherever that one stands — at the start if none of those is there.
  */
-export function normalizeBarOrder(value: unknown): BarScreenKey[] {
-    const order: BarScreenKey[] = [];
+function normalizeChosenOrder<Key extends string>(
+    value: unknown,
+    origin: readonly Key[]
+): Key[] {
+    const order: Key[] = [];
     if (Array.isArray(value)) {
         for (const key of value) {
-            if (
-                BAR_SCREEN_DEFAULT_ORDER.includes(key as BarScreenKey) &&
-                !order.includes(key as BarScreenKey)
-            ) {
-                order.push(key as BarScreenKey);
+            if (origin.includes(key as Key) && !order.includes(key as Key)) {
+                order.push(key as Key);
             }
         }
     }
-    BAR_SCREEN_DEFAULT_ORDER.forEach((key, index) => {
+    origin.forEach((key, index) => {
         if (order.includes(key)) return;
         let after = -1;
         for (let previous = index - 1; previous >= 0; previous--) {
-            after = order.indexOf(BAR_SCREEN_DEFAULT_ORDER[previous]);
+            after = order.indexOf(origin[previous]);
             if (after !== -1) break;
         }
         order.splice(after + 1, 0, key);
     });
     return order;
+}
+
+/** The seven screens of the top bar, in the saved order. */
+export function normalizeBarOrder(value: unknown): BarScreenKey[] {
+    return normalizeChosenOrder(value, BAR_SCREEN_DEFAULT_ORDER);
 }
 
 /** `xsmall`: the old Aurora's « très petites » (C61 2 B). */
@@ -164,6 +169,37 @@ export const DEFAULT_DASHBOARD_RAILS_SETTINGS: DashboardRailsSettings = {
     tmdbTrending: true,
     tmdbRecommendations: true,
 };
+
+/**
+ * Idea 195: the rails of Home he can put in his own order, in Settings ▸
+ * Dashboard. The featured film (`hero`) is not one of them: it opens the
+ * page. `xtreamRecentlyAdded` is two rails, films then series: one switch
+ * shows them, they move together.
+ */
+export type DashboardRailKey = Exclude<keyof DashboardRailsSettings, 'hero'>;
+
+/**
+ * The order of origin: what he resumes at the very top (Hugo, 17 Nov 2026 at
+ * 20:22), the week of his series right under it (idea 77), then the old
+ * Aurora's order.
+ */
+export const DASHBOARD_RAIL_DEFAULT_ORDER: readonly DashboardRailKey[] = [
+    'continueWatching',
+    'recentlyWatchedLive',
+    'upcomingEpisodes',
+    'liveFavorites',
+    'favoriteMoviesAndSeries',
+    'xtreamRecentlyAdded',
+    'tmdbRecommendations',
+    'tmdbTrending',
+];
+
+/** Every rail of Home, in the saved order; a hidden one keeps its place. */
+export function normalizeDashboardRailOrder(
+    value: unknown
+): DashboardRailKey[] {
+    return normalizeChosenOrder(value, DASHBOARD_RAIL_DEFAULT_ORDER);
+}
 
 export type DashboardRailsSettingsInput = Partial<
     Record<keyof DashboardRailsSettings, boolean | null | undefined>
@@ -366,6 +402,12 @@ export interface Settings {
     epgOffsetMinutes?: number;
     /** Per-rail dashboard visibility preferences. Missing keys default on. */
     dashboardRails?: DashboardRailsSettings;
+    /**
+     * The order of Home's rails (idea 195), chosen in Settings ▸ Dashboard.
+     * Always all of `DASHBOARD_RAIL_DEFAULT_ORDER` once read
+     * (`normalizeDashboardRailOrder`); absent, the order of origin.
+     */
+    dashboardRailOrder?: DashboardRailKey[];
     /**
      * When true, the locally-parsed XMLTV programs (loaded from `epgUrl`)
      * take precedence over the Xtream provider's EPG for live TV channels.

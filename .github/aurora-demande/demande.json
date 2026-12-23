@@ -1,123 +1,313 @@
 {
- "source": "edf9daa98f13017db4d6779b03eb6d3998c5a291",
+ "source": "5dd43701686f9c8270656251ecc929310202ec4b",
  "lots": [
   "commit",
-  "lot-repos.json",
-  "barre-e2e-1332.json",
-  "repos-e2e.json"
+  "autres-comptes.json",
+  "autres-versions.json",
+  "depart.json",
+  "depart-e2e.json"
  ],
- "base": "a6393bfe375dace8bdf8b426dad27a72aeda576e",
+ "base": "4f226751be9d208c5dbad82d809b24bfb65173b2",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/hosted-server.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "images": []
+   "telephone": false
   }
  ],
- "fausses": [
-  {
-   "id": "repos-hauteur-oubliee",
-   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "loads more Xtream catalog items on scroll and restores the spot after opening VOD and series details",
-   "patch": "repos-hauteur-oubliee.patch",
-   "lieu": null
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.windowing.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-above.spec.ts"
+   "apps/electron-backend/src/app/app.spec.ts",
+   "apps/electron-backend/src/app/database/content-language-filter.heard-lists.spec.ts",
+   "apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-match.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-matching.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources.operations.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.spec.ts",
+   "apps/electron-backend/src/app/services/close-to-tray.service.spec.ts",
+   "apps/electron-backend/src/app/services/fallen-window.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-access-code.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-catalog-push.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-categories-relay.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-lan-address-change.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-mirror-home-hidden.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-mirror-signal.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-recent-push.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server-activity-db.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server-activity-mirror.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server-mirror-runner.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server-mirror.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-tv-relay.spec.ts",
+   "apps/electron-backend/src/app/services/main-window-first-show.spec.ts",
+   "apps/electron-backend/src/app/services/quit-hold.spec.ts",
+   "apps/electron-backend/src/app/services/renderer-reload-fallback.spec.ts",
+   "apps/electron-backend/src/app/services/single-instance.spec.ts",
+   "apps/electron-backend/src/app/services/window-close-guard.service.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-bootstrap.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
+   "apps/electron-backend/src/main.entry.spec.ts",
+   "apps/electron-backend/src/main.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/season-descriptions.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/season-posters.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-resume-target.token.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.player-title.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.season-watch.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-download-metadata.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-own-selection.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/xtream-series-download.adapter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/sheet-favorite-told.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-chips.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-build-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-on-arrival.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-external-session.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-fallback.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.subtitles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-retry.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.fallback-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.subtitles-note.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.waiting-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-media-facts.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-check-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-counts.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin-writes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-races.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-primary-action-position.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-subtitles.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-collection-detail.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-detail-navigation.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-sheet-countries.spec.ts",
+   "libs/services/src/lib/cross-portal-similar.service.spec.ts",
+   "libs/services/src/lib/cross-portal-similar.track.spec.ts"
   ],
   "fausses": [
    {
-    "id": "repos-jamais-sautees",
+    "id": "autres-comptes-toujours",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts"
     ],
-    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
+    "tombe": "asks no other account when this one is the only one",
     "dit": ""
    },
    {
-    "id": "repos-titre-change-garde",
+    "id": "autres-comptes-liste-pas-lue",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts"
     ],
-    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
+    "tombe": "asks as before while the accounts are not read yet",
     "dit": ""
    },
    {
-    "id": "repos-autre-largeur-gardee",
+    "id": "autres-comptes-stalker-compte",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts"
     ],
-    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
+    "tombe": "asks no other account when this one is the only one",
     "dit": ""
    },
    {
-    "id": "repos-page-cachee",
+    "id": "autres-comptes-m3u-compte",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts"
     ],
-    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
+    "tombe": "asks no other account when this one is the only one",
     "dit": ""
    },
    {
-    "id": "repos-jamais-apres-la-page-cachee",
+    "id": "autres-comptes-redemande",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts"
     ],
-    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
+    "tombe": "asks no other account when this one is the only one",
     "dit": ""
    },
    {
-    "id": "repos-sans-image",
+    "id": "autres-comptes-similaires-d-avant",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts"
     ],
-    "tombe": "waits for the list to rest, then for the page to be idle",
+    "tombe": "asks no other account when this one is the only one",
     "dit": ""
    },
    {
-    "id": "repos-gardees-jamais-au-repos",
+    "id": "autres-comptes-saga-d-avant",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts"
     ],
-    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
+    "tombe": "asks no other account when this one is the only one",
     "dit": ""
    },
    {
-    "id": "repos-gardees-rangee-lachee",
+    "id": "autres-comptes-similaires-serie-d-avant",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts"
     ],
-    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
+    "tombe": "asks no other account when this one is the only one",
+    "dit": ""
+   },
+   {
+    "id": "autres-comptes-createur-d-avant",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts"
+    ],
+    "tombe": "asks no other account when this one is the only one",
+    "dit": ""
+   },
+   {
+    "id": "autres-versions-d-avant",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film the lists or the search leave out",
+    "dit": ""
+   },
+   {
+    "id": "autres-versions-copies-perdues",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film the lists or the search leave out",
+    "dit": ""
+   },
+   {
+    "id": "autres-versions-genre-oublie",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film the lists or the search leave out",
+    "dit": ""
+   },
+   {
+    "id": "autres-versions-epinglee-oubliee",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-matching.spec.ts"
+    ],
+    "tombe": "keeps one named copy of the excluded playlist",
+    "dit": ""
+   },
+   {
+    "id": "depart-serveur-attendu",
+    "specs": [
+     "apps/electron-backend/src/main.spec.ts"
+    ],
+    "tombe": "loads the page, then finishes, while the phone's server is still starting",
+    "dit": ""
+   },
+   {
+    "id": "depart-serveur-apres-la-page",
+    "specs": [
+     "apps/electron-backend/src/main.spec.ts"
+    ],
+    "tombe": "starts the phone's server while the page is still loading",
+    "dit": ""
+   },
+   {
+    "id": "depart-serveur-toujours",
+    "specs": [
+     "apps/electron-backend/src/main.spec.ts"
+    ],
+    "tombe": "starts no phone's server on a PC that does not share its library",
+    "dit": ""
+   },
+   {
+    "id": "depart-echec-tu",
+    "specs": [
+     "apps/electron-backend/src/main.spec.ts"
+    ],
+    "tombe": "finishes the start, and says it, when the phone's server fails",
+    "dit": ""
+   },
+   {
+    "id": "depart-nettoyage-attendu",
+    "specs": [
+     "apps/electron-backend/src/app/app.spec.ts"
+    ],
+    "tombe": "loads the packaged renderer at once, then clears Electron service worker storage without waiting for it",
+    "dit": ""
+   },
+   {
+    "id": "depart-nettoyage-oublie",
+    "specs": [
+     "apps/electron-backend/src/app/app.spec.ts"
+    ],
+    "tombe": "loads the packaged renderer at once, then clears Electron service worker storage without waiting for it",
+    "dit": ""
+   },
+   {
+    "id": "depart-nettoyage-retient",
+    "specs": [
+     "apps/electron-backend/src/app/app.spec.ts"
+    ],
+    "tombe": "loads the packaged renderer at once, then clears Electron service worker storage without waiting for it",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
-   "apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts"
+   "apps/electron-backend/src/app/app.spec.ts",
+   "apps/electron-backend/src/app/app.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-matching.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources.operations.ts",
+   "apps/electron-backend/src/main.spec.ts",
+   "apps/electron-backend/src/main.ts",
+   "libs/portal/xtream/feature/src/lib/other-accounts-similar.testing.ts",
+   "libs/portal/xtream/feature/src/lib/other-accounts-similar.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.ts"
   ]
  }
 }

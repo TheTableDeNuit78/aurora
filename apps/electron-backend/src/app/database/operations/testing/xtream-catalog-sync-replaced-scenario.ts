@@ -115,6 +115,7 @@ const sync = (
  * number takes his favourite, where he stopped and his history with it — the
  * same day, another day, or after an update cut in the middle — and never a
  * guess: a name borne by two, or a film's without its year, stays as it was.
+ * One of two copies that only gets another label keeps what is his.
  */
 export async function replaced(db: AppDatabase) {
     const stays = film(18, 1, 'FR - Stays (2011)');
@@ -130,8 +131,15 @@ export async function replaced(db: AppDatabase) {
         stays,
         film(19, 1, 'FR - Taken (2008)'),
         film(26, 1, 'FR - Twice (2010)'),
+        film(32, 1, 'FR - Label (2003)'),
+        film(33, 1, 'FR - Label (2003)'),
+        film(34, 1, 'FR - Given (2004)'),
+        film(35, 1, 'FR - Given (2004)'),
+        film(36, 1, 'FR - Both (2006)'),
+        film(37, 1, 'FR - Both (2006) 4K'),
     ]);
-    for (const id of [10, 12, 13, 16, 17, 18, 26]) await favor(db, id);
+    for (const id of [10, 12, 13, 16, 17, 18, 26, 32, 34, 36])
+        await favor(db, id);
     for (const id of [10, 11, 14, 18]) await watch(db, id);
     // Its number named another film already: it is not Taken's favourite.
     await db.insert(schema.favorites).values({
@@ -152,6 +160,7 @@ export async function replaced(db: AppDatabase) {
             stop(18, 180),
             stop(19, 190),
             stop(26, 260, NEWER),
+            stop(32, 320),
         ]);
     db.run(sql`DELETE FROM backup_outbox`);
 
@@ -167,6 +176,13 @@ export async function replaced(db: AppDatabase) {
         stays,
         film(29, 1, 'FR - Taken (2008)'),
         film(26, 1, 'FR - Twice (2010)'),
+        // Only another label; another film; the two labels exchanged.
+        film(32, 1, 'FR - Label (2003) 4K'),
+        film(33, 1, 'FR - Label (2003)'),
+        film(34, 1, 'FR - Another one (2015)'),
+        film(35, 1, 'FR - Given (2004)'),
+        film(36, 1, 'FR - Both (2006) 4K'),
+        film(37, 1, 'FR - Both (2006)'),
     ];
     assert.equal((await sync(db, 'movie', today)).applied, true);
     assert.deepEqual(
@@ -180,6 +196,9 @@ export async function replaced(db: AppDatabase) {
                 20: 'FR -  HEAT (1995)',
                 26: 'FR - Twice (2010)',
                 27: 'FR - Reused (2005)',
+                32: 'FR - Label (2003) 4K',
+                35: 'FR - Given (2004)',
+                37: 'FR - Both (2006)',
             },
             history: { 15: WATCHED, 18: WATCHED, 20: WATCHED },
             positions: {
@@ -189,14 +208,14 @@ export async function replaced(db: AppDatabase) {
                 20: [100, OLD],
                 26: [260, NEWER],
                 29: [190, OLD],
+                32: [320, OLD],
             },
         },
         'each title of his under its new number, the unsure ones as they were'
     );
     const told = marks(db);
     // Drawn again with every update, as before: nothing moved for these.
-    for (const same of ['favorite 18', 'favorite 19', 'favorite 26'])
-        delete told[same];
+    for (const same of [18, 19, 26, 32]) delete told[`favorite ${same}`];
     assert.deepEqual(
         told,
         {
@@ -205,6 +224,10 @@ export async function replaced(db: AppDatabase) {
             'favorite 17': 'delete',
             'favorite 20': 'put',
             'favorite 27': 'put',
+            'favorite 34': 'delete',
+            'favorite 35': 'put',
+            'favorite 36': 'delete',
+            'favorite 37': 'put',
             'position 10': 'delete',
             'position 14': 'put',
             'position 15': 'put',

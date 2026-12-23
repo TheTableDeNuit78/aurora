@@ -256,10 +256,9 @@ mat-card {
 }
 
 // ─── The rows near the screen only (Films and Series, PC and phone) ──────────
-// Each row drawn is measured, so a card skips its layout only once it was
-// (`MeasuredCards`, `grid-held-rows.ts`); the containment `auto` gave them
-// stays, and nothing paints past where it did.
-:host.grid-list--near-rows .grid-list__grid mat-card:not(.grid-card--measured) {
+// Each row drawn is measured, so no card skips its layout; the containment
+// `auto` gave them stays, and nothing paints past where it did.
+:host.grid-list--near-rows .grid-list__grid mat-card {
     content-visibility: visible;
     contain: layout style paint;
 }
