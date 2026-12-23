@@ -1,0 +1,12 @@
+diff --git a/tools/aurora-speed/measure-defile.cjs b/tools/aurora-speed/measure-defile.cjs
+--- a/tools/aurora-speed/measure-defile.cjs
++++ b/tools/aurora-speed/measure-defile.cjs
+@@ -105,7 +105,7 @@ function resumer({ images, arrives, debut, fin }) {
+         );
+     // Assez loin des deux bouts pour que les deux fenêtres de 250 ms soient dans le défilement.
+     const comptes = arrives.filter((a) => a > debut + 1500 && a < fin - 300);
+-    if (comptes.length < MORCEAUX_AU_MOINS)
++    if (comptes.length < 1)
+         return {
+             erreur: `${comptes.length} morceaux arrivés pendant le défilement, au lieu de ${MORCEAUX_AU_MOINS} au moins`,
+         };

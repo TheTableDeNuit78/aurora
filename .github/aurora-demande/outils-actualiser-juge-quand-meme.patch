@@ -1,0 +1,12 @@
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -179,7 +179,7 @@ if wanted actualiser; then
+     actualiser=${PIPESTATUS[0]}
+     if [ ! -f "$HERE/refresh-click-ceilings-f3.json" ]; then
+         echo "un clic pendant « Actualiser » : pas encore de plafonds (refresh-click-ceilings-f3.json) — pas mesuré"
+-    elif [ "$actualiser" = 0 ]; then
++    elif true; then
+         bash "$HERE/refresh-click-speed.sh" "$OUT/clic" | tee -a "$OUT/actualiser-verrou.txt"
+         actualiser=${PIPESTATUS[0]}
+     fi

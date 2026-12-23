@@ -2,12 +2,17 @@
 # One pass of measure.cjs inside an exe, on the hidden desktop (window 1, 27 Nov 2026).
 # Usage: [SANS_ANIMATIONS=1] [GARDER_PROFIL=1] [PASS_ANCIEN=1] [SPEED_PROBE=measure-gestes.cjs] bash tools/aurora-speed/pass.sh <n> <out dir> <exe dir>
 # SPEED_PROBE: another probe of this folder in measure.cjs's place (window 1, 22 Dec 2026: the gestures); same arguments, same passage-N.json.
+# SPEED_PROVIDER_PORT: the copy of the profile is plugged on a provider of this PC, at that port, before the exe opens (window 5, 22 Dec 2026:
+# the player's gestures play a film; Hugo's provider has one place, it stays his). Refused: exit 4, nothing opens.
+# SPEED_BEFORE_EXE: a script of this folder, given the pass's copy of the profile just before the exe opens (window 4, 22 Dec 2026: the downloads go
+# into that copy). Refused: exit 4, nothing opens.
 # Needs, in the main folder (main-folder.sh: AURORA_MAIN, else the folder whose .git this copy shares): `.aurora/profil-copie` (a copy
 # of the profile, brought back into `.aurora/profil-mesure-speed-<window>` for every pass — never %APPDATA%\aurora nor the profile of
 # the exe Hugo uses) and `notes/mesures-hooks/bureau-cache.ps1` (the hidden desktop: nothing comes to the front). Sound muted, port 9342 (f1), 9344 (f4), 9345 (f5).
 # Before and after every pass, `.claude/hooks/mode-jeu.cjs` (Hugo, 26 Nov 2026 at 01:00: « je vais joue ca va fausser des trucs »):
 # if he plays, exit 5 (nothing measured) or 6 (thrown away). An exe that raised the base's schema generation during the pass
 # (schema-generation.cjs, read before and after): exit 7, thrown away — it measured a migration of the copy, not the app.
+# `.aurora/profil-copie-gen<N>`, when there is one, serves the exes of generation N in place of profil-copie (below).
 # Faster between passes (window 5, 27 Nov 2026, Hugo at 20:32: « faudrait voir si on peut ameliorer le temps d'attente »; measured
 # in a 24 s pass: `joue` 4.2 s before and 4.2 s after, the copy 1.2 s, the wait for the exe up to 1 s):
 #   - the profile comes back by mirror-profile.cjs (0.5 s): byte-identical to profil-copie, only what the previous pass changed rewritten;
@@ -29,6 +34,9 @@ MAIN=$(aurora_main_folder "$ROOT")
 # Each window its own profile, desktop and port (SPEED_WINDOW=f4 or f5 in theirs): never the same files.
 WIN=${SPEED_WINDOW:-$(basename "$ROOT" | sed -n 's/^nouvelle-aurora-//p')}
 WIN=${WIN:-main}
+# Told to the probe too: it refuses a copy plugged on Hugo's online backup, and must look at this pass's copy (window 8, 23 Dec 2026: launched
+# without it — the replay after an exe — the probes looked at window 2's copy, whatever the pass had opened).
+export SPEED_WINDOW=$WIN
 case "$WIN" in f4) PORT=9344 ;; f5) PORT=9345 ;; f1) PORT=9342 ;; *) PORT=9340 ;; esac
 PROFIL=$MAIN/.aurora/profil-mesure-speed-$WIN
 ANCIEN=${PASS_ANCIEN:-0}
@@ -42,29 +50,50 @@ fi
 # (window 4, 27 Nov 2026 at 18:05): no measure.
 . "$HERE/hugo-joue.sh" || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
 if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
+# The copy at the exe's own schema generation, when one is kept beside (window 4, 23 Dec 2026): the exe of 12:14 (generation 7) threw
+# every pass away on the copy at 6, and an exe before it refuses a base at 7 — one copy cannot serve a « before » and its « after ».
+COPIE_DE=$MAIN/.aurora/profil-copie
+DITE=""
+COMMIT_EXE=$(cat "$E_DIR/resources/aurora-commit.txt" 2>/dev/null | tr -d '\r\n ')
+if [ -n "$COMMIT_EXE" ]; then
+    GEN_EXE=$(git -C "$MAIN" show "$COMMIT_EXE:libs/shared/database/src/lib/schema-generation.ts" 2>/dev/null | sed -n 's/^export const SCHEMA_GENERATION = \([0-9][0-9]*\).*/\1/p')
+    if [ -n "$GEN_EXE" ] && [ "$(node "$HERE/schema-generation.cjs" "$COPIE_DE" 2>/dev/null)" != "$GEN_EXE" ] &&
+        [ "$(node "$HERE/schema-generation.cjs" "$COPIE_DE-gen$GEN_EXE" 2>/dev/null)" = "$GEN_EXE" ]; then
+        COPIE_DE=$COPIE_DE-gen$GEN_EXE
+        DITE=" de profil-copie-gen$GEN_EXE"
+    fi
+fi
 # GARDER_PROFIL=1: reuse the previous pass's profile, its image cache warm with what that pass showed (to tell a cold cache from a
 # slower app: the copy's cache holds what Hugo last saw, so a new order of a list starts cold there).
 if [ "${GARDER_PROFIL:-0}" = 1 ] && [ -d "$PROFIL" ]; then
     COPIE="gardé"
 elif [ "$ANCIEN" = 1 ]; then
-    rm -rf "$PROFIL" && cp -r "$MAIN/.aurora/profil-copie" "$PROFIL" || { echo "copie du profil ratée"; exit 4; }
-    COPIE="copié (copie entière)"
+    rm -rf "$PROFIL" && cp -r "$COPIE_DE" "$PROFIL" || { echo "copie du profil ratée"; exit 4; }
+    COPIE="copié (copie entière)$DITE"
 else
-    M=$(node "$HERE/mirror-profile.cjs" "$MAIN/.aurora/profil-copie" "$PROFIL" 2>&1) || { echo "copie du profil ratée : $M"; exit 4; }
+    M=$(node "$HERE/mirror-profile.cjs" "$COPIE_DE" "$PROFIL" 2>&1) || { echo "copie du profil ratée : $M"; exit 4; }
     echo "$M" > "$OUT/miroir-$N.json"
-    COPIE="copié (miroir $(echo "$M" | sed -n 's/.*"ms":\([0-9]*\).*/\1/p') ms)"
+    COPIE="copié (miroir $(echo "$M" | sed -n 's/.*"ms":\([0-9]*\).*/\1/p') ms)$DITE"
 fi
 rm -f "$PROFIL"/user-data/DevToolsActivePort
 # 3R-VERROUS-MIGRATION-MESUREE-SANS-ALERTE-F2 (window 2, 21 Dec 2026): the base's schema generation before the exe, read again after.
 GEN_AVANT=$(node "$HERE/schema-generation.cjs" "$PROFIL" 2>/dev/null)
 echo "passage $N : profil $COPIE $(date +%T) ; charge : $(tasklist //NH 2>/dev/null | grep -ciE '^(node|electron)\.exe') node/electron en route"
+LOCAL=""
+if [ -n "${SPEED_PROVIDER_PORT:-}" ]; then
+    node "$HERE/lecteur-brancher.cjs" "$PROFIL" "$SPEED_PROVIDER_PORT" || exit 4
+    LOCAL="set IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS=1&& "
+fi
 PW=$(cygpath -w "$PROFIL")
+if [ -n "${SPEED_BEFORE_EXE:-}" ]; then
+    node "$HERE/$SPEED_BEFORE_EXE" "$PROFIL" || exit 4
+fi
 EW=$(cygpath -w "$E")
 (
     powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass \
         -File "$MAIN/notes/mesures-hooks/bureau-cache.ps1" \
         -Bureau aurora-mesure-speed-$WIN -Dossier "$(dirname "$EW")" \
-        -Ligne "set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio"
+        -Ligne "${LOCAL}set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio"
     echo "code $?"
 ) > "$OUT/exe-$N.txt" 2>&1 &
 EXE=$!
@@ -90,7 +119,7 @@ GEN_APRES=$(node "$HERE/schema-generation.cjs" "$PROFIL" 2>/dev/null)
 case "$GEN_AVANT/$GEN_APRES" in
     [0-9]*/[0-9]*)
         if [ "$GEN_APRES" -gt "$GEN_AVANT" ]; then
-            echo "passage $N : MIGRATION MESURÉE — l'exe a monté la base du profil de la génération $GEN_AVANT à $GEN_APRES pendant le passage : jeté ; remettre .aurora/profil-copie au schéma de cet exe avant de mesurer"
+            echo "passage $N : MIGRATION MESURÉE — l'exe a monté la base du profil de la génération $GEN_AVANT à $GEN_APRES pendant le passage : jeté ; mettre une .aurora/profil-copie-gen$GEN_APRES, au schéma de cet exe, avant de mesurer"
             rm -f "$OUT/passage-$N.json"
             exit 7
         fi
