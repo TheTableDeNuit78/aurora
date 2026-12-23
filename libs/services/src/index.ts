@@ -9,6 +9,7 @@ export * from './lib/lazy-snack-bar/lazy-snack-bar';
 export * from './lib/database-electron.service';
 export * from './lib/downloads.models';
 export * from './lib/downloads.service';
+export type { SettledDownload } from './lib/settled-downloads';
 export * from './lib/download-speed-test.service';
 export * from './lib/download-file-deletion.service';
 export * from './lib/download-queue-order.service';
