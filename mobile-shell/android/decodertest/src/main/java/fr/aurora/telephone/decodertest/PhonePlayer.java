@@ -3,6 +3,7 @@ package fr.aurora.telephone.decodertest;
 import android.content.Context;
 import android.net.Uri;
 import android.net.http.HttpEngine;
+import android.os.Looper;
 import android.util.SparseArray;
 import android.webkit.WebSettings;
 
@@ -17,7 +18,9 @@ import androidx.media3.datasource.HttpEngineDataSource;
 import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.Renderer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.text.TextOutput;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.extractor.DefaultExtractorsFactory;
@@ -30,6 +33,7 @@ import androidx.media3.extractor.ts.PesReader;
 import androidx.media3.extractor.ts.TsExtractor;
 import androidx.media3.extractor.ts.TsPayloadReader;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -68,7 +72,7 @@ final class PhonePlayer {
             .setReadTimeoutMs(patienceMs)
             .createDataSource();
         // ON: the phone's decoders first, ours only for a sound it lacks. PREFER would cost battery for nothing.
-        DefaultRenderersFactory renderers = new DefaultRenderersFactory(context)
+        DefaultRenderersFactory renderers = new Renderers(context)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
             .setEnableDecoderFallback(true);
         AudioAttributes film = new AudioAttributes.Builder()
@@ -111,6 +115,21 @@ final class PhonePlayer {
             // A whole file says nothing of its track (ProgressiveMediaPeriod.onLoadError); a piece says which.
             boolean whole = error.mediaLoadData.dataType == C.DATA_TYPE_MEDIA && error.mediaLoadData.trackFormat == null;
             return whole ? C.TIME_UNSET : super.getRetryDelayMsFor(error);
+        }
+    }
+
+    /** Media3's own, but for the subtitles: the page may ask for them later or sooner. */
+    private static final class Renderers extends DefaultRenderersFactory {
+        Renderers(Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void buildTextRenderers(
+            Context context, TextOutput output, Looper outputLooper, int extensionRendererMode, ArrayList<Renderer> out) {
+            int first = out.size();
+            super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, out);
+            for (int i = first; i < out.size(); i++) out.set(i, new ShiftedLines(out.get(i)));
         }
     }
 

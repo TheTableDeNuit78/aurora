@@ -1,8 +1,8 @@
 import { pictureRatioOf } from '../player-controls/picture-format';
 import { readStoredSubtitleStyle } from '../player-controls/subtitle-style';
+import { dueCues } from '../web-video-support/due-cues';
 import { subtitlePicturePlace } from '../web-video-support/subtitle-picture-place';
 import {
-    isPictureSubtitleTrack,
     pictureOfCue,
     type SubtitleCuePicture,
 } from '../web-video-support/web-video-subtitle-pictures';
@@ -18,9 +18,6 @@ const FILM_HEIGHT = 1000;
  * browser draws over it: they are read from the tracks it shows, and written
  * again here, at the size and colour chosen in the player.
  *
- * By the film's own time, never `activeCues`: that list follows the timers of
- * Aurora's page, slowed down while it is hidden.
- *
  * Idea 17: a subtitle that is a picture has an empty line; its picture goes
  * there instead, where the words would be.
  */
@@ -35,7 +32,7 @@ export class MiniFloatLines {
             return;
         }
         this.lookedAt = now;
-        const cues = video ? cuesOnPicture(video) : [];
+        const cues = video ? dueCues(video).cues : [];
         if (
             cues.length === this.shown.length &&
             cues.every((cue, index) => cue === this.shown[index])
@@ -94,26 +91,4 @@ export class MiniFloatLines {
         }
         return line;
     }
-}
-
-function cuesOnPicture(video: HTMLVideoElement): TextTrackCue[] {
-    const time = video.currentTime;
-    const found: TextTrackCue[] = [];
-    for (const track of Array.from(video.textTracks ?? [])) {
-        const cues = track.mode === 'showing' ? track.cues : null;
-        const due: TextTrackCue[] = [];
-        // In the order of their start: past the film's time, none is on.
-        for (let index = 0; cues && index < cues.length; index++) {
-            const cue = cues[index];
-            if (cue.startTime > time) {
-                break;
-            }
-            if (cue.endTime > time) {
-                due.push(cue);
-            }
-        }
-        // Of pictures, the last alone: one goes as the next one comes.
-        found.push(...(isPictureSubtitleTrack(track) ? due.slice(-1) : due));
-    }
-    return found;
 }

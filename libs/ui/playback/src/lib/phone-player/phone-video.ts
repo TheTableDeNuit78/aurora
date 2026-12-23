@@ -8,6 +8,7 @@ import {
     timeRanges,
 } from './phone-video.model';
 import { PhoneVideoClock } from './phone-video-clock';
+import type { SubtitleCuePicture } from '../web-video-support/web-video-subtitle-pictures';
 
 /**
  * APK-MOBILE.md, 4.19: a film Android plays, under the page's own `<video>`.
@@ -53,6 +54,8 @@ export class PhoneVideo {
     private paused = true;
     private seeking = false;
     private error: PhoneVideoReport['error'] | null = null;
+    /** Of the film's own subtitles, in seconds: later, or sooner below 0. */
+    private delay = 0;
     private readonly clock = new PhoneVideoClock(() => this.say('timeupdate'));
     /** What the page was told of this film, for each event to leave once. */
     private readonly told = new Map<string, unknown>();
@@ -113,6 +116,7 @@ export class PhoneVideo {
             speed,
             volume: this.volume(),
             language,
+            delay: this.delay,
         });
         this.sayLater('loadstart');
     }
@@ -135,6 +139,21 @@ export class PhoneVideo {
     /** None before the film is read. */
     tracks(): PhoneVideoTracks {
         return this.opened() ?? NO_TRACKS;
+    }
+
+    /** The lines Android shows now of the subtitle picked. */
+    lines(): readonly string[] {
+        return this.opened()?.lines ?? [];
+    }
+
+    pictures(): readonly SubtitleCuePicture[] {
+        return this.opened()?.pictures ?? [];
+    }
+
+    setDelay(seconds: number): void {
+        if (seconds === this.delay) return;
+        this.delay = seconds;
+        this.ask('delay', { delay: seconds });
     }
 
     /** It failed with nothing shown, and not for its connection. */

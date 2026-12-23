@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-video-pictures.ts b/libs/ui/playback/src/lib/phone-player/phone-video-pictures.ts
+index 6d2dd97..aaaf2a1 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-video-pictures.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-video-pictures.ts
+@@ -33,7 +33,7 @@ export class PhoneVideoPictures {
+         const same =
+             pictures.length === this.shown.length &&
+             pictures.every(({ id }, at) => id === this.shown[at].picture.id);
+-        if (same) return;
++        if (same && !pictures.length) return;
+         this.shown.forEach(({ image }) => image.remove());
+         this.shown = pictures.map((picture) => {
+             const image = this.box.ownerDocument.createElement('img');

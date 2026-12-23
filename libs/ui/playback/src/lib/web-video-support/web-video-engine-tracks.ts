@@ -13,6 +13,13 @@ export interface WebVideoEngineTracks {
     getSubtitleTracks(): PlayerTrack[];
     /** -1: none. */
     setSubtitleTrack(id: number): void;
+    /**
+     * A source whose lines are not the element's: the panel's delay, in
+     * seconds, and « dialogue only ».
+     */
+    setSubtitleLines?(delay: number, dialogueOnly: boolean): void;
+    /** Its subtitle shown now follows that delay. */
+    canDelaySubtitle?(): boolean;
     refreshInputs(): void;
     clear(): void;
 }

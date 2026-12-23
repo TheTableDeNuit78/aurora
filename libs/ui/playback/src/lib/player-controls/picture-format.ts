@@ -131,6 +131,13 @@ export function pictureRatioOf(video: HTMLVideoElement): number | undefined {
         : undefined;
 }
 
+/** The share of the file's height « enlarged » leaves out, at each end. */
+export function pictureCutOf(video: HTMLVideoElement): number {
+    if (video.dataset['pictureFormat'] !== 'zoom') return 0;
+    const cut = parseFloat(video.style.getPropertyValue('--picture-cut'));
+    return Number.isFinite(cut) ? cut / 100 : 0;
+}
+
 /**
  * Tells the sheet which format to draw. The enlarged one also needs how much
  * of the file's height to leave out, which its size alone gives: read again

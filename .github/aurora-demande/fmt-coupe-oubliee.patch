@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/app/src/main/assets/tvshell/phone.js b/mobile-shell/android/app/src/main/assets/tvshell/phone.js
+index ddc4df7..2550054 100644
+--- a/mobile-shell/android/app/src/main/assets/tvshell/phone.js
++++ b/mobile-shell/android/app/src/main/assets/tvshell/phone.js
+@@ -281,7 +281,7 @@
+             format === 'zoom'
+                 ? parseFloat(current.style.getPropertyValue('--picture-cut'))
+                 : 0;
+-        var high = (frame.height * ratio) / (1 - (2 * (cut || 0)) / 100);
++        var high = (frame.height * ratio) / 1;
+         var fills = format === 'cover' || format === 'zoom';
+         var width = (fills ? Math.max : Math.min)(frame.width, high);
+         return { width: width, height: width / ratio };

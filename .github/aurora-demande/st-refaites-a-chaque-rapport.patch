@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-video-lines.ts b/libs/ui/playback/src/lib/phone-player/phone-video-lines.ts
+index 6b33f5e..596a35b 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-video-lines.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-video-lines.ts
+@@ -218,7 +218,6 @@ export class PhoneVideoLines {
+         const said = this.dialogue ? this.said.map(dialogueOnly) : this.said;
+         const lines = [...said, ...this.file].filter((line) => line !== '');
+         const drawn = JSON.stringify(lines);
+-        if (drawn === this.drawn) return;
+         this.drawn = drawn;
+         this.stack?.replaceChildren(...lines.map((line) => this.line(line)));
+     }

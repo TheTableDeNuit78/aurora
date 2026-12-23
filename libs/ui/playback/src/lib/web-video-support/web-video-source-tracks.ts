@@ -188,6 +188,7 @@ export class WebVideoSourceTracks {
         } else if (source.kind === 'phone') {
             this.engine = this.phoneControls;
             this.phoneControls.bind(source.session);
+            this.passSettingsToEngine();
         } else {
             // Native files, the audio relay and mpegts.js all play in the
             // element itself: its own track lists are the source's tracks.
@@ -333,7 +334,8 @@ export class WebVideoSourceTracks {
     canAdjustSubtitleDelay(): boolean {
         return (
             this.externalSubtitles.hasSelectedTrack() ||
-            this.config.filmSubtitles?.isShowing?.() === true
+            this.config.filmSubtitles?.isShowing?.() === true ||
+            this.engine?.canDelaySubtitle?.() === true
         );
     }
 
@@ -344,12 +346,21 @@ export class WebVideoSourceTracks {
 
     setSubtitleFrameRate(rate: SubtitleFrameRate): void {
         this.externalSubtitles.setFrameRate(rate);
+        this.passSettingsToEngine();
     }
 
     private passSettingsToFilm(): void {
         const film = this.config.filmSubtitles;
         film?.setDelay?.(this.externalSubtitles.getDelay());
         film?.setDialogueOnly?.(this.externalSubtitles.isDialogueOnly());
+        this.passSettingsToEngine();
+    }
+
+    private passSettingsToEngine(): void {
+        this.engine?.setSubtitleLines?.(
+            this.externalSubtitles.getDelay(),
+            this.externalSubtitles.isDialogueOnly()
+        );
     }
 
     private getEngineSubtitleTracks(): PlayerTrack[] {

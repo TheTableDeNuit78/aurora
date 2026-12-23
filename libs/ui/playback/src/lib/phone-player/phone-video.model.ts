@@ -1,3 +1,5 @@
+import type { SubtitleCuePicture } from '../web-video-support/web-video-subtitle-pictures';
+
 /** A sound or a subtitle the film carries. */
 export interface PhoneVideoTrack {
     /** The same for the whole film. */
@@ -27,6 +29,11 @@ export interface PhoneVideoSession {
     readonly tracks: () => PhoneVideoTracks;
     /** -1, for a subtitle: none. */
     readonly pick: (kind: 'sound' | 'caption', id: number) => void;
+    /**
+     * The panel's delay, in seconds, and « dialogue only », for the lines of
+     * the film; said again when those of a loaded file moved.
+     */
+    readonly setLines: (delay: number, dialogueOnly: boolean) => void;
     readonly subscribe: (listener: () => void) => () => void;
 }
 
@@ -54,6 +61,13 @@ export interface PhoneVideoReport extends PhoneVideoTracks {
     /** 0: no picture. */
     readonly width: number;
     readonly height: number;
+    /**
+     * The lines on now of the subtitle picked, as WebVTT writes them: `<i>`,
+     * `<b>` and `<u>`. An app older than the page says none.
+     */
+    readonly lines?: readonly string[];
+    /** Those that are pictures, ready to be drawn. */
+    readonly pictures?: readonly SubtitleCuePicture[];
     /** `failed` only: 2, its connection was cut; 3 and 4, it cannot be read. */
     readonly error?: { readonly code: 2 | 3 | 4; readonly message: string };
 }
@@ -78,6 +92,7 @@ export type PhoneVideoOrder =
     | 'volume'
     | 'sound'
     | 'caption'
+    | 'delay'
     | 'close';
 
 export interface PhoneVideoConfig {

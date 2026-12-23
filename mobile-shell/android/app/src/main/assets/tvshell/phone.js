@@ -145,6 +145,8 @@
 
     /** Its place in the page is only read when it may have moved: reading it lays the page out. */
     var places = new ResizeObserver(pictureLater);
+    /** Another picture format (picture-format.ts). */
+    var formats = new MutationObserver(pictureLater);
     function placeMayMove(event) {
         var target = event.target;
         if (current && target.contains && target.contains(current))
@@ -164,6 +166,10 @@
             if (current) places.unobserve(current);
             current = media;
             places.observe(media);
+            formats.disconnect();
+            formats.observe(media, {
+                attributeFilter: ['data-picture-format', 'style'],
+            });
             CHANGES.forEach(function (type) {
                 media.addEventListener(type, pictureLater);
             });
@@ -237,24 +243,57 @@
         tell('media', media);
     }
 
-    /** Where the picture itself is, without its black bars: the small window grows out of it. */
+    /**
+     * Where the picture itself is, without its black bars: the small window grows out of it. Filled or enlarged,
+     * its edges are cut: `whole` says where all of it goes (FilmPlayer.java draws a film of Android's there).
+     */
     function pictureNow() {
         if (!held() || !current.videoWidth) return null;
         var frame = current.getBoundingClientRect();
-        var scale = Math.min(
-            frame.width / current.videoWidth,
-            frame.height / current.videoHeight
+        var size = drawnIn(frame);
+        var whole = placed(frame, size.width, size.height);
+        var seen = placed(
+            frame,
+            Math.min(size.width, frame.width),
+            Math.min(size.height, frame.height)
         );
-        var width = current.videoWidth * scale;
-        var height = current.videoHeight * scale;
-        return {
+        var now = {
             width: current.videoWidth,
             height: current.videoHeight,
+            x: seen.x,
+            y: seen.y,
+            w: seen.w,
+            h: seen.h,
+            playing: isPlaying(current),
+        };
+        if (whole.w > seen.w || whole.h > seen.h) now.whole = whole;
+        return now;
+    }
+
+    /** The size of the whole picture in its frame, as the page's sheet draws each format of picture-format.ts. */
+    function drawnIn(frame) {
+        var format = current.getAttribute('data-picture-format');
+        if (format === 'fill' || format === '16:9' || format === '4:3')
+            return { width: frame.width, height: frame.height };
+        var ratio = current.videoWidth / current.videoHeight;
+        // The share of its height left out at the top, and at the bottom.
+        var cut =
+            format === 'zoom'
+                ? parseFloat(current.style.getPropertyValue('--picture-cut'))
+                : 0;
+        var high = (frame.height * ratio) / (1 - (2 * (cut || 0)) / 100);
+        var fills = format === 'cover' || format === 'zoom';
+        var width = (fills ? Math.max : Math.min)(frame.width, high);
+        return { width: width, height: width / ratio };
+    }
+
+    /** In the middle of the frame. */
+    function placed(frame, width, height) {
+        return {
             x: Math.round(frame.left + (frame.width - width) / 2),
             y: Math.round(frame.top + (frame.height - height) / 2),
             w: Math.round(width),
             h: Math.round(height),
-            playing: isPlaying(current),
         };
     }
 
@@ -264,7 +303,7 @@
         if (small) {
             // The next video gives the window its shape; the place stays the one to go back to.
             if (!now || !saidPicture) return;
-            ['x', 'y', 'w', 'h'].forEach(function (name) {
+            ['x', 'y', 'w', 'h', 'whole'].forEach(function (name) {
                 now[name] = saidPicture[name];
             });
         }

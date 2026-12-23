@@ -101,7 +101,14 @@ describe('PhoneVideo: the <video> of a film Android plays (4.19)', () => {
         expect(told()).toEqual([
             [
                 'open',
-                { url: FILM, at: 42, speed: 1, volume: 1, language: 'fr' },
+                {
+                    url: FILM,
+                    at: 42,
+                    speed: 1,
+                    volume: 1,
+                    language: 'fr',
+                    delay: 0,
+                },
             ],
         ]);
         expect(video.currentSrc).toBe(FILM);
@@ -297,7 +304,14 @@ describe('PhoneVideo: the <video> of a film Android plays (4.19)', () => {
         expect(told().slice(1)).toEqual([
             [
                 'open',
-                { url: FILM, at: 42, speed: 1, volume: 1, language: 'fr' },
+                {
+                    url: FILM,
+                    at: 42,
+                    speed: 1,
+                    volume: 1,
+                    language: 'fr',
+                    delay: 0,
+                },
             ],
             ['seek', { to: 80 }],
         ]);
@@ -318,6 +332,18 @@ describe('PhoneVideo: the <video> of a film Android plays (4.19)', () => {
             'loadeddata',
             'canplay',
         ]);
+    });
+
+    it('its subtitles later or sooner: its next film opens with it, and it is asked once', () => {
+        // Before any film, there is nobody to tell.
+        phone.setDelay(2);
+        expect(told()).toEqual([]);
+        open(0);
+        expect(told()).toMatchObject([['open', { delay: 2 }]]);
+        phone.setDelay(2);
+        expect(told()).toEqual([]);
+        phone.setDelay(-1);
+        expect(told()).toEqual([['delay', { delay: -1 }]]);
     });
 
     it('a place asked for before its length is known is where it starts', () => {

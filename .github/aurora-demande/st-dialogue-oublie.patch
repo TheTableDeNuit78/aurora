@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-video-lines.ts b/libs/ui/playback/src/lib/phone-player/phone-video-lines.ts
+index 6b33f5e..3c5d349 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-video-lines.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-video-lines.ts
+@@ -215,7 +215,7 @@ export class PhoneVideoLines {
+ 
+     private draw(): void {
+         // A file's « dialogue only » is its own (`WebVideoExternalSubtitles`).
+-        const said = this.dialogue ? this.said.map(dialogueOnly) : this.said;
++        const said = this.dialogue && !dialogueOnly ? [] : this.said;
+         const lines = [...said, ...this.file].filter((line) => line !== '');
+         const drawn = JSON.stringify(lines);
+         if (drawn === this.drawn) return;

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-subtitle-style.ts b/libs/ui/playback/src/lib/web-video-support/web-video-subtitle-style.ts
+index 05df6cc..448a734 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-subtitle-style.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-subtitle-style.ts
+@@ -83,6 +83,6 @@ export class WebVideoSubtitleStyle {
+         const style = `{ ${declarations.join('; ')}; }`;
+         this.styleElement.textContent =
+             `.${this.scopeClass}::cue ${style}\n` +
+-            `.${this.scopeClass} ~ .${PHONE_LINES_CLASS} p ${style}`;
++            `.${this.scopeClass} ~ .not-${PHONE_LINES_CLASS} p ${style}`;
+     }
+ }

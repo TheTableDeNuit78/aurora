@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-video-lines.ts b/libs/ui/playback/src/lib/phone-player/phone-video-lines.ts
+index 6b33f5e..1aea5a9 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-video-lines.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-video-lines.ts
+@@ -85,7 +85,7 @@ const SHEET = `
+ 
+ /** Another subtitle, another place: all is looked at again. */
+ const VIDEO_EVENTS = ['seeked', 'pause', 'playing', 'ratechange', 'emptied'];
+-const LIST_EVENTS = ['change', 'addtrack', 'removetrack'];
++const LIST_EVENTS = ['removetrack'];
+ 
+ /**
+  * APK-MOBILE.md, 4.19: the subtitles of a film Android plays. The browser

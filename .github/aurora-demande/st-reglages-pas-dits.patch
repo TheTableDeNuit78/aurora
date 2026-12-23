@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts b/libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts
+index 1de89dd..e367047 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts
+@@ -353,7 +353,6 @@ export class WebVideoSourceTracks {
+         const film = this.config.filmSubtitles;
+         film?.setDelay?.(this.externalSubtitles.getDelay());
+         film?.setDialogueOnly?.(this.externalSubtitles.isDialogueOnly());
+-        this.passSettingsToEngine();
+     }
+ 
+     private passSettingsToEngine(): void {

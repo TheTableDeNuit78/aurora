@@ -468,6 +468,33 @@ test('the small window grows out of the picture, without its black bars', async 
     );
 });
 
+test('filled, enlarged or stretched: Android hears where the picture is seen, and where all of it goes', async () => {
+    const page = open('<main><video></video></main>');
+    const video = page.find('video');
+    hold(page);
+    video.play();
+    draw(video, [1920, 800], [10, 50, 400, 240]);
+    /** What is said once the page has drawn another format. */
+    const drawn = async (format, cut = '') => {
+        video.style.setProperty('--picture-cut', cut);
+        video.setAttribute('data-picture-format', format);
+        await delay(0);
+        const [said] = await page.heard('video');
+        return [[said.x, said.y, said.w, said.h], said.whole];
+    };
+    const full = [10, 50, 400, 240];
+    assert.deepEqual(await drawn('cover'), [
+        full,
+        { x: -78, y: 50, w: 576, h: 240 },
+    ]);
+    assert.deepEqual(await drawn('zoom', '12.5%'), [
+        full,
+        { x: -174, y: 10, w: 768, h: 320 },
+    ]);
+    assert.deepEqual(await drawn('fill'), [full, undefined]);
+    assert.deepEqual(await drawn('no'), [[10, 87, 400, 167], undefined]);
+});
+
 test('in the small window, the video alone, over everything', async () => {
     const page = open('<video id="a"></video><video id="b"></video>');
     const [first, second] = [page.find('#a'), page.find('#b')];

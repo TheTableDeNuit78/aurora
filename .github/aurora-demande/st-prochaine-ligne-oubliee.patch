@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/due-cues.ts b/libs/ui/playback/src/lib/web-video-support/due-cues.ts
+index 4299780..60e9fab 100644
+--- a/libs/ui/playback/src/lib/web-video-support/due-cues.ts
++++ b/libs/ui/playback/src/lib/web-video-support/due-cues.ts
+@@ -23,7 +23,6 @@ export function dueCues(video: HTMLVideoElement): DueCues {
+         for (let index = 0; cues && index < cues.length; index++) {
+             const cue = cues[index];
+             if (cue.startTime > time) {
+-                until = Math.min(until, cue.startTime);
+                 break;
+             }
+             if (cue.endTime > time) {

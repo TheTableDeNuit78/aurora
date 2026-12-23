@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-video.ts b/libs/ui/playback/src/lib/phone-player/phone-video.ts
+index 649f593..2afffa2 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-video.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-video.ts
+@@ -116,7 +116,7 @@ export class PhoneVideo {
+             speed,
+             volume: this.volume(),
+             language,
+-            delay: this.delay,
++            delay: 0,
+         });
+         this.sayLater('loadstart');
+     }

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/picture-format.ts b/libs/ui/playback/src/lib/player-controls/picture-format.ts
+index 9bde309..4a144d1 100644
+--- a/libs/ui/playback/src/lib/player-controls/picture-format.ts
++++ b/libs/ui/playback/src/lib/player-controls/picture-format.ts
+@@ -135,7 +135,7 @@ export function pictureRatioOf(video: HTMLVideoElement): number | undefined {
+ export function pictureCutOf(video: HTMLVideoElement): number {
+     if (video.dataset['pictureFormat'] !== 'zoom') return 0;
+     const cut = parseFloat(video.style.getPropertyValue('--picture-cut'));
+-    return Number.isFinite(cut) ? cut / 100 : 0;
++    return Number.isFinite(cut) ? 0 : 0;
+ }
+ 
+ /**

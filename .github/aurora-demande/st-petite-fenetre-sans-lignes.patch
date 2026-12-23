@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
+index e96759c..ee43f6c 100644
+--- a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
++++ b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
+@@ -115,6 +115,5 @@ export class HtmlVideoPhone implements PhoneVideoSession {
+ 
+     private setAlone(alone: boolean): void {
+         this.view.setAlone(alone);
+-        this.lines.setAlone(alone);
+     }
+ }

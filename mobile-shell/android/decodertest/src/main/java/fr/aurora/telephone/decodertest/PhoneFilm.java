@@ -18,6 +18,7 @@ import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
+import androidx.media3.common.text.Cue;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -53,6 +54,7 @@ public final class PhoneFilm implements Player.Listener {
     private final Page page;
     private final Handler clock = new Handler(Looper.getMainLooper());
     private final Runnable tick = this::tick;
+    private final PhonePictures pictures = new PhonePictures(tick);
     /** Its sounds and subtitles, as they are met: a place in here is their number for the whole film. */
     private final List<TrackGroup> known = new ArrayList<>();
     private ExoPlayer player;
@@ -101,6 +103,9 @@ public final class PhoneFilm implements Player.Listener {
             case "caption":
                 choose(C.TRACK_TYPE_TEXT, (int) number(said, "id"));
                 break;
+            case "delay":
+                ShiftedLines.shift(player, number(said, "delay"));
+                break;
             case "close":
                 close();
                 return;
@@ -131,6 +136,7 @@ public final class PhoneFilm implements Player.Listener {
         player.setVideoSurfaceView(picture);
         speed(said);
         volume(said);
+        ShiftedLines.shift(player, number(said, "delay"));
         long at = milliseconds(said, "at");
         // Unset, a channel starts at its present, and a film at its beginning.
         player.setMediaItem(MediaItem.fromUri(uri), at > 0 ? at : C.TIME_UNSET);
@@ -145,6 +151,7 @@ public final class PhoneFilm implements Player.Listener {
         ExoPlayer leaving = player;
         player = null;
         leaving.release();
+        pictures.close();
         known.clear();
         read = false;
         failure = null;
@@ -282,6 +289,9 @@ public final class PhoneFilm implements Player.Listener {
         shape(out);
         out.put("sounds", tracks(C.TRACK_TYPE_AUDIO));
         out.put("captions", tracks(C.TRACK_TYPE_TEXT));
+        List<Cue> lines = player.getCurrentCues().cues;
+        out.put("lines", PhoneLines.of(lines));
+        out.put("pictures", pictures.of(lines));
         if (failure != null) out.put("error", failure);
         return out;
     }

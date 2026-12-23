@@ -15,7 +15,9 @@ import {
     NO_PICTURE_GRACE_MS,
     NO_PICTURE_POLL_MS,
 } from '../html-video-player/html-video-no-picture';
+import { applyPictureFormat } from '../player-controls/picture-format';
 import { WebVideoSourceTracks } from '../web-video-support/web-video-source-tracks';
+import { WebVideoSubtitleStyle } from '../web-video-support/web-video-subtitle-style';
 import { HtmlVideoPhone } from './html-video-phone';
 import { forgetPhoneFilms, PHONE_FILMS_KEPT, PhoneFilms } from './phone-films';
 import type { PhoneVideoReport, PhoneVideoTrack } from './phone-video.model';
@@ -253,6 +255,11 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
                     detail: { order: 'smallWindow', args: [on] },
                 })
             );
+        /** Its subtitles too, over a page the small window hides. */
+        const linesOver = () =>
+            document
+                .querySelector('.phone-film-lines')
+                ?.hasAttribute('popover');
         const places = jest.fn();
         window.addEventListener('aurora:place', places);
         try {
@@ -279,13 +286,14 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
             expect(places).toHaveBeenCalledTimes(2);
 
             smallWindow(true);
-            expect(seen()).toBe('alone');
+            expect([seen(), linesOver()]).toEqual(['alone', true]);
             smallWindow(false);
-            expect(seen()).toBe('mini');
+            expect([seen(), linesOver()]).toEqual(['mini', false]);
 
             smallWindow(true);
             phone.stop();
             expect([seen(), glass(), hole()]).toEqual([null, [], '']);
+            expect(document.querySelector('.phone-film-lines')).toBeNull();
             expect(asked()).toEqual([['engine', 'close', {}]]);
             // The next film does not start in a window that is gone.
             start();
@@ -297,6 +305,7 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
             page.AuroraPhone = { tell, player: true, small: true };
             start();
             expect([seen(), glass()]).toEqual(['alone', [shell, stage, video]]);
+            expect(linesOver()).toBe(true);
         } finally {
             window.removeEventListener('aurora:place', places);
         }
@@ -329,6 +338,173 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
         report({ at: 50, sounds });
         expect(video.currentTime).toBe(0);
         expect(phone.tracks()).toEqual({ sounds: [], captions: [] });
+    });
+
+    describe('its subtitles, written over the picture', () => {
+        /** Each time the lines of a loaded file are read. */
+        let reads: jest.Mock;
+
+        /** The browser's own, which jsdom has not. */
+        class Cue {
+            constructor(
+                public startTime: number,
+                public endTime: number,
+                public text: string
+            ) {}
+
+            getCueAsHTML(): DocumentFragment {
+                const words = document.createElement('template');
+                words.innerHTML = this.text;
+                return words.content;
+            }
+        }
+
+        beforeEach(() => {
+            jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
+            (globalThis as { VTTCue?: unknown }).VTTCue = Cue;
+            reads = jest.fn();
+            const heard = new EventTarget();
+            const list = Object.assign([] as unknown[], {
+                addEventListener: heard.addEventListener.bind(heard),
+                removeEventListener: heard.removeEventListener.bind(heard),
+            });
+            Object.defineProperty(video, 'textTracks', { value: list });
+            video.addTextTrack = (_kind, label = '') => {
+                const cues: Cue[] = [];
+                let mode: TextTrackMode = 'hidden';
+                const added = {
+                    label,
+                    get cues() {
+                        reads();
+                        return cues;
+                    },
+                    get mode() {
+                        return mode;
+                    },
+                    set mode(next) {
+                        mode = next;
+                        heard.dispatchEvent(new Event('change'));
+                    },
+                    addCue: (cue: Cue) => void cues.push(cue),
+                    removeCue: (cue: Cue) =>
+                        void cues.splice(cues.indexOf(cue), 1),
+                };
+                list.push(added);
+                return added as unknown as TextTrack;
+            };
+        });
+
+        afterEach(() => {
+            jest.useRealTimers();
+            delete (globalThis as { VTTCue?: unknown }).VTTCue;
+        });
+
+        const box = () =>
+            stage.querySelector('.phone-film-lines') as HTMLElement;
+        const written = () =>
+            [...box().querySelectorAll('span')].map((line) => line.innerHTML);
+
+        it('those Android reads: each written once, its words alone if wanted, later or sooner, in the style picked', () => {
+            const style = new WebVideoSubtitleStyle();
+            const before = style.current();
+            const lines = ['<i>Bonjour</i>', '[Musique]\nSalut'];
+            showCaptions = true;
+            start();
+            expect(menus.canAdjustSubtitleDelay()).toBe(false);
+            report({
+                sounds: [track(3, 'en', { on: true })],
+                captions: [track(10, 'fr', { on: true })],
+                lines,
+            });
+            expect(box().previousElementSibling).toBe(video);
+            expect(written()).toEqual(lines);
+            const first = box().querySelector('p');
+            report({ at: 1 });
+            expect(box().querySelector('p')).toBe(first);
+
+            menus.setDialogueOnly(true);
+            expect(written()).toEqual(['<i>Bonjour</i>', 'Salut']);
+            expect(menus.canAdjustSubtitleDelay()).toBe(true);
+            expect(asked()).toEqual([]);
+            menus.setSubtitleDelay(1.5);
+            expect(asked()).toEqual([['engine', 'delay', { delay: 1.5 }]]);
+
+            try {
+                style.attach(video);
+                style.set({ ...before, color: '#ffff00' });
+                const line = box().querySelector('p') as HTMLElement;
+                expect(getComputedStyle(line).color).toBe('rgb(255, 255, 0)');
+            } finally {
+                style.set(before);
+                style.destroy();
+            }
+            report({ lines: [] });
+            expect(written()).toEqual([]);
+        });
+
+        it('those of a loaded file: on time, moved even in pause, read again only when they change', () => {
+            start();
+            report({ at: 0.5 });
+            const file = {
+                name: 'film.srt',
+                format: 'srt' as const,
+                content:
+                    '1\n00:00:01,100 --> 00:00:01,600\nUn\n\n' +
+                    '2\n00:00:05,000 --> 00:00:08,000\nDeux\n',
+            };
+            expect(menus.addExternalSubtitleFile(file)).toBe(true);
+            // The first `timeupdate` after it starts is at 1.25 s.
+            jest.advanceTimersByTime(595);
+            expect(written()).toEqual([]);
+            jest.advanceTimersByTime(10);
+            expect(written()).toEqual(['Un']);
+            jest.advanceTimersByTime(500);
+            expect(written()).toEqual([]);
+
+            jest.advanceTimersByTime(900);
+            reads.mockClear();
+            jest.advanceTimersByTime(1000);
+            expect(reads).not.toHaveBeenCalled();
+
+            // At 3.5 s: its second line now goes from 3 to 6.
+            video.pause();
+            menus.setSubtitleDelay(-2);
+            expect(written()).toEqual(['Deux']);
+            menus.setSubtitleTrack(-1);
+            expect(written()).toEqual([]);
+        });
+
+        it('those that are pictures: where the disc put them, whatever the format', async () => {
+            start();
+            Object.defineProperties(box(), {
+                clientWidth: { value: 1600 },
+                clientHeight: { value: 450 },
+            });
+            const picture = {
+                id: 1,
+                url: 'data:image/png;base64,AA==',
+                planeWidth: 1920,
+                planeHeight: 1080,
+                x: 480,
+                y: 900,
+                width: 960,
+                height: 120,
+            };
+            report({ pictures: [picture] });
+            const image = box().querySelector('img') as HTMLImageElement;
+            const { style } = image;
+            expect([style.left, style.top]).toEqual(['600px', '375px']);
+            expect([style.width, style.height]).toEqual(['400px', '50px']);
+            expect(style.getPropertyValue('--picture-below')).toBe('25px');
+            report({ at: 1 });
+            expect(box().querySelector('img')).toBe(image);
+
+            applyPictureFormat(video, 'zoom');
+            await Promise.resolve();
+            expect(parseFloat(style.width)).toBeCloseTo(537.8, 1);
+            report({ pictures: [] });
+            expect(box().querySelector('img')).toBeNull();
+        });
     });
 
     it('says whether it has a film, and whether Android could not open it', () => {

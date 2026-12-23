@@ -25,7 +25,10 @@ final class FilmPlayer extends PhonePart {
     /** Made with the first film: the app starts without it. */
     private SurfaceView picture;
     private PhoneFilm film;
-    /** { x, y, w, h } of the picture in the page, in its own points; null: nowhere. */
+    /**
+     * { x, y, w, h } of the picture in the page, in its own points; null: nowhere. With its edges cut to fill the
+     * player, `whole` is where all of it goes: the screen cuts it, and around a small player the page hides it.
+     */
     private Map<?, ?> place;
     private boolean small;
 
@@ -115,7 +118,8 @@ final class FilmPlayer extends PhonePart {
     }
 
     private double said(String name) {
-        Object value = place.get(name);
+        Object whole = place.get("whole");
+        Object value = (whole instanceof Map ? (Map<?, ?>) whole : place).get(name);
         return value instanceof Number ? ((Number) value).doubleValue() : 0;
     }
 

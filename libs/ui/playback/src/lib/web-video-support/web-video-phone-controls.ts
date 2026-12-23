@@ -108,6 +108,14 @@ export class WebVideoPhoneControls implements WebVideoEngineTracks {
         this.show(id);
     }
 
+    setSubtitleLines(delay: number, dialogueOnly: boolean): void {
+        this.session?.setLines(delay, dialogueOnly);
+    }
+
+    canDelaySubtitle(): boolean {
+        return this.getSubtitleTracks().some(({ selected }) => selected);
+    }
+
     private applyCaptionState(): void {
         if (!this.session || this.subtitlePicked) return;
         const { sounds, captions } = this.session.tracks();
