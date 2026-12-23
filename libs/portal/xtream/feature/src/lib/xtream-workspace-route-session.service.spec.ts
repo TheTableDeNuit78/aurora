@@ -404,6 +404,28 @@ describe('XtreamWorkspaceRouteSession', () => {
         }
     });
 
+    it('asks for the catalog with the account’s row, and shows it once both are there', async () => {
+        let answer: () => void = () => undefined;
+        xtreamStore.fetchXtreamPlaylist.mockImplementationOnce(
+            () => new Promise<void>((resolve) => (answer = resolve))
+        );
+
+        TestBed.inject(XtreamWorkspaceRouteSession);
+        await flushEffects();
+        expect(xtreamStore.prefetchWarmContent).toHaveBeenCalledWith('vod');
+        expect(
+            xtreamStore.prefetchWarmContent.mock.invocationCallOrder[0]
+        ).toBeGreaterThan(
+            xtreamStore.fetchXtreamPlaylist.mock.invocationCallOrder[0]
+        );
+        expect(xtreamStore.publishWarmContent).not.toHaveBeenCalled();
+
+        answer();
+        await flushEffects();
+        expect(xtreamStore.prefetchWarmContent).toHaveBeenCalledTimes(1);
+        expect(xtreamStore.publishWarmContent).toHaveBeenCalledTimes(1);
+    });
+
     it('lets a failed read-ahead change nothing', async () => {
         xtreamStore.prefetchWarmContent.mockRejectedValueOnce(
             new Error('database closed')

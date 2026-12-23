@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+@@ -107,7 +107,7 @@ export function injectSearchOnTv(
+     effect((onCleanup) => {
+         languageChanges();
+         const term = page.term();
+-        if (foundBefore === undefined) foundBefore = page.answeredTerm();
++        foundBefore ??= page.answeredTerm();
+         const playlistId = page.playlistId();
+         const excludeHidden = page.excludeHidden();
+         const search = window.electron?.dbSearchProgrammes;

@@ -60,7 +60,7 @@ import {
     LiveEpgPanelState,
     persistLiveEpgPanelState,
     persistPortalChannelSortMode,
-    queryParamSignal,
+    injectListSearchTerm,
     restoreLiveEpgPanelState,
     restorePortalChannelSortMode,
 } from '@iptvnator/portal/shared/util';
@@ -322,9 +322,11 @@ export class LiveStreamLayoutComponent
             this.epgPreferences.enabled() && this.runtime.supportsProviderEpg
         );
     }
-    readonly workspaceSearchTerm = queryParamSignal(this.route, 'q', (value) =>
-        (value ?? '').trim()
-    );
+    /**
+     * The word typed over the list: read in the address, it held back for
+     * 0.3 s a word erased or replaced (5-DIRECT-MOT-EFFACE-ATTEND-F3).
+     */
+    readonly workspaceSearchTerm = injectListSearchTerm(this.route);
     // A search from the live root no longer opens the list on the left: the
     // tiles are filtered where they are, as the old Direct did (C70 A). A
     // category keeps the page too, its tiles filtered (C63 A, Hugo 18 Nov

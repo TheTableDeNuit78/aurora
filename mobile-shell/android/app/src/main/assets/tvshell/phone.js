@@ -393,19 +393,6 @@
         document.documentElement.classList.toggle('phone-calm', calm);
     }
 
-    /** Kept here for the page's code (phone-network.ts). */
-    function onNetwork(network) {
-        var before = window.AuroraPhone.network;
-        window.AuroraPhone.network = network;
-        // A hotel's page signed, or left for the mobile network: the browser was « online » all along.
-        if (
-            before &&
-            before.state === 'signIn' &&
-            (network.state === 'internet' || network.state === 'unproven')
-        )
-            window.dispatchEvent(new Event('online'));
-    }
-
     function receive(order, args) {
         if (order === 'leave') leave(args[0]);
         else if (order === 'back') hidden = false;
@@ -414,7 +401,6 @@
         else if (order === 'media') press(args[0], args[1]);
         else if (order === 'smallWindow') onSmallWindow(args[0]);
         else if (order === 'calm') onCalm(args[0]);
-        else if (order === 'network') onNetwork(args[0]);
         var free = window.dispatchEvent(
             new CustomEvent('aurora:app', {
                 cancelable: true,
@@ -488,9 +474,6 @@
 
     function init() {
         if (watchReady()) return;
-        // The page is the phone's own: no PC to check (index.html).
-        var late = document.querySelector('#initial-splash p');
-        if (late) late.textContent = 'C’est plus long que d’habitude.';
         var observer = new MutationObserver(function () {
             if (watchReady()) observer.disconnect();
         });

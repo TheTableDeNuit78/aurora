@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts
+@@ -335,7 +335,7 @@ export class XtreamLiveChannelNavigationService {
+         const termInAddress = this.route.snapshot.queryParamMap.has('q');
+         // Typed a moment ago, the word is not in the address yet: no
+         // navigation would take it off.
+-        if (!termInAddress) this.listSearch?.input('');
++        if (termInAddress) this.listSearch?.input('');
+         const needsNavigation =
+             this.query() ||
+             termInAddress ||

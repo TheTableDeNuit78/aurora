@@ -1,60 +1,166 @@
 {
- "source": "8bfbc3c4f74217687afbe83d0fceefb371f23456",
+ "source": "c074d50fcad92ad6542196f2ed8bf07e1393937e",
  "lots": [
-  "commit",
-  "etats.cjs"
+  "f3",
+  "lot-tele.json",
+  "lot-mot.json",
+  "e2e.json"
  ],
- "base": "fcdc4437423e42a8fbeb487c11e5e9f99ffcabc9",
- "copie": null,
- "verts": [],
+ "base": "a597b1d5649f7a1e5b7d8ed7f299abeb2b0ae941",
+ "copie": "f3",
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-page-list-search.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-live-sidebar.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.leaving.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-entrance.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.back-step.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.backup-servers.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.external-ownership.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.failed-channels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.slow-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "etats-1",
+    "id": "tele-premier-mot-aussitot",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
     ],
-    "tombe": "reads the scope ahead, and the initialization takes the reads without reading again",
-    "dit": "la session relit les trois états"
+    "tombe": "says its channel and its hour under everything once the typing pauses",
+    "dit": ""
    },
    {
-    "id": "etats-2",
+    "id": "tele-jamais-aussitot",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
     ],
-    "tombe": "asks the statuses again when a refresh emptied the catalog since",
-    "dit": "une mise à jour qui a vidé le compte ne les fait pas relire"
+    "tombe": "reads the guide at once when the page opens on what was found before",
+    "dit": ""
    },
    {
-    "id": "etats-3",
+    "id": "tele-aussitot-a-chaque-fois",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
     ],
-    "tombe": "reads the shown section again when a restore arrived since",
-    "dit": "une restauration ne les fait pas relire"
+    "tombe": "reads the guide at once when the page opens on what was found before",
+    "dit": ""
    },
    {
-    "id": "etats-4",
+    "id": "mot-comptes-lit-adresse",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": "hydrates a section already shown without a read; a later retry reads it again",
-    "dit": "un nouvel essai après la page gardée reprend les vieux états"
+    "tombe": "filters the cards at each letter, before the address has it",
+    "dit": ""
+   },
+   {
+    "id": "mot-table-refaite",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts"
+    ],
+    "tombe": "indexes the account once, however many channels are played",
+    "dit": ""
+   },
+   {
+    "id": "mot-file-lit-adresse",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts"
+    ],
+    "tombe": "follows the word typed, erased or replaced before the address has it",
+    "dit": ""
+   },
+   {
+    "id": "mot-remontrer-rien",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts"
+    ],
+    "tombe": "shows the playing channel again before the address has the word",
+    "dit": ""
+   },
+   {
+    "id": "mot-liste-lit-adresse",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts"
+    ],
+    "tombe": "heads a category's channel list with the list's field",
+    "dit": ""
    }
   ],
   "formes": [
+   "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "apps/electron-backend/src/app/api/main.preload.spec-data.ts",
+   "apps/electron-backend/src/app/api/main.preload.ts",
+   "apps/electron-backend/src/app/events/database/content.events.ts",
+   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts",
+   "apps/electron-backend/src/app/workers/catalog-revision.spec.ts",
+   "apps/electron-backend/src/app/workers/catalog-revision.ts",
+   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker.types.ts",
+   "apps/electron-backend/src/app/workers/database.worker.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.test-helpers.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts",
    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts",
+   "libs/services/src/lib/database-electron.service.ts",
+   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-recently-added-reload.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
   ]
  }
 }

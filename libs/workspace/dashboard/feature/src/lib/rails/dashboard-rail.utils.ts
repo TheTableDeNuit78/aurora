@@ -6,6 +6,7 @@ import {
 import type {
     DashboardRailAction,
     DashboardRailCard,
+    DashboardRailLayout,
 } from './dashboard-rail.component';
 import type { DashboardRailsSettings } from '@iptvnator/shared/interfaces';
 
@@ -152,19 +153,19 @@ export function shouldShowRecentContentSkeleton(
 }
 
 /**
- * The recent rail the recent-content skeleton waits for, and holds the place
- * of: Continue Watching while that rail is still loading with no cards,
- * recently watched live otherwise.
+ * The recent-content skeleton holds the place of the recent rail it waits
+ * for: Continue Watching (posters) while that rail is still loading with no
+ * cards, recently watched live (channel cards) otherwise.
  */
-export function recentContentSkeletonRail(
+export function recentContentSkeletonLayout(
     rails: DashboardRecentRailSettings,
     input: DashboardRecentContentSkeletonInput
-): keyof DashboardRecentRailSettings {
+): DashboardRailLayout {
     return rails.continueWatching &&
         input.continueWatchingLoading &&
         input.continueWatchingCount === 0
-        ? 'continueWatching'
-        : 'recentlyWatchedLive';
+        ? 'cover'
+        : 'channel';
 }
 
 export interface DashboardLiveFavoritesSkeletonInput {

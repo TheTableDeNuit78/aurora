@@ -277,9 +277,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         () => !this.providerOnly() && this.downloadedFromLibrary()
     );
     readonly isDownloading = this.downloads.isDownloading;
-    /** Idea 143: the phone's « Télécharger » is its PC's. */
-    readonly toPc = this.downloads.toPc;
-    readonly onPc = this.downloads.onPc;
     readonly isPausedDownload = this.downloads.isPausedDownload;
     /** The old « Dans la file » and « Ajout… » (4.3, MovieDetailPage.tsx:534-537). */
     readonly isQueuedDownload = this.downloads.isQueued;

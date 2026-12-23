@@ -43,7 +43,6 @@ import {
 } from '@iptvnator/services';
 import {
     comingFilmRest,
-    internetWorks,
     type ResolvedPortalPlayback,
     type VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
@@ -362,10 +361,7 @@ export class PlaybackDiagnosticPanelComponent {
      */
     readonly shownRecommendations = this.recommendations;
     readonly diagnosticHeadlineKey = computed(() => {
-        if (this.offline())
-            return this.network.signIn()
-                ? `${PLAYBACK_OFFLINE}.HEADLINE_SIGN_IN`
-                : `${PLAYBACK_OFFLINE}.HEADLINE`;
+        if (this.offline()) return `${PLAYBACK_OFFLINE}.HEADLINE`;
         if (this.pcSilent()) return `${PC_SILENT}.HEADLINE`;
         if (this.accountFull()) return `${ACCOUNT_FULL}.HEADLINE`;
         if (this.providerSilent())
@@ -405,9 +401,7 @@ export class PlaybackDiagnosticPanelComponent {
         if (this.accountFull()) return `${ACCOUNT_FULL}.DESCRIPTION`;
         if (this.providerSilent()) return `${PROVIDER_SILENT}.DESCRIPTION`;
         if (this.providerUnreachable())
-            return internetWorks()
-                ? `${PROVIDER_UNREACHABLE}.DESCRIPTION_ONLY`
-                : `${PROVIDER_UNREACHABLE}.DESCRIPTION`;
+            return `${PROVIDER_UNREACHABLE}.DESCRIPTION`;
         if (namesAccountInUse(issue, this.accountInUse()))
             return `${ACCOUNT_IN_USE}.DESCRIPTION`;
         return getDiagnosticDescriptionKey(

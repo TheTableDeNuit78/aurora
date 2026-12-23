@@ -1,152 +1,1531 @@
+diff --git a/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts b/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
+index ed595808..b3c7561e 100644
+--- a/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
++++ b/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
+@@ -260,13 +260,11 @@ test.describe('Electron Catalog Sorting', () => {
+                 .toBeLessThan(2);
+             await clearCatalogSearch(app.mainWindow, 'list');
+ 
+-            await setPageNeverIdle(app.mainWindow, true);
+             await expectDetailRoundTripRestoresScroll(
+                 app.mainWindow,
+                 /\/workspace\/xtreams\/[^/]+\/vod\/[^/]+\/[^/]+$/
+             );
+-            await expectBarUpDrawsFewCards(app.mainWindow);
+-            await expectCardsJoinAtRest(app.mainWindow);
++            await expectWheelUpDrawsFewCards(app.mainWindow);
+ 
+             await openWorkspaceSection(app.mainWindow, 'Series');
+             await clickCategoryByNameExact(
+@@ -640,7 +638,6 @@ function readCatalogRows(page: Page) {
+             cards: cards.length,
+             columns: cards.filter((card) => card.offsetTop === tops[0]).length,
+             holes: holes.length,
+-            spacers: all.length - cards.length,
+             keepsFocus: cards.includes(focused),
+             parted:
+                 !!middle &&
+@@ -650,25 +647,23 @@ function readCatalogRows(page: Page) {
+     });
+ }
+ 
+-/** A page never idle builds no row at rest: the near ones can be looked at. */
+-function setPageNeverIdle(page: Page, never: boolean): Promise<void> {
+-    return page.evaluate((busy) => {
+-        const view = window as unknown as Record<string, unknown>;
+-        if (busy) view['idleKept'] = window.requestIdleCallback;
+-        view['requestIdleCallback'] = busy ? undefined : view['idleKept'];
+-    }, never);
+-}
+-
+ /**
+- * Back from a sheet, the focus on its card far down the list, the bar dragged
+- * to the top: that card's row and one on each side stay with the screen's, a
++ * Back from a sheet, the focus on its card far down the list, the wheel up to
++ * the top: that card's row and one on each side stay with the screen's, a
+  * spacer between the two (5-FICHE-QUITTEE-LISTE-REVIENT-F3). Only a browser
+  * says where a grid puts it.
+  */
+-async function expectBarUpDrawsFewCards(page: Page): Promise<void> {
+-    await catalogGrid(page).evaluate((host: HTMLElement) => {
+-        host.scrollTop = 0;
+-    });
++async function expectWheelUpDrawsFewCards(page: Page): Promise<void> {
++    await catalogGrid(page).hover();
++    await expect
++        .poll(
++            async () => {
++                await page.mouse.wheel(0, -600);
++                return getCatalogGridScrollTop(page);
++            },
++            { intervals: [50], timeout: 20000 }
++        )
++        .toBeLessThan(2);
+     await expect
+         .poll(async () => {
+             const { keepsFocus, parted, holes } = await readCatalogRows(page);
+@@ -689,59 +684,6 @@ async function expectBarUpDrawsFewCards(page: Page): Promise<void> {
+     expect(Math.abs(kept.height - alone.height)).toBeLessThanOrEqual(1);
+ }
+ 
+-/**
+- * The list left at rest halfway down: every card joins it, above and below,
+- * so that the wheel builds none, and what the screen shows does not move.
+- */
+-async function expectCardsJoinAtRest(page: Page): Promise<void> {
+-    const grid = catalogGrid(page);
+-    const topOfShown = () =>
+-        grid.evaluate(
+-            (host: HTMLElement) =>
+-                host.querySelector('#shown-card')?.getBoundingClientRect().top
+-        );
+-    await grid.evaluate((host: HTMLElement) => {
+-        host.scrollTop = host.scrollHeight / 2;
+-    });
+-    await expect
+-        .poll(() =>
+-            grid.evaluate((host: HTMLElement) => {
+-                const { top, bottom } = host.getBoundingClientRect();
+-                const cards = Array.from(host.querySelectorAll('mat-card'));
+-                const shown = cards.find((card) => {
+-                    const box = card.getBoundingClientRect();
+-                    return box.top > top && box.top < bottom;
+-                });
+-                if (shown) shown.id = 'shown-card';
+-                return !!shown;
+-            })
+-        )
+-        .toBe(true);
+-    const before = await topOfShown();
+-    expect((await readCatalogRows(page)).spacers).toBeGreaterThan(0);
+-
+-    // Idle again, it is asked for once other rows are due: two, lower down.
+-    const moveBy = (px: number) =>
+-        grid.evaluate((host: HTMLElement, by) => {
+-            host.scrollTop += by;
+-        }, px);
+-    await setPageNeverIdle(page, false);
+-    await moveBy(600);
+-    await expect
+-        .poll(
+-            async () => {
+-                const { spacers, holes } = await readCatalogRows(page);
+-                return { spacers, holes };
+-            },
+-            { timeout: 20000 }
+-        )
+-        .toEqual({ spacers: 0, holes: 0 });
+-    await moveBy(-600);
+-    expect(Math.abs(Number(await topOfShown()) - Number(before))).toBeLessThan(
+-        2
+-    );
+-}
+-
+ /**
+  * Proves the Stalker grid accumulates portal pages: either the measured
+  * auto-fill already fetched past page one, or scrolling to the bottom does.
+diff --git a/apps/electron-backend/src/app/api/main.preload.spec-data.ts b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
+index 11e4633d..4d1abfc9 100644
+--- a/apps/electron-backend/src/app/api/main.preload.spec-data.ts
++++ b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
+@@ -223,12 +223,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
+         channel: 'DB_COUNT_CONTENT_BY_TYPE',
+         forwardedArgs: [playlistId],
+     },
+-    {
+-        method: 'dbGetCatalogRevision',
+-        args: [],
+-        channel: 'DB_GET_CATALOG_REVISION',
+-        forwardedArgs: [],
+-    },
+     {
+         method: 'dbTitlesToldApartByCountry',
+         args: [playlistId],
+diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
+index 8e12805e..71742736 100644
+--- a/apps/electron-backend/src/app/api/main.preload.ts
++++ b/apps/electron-backend/src/app/api/main.preload.ts
+@@ -887,7 +887,6 @@ const electronApi: ElectronBridgeApi = {
+         ipcRenderer.invoke('DB_HAS_CONTENT', playlistId, type),
+     dbCountContentByType: (playlistId: string) =>
+         ipcRenderer.invoke('DB_COUNT_CONTENT_BY_TYPE', playlistId),
+-    dbGetCatalogRevision: () => ipcRenderer.invoke('DB_GET_CATALOG_REVISION'),
+     dbTitlesToldApartByCountry: (playlistId: string) =>
+         ipcRenderer.invoke('DB_TITLES_TOLD_APART_BY_COUNTRY', playlistId),
+     dbSearchProgrammes: (request: ProgrammeSearchRequest) =>
+diff --git a/apps/electron-backend/src/app/events/database/content.events.ts b/apps/electron-backend/src/app/events/database/content.events.ts
+index 2d740181..6033b641 100644
+--- a/apps/electron-backend/src/app/events/database/content.events.ts
++++ b/apps/electron-backend/src/app/events/database/content.events.ts
+@@ -39,9 +39,6 @@ handleWorkerRequest('DB_COUNT_CONTENT_BY_TYPE', (playlistId: string) => ({
+     playlistId,
+ }));
+ 
+-// 5-FILMS-F3: a list read ahead is shown only while this stays the same.
+-handleWorkerRequest('DB_GET_CATALOG_REVISION', () => ({}));
+-
+ // D798: the home page's cards, compared with their account's titles.
+ handleWorkerRequest(
+     'DB_TITLES_TOLD_APART_BY_COUNTRY',
+diff --git a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
+index 2dcc0e84..8b2d3e8c 100644
+--- a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
++++ b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
+@@ -244,11 +244,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
+         args: [playlistId],
+         payload: { playlistId },
+     },
+-    {
+-        operation: 'DB_GET_CATALOG_REVISION',
+-        args: [],
+-        payload: {},
+-    },
+     {
+         operation: 'DB_TITLES_TOLD_APART_BY_COUNTRY',
+         args: [playlistId],
+diff --git a/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts b/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts
+index 06a3bd19..52621a4e 100644
+--- a/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts
++++ b/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts
+@@ -395,40 +395,4 @@ describe('database worker French-only content', () => {
+             [expect.objectContaining({ success: true, result: true })],
+         ]);
+     });
+-
+-    // 5-FILMS-F3: a list read ahead is shown only under the number it was
+-    // read with; the rule turned on or off, or any write, gives another.
+-    it('numbers the saved catalogs, anew after the rule or a write', async () => {
+-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+-        const { handle, port } = await startWorker({});
+-        let asked = 0;
+-        const ask = async (operation: string, payload: object = {}) => {
+-            const requestId = `number-${++asked}`;
+-            await handle({
+-                type: 'request',
+-                requestId,
+-                operation,
+-                payload,
+-            } as DbWorkerIncomingMessage);
+-            return port.postMessage.mock.calls
+-                .map(([message]) => message as { requestId?: string })
+-                .find((message) => message.requestId === requestId) as {
+-                result?: unknown;
+-            };
+-        };
+-        const number = async () =>
+-            (await ask('DB_GET_CATALOG_REVISION')).result;
+-
+-        const first = await number();
+-        expect(first).toEqual(expect.any(Number));
+-        expect(await number()).toBe(first);
+-
+-        await handle({ type: 'french-content-only', active: true });
+-        const ruled = await number();
+-        expect(ruled).not.toBe(first);
+-
+-        // Refused by this empty base: a failed write may have kept a part.
+-        await ask('DB_SET_APP_STATE', { key: 'synthetic', value: '1' });
+-        expect(await number()).not.toBe(ruled);
+-    });
+ });
+diff --git a/apps/electron-backend/src/app/workers/database-worker.types.ts b/apps/electron-backend/src/app/workers/database-worker.types.ts
+index 2ebda2bc..1ede6866 100644
+--- a/apps/electron-backend/src/app/workers/database-worker.types.ts
++++ b/apps/electron-backend/src/app/workers/database-worker.types.ts
+@@ -9,7 +9,6 @@ export const DB_WORKER_OPERATIONS = [
+     'DB_UPDATE_CATEGORY_VISIBILITY',
+     'DB_HAS_CONTENT',
+     'DB_COUNT_CONTENT_BY_TYPE',
+-    'DB_GET_CATALOG_REVISION',
+     'DB_TITLES_TOLD_APART_BY_COUNTRY',
+     'DB_SEARCH_PROGRAMMES',
+     'DB_GET_CONTENT',
+diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
+index 240cb5c1..f75d32bb 100644
+--- a/apps/electron-backend/src/app/workers/database.worker.ts
++++ b/apps/electron-backend/src/app/workers/database.worker.ts
+@@ -1,9 +1,4 @@
+ import { getWorkerSqlite } from './database.worker-connection';
+-import {
+-    catalogRevision,
+-    noteCatalogChange,
+-    trackCatalogRevision,
+-} from './catalog-revision';
+ import {
+     isDatabaseCheckOperation,
+     runDatabaseCheckOperation,
+@@ -602,9 +597,6 @@ async function executeRequest(
+             return countContentByType(db, payload.playlistId);
+         }
+ 
+-        case 'DB_GET_CATALOG_REVISION':
+-            return catalogRevision();
+-
+         case 'DB_TITLES_TOLD_APART_BY_COUNTRY': {
+             const payload = message.payload as { playlistId: string };
+             return titlesToldApartByCountryInPlaylist(db, payload.playlistId);
+@@ -1676,7 +1668,6 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
+ 
+     if (message.type === 'french-content-only') {
+         setFrenchContentOnlyFilter(message.active === true);
+-        noteCatalogChange();
+         return;
+     }
+ 
+@@ -1698,7 +1689,6 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
+     if (isDatabaseCheckOperation(message.operation)) {
+         // 4-24 c: answered before executeRequest, which opens the worker's
+         // own connection — the base is checked, maybe swapped, unopened.
+-        noteCatalogChange();
+         try {
+             postMessage({
+                 type: 'response',
+@@ -1736,12 +1726,10 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
+             return await executeWithWorkerPerformanceCapture(
+                 performanceCapture,
+                 () =>
+-                    trackCatalogRevision(message.operation, () =>
+-                        executeRequest(
+-                            message,
+-                            preRegisteredOperation?.state,
+-                            performanceCapture
+-                        )
++                    executeRequest(
++                        message,
++                        preRegisteredOperation?.state,
++                        performanceCapture
+                     )
+             );
+         } finally {
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+index 89358786..441fd372 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+@@ -150,13 +150,6 @@ describe('GridListComponent, the rows near the screen', () => {
+             await scrollTo(top);
+         }
+     };
+-    /** A page made anew: every height is known, its near rows alone drawn. */
+-    const openKnown = async (items: object[]) => {
+-        await open(items);
+-        await readAll();
+-        await comeBack(items, () => undefined);
+-        await render();
+-    };
+     /** Where every row of `count` titles is, drawn all together. */
+     const trueTop = (place: number) => {
+         let top = 0;
+@@ -278,13 +271,14 @@ describe('GridListComponent, the rows near the screen', () => {
+     });
+ 
+     it('draws the rows near the screen only, the page as tall as with every card', async () => {
+-        await openKnown(movies(300, 10_000));
++        await open(movies(300, 10_000));
+ 
+         // The showcase over the top of the screen: rows 0 to 3.
+         expect(places()).toEqual(Array.from({ length: 16 }, (_, i) => i));
+         expect(host.classList).toContain('grid-list--near-rows');
+         expect(host.classList).not.toContain('grid-list--windowed');
+ 
++        await readAll();
+         await scrollTo(OFFSET + trueTop(120) - LINE);
+ 
+         // The lock on the cause: never the whole list in the page.
+@@ -299,61 +293,14 @@ describe('GridListComponent, the rows near the screen', () => {
+     it('keeps the cards still there as the rows change', async () => {
+         await open(movies(300, 11_000));
+         await scrollTo(OFFSET + 3000);
+-        const before = cards();
+-        const [last] = before.slice(-1);
++        const [last] = cards().slice(-1);
+         const place = places().at(-1);
+ 
+         await scrollTo(OFFSET + 3300);
+ 
+         expect(places()[0]).toBeGreaterThan(0);
++        expect(cards()).toContain(last);
+         expect(last.getAttribute('aria-label')).toContain(` ${place}`);
+-        // The lock on the cause: a row gone past stays, and the wheel back
+-        // over it builds nothing.
+-        const after = cards();
+-        expect(after.length).toBeGreaterThan(before.length);
+-        expect(after.slice(0, before.length)).toEqual(before);
+-        await scrollTo(OFFSET + 3000);
+-        expect(cards()).toEqual(after);
+-
+-        // The bar dragged far below: the rows near the screen alone.
+-        await scrollTo(OFFSET + 12_000);
+-        expect(cards().length).toBeLessThan(45);
+-        expect(last.isConnected).toBe(false);
+-    });
+-
+-    it('builds the rows missing while the list rests, one at a time', async () => {
+-        const idle: (() => void)[] = [];
+-        Object.assign(window, {
+-            requestIdleCallback: (run: () => void) => idle.push(run),
+-        });
+-        let now = 0;
+-        const clock = jest.spyOn(performance, 'now');
+-        clock.mockImplementation(() => (now += 1000));
+-        try {
+-            await openKnown(movies(60, 28_000));
+-            await scrollTo(OFFSET + 1800);
+-            const shown = cards();
+-            const place = places()[8];
+-            const top = topOf(place);
+-            card(place).focus();
+-
+-            let count = shown.length;
+-            expect(count).toBeLessThan(45);
+-            for (let turn = 0; idle.length && turn < 40; turn++) {
+-                idle.shift()?.();
+-                await render();
+-                expect(cards().length - count).toBeLessThanOrEqual(4);
+-                count = cards().length;
+-            }
+-
+-            // The wheel finds every card, as when all were drawn at once.
+-            expect(places()).toEqual(Array.from({ length: 60 }, (_, i) => i));
+-            expect(shown.every((each) => each.isConnected)).toBe(true);
+-            expect(topOf(place)).toBe(top);
+-            expect(spacers()).toBe(0);
+-        } finally {
+-            Reflect.deleteProperty(window, 'requestIdleCallback');
+-        }
+     });
+ 
+     it('writes a new order into the cards already there', async () => {
+@@ -374,7 +321,8 @@ describe('GridListComponent, the rows near the screen', () => {
+     });
+ 
+     it('keeps the focused card until it loses the focus, never all that parts it from the screen', async () => {
+-        await openKnown(movies(300, 13_000));
++        await open(movies(300, 13_000));
++        await readAll();
+         await scrollTo(OFFSET + 3000);
+         const above = card(40);
+         above.focus();
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+index e66933d7..47d0521f 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -10,7 +10,6 @@ import {
+     signal,
+     untracked,
+ } from '@angular/core';
+-import { GridRest, HeldGridRows } from './grid-held-rows';
+ import {
+     canKeepNearRows,
+     drawnGridRows,
+@@ -139,10 +138,6 @@ export function createGridRows<T extends object>(
+     const whole = signal(false);
+     /** The place of the card that has the focus. */
+     const focused = signal<number | null>(null);
+-    /** The rows that stay on the page; a phone keeps the near ones only. */
+-    const held = touch ? null : new HeldGridRows();
+-    /** Counts the rows that joined it at rest: the range is read again. */
+-    const joined = signal(0);
+ 
+     const tops = computed(() => {
+         const drawn = layout();
+@@ -156,21 +151,16 @@ export function createGridRows<T extends object>(
+             if (whole()) return firstCards(count);
+             // One card says the columns: the rows it is drawn for are not
+             // known yet, and a list given back is drawn at its place only.
+-            if (!drawn) {
+-                held?.clear();
+-                return firstCards(Math.min(1, count));
+-            }
+-            const { look, columns, gap, gridOffset, viewportHeight } = drawn;
++            if (!drawn) return firstCards(Math.min(1, count));
++            const { columns, gap, gridOffset, viewportHeight } = drawn;
+             const place = focused();
+-            joined();
+-            const nearest = nearGridRows(
+-                tops(),
+-                scrollTop() - gridOffset,
+-                viewportHeight,
+-                touch
+-            );
+             const rows = drawnGridRows(
+-                held?.hold(nearest, items(), look) ?? nearest,
++                nearGridRows(
++                    tops(),
++                    scrollTop() - gridOffset,
++                    viewportHeight,
++                    touch
++                ),
+                 place === null ? null : Math.floor(place / columns),
+                 tops().length - 1
+             );
+@@ -354,16 +344,6 @@ export function createGridRows<T extends object>(
+             }
+         });
+ 
+-    const rest = new GridRest(host.ownerDocument.defaultView, () => {
+-        if (!near() || !layout() || whole() || suspended()) return;
+-        const shown = range();
+-        // A row the focus already keeps changes nothing: the next one.
+-        while (held?.grow(tops().length - 1)) {
+-            joined.update((count) => count + 1);
+-            if (!sameGridRows(shown, range())) return;
+-        }
+-    });
+-
+     /** Where the list stands: its lead may have grown above it since. */
+     const follow = (): void => {
+         const now = layout();
+@@ -398,7 +378,6 @@ export function createGridRows<T extends object>(
+         }
+     };
+     const onScroll = () => {
+-        rest.moved();
+         if (near() && layout()) follow();
+         // Every card drawn: kept for the day the near rows are asked for.
+         else scrollTop.set(host.scrollTop);
+@@ -411,7 +390,6 @@ export function createGridRows<T extends object>(
+     host.addEventListener('focusin', onFocusIn);
+     host.addEventListener('focusout', onFocusOut);
+     destroyRef.onDestroy(() => {
+-        rest.stop();
+         resizeObserver?.disconnect();
+         host.removeEventListener('scroll', onScroll);
+         host.removeEventListener('focusin', onFocusIn);
+@@ -437,7 +415,6 @@ export function createGridRows<T extends object>(
+                 resizeObserver?.observe(grid);
+             }
+             measure();
+-            if (held) rest.ask();
+         },
+     });
+ 
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
+index 582dfb44..04a72e96 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
+@@ -1,9 +1,3 @@
+-import {
+-    GRID_REST_MS,
+-    GridRest,
+-    HeldGridRows,
+-    oneMoreRow,
+-} from './grid-held-rows';
+ import {
+     canKeepNearRows,
+     drawnGridRows,
+@@ -14,7 +8,6 @@ import {
+     gridRowTops,
+     gridSpacers,
+     nearGridRows,
+-    NearRows,
+     readGridRows,
+ } from './grid-near-rows';
+ 
+@@ -116,84 +109,6 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
+         expect(drawn(50)).toEqual([near]);
+     });
+ 
+-    it('keeps the rows drawn before on the page, when the near ones touch them', () => {
+-        const rows = new HeldGridRows();
+-        const list = titles(4);
+-        const other = titles(4).reverse();
+-        const hold = (start: number, end: number, items = list, look = 'a') =>
+-            rows.hold({ start, end }, items, look);
+-
+-        expect(rows.grow(50)).toBe(false);
+-        expect(hold(10, 19)).toEqual({ start: 10, end: 19 });
+-        expect(hold(12, 21)).toEqual({ start: 10, end: 21 });
+-        expect(hold(5, 10)).toEqual({ start: 5, end: 21 });
+-        // Rows not drawn part them.
+-        expect(hold(22, 30)).toEqual({ start: 22, end: 30 });
+-        // The same list grown longer keeps them; any other starts anew.
+-        expect(hold(24, 32, titles(5))).toEqual({ start: 22, end: 32 });
+-        expect(hold(24, 33)).toEqual({ start: 24, end: 33 });
+-        expect(hold(25, 34, other).start).toBe(25);
+-        // So does another look.
+-        expect(hold(26, 35, other, 'b').start).toBe(26);
+-        rows.clear();
+-        expect(hold(27, 36, other, 'b').start).toBe(27);
+-        expect(hold(28, 37, []).start).toBe(28);
+-        expect(hold(29, 38, titles(1)).start).toBe(29);
+-    });
+-
+-    it('adds one row at a time, the nearest first, until every row is there', () => {
+-        const near = { start: 3, end: 6 };
+-        const seen: string[] = [];
+-        let rows: NearRows | null = near;
+-        while (rows) {
+-            seen.push(`${rows.start}-${rows.end}`);
+-            rows = oneMoreRow(rows, near, 8);
+-        }
+-        expect(seen).toEqual(['3-6', '2-6', '2-7', '1-7', '1-8', '0-8']);
+-        expect(oneMoreRow({ start: 0, end: 6 }, near, 8)?.end).toBe(7);
+-    });
+-
+-    it('waits for the list to rest, then for the page to be idle', () => {
+-        let now = 0;
+-        const clock = jest.spyOn(performance, 'now');
+-        clock.mockImplementation(() => now);
+-        const later: [() => void, number][] = [];
+-        const idle: (() => void)[] = [];
+-        const view = {
+-            setTimeout: (run: () => void, ms: number) => later.push([run, ms]),
+-            requestIdleCallback: (run: () => void) => idle.push(run),
+-        } as unknown as Window;
+-        const step = jest.fn();
+-        const rest = new GridRest(view, step);
+-
+-        rest.ask();
+-        rest.ask();
+-        expect(later).toEqual([[expect.any(Function), GRID_REST_MS]]);
+-        now = GRID_REST_MS;
+-        later.pop()?.[0]();
+-        // The wheel turns before the page is idle: from there again.
+-        now += 40;
+-        rest.moved();
+-        idle.pop()?.();
+-        expect(step).not.toHaveBeenCalled();
+-        now += GRID_REST_MS;
+-        later.pop()?.[0]();
+-        idle.pop()?.();
+-        expect(step).toHaveBeenCalledTimes(1);
+-
+-        // At rest already: as soon as the page is idle. The page left: never.
+-        rest.ask();
+-        expect(later).toHaveLength(0);
+-        rest.stop();
+-        idle.pop()?.();
+-        expect(step).toHaveBeenCalledTimes(1);
+-
+-        // No window, or a browser without it: nothing is asked.
+-        new GridRest(null, step).ask();
+-        new GridRest({} as Window, step).ask();
+-        clock.mockRestore();
+-    });
+-
+     it('puts spacers as tall as the rows not drawn, whatever their heights', () => {
+         // Heights 284, 266, 284, 266, 284, their gaps 16.
+         const tops = [0, 300, 582, 882, 1164, 1464];
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+index 389449b1..151fad44 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+@@ -3,10 +3,9 @@ import { countColumns, GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
+ 
+ /**
+  * 5-FICHE-QUITTEE-LISTE-REVIENT-F3 (Hugo, 22 Dec 2026: every answer of the
+- * app as short as it can be): on the PC, Films and Series come back with only
+- * the rows near the screen. Leaving a sheet built every card again, the ones
+- * far above included: 300 of them after five screens. The others join them
+- * while the list rests (`grid-held-rows.ts`).
++ * app as short as it can be): on the PC, Films and Series keep in the page
++ * only the rows near the screen. Leaving a sheet built every card again, the
++ * ones far above included: 300 of them after five screens.
+  *
+  * The TV shell has its own (`grid-window.ts`): one height for every row, so
+  * every title there takes two lines. Here nothing may look different: a row
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
+index 3f4ab1ce..4f5edd32 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
+@@ -182,78 +182,4 @@ describe('ElectronXtreamDataSource (delegation)', () => {
+             );
+         });
+     });
+-
+-    // 5-FILMS-F3: the click on Films waited for these two reads (about
+-    // 200 ms of 500); the home page makes them while it rests.
+-    describe('the lists read ahead by the home page', () => {
+-        const films = [{ id: 1, title: 'Synthetic film', xtream_id: 202 }];
+-        const categories = [{ id: 1, name: 'Synthetic category' }];
+-
+-        beforeEach(() => {
+-            harness.dbService.getXtreamCategories.mockResolvedValue(categories);
+-            harness.dbService.getXtreamContent.mockResolvedValue(films);
+-        });
+-
+-        /** What a visit asks, and how many times it read the database. */
+-        const visit = async (type: 'movie' | 'series') => {
+-            const { getXtreamCategories, getXtreamContent } = harness.dbService;
+-            getXtreamCategories.mockClear();
+-            getXtreamContent.mockClear();
+-            const shown = [
+-                await harness.dataSource.getCachedCategories(
+-                    playlistId,
+-                    type === 'movie' ? 'vod' : type
+-                ),
+-                await harness.dataSource.getCachedContent(playlistId, type),
+-            ];
+-            const reads =
+-                getXtreamCategories.mock.calls.length +
+-                getXtreamContent.mock.calls.length;
+-            return { shown, reads };
+-        };
+-
+-        it.each(['movie', 'series'] as const)(
+-            'opens %s without a read, once',
+-            async (type) => {
+-                await harness.dataSource.readAhead(playlistId, type);
+-                expect(await visit(type)).toEqual({
+-                    shown: [categories, films],
+-                    reads: 0,
+-                });
+-                expect((await visit(type)).reads).toBe(2);
+-            }
+-        );
+-
+-        it('reads nothing the store already holds, until it leaves', async () => {
+-            const { getXtreamContent } = harness.dbService;
+-            await visit('movie');
+-            getXtreamContent.mockClear();
+-            await harness.dataSource.readAhead(playlistId, 'movie');
+-            expect(getXtreamContent).not.toHaveBeenCalled();
+-            harness.dataSource.clearSessionCache(playlistId);
+-            await harness.dataSource.readAhead(playlistId, 'movie');
+-            expect(getXtreamContent).toHaveBeenCalledTimes(1);
+-        });
+-
+-        it('reads again what changed since the home page', async () => {
+-            await harness.dataSource.readAhead(playlistId, 'movie');
+-            harness.dbService.getCatalogRevision.mockResolvedValue(2);
+-            harness.dbService.getXtreamContent.mockResolvedValue([]);
+-            expect(await visit('movie')).toEqual({
+-                shown: [categories, []],
+-                reads: 2,
+-            });
+-        });
+-
+-        it('neither reads nor shows a type the account left unticked', async () => {
+-            await harness.dataSource.readAhead(playlistId, 'movie');
+-            harness.dbService.getPlaylistById.mockResolvedValue({
+-                id: playlistId,
+-                xtreamContentTypes: ['live'],
+-            });
+-            expect(await visit('movie')).toEqual({ shown: [[], []], reads: 0 });
+-            await harness.dataSource.readAhead(playlistId, 'series');
+-            expect(harness.dbService.getXtreamContent).not.toHaveBeenCalled();
+-        });
+-    });
+ });
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.test-helpers.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.test-helpers.ts
+index e593f589..db44ae8d 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.test-helpers.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.test-helpers.ts
+@@ -46,7 +46,6 @@ export function createDbServiceMock() {
+         updateCategoryVisibility: jest.fn().mockResolvedValue(true),
+         hasXtreamContent: jest.fn().mockResolvedValue(false),
+         getXtreamContent: jest.fn().mockResolvedValue([]),
+-        getCatalogRevision: jest.fn().mockResolvedValue(1),
+         saveXtreamContent: jest.fn().mockResolvedValue(0),
+         searchXtreamContent: jest.fn().mockResolvedValue([]),
+         getFavorites: jest.fn().mockResolvedValue([]),
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+index 56041360..d2a13f40 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+@@ -28,7 +28,6 @@ import {
+     XtreamApiService,
+     XtreamCredentials,
+ } from '../services/xtream-api.service';
+-import { CatalogReadAhead } from './catalog-read-ahead';
+ import {
+     DbCategoryType,
+     IXtreamDataSource,
+@@ -75,9 +74,6 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
+         string,
+         Promise<XtreamContentItem[]>
+     >();
+-    private readonly ahead = new CatalogReadAhead(() =>
+-        this.dbService.getCatalogRevision()
+-    );
+ 
+     private async getEnabledContentTypes(
+         playlistId: string
+@@ -305,11 +301,9 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
+         type: CategoryType
+     ): Promise<XtreamCategoryFromDb[]> {
+         if (!(await this.isEnabled(playlistId, type))) return [];
+-        const dbType = mapCategoryTypeToDbType(type);
+-        return (
+-            (await this.ahead.take<XtreamCategoryFromDb>(
+-                `${playlistId}:categories:${dbType}`
+-            )) ?? this.dbService.getXtreamCategories(playlistId, dbType)
++        return this.dbService.getXtreamCategories(
++            playlistId,
++            mapCategoryTypeToDbType(type)
+         );
+     }
+ 
+@@ -449,30 +443,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
+         type: StreamType
+     ): Promise<XtreamContentItem[]> {
+         if (!(await this.isEnabled(playlistId, type))) return [];
+-        return (
+-            (await this.ahead.take<XtreamContentItem>(
+-                `${playlistId}:content:${type}`
+-            )) ?? this.dbService.getXtreamContent(playlistId, type)
+-        );
+-    }
+-
+-    async readAhead(
+-        playlistId: string,
+-        type: 'movie' | 'series'
+-    ): Promise<void> {
+-        if (!(await this.isEnabled(playlistId, type))) return;
+-        const dbType = type === 'movie' ? 'movies' : type;
+-        await this.ahead.start([
+-            {
+-                key: `${playlistId}:categories:${dbType}`,
+-                read: () =>
+-                    this.dbService.getXtreamCategories(playlistId, dbType),
+-            },
+-            {
+-                key: `${playlistId}:content:${type}`,
+-                read: () => this.dbService.getXtreamContent(playlistId, type),
+-            },
+-        ]);
++        return this.dbService.getXtreamContent(playlistId, type);
+     }
+ 
+     // =========================================================================
+@@ -711,8 +682,8 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
+      * No-op for Electron: DB-backed storage has no in-memory session cache to clear.
+      */
+     clearSessionCache(playlistId: string): void {
+-        // The DB is the cache here; the store alone kept what a visit took.
+-        this.ahead.forget(playlistId);
++        void playlistId;
++        // Electron uses the DB as its cache layer; no in-memory state to evict.
+     }
+ 
+     /** C145 d1: nothing kept is no reason to fail a playlist's opening. */
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+index 9886145f..255776ab 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+@@ -367,13 +367,6 @@ export interface IXtreamDataSource {
+         type: StreamType
+     ): Promise<XtreamContentItem[]>;
+ 
+-    /**
+-     * 5-FILMS-F3: reads a type's saved lists now, for the next
+-     * `getCachedCategories` and `getCachedContent` to give without a wait.
+-     * Only where a read costs one (the PC's database).
+-     */
+-    readAhead?(playlistId: string, type: 'movie' | 'series'): Promise<void>;
+-
+     // =========================================================================
+     // Search Operations
+     // =========================================================================
 diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
-index a10dc596..3581f28e 100644
+index 1a311725..c9b491ac 100644
 --- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
 +++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
-@@ -287,12 +287,6 @@ export function withContent() {
-                         typeof dataSource.getCachedCategories
-                     >;
-                 } | null;
--                /**
--                 * The import statuses these reads relied on. The
--                 * initialization that follows takes them once, instead of
--                 * asking the database the same three questions again.
--                 */
--                statuses: readonly XtreamImportStatus[] | null;
-             } | null = null;
-             // 5-FILMS-F3 (fenêtre 3, 22 Dec 2026): the type
-             // `publishWarmContent` showed before the provider answered. The
-@@ -310,18 +304,6 @@ export function withContent() {
-                 warmContentPrefetch.reads.delete(type);
-                 return read;
-             };
--            // Good for one path only: a retry asks the database again, and so
--            // does a source whose refresh emptied its catalog meanwhile.
--            const takeWarmCatalogStatuses = (
--                playlistId: string
--            ): readonly XtreamImportStatus[] | null => {
--                if (warmContentPrefetch?.playlistId !== playlistId) {
--                    return null;
--                }
--                const { statuses } = warmContentPrefetch;
--                warmContentPrefetch.statuses = null;
--                return sourceActivity.hadCatalog(playlistId) ? null : statuses;
--            };
-             const activeCachedHydrationPromises = new Map<
-                 string,
-                 Promise<void>
-@@ -780,7 +762,6 @@ export function withContent() {
-             ): Promise<void> => {
-                 const ctx = getCredentialsFromStore();
-                 if (!ctx) return;
--                takeWarmCatalogStatuses(ctx.playlistId);
- 
-                 if (blockCacheForPendingRestore(ctx.playlistId, scope)) {
-                     return;
-@@ -1180,16 +1161,8 @@ export function withContent() {
- 
-                     // Read beside the categories, which never wait for them:
-                     // the loading screen learns at once whether this is the
--                    // account's first import (idea 111). A warm start already
--                    // read them for its reads ahead; after a restore they are
--                    // always read again.
--                    const warmStatuses = takeWarmCatalogStatuses(
--                        ctx.playlistId
--                    );
--                    const catalogStatuses =
--                        warmStatuses && !initialRestoreSnapshot
--                            ? Promise.resolve(warmStatuses)
--                            : readCatalogStatuses(ctx.playlistId);
-+                    // account's first import (idea 111).
-+                    const catalogStatuses = readCatalogStatuses(ctx.playlistId);
-                     void catalogStatuses.then((statuses) => {
-                         if (store.activeImportSessionId() !== importSessionId)
-                             return;
-@@ -1868,13 +1841,12 @@ export function withContent() {
+@@ -1769,18 +1769,18 @@ export function withContent() {
+                     const types = getTypesReadAheadForScope(scope);
+                     if (
+                         !ctx ||
+-                        !usesSqlite ||
+                         types.length === 0 ||
                          store.isContentInitialized() ||
                          store.activeImportSessionId() ||
                          hasPendingRestoreOrReadFailure(ctx.playlistId) ||
 -                        hasCancelledPlaylistInitializationLock(ctx.playlistId)
--                    ) {
--                        return;
--                    }
--                    const statuses = await readCatalogStatuses(ctx.playlistId);
--                    if (
--                        !areAllCompleted(statuses) ||
 +                        hasCancelledPlaylistInitializationLock(
 +                            ctx.playlistId
 +                        ) ||
-+                        !areAllCompleted(
-+                            await readCatalogStatuses(ctx.playlistId)
-+                        ) ||
-                         getCredentialsFromStore()?.playlistId !== ctx.playlistId
++                        !(await areAllCatalogsWarm(ctx.playlistId)) ||
++                        getCredentialsFromStore()?.playlistId !== ctx.playlistId
                      ) {
                          return;
-@@ -1912,7 +1884,6 @@ export function withContent() {
+                     }
+-                    // Asked before the rows, answered with them: a catalog
+-                    // that is not whole drops what was read.
+-                    const allWarm = areAllCatalogsWarm(ctx.playlistId);
+ 
+                     // The page's categories first: the database answers one
+                     // read at a time, and the page waits for both.
+@@ -1810,18 +1810,11 @@ export function withContent() {
+                         read.catch(() => undefined);
+                         reads.set(type, read);
+                     }
+-                    const prefetch = {
++                    warmContentPrefetch = {
                          playlistId: ctx.playlistId,
                          reads,
                          page,
--                        statuses,
                      };
+-                    // Set before that answer: what drops it meanwhile (a
+-                    // reset, its categories read again) drops it for good.
+-                    warmContentPrefetch = prefetch;
+-                    const whole = await allWarm;
+-                    if (!whole && warmContentPrefetch === prefetch) {
+-                        warmContentPrefetch = null;
+-                    }
                  },
  
+                 /**
 diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
-index a933002e..91b131c2 100644
+index e8aea98c..daf7223d 100644
 --- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
 +++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
 @@ -1,5 +1,4 @@
  import { TestBed } from '@angular/core/testing';
--import { SourceActivityService } from '@iptvnator/services';
+-import { RuntimeCapabilitiesService } from '@iptvnator/services';
  import { PortalStatusType } from '../../xtream-state';
  import {
      createContentTestProviders,
-@@ -364,30 +363,12 @@ describe('withContent warm start reads the saved catalogs together', () => {
- 
-             expect(dataSource.getCachedContent).toHaveBeenCalledTimes(3);
-             expect(dataSource.getContent).not.toHaveBeenCalled();
--            // Nor does it ask the three statuses the reads relied on again.
--            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
--                3
--            );
-             expect(store.liveStreams()).toEqual(LIVE);
-             expect(store.vodStreams()).toEqual(MOVIES);
-             expect(store.serialStreams()).toEqual(SERIES);
+@@ -572,75 +571,14 @@ describe('withContent warm start reads the saved catalogs together', () => {
              expect(store.isContentInitialized()).toBe(true);
          });
  
--        it('asks the statuses again when a refresh emptied the catalog since', async () => {
--            await store.prefetchWarmContent('search');
--            TestBed.inject(SourceActivityService).markCatalogEmptied(
--                'playlist-1'
--            );
--            liveGate.resolve(LIVE);
+-        it('drops what it read ahead when a catalog is not fully imported', async () => {
++        it('reads nothing ahead when a catalog is not fully imported', async () => {
+             databaseService.getXtreamImportStatus.mockImplementation(
+                 async (_playlistId: string, type: StreamType) =>
+                     type === 'live' ? 'idle' : 'completed'
+             );
+ 
+-            await store.prefetchWarmContent('vod');
+-            await store.publishWarmContent();
 -
--            await store.initializeContent();
--
--            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
--                6
--            );
+-            expect(store.vodStreams()).toEqual([]);
+-            expect(store.vodCategories()).toEqual([]);
 -        });
 -
-         // A section reads its own catalog first, then the ones the
-         // initialization publishes before it: Films waited 32-74 ms after
-         // the status for the live read (fenêtre 1, 27 nov. 2026), then for
-@@ -512,9 +493,6 @@ describe('withContent warm start reads the saved catalogs together', () => {
-                     (type) => type === 'movie'
-                 )
-             ).toHaveLength(2);
--            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
--                6
+-        it('asks for the rows without waiting to know that the catalog is whole; dropped meanwhile, they stay dropped', async () => {
+-            const dropped = createDeferred<string>();
+-            databaseService.getXtreamImportStatus.mockReturnValue(
+-                dropped.promise
 -            );
-             // Read, and shown: never left on its loading.
-             expect(store.vodStreams()).toEqual(restored);
-             expect(store.contentLoadStateByType().vod).toBe('ready');
-@@ -595,9 +573,6 @@ describe('withContent warm start reads the saved catalogs together', () => {
-                     (type) => type === 'movie'
-                 )
-             ).toHaveLength(2);
--            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
--                6
+-            const first = store.prefetchWarmContent('vod');
+-            await store.reloadCategories();
+-            dropped.resolve('completed');
+-            await first;
+-            await store.publishWarmContent();
+-            expect(store.vodStreams()).toEqual([]);
+-
+-            const late = createDeferred<string>();
+-            databaseService.getXtreamImportStatus.mockReturnValue(late.promise);
+-            const older = store.prefetchWarmContent('vod');
+-            const marks = createDeferred<string>();
+-            databaseService.getXtreamImportStatus.mockReturnValue(
+-                marks.promise
 -            );
+-            dataSource.getCachedContent.mockClear();
+-            const ahead = store.prefetchWarmContent('vod');
+-            expect(typesOf(dataSource.getCachedContent, 1)).toEqual([
+-                'movie',
+-                'live',
+-            ]);
+-
+-            // The answer of an older read drops that one only.
+-            late.resolve('idle');
+-            await older;
+-            marks.resolve('completed');
+-            await ahead;
+-            await store.publishWarmContent();
+-            expect(store.vodStreams()).toEqual(MOVIES);
+-        });
+-
+-        it('reads nothing ahead where no database keeps the rows (the browser)', async () => {
+-            TestBed.resetTestingModule();
+-            TestBed.configureTestingModule({
+-                providers: [
+-                    createContentTestProviders(TestContentStore, {
+-                        dataSource,
+-                        databaseService,
+-                        xtreamApiService: {},
+-                        pendingRestoreService,
+-                        dataService: {},
+-                    }),
+-                    {
+-                        provide: RuntimeCapabilitiesService,
+-                        useValue: { supportsXtreamSqliteDataSource: false },
+-                    },
+-                ],
+-            });
+-
+-            await TestBed.inject(TestContentStore).prefetchWarmContent('vod');
++            await store.prefetchWarmContent('search');
+ 
+-            expect(dataSource.getCachedCategories).not.toHaveBeenCalled();
+             expect(dataSource.getCachedContent).not.toHaveBeenCalled();
          });
  
-         it('still shows the loading-cached phase while a taken read is pending', async () => {
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index a8510348..42e7d1e2 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -60,7 +60,7 @@ import {
+     LiveEpgPanelState,
+     persistLiveEpgPanelState,
+     persistPortalChannelSortMode,
+-    injectListSearchTerm,
++    queryParamSignal,
+     restoreLiveEpgPanelState,
+     restorePortalChannelSortMode,
+ } from '@iptvnator/portal/shared/util';
+@@ -322,11 +322,9 @@ export class LiveStreamLayoutComponent
+             this.epgPreferences.enabled() && this.runtime.supportsProviderEpg
+         );
+     }
+-    /**
+-     * The word typed over the list: read in the address, it held back for
+-     * 0.3 s a word erased or replaced (5-DIRECT-MOT-EFFACE-ATTEND-F3).
+-     */
+-    readonly workspaceSearchTerm = injectListSearchTerm(this.route);
++    readonly workspaceSearchTerm = queryParamSignal(this.route, 'q', (value) =>
++        (value ?? '').trim()
++    );
+     // A search from the live root no longer opens the list on the left: the
+     // tiles are filtered where they are, as the old Direct did (C70 A). A
+     // category keeps the page too, its tiles filtered (C63 A, Hugo 18 Nov
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
+index cd237c51..f806f58b 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
+@@ -318,14 +318,6 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
+             '.sidebar [data-test-id="catalog-list-search"]'
+         );
+         expect(field?.value).toBe('bein');
+-        // The list follows the field, never the address (none here).
+-        const list = fixture.debugElement.query(
+-            By.directive(StubPortalChannelsListComponent)
+-        ).componentInstance as StubPortalChannelsListComponent;
+-        expect(list.searchTermInput()).toBe('bein');
+-        listSearch.query.set('');
+-        fixture.detectChanges();
+-        expect(list.searchTermInput()).toBe('');
+         if (field) {
+             field.value = 'canal';
+             field.dispatchEvent(new Event('input'));
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts
+index 5f04ccd3..05164af7 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts
+@@ -1,8 +1,6 @@
+ import {
+     Component,
+     computed,
+-    createEnvironmentInjector,
+-    EnvironmentInjector,
+     inject,
+     signal,
+     ChangeDetectionStrategy,
+@@ -16,10 +14,7 @@ import {
+     provideRouter,
+ } from '@angular/router';
+ import { RouterTestingHarness } from '@angular/router/testing';
+-import {
+-    CATALOG_LIST_SEARCH,
+-    LiveLayoutSidebarStateService,
+-} from '@iptvnator/portal/shared/util';
++import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
+ import { foldSearchText } from '@iptvnator/shared/interfaces';
+ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+ import { SettingsStore } from '@iptvnator/services';
+@@ -220,47 +215,6 @@ describe('XtreamLiveChannelNavigationService', () => {
+         expect(reads).toBe(afterFirstLetter);
+     });
+ 
+-    // 5-DIRECT-MOT-EFFACE-ATTEND-F3: the shell writes the address 0.3 s
+-    // after the last letter.
+-    describe('with the field of the shell', () => {
+-        const typed = signal('');
+-        const input = jest.fn((value: string) => typed.set(value));
+-
+-        beforeEach(() => {
+-            typed.set('');
+-            service = createEnvironmentInjector(
+-                [
+-                    {
+-                        provide: CATALOG_LIST_SEARCH,
+-                        useValue: { query: typed, input },
+-                    },
+-                    XtreamLiveChannelNavigationService,
+-                ],
+-                TestBed.inject(EnvironmentInjector)
+-            ).get(XtreamLiveChannelNavigationService);
+-        });
+-
+-        it('follows the word typed, erased or replaced before the address has it', () => {
+-            query.next(convertToParamMap({ q: 'zulu' }));
+-            typed.set('alpha ');
+-            expect(service.displayedChannels()).toEqual([second]);
+-
+-            typed.set('');
+-            expect(service.displayedChannels()).toEqual([first, second]);
+-        });
+-
+-        it('shows the playing channel again before the address has the word', async () => {
+-            service.capture(first);
+-            typed.set('alpha');
+-            expect(service.canReveal()).toBe(true);
+-
+-            await service.reveal();
+-            expect(typed()).toBe('');
+-            expect(navigate).not.toHaveBeenCalled();
+-            expect(service.revealRequest()?.channelId).toBe(first.xtream_id);
+-        });
+-    });
+-
+     it('captures the displayed sort and keeps it after category, search, and sort changes', () => {
+         service.sortMode.set('name-asc');
+         service.capture(first);
+@@ -296,28 +250,6 @@ describe('XtreamLiveChannelNavigationService', () => {
+         expect(service.remoteChannels()).toEqual([other, second]);
+     });
+ 
+-    // The lock of the cause (5-DIRECT-TABLE-DES-CHAINES-REFAITE-F3).
+-    it('indexes the account once, however many channels are played', () => {
+-        let reads = 0;
+-        const elsewhere = {
+-            category_id: '20',
+-            title: 'Elsewhere',
+-            get xtream_id() {
+-                reads += 1;
+-                return 9;
+-            },
+-        };
+-        liveStreams.set([first, second, elsewhere]);
+-        service.capture(first, [first]);
+-        expect(service.remoteChannels()).toEqual([first]);
+-        const afterFirstChannel = reads;
+-        expect(afterFirstChannel).toBeGreaterThan(0);
+-
+-        service.capture(second, [first, second]);
+-        expect(service.remoteChannels()).toEqual([first, second]);
+-        expect(reads).toBe(afterFirstChannel);
+-    });
+-
+     it('drops hidden and removed channels without adopting the browsed list', () => {
+         selectedCategoryId.set(null);
+         service.capture(first);
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts
+index a573b2d7..392d2fe9 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts
+@@ -11,10 +11,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+ import { ActivatedRoute, NavigationStart, Router } from '@angular/router';
+ import { LiveChannelPlaybackQueue } from '@iptvnator/portal/shared/data-access';
+ import {
+-    CATALOG_LIST_SEARCH,
+-    injectListSearchTerm,
+     LiveLayoutSidebarStateService,
+     PortalChannelSortMode,
++    queryParamSignal,
+     sortPortalChannelItems,
+ } from '@iptvnator/portal/shared/util';
+ import {
+@@ -122,11 +121,7 @@ export class XtreamLiveChannelNavigationService {
+         item: XtreamLiveChannelItem;
+     } | null>(null);
+     readonly sortMode = signal<PortalChannelSortMode>('server');
+-    private readonly listSearch = inject(CATALOG_LIST_SEARCH);
+-    // What is typed: the store's list already follows each letter, and the
+-    // address, written 0.3 s later, held back a word erased or replaced
+-    // (5-DIRECT-MOT-EFFACE-ATTEND-F3).
+-    private readonly query = injectListSearchTerm(this.route);
++    private readonly query = queryParamSignal(this.route, 'q', (q) => q ?? '');
+     private readonly owner = computed(() =>
+         this.store.selectedContentType() === 'live'
+             ? `${this.store.currentPlaylist()?.id ?? ''}:live`
+@@ -172,20 +167,13 @@ export class XtreamLiveChannelNavigationService {
+             (item) => categories.has(Number(item.category_id))
+         );
+     });
+-    // Apart from the queue, so that a channel change looks its channels up
+-    // without indexing the whole account again
+-    // (5-DIRECT-TABLE-DES-CHAINES-REFAITE-F3).
+-    private readonly accessibleByCopy = computed(
+-        () =>
+-            new Map(
+-                this.accessibleChannels().map((item) => [
+-                    channelCopyKey(item),
+-                    item,
+-                ])
+-            )
+-    );
+     readonly remoteChannels = computed(() => {
+-        const available = this.accessibleByCopy();
++        const available = new Map(
++            this.accessibleChannels().map((item) => [
++                channelCopyKey(item),
++                item,
++            ])
++        );
+         return this.queue
+             .items(this.owner())
+             .map((item) => available.get(channelCopyKey(item)))
+@@ -332,13 +320,9 @@ export class XtreamLiveChannelNavigationService {
+         const previousCategory = this.store.selectedCategoryId();
+         const generation = this.navigationGeneration;
+         const routeCategoryId = this.route.snapshot.params?.['categoryId'];
+-        const termInAddress = this.route.snapshot.queryParamMap.has('q');
+-        // Typed a moment ago, the word is not in the address yet: no
+-        // navigation would take it off.
+-        if (!termInAddress) this.listSearch?.input('');
+         const needsNavigation =
+             this.query() ||
+-            termInAddress ||
++            this.route.snapshot.queryParamMap.has('q') ||
+             (routeCategoryId && Number(routeCategoryId) !== categoryId);
+         // Root category browsing is store-only: Angular reports a same-URL
+         // navigation as false, even though there is nothing to cancel.
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+index b3f2b1db..75912143 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+@@ -100,14 +100,12 @@ export function injectSearchOnTv(
+         injector.get(SettingsStore).resolvedEpgOffsetMinutes();
+     const isSearched = () => page.live() && page.term().length >= MIN_LETTERS;
+ 
+-    // Back from the channel: the page opens on titles found before, and finds
+-    // the group where it was at once. Never a term being typed: read at its
+-    // third letter, the guide was read twice.
+-    let foundBefore: string | null | undefined;
++    // The page's first term is read at once: Back from the channel finds the
++    // group where it was.
++    let pause = 0;
+     effect((onCleanup) => {
+         languageChanges();
+         const term = page.term();
+-        if (foundBefore === undefined) foundBefore = page.answeredTerm();
+         const playlistId = page.playlistId();
+         const excludeHidden = page.excludeHidden();
+         const search = window.electron?.dbSearchProgrammes;
+@@ -115,9 +113,8 @@ export function injectSearchOnTv(
+         if (page.answeredTerm() !== term) return;
+         if (!injector.get(EpgPreferencesService).enabled()) return;
+         let current = true;
+-        const pause = term === foundBefore ? 0 : ON_TV_PAUSE_MS;
+         const timer = setTimeout(async () => {
+-            foundBefore = null;
++            pause = ON_TV_PAUSE_MS;
+             try {
+                 const hits = await search({
+                     playlistId,
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
+index ec1da71e..e14d436f 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
+@@ -95,7 +95,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+         epgOffset.set(0);
+     });
+ 
+-    function render(foundBefore: string | null = null): HTMLElement {
++    function render(): HTMLElement {
+         const params = convertToParamMap({ q: TERM });
+         TestBed.configureTestingModule({
+             imports: [TranslateModule.forRoot(), MatIconTestingModule],
+@@ -152,8 +152,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+                 schemas: [NO_ERRORS_SCHEMA],
+             },
+         });
+-        const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
+-        store.searchResultsTerm.set(foundBefore);
+         fixture = TestBed.createComponent(SearchResultsComponent);
+         fixture.detectChanges();
+         return fixture.nativeElement as HTMLElement;
+@@ -481,8 +479,8 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+                 Reflect.deleteProperty(window, 'electron');
+             });
+ 
+-            function open(foundBefore?: string): HTMLElement {
+-                const page = render(foundBefore);
++            function open(): HTMLElement {
++                const page = render();
+                 const translate = TestBed.inject(TranslateService);
+                 translate.setTranslation('fr', {
+                     PORTALS: {
+@@ -524,9 +522,8 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+                 const page = open();
+                 type(page, 'koh');
+                 answer(page, []);
+-                await pause(page, ON_TV_PAUSE_MS - 1);
+-                expect(dbSearchProgrammes).not.toHaveBeenCalled();
+-                expect(await pause(page, 1)).toEqual(KOH_LANTA);
++                // The page's first term: Back from the channel finds it there.
++                expect(await pause(page, 0)).toEqual(KOH_LANTA);
+                 expect(dbSearchProgrammes.mock.calls).toEqual([
+                     [
+                         {
+@@ -585,22 +582,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+                 ).toBe('PORTALS.SEARCH_VIEW.NEAR_TITLES_TOO');
+             });
+ 
+-            it('reads the guide at once when the page opens on what was found before: Back from the channel finds the group there', async () => {
+-                const page = open(TERM);
+-                await pause(page, 0);
+-                expect(dbSearchProgrammes.mock.calls).toEqual([
+-                    [expect.objectContaining({ term: TERM })],
+-                ]);
+-                // Once: the same term typed again waits as any other.
+-                type(page, 'koh');
+-                type(page, TERM);
+-                answer(page, []);
+-                await pause(page, ON_TV_PAUSE_MS - 1);
+-                expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
+-                await pause(page, 1);
+-                expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
+-            });
+-
+             it('keeps from letter to letter what still holds the term, and asks again without what he hid', async () => {
+                 const page = open();
+                 type(page, 'koh');
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts
+index 3f1c0dfb..c1fae99f 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts
+@@ -404,28 +404,6 @@ describe('XtreamWorkspaceRouteSession', () => {
+         }
+     });
+ 
+-    it('asks for the catalog with the account’s row, and shows it once both are there', async () => {
+-        let answer: () => void = () => undefined;
+-        xtreamStore.fetchXtreamPlaylist.mockImplementationOnce(
+-            () => new Promise<void>((resolve) => (answer = resolve))
+-        );
+-
+-        TestBed.inject(XtreamWorkspaceRouteSession);
+-        await flushEffects();
+-        expect(xtreamStore.prefetchWarmContent).toHaveBeenCalledWith('vod');
+-        expect(
+-            xtreamStore.prefetchWarmContent.mock.invocationCallOrder[0]
+-        ).toBeGreaterThan(
+-            xtreamStore.fetchXtreamPlaylist.mock.invocationCallOrder[0]
+-        );
+-        expect(xtreamStore.publishWarmContent).not.toHaveBeenCalled();
+-
+-        answer();
+-        await flushEffects();
+-        expect(xtreamStore.prefetchWarmContent).toHaveBeenCalledTimes(1);
+-        expect(xtreamStore.publishWarmContent).toHaveBeenCalledTimes(1);
+-    });
+-
+     it('lets a failed read-ahead change nothing', async () => {
+         xtreamStore.prefetchWarmContent.mockRejectedValueOnce(
+             new Error('database closed')
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts b/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts
+index 9fff7aba..7289e31e 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts
+@@ -323,26 +323,19 @@ export class XtreamWorkspaceRouteSession {
+                 this.xtreamStore.prepareContentLoading(cacheScope);
+             }
+ 
+-            // The account's row first: the provider is asked with it. Nothing
+-            // in the catalog's rows needs it: asked right behind it, not once
+-            // it is there (58-98 ms, 22 Dec 2026).
+-            const account = this.xtreamStore.fetchXtreamPlaylist();
++            await this.xtreamStore.fetchXtreamPlaylist();
+             // A warm catalog is read from the database while the provider
+             // answers (≈165 ms on Hugo's profile, fenêtre 4, 21 nov. 2026),
+             // and the open page's own shows as soon as it is read
+             // (5-FILMS-F3); the path chosen below takes the other reads.
+-            const shownAhead =
++            [portalStatus] = await Promise.all([
++                this.xtreamStore.checkPortalStatus(),
+                 isImportDrivenSection(section) && cacheScope
+                     ? this.xtreamStore
+                           .prefetchWarmContent(cacheScope)
+-                          .then(() => account)
+                           .then(() => this.xtreamStore.publishWarmContent())
+                           .catch(() => undefined)
+-                    : undefined;
+-            await account;
+-            [portalStatus] = await Promise.all([
+-                this.xtreamStore.checkPortalStatus(),
+-                shownAhead,
++                    : undefined,
+             ]);
+             canUseCachedContent =
+                 portalStatus !== 'active' && cacheScope
+diff --git a/libs/services/src/lib/database-electron.service.ts b/libs/services/src/lib/database-electron.service.ts
+index 80f83f24..77218538 100644
+--- a/libs/services/src/lib/database-electron.service.ts
++++ b/libs/services/src/lib/database-electron.service.ts
+@@ -539,11 +539,6 @@ export class DatabaseService {
+         }
+     }
+ 
+-    /** The saved catalogs' revision; null: nothing sure, read them again. */
+-    async getCatalogRevision(): Promise<number | null> {
+-        return (await window.electron?.dbGetCatalogRevision?.()) ?? null;
+-    }
+-
+     /**
+      * Get content for a playlist
+      */
+diff --git a/libs/shared/interfaces/src/lib/electron-api.interface.ts b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+index b8728e2c..c2327d54 100644
+--- a/libs/shared/interfaces/src/lib/electron-api.interface.ts
++++ b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+@@ -1390,11 +1390,6 @@ export interface ElectronBridgeApi
+     dbCountContentByType?: (
+         playlistId: string
+     ) => Promise<{ live: number; movie: number; series: number }>;
+-    /**
+-     * 5-FILMS-F3: the saved catalogs' revision, null while one may be
+-     * changing. Optional: without it, no list is read ahead.
+-     */
+-    dbGetCatalogRevision?: () => Promise<number | null>;
+     /**
+      * D798: per type, the keys (`titlesToldApartByCountry`) of a playlist's
+      * films and series that a closing country tells apart, read in the
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-recently-added-reload.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-recently-added-reload.ts
+index 63cd2791..56048c79 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-recently-added-reload.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-recently-added-reload.ts
+@@ -8,7 +8,7 @@ import { contentLanguageRevision } from '@iptvnator/services';
+  * here rather than imported: that service stays off the dashboard's chunk
+  * (R-octets-initiaux).
+  */
+-export const XTREAM_CATALOG_CHANGED_EVENT = 'aurora-xtream-catalog-changed';
++const XTREAM_CATALOG_CHANGED_EVENT = 'aurora-xtream-catalog-changed';
+ 
+ /** What the newest-titles reload reads from the dashboard. */
+ export interface DashboardRecentlyAddedHost {
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
+index fdfb19da..71362eff 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
+@@ -50,7 +50,6 @@ import {
+     dashboardPosterUrl,
+     dashboardWideCardImages,
+ } from './dashboard-image-quality';
+-import { injectCatalogReadAhead } from './dashboard-catalog-ahead';
+ import { createDashboardRailSkeletons } from './dashboard-rail-skeletons';
+ import {
+     injectDashboardCategoryNames,
+@@ -428,8 +427,6 @@ export class WorkspaceDashboardRailsComponent {
+     );
+ 
+     constructor() {
+-        // 5-FILMS-F3: the lists of the next click, read while the page rests.
+-        injectCatalogReadAhead(this.ready);
+         // Re-entering the dashboard should pick up any DB-backed recent/favorite
+         // changes made while viewing details, including newly backfilled
+         // backdrops that do not change recency ordering.
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts
+index 28764144..738a49be 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts
+@@ -131,10 +131,9 @@ export class WorkspaceShellSearchSyncService {
+      * a list already in memory (3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4), and
+      * its Recherche, on the PC, the app's own database
+      * (5-RECHERCHE-FILTRES-F3): they follow every letter at once, and only
+-     * the URL waits for the typing to pause. Direct's page, Favourites,
+-     * History, Downloads and Accounts read what is typed
+-     * (`injectListSearchTerm`); the other screens ask a server or read the
+-     * URL.
++     * the URL waits for the typing to pause. Favourites and History read
++     * what is typed (`injectListSearchTerm`); the other screens ask a server
++     * or read the URL.
+      */
+     onSearchInput(value: string): void {
+         this.searchQuery.set(value);
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
+index 00cc1f04..b27907e9 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
+@@ -39,7 +39,6 @@ import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
+ import { By } from '@angular/platform-browser';
+ import { PlaylistInfoComponent } from '@iptvnator/playlist/shared/ui';
+ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+-import { CATALOG_LIST_SEARCH } from '@iptvnator/portal/shared/util';
+ import { AccountFactsService } from './account-facts.service';
+ import { WorkspaceSourcesComponent } from './workspace-sources.component';
+ import { provideHttpClient } from '@angular/common/http';
+@@ -100,9 +99,6 @@ class MockServerHealthComponent {
+     readonly openId = input<string | null>(null);
+ }
+ 
+-/** What the shell's field holds, letter by letter. */
+-const typed = signal('');
+-
+ /** Sources whose delete waits for its « Annuler ». */
+ const pendingIds = signal<ReadonlySet<string>>(new Set());
+ 
+@@ -153,7 +149,6 @@ describe('WorkspaceSourcesComponent', () => {
+         activePlaylistId = signal<string | null>(null);
+         allPlaylistsLoaded = signal(true);
+         deleting.set(new Map());
+-        typed.set('');
+         await TestBed.configureTestingModule({
+             imports: [WorkspaceSourcesComponent, NoopAnimationsModule],
+             providers: [
+@@ -246,10 +241,6 @@ describe('WorkspaceSourcesComponent', () => {
+                         queryParamMap: of(convertToParamMap({})),
+                     },
+                 },
+-                {
+-                    provide: CATALOG_LIST_SEARCH,
+-                    useValue: { query: typed, input: jest.fn() },
+-                },
+                 {
+                     provide: SortService,
+                     useValue: {
+@@ -333,25 +324,6 @@ describe('WorkspaceSourcesComponent', () => {
+         expect(context.protected('other')).toBe(false);
+     });
+ 
+-    // The cause held here (5-COMPTES-CHAQUE-LETTRE-F3): the cards read `q`,
+-    // which the shell writes 0.3 s after the last letter.
+-    it('filters the cards at each letter, before the address has it', () => {
+-        useM3uOnly();
+-        fixture.detectChanges();
+-        const cards = fixture.debugElement.query(
+-            By.directive(MockRecentPlaylistsComponent)
+-        ).componentInstance as MockRecentPlaylistsComponent;
+-        expect(cards.searchQueryInput()).toBe('');
+-
+-        typed.set('list 2');
+-        fixture.detectChanges();
+-        expect(cards.searchQueryInput()).toBe('list 2');
+-
+-        typed.set('');
+-        fixture.detectChanges();
+-        expect(cards.searchQueryInput()).toBe('');
+-    });
+-
+     // C577 B (Hugo, 19 Dec 2026 at 01:13: « Écran de source, faut le
+     // supprimer. »): IPTVnator's « Sources » — every source counted, with its
+     // filters — showed on « Comptes » without an account.
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
+index 77824106..32a94991 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
+@@ -19,6 +19,7 @@ import { MatMenuModule } from '@angular/material/menu';
+ import { ActivatedRoute } from '@angular/router';
+ import { Store } from '@ngrx/store';
+ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
++import { map } from 'rxjs';
+ import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
+ import { dialogSize } from '@iptvnator/ui/components';
+ import {
+@@ -26,10 +27,7 @@ import {
+     SourceStatusService,
+     sourceStatusBucket,
+ } from '@iptvnator/portal/shared/data-access';
+-import {
+-    CATALOG_LIST_SEARCH,
+-    injectListSearchTerm,
+-} from '@iptvnator/portal/shared/util';
++import { CATALOG_LIST_SEARCH } from '@iptvnator/portal/shared/util';
+ import {
+     PlaylistInfoComponent,
+     playlistInfoDialogConfig,
+@@ -133,7 +131,10 @@ export class WorkspaceSourcesComponent {
+     private readonly currentSort = toSignal(this.sortService.getSortOptions(), {
+         requireSync: true,
+     });
+-    readonly searchQuery = injectListSearchTerm(this.route);
++    readonly searchQuery = toSignal(
++        this.route.queryParamMap.pipe(map((params) => params.get('q') ?? '')),
++        { initialValue: '' }
++    );
+     /**
+      * Accounts' own field (C200 b, Hugo, 29 Nov 2026 at 18:05: « Q2, oui »):
+      * while the bar's magnifier looks through the active account, this one

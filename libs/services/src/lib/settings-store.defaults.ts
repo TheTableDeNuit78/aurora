@@ -1,12 +1,10 @@
 import {
     BAR_SCREEN_DEFAULT_ORDER,
-    DASHBOARD_RAIL_DEFAULT_ORDER,
     DEFAULT_APP_LANGUAGE,
     DEFAULT_DASHBOARD_RAILS_SETTINGS,
     DEFAULT_TMDB_SETTINGS,
     normalizeAppLanguage,
     normalizeBarOrder,
-    normalizeDashboardRailOrder,
     normalizeDashboardRailsSettings,
     normalizeEpgOffsetMinutes,
     normalizePreferredTrackLanguage,
@@ -71,8 +69,6 @@ export const DEFAULT_SETTINGS = {
     epgViewMode: 'timeline',
     epgOffsetMinutes: 0,
     dashboardRails: DEFAULT_DASHBOARD_RAILS_SETTINGS,
-    // Idea 195: Home's rails in their order of origin.
-    dashboardRailOrder: [...DASHBOARD_RAIL_DEFAULT_ORDER],
     preferUploadedEpgOverXtream: false,
     trustedPrivateNetworkEpgUrls: [],
     trustedInsecureTlsHosts: [],
@@ -238,13 +234,6 @@ export function normalizeSettingsPatch(
         ...('barOrder' in settings
             ? { barOrder: normalizeBarOrder(settings.barOrder) }
             : {}),
-        ...('dashboardRailOrder' in settings
-            ? {
-                  dashboardRailOrder: normalizeDashboardRailOrder(
-                      settings.dashboardRailOrder
-                  ),
-              }
-            : {}),
     };
 }
 
@@ -337,9 +326,6 @@ export function snapshotSettings(current: Settings) {
             ),
             dashboardRails: normalizeDashboardRailsSettings(
                 current.dashboardRails
-            ),
-            dashboardRailOrder: normalizeDashboardRailOrder(
-                current.dashboardRailOrder
             ),
             barOrder: normalizeBarOrder(current.barOrder),
             ...startPictureFormats(current, PICTURE_FORMAT_SETTINGS),

@@ -12,6 +12,7 @@ export * from './lib/downloads.service';
 export * from './lib/download-speed-test.service';
 export * from './lib/download-file-deletion.service';
 export * from './lib/download-queue-order.service';
+export * from './lib/download-relocation.service';
 export * from './lib/download-place.service';
 export * from './lib/download-speed-verdict';
 export * from './lib/playback-position-runtime-bridge.service';
@@ -20,6 +21,8 @@ export * from './lib/tv-bar-gate';
 export * from './lib/tv-cast.service';
 // C329 a: the phone's sound, through the PC's relay.
 export * from './lib/hosted-audio-relay-bridge';
+// Idea 137: what is downloaded on the PC, watched on its phone.
+export * from './lib/pc-films.service';
 export * from './lib/playlist-delete-cleanup.token';
 export * from './lib/playlist-delete-action.service';
 export * from './lib/playlist-cross-context-lock';

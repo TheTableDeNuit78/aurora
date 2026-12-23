@@ -12,11 +12,11 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import {
     DownloadsService,
+    PcFilmsService,
     PlaybackPositionRuntimeBridgeService,
     SettingsStore,
     TvCastService,
 } from '@iptvnator/services';
-import { PcFilmsService } from '@iptvnator/services/pc-films';
 import { patchState } from '@ngrx/signals';
 import { unprotected } from '@ngrx/signals/testing';
 import type {

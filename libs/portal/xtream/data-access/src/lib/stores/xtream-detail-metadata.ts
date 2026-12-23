@@ -1,5 +1,4 @@
 import {
-    readProviderPictures,
     readProviderRating,
     readProviderText,
     XtreamSerieInfo,
@@ -92,8 +91,10 @@ function stripPlaceholders<T extends { backdrop_path?: unknown }>(
     rewrite(textFields, readProviderText);
     rewrite(ratingFields, readProviderRating);
 
-    if (info.backdrop_path) {
-        stripped.backdrop_path = readProviderPictures(info.backdrop_path);
+    if (Array.isArray(info.backdrop_path)) {
+        stripped.backdrop_path = info.backdrop_path.filter(
+            (url) => readProviderText(url) !== undefined
+        );
     }
 
     return stripped as T;
