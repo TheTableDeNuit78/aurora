@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/media-redemand-gate.ts b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+index 0c17982..35863d2 100644
+--- a/apps/electron-backend/src/app/services/media-redemand-gate.ts
++++ b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+@@ -111,7 +111,7 @@ export class MediaRedemandGate {
+     failed({ id }: Pick<MediaRequest, 'id'>, error: string): void {
+         this.waiting.delete(id);
+         const film = this.ended(id);
+-        if (film === undefined || !LET_GO.has(error)) return;
++        if (film === undefined || (!LET_GO.has(error) && !error)) return;
+         // Another of its requests is open: the provider kept that one, as it
+         // keeps the most recent. The place is still his.
+         if (!this.reads(film)) this.cuts.add(film);

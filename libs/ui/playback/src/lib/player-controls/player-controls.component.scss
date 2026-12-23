@@ -81,18 +81,6 @@
     color: #ffffff;
 }
 
-// Idea 180: the time a sliding finger aims at, in large, and how far it is
-// beside it. In no query: whatever the screen, only a finger slides. Darker
-// than the other feedbacks: upright, the white round of Play may be under it.
-.player-controls__feedback--aim {
-    background: rgba(0, 0, 0, 0.8);
-    font-size: 2rem;
-
-    small {
-        font-size: 1rem;
-    }
-}
-
 @keyframes player-controls-feedback {
     0% {
         opacity: 0;

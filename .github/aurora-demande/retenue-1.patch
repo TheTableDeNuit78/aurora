@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/media-redemand-gate.ts b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+index 0c17982..1b674d0 100644
+--- a/apps/electron-backend/src/app/services/media-redemand-gate.ts
++++ b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+@@ -93,7 +93,7 @@ export class MediaRedemandGate {
+         }
+         const film = this.films.get(url) ?? url;
+         const cut = this.cuts.has(film);
+-        if (!cut && !this.leftItsPlace(film)) {
++        if (!!url || (!cut && !this.leftItsPlace(film))) {
+             this.running.set(id, film);
+             return true;
+         }

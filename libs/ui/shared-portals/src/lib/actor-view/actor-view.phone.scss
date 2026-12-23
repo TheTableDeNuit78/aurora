@@ -5,7 +5,6 @@
 // 2026 at 19:53, #2170: « fait les autres ecrans de telephone »).
 
 @use '../../../../styles/tight-lines';
-@use '../../../../styles/touch-zone';
 
 // ============================================================================
 // A phone held upright — the shell's `TOUCH_PHONE_MEDIA`
@@ -197,14 +196,6 @@
         margin-top: 8px;
     }
 
-    // 36, 34 px drawn, 48 under the finger.
-    .actor-view__resume,
-    .actor-view__bio-toggle,
-    .actor-view__pill {
-        @include touch-zone.zone;
-        position: relative;
-    }
-
     // Not in the mock-up, kept (C469): « ▶ Reprendre », a `.bouton.petit`.
     .actor-view__resume {
         height: 36px;
@@ -290,13 +281,12 @@
         font-weight: 600;
     }
 
-    // `.pastilles`: one line, scrolled sideways to the screen's edges. The
-    // 7 px above and below are the pills' room under the finger, given back.
+    // `.pastilles`: one line, scrolled sideways to the screen's edges.
     .actor-view__pills {
         display: flex;
         gap: 8px;
-        margin: -7px -16px 7px;
-        padding: 7px 16px;
+        margin: 0 -16px 12px;
+        padding: 0 16px 2px;
         overflow-x: auto;
         scrollbar-width: none;
 
@@ -338,11 +328,10 @@
     }
 
     // `.rang`: 12 px apart, to the screen's edges, the first on the margin.
-    // 10 px below: « Lire »'s room under the finger, 8 of them given back.
     .actor-view__cards--rail {
         gap: 12px;
-        margin: 0 -16px -8px;
-        padding: 0 16px 10px;
+        margin: 0 -16px;
+        padding: 0 16px 2px;
         scroll-padding: 0 16px;
         scroll-snap-type: x proximity;
         scrollbar-width: none;
@@ -497,11 +486,8 @@
         white-space: normal;
     }
 
-    // `.carte-role .bouton.petit`: « ▶ Lire » across the card. 48 px under the
-    // finger: the 6 px up to the card's words, 10 below.
+    // `.carte-role .bouton.petit`: « ▶ Lire » across the card.
     .actor-card__play {
-        @include touch-zone.sides(-7px -1px -11px);
-        position: relative;
         width: 100%;
         height: 32px;
         padding: 0 10px;

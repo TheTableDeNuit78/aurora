@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 908cff9..733b476 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -248,7 +248,6 @@ export class WebPlayerCutRestart {
+                 return true;
+             }
+             this.taken = place === 'full';
+-            if (this.taken) this.deps.letGo();
+             if (place === 'full' || Date.now() >= until) return false;
+             await new Promise((next) =>
+                 setTimeout(next, REDEMAND_ASKED_AGAIN_MS)

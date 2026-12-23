@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/media-redemand-gate.ts b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+index 0c17982..237cb07 100644
+--- a/apps/electron-backend/src/app/services/media-redemand-gate.ts
++++ b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+@@ -118,7 +118,7 @@ export class MediaRedemandGate {
+     }
+ 
+     completed({ id }: Pick<MediaRequest, 'id'>): void {
+-        this.ended(id);
++        this.running.delete(id);
+     }
+ 
+     private ended(id: number): string | undefined {

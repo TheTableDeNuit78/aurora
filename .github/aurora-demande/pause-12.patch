@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-cut-in-pause.ts b/libs/ui/playback/src/lib/player-controls/web-video-cut-in-pause.ts
+index abe152a..518616f 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-cut-in-pause.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-cut-in-pause.ts
+@@ -8,5 +8,5 @@ const NETWORK_FAILURE = 2;
+  * (`WebPlayerCutRestart.resumed`).
+  */
+ export function isCutInPause(video: HTMLVideoElement): boolean {
+-    return video.paused && video.error?.code === NETWORK_FAILURE;
++    return video.error?.code === NETWORK_FAILURE;
+ }

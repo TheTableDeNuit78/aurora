@@ -14,7 +14,6 @@ import {
 import { InlinePlayerLock } from '../portal-inline-player/inline-player-lock';
 import { InlinePlayerMiniLink } from '../portal-inline-player/inline-player-mini-link';
 import { InlinePlayerPhone } from '../portal-inline-player/inline-player-phone';
-import { InlinePlayerPull } from '../portal-inline-player/inline-player-pull';
 import { segmentsEnd } from '../player-controls/controls-timeline';
 import type { PlayerTimelineSegment } from '../player-controls/player-controls.model';
 import {
@@ -163,7 +162,6 @@ export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
      * falls in the mini, on close and on the error card; the channel plays on.
      */
     readonly lock = new InlinePlayerLock(() => this.active() && !this.mini());
-    private readonly pull = new InlinePlayerPull(this.lock, () => this.back());
 
     private readonly now = signal(Date.now());
     private readonly reading = signal<LivePlayerReading | null>(null);
@@ -187,11 +185,9 @@ export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
             if (this.active()) {
                 const stopPhone = this.phone.watch(this.miniLink.element);
                 const stopLock = this.lock.watch(this.miniLink.element);
-                const stopPull = this.pull.watch(this.miniLink.element);
                 onCleanup(() => {
                     stopPhone();
                     stopLock();
-                    stopPull();
                 });
             }
         });

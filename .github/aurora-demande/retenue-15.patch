@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+index 0f4babf..cbc35ae 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+@@ -242,7 +242,7 @@ export class HtmlVideoElementSession {
+         if (!this.readsItself()) return;
+         const { video } = this.config;
+         this.stopStallCount();
+-        if (video.paused) {
++        if (video.paused && this.emptied) {
+             this.cutInPause = true;
+             this.config.emitPlaybackIssue(this.cutIssue());
+             return;

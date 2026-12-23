@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+index 55754ad..e2c9d06 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+@@ -319,7 +319,7 @@ export class WebPlayerViewComponent implements OnDestroy {
+         // bubble, it is heard on its way down.
+         this.fullscreenSurface.addEventListener(
+             'play',
+-            () => this.cutRestart.resumed(),
++            () => undefined,
+             true
+         );
+         this.fullscreenSurface.addEventListener(FILM_WANTED, (event) => {

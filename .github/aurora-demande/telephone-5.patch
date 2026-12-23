@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+index a38714d..aef1e15 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+@@ -192,7 +192,7 @@ export class HtmlVideoCutWatch {
+         const now = heldRanges(buffered).find(
+             ({ start, end }) => start <= currentTime && currentTime <= end
+         );
+-        if (!now || !(now.end < duration - GROUND_SECONDS)) return false;
++        if (!now || !duration) return false;
+         return !held.some(
+             ({ start, end }) =>
+                 start <= now.end && end > now.end - GROUND_SECONDS

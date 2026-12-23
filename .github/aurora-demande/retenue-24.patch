@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/film-redemands.service.ts b/libs/ui/playback/src/lib/web-player-view/film-redemands.service.ts
+index 929c68c..7c0204a 100644
+--- a/libs/ui/playback/src/lib/web-player-view/film-redemands.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/film-redemands.service.ts
+@@ -31,7 +31,7 @@ export class FilmRedemandsService {
+         const answers = await Promise.all(
+             [...this.films]
+                 .filter((film) =>
+-                    film.urls().some((mine) => asRequested(mine) === asked)
++                    film.urls().some((mine) => mine === url)
+                 )
+                 .map((film) => film.mayGoOn(cut))
+         );

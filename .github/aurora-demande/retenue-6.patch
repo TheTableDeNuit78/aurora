@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/media-redemand-gate.ts b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+index 0c17982..e18c79c 100644
+--- a/apps/electron-backend/src/app/services/media-redemand-gate.ts
++++ b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+@@ -102,7 +102,6 @@ export class MediaRedemandGate {
+         // The player may have dropped it meanwhile, for a jump.
+         const wanted = this.waiting.delete(id);
+         if (mayGoOn) {
+-            this.cuts.delete(film);
+             if (wanted) this.running.set(id, film);
+         }
+         return mayGoOn;

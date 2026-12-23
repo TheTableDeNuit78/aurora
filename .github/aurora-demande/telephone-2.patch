@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+index a38714d..7919fd6 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+@@ -166,7 +166,7 @@ export class HtmlVideoCutWatch {
+             this.timer = null;
+             if (performance.now() - heardByPlayer >= REDEMAND_MS) return;
+             if (this.mayBeCut(held, endedAt)) this.config.letGo();
+-        }, CUT_DECIDED_MS);
++        }, 0);
+     }
+ 
+     /**

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+index a38714d..1f28851 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+@@ -154,7 +154,6 @@ export class HtmlVideoCutWatch {
+         const armed = Date.now() - this.quietSince >= CUT_ARMED_MS;
+         const { held } = this;
+         this.quietSince = Date.now();
+-        this.held = heldRanges(this.config.video.buffered);
+         if (!armed || !this.mayBeCut(held, endedAt)) return;
+         this.forget();
+         // In a pause, once it holds enough, Chromium hears nothing until it

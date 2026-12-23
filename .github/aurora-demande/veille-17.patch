@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 908cff9..27708b6 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -387,7 +387,6 @@ export class WebPlayerCutRestart {
+             if (!go) return this.start(issue);
+             this.go = null;
+             this.phaseState.set(null);
+-            this.giveBack();
+             return go();
+         }
+         if (place === 'full') {

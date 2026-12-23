@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+index a38714d..12d5cf1 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+@@ -125,7 +125,7 @@ export class HtmlVideoCutWatch {
+     closedLongAgo(): boolean {
+         return (
+             this.closedAt !== null &&
+-            Date.now() - this.closedAt >= AURORA_PLAYING_STOPPED_MS
++            Date.now() - this.closedAt >= AURORA_PLAYING_STOPPED_MS - 1
+         );
+     }
+ 

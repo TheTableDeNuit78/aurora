@@ -3,6 +3,7 @@
         @defer (on immediate) {
             @if (channel(); as channel) {
                 <app-html-video-player
+                    #player
                     [channel]="$any(channel)"
                     [audioCodec]="resolvedPlayback().audioCodec ?? null"
                     [videoNalLengthSize]="

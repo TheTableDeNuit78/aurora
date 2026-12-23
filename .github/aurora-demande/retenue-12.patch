@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 908cff9..16cbb5a 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -263,7 +263,6 @@ export class WebPlayerCutRestart {
+         // buffered.
+         if (!playing || this.lost) return;
+         this.last = { positionSeconds: currentTime, durationSeconds: duration };
+-        this.allowed = false;
+         this.played = true;
+         this.playedSinceCut = true;
+         this.silent = false;

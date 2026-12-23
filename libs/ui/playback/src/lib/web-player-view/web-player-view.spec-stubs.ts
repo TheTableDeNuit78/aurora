@@ -37,6 +37,11 @@ export class StubHtmlVideoPlayerComponent {
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
+
+    /** 3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1: the test says what it does. */
+    letGoOfCutFilm(): void {
+        return undefined;
+    }
 }
 
 @Component({
