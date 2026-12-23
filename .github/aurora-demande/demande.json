@@ -1,0 +1,115 @@
+{
+ "source": "ebfbc2561910519713fe7095790c9e22efcd9818",
+ "lots": [
+  "commit",
+  "boite-du-telephone.json",
+  "phone-js-android.json"
+ ],
+ "base": "1c26eac88093b1cd461a9605d07a4dd8b15ac678",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
+   "mobile-shell/tests/phone-page.test.mjs"
+  ],
+  "fausses": [
+   {
+    "id": "boite-en-retard",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
+    ],
+    "tombe": "shrinks the player from ‹ on a phone into the mini, the PC header gone",
+    "dit": ""
+   },
+   {
+    "id": "app-visage-pris-pour-tenu",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "a film of Android’s has a `play` of its own: held like any other, then given back",
+    "dit": ""
+   },
+   {
+    "id": "app-visage-perdu",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "a film of Android’s has a `play` of its own: held like any other, then given back",
+    "dit": ""
+   },
+   {
+    "id": "app-visage-d-avant-remis",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "a film of Android’s has a `play` of its own: held like any other, then given back",
+    "dit": ""
+   },
+   {
+    "id": "app-petit-lecteur-pas-suivi",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "the small window grows out of the picture, without its black bars",
+    "dit": ""
+   },
+   {
+    "id": "app-image-d-android-couverte",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "in the small window, the video alone, over everything",
+    "dit": ""
+   },
+   {
+    "id": "app-petite-fenetre-pas-dite",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "in the small window, the video alone, over everything",
+    "dit": ""
+   },
+   {
+    "id": "app-lecteur-pas-dit",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "in the small window, the video alone, over everything",
+    "dit": ""
+   },
+   {
+    "id": "app-film-d-avant-garde",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "in the small window, the video alone, over everything",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "libs/shared/interfaces/src/lib/phone-app.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-films.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video-clock.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video-window.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.model.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.spec-stubs.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-engine-tracks.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-label.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.auto.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-phone-controls.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts"
+  ]
+ }
+}

@@ -389,12 +389,9 @@ test('a film of Android’s has a `play` of its own: held like any other, then g
         asked++;
         return natural.call(video);
     };
-    const wear = () =>
-        Object.defineProperty(video, 'play', {
-            configurable: true,
-            value: face,
-        });
-    wear();
+    const wear = (value) =>
+        Object.defineProperty(video, 'play', { configurable: true, value });
+    wear(face);
     video.play();
     assert.ok(!video.paused, 'its own `play` does not say it is held');
 
@@ -409,9 +406,10 @@ test('a film of Android’s has a `play` of its own: held like any other, then g
     // The film goes, and another wears its own: what was held is forgotten.
     page.app('pause');
     delete video.play;
-    wear();
+    const next = () => natural.call(video);
+    wear(next);
     video.dispatchEvent(new page.window.Event('emptied'));
-    assert.equal(video.play, face);
+    assert.equal(video.play, next, 'the film before it has its place');
     video.play();
     assert.ok(!video.paused);
 });

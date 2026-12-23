@@ -1,0 +1,766 @@
+diff --git a/libs/shared/interfaces/src/lib/phone-app.ts b/libs/shared/interfaces/src/lib/phone-app.ts
+index 8a6f265a..baa980e3 100644
+--- a/libs/shared/interfaces/src/lib/phone-app.ts
++++ b/libs/shared/interfaces/src/lib/phone-app.ts
+@@ -14,10 +14,6 @@ export interface PhoneApp {
+     readonly android?: number;
+     /** Where the player asks for a film, by its sound as the provider names it. */
+     film?(url: string, sound: string | null): string;
+-    /** The app plays films itself, under the page's `<video>` (4.19). */
+-    readonly player?: boolean;
+-    /** The page is in Android's small window. */
+-    readonly small?: boolean;
+ }
+ 
+ /** The phone's network (`PhoneNetwork.java`; the mobile app, 4.38). */
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
+index b40599d0..9b43f296 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
+@@ -361,7 +361,7 @@ export class HtmlVideoAudioRelay {
+     private takeOverSoundless(): void {
+         const source = this.source;
+         const bridge = (this.config.bridge ?? readAudioRelayBridge)();
+-        if (!source || this.config.playElsewhere?.('sound') || !bridge) return;
++        if (!source || !bridge) return;
+         rememberSoundlessFilm(source.url);
+         const place = relayElement.elementPlace(this.config.video);
+         this.emptyAndTakeOver({
+@@ -394,8 +394,7 @@ export class HtmlVideoAudioRelay {
+     private convertPicture(): void {
+         const source = this.source;
+         const bridge = (this.config.bridge ?? readAudioRelayBridge)();
+-        if (!source || this.pictureAttempted) return;
+-        if (this.config.playElsewhere?.('picture') || !bridge) return;
++        if (!source || !bridge || this.pictureAttempted) return;
+         this.pictureAttempted = true;
+         noPicture.rememberNoPictureFilm(source.url);
+         const place = noPicture.noPictureRestart(
+@@ -425,7 +424,6 @@ export class HtmlVideoAudioRelay {
+         }
+         this.silenceCheckFrom = null;
+         if (decodedPictureWithoutSound(video)) {
+-            if (this.config.playElsewhere?.('sound')) return;
+             // Its next start goes to the relay first, as at the metadata.
+             if ((this.config.bridge ?? readAudioRelayBridge)())
+                 rememberSoundlessFilm(this.source.url);
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts
+index 75625aff..2ab360b3 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts
+@@ -59,11 +59,6 @@ export interface HtmlVideoAudioRelayConfig {
+      * an account was cut; nothing restarts before `resumeCut`.
+      */
+     readonly onCut?: (url: string) => void;
+-    /**
+-     * The film plays without its sound, or its picture. True: the phone app's
+-     * own player has it now (`PhoneFilms`), and no relay is to open.
+-     */
+-    readonly playElsewhere?: (missing: 'sound' | 'picture') => boolean;
+ }
+ 
+ export interface ActiveRelay {
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
+index 15bbca10..9f6b2191 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
+@@ -1,13 +1,9 @@
+-import { signal } from '@angular/core';
+-import { TestBed } from '@angular/core/testing';
+ import { By } from '@angular/platform-browser';
+ import {
+     PlaybackDiagnosticCode,
+     type PlaybackDiagnostic,
+ } from '@iptvnator/playback/util';
+ import type { PlaceAfterCut } from '@iptvnator/services';
+-import type { PhoneVideoReport } from '../phone-player/phone-video.model';
+-import { PLAYER_PREFERRED_LANGUAGES } from '../player-controls/preferred-language';
+ import {
+     MockHls,
+     TEST_CHANNEL,
+@@ -619,254 +615,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
+         );
+     });
+ 
+-    /**
+-     * APK-MOBILE.md, 4.19: Android's own player takes the films the page
+-     * cannot read, and nothing else (the rule itself: `phone-films.ts`).
+-     */
+-    describe('in the phone app, with Android’s own player', () => {
+-        const page = globalThis as { AuroraPhone?: unknown };
+-        const RELAY = 'http://127.0.0.1:5000/audio-relay/tok';
+-        let tell: jest.Mock;
+-        /** The film and the number of the last order given to Android. */
+-        let last: Pick<PhoneVideoReport, 'film' | 'order'>;
+-        /** A film of its own for each test: what failed is remembered. */
+-        let film: string;
+-        let films = 0;
+-
+-        beforeEach(() => {
+-            tell = jest.fn((to, _order, details) => {
+-                if (to === 'engine') last = details;
+-            });
+-            page.AuroraPhone = { tell, player: true };
+-            film = `https://example.test/movie/${(films += 1)}`;
+-            mpegTsIsSupported.mockReturnValue(true);
+-            TestBed.configureTestingModule({
+-                providers: [
+-                    {
+-                        provide: PLAYER_PREFERRED_LANGUAGES,
+-                        useValue: {
+-                            audio: signal('fr'),
+-                            subtitles: signal(''),
+-                        },
+-                    },
+-                ],
+-            });
+-        });
+-
+-        afterEach(() => {
+-            cleanupSharedControlsTests(fixtures);
+-            delete page.AuroraPhone;
+-        });
+-
+-        function open(url: string, audioCodec: string, isLive = false) {
+-            const { component, fixture } = renderSharedControls(
+-                HtmlVideoPlayerComponent,
+-                fixtures
+-            );
+-            const video = component.videoPlayer.nativeElement;
+-            // A phone's player, the only box Android's picture shows through.
+-            fixture.nativeElement.classList.add('player-shell--phone');
+-            const issues: PlaybackDiagnostic[] = [];
+-            component.playbackIssue.subscribe(
+-                (issue) => issue && issues.push(issue)
+-            );
+-            const setSource = observeBridgeSourceBinding(component);
+-            /** Where the view above wants the film; it moves as it plays. */
+-            const startTime = jest.fn(() => 42);
+-            const askPlace = jest.fn(
+-                async (): Promise<PlaceAfterCut> => 'free'
+-            );
+-            const play = (next: string, live: boolean) => {
+-                fixture.componentRef.setInput('isLive', live);
+-                fixture.componentRef.setInput('channel', {
+-                    ...TEST_CHANNEL,
+-                    url: next,
+-                });
+-                fixture.detectChanges();
+-            };
+-            fixture.componentRef.setInput('startTime', startTime);
+-            fixture.componentRef.setInput('askPlace', askPlace);
+-            fixture.componentRef.setInput('audioCodec', audioCodec);
+-            play(url, isLive);
+-            return {
+-                askPlace,
+-                fixture,
+-                issues,
+-                play,
+-                startTime,
+-                video,
+-                source: () =>
+-                    video.querySelector('source')?.getAttribute('src') ?? null,
+-                /** Whose tracks our menus show. */
+-                menus: () => setSource.mock.lastCall?.[0].kind,
+-            };
+-        }
+-
+-        /** What Android was asked since the last time. */
+-        const asked = () =>
+-            tell.mock.calls
+-                .splice(0)
+-                .filter(([order]) => order === 'engine')
+-                .map(([, name, { url, at, language }]) =>
+-                    url === undefined ? name : [name, url, at, language]
+-                );
+-
+-        /** What Android says of the film it was asked last. */
+-        function report(more: Partial<PhoneVideoReport>): void {
+-            const said: PhoneVideoReport = {
+-                film: last.film,
+-                order: last.order,
+-                state: 'waiting',
+-                wanted: true,
+-                moving: false,
+-                at: 42,
+-                duration: 100,
+-                seekable: true,
+-                heldFrom: 0,
+-                heldTo: 0,
+-                width: 0,
+-                height: 0,
+-                sounds: [],
+-                captions: [],
+-                ...more,
+-            };
+-            window.dispatchEvent(
+-                new CustomEvent('aurora:app', {
+-                    detail: { order: 'engine', args: [said] },
+-                })
+-            );
+-        }
+-
+-        /** The account answers, and what waited for it is done. */
+-        const answered = () => new Promise((resolve) => setTimeout(resolve));
+-
+-        it('gives it a film whose sound the page cannot read, where it is wanted', () => {
+-            const url = `${film}.mkv`;
+-            const { fixture, menus, source, video } = open(url, 'dts');
+-
+-            expect(asked()).toEqual([['open', url, 42, 'fr'], 'play']);
+-            expect(menus()).toBe('phone');
+-            expect(video.currentSrc).toBe(url);
+-            expect(source()).toBeNull();
+-
+-            fixture.destroy();
+-            expect(asked()).toEqual(['close']);
+-            expect(Object.getOwnPropertyNames(video)).not.toContain(
+-                'currentTime'
+-            );
+-        });
+-
+-        it('keeps the other films, and every channel, in the page', () => {
+-            const usual = open(`${film}.mkv`, 'aac');
+-            expect(asked()).toEqual([]);
+-            expect(usual.menus()).toBe('native');
+-            expect(usual.source()).toBe(`${film}.mkv`);
+-
+-            // A channel after a film of Android's: its connection goes first.
+-            const { menus, play } = open(`${film}-dts.mkv`, 'dts');
+-            expect(asked()).toHaveLength(2);
+-            play('https://example.test/live/1.ts', true);
+-            expect(asked()).toEqual(['close']);
+-            expect(menus()).toBe('mpegts');
+-            expect(mpegTsInstances).toHaveLength(1);
+-        });
+-
+-        it('gives it a film the page says it cannot read, once its place is free', async () => {
+-            const url = `${film}.ts`;
+-            const { askPlace, issues, menus, startTime } = open(url, 'aac');
+-            expect(menus()).toBe('mpegts');
+-
+-            mpegTsInstances[0].emit(
+-                'error',
+-                'MediaError',
+-                'CodecUnsupported',
+-                {}
+-            );
+-            expect(askPlace).toHaveBeenCalledTimes(1);
+-            expect(asked()).toEqual([]);
+-            // Where it was, whatever the view says by then.
+-            startTime.mockReturnValue(0);
+-            await answered();
+-            expect(asked()).toEqual([['open', url, 42, 'fr'], 'play']);
+-            expect(menus()).toBe('phone');
+-            expect(mpegTsInstances[0].destroy).toHaveBeenCalledTimes(1);
+-            expect(issues).toEqual([]);
+-        });
+-
+-        it('opens nothing once closed, whatever the account answers', async () => {
+-            const { fixture } = open(`${film}.ts`, 'aac');
+-            mpegTsInstances[0].emit(
+-                'error',
+-                'MediaError',
+-                'CodecUnsupported',
+-                {}
+-            );
+-            fixture.destroy();
+-            await answered();
+-            expect(asked()).toEqual([]);
+-        });
+-
+-        it('gives it a film the page reads without a sound', () => {
+-            const url = `${film}.mkv`;
+-            const { source, video } = open(url, 'aac');
+-            expect(source()).toBe(url);
+-
+-            // jsdom lists no sound of it.
+-            expect(video).toHaveProperty('audioTracks.length', 0);
+-            video.dispatchEvent(new Event('loadedmetadata'));
+-            expect(asked()).toEqual([['open', url, 42, 'fr'], 'play']);
+-            expect(source()).toBeNull();
+-        });
+-
+-        it.each(['alone', 'with the PC’s relay'])(
+-            'takes a film back that Android cannot open, at its second (the page %s)',
+-            async (how) => {
+-                const relayed = how !== 'alone';
+-                if (relayed) {
+-                    Object.assign(window.electron, {
+-                        closeAudioRelay: jest.fn().mockResolvedValue(undefined),
+-                        openAudioRelay: jest.fn().mockResolvedValue({
+-                            ok: true,
+-                            token: 'tok',
+-                            url: RELAY,
+-                        }),
+-                    });
+-                }
+-                const url = `${film}.mkv`;
+-                const { issues, source, startTime, video } = open(url, 'dts');
+-                report({});
+-                startTime.mockReturnValue(0);
+-                asked();
+-
+-                report({
+-                    state: 'failed',
+-                    error: { code: 4, message: 'picture' },
+-                });
+-                await answered();
+-                expect(asked()).toEqual(['close']);
+-                expect(issues).toEqual([]);
+-                if (relayed) {
+-                    expect(source()).toBe(`${RELAY}?start=42`);
+-                    return;
+-                }
+-                expect(source()).toBe(url);
+-                video.dispatchEvent(new Event('loadedmetadata'));
+-                expect(video.currentTime).toBe(42);
+-            }
+-        );
+-
+-        it('says a film of Android’s that was cut', () => {
+-            const { issues } = open(`${film}.mkv`, 'dts');
+-            report({
+-                state: 'failed',
+-                error: { code: 2, message: 'connection' },
+-            });
+-            expect(issues.map(({ code }) => code)).toEqual([
+-                PlaybackDiagnosticCode.NetworkError,
+-            ]);
+-        });
+-    });
+-
+     /**
+      * APK-MOBILE.md, 3.19: « Une chaîne en direct, écran éteint : la connexion à
+      * ton fournisseur se ferme tout de suite […] au retour, la chaîne repart au
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index 7723f5b8..44b1421a 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -70,6 +70,7 @@ import {
+     HtmlVideoMpegTs,
+     type HtmlVideoMpegTsConfig,
+ } from './html-video-mpegts';
++import { emitChannelNotReopened } from './html-video-player-diagnostics';
+ import {
+     HtmlVideoPlayerControlsBridge,
+     type HtmlVideoControlsSource,
+@@ -77,7 +78,6 @@ import {
+ import { htmlVideoRelayControls } from './html-video-player-relay-controls';
+ import { filmForRelay, relaySourceReach } from './html-video-relay-source';
+ import { followPhoneLive } from './phone-live-connection';
+-import { HtmlVideoPhoneFilms } from '../phone-player/html-video-phone-films';
+ import { SlowPlaybackNoticeComponent } from './slow-playback-notice.component';
+ import type { HearPlayerTime } from '../playback-history/player-time-update';
+ import { SubtitlePictureComponent } from './subtitle-picture.component';
+@@ -188,13 +188,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+     );
+     /** mpegts.js for raw MPEG-TS streams, back after a live cut (H26-5-1b) */
+     private readonly mpegTs = new HtmlVideoMpegTs(this.engineConfig);
+-    /** The phone app's own player, for what the page cannot read (4.19). */
+-    private readonly phone = new HtmlVideoPhoneFilms(
+-        this.engineConfig,
+-        this,
+-        this.preferredLanguages,
+-        (session) => this.bindControlsSource({ kind: 'phone', session })
+-    );
+     /** The phone app, hidden: a channel gives its connection back (3.19). */
+     private readonly phoneLive = followPhoneLive({
+         video: () => this.videoPlayer.nativeElement,
+@@ -207,7 +200,11 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+         },
+         askPlace: () => this.askPlace(),
+         tune: () => this.playChannel(this.channel),
+-        fail: () => this.phone.sayNotReopened(),
++        fail: () =>
++            emitChannelNotReopened(
++                this.channel.url + (this.channel.epgParams ?? ''),
++                (issue) => this.playbackIssue.emit(issue)
++            ),
+     });
+     /** Shaka session for DASH (.mpd) streams, created on first use */
+     private shakaSession: ShakaVideoSession | null = null;
+@@ -314,11 +311,9 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+     /**
+      * Starts to play the given channel
+      * @param channel given channel object
+-     * @param at its second, when it changes players on the way (4.19)
+      */
+-    playChannel(channel: Channel, at?: number): void {
++    playChannel(channel: Channel): void {
+         this.phoneLive.forget();
+-        this.phone.films.opens(at);
+         this.stopSource();
+         if (channel.url) {
+             this.playbackIssue.emit(null);
+@@ -333,7 +328,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+             // receives the channel. Re-issuing the three-header call here
+             // would overwrite that richer override.
+ 
+-            if (this.phone.start(url)) return;
+             if (sourceKind === PlaybackSourceKind.Dash) {
+                 const session = this.getShakaSession();
+                 this.bindControlsSource({ kind: 'shaka', session });
+@@ -392,7 +386,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+         this.clearControlsSource();
+         this.mpegTs.stop();
+         this.hls.stop();
+-        this.phone.stop();
+         this.shakaSession?.stop();
+         clearNativeVideoSources(this.videoPlayer.nativeElement);
+     }
+@@ -433,10 +426,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+      */
+     private emitPlaybackIssue(issue: PlaybackDiagnostic | null): void {
+         const moment = issue ? this.videoSession?.moment() : undefined;
+-        const said = issue && moment ? { ...issue, moment } : issue;
+-        // Android's player may read what the page's cannot, or the reverse.
+-        if (!said || !this.phone.films.makesUpFor(said))
+-            this.playbackIssue.emit(said);
++        this.playbackIssue.emit(issue && moment ? { ...issue, moment } : issue);
+     }
+ 
+     /**
+@@ -459,7 +449,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+         this.videoSession = null;
+         this.mpegTs.stop();
+         this.hls.stop();
+-        this.phone.destroy();
+         this.shakaSession?.destroy();
+         this.shakaSession = null;
+     }
+@@ -468,7 +457,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+         this.videoSession ??= new HtmlVideoElementSession({
+             video: this.videoPlayer.nativeElement,
+             getChannelUrl: () => this.channel?.url,
+-            getStartTime: () => this.phone.films.startTime(),
++            getStartTime: () => this.startTime(),
+             emitPlaybackIssue: (issue) => this.emitPlaybackIssue(issue),
+             emitTimeUpdate: (value) => this.hearTime()?.(value),
+             emitPlaybackEnded: () => this.playbackEnded.emit(),
+@@ -485,9 +474,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+     private getAudioRelay(): HtmlVideoAudioRelay {
+         this.audioRelay ??= new HtmlVideoAudioRelay({
+             video: this.videoPlayer.nativeElement,
+-            getStartTime: () => this.phone.films.startTime(),
++            getStartTime: () => this.startTime(),
+             onChange: () => this.controlsAdapter.refresh(),
+-            playElsewhere: (missing) => this.phone.films.playWhole(missing),
+             play: () => this.handlePlayOperation(),
+             // C329 a: on the phone, the PC's relay through its server.
+             bridge: () => readAudioRelayBridge() ?? hostedAudioRelayBridge(),
+@@ -502,9 +490,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+             wantedSound: () =>
+                 titleWantedSound(this.titleSource, this.preferredLanguages),
+             // 3R-SAUT-BLOQUE-RELAIS-F4: « Ton fournisseur ne répond pas ».
+-            ...relaySourceReach(
+-                this.probes,
+-                this.engineConfig.emitPlaybackIssue
++            ...relaySourceReach(this.probes, (issue) =>
++                this.emitPlaybackIssue(issue)
+             ),
+         });
+         return this.audioRelay;
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
+index b11867fe..22309a85 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
+@@ -1,4 +1,5 @@
+ import { Clipboard } from '@angular/cdk/clipboard';
++import { Component, input, output } from '@angular/core';
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { TranslateModule } from '@ngx-translate/core';
+ import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+@@ -11,7 +12,6 @@ import {
+     InlinePlayerPhone,
+     readPhoneChrome,
+ } from './inline-player-phone';
+-import { StubWebPlayerViewComponent } from './portal-inline-player.spec-stubs';
+ 
+ // The fiches' player on a phone (T-TEL-LECTEUR; Hugo, 7 Dec 2026 at 21:10,
+ // #2184: « termine aussi toute la maquette du téléphone »): the whole black
+@@ -603,6 +603,31 @@ function setMatchMedia(value: typeof window.matchMedia | undefined): void {
+     });
+ }
+ 
++@Component({
++    selector: 'app-web-player-view',
++    template: '',
++})
++class StubWebPlayerViewComponent {
++    readonly playbackSessionKey = input<unknown>();
++    readonly streamUrl = input<unknown>();
++    readonly title = input<unknown>();
++    readonly mediaTitle = input<unknown>();
++    readonly upNext = input<unknown>();
++    readonly playback = input<unknown>();
++    readonly volume = input<unknown>();
++    readonly startTime = input<unknown>();
++    readonly seriesNavigation = input<unknown>();
++    readonly alternativeSources = input<unknown>();
++    readonly providerSilent = input(false);
++    readonly alternativeSourceRequested = output<string>();
++    readonly sourceCheckRequested = output<string>();
++    readonly playbackFailed = output<unknown>();
++    readonly hearTime = input<unknown>(null);
++    readonly playbackEnded = output<void>();
++    readonly previousEpisodeRequested = output<void>();
++    readonly nextEpisodeRequested = output<void>();
++}
++
+ const PLAYBACK: ResolvedPortalPlayback = {
+     streamUrl: 'https://example.test/movie/7.mp4',
+     title: 'Allen',
+@@ -682,13 +707,6 @@ describe('the fiches’ player on a phone: ‹', () => {
+ 
+         const shell = host.querySelector('.player-shell');
+         expect(shell?.classList.contains('player-shell--phone')).toBe(true);
+-        // Already there when its first film opens: Android's player takes a
+-        // film only through that box (`PhoneVideoWindow.canOpen`, 4.19).
+-        expect(
+-            host.querySelector<HTMLElement>('app-web-player-view')?.dataset[
+-                'bornInPhoneBox'
+-            ]
+-        ).toBe('true');
+         expect(host.querySelector('.player-shell__header')).toBeNull();
+         expect(
+             host.querySelector('.player-shell__phone-title-primary')
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-label.ts b/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-label.ts
+index b57b2275..5cab4540 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-label.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-label.ts
+@@ -37,7 +37,7 @@ export function filmSubtitleLanguage(
+  * (« French SDH - SubRip » → « Français · SDH », 3R-NOMS-PISTES-REDITE-F5).
+  */
+ export function filmSubtitleLabel(
+-    described: Pick<AudioRelaySubtitleTrack, 'language' | 'title'>,
++    described: AudioRelaySubtitleTrack,
+     locale: string
+ ): string {
+     const raw = textOf(described.language).trim();
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.auto.ts b/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.auto.ts
+index acc79fd0..911d3f79 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.auto.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.auto.ts
+@@ -43,22 +43,17 @@ export function playingSoundLanguage(video: HTMLVideoElement): string | null {
+     }
+ }
+ 
+-/** A track of the element, or of the phone app's player. */
+-type FilmSubtitleFacts = Pick<TextTrack, 'label' | 'language'> & {
+-    readonly forced?: boolean;
+-};
+-
+ /**
+  * The film's track that shows by itself, in the interface's language
+  * (`locale`): the first one not forced (else a forced one) when the sound is
+  * in another language; only a forced one when the sound is in this language
+  * or unknown — never French subtitles over a French sound.
+  */
+-export function preferredFilmSubtitle<T extends FilmSubtitleFacts>(
+-    tracks: readonly T[],
++export function preferredFilmSubtitle(
++    tracks: readonly TextTrack[],
+     locale: string,
+     sound: string
+-): T | undefined {
++): TextTrack | undefined {
+     const language = baseLanguage(languageTag(locale));
+     if (!language) return undefined;
+     const own = tracks.filter(
+@@ -82,9 +77,9 @@ export function anyTextTrackShows(video: HTMLVideoElement): boolean {
+     return false;
+ }
+ 
+-/** Marked so in the film, or its title says it: the label keeps that title. */
+-function isForcedTrack(track: FilmSubtitleFacts): boolean {
+-    return track.forced === true || saysForced(track.label);
++/** Its title says « forced »: the film's track label keeps that title. */
++function isForcedTrack(track: TextTrack): boolean {
++    return saysForced(track.label);
+ }
+ 
+ /**
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts b/libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts
+index 3e455803..2171d85d 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts
+@@ -1,23 +1,19 @@
+ import type Hls from 'hls.js';
+-import type { PhoneVideoSession } from '../phone-player/phone-video.model';
+ import type { PlayerTrack } from '../player-controls/player-controls.model';
+ import type { SubtitleFrameRate } from '../player-controls/subtitle-style';
+ import type { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
+ import type { ExternalSubtitleFile } from './external-subtitle-cues.util';
+-import type { WebVideoEngineTracks } from './web-video-engine-tracks';
+ import { WebVideoExternalSubtitles } from './web-video-external-subtitles';
+ import { WebVideoHlsControls } from './web-video-hls-controls';
+ import { WebVideoNativeAudioTracks } from './web-video-native-audio-tracks';
+ import { WebVideoNativeTextTracks } from './web-video-native-text-tracks';
+-import { WebVideoPhoneControls } from './web-video-phone-controls';
+ import { WebVideoShakaControls } from './web-video-shaka-controls';
+ 
+ export type WebVideoControlsSource =
+     | { kind: 'native' }
+     | { kind: 'mpegts' }
+     | { kind: 'hls'; hls: Hls }
+-    | { kind: 'shaka'; session: ShakaVideoSession }
+-    | { kind: 'phone'; session: PhoneVideoSession };
++    | { kind: 'shaka'; session: ShakaVideoSession };
+ 
+ export interface WebVideoSourceTracksConfig {
+     video: HTMLVideoElement;
+@@ -77,13 +73,10 @@ export class WebVideoSourceTracks {
+     private readonly config: WebVideoSourceTracksConfig;
+     private readonly hlsControls: WebVideoHlsControls;
+     private readonly shakaControls: WebVideoShakaControls;
+-    private readonly phoneControls: WebVideoPhoneControls;
+     private readonly nativeTextTracks: WebVideoNativeTextTracks;
+     private readonly nativeAudioTracks: WebVideoNativeAudioTracks;
+     private readonly externalSubtitles: WebVideoExternalSubtitles;
+     private source: WebVideoControlsSource | null = null;
+-    /** The bound source's own tracks; null: the element lists them. */
+-    private engine: WebVideoEngineTracks | null = null;
+     private sourceGeneration = 0;
+     private playbackStarted = false;
+     private playingListener: (() => void) | null = null;
+@@ -107,10 +100,6 @@ export class WebVideoSourceTracks {
+             refresh,
+             playbackStarted,
+         });
+-        this.phoneControls = new WebVideoPhoneControls({
+-            showCaptions: config.showCaptions,
+-            refresh,
+-        });
+         this.externalSubtitles = new WebVideoExternalSubtitles({
+             getVideo: () => this.config.video,
+             deselectEngineSubtitles: () => this.applyEngineSubtitleTrack(-1),
+@@ -180,14 +169,9 @@ export class WebVideoSourceTracks {
+         // A new source starts unsettled so its own defaults are seeded again.
+         this.playbackStarted = false;
+         if (source.kind === 'hls') {
+-            this.engine = this.hlsControls;
+             this.hlsControls.bind(source.hls);
+         } else if (source.kind === 'shaka') {
+-            this.engine = this.shakaControls;
+             this.shakaControls.bind(source.session);
+-        } else if (source.kind === 'phone') {
+-            this.engine = this.phoneControls;
+-            this.phoneControls.bind(source.session);
+         } else {
+             // Native files, the audio relay and mpegts.js all play in the
+             // element itself: its own track lists are the source's tracks.
+@@ -201,8 +185,10 @@ export class WebVideoSourceTracks {
+             return;
+         }
+ 
+-        if (this.engine) {
+-            this.engine.refreshInputs();
++        if (this.source?.kind === 'hls') {
++            this.hlsControls.refreshInputs();
++        } else if (this.source?.kind === 'shaka') {
++            this.shakaControls.refreshInputs();
+         } else if (this.source) {
+             this.nativeTextTracks.refreshInputs();
+         }
+@@ -249,7 +235,12 @@ export class WebVideoSourceTracks {
+     }
+ 
+     getAudioTracks(): PlayerTrack[] {
+-        if (this.engine) return this.engine.getAudioTracks();
++        if (this.source?.kind === 'hls') {
++            return this.hlsControls.getAudioTracks();
++        }
++        if (this.source?.kind === 'shaka') {
++            return this.shakaControls.getAudioTracks();
++        }
+         if (!this.source) return [];
+         const own = this.nativeAudioTracks.getAudioTracks();
+         // C416 A: the element lists none — the PC's reading, if any.
+@@ -257,8 +248,10 @@ export class WebVideoSourceTracks {
+     }
+ 
+     setAudioTrack(id: number): void {
+-        if (this.engine) {
+-            this.engine.setAudioTrack(id);
++        if (this.source?.kind === 'hls') {
++            this.hlsControls.setAudioTrack(id);
++        } else if (this.source?.kind === 'shaka') {
++            this.shakaControls.setAudioTrack(id);
+         } else if (this.source) {
+             if (this.nativeAudioTracks.getAudioTracks().length > 0)
+                 this.nativeAudioTracks.setAudioTrack(id);
+@@ -267,16 +260,32 @@ export class WebVideoSourceTracks {
+     }
+ 
+     getQualityLevels(): PlayerTrack[] {
++        if (this.source?.kind === 'hls') {
++            return this.hlsControls.getQualityLevels();
++        }
++        if (this.source?.kind === 'shaka') {
++            return this.shakaControls.getQualityLevels();
++        }
+         // Native and raw MPEG-TS sources carry a single video rendition.
+-        return this.engine?.getQualityLevels() ?? [];
++        return [];
+     }
+ 
+     setQualityLevel(id: number): void {
+-        this.engine?.setQualityLevel(id);
++        if (this.source?.kind === 'hls') {
++            this.hlsControls.setQualityLevel(id);
++        } else if (this.source?.kind === 'shaka') {
++            this.shakaControls.setQualityLevel(id);
++        }
+     }
+ 
+     isAutoQualityEnabled(): boolean {
+-        return this.engine?.isAutoQualityEnabled() ?? true;
++        if (this.source?.kind === 'hls') {
++            return this.hlsControls.isAutoQualityEnabled();
++        }
++        if (this.source?.kind === 'shaka') {
++            return this.shakaControls.isAutoQualityEnabled();
++        }
++        return true;
+     }
+ 
+     getSubtitleTracks(): PlayerTrack[] {
+@@ -353,13 +362,20 @@ export class WebVideoSourceTracks {
+     }
+ 
+     private getEngineSubtitleTracks(): PlayerTrack[] {
+-        if (this.engine) return this.engine.getSubtitleTracks();
++        if (this.source?.kind === 'hls') {
++            return this.hlsControls.getSubtitleTracks();
++        }
++        if (this.source?.kind === 'shaka') {
++            return this.shakaControls.getSubtitleTracks();
++        }
+         return this.source ? this.nativeTextTracks.getSubtitleTracks() : [];
+     }
+ 
+     private applyEngineSubtitleTrack(id: number): void {
+-        if (this.engine) {
+-            this.engine.setSubtitleTrack(id);
++        if (this.source?.kind === 'hls') {
++            this.hlsControls.setSubtitleTrack(id);
++        } else if (this.source?.kind === 'shaka') {
++            this.shakaControls.setSubtitleTrack(id);
+         } else if (this.source) {
+             this.nativeTextTracks.setSubtitleTrack(id);
+         }
+@@ -371,9 +387,10 @@ export class WebVideoSourceTracks {
+         // Their delay went back to 0: the film's lines with it. And the
+         // relay, made after the controls, learns here what was remembered.
+         this.passSettingsToFilm();
+-        if (this.engine) {
+-            this.engine.clear();
+-            this.engine = null;
++        if (this.source?.kind === 'hls') {
++            this.hlsControls.clear();
++        } else if (this.source?.kind === 'shaka') {
++            this.shakaControls.clear();
+         } else if (this.source) {
+             this.nativeTextTracks.clear();
+             this.nativeAudioTracks.clear();

@@ -1,12 +1,4 @@
 import { Clipboard } from '@angular/cdk/clipboard';
-import {
-    Component,
-    ElementRef,
-    inject,
-    input,
-    OnInit,
-    output,
-} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
@@ -19,6 +11,7 @@ import {
     InlinePlayerPhone,
     readPhoneChrome,
 } from './inline-player-phone';
+import { StubWebPlayerViewComponent } from './portal-inline-player.spec-stubs';
 
 // The fiches' player on a phone (T-TEL-LECTEUR; Hugo, 7 Dec 2026 at 21:10,
 // #2184: « termine aussi toute la maquette du téléphone »): the whole black
@@ -608,40 +601,6 @@ function setMatchMedia(value: typeof window.matchMedia | undefined): void {
         writable: true,
         value,
     });
-}
-
-@Component({
-    selector: 'app-web-player-view',
-    template: '',
-})
-class StubWebPlayerViewComponent implements OnInit {
-    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-    readonly playbackSessionKey = input<unknown>();
-    readonly streamUrl = input<unknown>();
-    readonly title = input<unknown>();
-    readonly mediaTitle = input<unknown>();
-    readonly upNext = input<unknown>();
-    readonly playback = input<unknown>();
-    readonly volume = input<unknown>();
-    readonly startTime = input<unknown>();
-    readonly seriesNavigation = input<unknown>();
-    readonly alternativeSources = input<unknown>();
-    readonly providerSilent = input(false);
-    readonly alternativeSourceRequested = output<string>();
-    readonly sourceCheckRequested = output<string>();
-    readonly playbackFailed = output<unknown>();
-    readonly hearTime = input<unknown>(null);
-    readonly playbackEnded = output<void>();
-    readonly previousEpisodeRequested = output<void>();
-    readonly nextEpisodeRequested = output<void>();
-
-    /** The box it is born in, before anything plays (4.19). */
-    ngOnInit(): void {
-        const { nativeElement } = this.host;
-        nativeElement.dataset['bornInPhoneBox'] = String(
-            nativeElement.closest('.player-shell--phone') !== null
-        );
-    }
 }
 
 const PLAYBACK: ResolvedPortalPlayback = {
