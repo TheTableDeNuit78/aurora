@@ -668,7 +668,6 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
         });
 
         it('plays the channel after or before the playing one, looping at both ends', () => {
-            expect(component.canZap()).toBe(true);
             expect(component.zapChannel('next')).toBe(true);
             expect(storeMock.dispatch).toHaveBeenLastCalledWith(
                 setActiveChannelDispatch(nextChannel)
@@ -700,14 +699,6 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
                 },
             ],
             ['a single channel', () => channels.set([sampleChannel])],
-            [
-                'the playing channel alone, listed twice',
-                () =>
-                    channels.set([
-                        sampleChannel,
-                        { ...sampleChannel, id: 'channel-1-again' } as Channel,
-                    ]),
-            ],
             ['no playing channel', () => activeChannel.set(null)],
             [
                 'a playing channel outside the list',
@@ -716,7 +707,6 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
         ])('leaves the key to its fallback for %s', (_label, arrange) => {
             arrange();
 
-            expect(component.canZap()).toBe(false);
             expect(component.zapChannel('next')).toBe(false);
             expect(component.zapChannel('previous')).toBe(false);
             expect(storeMock.dispatch).not.toHaveBeenCalled();

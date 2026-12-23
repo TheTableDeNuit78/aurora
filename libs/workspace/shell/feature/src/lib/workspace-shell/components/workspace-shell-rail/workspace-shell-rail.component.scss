@@ -324,18 +324,6 @@
     margin-left: 0;
 }
 
-// Idea 166: the Firebase backup stopped, on the Settings button.
-.bar-dot {
-    position: absolute;
-    top: 2px;
-    right: 2px;
-    width: 9px;
-    height: 9px;
-    border-radius: 999px;
-    background: var(--app-danger-text, #ff5d67);
-    pointer-events: none;
-}
-
 // The round buttons: "More" and Settings (the header draws its own, the
 // search's magnifier among them, with the same rule).
 .app-rail .bar-round {

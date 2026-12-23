@@ -60,7 +60,6 @@ import {
     stopCastBeforeQuit,
 } from '../events/cast.events';
 import { registerConnectivityGuardHandlers } from '../events/connectivity-guard.events';
-import { registerErrorReportHandlers } from '../events/error-report.events';
 import { openConnectionsAhead } from '../services/connections-ahead';
 import { traceStartupPhase } from '../services/debug-trace';
 import { databaseWorkerClient } from '../services/database-worker-client';
@@ -131,8 +130,6 @@ export function bootstrapDeferredEvents(): void {
     registerM3uSourceProbe();
     registerSourceProbeCancellation();
     registerConnectivityGuardHandlers();
-    // IDEE-199: « Copier le rapport » of the settings.
-    registerErrorReportHandlers();
     // Idea 172: the connection a fiche's film starts on, open before its click.
     openConnectionsAhead();
     // 3R-FIREBASE: Settings → Backup's commands (nothing starts here).

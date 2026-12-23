@@ -152,25 +152,6 @@ describe('GridListComponent — the old list view of Direct (auroraTiles + listR
         ).not.toBeNull();
     });
 
-    it('says after the name what a channel really sent, once it was watched (idea 50)', () => {
-        fixture.componentRef.setInput('seenQuality', (id: number) =>
-            id === 3 ? '4K' : null
-        );
-        const [golf, , bolivia] = render();
-        expect(
-            Array.from(bolivia.querySelectorAll('.channel-row-name > *')).map(
-                (part) => [part.className, part.textContent?.trim()]
-            )
-        ).toEqual([
-            ['channel-row-title', 'BOLIVIA'],
-            ['channel-row-seen', '4K'],
-        ]);
-        expect(bolivia.getAttribute('aria-label')).toBe(
-            'BOLIVIA 4K, Noticias de la mañana'
-        );
-        expect(golf.querySelector('.channel-row-seen')).toBeNull();
-    });
-
     it('opens the channel on a click, and its star, after the row, toggles without opening it', () => {
         const opened: GridListItem[] = [];
         const toggled: GridListItem[] = [];

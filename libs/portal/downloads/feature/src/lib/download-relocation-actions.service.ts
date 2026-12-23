@@ -14,7 +14,7 @@ import {
 } from './library/download-relocation';
 
 /**
- * What the page does of « Déplacer vers… » and « Retrouver le fichier… »
+ * What the page does of « Déplacer vers… » and « Retrouver… »
  * (idea 145): the files are busy until Electron answers, then one message
  * says what moved and what stayed, and why.
  */

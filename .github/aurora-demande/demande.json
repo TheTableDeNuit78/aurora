@@ -1,83 +1,35 @@
 {
- "source": "4f0084d8014c489e31dcdd2313d2e416aa84dd85",
+ "source": "dbd4d1409c6d9df0549d48cb6f802f9a5c1f668f",
  "lots": [
-  "f3",
-  "lot-suite.json",
+  "commit",
+  "download-transfer-slow.spec.ts",
   "e2e.json"
  ],
- "base": "b546fee7af0328dda2dee8402bc9d78799c735ae",
- "copie": "f3",
+ "base": "ad694526b788ed9b8b0fa383e5260920fbbe9d36",
+ "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-download-releve-1.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "image-au-dessus-de-la-barre.png"
-   ],
-   "captures": "apres"
-  }
- ],
- "fausses": [
+   "telephone": false
+  },
   {
-   "id": "releve",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-download-releve-2.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "nom": "PAS UN DÉFAUT : le relevé de la 3, il doit passer ; s'il tombe, son message RELEVE"
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-download-releve-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
+   "apps/electron-backend/src/app/events/database/download-transfer-slow.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "suite-son-sans-le-titre",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
-    ],
-    "tombe": "reads the file while the relay gives its sound; one it cannot read, it does not insist and shows what was seen",
-    "dit": ""
-   },
-   {
-    "id": "suite-son-sans-video",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
-    ],
-    "tombe": "reads the file while the relay gives its sound; one it cannot read, it does not insist and shows what was seen",
-    "dit": ""
-   },
-   {
-    "id": "suite-son-garde-le-relais",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
-    ],
-    "tombe": "reads the file while the relay gives its sound; one it cannot read, it does not insist and shows what was seen",
-    "dit": ""
-   },
-   {
-    "id": "suite-rangees-allumees-au-pc",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
-    ],
-    "tombe": "keeps every card on the PC",
-    "dit": ""
-   },
-   {
-    "id": "suite-rangees-eteintes-au-doigt",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
-    ],
-    "tombe": "keeps only the rows near the screen by touch",
-    "dit": ""
-   }
-  ],
-  "formes": [
-   "apps/electron-backend-e2e/src/support/late-index-film.fixture.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

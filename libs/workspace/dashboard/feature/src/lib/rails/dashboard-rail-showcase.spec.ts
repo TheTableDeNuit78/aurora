@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { encapsulateStyle } from '@angular/compiler';
+import { DASHBOARD_RAIL_DEFAULT_ORDER } from '@iptvnator/shared/interfaces';
 
 const ROOT = resolve(__dirname, '../../../../../../..');
 const ROWS = ['lib-dashboard-rail', 'lib-dashboard-rail-skeleton'];
@@ -147,12 +148,14 @@ describe('dashboard rail cards, as the old Aurora drew its home rows', () => {
     // What to resume comes first, channels included, right under the
     // showcase (Hugo, 17 Nov 2026 at 20:22: « les trucs reprendre(direct ,
     // film et series ) il faudrait le smettres tout en haut »); the skeleton
-    // that waits for them holds their place, not one further down.
-    it("puts the rows in the old Aurora's order, everything to resume first", () => {
+    // that waits for them holds their place, not one further down. That order
+    // is the one of origin: the page draws the rows in his own (idea 195).
+    it("puts the rows in the old Aurora's order, everything to resume first, unless he chose another", () => {
         const at = (testId: string) => page.indexOf(`'${testId}'`);
         const order = [
             'dashboard-continue-watching-rail',
             'dashboard-recent-live-rail',
+            'dashboard-upcoming-rail',
             'dashboard-live-favorites-rail',
             'dashboard-favorite-vod-rail',
             'dashboard-xtream-recently-added-rail',
@@ -160,11 +163,27 @@ describe('dashboard rail cards, as the old Aurora drew its home rows', () => {
         ].map(at);
         expect(order.every((index) => index > 0)).toBe(true);
         expect([...order].sort((a, b) => a - b)).toEqual(order);
-        const skeleton = page.indexOf(
-            'testId="dashboard-recent-content-rail-skeleton"'
+        // One skeleton per row to resume, each inside its own row.
+        const [films, channels, ...others] = [
+            ...page.matchAll(
+                /recentContentRail\(\) === '(\w+)'\s*\) \{\s*<lib-dashboard-rail-skeleton\s+layout="(\w+)"\s+testId="dashboard-recent-content-rail-skeleton"/g
+            ),
+        ];
+        expect([films.slice(1), channels.slice(1), others]).toEqual([
+            ['continueWatching', 'cover'],
+            ['recentlyWatchedLive', 'channel'],
+            [],
+        ]);
+        expect(films.index).toBeGreaterThan(order[0]);
+        expect(films.index).toBeLessThan(order[1]);
+        expect(channels.index).toBeGreaterThan(order[1]);
+        expect(channels.index).toBeLessThan(order[2]);
+
+        const rows = [...page.matchAll(/<ng-template #(\w+)>/g)];
+        expect(rows.map(([, key]) => key)).toEqual(
+            DASHBOARD_RAIL_DEFAULT_ORDER
         );
-        expect(skeleton).toBeGreaterThan(at('dashboard-recent-live-rail'));
-        expect(skeleton).toBeLessThan(at('dashboard-live-favorites-rail'));
+        expect(page).toContain('@for (rail of railOrder(); track rail)');
     });
 
     it('fades each row in, one after the other, unless motion is reduced', () => {

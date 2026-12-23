@@ -42,11 +42,6 @@ export interface PlayerTrack {
      * `FORCED=YES`, a forced DASH text track), whatever its name says.
      */
     forced?: boolean;
-    /**
-     * Idea 17: subtitles that are pictures (a Blu-ray's, a DVD's) — the
-     * menu says so, and no size nor colour applies to them.
-     */
-    picture?: boolean;
 }
 
 /**
