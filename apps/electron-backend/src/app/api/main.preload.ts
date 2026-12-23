@@ -96,6 +96,7 @@ import type {
     CastPlaybackStatus,
     CastStartPayload,
     VodSourcePin,
+    DownloadNotice,
     WaitedArrivalNotice,
     XtreamCatalogUpdateRequest,
     XtreamCategory,
@@ -123,11 +124,12 @@ const WINDOW_HIDDEN_TO_TRAY = 'WINDOW:HIDDEN_TO_TRAY';
 const WAITED_ARRIVAL_NOTICE_SHOW = 'WAITED_ARRIVAL:NOTICE_SHOW';
 const WAITED_ARRIVAL_NOTICE_CLOSE = 'WAITED_ARRIVAL:NOTICE_CLOSE';
 const WAITED_ARRIVAL_NOTICE_CLICKED = 'WAITED_ARRIVAL:NOTICE_CLICKED';
+const DOWNLOAD_NOTICE_SHOW = 'DOWNLOADS:NOTICE_SHOW';
+const DOWNLOAD_NOTICE_CLICKED = 'DOWNLOADS:NOTICE_CLICKED';
 const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
 const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
 const PLAYBACK_REDEMAND_ASKED = 'PLAYBACK:REDEMAND_ASKED';
 const PLAYBACK_REDEMAND_ANSWERED = 'PLAYBACK:REDEMAND_ANSWERED';
-const PLAYBACK_FILMS_RESTED = 'PLAYBACK:FILMS_RESTED';
 
 // Always answered: before any player is there, nothing holds a request back.
 type FilmMayGoOn = (url: string, cut: boolean) => Promise<boolean>;
@@ -549,6 +551,21 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.on(WAITED_ARRIVAL_NOTICE_CLICKED, handler);
         return () => ipcRenderer.off(WAITED_ARRIVAL_NOTICE_CLICKED, handler);
     },
+    showDownloadNotice: (notice: DownloadNotice) =>
+        ipcRenderer.invoke(DOWNLOAD_NOTICE_SHOW, {
+            title: String(notice?.title ?? ''),
+            body: String(notice?.body ?? ''),
+            actions: (notice?.actions ?? []).map(({ label, front }) => ({
+                label: String(label),
+                front: front === true,
+            })),
+        }),
+    onDownloadNoticeClicked: (callback: (action: number | null) => void) => {
+        const handler = (_event: unknown, action: number | null) =>
+            callback(action);
+        ipcRenderer.on(DOWNLOAD_NOTICE_CLICKED, handler);
+        return () => ipcRenderer.off(DOWNLOAD_NOTICE_CLICKED, handler);
+    },
     setPlaybackKeepAwake: (active: boolean) =>
         ipcRenderer.invoke(PLAYBACK_SET_KEEP_AWAKE, active === true),
     notePlaybackCut: (cut: PlaybackCut) =>
@@ -556,8 +573,6 @@ const electronApi: ElectronBridgeApi = {
     onFilmRedemand: (mayGoOn: FilmMayGoOn) => {
         filmMayGoOn = mayGoOn;
     },
-    filmsRested: (urls: readonly string[]) =>
-        ipcRenderer.send(PLAYBACK_FILMS_RESTED, urls),
     fetchPlaylistByUrl: (
         url: string,
         title?: string,
@@ -692,7 +707,6 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('CONNECTIVITY_GUARD_RESET', { url }),
     resetAllHostConnectivityGuards: () =>
         ipcRenderer.invoke('CONNECTIVITY_GUARD_RESET', { all: true }),
-    copyErrorReport: () => ipcRenderer.invoke('ERROR_REPORT:COPY'),
     xtreamRequest: (payload: {
         userAgent?: string;
         probe?: SourceProbeContext;

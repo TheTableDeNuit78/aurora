@@ -1,25 +1,40 @@
 {
- "source": "f4372eaab549ad613b36164e50ccc647d249e67f",
+ "source": "bd1fca31a9394bbfa773f6012eca38f7a10bd355",
  "lots": [
-  "écran seul, la photo de f1-plateformes-0832",
-  "plateformes-ecran.json"
+  "f2",
+  "lot-qui-lit.json",
+  "e2e-qui-lit.json"
  ],
- "base": "35e614969454590ae6479bb3fd8d5ee20f64347f",
- "copie": "f1",
+ "base": "fc48c72865547b4cfed2326b895745c923750e5d",
+ "copie": "f2",
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [
-    "plateformes-tel-toutes.png",
-    "plateformes-tel-feuille.png",
-    "plateformes-tel-netflix.png",
-    "plateformes-pc-toutes.png",
-    "plateformes-pc-netflix.png",
-    "plateformes-pc-rien.png"
-   ]
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
   }
  ],
- "fausses": []
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/xtream-mock-server/src/app/live-format-fixture.spec.ts",
+   "apps/xtream-mock-server/src/app/looping-live.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "reseau-agent-vide",
+    "specs": [
+     "apps/xtream-mock-server/src/app/looping-live.spec.ts"
+    ],
+    "tombe": "POST /cut-live breaks the live a player is reading",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts",
+   "apps/xtream-mock-server/src/app/live-format-fixture.spec.ts",
+   "apps/xtream-mock-server/src/app/looping-live.spec.ts",
+   "apps/xtream-mock-server/src/app/looping-live.ts"
+  ]
+ }
 }

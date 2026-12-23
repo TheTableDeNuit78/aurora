@@ -265,6 +265,18 @@ export interface ElectronBridgeWindowState {
     isFullScreen: boolean;
 }
 
+/** Windows' notification of the end of his downloads (idea 150). */
+export interface DownloadNotice {
+    readonly title: string;
+    readonly body: string;
+    /** Its buttons, two at most. */
+    readonly actions: readonly {
+        readonly label: string;
+        /** Pressed, it brings Aurora's window back in front. */
+        readonly front: boolean;
+    }[];
+}
+
 /** Windows' notification of titles he was waiting for (4-15-B). */
 export interface WaitedArrivalNotice {
     /** « Arrivé : Dune », or how many arrived. */
@@ -1022,6 +1034,15 @@ export interface ElectronBridgeApi
     /** The notification was clicked; the window is in front again. */
     onWaitedArrivalNoticeClicked?: (callback: () => void) => () => void;
     /**
+     * Idea 150: the end of his downloads, shown as `showWaitedArrivalNotice`
+     * is — never while Aurora is in front of him — with its own buttons.
+     */
+    showDownloadNotice?: (notice: DownloadNotice) => Promise<boolean>;
+    /** The button pressed, by its rank; `null`, the notification itself. */
+    onDownloadNoticeClicked?: (
+        callback: (action: number | null) => void
+    ) => () => void;
+    /**
      * While active, the main process holds a
      * `powerSaveBlocker('prevent-display-sleep')` so the screen stays awake
      * during built-in video playback. The flag is cleared automatically when
@@ -1040,11 +1061,6 @@ export interface ElectronBridgeApi
     onFilmRedemand?: (
         mayGoOn: (url: string, cut: boolean) => Promise<boolean>
     ) => void;
-    /**
-     * IDEE-160: the film of these addresses fell asleep in a long pause, its
-     * place given back: its next request asks `onFilmRedemand` too.
-     */
-    filmsRested?: (urls: readonly string[]) => void;
     fetchPlaylistByUrl: (
         url: string,
         title?: string,
@@ -1178,11 +1194,6 @@ export interface ElectronBridgeApi
      * stubs may leave it out.
      */
     resetAllHostConnectivityGuards?: () => Promise<ElectronBridgeResult>;
-    /**
-     * Puts the errors kept on this PC in the clipboard, everything personal
-     * hidden (IDEE-199), and says how many they are. Optional, as above.
-     */
-    copyErrorReport?: () => Promise<{ success: boolean; errors: number }>;
     xtreamRequest: (
         payload: ElectronBridgeXtreamRequestPayload
     ) => Promise<ElectronBridgeXtreamResult>;

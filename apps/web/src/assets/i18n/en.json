@@ -423,13 +423,6 @@
         "HIDDEN_TITLES_SHOW": "Show again",
         "HIDDEN_TITLES_SHOW_ONE": "Show {{name}} again",
         "HIDDEN_TITLES_MORE": "See the {{count}} others",
-        "CARD_ERROR_REPORT": "Troubleshooting",
-        "ERROR_REPORT": "Error log",
-        "ERROR_REPORT_DESCRIPTION": "Aurora notes its errors in a small file, on your PC. Nothing is sent, and neither your credentials, nor your addresses, nor the titles you watch are written in it. Copy the report, then paste it where you ask for help.",
-        "ERROR_REPORT_COPY": "Copy the report",
-        "ERROR_REPORT_COPIED": "Report copied: paste it in the conversation (Ctrl+V).",
-        "ERROR_REPORT_COPIED_EMPTY": "Report copied. No error noted so far.",
-        "ERROR_REPORT_FAILED": "Not copied, try again.",
         "TITLE": "Settings",
         "SEARCH_RESULTS_TITLE": "Search results",
         "SEARCH_RESULTS_COUNT": "Settings matching “{{query}}”: {{count}}",
@@ -2023,6 +2016,18 @@
             "ACCOUNT_IN_USE": "Your account is in use, or still counts what you played last (some 5 min). It starts on its own.",
             "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
         },
+        "NOTICE": {
+            "FILM": "Your movie is downloaded",
+            "EPISODE": "Your episode is downloaded",
+            "REPLAY": "Your programme is downloaded",
+            "MANY": "{{count}} downloads are done",
+            "FAILED_ONE": "The download failed",
+            "FAILED_MANY": "{{count}} downloads failed",
+            "BOTH": "Your downloads are over",
+            "BOTH_BODY": "Done: {{done}} · Failed: {{failed}}",
+            "WATCH": "Watch",
+            "SEE": "View"
+        },
         "ARCHIVE_RESTART_NOTE": "Archive downloads restart from the beginning after an interruption.",
         "ORDER": {
             "UP": "Move up",
@@ -2112,18 +2117,6 @@
             "HINT": "You've watched this film",
             "HINT_MENU": "You've watched this film (right-click to remove the mark)"
         },
-        "PLATFORMS": {
-            "LABEL": "Platforms",
-            "ALL": "All",
-            "PILL": "Platform",
-            "SHEET": "Platform (source: JustWatch)",
-            "SOURCE": "Most popular first · source: JustWatch",
-            "SEARCHING": "Looking for the platform’s titles…",
-            "EMPTY": "Nothing from {{name}} in this list.",
-            "SHOW_ALL": "Show all",
-            "ERROR_TITLE": "The platform’s titles did not arrive",
-            "ERROR_DESCRIPTION": "TMDB is not answering. Try again, or choose “All”."
-        },
         "SHOWCASE_TOOLBAR": {
             "SORT": "Sort order",
             "WATCH_ALL": "All movies",
@@ -2139,7 +2132,6 @@
             "CATEGORIES_SHOWN": "Categories ({{count}})",
             "CATEGORIES_TOOLTIP": "Choose the categories to show",
             "RESULTS": "{{count}} result(s)",
-            "RESULTS_MORE": "More than {{count}} results",
             "SEARCH_LIST": "Search this list…",
             "VIEW_GRID": "Grid view",
             "VIEW_LIST": "List view",
@@ -2578,7 +2570,6 @@
             "LOAD_CATEGORIES_ERROR_HINT": "Please retry or verify portal settings.",
             "ITEM_COUNT_ONE": "1 item",
             "ITEM_COUNT_OTHER": "{{count}} items",
-            "ITEM_COUNT_MORE": "More than {{count}} items",
             "SEARCH": "Search",
             "SEARCH_CATEGORIES": "Search categories",
             "SHOWCASE_FILTER": "Categories…",

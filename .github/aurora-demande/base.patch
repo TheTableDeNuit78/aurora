@@ -1,0 +1,123 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts b/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts
+index 31c0ebf9..feae06b5 100644
+--- a/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts
+@@ -107,10 +107,7 @@ test.describe('Aurora: the network that comes back restarts playback (idea 37)',
+                     .toBe(true);
+                 await setNetwork(page, false);
+                 const cut = await request.post(`${xtreamMockServer}/cut-live`);
+-                const { cut: broken, readers } = await cut.json();
+-                // One place on the account: two readers would be a defect,
+-                // and the message says who they are.
+-                expect(broken, JSON.stringify(readers)).toBe(1);
++                expect(await cut.json()).toEqual({ cut: 1 });
+                 // Since H26-5-1b (ef43e7134, 27 Nov 2026), a channel that has
+                 // played and is cut restarts on its own, up to
+                 // LIVE_MAX_NETWORK_ATTEMPTS tries
+diff --git a/apps/xtream-mock-server/src/app/live-format-fixture.spec.ts b/apps/xtream-mock-server/src/app/live-format-fixture.spec.ts
+index 1bfd1f64..8fb14e62 100644
+--- a/apps/xtream-mock-server/src/app/live-format-fixture.spec.ts
++++ b/apps/xtream-mock-server/src/app/live-format-fixture.spec.ts
+@@ -69,7 +69,7 @@ test('a playable live .ts never ends on its own, as a provider’s does', async
+ 
+     // Until a cut breaks it off, as the network does.
+     const cut = await fetch(`${running.origin}/cut-live`, { method: 'POST' });
+-    expect(await cut.json()).toMatchObject({ cut: 1 });
++    expect(await cut.json()).toEqual({ cut: 1 });
+     await expect(next).rejects.toThrow();
+ });
+ 
+diff --git a/apps/xtream-mock-server/src/app/looping-live.spec.ts b/apps/xtream-mock-server/src/app/looping-live.spec.ts
+index 5140fcd0..dad63872 100644
+--- a/apps/xtream-mock-server/src/app/looping-live.spec.ts
++++ b/apps/xtream-mock-server/src/app/looping-live.spec.ts
+@@ -102,10 +102,7 @@ test('POST /cut-live breaks the live a player is reading', async () => {
+         createXtreamMockApp({ host: '127.0.0.1', port: 0 })
+     );
+     try {
+-        const live = await fetch(
+-            `${running.origin}/live/debut/debut/10000.ts`,
+-            { headers: { 'user-agent': 'the player' } }
+-        );
++        const live = await fetch(`${running.origin}/live/debut/debut/10000.ts`);
+         expect(live.status).toBe(200);
+         const reader = live.body?.getReader();
+         expect((await reader?.read())?.done).toBe(false);
+@@ -113,17 +110,7 @@ test('POST /cut-live breaks the live a player is reading', async () => {
+         const cut = await fetch(`${running.origin}/cut-live`, {
+             method: 'POST',
+         });
+-        // Who was reading, so that a second reader names itself.
+-        expect(await cut.json()).toEqual({
+-            cut: 1,
+-            readers: [
+-                {
+-                    agent: 'the player',
+-                    port: expect.any(Number),
+-                    openedMsAgo: expect.any(Number),
+-                },
+-            ],
+-        });
++        expect(await cut.json()).toEqual({ cut: 1 });
+         // The body breaks off: no clean end, as a cut leaves it.
+         await expect(
+             (async () => {
+diff --git a/apps/xtream-mock-server/src/app/looping-live.ts b/apps/xtream-mock-server/src/app/looping-live.ts
+index 5d8fcaa5..dcb1aeb6 100644
+--- a/apps/xtream-mock-server/src/app/looping-live.ts
++++ b/apps/xtream-mock-server/src/app/looping-live.ts
+@@ -6,14 +6,8 @@ import type { Request, Response } from 'express';
+ export const LOOPING_LIVE_PERIOD_MS = 6_000;
+ 
+ let fixture: Buffer | null = null;
+-/** A live being read: by whom, on which socket, since when. */
+-export interface LiveReader {
+-    agent: string;
+-    port: number | undefined;
+-    openedMsAgo: number;
+-}
+ /** The lives still being sent, for `cutLoopingLives`. */
+-const sending = new Map<Response, { request: Request; openedAt: number }>();
++const sending = new Set<Response>();
+ 
+ /**
+  * Drops every live still being sent, mid-stream, as a network cut does to
+@@ -21,26 +15,14 @@ const sending = new Map<Response, { request: Request; openedAt: number }>();
+  */
+ export function cutLoopingLives(): number {
+     const count = sending.size;
+-    for (const response of sending.keys()) response.socket?.destroy();
++    for (const response of sending) response.socket?.destroy();
+     sending.clear();
+     return count;
+ }
+ 
+-/**
+- * `POST /cut-live`: the lives a player reads, broken off as by a cut. It names
+- * each reader: two at once says nothing of whether the page, ffmpeg or the
+- * main process opened the second.
+- */
++/** `POST /cut-live`: the lives a player reads, broken off as by a cut. */
+ export function answerCutLive(_request: Request, response: Response): void {
+-    const now = Date.now();
+-    const readers = [...sending.values()].map(
+-        ({ request, openedAt }): LiveReader => ({
+-            agent: request.headers['user-agent'] ?? '',
+-            port: request.socket.remotePort,
+-            openedMsAgo: now - openedAt,
+-        })
+-    );
+-    response.json({ cut: cutLoopingLives(), readers });
++    response.json({ cut: cutLoopingLives() });
+ }
+ 
+ /**
+@@ -79,7 +61,7 @@ export function streamLoopingLive(
+     };
+     request.once('close', stop);
+     response.once('close', stop);
+-    sending.set(response, { request, openedAt: Date.now() });
++    sending.add(response);
+     response
+         .status(200)
+         .type('video/mp2t')
