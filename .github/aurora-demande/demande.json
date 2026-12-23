@@ -1,159 +1,32 @@
 {
- "source": "3cb9724c88a1f1012afd13a319da38bb9a5f336e",
+ "source": "8f19aeffbe754c32f1a2d321faf8d923367a7017",
  "lots": [
-  "f6",
-  "lot-boutons.json"
+  "commit",
+  "coches-0507.json"
  ],
- "base": "3e5f3548f0ee4b455b2a33273915c411c7c1f8c5",
- "copie": "f6",
+ "base": "d02d8170c73256c8c255d510a6eea7cf515a9945",
+ "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/m3-theme.spec.ts",
-   "apps/web/src/styles.dialog-contents.spec.ts",
-   "apps/web/src/styles.dialog-shell.spec.ts",
-   "apps/web/src/styles.phone-scrollbar.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-backup-servers.component.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-epg-sources.component.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-file-actions.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-form.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-password.component.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.look.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.source-refresh.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.source-sync.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-source-change.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/stalker-playlist-edit.utils.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-hidden-toast.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-action-phone.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-action-shapes.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.spec.ts",
-   "libs/ui/components/src/lib/dialog-shell/dialog-shell.component.spec.ts",
-   "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts",
-   "libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.spec.ts",
-   "libs/ui/components/src/lib/vod-sources/vod-sources-chip.component.spec.ts",
-   "libs/ui/components/src/lib/vod-sources/vod-sources-look.spec.ts",
-   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts"
+   "apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
+   "apps/electron-backend/src/app/events/firebase-backup.events.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.clock.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
+   "libs/services/src/lib/database-electron.service.spec.ts",
+   "libs/shared/database/src/lib/heard-french-store.spec.ts",
+   "libs/shared/interfaces/src/lib/xtream-content-columns.util.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "boutons-1",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts"
-    ],
-    "tombe": "gives each row 48px under a finger, the old 35.5px under a mouse",
-    "dit": ""
-   },
-   {
-    "id": "boutons-2",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts"
-    ],
-    "tombe": "gives each row 48px under a finger, the old 35.5px under a mouse",
-    "dit": ""
-   },
-   {
-    "id": "boutons-3",
-    "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
-    ],
-    "tombe": "gives a row of any menu or list 48px under a finger, 36px under a mouse",
-    "dit": ""
-   },
-   {
-    "id": "boutons-4",
-    "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
-    ],
-    "tombe": "gives a row of any menu or list 48px under a finger, 36px under a mouse",
-    "dit": ""
-   },
-   {
-    "id": "boutons-5",
-    "specs": [
-     "libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts"
-    ],
-    "tombe": "lays a row out like the old one: 9 px apart, 8px 10px, radius 9, 13 px words 19.5 px high",
-    "dit": ""
-   },
-   {
-    "id": "boutons-6",
-    "specs": [
-     "libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts"
-    ],
-    "tombe": "lays a row out like the old one: 9 px apart, 8px 10px, radius 9, 13 px words 19.5 px high",
-    "dit": ""
-   },
-   {
-    "id": "boutons-7",
-    "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
-    ],
-    "tombe": "answers a finger over 48px on its cross, a mouse on its drawing",
-    "dit": ""
-   },
-   {
-    "id": "boutons-8",
-    "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
-    ],
-    "tombe": "answers a finger over 48px on its cross, a mouse on its drawing",
-    "dit": ""
-   }
-  ],
-  "formes": [
-   "apps/electron-backend/build-worker.js",
-   "apps/electron-backend/src/app/database/operations/content-search.util.ts",
-   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "apps/web/src/app/hosted-tmdb.spec.ts",
-   "apps/web/src/app/hosted-tmdb.ts",
-   "apps/web/src/app/settings/settings-page-head-phone.spec.ts",
-   "apps/web/src/app/settings/settings-page-head.component.html",
-   "apps/web/src/app/settings/settings-phone.scss",
-   "apps/web/src/app/settings/settings-search-hint.spec.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "apps/web/src/m3-theme.scss",
-   "apps/web/src/styles.dialog-shell.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts",
-   "libs/portal/shared/ui/src/lib/live-page/live-list-search.component.scss",
-   "libs/portal/shared/ui/src/lib/live-page/live-list-search.component.ts",
-   "libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-quiet.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-cache.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-match.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
-   "libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts",
-   "libs/shared/interfaces/src/lib/folded-text-filter.util.ts",
-   "libs/shared/interfaces/src/lib/search-text-fold.util.ts",
-   "libs/shared/interfaces/src/lib/title-search.util.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss",
-   "libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss",
-   "libs/ui/components/src/lib/season-container/season-container.component.html",
-   "libs/ui/components/src/lib/season-container/season-tabs.phone.spec.ts",
-   "libs/ui/styles/_app-controls.scss",
-   "libs/workspace/dashboard/data-access/src/index.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-library-revision.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.scss",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

@@ -23,7 +23,6 @@
     <string name="decodertest_bits">, %1$d bits</string>
     <string name="decodertest_sound">Son : %1$s, %2$d canaux, par %3$s (%4$s)</string>
     <string name="decodertest_first_picture">Première image en %1$d ms. Images montrées : %2$d, perdues : %3$d.</string>
-    <string name="decodertest_cause">Cause : %1$s</string>
     <string name="decodertest_unknown">format inconnu</string>
 
     <string name="decodertest_pause">Pause</string>

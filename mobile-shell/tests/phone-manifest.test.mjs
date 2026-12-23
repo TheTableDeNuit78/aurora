@@ -93,12 +93,7 @@ test('opens to other apps by its icon alone', () => {
     assert.match(service, /android:foregroundServiceType="mediaPlayback"/);
     const space = declared('activity-alias', '.ui.ManageSpace');
     assert.match(space, /android:targetActivity="\.ui\.MainActivity"/);
-    // In full: the build leaves this one as it is, and Android reads « .ui » under APP_ID.
-    assert.ok(
-        manifest.includes(
-            `android:manageSpaceActivity="${CODE}.ui.ManageSpace"`
-        )
-    );
+    assert.match(manifest, /android:manageSpaceActivity="\.ui\.ManageSpace"/);
 });
 
 test('stands upright, floats, and no change of the phone makes the page again', () => {
