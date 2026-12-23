@@ -75,13 +75,11 @@ function createSource(
 describe('VodSourcesMenuComponent', () => {
     let fixture: ComponentFixture<VodSourcesMenuComponent>;
     const askAhead = jest.fn();
-    const ahead: { askAhead: jest.Mock; canCheck?: boolean } = { askAhead };
 
     beforeEach(async () => {
         askAhead.mockClear();
-        delete ahead.canCheck;
         await TestBed.configureTestingModule({
-            providers: [{ provide: VOD_SOURCE_AHEAD, useValue: ahead }],
+            providers: [{ provide: VOD_SOURCE_AHEAD, useValue: { askAhead } }],
             imports: [
                 VodSourcesMenuComponent,
                 TranslateModule.forRoot({
@@ -183,35 +181,6 @@ describe('VodSourcesMenuComponent', () => {
         ).toBe(0);
         expect(tagTexts().join(' | ')).not.toContain('unavailable');
         expect(checkChip()).not.toBeNull();
-    });
-
-    // A phone's browser cannot ask a server; the PC and the phone app can (4.34).
-    it('offers no check at all where none can be made', () => {
-        const copies = [
-            createSource({ quality: undefined }),
-            createSource({ id: 'playlist-1:xtream:43', contentId: 43 }),
-            createSource({
-                id: 'playlist-2:xtream:7',
-                playlistId: 'playlist-2',
-                probe: { status: 'unknown' },
-            }),
-        ];
-        const checks = /check|available/i;
-        render(copies);
-        expect(fixture.nativeElement.textContent).toMatch(checks);
-
-        ahead.canCheck = false;
-        fixture = TestBed.createComponent(VodSourcesMenuComponent);
-        render(copies);
-        fixture.debugElement
-            .query(By.css('.sources-menu__variants-toggle'))
-            .nativeElement.click();
-        fixture.detectChanges();
-        expect(
-            fixture.debugElement.queryAll(By.css('.filter-chip')).length
-        ).toBeGreaterThan(1);
-        expect(checkChip()).toBeNull();
-        expect(fixture.nativeElement.textContent).not.toMatch(checks);
     });
 
     it('renders a successful probe with its latency in seconds', () => {

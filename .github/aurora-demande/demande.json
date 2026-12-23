@@ -1,43 +1,24 @@
 {
- "source": "4056e37b69e8c271b86326a898fb7fe5fc9a91cc",
+ "source": "baade36260abab16ab7185da4fcb7ed680a2aae2",
  "lots": [
-  "f2",
-  "epingle.json",
-  "epingle-e2e.json"
+  "commit",
+  "unified-collection-hearts.spec.ts",
+  "favori-relu-e2e.json"
  ],
  "base": "2bde9107174c9b8dc5fbc224f696df25cf35c9a9",
- "copie": "f2",
+ "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 1,
-   "captures": "apres",
-   "images": [
-    "tel-sources-menu-apres.png",
-    "tel-sources-apres.png"
-   ]
+   "machine": 1
   }
  ],
- "fausses": [
-  {
-   "id": "epingle-pas-gardee",
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "nom": "l’épingle dite, mais pas gardée : perdue à l’app rouverte",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-    "de": 767,
-    "a": 769
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/services/src/lib/vod-source-pin.service.spec.ts"
+   "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts"
   ],
   "fausses": [],
   "formes": []

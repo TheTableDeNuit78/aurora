@@ -83,7 +83,6 @@ export * from './lib/search-text-fold.util';
 export * from './lib/short-search-term.util';
 export * from './lib/folded-text-filter.util';
 export * from './lib/near-title.util';
-export * from './lib/film-source-match.util';
 export * from './lib/title-normalization.util';
 export * from './lib/tmdb.interface';
 export * from './lib/vod-source.interface';

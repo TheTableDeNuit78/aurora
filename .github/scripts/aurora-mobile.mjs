@@ -349,6 +349,9 @@ async function essayer(serie) {
         adb('root');
         adb('wait-for-device');
         await attendre(1500);
+        // Android donne à ses connexions un port au hasard, les cinq de l'app compris : 43332 pris deux fois le 23 déc. (la sonde de la 4,
+        // run 51430344561). Réservés, il ne les donne plus ; adb et l'app les prennent toujours.
+        adb('shell', 'sysctl', '-w', 'net.ipv4.ip_local_reserved_ports=43330-43334');
         fermer();
         const prefs = `/data/data/${id}/shared_prefs/tvshell.xml`;
         const avant = adb('shell', 'cat', prefs);
@@ -391,7 +394,9 @@ async function essayer(serie) {
                     r = adb('reverse', `tcp:${p}`, 'tcp:9');
                     if (!/error/i.test(r)) break;
                 }
-                vrai(!/error/i.test(r), `le port ${p} ne se prend pas : ${r}`);
+                // qui le tient : /proc/net/tcp écrit les ports en hexadécimal
+                const tenu = () => adb('shell', `cat /proc/net/tcp /proc/net/tcp6 | grep -i ':${p.toString(16)} '; cat /proc/sys/net/ipv4/ip_local_reserved_ports`);
+                vrai(!/error/i.test(r), /error/i.test(r) ? `le port ${p} ne se prend pas : ${r}\ntenu par, puis les ports réservés : ${tenu()}` : '');
                 pris.push(r);
             }
             lancer('-W');

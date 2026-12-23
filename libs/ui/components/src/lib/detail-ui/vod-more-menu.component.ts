@@ -153,13 +153,6 @@ export class VodMoreMenuComponent {
         menuPlace('end', 'above'),
     ];
 
-    /**
-     * What it leaves free of the window: at its sides, a phone's sheet's own
-     * margins, that its `max-width` counts twice; the 4 px above are added
-     * once it is pushed inside.
-     */
-    protected readonly edges = { top: 18, bottom: 18, start: 16, end: 16 };
-
     toggle(): void {
         if (this.isOpen()) {
             this.close();
