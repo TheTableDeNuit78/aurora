@@ -1,58 +1,191 @@
 {
- "source": "23287548fff52eaad617dda949a0f9d4dce28a9b",
+ "source": "eb681ae74464bf6cfff0f16babf1078811e12190",
  "lots": [
-  "f8",
-  "doigt-0607.json",
-  "doigt-0607-ecrans.json"
+  "f1",
+  "petite-fenetre.cjs",
+  "petite-fenetre-electron.json"
  ],
- "base": "6da6923c2918b409b339550adf8bae94a04b2edf",
- "copie": "f8",
+ "base": "d34e9204a407a9a280d45320be6d06c069700111",
+ "copie": "f1",
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "machine": 1
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/picture-in-picture.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
   }
  ],
  "fausses": [
   {
-   "id": "doigt-0607-ecrans-lecture",
-   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "sorte": "web",
+   "id": "petite-fenetre-fermee",
+   "e2e": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "nom": "le bouton Lecture à 40 points : la mesure doit voir les commandes, la vidéo en pause",
+   "nom": "l'ancien lecteur ferme la petite fenêtre en partant : il ne reste que le son",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-    "de": 323,
-    "a": 324
-   }
-  },
-  {
-   "id": "doigt-0607-ecrans-direct",
-   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "nom": "le bouton ‹ du Direct à 44 points : la chaîne doit être mesurée",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-    "de": 323,
-    "a": 324
+    "fichier": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
+    "de": 381,
+    "a": 381
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.spec.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "petite-fenetre-1",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "starts again by itself in the small window",
+    "dit": "la petite fenêtre de Windows ne compte pas"
+   },
+   {
+    "id": "petite-fenetre-2",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "starts again by itself in the mini out of the app",
+    "dit": "le mini sorti d’Aurora ne compte pas"
+   },
+   {
+    "id": "petite-fenetre-3",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "starts again by itself in the mini out of the app",
+    "dit": "le mini fermé compte encore"
+   },
+   {
+    "id": "petite-fenetre-4",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "starts nothing while somebody holds the place, and says « Compte plein »",
+    "dit": "le film repart dans sa poche, écran éteint"
+   },
+   {
+    "id": "petite-fenetre-5",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts"
+    ],
+    "tombe": "goes out of the app when Aurora is reduced, and back in when it returns",
+    "dit": "le mini sort sans le dire"
+   },
+   {
+    "id": "petite-fenetre-6",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "keeps the small window for the player that opens again; given up or left, closes it",
+    "dit": "la vue ne la garde pas"
+   },
+   {
+    "id": "petite-fenetre-7",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "keeps the small window for the player that opens again; given up or left, closes it",
+    "dit": "abandonnée, elle reste ouverte sur une image morte"
+   },
+   {
+    "id": "petite-fenetre-8",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "keeps the small window for the player that opens again; given up or left, closes it",
+    "dit": "le lecteur quitté, elle reste ouverte"
+   },
+   {
+    "id": "petite-fenetre-9",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts"
+    ],
+    "tombe": "stays open, then shows the new one, once",
+    "dit": "l’ancien lecteur la ferme en partant"
+   },
+   {
+    "id": "petite-fenetre-10",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts"
+    ],
+    "tombe": "stays open, then shows the new one, once",
+    "dit": "prise deux fois"
+   },
+   {
+    "id": "petite-fenetre-11",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts"
+    ],
+    "tombe": "closes once nothing starts again there",
+    "dit": "plus rien ne reprend : elle ne se ferme pas"
+   },
+   {
+    "id": "petite-fenetre-12",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts"
+    ],
+    "tombe": "closed by him meanwhile, is not opened again",
+    "dit": "fermée par lui, elle se rouvre"
+   },
+   {
+    "id": "petite-fenetre-13",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts"
+    ],
+    "tombe": "closes when the new one may not enter, or left while it did",
+    "dit": "refusée à la balise neuve, elle reste sur l’image morte"
+   },
+   {
+    "id": "petite-fenetre-14",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts"
+    ],
+    "tombe": "closes when the new one may not enter, or left while it did",
+    "dit": "la balise partie pendant qu’elle y entrait y reste"
+   },
+   {
+    "id": "petite-fenetre-15",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts"
+    ],
+    "tombe": "holds nothing for a film watched in the page",
+    "dit": "un film regardé dans la page en ouvre une"
+   },
+   {
+    "id": "petite-fenetre-16",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts"
+    ],
+    "tombe": "goes into the small window held for it, at its first metadata",
+    "dit": "la balise neuve ne la demande pas"
+   }
+  ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "apps/web-e2e/src/touch-target.fixture.ts"
+   "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/film-in-sight.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts"
   ]
  }
 }

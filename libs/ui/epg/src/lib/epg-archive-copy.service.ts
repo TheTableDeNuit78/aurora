@@ -2,7 +2,6 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { inject, Injectable } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
-import { phoneSaysCopied } from '@iptvnator/shared/interfaces';
 
 /** Clipboard feedback only; the host owns source identity and URL resolution. */
 @Injectable({ providedIn: 'root' })
@@ -27,7 +26,6 @@ export class EpgArchiveCopyService {
             // Provider URLs and error messages may contain credentials.
         }
         if (generation !== this.requestGeneration) return;
-        if (copied && phoneSaysCopied()) return;
         this.snackBar.open(
             this.translate.instant(
                 copied

@@ -1,14 +1,8 @@
 import { createServer } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
-import type {
-    APIRequestContext,
-    Browser,
-    BrowserContextOptions,
-    Page,
-} from '@playwright/test';
+import type { APIRequestContext, Browser, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { AURORA_STORAGE_BACKEND_URL } from './aurora-storage-backend.helpers';
-import { pictureForCase } from './case-picture.helpers';
 import { makeSoundClip } from './phone-relay.fixture';
 import { MOCK_SERVER } from './xtream-series-playback.fixture';
 
@@ -50,11 +44,6 @@ const PORTAIL = {
     title: 'Phone account full',
 };
 const CODE = 'phone-account-full-code';
-const TELEPHONE = {
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    isMobile: true,
-};
 
 const feuille = (page: Page) =>
     page.locator('[data-test-id="account-full-sheet"]');
@@ -111,12 +100,13 @@ async function premierFilm(
  */
 async function telephone(
     browser: Browser,
-    pc: string[],
-    ecran: BrowserContextOptions = TELEPHONE
+    pc: string[]
 ): Promise<{ page: Page; questions: () => number }> {
     const context = await browser.newContext({
         serviceWorkers: 'block',
-        ...ecran,
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
     });
     await context.addInitScript((cle) => {
         localStorage.setItem(cle, 'fr');
@@ -156,7 +146,7 @@ async function toucherLire(page: Page, fiche: string): Promise<void> {
     await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
     const lire = page.locator('[data-testid="vod-primary-action"]');
     await expect(lire).toBeVisible({ timeout: 20_000 });
-    await lire.click();
+    await lire.tap();
 }
 
 /** {@link toucherLire} : la feuille. */
@@ -487,7 +477,7 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                 });
                 await expect(panneau).toContainText('Compte plein');
                 await expect(panneau).toContainText(
-                    'Ce compte est déjà utilisé sur un autre appareil'
+                    'Plus de place libre sur ton compte pour l’instant'
                 );
                 await expect(panneau).toContainText('Réessayer');
                 await expect(reconnexion).toHaveCount(0);
@@ -504,89 +494,6 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                 ]);
         } finally {
             await page.context().close();
-        }
-    });
-
-    test('un film coupé pendant qu’il joue en petit, au téléphone et sur le PC : le rond seul, sans son mot (IDEE-46)', async ({
-        browser,
-        request,
-    }) => {
-        test.setTimeout(150_000);
-        const { fiche } = await premierFilm(request);
-        const clip = makeSoundClip({ indexFirst: true });
-        const minis = [
-            {
-                ecran: TELEPHONE,
-                image: 'IDEE-46-mini-telephone',
-                // ‹ ; un toucher sur l'image ramène la barre du haut cachée.
-                reduire: (page: Page) =>
-                    expect(async () => {
-                        await page
-                            .locator('[data-testid="inline-player-phone-back"]')
-                            .click({ timeout: 1_500 })
-                            .catch(() => page.touchscreen.tap(195, 130));
-                        await expect(
-                            page.locator('.portal-inline-player--mini')
-                        ).toHaveCount(1, { timeout: 1_500 });
-                    }).toPass({ timeout: 15_000 }),
-            },
-            {
-                ecran: { viewport: { width: 1280, height: 800 } },
-                image: 'IDEE-46-mini-pc',
-                // Une autre page : le film continue en petit.
-                reduire: async (page: Page) => {
-                    await page
-                        .locator(
-                            'app-workspace-shell-rail a[href$="/workspace/dashboard"]'
-                        )
-                        .first()
-                        .click();
-                    await expect(
-                        page.locator('.portal-inline-player--mini-desktop')
-                    ).toHaveCount(1);
-                },
-            },
-        ];
-        for (const { ecran, image, reduire } of minis) {
-            const { page } = await telephone(browser, [], ecran);
-            const compte = await compterLesPlaces(page);
-            const film = await filmQuOnCoupe(page, clip);
-            await page.route(
-                `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/audio-relay**`,
-                (route) => route.fulfill({ status: 404 })
-            );
-            try {
-                await joindreLePc(page);
-                await toucherLire(page, fiche);
-                await expect
-                    .poll(
-                        () =>
-                            page
-                                .locator('video')
-                                .first()
-                                .evaluate(
-                                    (media: HTMLVideoElement) =>
-                                        media.currentTime
-                                ),
-                        { timeout: 30_000 }
-                    )
-                    .toBeGreaterThan(1);
-                await reduire(page);
-                compte.tenir();
-                film.couper();
-                await expect(
-                    page.locator('.web-player-reconnecting__round')
-                ).toBeVisible({ timeout: 25_000 });
-                await pictureForCase(page, image);
-                // Son mot est là, pour « en grand », et ne se voit pas ; les
-                // deux images d'abord, même quand le premier se voit.
-                const mot = page.locator('.web-player-reconnecting__text');
-                await expect(mot).toHaveCount(1);
-                await expect.soft(mot).toBeHidden({ timeout: 1_000 });
-                compte.rendre();
-            } finally {
-                await page.context().close();
-            }
         }
     });
 
@@ -638,7 +545,7 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
             expect(fournisseur.demandes()).toBe(demandes);
 
             compte.prises = 0;
-            await expect(panneau).toHaveCount(0, { timeout: 25_000 });
+            await expect(panneau).toHaveCount(0, { timeout: 45_000 });
             await expect.poll(seconde, { timeout: 15_000 }).toBeGreaterThan(0);
             // read once: attendre laisserait un film reparti du début y arriver
             expect(await seconde()).toBeGreaterThan(9);

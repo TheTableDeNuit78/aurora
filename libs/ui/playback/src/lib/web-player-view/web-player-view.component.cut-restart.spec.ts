@@ -21,8 +21,11 @@ import {
 import type { PlaybackCut } from '@iptvnator/shared/interfaces';
 import { of } from 'rxjs';
 import { FILM_WANTED, type FilmWanted } from '../player-controls/film-wanted';
+import { PictureInPictureTestEnvironment } from '../player-controls/picture-in-picture.spec-helpers';
+import { releaseVideoPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
+import { noteMiniOut } from './film-in-sight';
 import { PlayingStreamsService } from './playing-streams.service';
 import { WebPlayerReconnectingComponent } from './web-player-reconnecting.component';
 import {
@@ -184,7 +187,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
 
         // The place is free again: the panel goes, the film comes.
         place = 'free';
-        await after(10_000);
+        await after(30_000);
         expect(restartCut).toHaveBeenCalledTimes(1);
         expect(shown()).toEqual({ round: true, panel: false });
         expect(player()).toBe(same);
@@ -317,23 +320,112 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
         await after(0);
         expect(component.reloadToken()).toBe(0);
 
-        // The place is free again: the film goes on by itself.
-        await after(10_000);
+        // The place is free again: the film goes on by itself — never in his
+        // pocket, the phone's screen off.
+        await after(30_000);
         expect(component.reloadToken()).toBe(0);
         place = 'free';
-        await after(10_000);
+        const screen = jest
+            .spyOn(document, 'visibilityState', 'get')
+            .mockReturnValue('hidden');
+        await after(30_000);
+        expect(component.reloadToken()).toBe(0);
+        screen.mockRestore();
+        await after(30_000);
         expect(component.reloadToken()).toBe(1);
         expect(component.effectiveStartTime()).toBe(2918);
         expect(shown()).toEqual({ round: true, panel: false });
     });
 
-    it('stops asking after a minute; « Réessayer » stays his', async () => {
+    // 3R-FILM-PETITE-FENETRE-REPART-PAS-SEUL-F1: Aurora reduced, its page is
+    // « hidden » while he watches the film over the other windows.
+    describe('watched over the other windows, Aurora reduced', () => {
+        let windows: PictureInPictureTestEnvironment;
+
+        beforeEach(() => {
+            windows = new PictureInPictureTestEnvironment();
+            jest.spyOn(document, 'visibilityState', 'get').mockReturnValue(
+                'hidden'
+            );
+        });
+
+        afterEach(() => {
+            noteMiniOut(null);
+            windows.restore();
+        });
+
+        /** His film's `<video>`, in the small window of Windows. */
+        const inSmallWindow = () => {
+            const video = document.createElement('video');
+            stage().append(video);
+            windows.setActive(video);
+            return video;
+        };
+
+        it.each<[string, () => void, () => void]>([
+            ['the small window', inSmallWindow, () => windows.setActive(null)],
+            [
+                'the mini out of the app',
+                () => noteMiniOut({ closed: false }),
+                () => noteMiniOut({ closed: true }),
+            ],
+        ])(
+            'starts again by itself in %s once the place is free, never once it is closed',
+            async (_, opens, closes) => {
+                opens();
+                place = 'full';
+                plays(2918);
+                cut();
+                await after(1_000);
+                expect(shown()).toEqual({ round: false, panel: true });
+
+                place = 'free';
+                closes();
+                await after(30_000);
+                expect(component.reloadToken()).toBe(0);
+                opens();
+                await after(30_000);
+                expect(component.reloadToken()).toBe(1);
+                expect(component.effectiveStartTime()).toBe(2918);
+            }
+        );
+
+        it('keeps the small window for the player that opens again; given up or left, closes it', async () => {
+            const cutThere = async () => {
+                plays(2918);
+                const video = inSmallWindow();
+                cut();
+                await after(2_000);
+                // What the old player does as it goes.
+                releaseVideoPictureInPicture(video);
+            };
+            await cutThere();
+            expect(component.reloadToken()).toBe(1);
+            expect(windows.exit).not.toHaveBeenCalled();
+            await after(20_000);
+            expect(shown()).toEqual({ round: false, panel: true });
+            expect(windows.exit).toHaveBeenCalledTimes(1);
+
+            component.retryPlayback();
+            await after(0);
+            await cutThere();
+            expect(component.reloadToken()).toBe(3);
+            expect(windows.exit).toHaveBeenCalledTimes(1);
+            fixture.destroy();
+            expect(windows.exit).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    // Its own place is still counted 302 s after the server closed it.
+    it('asks six minutes, longer than its own place is counted; « Réessayer » stays his', async () => {
         place = 'full';
         plays(2918);
         cut();
         await after(1_000);
-        for (let asked = 0; asked < 8; asked++) await after(10_000);
-        expect(ask).toHaveBeenCalledTimes(1 + 6);
+        for (let asked = 0; asked < 11; asked++) await after(30_000);
+        expect(ask).toHaveBeenCalledTimes(1 + 11);
+        for (let asked = 0; asked < 3; asked++) await after(30_000);
+        expect(ask).toHaveBeenCalledTimes(1 + 12);
 
         place = 'free';
         await after(120_000);
@@ -474,7 +566,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
             expect(component.reloadToken()).toBe(0);
             // He wants it playing now: the place free, it starts by itself.
             place = 'free';
-            await after(10_000);
+            await after(30_000);
             expect(component.reloadToken()).toBe(1);
         });
 
@@ -584,7 +676,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
             // A key of his headphones, under the panel.
             expect(wants(go)).toBe(false);
             place = 'free';
-            await after(10_000);
+            await after(30_000);
             expect(component.reloadToken()).toBe(1);
             expect(component.effectiveStartTime()).toBe(2918);
 
@@ -749,7 +841,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
 
             // The place is free: started again, its first request unasked.
             place = 'free';
-            await after(10_000);
+            await after(30_000);
             expect(component.reloadToken()).toBe(1);
             expect(ask).toHaveBeenCalledTimes(2);
             expect(await redemand(FILM)).toBe(true);
@@ -1129,75 +1221,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
             expect(words()).toBe('CHANNEL_DOWN');
         });
 
-        // APK-MOBILE.md, 3.19: the phone app, hidden, closed it itself.
-        describe('let go by the phone app', () => {
-            it('has no place left, its stop counted once, and asks as after its own stop', async () => {
-                player().connectionLetGo.emit();
-                player().connectionLetGo.emit();
-                expect(places.lostUrls()).toEqual([CHANNEL]);
-                expect(places.placesHeld()).toEqual([]);
-                expect(
-                    places
-                        .stoppedWithin(360_000, Date.now())
-                        .filter((url) => url === CHANNEL)
-                ).toHaveLength(1);
-
-                expect(await engineAsks()).toBe('free');
-                expect(ask).toHaveBeenLastCalledWith(
-                    expect.objectContaining({
-                        streamUrl: CHANNEL,
-                        letGo: true,
-                    })
-                );
-                expect(places.lostUrls()).toEqual([]);
-                // It opens as a channel he chooses: nothing is down.
-                await after(60_000);
-                expect(shown()).toEqual({ round: false, panel: false });
-
-                // Cut later on: no longer a stop of its own.
-                plays(1);
-                await cutTwice();
-                await engineAsks();
-                expect(ask).toHaveBeenLastCalledWith(
-                    expect.objectContaining({ letGo: false })
-                );
-            });
-
-            it('says « Compte plein » when somebody took it, then comes back by itself', async () => {
-                place = 'full';
-                player().connectionLetGo.emit();
-                expect(await engineAsks()).toBe('full');
-                cut({ sourceUrl: CHANNEL, moment: undefined });
-                expect(shown()).toEqual({ round: false, panel: true });
-                expect(component.accountFull()).toBe(true);
-
-                place = 'free';
-                await after(30_000);
-                expect(component.reloadToken()).toBe(1);
-                expect(places.lostUrls()).toEqual([]);
-            });
-
-            it('says the channel is down while its account stays silent, and awaits it', async () => {
-                place = 'unreachable';
-                player().connectionLetGo.emit();
-                await after(60_000);
-                // Hidden: nothing to say yet.
-                expect(shown()).toEqual({ round: false, panel: false });
-
-                await engineAsks();
-                await after(4_999);
-                expect(shown()).toEqual({ round: false, panel: false });
-                await after(1);
-                expect(words()).toBe('CHANNEL_DOWN');
-
-                cut({ sourceUrl: CHANNEL, moment: undefined });
-                expect(shown()).toEqual({ round: true, panel: false });
-                place = 'free';
-                await after(30_000);
-                expect(component.reloadToken()).toBe(1);
-            });
-        });
-
         it('starts nothing without a network, and asks nobody', async () => {
             await cutTwice();
             jest.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(
@@ -1268,6 +1291,13 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
         ).componentInstance as StubHtmlVideoPlayerComponent;
     }
 
+    /** Where its `<video>` stands. */
+    function stage(): HTMLElement {
+        return fixture.debugElement.query(
+            By.css('[data-test-id="stub-html-player"]')
+        ).nativeElement;
+    }
+
     function plays(currentTime: number): void {
         player().timeUpdate.emit({
             currentTime,
@@ -1296,9 +1326,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
 
     /** « Lecture », as the `<video>` says it: the event does not bubble. */
     function pressPlay(): void {
-        fixture.debugElement
-            .query(By.css('[data-test-id="stub-html-player"]'))
-            .nativeElement.dispatchEvent(new Event('play'));
+        stage().dispatchEvent(new Event('play'));
         fixture.detectChanges();
     }
 
@@ -1312,9 +1340,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
             cancelable: true,
             detail: { go, ...(closed ? { closed } : {}) },
         });
-        const goes = fixture.debugElement
-            .query(By.css('[data-test-id="stub-html-player"]'))
-            .nativeElement.dispatchEvent(wanted);
+        const goes = stage().dispatchEvent(wanted);
         fixture.detectChanges();
         return goes;
     }

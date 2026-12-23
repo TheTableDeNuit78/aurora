@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+index f0b7bd82..05e4e2f3 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+@@ -78,7 +78,6 @@ export function createWebPlayerCutReturns(
+         cancel: () => {
+             film.cancel();
+             channel.cancel();
+-            dropHeldPictureInPicture();
+         },
+     };
+ }

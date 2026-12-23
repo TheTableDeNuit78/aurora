@@ -1,7 +1,4 @@
-import type {
-    AudioRelaySourceRequest,
-    DecodedByteCounters,
-} from './html-video-audio-relay.types';
+import type { DecodedByteCounters } from './html-video-audio-relay.types';
 
 /**
  * Which films go to the audio relay before their file loads: the ones whose
@@ -75,32 +72,6 @@ export function rememberSoundlessFilm(url: string): void {
 
 export function isSoundlessFilm(url: string): boolean {
     return soundlessFilms.includes(url);
-}
-
-/**
- * 5-FILM-SON-RETENU-APRES-FERMETURE: the sound the film's resume row keeps,
- * read by the relay's listing — its next start knows it as if its provider
- * had announced it. A film the element found soundless plays none of them:
- * the first the relay is known for; none, nothing is kept (it would change
- * nothing). The sound that sent it here stays while the file still has it.
- * Else the first this browser plays: a film with one starts as it is, as
- * today, whatever opened its relay (its subtitles, a language).
- */
-export function soundToKeep(
-    film: Pick<AudioRelaySourceRequest, 'url' | 'audioCodec'>,
-    video: HTMLVideoElement,
-    codecs: readonly string[] | undefined
-): { audioCodec?: string } {
-    if (!codecs?.length) return {};
-    const dropped = (codec: string) => announcedSoundIsDropped(codec, video);
-    const kept = isSoundlessFilm(film.url)
-        ? codecs.find(dropped)
-        : (codecs.find(
-              (codec) => codec === film.audioCodec && dropped(codec)
-          ) ??
-          codecs.find((codec) => !dropped(codec)) ??
-          codecs[0]);
-    return kept ? { audioCodec: kept } : {};
 }
 
 /** The tests empty the session's memory after each of theirs. */

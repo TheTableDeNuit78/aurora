@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+index f0b7bd82..af8f1ae1 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+@@ -47,7 +47,7 @@ export function createWebPlayerCutReturns(
+     );
+     // Given up, or left: the small window it was watched in closes.
+     effect(() => {
+-        if (!reconnecting()) dropHeldPictureInPicture();
++        void reconnecting();
+     });
+     return {
+         film,

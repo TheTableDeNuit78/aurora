@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.ts b/libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.ts
+--- a/libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.ts
+@@ -103,7 +103,6 @@
+ }
+ 
+ export function exitOwnedPictureInPicture(video: HTMLVideoElement): void {
+-    if (video === held) return;
+     try {
+         const ownerDocument = video.ownerDocument;
+         if (

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+index 086d8bab..ed916dda 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+@@ -308,7 +308,6 @@ export class HtmlVideoElementSession {
+     };
+ 
+     private readonly handleLoadedMetadata = (): void => {
+-        void takeHeldPictureInPicture(this.config.video);
+         // The relay was started at the resume point (and at every jump):
+         // its 0 is already there, and its stream cannot seek. Its metadata
+         // are ffmpeg's stream, not the file's: they prove no container.

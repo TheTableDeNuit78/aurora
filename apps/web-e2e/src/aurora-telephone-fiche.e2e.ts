@@ -1,5 +1,4 @@
 import type { Locator, Page } from '@playwright/test';
-import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { setSwitch } from './e2e-helpers';
 import { configureMockProviderBackend } from './provider-target-route';
@@ -414,59 +413,8 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
             ).toBeLessThanOrEqual(TELEPHONE.width);
         });
 
-        // App mobile, 3.41 (Hugo, 23 déc. 2026 à 02:54 : « Quand je clique sur
-        // les acteurs, ça fait rien ») : sans TMDB, le fournisseur ne donne que
-        // des noms, qui ne mènent nulle part. Des mots, plus de rond à toucher.
-        await test.step('sans TMDB, la distribution n’est que des noms, sans rond à toucher', async () => {
-            await waitForSheetHeadSettled(page);
-            const coquille = page.locator('app-portal-detail-shell');
-            await coquille.evaluate((el) => (el.scrollTop = el.scrollHeight));
-            const noms = page
-                .getByTestId('detail-cast-crew')
-                .locator('.person');
-            await expect(noms.first()).toBeInViewport();
-            await pictureForCase(page, 'mobile-341-noms-seuls');
-            await expect(
-                noms.locator('.person__avatar').filter({ visible: true })
-            ).toHaveCount(0);
-            await coquille.evaluate((el) => (el.scrollTop = 0));
-        });
-
         await test.step('la barre posée sur l’image, transparente, ses ronds en verre, voilée quand l’affiche passe dessous', async () => {
             await barreSurLImage(page, fiche);
-        });
-
-        // App mobile, 3.37 (Hugo, 23 déc. 2026, son téléphone : « En haut, ça
-        // se chevauche ») : ouverte depuis Favoris, la fiche gardait au-dessus
-        // d'elle « Favoris | Historique », sous Retour, la loupe et les
-        // réglages, et son image commençait plus bas.
-        await test.step('la même fiche ouverte depuis Favoris : la barre sur son image, sans « Favoris | Historique » ; Retour les ramène', async () => {
-            const etoile = fiche.locator('[data-testid="vod-favorite-toggle"]');
-            await etoile.tap();
-            await expect(etoile).toHaveAttribute('aria-pressed', 'true');
-            await page.goto('/workspace/global-favorites');
-            const bascule = page.locator('nav.collection-switch');
-            const carte = page
-                .locator('.fav-family__covers app-content-card')
-                .first();
-            await expect(carte).toBeVisible({ timeout: 20_000 });
-            await expect(bascule).toBeVisible();
-
-            await carte.tap();
-            const ouverte = page.locator(
-                'app-content-hero .hero__content:not(.hero__content--skeleton):not(.hero__error)'
-            );
-            await expect(ouverte.locator('.details__title')).toBeVisible({
-                timeout: 20_000,
-            });
-            await waitForSheetHeadSettled(page);
-            await pictureForCase(page, 'mobile-337-fiche-depuis-favoris');
-            await expect(bascule).toHaveCount(0);
-            await barreSurLImage(page, ouverte);
-
-            await page.getByTestId('workspace-header-back').tap();
-            await expect(carte).toBeVisible();
-            await expect(bascule).toBeVisible();
         });
 
         // 3R-TEL-FICHE-FILM-F5 : sous la tête, comme la maquette (fiche-film.html,
@@ -586,20 +534,6 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
             const role = personne.locator('.person__role');
             await expect(role).toHaveCSS('font-size', '12px');
             await expect(role).toHaveCSS('color', GRIS_FONCE);
-
-            // App mobile, 3.31 et 3.41 (Hugo, 23 déc. 2026 à 02:54 : « Quand je
-            // clique sur les acteurs, ça fait rien ») : toucher un nom, sur la
-            // tête, descend à la distribution.
-            const coquille = page.locator('app-portal-detail-shell');
-            await coquille.evaluate((el) => (el.scrollTop = 0));
-            const depart = (await boite(distribution)).y;
-            await tete
-                .getByTestId('detail-credits-cast')
-                .tap({ position: { x: 70, y: 8 } });
-            await expect
-                .poll(async () => (await boite(distribution)).y)
-                .toBeLessThan(depart - 40);
-            await expect(distribution).toBeInViewport();
 
             // Rien ne dépasse de l'écran sur le côté.
             expect(
@@ -850,9 +784,11 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
             expect(Math.round(bouton.height)).toBe(34);
             expect(Math.round(bouton.x)).toBe(16);
             expect(bouton.y).toBeGreaterThanOrEqual(saison.y + saison.height);
-            expect(
-                await page.evaluate(() => document.documentElement.scrollWidth)
-            ).toBeLessThanOrEqual(TELEPHONE.width);
+            await expect
+                .poll(() =>
+                    page.evaluate(() => document.documentElement.scrollWidth)
+                )
+                .toBeLessThanOrEqual(TELEPHONE.width);
             await expect(lignes.nth(20)).not.toBeInViewport();
             await page.screenshot({
                 path: testInfo.outputPath('fiche-serie-longue-telephone.png'),

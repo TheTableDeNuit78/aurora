@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/film-in-sight.ts b/libs/ui/playback/src/lib/web-player-view/film-in-sight.ts
+index 51ad561c..96f61c5d 100644
+--- a/libs/ui/playback/src/lib/web-player-view/film-in-sight.ts
++++ b/libs/ui/playback/src/lib/web-player-view/film-in-sight.ts
+@@ -16,7 +16,6 @@ export function noteMiniOut(mini: { readonly closed: boolean } | null): void {
+ export function filmInSight(): boolean {
+     return (
+         document.visibilityState !== 'hidden' ||
+-        !!document.pictureInPictureElement ||
+         (miniOut !== null && !miniOut.closed)
+     );
+ }

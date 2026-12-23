@@ -1,5 +1,4 @@
-/** A trailer YouTube refuses to the page opens there, or the title's other trailers when YouTube does not
- * play it either: the page says « openTrailer », Android does the rest.
+/** A trailer its owner keeps to YouTube opens there: the page says « openLink », Android does the rest.
  * Requires a debug APK on a test emulator, with the network.
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-trailer.mjs emulator-5554
  */
@@ -52,27 +51,6 @@ function askYoutube(page, video) {
     }, video);
 }
 
-/** An app opened for the first time asks for its own permissions, and Android lays them over
- * whatever is in front: closed with Back, as anyone would, then the app again. */
-async function comeBack() {
-    start();
-    let asked = false;
-    await until('The app must come back', () => {
-        const front = inFront();
-        if (!front.includes('GrantPermissionsActivity')) return front.includes('aurora.app/');
-        if (!asked) {
-            const asking = activities().split(/\* Hist /).find((record) => record.includes('GrantPermissionsActivity')) ?? '';
-            const from = /launchedFromPackage=(\S+)/.exec(asking)?.[1];
-            console.log(`SEEN Android asks something over the app, for ${from ?? 'an app it does not name'}`);
-            assert.notEqual(from, 'aurora.app', 'The app itself has nothing to ask.');
-            asked = true;
-        }
-        adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
-        start();
-        return false;
-    });
-}
-
 const device = (await _android.devices({ omitDriverInstall: true })).find((value) => value.serial() === serial);
 assert.ok(device, 'Emulator was not found.');
 try {
@@ -90,26 +68,35 @@ try {
     await page.evaluate(() => {
         for (const other of ['intent:#Intent;action=android.settings.SETTINGS;end', 'file:///sdcard/', '', null]) {
             window.AuroraPhone.tell('openLink', other);
-            window.AuroraPhone.tell('openTrailer', other, other);
         }
     });
     await delay(1500);
     assert.match(inFront(), /aurora\.app\//, 'Only a web address leaves the app.');
     console.log('PASS an address that is not of the web goes nowhere');
 
-    // Kept to YouTube, then one YouTube does not have: blocked in a country, it says the same, but not in every country.
-    for (const [name, video, opens] of [
-        ['the trailer', 't9af3uvPnGo', /dat=https:\/\/www\.youtube\.com\/watch/],
-        ['the others of a lost one', 'aaaaaaaaaaa', /dat=https:\/\/www\.youtube\.com\/results/],
-    ]) {
-        await page.evaluate((id) => {
-            window.AuroraPhone.tell('openTrailer', `https://www.youtube.com/watch?v=${id}`, 'https://www.youtube.com/results?search_query=Big%20Buck%20Bunny');
-        }, video);
-        await until('Another app must open the address', () => inFront() && !inFront().includes('aurora.app/'));
-        assert.match(activities(), opens, `${name}: another address opened`);
-        console.log(`PASS ${name} opens outside the app: ${/ (\S+\/\S+) /.exec(inFront())?.[1]}`);
-        await comeBack();
-    }
+    await page.evaluate(() => window.AuroraPhone.tell('openLink', 'https://www.youtube.com/watch?v=t9af3uvPnGo'));
+    await until('Another app must open the address', () => inFront() && !inFront().includes('aurora.app/'));
+    assert.match(activities(), /dat=https:\/\/www\.youtube\.com\//);
+    console.log(`PASS the trailer opens outside the app: ${/ (\S+\/\S+) /.exec(inFront())?.[1]}`);
+
+    // An app opened for the first time asks for its own permissions, and Android lays them over
+    // whatever is in front: closed with Back, as anyone would, then the app again.
+    start();
+    let asked = false;
+    await until('The app must come back', () => {
+        const front = inFront();
+        if (!front.includes('GrantPermissionsActivity')) return front.includes('aurora.app/');
+        if (!asked) {
+            const asking = activities().split(/\* Hist /).find((record) => record.includes('GrantPermissionsActivity')) ?? '';
+            const from = /launchedFromPackage=(\S+)/.exec(asking)?.[1];
+            console.log(`SEEN Android asks something over the app, for ${from ?? 'an app it does not name'}`);
+            assert.notEqual(from, 'aurora.app', 'The app itself has nothing to ask.');
+            asked = true;
+        }
+        adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+        start();
+        return false;
+    });
     assert.equal(page.url(), address);
     assert.ok(await page.evaluate(() => !!window.AuroraPhone), 'The page must not have moved.');
     console.log('PASS the page is where it was');

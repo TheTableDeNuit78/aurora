@@ -306,35 +306,6 @@ describe('the dialog shell drawn as the old modal in Aurora (C531)', () => {
         );
     });
 
-    // The mobile app, 3.31: a 24px cross in Aurora, 48px under the finger.
-    it('answers a finger over 48px on its cross, a mouse on its drawing', () => {
-        const CLOSE = '.app-dialog__header ~ .app-dialog__close';
-        const touch = `@media (hover: none) and (pointer: coarse) { ${CLOSE} { --mat-icon-button-touch-target-display: block; } }`;
-        expect(SHELL).toContain(touch);
-        expect(declarations(SHELL.replace(touch, ''), CLOSE)).toContain(
-            '--mat-icon-button-touch-target-display: none;'
-        );
-    });
-
-    it('gives a row of any menu or list 48px under a finger, 36px under a mouse', () => {
-        // Each row by its name: the theme's sheet holds the menus' too.
-        for (const [sheet, row] of [
-            [GLOBAL, '.mat-mdc-menu-panel .mat-mdc-menu-item'],
-            [THEME, '.mat-mdc-select-panel .mat-mdc-option'],
-        ]) {
-            const [touch, selector] =
-                [
-                    ...sheet.matchAll(
-                        /@media \(hover: none\) and \(pointer: coarse\) \{ ([^{}]*) \{ min-height: 48px; \} \}/g
-                    ),
-                ].find(([, name]) => name.endsWith(row)) ?? [];
-            expect(selector).toBeDefined();
-            expect(
-                declarations(sheet.replace(touch ?? '', ''), selector ?? '')
-            ).toContain('min-height: 36px;');
-        }
-    });
-
     // The sheet was 16.40 kB for the 15 the build accepts (19 Dec 2026): a
     // small button's rule holds its measures only, its look comes from
     // `app-dialog__secondary` beside it.

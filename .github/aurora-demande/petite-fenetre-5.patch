@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts
+index 4bdb33c4..a30185dc 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts
+@@ -317,7 +317,6 @@ export class InlinePlayerMiniDesktopComponent {
+             progressColor: style.getPropertyValue('--pc-progress'),
+             fontFamily: style.fontFamily,
+         });
+-        noteMiniOut(this.float);
+     }
+ 
+     private closeFloat(): void {

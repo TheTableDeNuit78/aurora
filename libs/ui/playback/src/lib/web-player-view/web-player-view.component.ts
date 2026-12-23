@@ -52,6 +52,7 @@ import {
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import { FILM_WANTED, type FilmWanted } from '../player-controls/film-wanted';
+import { holdPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
 import { followFilmRedemands } from './film-redemands.service';
 import {
     type PlaybackBinding,
@@ -236,8 +237,10 @@ export class WebPlayerViewComponent implements OnDestroy {
             this.recovery.syncSession();
             // A film whose sound the PC converts goes on in the same player,
             // the sound and the subtitles chosen with it; else a new one.
-            if (!this.player()?.restartCut())
+            if (!this.player()?.restartCut()) {
+                holdPictureInPicture(this.fullscreenSurface);
                 return this.recovery.retryPlayback();
+            }
             this.recovery.clearDiagnostic();
             return true;
         },
@@ -398,11 +401,6 @@ export class WebPlayerViewComponent implements OnDestroy {
         if (!this.ownsBinding(binding)) return;
         this.liveReturn.engineTries();
         this.playbackReconnecting.emit();
-    }
-
-    /** The phone app is hidden: the channel gave its connection back. */
-    handleConnectionLetGo(binding: PlaybackBinding): void {
-        if (this.ownsBinding(binding)) this.liveReturn.letGo();
     }
 
     /** « Arrêter »: the panel, and « Réessayer » with it. */

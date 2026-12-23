@@ -22,9 +22,6 @@ import org.json.JSONObject;
 @UnstableApi
 final class Trial implements AnalyticsListener {
 
-    /** How far cause() goes up: who fell, and who asked it. */
-    private static final int CALLS = 4;
-
     private final Context context;
     private final long askedAt = SystemClock.elapsedRealtime();
     private Format picture;
@@ -78,22 +75,16 @@ final class Trial implements AnalyticsListener {
     }
 
     private static Format unread(Tracks tracks, @C.TrackType int type) {
-        Format unread = null;
-        for (Tracks.Group group : tracks.getGroups()) {
-            if (group.getType() != type) continue;
-            Format format = group.getTrackFormat(0);
-            if (group.isSupported(/* allowExceedsCapabilities= */ true) && !PhoneDecoders.refuses(format)) return null;
-            if (unread == null) unread = format;
-        }
-        return unread;
+        if (!tracks.containsType(type) || tracks.isTypeSupported(type, /* allowExceedsCapabilities= */ true)) return null;
+        for (Tracks.Group group : tracks.getGroups()) if (group.getType() == type) return group.getTrackFormat(0);
+        return null;
     }
 
     /** One sentence: it plays, it waits, or why it does not. */
     String state(ExoPlayer player) {
-        // Before the error: the chip given a picture it does not read stops, and that is why.
-        if (unreadPicture != null) return context.getString(R.string.decodertest_unread_picture, PhoneDecoders.unread(context, unreadPicture));
         if (error != null) return why();
-        if (unreadSound != null) return context.getString(R.string.decodertest_unread_sound, PhoneDecoders.unread(context, unreadSound));
+        if (unreadPicture != null) return context.getString(R.string.decodertest_unread_picture, name(unreadPicture));
+        if (unreadSound != null) return context.getString(R.string.decodertest_unread_sound, name(unreadSound));
         switch (player.getPlaybackState()) {
             case Player.STATE_READY:
                 return context.getString(player.isPlaying() ? R.string.decodertest_playing : R.string.decodertest_paused);
@@ -119,30 +110,9 @@ final class Trial implements AnalyticsListener {
         }
         if (firstPictureMs >= 0) {
             DecoderCounters pictures = player.getVideoDecoderCounters();
-            out.append(context.getString(R.string.decodertest_first_picture, firstPictureMs, shown(pictures), lost(pictures))).append('\n');
+            out.append(context.getString(R.string.decodertest_first_picture, firstPictureMs, shown(pictures), lost(pictures)));
         }
-        if (error != null) out.append(context.getString(R.string.decodertest_cause, cause()));
         return out.toString().trim();
-    }
-
-    /**
-     * What stopped it, under its code: Media3 says ERROR_CODE_IO_UNSPECIFIED of all it did not foresee in a file. Its
-     * kind, where, and its own words but for an address, which holds the account's password, and a server's name.
-     */
-    private String cause() {
-        Throwable cause = error;
-        while (cause.getCause() != null) cause = cause.getCause();
-        StringBuilder out = new StringBuilder(shortened(cause.getClass().getName()));
-        StackTraceElement[] calls = cause.getStackTrace();
-        for (int i = 0; i < Math.min(calls.length, CALLS); i++) {
-            out.append(i == 0 ? ", " : " < ").append(shortened(calls[i].getClassName())).append('.').append(calls[i].getMethodName());
-        }
-        if (cause.getMessage() != null) out.append(" : ").append(cause.getMessage().replaceAll("\\S*(/|\\w\\.[a-zA-Z])\\S*", "…"));
-        return out.toString();
-    }
-
-    private static String shortened(String type) {
-        return type.substring(type.lastIndexOf('.') + 1);
     }
 
     /** The same for the test of the simulated phone (tests/android-decodertest.mjs): never an address. */
@@ -152,7 +122,6 @@ final class Trial implements AnalyticsListener {
             out.put("playing", player.isPlaying());
             out.put("position", player.getCurrentPosition());
             out.put("error", error == null ? null : error.getErrorCodeName());
-            out.put("cause", error == null ? null : cause());
             out.put("picture", picture == null ? null : picture.sampleMimeType);
             out.put("pictureBy", pictureDecoder == null ? null : PhoneDecoders.named(pictureDecoder, false).name());
             out.put("sound", sound == null ? null : sound.sampleMimeType);
