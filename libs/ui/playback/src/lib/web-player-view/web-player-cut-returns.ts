@@ -1,7 +1,6 @@
-import { computed, effect, type Signal } from '@angular/core';
+import { computed, type Signal } from '@angular/core';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
-import { dropHeldPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
 import {
     WebPlayerCutRestart,
     type WebPlayerCutRestartDeps,
@@ -32,27 +31,21 @@ export interface WebPlayerCutReturns {
     cancel(): void;
 }
 
-/** Called where the view is built: it holds an `effect`. */
 export function createWebPlayerCutReturns(
     deps: WebPlayerCutRestartDeps & WebPlayerLiveReturnDeps
 ): WebPlayerCutReturns {
     const film = new WebPlayerCutRestart(deps);
     const channel = new WebPlayerLiveReturn(deps);
     const channelAwaited = computed(() => channel.phase() === 'waiting');
-    const reconnecting = computed(
-        () =>
-            film.phase() !== null ||
-            channel.phase() !== null ||
-            channel.noticed()
-    );
-    // Given up, or left: the small window it was watched in closes.
-    effect(() => {
-        if (!reconnecting()) dropHeldPictureInPicture();
-    });
     return {
         film,
         channel,
-        reconnecting,
+        reconnecting: computed(
+            () =>
+                film.phase() !== null ||
+                channel.phase() !== null ||
+                channel.noticed()
+        ),
         accountFull: computed(
             () => film.accountFull() || channel.accountFull()
         ),
@@ -78,7 +71,6 @@ export function createWebPlayerCutReturns(
         cancel: () => {
             film.cancel();
             channel.cancel();
-            dropHeldPictureInPicture();
         },
     };
 }

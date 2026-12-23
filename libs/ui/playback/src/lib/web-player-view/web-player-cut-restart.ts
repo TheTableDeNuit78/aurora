@@ -14,7 +14,6 @@ import type { DiagnosticCutFacts } from '../playback-diagnostic-panel/playback-d
 import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
 import { readsOverNetwork } from '../playback-diagnostic-panel/playback-offline.util';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
-import { filmInSight } from './film-in-sight';
 import type { PlayingStreamsService } from './playing-streams.service';
 
 /** How long each try waits before it asks for the place and starts again. */
@@ -407,14 +406,14 @@ export class WebPlayerCutRestart {
     }
 
     /**
-     * « Compte plein » is up: the place asked again. Not while nothing shows
-     * the film ({@link filmInSight}): none starts by itself in his pocket.
+     * « Compte plein » is up: the place asked again. Not while the app is
+     * hidden, or a phone's screen off: no film starts by itself in his pocket.
      */
     private watchPlace(issue: PlaybackDiagnostic, left: number): void {
         if (left <= 0) return;
         this.later(PLACE_ASKED_AGAIN_MS, async (ticket) => {
             const place =
-                this.deps.offline() || !filmInSight()
+                this.deps.offline() || document.visibilityState === 'hidden'
                     ? 'unreachable'
                     : await this.askPlace();
             if (ticket !== this.ticket) return;

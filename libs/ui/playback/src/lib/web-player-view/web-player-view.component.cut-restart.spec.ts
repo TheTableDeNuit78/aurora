@@ -21,11 +21,8 @@ import {
 import type { PlaybackCut } from '@iptvnator/shared/interfaces';
 import { of } from 'rxjs';
 import { FILM_WANTED, type FilmWanted } from '../player-controls/film-wanted';
-import { PictureInPictureTestEnvironment } from '../player-controls/picture-in-picture.spec-helpers';
-import { releaseVideoPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
-import { noteMiniOut } from './film-in-sight';
 import { PlayingStreamsService } from './playing-streams.service';
 import { WebPlayerReconnectingComponent } from './web-player-reconnecting.component';
 import {
@@ -335,85 +332,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
         expect(component.reloadToken()).toBe(1);
         expect(component.effectiveStartTime()).toBe(2918);
         expect(shown()).toEqual({ round: true, panel: false });
-    });
-
-    // 3R-FILM-PETITE-FENETRE-REPART-PAS-SEUL-F1: Aurora reduced, its page is
-    // « hidden » while he watches the film over the other windows.
-    describe('watched over the other windows, Aurora reduced', () => {
-        let windows: PictureInPictureTestEnvironment;
-
-        beforeEach(() => {
-            windows = new PictureInPictureTestEnvironment();
-            jest.spyOn(document, 'visibilityState', 'get').mockReturnValue(
-                'hidden'
-            );
-        });
-
-        afterEach(() => {
-            noteMiniOut(null);
-            windows.restore();
-        });
-
-        /** His film's `<video>`, in the small window of Windows. */
-        const inSmallWindow = () => {
-            const video = document.createElement('video');
-            stage().append(video);
-            windows.setActive(video);
-            return video;
-        };
-
-        it.each<[string, () => void, () => void]>([
-            ['the small window', inSmallWindow, () => windows.setActive(null)],
-            [
-                'the mini out of the app',
-                () => noteMiniOut({ closed: false }),
-                () => noteMiniOut({ closed: true }),
-            ],
-        ])(
-            'starts again by itself in %s once the place is free, never once it is closed',
-            async (_, opens, closes) => {
-                opens();
-                place = 'full';
-                plays(2918);
-                cut();
-                await after(1_000);
-                expect(shown()).toEqual({ round: false, panel: true });
-
-                place = 'free';
-                closes();
-                await after(30_000);
-                expect(component.reloadToken()).toBe(0);
-                opens();
-                await after(30_000);
-                expect(component.reloadToken()).toBe(1);
-                expect(component.effectiveStartTime()).toBe(2918);
-            }
-        );
-
-        it('keeps the small window for the player that opens again; given up or left, closes it', async () => {
-            const cutThere = async () => {
-                plays(2918);
-                const video = inSmallWindow();
-                cut();
-                await after(2_000);
-                // What the old player does as it goes.
-                releaseVideoPictureInPicture(video);
-            };
-            await cutThere();
-            expect(component.reloadToken()).toBe(1);
-            expect(windows.exit).not.toHaveBeenCalled();
-            await after(20_000);
-            expect(shown()).toEqual({ round: false, panel: true });
-            expect(windows.exit).toHaveBeenCalledTimes(1);
-
-            component.retryPlayback();
-            await after(0);
-            await cutThere();
-            expect(component.reloadToken()).toBe(3);
-            expect(windows.exit).toHaveBeenCalledTimes(1);
-            fixture.destroy();
-            expect(windows.exit).toHaveBeenCalledTimes(2);
-        });
     });
 
     // Its own place is still counted 302 s after the server closed it.
@@ -1291,13 +1209,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
         ).componentInstance as StubHtmlVideoPlayerComponent;
     }
 
-    /** Where its `<video>` stands. */
-    function stage(): HTMLElement {
-        return fixture.debugElement.query(
-            By.css('[data-test-id="stub-html-player"]')
-        ).nativeElement;
-    }
-
     function plays(currentTime: number): void {
         player().timeUpdate.emit({
             currentTime,
@@ -1326,7 +1237,9 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
 
     /** « Lecture », as the `<video>` says it: the event does not bubble. */
     function pressPlay(): void {
-        stage().dispatchEvent(new Event('play'));
+        fixture.debugElement
+            .query(By.css('[data-test-id="stub-html-player"]'))
+            .nativeElement.dispatchEvent(new Event('play'));
         fixture.detectChanges();
     }
 
@@ -1340,7 +1253,9 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
             cancelable: true,
             detail: { go, ...(closed ? { closed } : {}) },
         });
-        const goes = stage().dispatchEvent(wanted);
+        const goes = fixture.debugElement
+            .query(By.css('[data-test-id="stub-html-player"]'))
+            .nativeElement.dispatchEvent(wanted);
         fixture.detectChanges();
         return goes;
     }

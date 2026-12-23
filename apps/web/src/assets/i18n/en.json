@@ -1967,7 +1967,7 @@
             "NOT_FOUND": "Your provider cannot find this file. Try again later.",
             "NOT_A_FILM": "Your provider sent a message instead of the video. Check your account, then try again.",
             "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
-            "ACCOUNT_IN_USE": "Your account is in use. It starts again on its own as soon as the place is free.",
+            "ACCOUNT_IN_USE": "Your account is in use, or still counts what you played last (some 5 min). It starts on its own.",
             "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
         },
         "ARCHIVE_RESTART_NOTE": "Archive downloads restart from the beginning after an interruption.",

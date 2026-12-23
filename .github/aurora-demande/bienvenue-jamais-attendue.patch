@@ -1,0 +1,44 @@
+diff --git a/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts b/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts
+index 21c6b1a..4932139 100644
+--- a/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts
+@@ -45,7 +45,7 @@ async function bienvenue(page: Page, adresse = '/workspace/dashboard') {
+     await page.goto(adresse);
+     const bloc = page.getByTestId('welcome-account');
+     await expect(bloc).toBeVisible({ timeout: 30_000 });
+-    await posee(page);
++    // ôté
+     return bloc;
+ }
+ 
+@@ -192,7 +192,7 @@ test.describe('@telephone la Bienvenue au téléphone tenu debout', () => {
+             const lien = page.getByTestId('welcome-stalker');
+             await expect(lien).toBeVisible();
+             // Revenue des Réglages, elle s'est rouverte : elle remonte.
+-            await posee(page);
++            // ôté
+             const xtream = await boite(page.getByTestId('welcome-kind-xtream'));
+             const stalker = await boite(lien);
+             expect(stalker.y).toBeGreaterThan(xtream.y + xtream.height - 1);
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.scss b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.scss
+index e02390d..d8de7d2 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.scss
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.scss
+@@ -33,7 +33,7 @@
+     justify-content: center;
+     text-align: center;
+     // In one piece, as the app's other empty states (`_catalog-state.scss`).
+-    animation: empty-state-rise 380ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
++    animation: empty-state-rise 6000ms linear -16ms;
+ 
+     .content {
+         max-width: 480px;
+@@ -139,7 +139,7 @@
+ @keyframes empty-state-rise {
+     from {
+         opacity: 0;
+-        transform: translateY(10px);
++        transform: scale(0.5);
+     }
+ }
+ 
