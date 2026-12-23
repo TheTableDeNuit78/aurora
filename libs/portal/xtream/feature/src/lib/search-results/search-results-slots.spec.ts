@@ -117,7 +117,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 },
                 {
                     provide: DownloadsService,
-                    useValue: { downloads: signal([]) },
+                    useValue: { settledDownloads: signal([]) },
                 },
                 {
                     provide: RuntimeCapabilitiesService,

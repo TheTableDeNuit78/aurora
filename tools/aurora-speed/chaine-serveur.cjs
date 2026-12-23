@@ -115,6 +115,41 @@ function verser(r) {
     donner();
 }
 
+/** Où en est un morceau chez le vrai fournisseur, en ms et en octets (six chaînes, le 23 déc. 2026 à 15:10, la valeur du milieu) ; RESEAU ensuite. */
+const PALIERS = [
+    [55, 0],
+    [115, 128 * 1024],
+    [162, 512 * 1024],
+];
+const RESEAU = 17e6;
+/**
+ * Un morceau au rythme du vrai fournisseur : ses premiers octets lents, puis tout son débit. Donné d'un coup, comme un fichier de ce PC, il
+ * cacherait tout ce qu'une chaîne attend de son premier morceau (5-DIRECT-IMAGE-AVANT-LE-MORCEAU-ENTIER-F5).
+ */
+function octetsVenus(ms) {
+    const suivant = PALIERS.findIndex(([t]) => ms < t);
+    if (suivant === 0) return 0;
+    const [t0, o0] = PALIERS.at(suivant < 0 ? -1 : suivant - 1);
+    if (suivant < 0) return Math.floor(o0 + ((ms - t0) / 1000) * RESEAU);
+    const [t1, o1] = PALIERS[suivant];
+    return Math.floor(o0 + ((o1 - o0) * (ms - t0)) / (t1 - t0));
+}
+
+function verserMorceau(fichier, r) {
+    const octets = fs.readFileSync(fichier);
+    const debut = Date.now();
+    let place = 0;
+    const horloge = setInterval(() => {
+        const permis = Math.min(octets.length, octetsVenus(Date.now() - debut));
+        if (permis > place) r.write(octets.subarray(place, permis));
+        place = Math.max(place, permis);
+        if (place < octets.length) return;
+        clearInterval(horloge);
+        r.end();
+    }, 10);
+    r.on('close', () => clearInterval(horloge));
+}
+
 function servir(port) {
     const etat = {
         chaines: 0,
@@ -198,9 +233,7 @@ function servir(port) {
             'Content-Length': fs.statSync(quoi).size,
         });
         if (q.method === 'HEAD') return r.end();
-        fs.createReadStream(quoi)
-            .on('error', () => r.destroy())
-            .pipe(r);
+        verserMorceau(quoi, r);
     });
     return new Promise((ok, non) => {
         serveur.once('error', non);

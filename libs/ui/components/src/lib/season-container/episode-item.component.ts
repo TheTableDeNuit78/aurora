@@ -24,6 +24,7 @@ import {
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
 import { episodeOwnName } from '@iptvnator/shared/m3u-utils';
+import { PosterTwins } from '../content-hero/poster-twins.service';
 import { episodeTimeLabel, formatEpisodeAirDate } from './episode-meta.util';
 import {
     EPISODE_DOWNLOAD_ACTIONS,
@@ -74,6 +75,7 @@ export type EpisodeItemLayout = 'list' | 'grid';
 })
 export class EpisodeItemComponent {
     private readonly translate = inject(TranslateService);
+    private readonly twins = inject(PosterTwins);
     readonly downloadPresenter = inject(SeasonDownloadPresenter);
 
     readonly episode = input.required<XtreamSerieEpisode>();
@@ -213,8 +215,11 @@ export class EpisodeItemComponent {
     readonly stillUrl = computed(() => {
         const failed = this.failedStills();
         const own = this.info()?.movie_image;
+        // The poster is asked as the sheet's head asks it: already there.
         const candidates =
-            this.layout() === 'list' ? [own, this.posterUrl()] : [own];
+            this.layout() === 'list'
+                ? [own, ...this.twins.cardAddresses(this.posterUrl())]
+                : [own];
         return (
             candidates.find(
                 (url): url is string => !!url && !failed.has(url)

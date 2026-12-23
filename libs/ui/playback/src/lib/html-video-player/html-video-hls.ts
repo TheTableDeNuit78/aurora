@@ -1,5 +1,9 @@
 import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
 import { HlsFatalRecovery } from '../web-video-support/hls-fatal-recovery';
+import {
+    HLS_LIVE_FIRST_PIECE,
+    showFirstPieceAsItComes,
+} from '../web-video-support/hls-live-first-piece';
 import { HLS_LIVE_HELD } from '../web-video-support/hls-live-held';
 import type { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
 import { PausedCut } from '../web-video-support/paused-cut';
@@ -34,8 +38,9 @@ export class HtmlVideoHls {
      * media attachment and loading.
      */
     start(url: string, beforeLoad: (hls: Hls) => void): void {
+        const isLive = this.config.isLive();
         const hls = this.handover.start(
-            this.config.isLive() ? HLS_LIVE_HELD : {}
+            isLive ? { ...HLS_LIVE_HELD, ...HLS_LIVE_FIRST_PIECE } : {}
         );
         this.player = hls;
         this.recovery = new HlsFatalRecovery(hls, {
@@ -56,6 +61,7 @@ export class HtmlVideoHls {
             this.handleError(url, data);
         });
         hls.attachMedia(this.config.video());
+        if (isLive) showFirstPieceAsItComes(hls, this.config.video());
         beforeLoad(hls);
         hls.loadSource(url);
         this.config.play();
