@@ -1,107 +1,141 @@
 {
- "source": "57de1b7733327ae92346fccba39c73864d92e788",
+ "source": "3cd601afd3bfd9aea2e1f2f014bfa8e68d4c0932",
  "lots": [
   "f3",
-  "lot-outils.json"
+  "lot-reprise.json",
+  "reprise-e2e.json"
  ],
- "base": "35bca0e13f2a0e54f681fe35c6676d0e6ab741a4",
+ "base": "c39c7c520e900f5850b4279be6f21e6eda17f509",
  "copie": "f3",
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-audio-relay.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-resume-restart.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/activity-sync.e2e.ts",
+   "sorte": "synchro",
+   "telephone": false,
+   "images": []
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/measure-defile.test.cjs",
-   "tools/aurora-speed/refresh-ceiling.test.mjs",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.subtitles.spec.ts",
+   "tools/aurora-speed/load-app-ts.test.cjs"
   ],
   "fausses": [
    {
-    "id": "outils-fond-rien-mesure-passe",
+    "id": "rep-son-jete",
     "specs": [
-     "tools/aurora-speed/refresh-ceiling.test.mjs"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts"
     ],
-    "tombe": "one background work over its ceiling, or never timed, falls",
+    "tombe": "asked near a second, starts on the keyframe before it, its sound with it, and says which",
     "dit": ""
    },
    {
-    "id": "outils-fond-juge-quand-meme",
+    "id": "rep-sans-marge",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts"
     ],
-    "tombe": "the click made during the background work is judged once the backdrop fill held",
+    "tombe": "asked near a second, starts on the keyframe before it, its sound with it, and says which",
     "dit": ""
    },
    {
-    "id": "outils-actualiser-juge-quand-meme",
+    "id": "rep-en-tete-de-ffmpeg",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts"
     ],
-    "tombe": "the click made meanwhile is judged once the update held",
+    "tombe": "asked near a second, starts on the keyframe before it, its sound with it, and says which",
     "dit": ""
    },
    {
-    "id": "outils-defile-tombe-sans-le-dire",
+    "id": "rep-ts-sans-nom-saute",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts"
     ],
-    "tombe": "the code of a part that fell comes out, alone or among all",
+    "tombe": "asked near a second, starts on the keyframe before it, its sound with it, and says which",
     "dit": ""
    },
    {
-    "id": "outils-defile-sans-plafond-mesure",
+    "id": "rep-ts-pas-reconnu",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts"
     ],
-    "tombe": "a part without its ceilings says so, measures nothing and holds no other part back",
+    "tombe": "asked near a second, starts on the keyframe before it, its sound with it, and says which",
     "dit": ""
    },
    {
-    "id": "outils-defile-image-en-route",
+    "id": "rep-pas-a-pas-a-peu-pres",
     "specs": [
-     "tools/aurora-speed/measure-defile.test.cjs"
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts"
     ],
-    "tombe": "déjà en route quand le morceau arrive compte aussi",
+    "tombe": "a resume and a far place on the bar start on the keyframe before; the clock and the lines follow the second the stream says",
     "dit": ""
    },
    {
-    "id": "outils-defile-temoin-sur-le-morceau",
+    "id": "rep-pres-a-peu-pres",
     "specs": [
-     "tools/aurora-speed/measure-defile.test.cjs"
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts"
     ],
-    "tombe": "un retard entre deux morceaux monte le témoin, jamais le chiffre",
+    "tombe": "a resume and a far place on the bar start on the keyframe before; the clock and the lines follow the second the stream says",
     "dit": ""
    },
    {
-    "id": "outils-defile-chaine-arretee",
+    "id": "rep-seconde-pas-lue",
     "specs": [
-     "tools/aurora-speed/measure-defile.test.cjs"
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts"
     ],
-    "tombe": "une chaîne arrêtée en route est une erreur, pas un bon temps",
-    "dit": ""
-   },
-   {
-    "id": "outils-defile-liste-figee",
-    "specs": [
-     "tools/aurora-speed/measure-defile.test.cjs"
-    ],
-    "tombe": "puis elle glisse",
+    "tombe": "a resume and a far place on the bar start on the keyframe before; the clock and the lines follow the second the stream says",
     "dit": ""
    }
   ],
   "formes": [
-   "tools/aurora-speed/background-click-ceiling.mjs",
-   "tools/aurora-speed/background-click-speed.mts",
-   "tools/aurora-speed/background-click-speed.sh",
-   "tools/aurora-speed/defile-passages.sh",
-   "tools/aurora-speed/defile-serveur.cjs",
-   "tools/aurora-speed/measure-defile.cjs",
-   "tools/aurora-speed/measure-defile.test.cjs",
-   "tools/aurora-speed/refresh-ceiling.mjs",
-   "tools/aurora-speed/refresh-ceiling.test.mjs",
-   "tools/aurora-speed/refresh-click-speed.mts",
-   "tools/aurora-speed/refresh-click-speed.sh",
-   "tools/aurora-speed/run-speed-locks.sh",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "apps/electron-backend-e2e/src/activity-sync.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-player-resume-restart.e2e.ts",
+   "apps/electron-backend-e2e/src/playable-stream-fixture.ts",
+   "apps/electron-backend-e2e/src/xtream-audio-relay.e2e.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept-boxes.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts",
+   "libs/shared/interfaces/src/index.ts",
+   "libs/shared/interfaces/src/lib/relay-start-name.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-bridge.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.subtitles.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts",
+   "tools/aurora-speed/audio-relay-start.cjs",
+   "tools/aurora-speed/load-app-ts.test.cjs"
   ]
  }
 }

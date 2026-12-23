@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
+@@ -366,7 +366,6 @@ export class HtmlVideoAudioRelay {
+     }
+ 
+     private handleLoadedMetadata(): void {
+-        if (this.active) this.readStart(this.active);
+         if (!this.source || this.active || this.attempted) return;
+         const tracks = (
+             this.config.video as { audioTracks?: { length?: number } }

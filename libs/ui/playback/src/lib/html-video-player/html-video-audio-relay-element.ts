@@ -1,4 +1,6 @@
+import { readRelayStartName } from '@iptvnator/shared/interfaces';
 import { setNativeVideoSource } from '../web-video-support/web-video-native-source.util';
+import type { AudioRelayBridge } from './html-video-audio-relay-bridge';
 import type { HtmlVideoAudioRelayConfig } from './html-video-audio-relay.types';
 
 /**
@@ -7,6 +9,41 @@ import type { HtmlVideoAudioRelayConfig } from './html-video-audio-relay.types';
  * of `html-video-audio-relay.ts` as they were (C367 C brought that file
  * past its 400 lines).
  */
+
+/**
+ * C658 B: a jump on the bar further than this may land on the keyframe before
+ * the second asked, some seconds short of it. Closer, the viewer looks for a
+ * scene: it lands exactly.
+ */
+export const RELAY_NEAR_JUMP_SECONDS = 30;
+
+/** Chromium's `AudioVideoTracks` feature: the picture's track and its name. */
+function pictureTracks(
+    video: HTMLVideoElement
+): ArrayLike<{ readonly label?: string }> | undefined {
+    return (
+        video as { videoTracks?: ArrayLike<{ readonly label?: string }> }
+    ).videoTracks;
+}
+
+/**
+ * Whether a stream of `bridge` may start near a second: this element can read
+ * where it really starts ({@link relayStartSaid}).
+ */
+export function canStartNear(
+    video: HTMLVideoElement,
+    bridge: AudioRelayBridge
+): boolean {
+    return (
+        bridge.startsNear === true &&
+        typeof pictureTracks(video)?.length === 'number'
+    );
+}
+
+/** The film's second the stream loaded says it starts at; null: none said. */
+export function relayStartSaid(video: HTMLVideoElement): number | null {
+    return readRelayStartName(pictureTracks(video)?.[0]?.label);
+}
 
 /** The element's second, and the film's length it read (0: none). */
 export function elementPlace(video: HTMLVideoElement): {

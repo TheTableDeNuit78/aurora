@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts
+@@ -95,7 +95,7 @@ export function keyframeSeek(start: number): number {
+  * asked, between two of them. Exact, it throws next to nothing away there.
+  */
+ export function entersBetweenKeyframes(url: string): boolean {
+-    return /^[^?#]*\.ts(?:[?#]|$)/i.test(url);
++    return /^[^?#]*\.tsx(?:[?#]|$)/i.test(url);
+ }
+ 
+ /**

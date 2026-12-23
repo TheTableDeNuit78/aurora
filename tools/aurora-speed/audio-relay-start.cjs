@@ -2,13 +2,14 @@
 // de son au debut d'une serie et ou film on puet aller plus vite ? »; 27 Nov at 00:35: « faire en sorte qu'il va plus vite et
 // du coup mettre un verrou ». The lock of the cause is `audio-relay-fragments.spec.ts`; this is the ceiling in ms.
 //
-// Runs in the copy's Electron (hidden window, page muted; launched on the hidden desktop by audio-relay-start.sh). It reads
-// THE APP'S OWN ffmpeg arguments by transpiling `audio-relay-args.ts` (no copy kept by hand), then, for each pass:
+// Runs in the copy's Electron (hidden window, page muted; launched on the hidden desktop by audio-relay-start.sh). It runs
+// THE APP'S OWN relay by transpiling `audio-relay.server.ts` (no copy kept by hand), one session per measure, what it converts
+// kept as for the player (5-REPRISE-RELAYEE-IMAGE-CLE-F3, 23 Dec 2026; before, ffmpeg's bytes as they came), then, for each pass:
 //   - the witness: ffmpeg's track probe on the film (`buildAudioRelayProbeArgs`), which 5-5 does not touch — a loaded machine
 //     makes it slow, and then nothing is judged;
-//   - « from 0 » (a film whose sound needs the relay, from its start) and « resume at 60 s » (a resume, and every seek in a
-//     relayed film): a <video> on the relay, from the relay's request to the first decoded sound (`webkitAudioDecodedByteCount`,
-//     polled by setTimeout — requestAnimationFrame beats once a second in a hidden window);
+//   - « from 0 » (a film whose sound needs the relay, from its start) and « resume at 60 s » (a resume, and a far place on the
+//     bar: `&near=1`, from the keyframe there): a <video> on the relay, from the relay's request to the first decoded sound
+//     (`webkitAudioDecodedByteCount`, polled by setTimeout — requestAnimationFrame beats once a second in a hidden window);
 //   - « restart from 60 s » (« Recommencer depuis le début », 5-6): the relay plays at 1 min, then the same <video> swaps to
 //     the relay at 0, as `HtmlVideoAudioRelay.seek` does; from the swap to its first sound.
 // The server plays a provider: 40 ms before each answer, one 2.5 MB/s line shared by all connections; the film is 120 s of
@@ -36,34 +37,45 @@ const LATENCY = 40;
 // `./audio-relay-subtitles`, which plain require() could not find — the lock threw at load, and Electron's error box held the
 // hidden desktop until someone killed it (window 5, 12 Dec 2026 at 05:25: 26 min, the whole queue behind it). And the workspace
 // aliases resolve (`@iptvnator/shared/interfaces`, through `secure-https.ts`): load-app-ts.cjs (3R-VERROU-SON-ALIAS-NON-RESOLU-F2).
-function loadAppArgs() {
-    return loadAppTs(
-        ROOT,
-        'apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts'
-    );
+function loadAppRelay() {
+    const folder = 'apps/electron-backend/src/app/services/audio-relay';
+    return {
+        ...loadAppTs(ROOT, `${folder}/audio-relay-args.ts`),
+        ...loadAppTs(ROOT, `${folder}/audio-relay.server.ts`),
+    };
 }
 
 const FFMPEG = require(path.join(ROOT, 'node_modules', 'ffmpeg-static'));
-let appArgs;
+let appRelay;
 try {
-    appArgs = loadAppArgs();
+    appRelay = loadAppRelay();
 } catch (error) {
     // Never Electron's error box: it waits for a click nobody gives on the hidden desktop.
     console.error(
-        `the app's ffmpeg arguments could not be read: ${error && error.stack ? error.stack : error}`
+        `the app's relay could not be read: ${error && error.stack ? error.stack : error}`
     );
     app.exit(2);
     process.exit(2);
 }
-const { buildAudioRelayArgs, buildAudioRelayProbeArgs } = appArgs;
+const { AudioRelayServer, buildAudioRelayProbeArgs } = appRelay;
 
-function relayArgs(url, start) {
-    const args = buildAudioRelayArgs({ url }, start);
-    if (!OLD_ARGS) return args;
-    const at = args.indexOf('-frag_duration');
-    if (at >= 0) args.splice(at, 2);
-    return args;
-}
+/** The arguments of each ffmpeg the relay started, for the result. */
+const started = [];
+
+const relay = new AudioRelayServer({
+    binary: () => FFMPEG,
+    keepConverted: true,
+    spawnProcess: (binary, given) => {
+        const args = [...given];
+        const at = args.indexOf('-frag_duration');
+        if (OLD_ARGS && at >= 0) args.splice(at, 2);
+        started.push(args);
+        return spawn(binary, args, {
+            windowsHide: true,
+            stdio: ['ignore', 'pipe', 'pipe'],
+        });
+    },
+});
 
 function makeFilm() {
     fs.mkdirSync(FOLDER, { recursive: true });
@@ -234,7 +246,8 @@ window.restart = async function (from, to) {
 0;
 `;
 
-const CHAINS = { from_0: 0, resume_60: 60 };
+const RESUME = 'start=60&near=1';
+const CHAINS = { from_0: 'start=0', resume_60: RESUME };
 
 process.on('unhandledRejection', (e) => {
     console.error('FAILED', e && (e.message || e));
@@ -248,24 +261,6 @@ app.whenReady().then(async () => {
         const url = new URL(req.url, 'http://127.0.0.1');
         if (url.pathname === '/film-ac3.mkv') {
             void serveFile(req, res, film);
-            return;
-        }
-        if (url.pathname === '/relay') {
-            const child = spawn(
-                FFMPEG,
-                relayArgs(
-                    `${base}/film-ac3.mkv`,
-                    Number(url.searchParams.get('start') || 0)
-                ),
-                { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
-            );
-            res.writeHead(200, {
-                'Content-Type': 'video/mp4',
-                'Cache-Control': 'no-store',
-                'Accept-Ranges': 'none',
-            });
-            child.stdout.pipe(res);
-            res.on('close', () => child.kill());
             return;
         }
         res.writeHead(404);
@@ -283,22 +278,33 @@ app.whenReady().then(async () => {
     window.webContents.setAudioMuted(true);
     await window.loadURL('data:text/html,<body></body>');
     await window.webContents.executeJavaScript(PAGE);
+    // One session of the relay per measure, closed after it: its ffmpeg, kept a while, would share the line of the next.
+    const measure = async (call) => {
+        await wait(400);
+        lineFree = 0;
+        const { token, url } = await relay.open(
+            { url: `${base}/film-ac3.mkv` },
+            0
+        );
+        try {
+            return await window.webContents.executeJavaScript(call(url));
+        } finally {
+            relay.close(token);
+        }
+    };
     const passes = [];
     for (let p = 0; p < PASSES; p++) {
         await wait(400);
         lineFree = 0;
         const pass = { witness: await probe(`${base}/film-ac3.mkv`) };
-        for (const [name, start] of Object.entries(CHAINS)) {
-            await wait(400);
-            lineFree = 0;
-            pass[name] = await window.webContents.executeJavaScript(
-                `relay(${JSON.stringify(`${base}/relay?start=${start}`)})`
+        for (const [name, query] of Object.entries(CHAINS)) {
+            pass[name] = await measure(
+                (url) => `relay(${JSON.stringify(`${url}?${query}`)})`
             );
         }
-        await wait(400);
-        lineFree = 0;
-        pass.restart_from_60 = await window.webContents.executeJavaScript(
-            `restart(${JSON.stringify(`${base}/relay?start=60`)}, ${JSON.stringify(`${base}/relay?start=0`)})`
+        pass.restart_from_60 = await measure(
+            (url) =>
+                `restart(${JSON.stringify(`${url}?${RESUME}`)}, ${JSON.stringify(`${url}?start=0`)})`
         );
         passes.push(pass);
         console.log(JSON.stringify(pass));
@@ -312,7 +318,7 @@ app.whenReady().then(async () => {
                 oldArgs: OLD_ARGS,
                 rate: RATE,
                 latency: LATENCY,
-                args: relayArgs('<url>', 60),
+                args: started.find((args) => args.includes('-ss')),
                 passes,
             },
             null,

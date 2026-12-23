@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts
+@@ -15,7 +15,7 @@ import type { HtmlVideoAudioRelayConfig } from './html-video-audio-relay.types';
+  * the second asked, some seconds short of it. Closer, the viewer looks for a
+  * scene: it lands exactly.
+  */
+-export const RELAY_NEAR_JUMP_SECONDS = 30;
++export const RELAY_NEAR_JUMP_SECONDS = 3;
+ 
+ /** Chromium's `AudioVideoTracks` feature: the picture's track and its name. */
+ function pictureTracks(

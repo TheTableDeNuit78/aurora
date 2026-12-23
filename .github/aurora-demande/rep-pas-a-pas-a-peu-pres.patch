@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
+@@ -339,7 +339,6 @@ export class HtmlVideoAudioRelay {
+         const { video } = this.config;
+         const jump = target - (active.offsetSeconds + video.currentTime);
+         active.near =
+-            pointed &&
+             Math.abs(jump) > relayElement.RELAY_NEAR_JUMP_SECONDS &&
+             relayElement.canStartNear(video, active.bridge);
+         this.startsAt(active, target);

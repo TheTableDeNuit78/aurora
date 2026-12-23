@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.ts
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.ts
+@@ -276,7 +276,7 @@ export class KeptRelayRun {
+         const main = fragment?.main;
+         if (!header || !main?.sync || near === null) return;
+         const at = this.pieces.findIndex(({ bytes }) => bytes === header.moov);
+-        const late = main.start > EPSILON_SECONDS;
++        const late = main.start > 1000;
+         const first = late ? near - this.start : main.start;
+         const moov = restartedMoov(header, new Map(), first);
+         if (at < 0 || !sayStart(moov, this.start + first)) return;

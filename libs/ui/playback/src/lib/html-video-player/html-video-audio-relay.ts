@@ -192,6 +192,7 @@ export class HtmlVideoAudioRelay {
             bridge,
             start: Math.max(0, this.config.getStartTime() || 0),
             durationSeconds: 0,
+            near: true,
             ...why,
         });
         return true;
@@ -320,8 +321,14 @@ export class HtmlVideoAudioRelay {
      * kept, C2; the next ones find the element let go, paused:
      * AudioRelayStream.jump); true at a cut stream's restart, the element
      * then paused at its end (3R-TEL-REPRISE-1MIN-F4, {@link RelayCutStream}).
+     * `pointed`: a place chosen on the bar; far enough, it may start on the
+     * keyframe before it (C658 B). Every other restart is exact.
      */
-    seek(seconds: number, resume = !this.config.video.paused): boolean {
+    seek(
+        seconds: number,
+        resume = !this.config.video.paused,
+        pointed = false
+    ): boolean {
         const active = this.active;
         if (!active) return false;
         if (!Number.isFinite(seconds)) return true;
@@ -329,14 +336,37 @@ export class HtmlVideoAudioRelay {
             seconds,
             active.durationSeconds
         );
-        active.offsetSeconds = target;
-        this.filmSubtitles.setOffset(target);
+        const { video } = this.config;
+        const jump = target - (active.offsetSeconds + video.currentTime);
+        active.near =
+            pointed &&
+            Math.abs(jump) > relayElement.RELAY_NEAR_JUMP_SECONDS &&
+            relayElement.canStartNear(video, active.bridge);
+        this.startsAt(active, target);
         this.stream.jump(active, resume);
         this.config.onChange();
         return true;
     }
 
+    /** The film's second at the element's 0: its clock, its subtitles. */
+    private startsAt(active: ActiveRelay, second: number): void {
+        active.offsetSeconds = second;
+        this.filmSubtitles.setOffset(second);
+    }
+
+    /**
+     * C658 B: a stream asked near a second says where it starts, with its
+     * metadata — before its first picture, and any time told of it.
+     */
+    private readStart(active: ActiveRelay): void {
+        const said = active.near && relayElement.relayStartSaid(this.config.video);
+        if (typeof said !== 'number' || said === active.offsetSeconds) return;
+        this.startsAt(active, said);
+        this.config.onChange();
+    }
+
     private handleLoadedMetadata(): void {
+        if (this.active) this.readStart(this.active);
         if (!this.source || this.active || this.attempted) return;
         const tracks = (
             this.config.video as { audioTracks?: { length?: number } }
@@ -368,6 +398,7 @@ export class HtmlVideoAudioRelay {
             bridge,
             start: Math.max(place.start, this.config.getStartTime() || 0),
             durationSeconds: place.durationSeconds,
+            near: true,
         });
     }
 
@@ -540,6 +571,7 @@ export class HtmlVideoAudioRelay {
                 source.knownDurationSeconds
             ),
             offsetSeconds: start,
+            near: !!emptied?.near && relayElement.canStartNear(video, bridge),
             convertVideo: emptied?.convertVideo,
             ...(rewrapVideo ? { rewrapVideo: true } : {}),
             // C416 A: the sound chosen on the phone, alone; C423 B: else the
