@@ -17,6 +17,10 @@
  * only — never the password, a token, the API key or an address.
  */
 import { boundedExchange } from './bounded-exchange';
+import { checkChangePaths, firebaseKey } from './firebase-key';
+
+// The keys live apart (`firebase-key.ts`); importers keep this path.
+export { firebaseKey, fromFirebaseKey } from './firebase-key';
 
 export interface FirebaseProjectConfig {
     /** The project's web API key. */
@@ -78,6 +82,8 @@ export interface FirebaseClientOptions {
 interface Exchange {
     readonly status: number;
     readonly text: string;
+    /** The body as it came, when asked for so (`readBytes`); else `text`. */
+    readonly bytes?: Uint8Array;
 }
 
 type DatabaseMethod = 'GET' | 'PATCH' | 'DELETE';
@@ -89,10 +95,6 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 const FRESH_MARGIN_MS = 60_000;
 /** Plain http is only for this PC (the fake Firebase of the essays). */
 const LOOPBACK_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
-/** Escaped by `firebaseKey`; `%` because it is the escape itself. */
-const ESCAPED_CHARS = '.$#[]/%';
-/** Refused in a database key (plus the control characters). */
-const FORBIDDEN_KEY_CHARS = '.$#[]/';
 
 // The Identity Toolkit and Secure Token messages behind four error codes.
 const NOT_CONFIGURED = ['API_KEY_INVALID', 'PROJECT_NOT_FOUND'];
@@ -216,6 +218,24 @@ export class FirebaseRestClient {
     }
 
     /**
+     * `read`, its JSON left as the bytes that came: a big branch is decoded
+     * where it does not keep the window waiting (`backup-heard-apart.ts`).
+     */
+    async readBytes(
+        session: FirebaseSession,
+        path: readonly string[]
+    ): Promise<{ bytes: Uint8Array; session: FirebaseSession }> {
+        const reply = await this.database(session, 'GET', path, { raw: true });
+        // An object, an array or `null`: never the page of a hotel's Wi-Fi.
+        if (
+            reply.bytes === undefined ||
+            !'{[n'.includes(firstChar(reply.bytes))
+        )
+            throw new FirebaseBackupError('bad-response', reply.status);
+        return { bytes: reply.bytes, session: reply.session };
+    }
+
+    /**
      * Writes several places under `base` in one request, all or nothing.
      * Each key of `changes` is a path relative to `base` whose segments
      * already went through `firebaseKey`, joined by `/`; a `null` value
@@ -232,7 +252,7 @@ export class FirebaseRestClient {
             if (changes[path] === undefined) throw new Error('invalid value');
         if (paths.length === 0) return session;
         const body = JSON.stringify(changes);
-        return (await this.database(session, 'PATCH', base, body)).session;
+        return (await this.database(session, 'PATCH', base, { body })).session;
     }
 
     async remove(
@@ -288,7 +308,7 @@ export class FirebaseRestClient {
         session: FirebaseSession,
         method: DatabaseMethod,
         path: readonly string[],
-        body?: string
+        { body, raw }: { readonly body?: string; readonly raw?: boolean } = {}
     ): Promise<Exchange & { readonly session: FirebaseSession }> {
         const where = path
             .map((segment) => encodeURIComponent(firebaseKey(segment)))
@@ -308,7 +328,8 @@ export class FirebaseRestClient {
                             ? undefined
                             : { 'content-type': 'application/json' },
                     body,
-                }
+                },
+                raw
             );
             if (isOk(reply.status)) return { ...reply, session: current };
             if (reply.status !== 401 || renewed || !isExpiredToken(reply.text))
@@ -322,9 +343,19 @@ export class FirebaseRestClient {
     }
 
     /** The request and its whole body within `timeoutMs`, signal or not. */
-    private async exchange(url: string, init: RequestInit): Promise<Exchange> {
+    private async exchange(
+        url: string,
+        init: RequestInit,
+        raw = false
+    ): Promise<Exchange> {
         try {
-            return await boundedExchange(this.send, url, init, this.timeoutMs);
+            return await boundedExchange(
+                this.send,
+                url,
+                init,
+                this.timeoutMs,
+                raw
+            );
         } catch (error) {
             // The original error is dropped on purpose: undici's may quote
             // the address, and with it `?auth=` or `?key=`.
@@ -338,80 +369,6 @@ export class FirebaseRestClient {
         const key = nonEmpty(this.config.apiKey)?.trim();
         if (!key) throw new FirebaseBackupError('not-configured');
         return encodeURIComponent(key);
-    }
-}
-
-/**
- * Makes any text a valid Realtime Database key, reversibly:
- * `fromFirebaseKey(firebaseKey(x)) === x`, and two texts never share a key.
- * - `.` `$` `#` `[` `]` `/`, the control characters (0-31, 127) and `%`
- *   itself become `%XX`;
- * - a lone surrogate, which has no UTF-8 form (and makes
- *   `encodeURIComponent` throw), becomes `%uXXXX`;
- * - the empty text becomes `%` alone, which no other text gives;
- * - a key made only of digits gets its first digit escaped: the database
- *   returns an object whose keys all look like array indexes as a JSON
- *   array with `null` holes (Firebase blog, « Best Practices: Arrays in
- *   Firebase »), and Xtream ids are numbers.
- */
-export function firebaseKey(raw: string): string {
-    if (raw === '') return '%';
-    let key = '';
-    for (let i = 0; i < raw.length; i++) {
-        const code = raw.charCodeAt(i);
-        if (isPair(raw, i)) {
-            key += raw.slice(i, i + 2);
-            i++;
-        } else if (code >= 0xd800 && code <= 0xdfff) {
-            key += `%u${hex(code, 4)}`;
-        } else if (isControl(code) || ESCAPED_CHARS.includes(raw[i])) {
-            key += `%${hex(code, 2)}`;
-        } else {
-            key += raw[i];
-        }
-    }
-    if (!/^\d+$/.test(raw)) return key;
-    // Only digits: none was escaped above, the first one is now.
-    return `%${hex(raw.charCodeAt(0), 2)}${key.slice(1)}`;
-}
-
-/** The text a `firebaseKey` key was made from. */
-export function fromFirebaseKey(key: string): string {
-    if (key === '%') return '';
-    return key.replace(
-        /%(?:u([0-9A-F]{4})|([0-9A-F]{2}))/g,
-        (_escape: string, long?: string, short?: string) =>
-            String.fromCharCode(parseInt(long ?? short ?? '', 16))
-    );
-}
-
-/** A key the database takes as it is (what `firebaseKey` gives). */
-function isDatabaseKey(segment: string): boolean {
-    if (segment === '') return false;
-    for (let i = 0; i < segment.length; i++) {
-        const code = segment.charCodeAt(i);
-        if (isControl(code) || FORBIDDEN_KEY_CHARS.includes(segment[i]))
-            return false;
-        if (code >= 0xd800 && code <= 0xdfff) {
-            if (!isPair(segment, i)) return false;
-            i++;
-        }
-    }
-    return true;
-}
-
-/**
- * The keys of a PATCH body: `a/b/c` paths of valid keys, none inside
- * another (« a » and « a/b » together would depend on their order).
- */
-function checkChangePaths(paths: readonly string[]): void {
-    const all = new Set(paths);
-    for (const path of paths) {
-        const segments = path.split('/');
-        if (!segments.every(isDatabaseKey)) throw new Error('invalid path');
-        for (let end = 1; end < segments.length; end++)
-            if (all.has(segments.slice(0, end).join('/')))
-                throw new Error('invalid path');
     }
 }
 
@@ -483,6 +440,10 @@ function isTimeout(error: unknown): boolean {
     return name === 'TimeoutError' || name === 'AbortError';
 }
 
+function firstChar(bytes: Uint8Array): string {
+    return String.fromCharCode(bytes[0] ?? 0);
+}
+
 function isOk(status: number): boolean {
     return status >= 200 && status < 300;
 }
@@ -515,19 +476,4 @@ function seconds(value: unknown): number | null {
               ? Number(value)
               : NaN;
     return Number.isFinite(count) && count >= 0 ? count : null;
-}
-
-function isControl(code: number): boolean {
-    return code < 32 || code === 127;
-}
-
-/** `text[i]` and `text[i + 1]` are one character: a surrogate pair. */
-function isPair(text: string, i: number): boolean {
-    const hi = text.charCodeAt(i);
-    const lo = text.charCodeAt(i + 1);
-    return hi >= 0xd800 && hi <= 0xdbff && lo >= 0xdc00 && lo <= 0xdfff;
-}
-
-function hex(code: number, width: number): string {
-    return code.toString(16).toUpperCase().padStart(width, '0');
 }

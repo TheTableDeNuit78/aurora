@@ -74,6 +74,17 @@
                 android:textColor="#ffffff" />
 
             <Button
+                android:id="@+id/error_images"
+                style="@style/ErrorButton"
+                android:text="@string/clear_images"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/error_share"
+                style="@style/ErrorButton"
+                android:text="@string/share_report" />
+
+            <Button
                 android:id="@+id/error_settings"
                 style="@style/ErrorButton"
                 android:text="@string/settings_title" />

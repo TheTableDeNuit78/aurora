@@ -1,5 +1,6 @@
 @use '../../../../styles/app-controls' as controls;
 @use '../../../../styles/catalog-toolbar' as toolbar;
+@use '../../../../styles/touch-zone';
 
 .seasons-section {
     width: 100%;
@@ -323,8 +324,11 @@
     }
 
     // Its « Plus » as the head's (`content-hero.phone.scss`, the mock-up's
-    // `.lien.fort`): light violet, 13 px bold, in its own case, no arrow.
+    // `.lien.fort`): light violet, 13 px bold, in its own case, no arrow;
+    // 48 px under the finger.
     .season-description ::ng-deep button.expandable-text__toggle {
+        @include touch-zone.zone;
+        position: relative;
         color: #b3a1ff;
         font-size: 13px;
         font-weight: 700;

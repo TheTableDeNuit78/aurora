@@ -430,6 +430,37 @@
         "GENERAL": "General",
         "GENERAL_SUBTITLE": "Language, startup and channel preferences.",
         "SERVER_PHONE_SUBTITLE": "This phone goes through Aurora’s server on your PC.",
+        "PHONE_APP": {
+            "SUBTITLE": "The space it takes, its spare player, its log.",
+            "WATCHING": "While you watch",
+            "SMALL_WINDOW": "Keep playing in a small window",
+            "SMALL_WINDOW_HINT": "You leave Aurora during a video: it stays over your other apps.",
+            "OTHER_PLAYER": "Offer another player",
+            "OTHER_PLAYER_HINT": "When a video does not play in Aurora.",
+            "PLAYER": "The player to open",
+            "PLAYER_ASK": "Ask every time",
+            "PLAYER_NONE": "No other player installed. VLC, for example, is free.",
+            "SPACE": "Space taken",
+            "SPACE_APP": "The app itself",
+            "SPACE_DATA": "Your catalogue, accounts and settings",
+            "SPACE_IMAGES": "The images",
+            "CLEAR_IMAGES": "Clear the images",
+            "CLEAR_IMAGES_HINT": "Your accounts, lists and favorites stay.",
+            "LOG": "The log",
+            "LOG_HINT": "It stays on your phone: nothing is sent.",
+            "VERSION": "Version",
+            "OPENED": "Last opened",
+            "MEMORY": "Memory of the app, without its screens",
+            "WIFI": "Wi-Fi, this month",
+            "MOBILE": "4G and 5G, this month",
+            "TROUBLE": "If it breaks",
+            "SHARE_REPORT": "Share the report",
+            "SHARE_REPORT_HINT": "Without your accounts or addresses. You choose who gets it.",
+            "WEB_DEBUG": "Debugging from a PC",
+            "WEB_DEBUG_HINT": "By chrome://inspect and a cable. Leave it off, except to look for a fault.",
+            "CLEAR_DATA": "Erase Aurora’s data",
+            "CLEAR_DATA_HINT": "Your accounts, lists, favorites and settings. Your phone asks you first."
+        },
         "PLAYBACK": "Playback",
         "SAVE_EPG_SOURCES": "Save EPG sources",
         "PLAYLIST_EPG_TITLE": "EPG for this playlist",
@@ -461,6 +492,7 @@
         "NAV_DATA": "Data",
         "NAV_BACKUP": "Backup & data",
         "NAV_SERVER_PHONE": "PC connection",
+        "NAV_PHONE_APP": "The app",
         "NAV_GROUP_APP": "App",
         "NAV_GROUP_LIBRARY": "Library",
         "NAV_GROUP_DEVICES": "Devices",
@@ -560,7 +592,7 @@
         "PLAY_TRAILERS_IN_BACKGROUND": "Play trailers in details background",
         "PLAY_TRAILERS_IN_BACKGROUND_DESCRIPTION": "A few seconds after opening a movie or series, its trailer plays muted behind the details. Off on metered connections and with reduced motion.",
         "SERIES_AUTOPLAY": "Automatically play the next episode",
-        "SERIES_AUTOPLAY_DESCRIPTION": "Continue with the next episode of a series from your accounts, from one season to the next, in the built-in player.",
+        "SERIES_AUTOPLAY_DESCRIPTION": "Continue with the next episode in the same season of a series from your accounts, in the built-in player.",
         "PLAYER_UP_NEXT_RAIL": "Up Next episode rail",
         "PLAYER_UP_NEXT_RAIL_DESCRIPTION": "On wide windows, dock the series player to the left and show the upcoming episodes beside it.",
         "PLAYER_UP_NEXT_CARD": "\"Up next\" card",
@@ -790,6 +822,8 @@
             "SUBTITLE_COLOR_YELLOW": "Yellow",
             "SUBTITLE_COLOR_CYAN": "Cyan",
             "PREVIOUS_CHANNEL": "Previous channel: {{name}} (⌫)",
+            "CHANNEL_BEFORE": "Channel before in the list",
+            "CHANNEL_AFTER": "Channel after in the list",
             "RESUMED_AT": "Resumed at",
             "RESTART_FROM_START": "Start from the beginning",
             "RESUME_REFUSED": "This film can't resume at {{time}}: its server doesn't let you skip ahead. It starts from the beginning.",
@@ -831,6 +865,17 @@
         "SOURCE_STOPPED": {
             "TITLE": "Playback was cut off",
             "DESCRIPTION": "This file was playing fine, but it no longer arrives: your provider stopped sending it, or the connection dropped. It is not its format. Try again in a moment."
+        },
+        "ACCOUNT_FULL": {
+            "TITLE": "Account full",
+            "HEADLINE": "No free place on your account for now",
+            "DESCRIPTION": "Your playback was cut off: somebody is watching elsewhere with this account, or your provider has not given your place back yet. So as not to cut anybody off, the app waits: it goes on by itself if a place is free within 6 minutes.",
+            "RETRY_HINT": "Resumes at the same second, but may cut the other person off"
+        },
+        "CUT_RESTART": {
+            "RECONNECTING": "Reconnecting…",
+            "CHANNEL_DOWN": "The channel is down, trying again",
+            "STOP": "Stop"
         },
         "ACCOUNT_IN_USE": {
             "TITLE": "Somebody is already on this account",
@@ -1659,16 +1704,6 @@
         "PLAY_LOCAL": "Play Local",
         "DOWNLOAD_SEASON": "Download season ({{count}})",
         "WHOLE_SEASON": "Whole season ({{count}})",
-        "ABOUT_SIZE": "about {{size}}",
-        "DOWNLOAD_ABOUT": "Download · about {{size}}",
-        "WHOLE_SERIES": "Whole series ({{count}})",
-        "SERIES_ASK": {
-            "TITLE": "Download the whole series?",
-            "COUNT": "{{count}} episodes will download one after the other.",
-            "SIZE": "{{count}} episodes will download one after the other, about {{size}} in all.",
-            "ROOM": "{{free}} left on your disk.",
-            "NO_ROOM": "Only {{free}} left on your disk: not everything will fit. The last ones will wait until you make room."
-        },
         "ADDING_TO_QUEUE": "Adding to queue…",
         "EPISODE_DOWNLOAD_ARIA": "Download {{title}}",
         "EPISODE_DOWNLOAD_PENDING_ARIA": "{{title}} is already in the download queue",
@@ -1923,13 +1958,7 @@
             "RESTART_ARCHIVE": "Restart {{title}} from the beginning"
         },
         "DOWNLOAD_AGAIN": "Download again",
-        "SPACE": {
-            "FREE": "{{size}} free",
-            "WAITS": "Not enough room: this disk needs {{size}} free. It then starts again on its own.",
-            "NOTICE": "Not enough room for “{{title}}”: it needs {{size}} free. It then starts again on its own."
-        },
         "FAILURE": {
-            "TOO_LARGE": "This disk refuses files over 4 GB. Choose a folder on another disk, then try again.",
             "DISK_FULL": "Your disk is full: free some space, then try again.",
             "DISK_WRITE": "Your disk could not write this file: check that it is plugged in, then try again.",
             "CONNECTION_LOST": "The connection was cut before the end. Try again.",
@@ -1938,6 +1967,7 @@
             "NOT_FOUND": "Your provider cannot find this file. Try again later.",
             "NOT_A_FILM": "Your provider sent a message instead of the video. Check your account, then try again.",
             "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
+            "ACCOUNT_IN_USE": "Your account is in use. It starts again on its own as soon as the place is free.",
             "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
         },
         "ARCHIVE_RESTART_NOTE": "Archive downloads restart from the beginning after an interruption.",
@@ -2780,12 +2810,6 @@
         "DATABASE_OWN_SOURCES": "your sources",
         "DATABASE_OWN_DOWNLOADS": "your downloads",
         "DATABASE_OWN_SETTINGS": "your settings",
-        "WINDOW_UNRESPONSIVE_MESSAGE": "Aurora is not responding",
-        "WINDOW_UNRESPONSIVE_DETAIL": "You can wait for it, or restart it: it comes back to the same page.",
-        "WINDOW_WAIT": "Wait",
-        "WINDOW_FALLEN_MESSAGE": "Aurora cannot reopen its window",
-        "WINDOW_FALLEN_DETAIL": "It stopped several times in a row. Restart Aurora: your data is kept.",
-        "WINDOW_RESTART": "Restart",
         "OK": "OK",
         "QUIT": "Quit"
     },

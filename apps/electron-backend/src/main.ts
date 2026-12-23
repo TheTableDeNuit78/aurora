@@ -17,15 +17,11 @@ import { registerPerformanceCountersHandler } from './app/services/performance-c
 import { countMainProcessSqlStatements } from './app/services/main-sql-statement-count';
 import { readCompileCacheOutcome } from './app/services/compile-cache';
 import { applyElectronNetworkDefaults } from './app/util/network-defaults';
+import { registerMediaRedemandGate } from './app/services/media-redemand-gate';
 import { registerStaticHeaderShims } from './app/services/request-header-overrides.service';
-import {
-    keptMovedSites,
-    redirectMovedPictures,
-} from './app/services/moved-pictures';
 import WindowEvents from './app/events/window.events';
 import { bootstrapWindowCloseGuard } from './app/services/window-close-guard.service';
 import { bootstrapCloseToTray } from './app/services/close-to-tray.service';
-import { reviveFallenWindow } from './app/services/fallen-window';
 import { applyAppUserModelId } from './app/services/app-user-model-id';
 import {
     createDeferredBootstrap,
@@ -106,11 +102,9 @@ export default class Main {
             installApplicationMenu(window);
             // After the menu: set on a window, a menu draws its bar again.
             hideNativeMenuBar(window);
-            // After the close guard: it forgets the page that is gone first.
-            reviveFallenWindow(window);
         });
         registerStaticHeaderShims();
-        redirectMovedPictures(keptMovedSites());
+        registerMediaRedemandGate(() => App.mainWindow);
         WindowEvents.bootstrapWindowEvents();
         PlaylistOpenEvents.bootstrapPlaylistOpenEvents();
         registerHostedServerEvents(() => App.mainWindow);

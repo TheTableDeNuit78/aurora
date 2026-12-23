@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import {
     afterNextRender,
+    DestroyRef,
     ElementRef,
     inject,
     Injectable,
@@ -111,6 +112,7 @@ export function createNewTitlesReturn(
     const memory = inject(NewTitlesPlaceMemory);
     const router = inject(Router);
     const injector = inject(Injector);
+    const destroyRef = inject(DestroyRef);
     const page: HTMLElement = inject(ElementRef).nativeElement;
     const root = inject(DOCUMENT).documentElement;
     if (at === null || root.classList.contains('tv-shell'))
@@ -130,7 +132,8 @@ export function createNewTitlesReturn(
     return {
         place,
         giveBack() {
-            if (place)
+            // The page may be gone before its titles: a second Back.
+            if (place && !destroyRef.destroyed)
                 afterNextRender(() => putBack(page, place), { injector });
         },
     };

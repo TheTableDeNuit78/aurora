@@ -165,14 +165,20 @@ export function injectXtreamGridFavorites(
             const id = String(xtreamId);
             // No star is drawn before the favourites are read: none to turn.
             const shown = ids();
-            const over = shown
-                ? clicked.click(
-                      starPrefix(playlistId, kind) + id,
-                      !shown.has(id)
-                  )
-                : () => undefined;
+            const starred = shown ? !shown.has(id) : undefined;
+            const over =
+                starred === undefined
+                    ? () => undefined
+                    : clicked.click(starPrefix(playlistId, kind) + id, starred);
             void store
-                .toggleFavorite(xtreamId, playlistId, kind)
+                .toggleFavorite(
+                    xtreamId,
+                    playlistId,
+                    kind,
+                    undefined,
+                    undefined,
+                    starred
+                )
                 .then(
                     (isFavorite) => {
                         if (!mark(playlistId, kind, id, isFavorite)) return;

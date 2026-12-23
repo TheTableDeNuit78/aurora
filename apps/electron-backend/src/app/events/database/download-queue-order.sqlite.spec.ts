@@ -6,8 +6,7 @@ import { pathToFileURL } from 'node:url';
 // 4-22 (C553 A, A, A): the queue's order on a real SQLite database — a row
 // older than the order keeps its old place (by date added), a row entering
 // the queue goes after every other, a move is written for all, and the
-// runtime's next start reads the same order. The taskbar icon (idea 197)
-// reads those under way, and the ones it follows, on the same base.
+// runtime's next start reads the same order.
 it('keeps the queue order on SQLite: old rows by date, new ones last, moves written', () => {
     const moduleUrl = (path: string) =>
         pathToFileURL(resolve(process.cwd(), path)).href;
@@ -18,7 +17,6 @@ it('keeps the queue order on SQLite: old rows by date, new ones last, moves writ
         const schema = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/schema.ts'))});
         const { __databaseConnectionTestHooks: hooks } = await import(${JSON.stringify(moduleUrl('libs/shared/database/src/lib/connection.ts'))});
         const order = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/events/database/download-queue-order.ts'))});
-        const icon = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/events/database/download-icon-progress.ts'))});
         const sqlite = new Database(':memory:');
         for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
             try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
@@ -36,7 +34,7 @@ it('keeps the queue order on SQLite: old rows by date, new ones last, moves writ
             row(1, 'queued', '2026-12-01 08:00:00'),
             row(2, 'paused', '2026-12-01 07:00:00'),
             row(3, 'failed', '2026-12-01 06:00:00'),
-            row(4, 'downloading', '2026-12-01 05:00:00', { bytesDownloaded: 30, totalBytes: 100 }),
+            row(4, 'downloading', '2026-12-01 05:00:00'),
         ]).run();
         const waiting = async () => (await order.readWaitingDownloads(db)).map((r) => r.id);
         const positions = () => Object.fromEntries(
@@ -90,8 +88,6 @@ it('keeps the queue order on SQLite: old rows by date, new ones last, moves writ
             startedPosition,
             movedPositions,
             restarted,
-            icon: await icon.readIconDownloads(db, [4]),
-            iconFollowingNone: (await icon.readIconDownloads(db, [])).map((r) => r.id),
             alone: empty.prepare('SELECT queue_position AS p FROM downloads WHERE id = 9').get().p,
         }));
     `;
@@ -132,19 +128,6 @@ it('keeps the queue order on SQLite: old rows by date, new ones last, moves writ
         startedPosition: 0,
         movedPositions: { 1: 1, 2: 3, 3: 4, 4: 0, 5: 2, 6: 0 },
         restarted: [6, 1, 5, 2, 3],
-        // Queued: 1, 3 and 5. Paused, not followed: 2 and 6. Followed: 4.
-        icon: [
-            { id: 1, status: 'queued', bytesDownloaded: 0, totalBytes: null },
-            { id: 3, status: 'queued', bytesDownloaded: 0, totalBytes: null },
-            {
-                id: 4,
-                status: 'completed',
-                bytesDownloaded: 30,
-                totalBytes: 100,
-            },
-            { id: 5, status: 'queued', bytesDownloaded: 0, totalBytes: null },
-        ],
-        iconFollowingNone: [1, 3, 5],
         alone: -1,
     });
 });

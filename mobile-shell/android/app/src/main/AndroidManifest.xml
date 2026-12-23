@@ -51,10 +51,11 @@
         <!-- Where AppUpdate reads what is newer: build.gradle. -->
         <meta-data android:name="aurora.update" android:value="${updateAddress}" />
 
-        <!-- configChanges: every one of them, or Android would make the page again and cut the film. -->
+        <!-- configChanges: every one of them, or Android would make the page again and cut the film.
+             assetsPaths: another theme or wallpaper, whose colours Android gives to every app open. -->
         <activity
             android:name=".ui.MainActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|touchscreen|uiMode|density|fontScale|fontWeightAdjustment|colorMode|layoutDirection|locale"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|touchscreen|uiMode|density|fontScale|fontWeightAdjustment|colorMode|layoutDirection|locale|mcc|mnc|grammaticalGender|assetsPaths"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="portrait"

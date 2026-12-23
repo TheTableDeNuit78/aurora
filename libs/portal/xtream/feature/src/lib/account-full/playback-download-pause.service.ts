@@ -8,11 +8,7 @@ import {
     XtreamApiService,
     type XtreamAccountInfo,
 } from '@iptvnator/portal/xtream/data-access';
-import {
-    DownloadItem,
-    DownloadPlaceService,
-    DownloadsService,
-} from '@iptvnator/services';
+import { DownloadItem, DownloadsService } from '@iptvnator/services';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { PlayingAnywhereService } from '@iptvnator/ui/playback';
 import {
@@ -82,7 +78,6 @@ type PhoneAccount = PlaybackPauseAccount & AccountPlanTarget;
 export class PlaybackDownloadPauseService {
     private readonly downloads = inject(DownloadsService);
     private readonly anywhere = inject(PlayingAnywhereService);
-    private readonly place = inject(DownloadPlaceService);
     // Read when needed, never before: the check that builds this service
     // starts nothing else.
     private readonly injector = inject(Injector);
@@ -146,7 +141,6 @@ export class PlaybackDownloadPauseService {
             this.downloads.downloads(),
             untracked(this.anywhere.playingNow)
         );
-        this.place.taken.set(true);
     }
 
     /**
@@ -221,12 +215,6 @@ export class PlaybackDownloadPauseService {
             }
             this.pauseOverPlan(hold, list, reading);
         }
-        this.tellPlace(reading);
-    }
-
-    /** Idea 132: what a download starting again on its own waits for. */
-    private tellPlace(reading: readonly string[]): void {
-        this.place.taken.set(reading.length > 0 || this.holds.size > 0);
     }
 
     private pauseOverPlan(
@@ -284,7 +272,6 @@ export class PlaybackDownloadPauseService {
             .some((url) => isXtreamAccountStreamUrl(url, hold.account));
         if (plays) return;
         this.holds.delete(hold.account._id);
-        this.tellPlace(untracked(this.anywhere.playingNow));
         const byId = new Map(
             this.downloads.downloads().map((item) => [item.id, item])
         );

@@ -36,6 +36,7 @@ final class MediaButtons extends PhonePart {
     private final BroadcastReceiver unplugged = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
+            app.onPausePressed();
             app.tell("pause");
         }
     };
@@ -58,12 +59,16 @@ final class MediaButtons extends PhonePart {
 
     private void show(Map<?, ?> media) {
         if (player == null) {
-            player = new PagePlayer(app.getString(R.string.touch_to_resume),
-                (button, seconds) -> app.tell("media", button, seconds));
+            player = new PagePlayer(app.getString(R.string.touch_to_resume), this::press);
             player.hide(!visible);
         }
         player.say(media);
         follow();
+    }
+
+    private void press(String button, double seconds) {
+        if (button.equals("pause")) app.onPausePressed();
+        app.tell("media", button, seconds);
     }
 
     private void follow() {

@@ -1,9 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
-import {
-    HttpTestingController,
-    provideHttpClientTesting,
-} from '@angular/common/http/testing';
-import { effect, signal, type WritableSignal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
 import {
@@ -12,22 +7,12 @@ import {
     TvCastService,
 } from '@iptvnator/services';
 import {
-    CONNECTION_KEY,
-    prepareSourceConnection,
-} from '@iptvnator/services/source-sync/connection';
-import {
-    AURORA_ELSEWHERE_PLAYING_EVENT,
-    AURORA_ELSEWHERE_PLAYING_GLOBAL,
-    AURORA_ELSEWHERE_STOPPED_GLOBAL,
-    AURORA_PLAYING_DEVICE_KEY,
     AURORA_PLAYING_MAX_STOPPED,
     AURORA_PLAYING_STOPPED_MS,
 } from '@iptvnator/shared/interfaces';
 import {
     notePlayingStream,
-    PC_STOPS_READ_TIMEOUT_MS,
     PC_STOPS_SEND_MS,
-    PlayingAnywhereService,
     PlayingStreamsService,
 } from './playing-streams.service';
 
@@ -120,10 +105,12 @@ describe('PlayingStreamsService (compte plein)', () => {
     });
 
     it('adds the streams the probes opened to the stops (R4-compte-plein-faux)', () => {
-        const openedWithin = jest.fn(() => ['http://x/live/u/p/7.ts']);
+        const openedSince = jest.fn(() => [
+            { url: 'http://x/live/u/p/7.ts', at: 5_500 },
+        ]);
         TestBed.configureTestingModule({
             providers: [
-                { provide: StreamProbeService, useValue: { openedWithin } },
+                { provide: StreamProbeService, useValue: { openedSince } },
             ],
         });
         const streams = TestBed.inject(PlayingStreamsService);
@@ -132,7 +119,7 @@ describe('PlayingStreamsService (compte plein)', () => {
             'http://x/movie/u/p/1.mp4',
             'http://x/live/u/p/7.ts',
         ]);
-        expect(openedWithin).toHaveBeenCalledWith(60_000, 6_000);
+        expect(openedSince).toHaveBeenCalledWith(60_000, 6_000);
         TestBed.resetTestingModule();
     });
 
@@ -296,6 +283,111 @@ describe('PlayingStreamsService (compte plein)', () => {
             refusedUrl,
             'http://x/live/u/p/3.ts',
         ]);
+    });
+
+    // 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1 (Hugo, 22 Dec 2026 at 21:35): the
+    // film a parent cut was counted as his for six minutes, and hid them.
+    it('counts no place for a film its provider cut, open or stopped, until it opens again', () => {
+        const streams = TestBed.inject(PlayingStreamsService);
+        const film = 'http://x/movie/u/p/42.mkv';
+        const kept = () => JSON.stringify(Object.values({ ...localStorage }));
+        const stopFilm = streams.begin(film, () => 1_000);
+        streams.begin('http://x/live/u/p/3.ts', () => 1_000);
+        streams.answered(film, 1_000);
+        expect(kept()).toContain('42.mkv');
+
+        expect(streams.withoutPlaceNow()).toEqual([]);
+
+        streams.placeLost(film);
+        expect(streams.lostUrls()).toEqual([film]);
+        expect(streams.placesHeld()).toEqual(['http://x/live/u/p/3.ts']);
+        // What the phone tells its PC (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1).
+        expect(streams.withoutPlaceNow()).toEqual([film]);
+        // Still on screen, with its message.
+        expect(streams.playingUrls()).toContain(film);
+        // Neither for the next run (C319 b), nor as an answered failure.
+        expect(kept()).not.toContain('42.mkv');
+        expect(streams.answeredWithin(60_000, 2_000)).toEqual([]);
+
+        // Another player holds a place with the same address.
+        const stopOther = streams.begin(film, () => 1_500);
+        expect(streams.withoutPlaceNow()).toEqual([]);
+        streams.refused(film);
+        expect(streams.withoutPlaceNow()).toEqual([film]);
+        stopOther();
+        expect(streams.withoutPlaceNow()).toEqual([film]);
+
+        stopFilm();
+        expect(streams.lostUrls()).toEqual([]);
+        expect(streams.withoutPlaceNow()).toEqual([]);
+        expect(streams.stoppedWithin(60_000, 2_000)).toEqual([]);
+
+        // Opened again after a cut: his place, and his stop.
+        const stopAgain = streams.begin(film, () => 3_000);
+        streams.placeLost(film);
+        streams.placeBack(film);
+        expect(streams.lostUrls()).toEqual([]);
+        expect(streams.withoutPlaceNow()).toEqual([]);
+        expect(streams.placesHeld()).toContain(film);
+        expect(kept()).toContain('42.mkv');
+        stopAgain();
+        expect(streams.stoppedWithin(60_000, 4_000)).toEqual([film]);
+    });
+
+    // 3R-PLACE-PERDUE-ARRETS-D-AVANT-F1: the provider keeps the newest
+    // connection, so what it counts after a cut is whoever took the place.
+    it('forgets what an account let go before a place was lost there, and nothing else', () => {
+        jest.useFakeTimers({ now: 100_000 });
+        const probed = 'http://x/live/u/p/7.ts';
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: StreamProbeService,
+                    useValue: {
+                        openedSince: () => [
+                            { url: probed, at: 60_000 },
+                            { url: probed, at: 100_001 },
+                        ],
+                    },
+                },
+            ],
+        });
+        try {
+            const streams = TestBed.inject(PlayingStreamsService);
+            const closed = 'http://x/movie/u/p/1.mp4';
+            const elsewhere = 'http://x/live/a/b/2.ts';
+            streams.begin(closed, () => 50_000)();
+            streams.begin(elsewhere, () => 50_000)();
+            // The same account, from another of its servers.
+            const film = 'http://y/movie/u/p/42.mkv';
+            const close = streams.begin(film, () => 100_001);
+            expect(streams.stoppedWithin(600_000, 100_001)).toEqual([
+                closed,
+                elsewhere,
+                probed,
+                probed,
+            ]);
+
+            streams.placeLost(film);
+            expect(streams.stoppedWithin(600_000, 100_001)).toEqual([
+                elsewhere,
+                probed,
+            ]);
+            expect(streams.stopsWithin(600_000, 100_001)).toEqual([
+                { url: elsewhere, at: 50_000 },
+                { url: probed, at: 100_001 },
+            ]);
+            // Nor for the next run (C319 b).
+            expect(JSON.stringify({ ...localStorage })).not.toContain('1.mp4');
+
+            // His again, then closed: that stop counts.
+            streams.placeBack(film);
+            close();
+            expect(streams.stoppedWithin(600_000, 100_001)).toContain(film);
+        } finally {
+            TestBed.resetTestingModule();
+            jest.useRealTimers();
+        }
     });
 
     it('notes a refusal at the first request only — a 4xx or 5xx on the address or its own playlist, or no answer at all, nothing shown', () => {
@@ -697,6 +789,46 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
         expect(send).toHaveBeenCalledTimes(2);
     });
 
+    // 3R-PLACE-PERDUE-ARRETS-D-AVANT-F1.
+    it('hears back the downloads the provider cut: its stops from before go, said again once', async () => {
+        const other = { url: 'http://x/live/a/b/2.ts', at: T - 2_000 };
+        const after = { url: FILM, at: T - 500 };
+        send.mockResolvedValue([
+            { url: 'http://x/movie/u/p/9.mkv', at: T - 1_000 },
+        ]);
+        const streams = start();
+        streams.begin(FILM, () => T - 2_000)();
+        streams.begin(other.url, () => other.at)();
+        streams.begin(after.url, () => after.at)();
+        TestBed.tick();
+        await jest.advanceTimersByTimeAsync(PC_STOPS_SEND_MS);
+        expect(send.mock.calls[0][0]).toHaveLength(3);
+        expect(streams.stoppedWithin(60_000, T)).toEqual([other.url, FILM]);
+
+        // The phone's « Compte plein » and the next download hear it too,
+        // the loss with it (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1).
+        for (let second = 0; second < 5; second++) {
+            TestBed.tick();
+            await jest.advanceTimersByTimeAsync(PC_STOPS_SEND_MS);
+        }
+        expect(send).toHaveBeenCalledTimes(2);
+        const cut = { url: 'http://x/movie/u/p/9.mkv', at: T - 1_000 };
+        expect(send).toHaveBeenLastCalledWith([other, after], [], [cut]);
+
+        // What is lost for six minutes is said no more; a film cut here is.
+        const film = 'http://x/movie/u/p/5.mkv';
+        jest.setSystemTime(cut.at + AURORA_PLAYING_STOPPED_MS);
+        streams.begin(film);
+        TestBed.tick();
+        await jest.advanceTimersByTimeAsync(PC_STOPS_SEND_MS);
+        expect(send).toHaveBeenLastCalledWith([], [film]);
+        const lost = { url: film, at: Date.now() };
+        streams.placeLost(film);
+        TestBed.tick();
+        await jest.advanceTimersByTimeAsync(PC_STOPS_SEND_MS);
+        expect(send).toHaveBeenLastCalledWith([], [], [lost]);
+    });
+
     it('sends the stops of the last six minutes, the 64 most recent', () => {
         const streams = start();
         const edge = T + PC_STOPS_SEND_MS - AURORA_PLAYING_STOPPED_MS;
@@ -850,330 +982,5 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
             expect(streamsOpenedRead).not.toHaveBeenCalled();
             TestBed.resetTestingModule();
         }
-    });
-});
-
-describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => {
-    const PHONE = 'http://x/live/u/p/7.ts';
-    const tell = (urls: unknown) => {
-        (window as unknown as Record<string, unknown>)[
-            AURORA_ELSEWHERE_PLAYING_GLOBAL
-        ] = urls;
-        window.dispatchEvent(new CustomEvent(AURORA_ELSEWHERE_PLAYING_EVENT));
-    };
-    afterEach(() => {
-        delete (window as unknown as Record<string, unknown>)[
-            AURORA_ELSEWHERE_PLAYING_GLOBAL
-        ];
-        delete (window as unknown as Record<string, unknown>)[
-            AURORA_ELSEWHERE_STOPPED_GLOBAL
-        ];
-    });
-
-    it('adds what the phone reads to what this app reads, for the downloads’ pause', () => {
-        const streams = TestBed.inject(PlayingStreamsService);
-        const anywhere = TestBed.inject(PlayingAnywhereService);
-        expect(anywhere.playingNow()).toEqual([]);
-        const stop = streams.begin('http://x/movie/u/p/1.mp4');
-        tell([PHONE]);
-        expect(anywhere.playingNow()).toEqual([
-            'http://x/movie/u/p/1.mp4',
-            PHONE,
-        ]);
-        expect(anywhere.playingUrls()).toEqual([
-            'http://x/movie/u/p/1.mp4',
-            PHONE,
-        ]);
-        // « Compte plein » still sees this app alone.
-        expect(streams.playingUrls()).toEqual(['http://x/movie/u/p/1.mp4']);
-        expect(streams.playingNow()).toEqual(['http://x/movie/u/p/1.mp4']);
-        stop();
-        tell([]);
-        expect(anywhere.playingNow()).toEqual([]);
-    });
-
-    it("keeps this app's stops only: the phone's are someone else's for a 407", () => {
-        const streams = TestBed.inject(PlayingStreamsService);
-        const anywhere = TestBed.inject(PlayingAnywhereService);
-        tell([PHONE]);
-        tell([]);
-        expect(anywhere.playingNow()).toEqual([]);
-        expect(streams.stoppedWithin(60_000, Date.now())).toEqual([]);
-        streams.begin('http://x/movie/u/p/1.mp4')();
-        expect(streams.stoppedWithin(60_000, Date.now())).toEqual([
-            'http://x/movie/u/p/1.mp4',
-        ]);
-    });
-
-    it('takes what the main process set before it was made, and nothing else', () => {
-        (window as unknown as Record<string, unknown>)[
-            AURORA_ELSEWHERE_PLAYING_GLOBAL
-        ] = [
-            PHONE,
-            PHONE,
-            'file:///C:/x.mkv',
-            3,
-            `http://x/${'a'.repeat(2048)}`,
-        ];
-        const anywhere = TestBed.inject(PlayingAnywhereService);
-        expect(anywhere.playingNow()).toEqual([PHONE]);
-        tell('not a list');
-        expect(anywhere.playingNow()).toEqual([]);
-    });
-
-    it('wakes what follows its signal when the phone starts and stops', () => {
-        const anywhere = TestBed.inject(PlayingAnywhereService);
-        const seen: number[] = [];
-        TestBed.runInInjectionContext(() =>
-            effect(() => {
-                seen.push(anywhere.playingNow().length);
-            })
-        );
-        TestBed.tick();
-        tell([PHONE]);
-        TestBed.tick();
-        tell([]);
-        TestBed.tick();
-        expect(seen).toEqual([0, 1, 0]);
-    });
-
-    describe('what the phone said it stopped (C407 D)', () => {
-        const FILM = 'http://x/movie/u/p/2.mp4';
-        const tellStops = (stops: unknown) => {
-            (window as unknown as Record<string, unknown>)[
-                AURORA_ELSEWHERE_STOPPED_GLOBAL
-            ] = stops;
-            window.dispatchEvent(
-                new CustomEvent(AURORA_ELSEWHERE_PLAYING_EVENT)
-            );
-        };
-
-        it('gives each stop younger than the window, apart from this app’s', () => {
-            const streams = TestBed.inject(PlayingStreamsService);
-            const anywhere = TestBed.inject(PlayingAnywhereService);
-            const now = 10_000_000;
-            tellStops([
-                { url: FILM, at: now - 60_000 },
-                { url: FILM, at: now - 1_000 },
-                { url: PHONE, at: now - 60_001 },
-            ]);
-            // One per stop: the same film let go twice held two places.
-            expect(anywhere.elsewhereStoppedWithin(60_001, now)).toEqual([
-                FILM,
-                FILM,
-            ]);
-            expect(anywhere.elsewhereStoppedWithin(60_000, now)).toEqual([
-                FILM,
-            ]);
-            // Read again on the phone: its stop stays, as this app's do.
-            tell([FILM]);
-            expect(anywhere.elsewhereStoppedWithin(60_000, now)).toEqual([
-                FILM,
-            ]);
-            // Never in this app's stops: a 407 does not see them.
-            expect(streams.stoppedWithin(600_000, now)).toEqual([]);
-            tellStops([]);
-            expect(anywhere.elsewhereStoppedWithin(600_000, now)).toEqual([]);
-        });
-
-        it('takes what the main process set before it was made, and nothing else', () => {
-            (window as unknown as Record<string, unknown>)[
-                AURORA_ELSEWHERE_STOPPED_GLOBAL
-            ] = [
-                { url: FILM, at: 5 },
-                { url: 'file:///C:/x.mkv', at: 5 },
-                { url: FILM, at: -1 },
-                FILM,
-            ];
-            const anywhere = TestBed.inject(PlayingAnywhereService);
-            expect(anywhere.elsewhereStoppedWithin(10, 6)).toEqual([FILM]);
-            tellStops('not a list');
-            expect(anywhere.elsewhereStoppedWithin(10, 6)).toEqual([]);
-        });
-    });
-
-    // C407 D, the other way: the phone served by the PC asks it, right
-    // before « Compte plein » would show, for the stops it keeps.
-    describe('what the PC said it stopped, read by the phone (C407 D)', () => {
-        const API = 'http://192.168.1.20:4334/api';
-        const ROUTE = `${API}/v1/aurora/playing`;
-        const FILM = 'http://x/movie/u/p/2.mp4';
-        const NOTHING = { urls: [], expiresInMs: 45_000 };
-        let http: HttpTestingController | undefined;
-        const phone = async () => {
-            localStorage.setItem(
-                CONNECTION_KEY,
-                JSON.stringify({ apiUrl: API, instanceId: 'pc-1' })
-            );
-            await prepareSourceConnection();
-            TestBed.configureTestingModule({
-                providers: [provideHttpClient(), provideHttpClientTesting()],
-            });
-            http = TestBed.inject(HttpTestingController);
-            return TestBed.inject(PlayingAnywhereService);
-        };
-        afterEach(async () => {
-            http?.verify();
-            http = undefined;
-            TestBed.resetTestingModule();
-            localStorage.clear();
-            await prepareSourceConnection();
-        });
-
-        it('asks its PC for the others’ stops, its own left out, and ages them from the answer', async () => {
-            localStorage.setItem(AURORA_PLAYING_DEVICE_KEY, 'tel-1');
-            const anywhere = await phone();
-            const read = anywhere.refreshElsewhereStops(() => 100_000);
-            const request = http!.expectOne(`${ROUTE}?except=tel-1`);
-            expect(request.request.method).toBe('GET');
-            request.flush({
-                ...NOTHING,
-                stopped: [
-                    { url: FILM, agoMs: 60_000 },
-                    { url: FILM, agoMs: 1_000 },
-                    { url: 'file:///C:/x.mkv', agoMs: 5 },
-                ],
-            });
-            await read;
-            // One per stop, as this app counts its own.
-            expect(anywhere.elsewhereStoppedWithin(60_001, 100_000)).toEqual([
-                FILM,
-                FILM,
-            ]);
-            expect(anywhere.elsewhereStoppedWithin(60_000, 100_000)).toEqual([
-                FILM,
-            ]);
-            // For « Compte plein » alone: never a 407's.
-            expect(
-                TestBed.inject(PlayingStreamsService).stoppedWithin(
-                    600_000,
-                    100_000
-                )
-            ).toEqual([]);
-
-            // An answer with none: none left.
-            const again = anywhere.refreshElsewhereStops(() => 100_000);
-            http!.expectOne(`${ROUTE}?except=tel-1`).flush(null);
-            await again;
-            expect(anywhere.elsewhereStoppedWithin(600_000, 100_000)).toEqual(
-                []
-            );
-        });
-
-        it('asks without a name when the phone has none, a wrong one, or no storage', async () => {
-            const anywhere = await phone();
-            const ask = async () => {
-                const read = anywhere.refreshElsewhereStops();
-                http!.expectOne(ROUTE).flush(NOTHING);
-                await read;
-            };
-            await ask();
-            localStorage.setItem(AURORA_PLAYING_DEVICE_KEY, 'tel 1&except=pc');
-            await ask();
-            localStorage.setItem(AURORA_PLAYING_DEVICE_KEY, 'tel-1');
-            const getItem = jest
-                .spyOn(Storage.prototype, 'getItem')
-                .mockImplementation(() => {
-                    throw new Error('refused');
-                });
-            try {
-                await ask();
-            } finally {
-                getItem.mockRestore();
-            }
-        });
-
-        it('asks nothing on the PC, nor with no PC’s server', async () => {
-            const anywhere = await phone();
-            const host = window as unknown as { electron?: unknown };
-            // Seen at once: a request would be open right after the call.
-            const asks = async () => {
-                const read = anywhere.refreshElsewhereStops();
-                expect(http!.match(() => true)).toEqual([]);
-                await read;
-            };
-            host.electron = {};
-            try {
-                await asks();
-            } finally {
-                delete host.electron;
-            }
-            localStorage.clear();
-            await prepareSourceConnection();
-            await asks();
-        });
-
-        it('keeps what it read when its PC fails or answers too late', async () => {
-            const anywhere = await phone();
-            const first = anywhere.refreshElsewhereStops(() => 100_000);
-            http!
-                .expectOne(ROUTE)
-                .flush({ ...NOTHING, stopped: [{ url: FILM, agoMs: 0 }] });
-            await first;
-
-            const failed = anywhere.refreshElsewhereStops();
-            http!
-                .expectOne(ROUTE)
-                .flush('down', { status: 500, statusText: 'Server Error' });
-            await failed;
-            expect(anywhere.elsewhereStoppedWithin(60_000, 100_000)).toEqual([
-                FILM,
-            ]);
-
-            jest.useFakeTimers();
-            try {
-                let done = false;
-                void anywhere.refreshElsewhereStops().then(() => (done = true));
-                const late = http!.expectOne(ROUTE);
-                jest.advanceTimersByTime(PC_STOPS_READ_TIMEOUT_MS - 1);
-                for (let i = 0; i < 5; i++) await Promise.resolve();
-                expect(done).toBe(false);
-                expect(late.cancelled).toBe(false);
-                jest.advanceTimersByTime(1);
-                for (let i = 0; i < 5; i++) await Promise.resolve();
-                expect(done).toBe(true);
-                expect(late.cancelled).toBe(true);
-            } finally {
-                jest.useRealTimers();
-            }
-            expect(anywhere.elsewhereStoppedWithin(60_000, 100_000)).toEqual([
-                FILM,
-            ]);
-        });
-
-        it('reads what its PC reads in the same answer — and names nothing when its PC is not heard (4-IDEE-13 2/2)', async () => {
-            localStorage.setItem(AURORA_PLAYING_DEVICE_KEY, 'tel-1');
-            const anywhere = await phone();
-            const server = http as HttpTestingController;
-            expect(anywhere.pcReadingNow()).toEqual([]);
-            const read = anywhere.refreshElsewhereStops();
-            server
-                .expectOne(`${ROUTE}?except=tel-1`)
-                .flush({ ...NOTHING, pc: [FILM, FILM, 'file:///C:/x.mkv'] });
-            await read;
-            expect(anywhere.pcReadingNow()).toEqual([FILM]);
-            // Never mixed with what the phone itself reads, nor its stops.
-            expect(anywhere.playingNow()).toEqual([]);
-            expect(
-                anywhere.elsewhereStoppedWithin(600_000, Date.now())
-            ).toEqual([]);
-
-            // The PC reads nothing more: an answer without it.
-            const again = anywhere.refreshElsewhereStops();
-            server.expectOne(`${ROUTE}?except=tel-1`).flush(NOTHING);
-            await again;
-            expect(anywhere.pcReadingNow()).toEqual([]);
-
-            // A PC that fails: its reading is never guessed from before.
-            const first = anywhere.refreshElsewhereStops();
-            server.expectOne(`${ROUTE}?except=tel-1`).flush({ pc: [FILM] });
-            await first;
-            const failed = anywhere.refreshElsewhereStops();
-            server
-                .expectOne(`${ROUTE}?except=tel-1`)
-                .flush('down', { status: 500, statusText: 'Server Error' });
-            await failed;
-            expect(anywhere.pcReadingNow()).toEqual([]);
-        });
     });
 });

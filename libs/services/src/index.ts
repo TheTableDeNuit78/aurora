@@ -11,7 +11,6 @@ export * from './lib/downloads.service';
 export * from './lib/download-speed-test.service';
 export * from './lib/download-file-deletion.service';
 export * from './lib/download-queue-order.service';
-export * from './lib/download-place.service';
 export * from './lib/download-speed-verdict';
 export * from './lib/playback-position-runtime-bridge.service';
 export * from './lib/playback-position.service';
@@ -28,6 +27,7 @@ export * from './lib/playlist-storage-backend';
 export * from './lib/escape-under-tooltip';
 export * from './lib/network-status.service';
 export * from './lib/next-frame';
+export * from './lib/phone-calm';
 export * from './lib/portal-status.service';
 export * from './lib/runtime-capabilities.service';
 export * from './lib/settings-store.service';
@@ -43,6 +43,8 @@ export * from './lib/xtream-pending-restore.service';
 // `@iptvnator/services/xtream-daily-refresh`, off the startup files; the
 // open Xtream stores join this set from the start, where it finds them.
 export * from './lib/xtream-open-catalogs';
+export * from './lib/place-after-cut.token';
+export * from './lib/note-playback-cut.token';
 // The new films and series an update brought, counted and said the same way
 // after the update alone and after « Préparer » (C322 A).
 export * from './lib/xtream-new-titles';

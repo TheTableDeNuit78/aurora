@@ -41,6 +41,13 @@ export interface StartWanted {
     readonly dropped?: AbortSignal;
 }
 
+/**
+ * How long a start on the phone still waits for its PC once the provider has
+ * answered ({@link AccountFullCheckService}, `read`). At home the PC answers
+ * first; out on 4G it never does, and no start must pay for it.
+ */
+export const PC_LOSSES_WAIT_MS = 300;
+
 /** The Xtream account a title would start on. */
 export interface AccountFullTarget {
     readonly _id: string;
@@ -85,8 +92,36 @@ export class AccountFullCheckService {
         const account = { ...playlist, _id: playlist.id };
         if (this.holds(account)) return;
         this.ahead.ask(accountKey(account), this.heldKey(account), () =>
-            readAccountUserInfo(this.api, account)
+            this.read(account)
         );
+    }
+
+    /**
+     * The account's places. When stops count as ours there, its PC is asked
+     * too, on the phone, whether it lost a place since
+     * (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1, the 4th window, 23 Dec 2026): a
+     * film closed on the phone, one opened on the PC and cut by a parent —
+     * the phone's next start took the parent for its own film and cut them.
+     * Both at once; the PC waited for only when a stop alone would let the
+     * start go, {@link PC_LOSSES_WAIT_MS} at most.
+     */
+    private async read(account: AccountFullTarget) {
+        const reading = readAccountUserInfo(this.api, account);
+        if (!this.letGo(account)) return reading;
+        const pc = this.anywhere.refreshElsewhereStops();
+        const userInfo = await reading;
+        if (untracked(() => this.weigh(account, userInfo, 0).sheet)) {
+            const enough = new Promise<void>((resolve) =>
+                setTimeout(resolve, PC_LOSSES_WAIT_MS)
+            );
+            await Promise.race([pc, enough]);
+        }
+        return userInfo;
+    }
+
+    /** Stops the provider may still count are taken for ours there. */
+    private letGo(account: AccountFullTarget): boolean {
+        return untracked(() => this.held(account).released.length > 0);
     }
 
     /**
@@ -134,12 +169,18 @@ export class AccountFullCheckService {
     /**
      * A player of this app reads from this account now: a new title takes its
      * place, so a zap never waits for the provider (Direct asks this first,
-     * synchronously).
+     * synchronously). Not one whose film the provider cut: its place went to
+     * somebody else (3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1), so the next
+     * start asks.
      */
     holds(account: AccountFullTarget): boolean {
+        const lost = new Set(this.streams.lostUrls());
         return this.streams
             .playingUrls()
-            .some((url) => isXtreamAccountStreamUrl(url, account));
+            .some(
+                (url) =>
+                    !lost.has(url) && isXtreamAccountStreamUrl(url, account)
+            );
     }
 
     /**
@@ -193,8 +234,7 @@ export class AccountFullCheckService {
         const onItsWay = untracked(() =>
             this.ahead.onItsWay(accountKey(account), this.heldKey(account))
         );
-        const userInfo = await (onItsWay ??
-            readAccountUserInfo(this.api, account));
+        const userInfo = await (onItsWay ?? this.read(account));
         if (!stillWanted()) return false;
         let { sheet, others } = this.weigh(account, userInfo);
         // C407 D, the other way: on the phone, the film Hugo just closed
@@ -227,13 +267,15 @@ export class AccountFullCheckService {
      * phone's streams on the account stay someone else's for the sheet, as
      * the provider sees them; the pause already counts them among its
      * players, so they are taken out of its `others`.
+     *
+     * `recentlyReleased`: 0 to weigh as if nothing had just been let go.
      */
     private weigh(
         account: AccountFullTarget,
-        userInfo: Awaited<ReturnType<typeof readAccountUserInfo>>
+        userInfo: Awaited<ReturnType<typeof readAccountUserInfo>>,
+        recentlyReleased = this.held(account).released.length
     ): { sheet: AccountFullSheet | null; others: number } {
-        const { released, pulling, phone, pc } = this.held(account);
-        const recentlyReleased = released.length;
+        const { pulling, phone, pc } = this.held(account);
         const sheet = accountFullSheet(userInfo, {
             player: false,
             pulling,
@@ -257,19 +299,22 @@ export class AccountFullCheckService {
         // This app's stops, and those Hugo's phone said (C407 D): the
         // provider keeps either's place a while — his, not someone else's.
         // One per stop: the phone's never pass by this app's list.
-        const released = [
-            ...this.streams.stoppedWithin(RELEASED_STREAM_GRACE_MS, nowMs),
-            ...this.anywhere.elsewhereStoppedWithin(
-                RELEASED_STREAM_GRACE_MS,
-                nowMs
-            ),
-        ];
+        const stopped = this.streams
+            .stoppedWithin(RELEASED_STREAM_GRACE_MS, nowMs)
+            .filter(ours);
+        const said = this.anywhere
+            .elsewhereStoppedWithin(RELEASED_STREAM_GRACE_MS, nowMs)
+            .filter(ours);
         return {
-            released: released.filter(ours),
+            stopped,
+            said,
+            released: [...stopped, ...said],
             pulling: downloadsPulling(this.downloads.downloads(), account._id),
             // What Hugo's phone reads on the account now: the sheet names it
-            // (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1).
-            phone: this.anywhere.elsewhereNow().filter(ours),
+            // (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1). Not a film cut
+            // there: whoever cut it holds the place, not his phone
+            // (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1).
+            phone: this.anywhere.elsewhereHeldNow().filter(ours),
             // On the phone, what its PC said it reads, in the same read as
             // its stops (2/2: « ton PC »); none on the PC. Left in `others`:
             // the pause never counts the PC's players among its own.
@@ -277,14 +322,19 @@ export class AccountFullCheckService {
         };
     }
 
-    /** The same, to compare: a read ahead counts while it has not changed. */
+    /**
+     * The same, to compare: a read ahead counts while it has not changed. On
+     * the phone, what its PC says comes with that very read ({@link read}):
+     * it never makes it too old, or the click would wait for the provider
+     * again. On the PC, its phone's stops come by themselves, after it.
+     */
     private heldKey(account: AccountFullTarget): string {
-        const { released, pulling, phone, pc } = this.held(account);
+        const { stopped, said, pulling, phone } = this.held(account);
         return JSON.stringify([
-            released,
+            stopped,
+            window.electron ? said : [],
             pulling.map(({ id }) => id),
             phone,
-            pc,
         ]);
     }
 }

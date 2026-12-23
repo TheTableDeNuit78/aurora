@@ -4,6 +4,7 @@ import {
     ALT_TWO,
     CURRENT_A_ID,
     MOVIE_A,
+    MOVIE_B,
     createDeferred,
     setupVodMultiSourceHost,
 } from './vod-multi-source-host.fixtures';
@@ -46,6 +47,29 @@ describe('VodMultiSourceHostService — pinning', () => {
         // movie would still start the playlist the route is on.
         await expect(service.playPinnedSource()).resolves.toBe('played');
         expect(rowFor(ALT_TWO.id)?.isActive).toBe(true);
+    });
+
+    it('asks the pinned copy of its account before « Play », nothing without a pin (5-FICHES-AUTRE-VERSION-AVANT-LE-CLIC-F4)', async () => {
+        await loadMovie([ALT_TWO, ALT_THREE]);
+        service.askPinnedAhead();
+        expect(resolver.askAhead).not.toHaveBeenCalled();
+
+        pins.get.mockResolvedValue({
+            matchKey: 'title:blade runner:1982',
+            playlistId: ALT_TWO.playlistId,
+            contentId: ALT_TWO.contentId,
+            portalType: 'xtream',
+        });
+        await loadMovie([ALT_TWO, ALT_THREE], MOVIE_B);
+        service.askPinnedAhead();
+        service.askAhead(ALT_THREE.id);
+        service.askAhead('a source gone since');
+        expect(resolver.askAhead.mock.calls.map(([copy]) => copy.id)).toEqual([
+            ALT_TWO.id,
+            ALT_THREE.id,
+        ]);
+        expect(resolver.resolve).not.toHaveBeenCalled();
+        expect(startPlayback).not.toHaveBeenCalled();
     });
 
     it('starts the pinned copy in the app player, with no MPV/VLC argument', async () => {

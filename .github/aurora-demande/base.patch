@@ -1,1658 +1,595 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts b/apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts
-index 56750144..1d6f0f07 100644
---- a/apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts
-@@ -465,15 +465,7 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora, with
-         expect(tvBox.height).toBeCloseTo(39, 0);
+diff --git a/apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts b/apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts
+index 94ea4ec8..b2b2d03f 100644
+--- a/apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts
+@@ -329,23 +329,6 @@ test.describe('Aurora: a film its provider no longer sends (3R-DIAG-CONTENEUR-PA
+             await expect(banner).toHaveCount(0);
+             await expect(reconnecting).toHaveCount(0);
  
-         const download = button('vod-download-start');
--        // The row as he sees it, before it is judged.
--        await page.screenshot({
--            animations: 'disabled',
--            path: test.info().outputPath('taille-film.png'),
+-            // 3R-FILM-PETITE-FENETRE-REPART-PAS-SEUL-F1: from here he watches
+-            // it in the small window of Windows, Aurora reduced. Playwright
+-            // keeps every page « visible »: the page is told it is hidden.
+-            const inSmallWindow = () =>
+-                video.evaluate(
+-                    (element) => document.pictureInPictureElement === element
+-                );
+-            await video.evaluate(async (element) => {
+-                await (element as HTMLVideoElement).requestPictureInPicture();
+-                Object.defineProperty(document, 'visibilityState', {
+-                    configurable: true,
+-                    get: () => 'hidden',
+-                });
+-            });
+-            expect(await inSmallWindow()).toBe(true);
+-            const watchedThere = await video.elementHandle();
+-
+             // Somebody took it: said, and nothing asked of the film.
+             // Its second is read before: the film let go of is emptied.
+             const stoppedAt = await second();
+@@ -374,15 +357,6 @@ test.describe('Aurora: a film its provider no longer sends (3R-DIAG-CONTENEUR-PA
+             await expect
+                 .poll(second, { timeout: 30_000 })
+                 .toBeGreaterThan(stoppedAt + 1);
+-            // A new `<video>` plays it, in the same small window.
+-            expect(
+-                await watchedThere?.evaluate((element) => element.isConnected)
+-            ).toBe(false);
+-            expect(await inSmallWindow()).toBe(true);
+-            await page.evaluate(async () => {
+-                Reflect.deleteProperty(document, 'visibilityState');
+-                await document.exitPictureInPicture();
+-            });
+ 
+             // 3R-FILM-COUPE-EN-PAUSE-SANS-PANNEAU-F1: cut while he had it
+             // paused, somebody on the place: nothing said, nothing started.
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts
+index 605d27af..d9bc70cb 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts
+@@ -1,8 +1,3 @@
+-import { PictureInPictureTestEnvironment } from '../player-controls/picture-in-picture.spec-helpers';
+-import {
+-    dropHeldPictureInPicture,
+-    holdPictureInPicture,
+-} from '../player-controls/web-video-picture-in-picture-lifecycle';
+ import { HtmlVideoElementSession } from './html-video-element-session';
+ import {
+     forgetReadSources,
+@@ -94,34 +89,6 @@ describe('HtmlVideoElementSession', () => {
+         expect(removeEventListener).toHaveBeenCalledTimes(15);
+     });
+ 
+-    // 3R-FILM-PETITE-FENETRE-REPART-PAS-SEUL-F1: Chromium lets a video in
+-    // the small window from its metadata on.
+-    it('goes into the small window held for it, at its first metadata', () => {
+-        const windows = new PictureInPictureTestEnvironment();
+-        const before = document.createElement('video');
+-        const video = document.createElement('video');
+-        const request = windows.installVideo(video);
+-        const host = document.createElement('div');
+-        host.append(before);
+-        windows.setActive(before);
+-        holdPictureInPicture(host);
+-        const session = new HtmlVideoElementSession({
+-            video,
+-            getChannelUrl: () => 'https://example.test/film.mkv',
+-            getStartTime: () => 0,
+-            emitPlaybackIssue: jest.fn(),
+-            emitTimeUpdate: jest.fn(),
+-            emitPlaybackEnded: jest.fn(),
 -        });
--        // Its size too (idea 133): the mock scanned its films.
--        await expect(download).toHaveText(
--            /^\s*Download · about [\d.]+\s(MB|GB)\s*$/
--        );
-+        await expect(download).toHaveText('Download');
-         const downloadBox = await box(download);
-         expect(downloadBox.x - (tvBox.x + tvBox.width)).toBeCloseTo(10, 0);
-         expect(downloadBox.height).toBeCloseTo(39, 0);
-diff --git a/apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts b/apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts
-index c58eb4a7..64933571 100644
---- a/apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts
-@@ -418,36 +418,12 @@ test('@electron @aurora draws a series sheet like the old Aurora, from its head
-             expect(
-                 panelBox.y - (downloadBox.y + downloadBox.height)
-             ).toBeCloseTo(4, 0);
--            // The list as he sees it, before it is judged.
--            await page.screenshot({
--                animations: 'disabled',
--                path: test.info().outputPath('serie-entiere-menu.png'),
--            });
-             await expect(
-                 panel.locator('[data-test-id="download-season"]')
--            ).toContainText(/Whole season \(6\)\s*about [\d.]+\s(MB|GB)/);
--            // Idea 141: every season at once, under it.
--            const series = panel.locator('[data-test-id="download-series"]');
--            await expect(series).toContainText(
--                /Whole series \(\d+\)\s*about [\d.]+\sGB/
--            );
-+            ).toContainText('Whole season (6)');
-             await expect(download).toHaveAttribute('aria-expanded', 'true');
--            // Asked first, with the disk's room; « Cancel » queues nothing.
--            await series.click();
-+            await page.keyboard.press('Escape');
-             await expect(panel).toBeHidden();
--            const question = page.locator('mat-dialog-container');
--            await expect(question).toContainText('Download the whole series?');
--            await expect(question).toContainText(
--                /\d+ episodes will download one after the other, about [\d.]+\sGB in all\. (Only )?[\d.]+\s[KMGT]B left on your disk/
--            );
--            await page.screenshot({
--                animations: 'disabled',
--                path: test.info().outputPath('serie-entiere-question.png'),
--            });
--            await question
--                .locator('[data-test-id="confirm-dialog-cancel"]')
--                .click();
--            await expect(question).toHaveCount(0);
- 
-             // The « ⋯ » keeps the rest, without the download.
-             await more.click();
-diff --git a/apps/electron-backend/src/app/events/database/download-broadcast.ts b/apps/electron-backend/src/app/events/database/download-broadcast.ts
-index 3017e12c..fbd3f166 100644
---- a/apps/electron-backend/src/app/events/database/download-broadcast.ts
-+++ b/apps/electron-backend/src/app/events/database/download-broadcast.ts
-@@ -6,15 +6,7 @@ export function setMainWindow(win: BrowserWindow): void {
-     mainWindow = win;
- }
- 
--const listeners = new Set<() => void>();
--
--/** Told at each change too, in this process: the taskbar icon (idea 197). */
--export function onDownloadUpdate(listener: () => void): void {
--    listeners.add(listener);
--}
--
- export function broadcastDownloadUpdate(): void {
--    for (const listener of listeners) listener();
-     if (mainWindow && !mainWindow.isDestroyed()) {
-         mainWindow.webContents.send('DOWNLOADS_UPDATE_EVENT');
-     }
-diff --git a/apps/electron-backend/src/app/events/database/download-queue-order.sqlite.spec.ts b/apps/electron-backend/src/app/events/database/download-queue-order.sqlite.spec.ts
-index 36780f13..86ae5f57 100644
---- a/apps/electron-backend/src/app/events/database/download-queue-order.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/events/database/download-queue-order.sqlite.spec.ts
-@@ -6,8 +6,7 @@ import { pathToFileURL } from 'node:url';
- // 4-22 (C553 A, A, A): the queue's order on a real SQLite database — a row
- // older than the order keeps its old place (by date added), a row entering
- // the queue goes after every other, a move is written for all, and the
--// runtime's next start reads the same order. The taskbar icon (idea 197)
--// reads those under way, and the ones it follows, on the same base.
-+// runtime's next start reads the same order.
- it('keeps the queue order on SQLite: old rows by date, new ones last, moves written', () => {
-     const moduleUrl = (path: string) =>
-         pathToFileURL(resolve(process.cwd(), path)).href;
-@@ -18,7 +17,6 @@ it('keeps the queue order on SQLite: old rows by date, new ones last, moves writ
-         const schema = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/schema.ts'))});
-         const { __databaseConnectionTestHooks: hooks } = await import(${JSON.stringify(moduleUrl('libs/shared/database/src/lib/connection.ts'))});
-         const order = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/events/database/download-queue-order.ts'))});
--        const icon = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/events/database/download-icon-progress.ts'))});
-         const sqlite = new Database(':memory:');
-         for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
-             try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
-@@ -36,7 +34,7 @@ it('keeps the queue order on SQLite: old rows by date, new ones last, moves writ
-             row(1, 'queued', '2026-12-01 08:00:00'),
-             row(2, 'paused', '2026-12-01 07:00:00'),
-             row(3, 'failed', '2026-12-01 06:00:00'),
--            row(4, 'downloading', '2026-12-01 05:00:00', { bytesDownloaded: 30, totalBytes: 100 }),
-+            row(4, 'downloading', '2026-12-01 05:00:00'),
-         ]).run();
-         const waiting = async () => (await order.readWaitingDownloads(db)).map((r) => r.id);
-         const positions = () => Object.fromEntries(
-@@ -90,8 +88,6 @@ it('keeps the queue order on SQLite: old rows by date, new ones last, moves writ
-             startedPosition,
-             movedPositions,
-             restarted,
--            icon: await icon.readIconDownloads(db, [4]),
--            iconFollowingNone: (await icon.readIconDownloads(db, [])).map((r) => r.id),
-             alone: empty.prepare('SELECT queue_position AS p FROM downloads WHERE id = 9').get().p,
-         }));
-     `;
-@@ -132,19 +128,6 @@ it('keeps the queue order on SQLite: old rows by date, new ones last, moves writ
-         startedPosition: 0,
-         movedPositions: { 1: 1, 2: 3, 3: 4, 4: 0, 5: 2, 6: 0 },
-         restarted: [6, 1, 5, 2, 3],
--        // Queued: 1, 3 and 5. Paused, not followed: 2 and 6. Followed: 4.
--        icon: [
--            { id: 1, status: 'queued', bytesDownloaded: 0, totalBytes: null },
--            { id: 3, status: 'queued', bytesDownloaded: 0, totalBytes: null },
--            {
--                id: 4,
--                status: 'completed',
--                bytesDownloaded: 30,
--                totalBytes: 100,
--            },
--            { id: 5, status: 'queued', bytesDownloaded: 0, totalBytes: null },
--        ],
--        iconFollowingNone: [1, 3, 5],
-         alone: -1,
-     });
- });
-diff --git a/apps/electron-backend/src/app/startup/deferred-events.spec.ts b/apps/electron-backend/src/app/startup/deferred-events.spec.ts
-index 7c16d934..5c35ac45 100644
---- a/apps/electron-backend/src/app/startup/deferred-events.spec.ts
-+++ b/apps/electron-backend/src/app/startup/deferred-events.spec.ts
-@@ -40,9 +40,6 @@ jest.mock('../database/connection', () => ({
- jest.mock('../events/database.events', () =>
-     mockEvents('bootstrapDatabaseEvents')
- );
--jest.mock('../events/database/download-icon', () => ({
--    showDownloadsOnIcon: jest.fn(),
--}));
- jest.mock('../events/database/downloads.events', () => ({
-     resetStaleDownloads: jest.fn(),
-     setMainWindow: jest.fn(),
-@@ -195,21 +192,6 @@ describe('deferred startup without automatic updates', () => {
-         delete App.mainWindow;
-     });
- 
--    it('binds the downloads’ news and their taskbar icon (idea 197) to each main window made', () => {
--        const deferred = require('./deferred-events');
--        const downloads = require('../events/database/downloads.events');
--        const icon = require('../events/database/download-icon');
--        const App = require('../app').default;
--
--        deferred.bootstrapDeferredEvents();
--
--        expect(
--            App.onMainWindowCreated.mock.calls.map(
--                ([listener]: [unknown]) => listener
--            )
--        ).toEqual([downloads.setMainWindow, icon.showDownloadsOnIcon]);
+-        session.attach();
+-        expect(request).not.toHaveBeenCalled();
+-        video.dispatchEvent(new Event('loadedmetadata'));
+-        expect(request).toHaveBeenCalledTimes(1);
+-        session.destroy();
+-        dropHeldPictureInPicture();
+-        windows.restore();
 -    });
 -
-     it('starts the database worker while the window loads, once, before the database is initialised', async () => {
-         const deferred = require('./deferred-events');
-         const {
-diff --git a/apps/electron-backend/src/app/startup/deferred-events.ts b/apps/electron-backend/src/app/startup/deferred-events.ts
-index 7c619fd8..97577e68 100644
---- a/apps/electron-backend/src/app/startup/deferred-events.ts
-+++ b/apps/electron-backend/src/app/startup/deferred-events.ts
-@@ -33,7 +33,6 @@ import {
-     scheduleWeeklyDatabaseCheck,
- } from '../services/database-damage-check';
- import DatabaseEvents from '../events/database.events';
--import { showDownloadsOnIcon } from '../events/database/download-icon';
- import {
-     resetStaleDownloads,
-     setMainWindow as setDownloadsMainWindow,
-@@ -141,8 +140,6 @@ export function bootstrapDeferredEvents(): void {
-     // rebuild the window while the process runs, and a stale reference
-     // silently swallows every DOWNLOADS_UPDATE_EVENT.
-     App.onMainWindowCreated(setDownloadsMainWindow);
--    // Idea 197: how far the downloads are, on that window's taskbar icon.
--    App.onMainWindowCreated(showDownloadsOnIcon);
- }
- 
- /**
-diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index 4f27f16a..ecb1a1f2 100644
---- a/apps/web/src/assets/i18n/en.json
-+++ b/apps/web/src/assets/i18n/en.json
-@@ -1659,16 +1659,6 @@
-         "PLAY_LOCAL": "Play Local",
-         "DOWNLOAD_SEASON": "Download season ({{count}})",
-         "WHOLE_SEASON": "Whole season ({{count}})",
--        "ABOUT_SIZE": "about {{size}}",
--        "DOWNLOAD_ABOUT": "Download · about {{size}}",
--        "WHOLE_SERIES": "Whole series ({{count}})",
--        "SERIES_ASK": {
--            "TITLE": "Download the whole series?",
--            "COUNT": "{{count}} episodes will download one after the other.",
--            "SIZE": "{{count}} episodes will download one after the other, about {{size}} in all.",
--            "ROOM": "{{free}} left on your disk.",
--            "NO_ROOM": "Only {{free}} left on your disk: not everything will fit. The last ones will wait until you make room."
--        },
-         "ADDING_TO_QUEUE": "Adding to queue…",
-         "EPISODE_DOWNLOAD_ARIA": "Download {{title}}",
-         "EPISODE_DOWNLOAD_PENDING_ARIA": "{{title}} is already in the download queue",
-diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index 647a7fde..38ca053a 100644
---- a/apps/web/src/assets/i18n/fr.json
-+++ b/apps/web/src/assets/i18n/fr.json
-@@ -1659,16 +1659,6 @@
-         "PLAY_LOCAL": "Lire localement",
-         "DOWNLOAD_SEASON": "Télécharger la saison ({{count}})",
-         "WHOLE_SEASON": "Toute la saison ({{count}})",
--        "ABOUT_SIZE": "environ {{size}}",
--        "DOWNLOAD_ABOUT": "Télécharger · environ {{size}}",
--        "WHOLE_SERIES": "Toute la série ({{count}})",
--        "SERIES_ASK": {
--            "TITLE": "Télécharger toute la série ?",
--            "COUNT": "{{count}} épisodes partiront l’un après l’autre.",
--            "SIZE": "{{count}} épisodes partiront l’un après l’autre, environ {{size}} en tout.",
--            "ROOM": "Il reste {{free}} sur ton disque.",
--            "NO_ROOM": "Il ne reste que {{free}} sur ton disque : tout ne tiendra pas. Les derniers attendront que tu fasses de la place."
--        },
-         "ADDING_TO_QUEUE": "Ajout à la file d’attente…",
-         "EPISODE_DOWNLOAD_ARIA": "Télécharger {{title}}",
-         "EPISODE_DOWNLOAD_PENDING_ARIA": "{{title}} est déjà dans la file d’attente des téléchargements",
-diff --git a/libs/portal/shared/data-access/src/lib/downloads/season-download-coordinator.service.spec.ts b/libs/portal/shared/data-access/src/lib/downloads/season-download-coordinator.service.spec.ts
-index cd0c9c08..81e318f0 100644
---- a/libs/portal/shared/data-access/src/lib/downloads/season-download-coordinator.service.spec.ts
-+++ b/libs/portal/shared/data-access/src/lib/downloads/season-download-coordinator.service.spec.ts
-@@ -288,8 +288,6 @@ describe('SeasonDownloadCoordinator', () => {
-     it('allows a completed missing episode and skips a completed available one', async () => {
-         const missing = candidate(FIRST_IDENTITY);
-         const available = candidate(identity(102, 2));
--        // Read before the list came: the new one replaces what was read.
--        expect(coordinator.isEligible(available)).toBe(true);
-         downloadsService.downloads.set([
-             download(missing.identity, {
-                 status: 'completed',
-diff --git a/libs/portal/shared/data-access/src/lib/downloads/season-download-coordinator.service.ts b/libs/portal/shared/data-access/src/lib/downloads/season-download-coordinator.service.ts
-index 7491b977..1d5bb7cd 100644
---- a/libs/portal/shared/data-access/src/lib/downloads/season-download-coordinator.service.ts
-+++ b/libs/portal/shared/data-access/src/lib/downloads/season-download-coordinator.service.ts
-@@ -8,8 +8,8 @@ import { ELECTRON_BRIDGE_DOWNLOAD_START_REASONS } from '@iptvnator/shared/interf
- import {
-     createEpisodeDownloadIdentityKey,
-     createLogger,
--    indexEpisodeDownloads,
-     isEpisodeDownloadEligible,
-+    resolveEpisodeDownload,
-     type EpisodeDownloadIdentity,
-     type EpisodeDownloadResolution,
- } from '@iptvnator/portal/shared/util';
-@@ -31,13 +31,6 @@ export class SeasonDownloadCoordinator {
-     private readonly downloadsService = inject(DownloadsService);
-     private readonly logger = createLogger('SeasonDownloadCoordinator');
-     private readonly pending = signal<ReadonlySet<string>>(new Set());
--    /** The list last read, by episode; the next list replaces it. */
--    private indexed: {
--        readonly list: readonly DownloadItem[];
--        readonly resolve: ReturnType<
--            typeof indexEpisodeDownloads<DownloadItem>
--        >;
--    } | null = null;
- 
-     isPending(identity: EpisodeDownloadIdentity): boolean {
-         return this.pending().has(createEpisodeDownloadIdentityKey(identity));
-@@ -46,11 +39,10 @@ export class SeasonDownloadCoordinator {
-     resolveDownload(
-         identity: EpisodeDownloadIdentity
-     ): EpisodeDownloadResolution<DownloadItem> {
--        const list = this.downloadsService.downloads();
--        if (this.indexed?.list !== list) {
--            this.indexed = { list, resolve: indexEpisodeDownloads(list) };
--        }
--        return this.indexed.resolve(identity);
-+        return resolveEpisodeDownload(
-+            identity,
-+            this.downloadsService.downloads()
-+        );
-     }
- 
-     isEligible(candidate: EpisodeDownloadCandidate): boolean {
-diff --git a/libs/portal/shared/util/src/index.ts b/libs/portal/shared/util/src/index.ts
-index 42067d43..809b41a7 100644
---- a/libs/portal/shared/util/src/index.ts
-+++ b/libs/portal/shared/util/src/index.ts
-@@ -52,7 +52,6 @@ export * from './lib/xtream-catchup.util';
- export * from './lib/inline-playback-position-writer';
- export * from './lib/downloads/download-metadata-snapshot';
- export * from './lib/downloads/episode-download-identity';
--export * from './lib/downloads/file-size-estimate';
- export * from './lib/portal-watch-state';
- export * from './lib/vod-watched-toggle';
- export * from './lib/clicked-stars';
-diff --git a/libs/portal/shared/util/src/lib/downloads/episode-download-identity.spec.ts b/libs/portal/shared/util/src/lib/downloads/episode-download-identity.spec.ts
-index 1a36f485..54c6671a 100644
---- a/libs/portal/shared/util/src/lib/downloads/episode-download-identity.spec.ts
-+++ b/libs/portal/shared/util/src/lib/downloads/episode-download-identity.spec.ts
-@@ -1,12 +1,10 @@
- import {
-     createEpisodeDownloadIdentityKey,
--    indexEpisodeDownloads,
-     isEpisodeDownloadEligible,
-     resolveEpisodeDownload,
-     type EpisodeDownloadIdentity,
-     type EpisodeDownloadRecord,
- } from './episode-download-identity';
--import { batchFileBytes, episodeFileBytes } from './file-size-estimate';
- 
- const identity: EpisodeDownloadIdentity = {
-     playlistId: 'playlist-1',
-@@ -34,16 +32,6 @@ function row(
+     // 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07): his copied
+     // diagnostic said neither the jump, nor where — the film's resume at
+     // 26:41, then +10 s beyond what was downloaded.
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+index 086d8bab..933ac1d7 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+@@ -10,7 +10,6 @@ import {
+ } from '@iptvnator/playback/util';
+ import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+ import { FILM_WANTED, type FilmWanted } from '../player-controls/film-wanted';
+-import { takeHeldPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
+ import { clearNativeVideoSources } from '../web-video-support/web-video-native-source.util';
+ import { HtmlVideoCutWatch } from './html-video-cut-watch';
+ import { rememberReadSource, wasSourceRead } from './html-video-read-sources';
+@@ -308,7 +307,6 @@ export class HtmlVideoElementSession {
      };
- }
  
--/** The list read whole, and by episode (idea 141): always the same answer. */
--function resolveBothWays(
--    asked: EpisodeDownloadIdentity,
--    rows: readonly EpisodeDownloadRecord[]
--) {
--    const resolution = resolveEpisodeDownload(asked, rows);
--    expect(indexEpisodeDownloads(rows)(asked)).toEqual(resolution);
--    return resolution;
--}
+     private readonly handleLoadedMetadata = (): void => {
+-        void takeHeldPictureInPicture(this.config.video);
+         // The relay was started at the resume point (and at every jump):
+         // its 0 is already there, and its stream cannot seek. Its metadata
+         // are ffmpeg's stream, not the file's: they prove no container.
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts b/libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts
+index 0eee7b12..4be60747 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts
+@@ -1,10 +1,5 @@
+ import { PictureInPictureTestEnvironment } from './picture-in-picture.spec-helpers';
+-import {
+-    dropHeldPictureInPicture,
+-    holdPictureInPicture,
+-    releaseVideoPictureInPicture,
+-    takeHeldPictureInPicture,
+-} from './web-video-picture-in-picture-lifecycle';
++import { releaseVideoPictureInPicture } from './web-video-picture-in-picture-lifecycle';
+ 
+ describe('released video PiP lifecycle', () => {
+     let environment: PictureInPictureTestEnvironment;
+@@ -123,78 +118,6 @@ describe('released video PiP lifecycle', () => {
+         expect(() => releaseVideoPictureInPicture(video)).not.toThrow();
+         await Promise.resolve();
+     });
 -
- describe('episode download identity', () => {
-     it('does not match coordinates owned by another explicit identity scope', () => {
-         const scopedIdentity = {
-@@ -55,7 +43,7 @@ describe('episode download identity', () => {
-             episodeIdentityScope: 'stalker-lazy-vod',
-         } as Partial<EpisodeDownloadRecord>);
- 
--        expect(resolveBothWays(scopedIdentity, [otherMode])).toEqual({
-+        expect(resolveEpisodeDownload(scopedIdentity, [otherMode])).toEqual({
-             kind: 'missing',
-         });
-     });
-@@ -67,7 +55,7 @@ describe('episode download identity', () => {
-         } as EpisodeDownloadIdentity;
-         const legacyRow = row({ xtreamId: 999 });
- 
--        expect(resolveBothWays(scopedIdentity, [legacyRow])).toEqual({
-+        expect(resolveEpisodeDownload(scopedIdentity, [legacyRow])).toEqual({
-             kind: 'conflict',
-         });
-     });
-@@ -82,7 +70,7 @@ describe('episode download identity', () => {
-             seriesXtreamId: null,
-         } as Partial<EpisodeDownloadRecord>);
- 
--        expect(resolveBothWays(scopedIdentity, [otherMode])).toEqual({
-+        expect(resolveEpisodeDownload(scopedIdentity, [otherMode])).toEqual({
-             kind: 'conflict',
-         });
-     });
-@@ -90,7 +78,7 @@ describe('episode download identity', () => {
-     it('returns a canonical row when the same row also owns the coordinates', () => {
-         const canonical = row();
- 
--        expect(resolveBothWays(identity, [canonical])).toEqual({
-+        expect(resolveEpisodeDownload(identity, [canonical])).toEqual({
-             kind: 'match',
-             download: canonical,
-         });
-@@ -105,7 +93,7 @@ describe('episode download identity', () => {
-         (_label, override) => {
-             const canonical = row(override);
- 
--            expect(resolveBothWays(identity, [canonical])).toEqual({
-+            expect(resolveEpisodeDownload(identity, [canonical])).toEqual({
-                 kind: 'match',
-                 download: canonical,
-             });
-@@ -117,7 +105,7 @@ describe('episode download identity', () => {
-         const canonical = row();
- 
-         expect(
--            resolveBothWays(identity, [coordinateFallback, canonical])
-+            resolveEpisodeDownload(identity, [coordinateFallback, canonical])
-         ).toEqual({ kind: 'conflict' });
-     });
- 
-@@ -126,7 +114,10 @@ describe('episode download identity', () => {
-         const incompleteCanonical = row({ seriesXtreamId: undefined });
- 
-         expect(
--            resolveBothWays(identity, [coordinateFallback, incompleteCanonical])
-+            resolveEpisodeDownload(identity, [
-+                coordinateFallback,
-+                incompleteCanonical,
-+            ])
-         ).toEqual({ kind: 'conflict' });
-     });
- 
-@@ -139,7 +130,7 @@ describe('episode download identity', () => {
-         });
- 
-         expect(
--            resolveBothWays(identity, [
-+            resolveEpisodeDownload(identity, [
-                 coordinateFallback,
-                 conflictingCanonical,
-             ])
-@@ -149,7 +140,7 @@ describe('episode download identity', () => {
-     it('falls back to complete matching episode coordinates', () => {
-         const coordinateFallback = row({ xtreamId: 999 });
- 
--        expect(resolveBothWays(identity, [coordinateFallback])).toEqual({
-+        expect(resolveEpisodeDownload(identity, [coordinateFallback])).toEqual({
-             kind: 'match',
-             download: coordinateFallback,
-         });
-@@ -159,7 +150,7 @@ describe('episode download identity', () => {
-         const first = row({ id: 2, xtreamId: 999 });
-         const second = row({ id: 3, xtreamId: 998 });
- 
--        const resolution = resolveBothWays(identity, [first, second]);
-+        const resolution = resolveEpisodeDownload(identity, [first, second]);
- 
-         expect(resolution).toEqual({ kind: 'conflict' });
-         expect(isEpisodeDownloadEligible(resolution)).toBe(false);
-@@ -174,38 +165,15 @@ describe('episode download identity', () => {
-             row({ contentType: 'vod', xtreamId: 995 }),
-         ];
- 
--        expect(resolveBothWays(identity, candidates)).toEqual({
-+        expect(resolveEpisodeDownload(identity, candidates)).toEqual({
-             kind: 'missing',
-         });
-     });
- 
--    it('looks for an episode among its own rows, not through the whole list', () => {
--        let read = 0;
--        // Defined after: a spread beside a getter is compiled to a copy of
--        // its value, which counts nothing.
--        const others = Array.from({ length: 500 }, (_, index) =>
--            Object.defineProperty(
--                row({ xtreamId: 1000 + index, episodeNumber: 10 + index }),
--                'playlistId',
--                {
--                    get: () => {
--                        read += 1;
--                        return identity.playlistId;
--                    },
--                }
--            )
--        );
--        const resolve = indexEpisodeDownloads([...others, row()]);
--        read = 0;
+-    // 3R-FILM-PETITE-FENETRE-REPART-PAS-SEUL-F1: a cut film starts again in a
+-    // new `<video>`, the window it is watched in stays.
+-    describe('held for the next video', () => {
+-        let host: HTMLElement;
+-        let next: HTMLVideoElement;
+-        let request: jest.Mock;
 -
--        expect(resolve(identity).kind).toBe('match');
--        expect(read).toBe(0);
+-        beforeEach(() => {
+-            host = document.createElement('div');
+-            host.append(video);
+-            next = document.createElement('video');
+-            request = environment.installVideo(next) as unknown as jest.Mock;
+-            document.body.append(host);
+-            environment.setActive(video);
+-            holdPictureInPicture(host);
+-            // What the old player does as it goes.
+-            releaseVideoPictureInPicture(video);
+-            host.replaceChildren(next);
+-        });
+-
+-        afterEach(() => {
+-            dropHeldPictureInPicture();
+-            host.remove();
+-        });
+-
+-        it('stays open, then shows the new one, once', async () => {
+-            expect(environment.exit).not.toHaveBeenCalled();
+-            await takeHeldPictureInPicture(next);
+-            await takeHeldPictureInPicture(next);
+-            expect(request).toHaveBeenCalledTimes(1);
+-            expect(document.pictureInPictureElement).toBe(next);
+-            dropHeldPictureInPicture();
+-            expect(environment.exit).not.toHaveBeenCalled();
+-        });
+-
+-        it('closes once nothing starts again there', async () => {
+-            dropHeldPictureInPicture();
+-            expect(environment.exit).toHaveBeenCalledTimes(1);
+-            await takeHeldPictureInPicture(next);
+-            expect(request).not.toHaveBeenCalled();
+-        });
+-
+-        it('closed by him meanwhile, is not opened again', async () => {
+-            environment.setActive(null);
+-            await takeHeldPictureInPicture(next);
+-            expect(request).not.toHaveBeenCalled();
+-        });
+-
+-        it('closes when the new one may not enter, or left while it did', async () => {
+-            request.mockRejectedValueOnce(new Error('no picture'));
+-            await takeHeldPictureInPicture(next);
+-            expect(environment.exit).toHaveBeenCalledTimes(1);
+-
+-            environment.setActive(next);
+-            holdPictureInPicture(host);
+-            const late = document.createElement('video');
+-            environment.installVideo(late);
+-            await takeHeldPictureInPicture(late);
+-            expect(environment.exit).toHaveBeenCalledTimes(2);
+-            expect(document.pictureInPictureElement).toBeNull();
+-        });
+-
+-        it('holds nothing for a film watched in the page', async () => {
+-            environment.setActive(null);
+-            holdPictureInPicture(host);
+-            const other = document.createElement('video');
+-            const asked = environment.installVideo(other);
+-            await takeHeldPictureInPicture(other);
+-            expect(asked).not.toHaveBeenCalled();
+-        });
 -    });
--
-     it('allows an episode with no existing download', () => {
--        expect(isEpisodeDownloadEligible(resolveBothWays(identity, []))).toBe(
--            true
--        );
-+        expect(
-+            isEpisodeDownloadEligible(resolveEpisodeDownload(identity, []))
-+        ).toBe(true);
-     });
- 
-     it.each([
-@@ -262,41 +230,3 @@ describe('episode download identity', () => {
-         );
-     });
  });
--
--// Ideas 133 and 141: « environ 1,4 Go » before a download starts.
--describe('a file’s size before its download', () => {
--    it('is its bitrate over its length, as the real file weighs', () => {
--        // Hugo's provider, 23 Dec 2026: this episode's file is 0.188 GB.
--        expect(
--            episodeFileBytes({
--                info: { bitrate: 1138, duration: '00:23:37' },
--            })
--        ).toBe(201_568_250);
--        // The same as text, with its seconds alone.
--        expect(
--            episodeFileBytes({
--                info: { bitrate: '1138', duration_secs: '1417' },
--            })
--        ).toBe(201_568_250);
--    });
--
--    it.each([
--        ['no scan', undefined],
--        ['an empty list for none', []],
--        ['no bitrate', { duration: '00:23:37' }],
--        ['a bitrate of zero', { bitrate: 0, duration: '00:23:37' }],
--        ['an empty bitrate', { bitrate: ' ', duration: '00:23:37' }],
--        ['a bitrate in bits', { bitrate: 1_138_000, duration: '00:23:37' }],
--        ['no length', { bitrate: 1138, duration: '00:00:00' }],
--        ['minutes as seconds', { bitrate: 1138, duration_secs: '42' }],
--    ])('is not said with %s', (_what, info) => {
--        expect(episodeFileBytes({ info })).toBeNull();
--    });
--
--    it('counts the unknown ones as the others, never from fewer than half', () => {
--        expect(batchFileBytes([10, 20])).toBe(30);
--        expect(batchFileBytes([10, null, 20, null])).toBe(60);
--        expect(batchFileBytes([10, null, null])).toBeNull();
--        expect(batchFileBytes([])).toBeNull();
--    });
--});
-diff --git a/libs/portal/shared/util/src/lib/downloads/episode-download-identity.ts b/libs/portal/shared/util/src/lib/downloads/episode-download-identity.ts
-index 5c07d45d..58f4ae31 100644
---- a/libs/portal/shared/util/src/lib/downloads/episode-download-identity.ts
-+++ b/libs/portal/shared/util/src/lib/downloads/episode-download-identity.ts
-@@ -123,45 +123,6 @@ export function resolveEpisodeDownload<T extends EpisodeDownloadRecord>(
-         : { kind: 'missing' };
+ 
+ function installWebKitPresentation(video: HTMLVideoElement, initial: string) {
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.ts b/libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.ts
+index c5a04e9f..624c6743 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.ts
+@@ -56,54 +56,7 @@ function exitWebKitPictureInPicture(video: WebKitPictureInPictureVideo): void {
+     }
  }
  
 -/**
-- * The same answer as {@link resolveEpisodeDownload} for many episodes of one
-- * list, each looked for among its own few rows only: a whole series is asked
-- * about at once (idea 141), a thousand episodes over a thousand rows.
+- * 3R-FILM-PETITE-FENETRE-REPART-PAS-SEUL-F1: the video whose small window
+- * waits for the next one. A cut film starts again in a new `<video>`, and
+- * Chromium lets that one in without a click only while the old one is still
+- * there. Closed with the old one, the window left the film's sound alone.
 - */
--export function indexEpisodeDownloads<T extends EpisodeDownloadRecord>(
--    downloads: readonly T[]
--): (identity: EpisodeDownloadIdentity) => EpisodeDownloadResolution<T> {
--    const byId = new Map<number, T[]>();
--    const byPlace = new Map<string, T[]>();
--    for (const download of downloads) {
--        if (download.contentType !== 'episode') continue;
--        addTo(byId, download.xtreamId, download);
--        addTo(byPlace, placeOf(download), download);
+-let held: HTMLVideoElement | null = null;
+-
+-/** The film starts again in a new `<video>`: its small window stays open. */
+-export function holdPictureInPicture(host: Element): void {
+-    const video = host.querySelector('video');
+-    if (!video || video.ownerDocument.pictureInPictureElement !== video) return;
+-    held = video;
+-    // He closes it meanwhile: nothing opens it again.
+-    video.addEventListener(
+-        'leavepictureinpicture',
+-        () => {
+-            if (held === video) held = null;
+-        },
+-        { once: true }
+-    );
+-}
+-
+-/** The new `<video>` has its first metadata: the window held is its own. */
+-export async function takeHeldPictureInPicture(
+-    video: HTMLVideoElement
+-): Promise<void> {
+-    const before = held;
+-    if (!before || before === video) return;
+-    held = null;
+-    try {
+-        await video.requestPictureInPicture();
+-        // Gone while it entered: nobody else would close it.
+-        if (!video.isConnected) exitOwnedPictureInPicture(video);
+-    } catch {
+-        exitOwnedPictureInPicture(before);
 -    }
--    return (identity) =>
--        resolveEpisodeDownload(identity, [
--            ...new Set([
--                ...(byId.get(identity.xtreamId) ?? []),
--                ...(byPlace.get(placeOf(identity)) ?? []),
--            ]),
--        ]);
 -}
 -
--function addTo<K, T>(rows: Map<K, T[]>, key: K, row: T): void {
--    const same = rows.get(key);
--    if (same) same.push(row);
--    else rows.set(key, [row]);
+-/** Nothing starts again there any more: the window held closes. */
+-export function dropHeldPictureInPicture(): void {
+-    const video = held;
+-    held = null;
+-    if (video) exitOwnedPictureInPicture(video);
 -}
 -
--function placeOf(
--    row: Pick<
--        EpisodeDownloadRecord,
--        'seriesXtreamId' | 'seasonNumber' | 'episodeNumber'
--    >
--): string {
--    return [row.seriesXtreamId, row.seasonNumber, row.episodeNumber].join('/');
--}
--
- export function isEpisodeDownloadEligible(
-     resolution: EpisodeDownloadResolution<EpisodeDownloadRecord>
- ): boolean {
-diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.spec.ts b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.spec.ts
-index 45a8451a..64227740 100644
---- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.spec.ts
-+++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.spec.ts
-@@ -76,41 +76,6 @@ describe('StalkerSeriesMenuService', () => {
-         expect(enqueueSeason).toHaveBeenCalledTimes(1);
-     });
- 
--    it('hands over the whole series (idea 141)', async () => {
--        const start = jest.fn().mockResolvedValue(undefined);
--        seasonContainer.set({
--            seasonWatchBatchRunning: signal(false),
--            downloadPresenter: {
--                presentationVisible: signal(true),
--                eligibleEpisodeCount: signal(4),
--                seasonDisabled: signal(false),
--                batchRunning: signal(false),
--                menuExtras: signal({
--                    // A portal says no bitrate: no size.
--                    downloadSize: null,
--                    series: {
--                        count: 62,
--                        size: null,
--                        disabled: false,
--                        busy: false,
--                    },
--                }),
--                series: { start },
--            },
--        } as unknown as SeasonContainerComponent);
--
--        expect(
--            service
--                .downloadSections()[0]
--                .items.map(({ id, hint }) => [id, hint])
--        ).toEqual([
--            [SERIES_MENU_ACTION.DownloadSeason, undefined],
--            [SERIES_MENU_ACTION.DownloadSeries, undefined],
--        ]);
--        await service.run(SERIES_MENU_ACTION.DownloadSeries);
--        expect(start).toHaveBeenCalledTimes(1);
--    });
--
-     it('never offers the next episode to an external player, even with the manager available', () => {
-         // 3R-LECTEURS-HTML5-SEUL-F5: HTML5 only.
-         expect(externalRow()?.id).toBeUndefined();
-diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.ts b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.ts
-index 36b536ff..89725373 100644
---- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.ts
-+++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.ts
-@@ -84,7 +84,6 @@ export class StalkerSeriesMenuService {
-             // C262: the season's files on the disk (`?.`: fakes carry none).
-             diskCount: download?.disk?.count() ?? 0,
-             diskBusy: download?.disk?.running() ?? false,
--            ...download?.menuExtras?.(),
-         });
-     });
- 
-@@ -103,9 +102,6 @@ export class StalkerSeriesMenuService {
-             case SERIES_MENU_ACTION.DownloadSeason:
-                 await container?.downloadPresenter.enqueueSeason();
-                 return;
--            case SERIES_MENU_ACTION.DownloadSeries:
--                await container?.downloadPresenter.series.start();
--                return;
-             case SERIES_MENU_ACTION.SeasonRedownload:
-             case SERIES_MENU_ACTION.SeasonRemoveFromDisk:
-                 await container?.downloadPresenter.disk.run(actionId);
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts
-index 3dbb235d..651a161d 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts
-@@ -175,36 +175,6 @@ describe('SerialDetailsMenuService', () => {
-         expect(enqueueSeason).toHaveBeenCalledTimes(1);
-     });
- 
--    it('says the season’s size and hands over the whole series (ideas 133 and 141)', async () => {
--        const container = watchableContainer();
--        const start = jest.fn().mockResolvedValue(undefined);
--        Object.assign(container.downloadPresenter, {
--            presentationVisible: signal(true),
--            menuExtras: signal({
--                downloadSize: 'about 12 GB',
--                series: {
--                    count: 62,
--                    size: 'about 70 GB',
--                    disabled: false,
--                    busy: false,
--                },
--            }),
--            series: { start },
--        });
--        seasonContainer.set(container);
--
--        expect(
--            service
--                .downloadSections()[0]
--                .items.map(({ id, hint }) => [id, hint])
--        ).toEqual([
--            [SERIES_MENU_ACTION.DownloadSeason, 'about 12 GB'],
--            [SERIES_MENU_ACTION.DownloadSeries, 'about 70 GB'],
--        ]);
--        await service.run(SERIES_MENU_ACTION.DownloadSeries);
--        expect(start).toHaveBeenCalledTimes(1);
--    });
--
-     it('offers the next episode to the clipboard, never to an external player', () => {
-         // 3R-LECTEURS-HTML5-SEUL-F5: HTML5 only, even with the manager
-         // available and an episode to start.
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts
-index 2b24b4e5..6daf4d92 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts
-@@ -215,7 +215,6 @@ export class SerialDetailsMenuService {
-             // C262: the season's files on the disk (`?.`: fakes carry none).
-             diskCount: download?.disk?.count() ?? 0,
-             diskBusy: download?.disk?.running() ?? false,
--            ...download?.menuExtras?.(),
-         });
-     });
- 
-@@ -234,9 +233,6 @@ export class SerialDetailsMenuService {
-             case SERIES_MENU_ACTION.DownloadSeason:
-                 await container?.downloadPresenter.enqueueSeason();
-                 return;
--            case SERIES_MENU_ACTION.DownloadSeries:
--                await container?.downloadPresenter.series.start();
--                return;
-             case SERIES_MENU_ACTION.SeasonRedownload:
-             case SERIES_MENU_ACTION.SeasonRemoveFromDisk:
-                 await container?.downloadPresenter.disk.run(actionId);
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-chips.util.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-chips.util.spec.ts
-index b2d6324c..2fe1fb68 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-chips.util.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-chips.util.spec.ts
-@@ -1,8 +1,4 @@
--import {
--    fileExtensionChipLabel,
--    vodFileBytes,
--    vodLengthSeconds,
--} from './vod-chips.util';
-+import { fileExtensionChipLabel, vodLengthSeconds } from './vod-chips.util';
- 
- // Window 5, 22 Nov 2026: get_vod_info of twelve recent films of Hugo's
- // provider, read by the app — the sheet showed none of their lengths.
-@@ -56,31 +52,6 @@ describe('vodLengthSeconds', () => {
-     });
- });
- 
--// Idea 133: « Télécharger · environ 4,1 Go ».
--describe('vodFileBytes', () => {
--    it('weighs a film as its real file, its minutes sent as seconds', () => {
--        // Hugo's provider, 23 Dec 2026: this film's file is 4.103 GB.
--        expect(
--            vodFileBytes({
--                bitrate: 3594,
--                duration_secs: '164',
--                duration: '02:43:26',
--            })
--        ).toBe(4_405_345_500);
--    });
--
--    it('says nothing without a bitrate, nor with a length that is not the file’s', () => {
--        const duration = '02:43:26';
--        expect(vodFileBytes({ duration })).toBeNull();
--        expect(vodFileBytes({ bitrate: 3594, duration_secs: 164 })).toBeNull();
--        // TMDB's length: perhaps another cut of the film.
--        expect(
--            vodFileBytes({ bitrate: 3594, episode_run_time: 163 })
--        ).toBeNull();
--        expect(vodFileBytes(null)).toBeNull();
--    });
--});
--
- // The old Aurora's chips under a movie's title (notes/ecrans-ancien/
- // fiche-film.md:142-164, 360-414): « ★ 7.4 », « 1 h 52 », « .mkv ».
- describe('vod chips', () => {
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-chips.util.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-chips.util.ts
-index 207ded1d..a8dacc10 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-chips.util.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-chips.util.ts
-@@ -1,4 +1,4 @@
--import { fileBytes, parseDurationSeconds } from '@iptvnator/portal/shared/util';
-+import { parseDurationSeconds } from '@iptvnator/portal/shared/util';
- 
- /** The fields of a movie's info that tell its length, as providers send them. */
- export interface VodLengthFields {
-@@ -38,23 +38,6 @@ export function vodLengthSeconds(
-     );
- }
- 
--/**
-- * Idea 133: the film's file, from the bitrate and the length its provider
-- * scanned. Never with TMDB's length (`episode_run_time`): another cut of the
-- * film would say another size.
-- */
--export function vodFileBytes(
--    info: (VodLengthFields & { readonly bitrate?: unknown }) | null | undefined
--): number | null {
--    const seconds = vodLengthSeconds({
--        duration_secs: info?.duration_secs,
--        duration: info?.duration,
--    });
--    return seconds >= SHORTEST_FILM_SECONDS
--        ? fileBytes(info?.bitrate, seconds)
--        : null;
--}
--
- const FILE_EXTENSION = /^\.?([a-z0-9]{1,6})$/i;
- 
- /** « .mkv »: the file's format at the provider, with its dot. */
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts
-index 27d1e2ce..5547a096 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts
-@@ -46,8 +46,7 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
- 
-     function setup(
-         startDownload: jest.Mock,
--        rows = signal<readonly { status: string }[]>([]),
--        playable: XtreamVodDetails | null = null
-+        rows = signal<readonly { status: string }[]>([])
-     ) {
-         const open = jest.fn();
-         TestBed.configureTestingModule({
-@@ -84,7 +83,7 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
-                     provide: VodDetailsSelectionService,
-                     useValue: {
-                         selectedVodId: signal(7),
--                        playableVodItem: signal(playable),
-+                        playableVodItem: signal(null),
-                         providerOnly: signal(false),
-                     },
-                 },
-@@ -99,7 +98,6 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
-                 MOVIE_QUEUE_FAILED:
-                     'Le film n’a pas pu être ajouté aux téléchargements.',
-                 ACTION_FAILED: 'Échec de l’action',
--                THROUGHPUT: { UNIT: { GB: 'Go' } },
-             },
-         });
-         translate.use('fr');
-@@ -159,18 +157,6 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
-         expect(service.isAdding()).toBe(false);
-     });
- 
--    it('says what the copy to download weighs, when its provider scanned it (idea 133)', () => {
--        const scanned = { bitrate: 3594, duration: '02:43:26' };
--        expect(
--            setup(jest.fn(), undefined, {
--                ...film,
--                info: { ...film.info, ...scanned },
--            } as XtreamVodDetails).service.sizeText()
--        ).toBe('4,1\u00a0Go');
--        TestBed.resetTestingModule();
--        expect(setup(jest.fn(), undefined, film).service.sizeText()).toBeNull();
--    });
--
-     it('names a film waiting its turn « Dans la file », not one downloading', () => {
-         const rows = signal<readonly { status: string }[]>([
-             { status: 'queued' },
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
-index 153b0d71..8ec1421d 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
-@@ -2,7 +2,7 @@ import { Injectable, Signal, computed, inject, signal } from '@angular/core';
- import { MatSnackBar } from '@angular/material/snack-bar';
- import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
- import { createMovieDownloadSnapshot } from '@iptvnator/portal/shared/util';
--import { DownloadsService, injectByteSizeText } from '@iptvnator/services';
-+import { DownloadsService } from '@iptvnator/services';
- import { DialogService } from '@iptvnator/ui/components';
- import { resolveXtreamVodPlaybackSource } from '@iptvnator/portal/xtream/data-access';
- import {
-@@ -20,7 +20,7 @@ import {
-     type MovieQueueOutcome,
- } from './vod-details-download-queue';
- import { VodDetailsSelectionService } from './vod-details-selection.service';
--import { vodFileBytes, vodLengthSeconds } from './vod-chips.util';
-+import { vodLengthSeconds } from './vod-chips.util';
- import { vodSubtitleDownloads } from './vod-subtitles.util';
- 
- function textList(value: string | undefined): string[] | undefined {
-@@ -81,14 +81,6 @@ export class VodDetailsDownloadsService {
-      */
-     readonly isAdding = this.adding.asReadonly();
- 
--    private readonly byteSize = injectByteSizeText();
--    /** Idea 133: « 1,4 Go », the copy that would be downloaded. */
--    readonly sizeText = computed(() => {
--        const item = this.selection.playableVodItem();
--        const bytes = item ? vodFileBytes(getXtreamVodInfo(item)) : null;
--        return bytes === null ? null : this.byteSize(bytes);
--    });
--
-     constructor() {
-         // The Films showcase's download round: the page it opens presses
-         // this film's download once, as its own button would.
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
-index 8a2e1994..38f9e433 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
-@@ -489,20 +489,9 @@ describe('VodDetailsRouteComponent fallback actions', () => {
-             '[data-testid="vod-download-start"]'
-         );
-         expect(download?.classList).toContain('play-btn--secondary');
--        const label = () =>
--            host
--                .querySelector(
--                    '[data-testid="vod-download-start"] .play-btn__label'
--                )
--                ?.textContent?.trim();
--        expect(label()).toBe('DOWNLOADS.DOWNLOAD');
--        // Idea 133: its size too, when the provider scanned the file.
--        selectedItem.set({
--            ...sparseItem(),
--            info: { bitrate: 6251, duration: '02:09:04' },
--        } as unknown as XtreamVodDetails);
--        fixture.detectChanges();
--        expect(label()).toBe('DOWNLOADS.DOWNLOAD_ABOUT');
-+        expect(
-+            download?.querySelector('.play-btn__label')?.textContent?.trim()
-+        ).toBeTruthy();
-         expect(
-             host
-                 .querySelector('[data-testid="vod-favorite-toggle"] mat-icon')
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
-index aa8307e2..da2e0e7e 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
-@@ -158,10 +158,8 @@
-                     [label]="
-                         (isAddingDownload()
-                             ? 'DOWNLOADS.MOVIE_ADDING'
--                            : downloadSize()
--                              ? 'DOWNLOADS.DOWNLOAD_ABOUT'
--                              : 'DOWNLOADS.DOWNLOAD'
--                        ) | translate: { size: downloadSize() }
-+                            : 'DOWNLOADS.DOWNLOAD'
-+                        ) | translate
-                     "
-                     [disabled]="previewing || isAddingDownload()"
-                     testId="vod-download-start"
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
-index f2218e98..d511193d 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
-@@ -265,7 +265,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
-     /** The old « Dans la file » and « Ajout… » (4.3, MovieDetailPage.tsx:534-537). */
-     readonly isQueuedDownload = this.downloads.isQueued;
-     readonly isAddingDownload = this.downloads.isAdding;
--    readonly downloadSize = this.downloads.sizeText;
-     readonly downloadPercent = this.downloads.downloadPercent;
-     readonly isOfflinePrimary = this.isDownloaded;
- 
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-media-facts.util.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-media-facts.util.ts
-index 19d837f2..45bece15 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-media-facts.util.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-media-facts.util.ts
-@@ -2,7 +2,6 @@ import {
-     qualityFromDimensions,
-     readStreamInfo,
- } from '@iptvnator/portal/shared/data-access';
--import { MAX_PLAUSIBLE_KBPS } from '@iptvnator/portal/shared/util';
- 
- /**
-  * Idea 5 (CHOISIES.md:25): the file's real quality on a film's sheet — the
-@@ -45,6 +44,12 @@ interface ScannedInfo {
-     video_codec?: unknown;
- }
- 
-+/**
-+ * Above this, `info.bitrate` cannot be kb/s (a UHD Blu-ray peaks near
-+ * 128 Mb/s): a panel sending bits per second there is not read as a fact.
-+ */
-+const MAX_PLAUSIBLE_KBPS = 200_000;
-+
- export function vodMediaFacts(info: unknown): VodMediaFacts | null {
-     if (!info || typeof info !== 'object' || Array.isArray(info)) {
-         return null;
-diff --git a/libs/ui/components/src/lib/detail-ui/series-hero.state.spec.ts b/libs/ui/components/src/lib/detail-ui/series-hero.state.spec.ts
-index d0c198c3..6ac13fb0 100644
---- a/libs/ui/components/src/lib/detail-ui/series-hero.state.spec.ts
-+++ b/libs/ui/components/src/lib/detail-ui/series-hero.state.spec.ts
-@@ -177,54 +177,6 @@ describe('buildSeriesDownloadSections', () => {
-         expect(busy.items[0].labelKey).toBe('DOWNLOADS.ADDING_TO_QUEUE');
-         expect(busy.items[0].disabled).toBe(true);
-     });
--
--    // Ideas 133 and 141: what each row weighs, and the series under it.
--    describe('with the whole series', () => {
--        const SERIES = {
--            count: 62,
--            size: 'about 70 GB' as string | null,
--            disabled: false,
--            busy: false,
--        };
--        const rows = (
--            state: Partial<typeof DOWNLOAD> = {},
--            series: Partial<typeof SERIES> = {}
--        ) =>
--            buildSeriesDownloadSections({
--                ...DOWNLOAD,
--                ...state,
--                downloadSize: 'about 12 GB',
--                series: { ...SERIES, ...series },
--            })[0].items;
--        const said = (items: ReturnType<typeof rows>) =>
--            items.map(({ labelKey, hint }) => [labelKey, hint]);
--
--        it('lists it under the season, each with its size', () => {
--            expect(said(rows())).toEqual([
--                ['DOWNLOADS.WHOLE_SEASON', 'about 12 GB'],
--                ['DOWNLOADS.WHOLE_SERIES', 'about 70 GB'],
--            ]);
--            expect(rows()[1]).toMatchObject({
--                id: SERIES_MENU_ACTION.DownloadSeries,
--                labelParams: { count: 62 },
--                disabled: false,
--                testId: 'download-series',
--            });
--            expect(rows({}, { size: null })[1].hint).toBeUndefined();
--        });
--
--        it('says the queue is filling on the row pressed only', () => {
--            const busy = { downloadBusy: true, downloadDisabled: true };
--            expect(said(rows(busy, { disabled: true }))).toEqual([
--                ['DOWNLOADS.ADDING_TO_QUEUE', undefined],
--                ['DOWNLOADS.WHOLE_SERIES', 'about 70 GB'],
--            ]);
--            expect(said(rows(busy, { disabled: true, busy: true }))).toEqual([
--                ['DOWNLOADS.WHOLE_SEASON', 'about 12 GB'],
--                ['DOWNLOADS.ADDING_TO_QUEUE', undefined],
--            ]);
--        });
--    });
- });
- 
- // C262 (Hugo, 1 Dec 2026, 03:36-03:41): « Retélécharger » and « Supprimer
-diff --git a/libs/ui/components/src/lib/detail-ui/series-hero.state.ts b/libs/ui/components/src/lib/detail-ui/series-hero.state.ts
-index a4b5d416..aa5816dc 100644
---- a/libs/ui/components/src/lib/detail-ui/series-hero.state.ts
-+++ b/libs/ui/components/src/lib/detail-ui/series-hero.state.ts
-@@ -18,11 +18,6 @@ import {
-     type TmdbSeriesStatus,
- } from '@iptvnator/shared/interfaces';
- import { castMembersFromNames, splitPeopleNames } from './cast-crew.util';
--import {
--    DOWNLOAD_SERIES_ACTION,
--    seriesDownloadItem,
--    type SeriesDownloadMenuExtras,
--} from './series-download-menu';
- import {
-     SEASON_DISK_ACTION,
-     seasonDiskSection,
-@@ -253,8 +248,6 @@ export const SERIES_MENU_ACTION = {
-     // no menu row has carried it since every episode plays in the app.
-     CopyUrl: 'copy-url',
-     DownloadSeason: 'download-season',
--    /** Idea 141: every season at once (`series-download-menu.ts`). */
--    DownloadSeries: DOWNLOAD_SERIES_ACTION,
-     /** C262: the season's disk rows (`series-season-disk-menu.ts`). */
-     SeasonRedownload: SEASON_DISK_ACTION.Redownload,
-     SeasonRemoveFromDisk: SEASON_DISK_ACTION.RemoveFromDisk,
-@@ -334,21 +327,18 @@ export type SeriesDownloadMenuInput = Pick<
-     readonly diskCount?: number;
-     /** C262: one of the season's disk actions runs. */
-     readonly diskBusy?: boolean;
--} & SeriesDownloadMenuExtras;
-+};
- 
- /** The selected season's download row, worded by the menu that holds it. */
- function seasonDownloadItem(
-     input: SeriesDownloadMenuInput,
-     labelKey: string
- ): VodMoreMenuSection['items'][number] {
--    // While the series is queued, that row says so; this one waits.
--    const busy = input.downloadBusy && !input.series?.busy;
-     return {
-         id: SERIES_MENU_ACTION.DownloadSeason,
--        labelKey: busy ? 'DOWNLOADS.ADDING_TO_QUEUE' : labelKey,
-+        labelKey: input.downloadBusy ? 'DOWNLOADS.ADDING_TO_QUEUE' : labelKey,
-         labelParams: { count: input.downloadCount },
-         icon: 'download',
--        hint: (!busy && input.downloadSize) || undefined,
-         disabled: input.downloadDisabled,
-         testId: 'download-season',
-     };
-@@ -366,12 +356,7 @@ export function buildSeriesDownloadSections(
-         return [];
-     }
-     const sections: VodMoreMenuSection[] = [
--        {
--            items: [
--                seasonDownloadItem(input, 'DOWNLOADS.WHOLE_SEASON'),
--                ...(input.series ? [seriesDownloadItem(input.series)] : []),
--            ],
--        },
-+        { items: [seasonDownloadItem(input, 'DOWNLOADS.WHOLE_SEASON')] },
-     ];
-     const diskCount = input.diskCount ?? 0;
-     if (diskCount > 0) {
-diff --git a/libs/ui/components/src/lib/season-container/episode-item.component.html b/libs/ui/components/src/lib/season-container/episode-item.component.html
-index adf63c19..bb58778e 100644
---- a/libs/ui/components/src/lib/season-container/episode-item.component.html
-+++ b/libs/ui/components/src/lib/season-container/episode-item.component.html
-@@ -208,11 +208,7 @@
-             [disabled]="download.disabled"
-             [attr.data-test-id]="'episode-download-' + item.id"
-             [attr.aria-label]="downloadLabel"
--            [matTooltip]="
--                download.action === 'download' && downloadSize()
--                    ? downloadLabel + ' · ' + downloadSize()
--                    : downloadLabel
--            "
-+            [matTooltip]="downloadLabel"
-             (click)="downloadPresenter.runEpisodeAction($event, item)"
-         >
-             <mat-icon [svgIcon]="download.icon" />
-diff --git a/libs/ui/components/src/lib/season-container/episode-item.component.spec.ts b/libs/ui/components/src/lib/season-container/episode-item.component.spec.ts
-index 80bb15c8..ace9991e 100644
---- a/libs/ui/components/src/lib/season-container/episode-item.component.spec.ts
-+++ b/libs/ui/components/src/lib/season-container/episode-item.component.spec.ts
-@@ -1,6 +1,4 @@
- import { ComponentFixture, TestBed } from '@angular/core/testing';
--import { MatTooltip } from '@angular/material/tooltip';
--import { By } from '@angular/platform-browser';
- import { NoopAnimationsModule } from '@angular/platform-browser/animations';
- import { TranslateModule } from '@ngx-translate/core';
- import {
-@@ -52,8 +50,6 @@ describe('EpisodeItemComponent', () => {
-                     provide: SeasonDownloadPresenter,
-                     useValue: {
-                         presentationVisible: () => downloadsShown,
--                        sizeText: (bytes: number | null) =>
--                            bytes === null ? null : `about ${bytes}`,
-                         rowFor: () => ({
-                             presentation: {
-                                 action: downloadAction,
-@@ -130,28 +126,6 @@ describe('EpisodeItemComponent', () => {
-         }
-     );
- 
--    it('says an episode’s size in its button’s tooltip, before its download only (idea 133)', () => {
--        const button = () =>
--            fixture.debugElement.query(By.css('.download-btn'));
--        const tip = () => button().injector.get(MatTooltip).message;
--        const scanned = { bitrate: 2000, duration: '00:40:00' };
--        downloadsShown = true;
--        fixture.detectChanges();
--        expect(tip()).toBe('DOWNLOADS.DOWNLOAD');
--
--        fixture.componentRef.setInput('episode', episode(scanned));
--        fixture.detectChanges();
--        expect(tip()).toBe('DOWNLOADS.DOWNLOAD · about 600000000');
--        expect(button().nativeElement.getAttribute('aria-label')).toBe(
--            'DOWNLOADS.DOWNLOAD'
--        );
--
--        downloadAction = 'resume';
--        fixture.componentRef.setInput('episode', episode(scanned));
--        fixture.detectChanges();
--        expect(tip()).toBe('DOWNLOADS.DOWNLOAD');
--    });
--
-     it('says nothing more where downloads are off', () => {
-         downloadAction = 'play';
-         fixture.detectChanges();
-diff --git a/libs/ui/components/src/lib/season-container/episode-item.component.ts b/libs/ui/components/src/lib/season-container/episode-item.component.ts
-index 53e4edb3..76055253 100644
---- a/libs/ui/components/src/lib/season-container/episode-item.component.ts
-+++ b/libs/ui/components/src/lib/season-container/episode-item.component.ts
-@@ -14,7 +14,6 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
- import { MatTooltip } from '@angular/material/tooltip';
+ export function exitOwnedPictureInPicture(video: HTMLVideoElement): void {
+-    if (video === held) return;
+     try {
+         const ownerDocument = video.ownerDocument;
+         if (
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts
+index 4bdb33c4..c883d069 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts
+@@ -14,7 +14,6 @@ import {
+ } from '@angular/core';
  import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+ import { formatTime } from '../player-controls/controls-format.utils';
+-import { noteMiniOut } from '../web-player-view/film-in-sight';
+ import { AppAway } from './app-away';
+ import { MiniFloat } from './inline-player-mini-float';
  import {
--    episodeFileBytes,
-     getPortalPlaybackProgressPercent,
-     isPortalPlaybackInProgress,
-     isPortalPlaybackWatched,
-@@ -185,14 +184,6 @@ export class EpisodeItemComponent {
-                 .action === EPISODE_DOWNLOAD_ACTIONS.Play
-     );
- 
--    /** Idea 133: « environ 1,4 Go », on the download button's tooltip. */
--    readonly downloadSize = computed(
--        () =>
--            this.downloadPresenter.sizeText?.(
--                episodeFileBytes(this.episode())
--            ) ?? null
--    );
--
-     /** Images that failed to load: the next one is tried, then the number. */
-     private readonly failedStills = signal<ReadonlySet<string>>(new Set());
-     readonly stillUrl = computed(() => {
-diff --git a/libs/ui/components/src/lib/season-container/season-container.component.ts b/libs/ui/components/src/lib/season-container/season-container.component.ts
-index e99da0a1..baa364e5 100644
---- a/libs/ui/components/src/lib/season-container/season-container.component.ts
-+++ b/libs/ui/components/src/lib/season-container/season-container.component.ts
-@@ -356,8 +356,6 @@ export class SeasonContainerComponent implements OnInit {
-             selectedEpisodes: this.selectedSeasonEpisodes,
-             selectedSeason: this.selectedSeason,
-             foundEpisodes: this.episodeSearch.matches,
--            seasons: this.seasons,
--            hasUnloadedSeasons: this.hasUnloadedSeasons,
+@@ -317,13 +316,11 @@ export class InlinePlayerMiniDesktopComponent {
+             progressColor: style.getPropertyValue('--pc-progress'),
+             fontFamily: style.fontFamily,
          });
- 
-         this.watchPresenter.connect({
-diff --git a/libs/ui/components/src/lib/season-container/season-disk-actions.spec.ts b/libs/ui/components/src/lib/season-container/season-disk-actions.spec.ts
-index 60e57175..089c19ad 100644
---- a/libs/ui/components/src/lib/season-container/season-disk-actions.spec.ts
-+++ b/libs/ui/components/src/lib/season-container/season-disk-actions.spec.ts
-@@ -16,7 +16,7 @@ import type {
-     XtreamSerieEpisode,
- } from '@iptvnator/shared/interfaces';
- import { TranslateService } from '@ngx-translate/core';
--import { NEVER, type Observable, of, Subject } from 'rxjs';
-+import { type Observable, of, Subject } from 'rxjs';
- import { SERIES_MENU_ACTION } from '../detail-ui/series-hero.state';
- import { LazyMatDialog } from '../lazy-dialog/lazy-mat-dialog';
- import { commonFolder, tallySeasonDisk } from './season-disk-actions';
-@@ -155,9 +155,6 @@ describe('SeasonDiskActions (C262)', () => {
-                     useValue: {
-                         instant: (key: string, params?: object) =>
-                             params ? `${key} ${JSON.stringify(params)}` : key,
--                        onLangChange: NEVER,
--                        onDefaultLangChange: NEVER,
--                        onTranslationChange: NEVER,
-                     },
-                 },
-             ],
-diff --git a/libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts b/libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts
-index 7d2690c8..6350b694 100644
---- a/libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts
-+++ b/libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts
-@@ -1,23 +1,6 @@
- import { readFileSync } from 'node:fs';
- import { resolve } from 'node:path';
--import { signal } from '@angular/core';
--import { TestBed } from '@angular/core/testing';
--import { MatSnackBar } from '@angular/material/snack-bar';
--import { SeasonDownloadCoordinator } from '@iptvnator/portal/shared/data-access';
--import {
--    DownloadFileDeletionService,
--    DownloadsService,
--} from '@iptvnator/services';
--import type { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
--import { TranslateService } from '@ngx-translate/core';
--import { NEVER } from 'rxjs';
--import type { ConfirmDialogData } from '../confirm-dialog/confirm-dialog.component';
--import { DialogService } from '../confirm-dialog/dialog.service';
--import { LazyMatDialog } from '../lazy-dialog/lazy-mat-dialog';
--import {
--    SeasonDownloadPresenter,
--    seasonQueueResultKey,
--} from './season-download-presenter';
-+import { seasonQueueResultKey } from './season-download-presenter';
- 
- // 4.4, points 14, 16 and 17 (Hugo, 24 Nov 2026 at 20:23: « commence par la
- // série 1 »): the season list says what the old sheet said
-@@ -110,228 +93,3 @@ describe('The season list, in English, keeps IPTVnator’s words', () => {
-         );
-     });
- });
--
--/**
-- * Idea 141: « Toute la série (62) » in « Télécharger ▾ », through the
-- * presenter both series sheets (Xtream, Stalker) build.
-- */
--describe('The whole series in one press (idea 141)', () => {
--    /** 2000 kb/s for forty minutes. */
--    const BYTES = 600_000_000;
--    const SCANNED = { bitrate: 2000, duration: '00:40:00' };
--
--    function episode(id: string, info: unknown = SCANNED) {
--        return { id, title: id, info } as unknown as XtreamSerieEpisode;
--    }
--
--    const SEASONS = {
--        '0': [episode('special')],
--        '1': [episode('1-1'), episode('1-2')],
--        '2': [episode('2-1')],
--        '3': [],
--    };
--    const EVERYTHING = ['1-1', '1-2', '2-1', 'special'];
--
--    const seasons = signal<Record<string, XtreamSerieEpisode[]>>(SEASONS);
--    const hasUnloadedSeasons = signal(false);
--    const downloadsEnabled = signal(true);
--    const onDisk = signal<ReadonlySet<string>>(new Set());
--    const createCandidate = jest.fn(
--        (item: XtreamSerieEpisode) =>
--            ({ identity: item.id, prepare: jest.fn() }) as never
--    );
--    const enqueueSeason = jest.fn();
--    const ask = jest.fn<Promise<void>, [ConfirmDialogData]>();
--    const downloadsDiskSpace = jest.fn();
--    const bridge = window as unknown as { electron?: unknown };
--    const electron = bridge.electron;
--    let presenter: SeasonDownloadPresenter;
--
--    beforeEach(() => {
--        seasons.set(SEASONS);
--        hasUnloadedSeasons.set(false);
--        downloadsEnabled.set(true);
--        onDisk.set(new Set());
--        createCandidate.mockClear();
--        enqueueSeason
--            .mockReset()
--            .mockResolvedValue({ added: 4, skipped: 0, failed: 0 });
--        ask.mockReset().mockResolvedValue(undefined);
--        downloadsDiskSpace.mockReset().mockResolvedValue({ freeBytes: null });
--        bridge.electron = { downloadsDiskSpace };
--        TestBed.configureTestingModule({
--            providers: [
--                SeasonDownloadPresenter,
--                {
--                    provide: SeasonDownloadCoordinator,
--                    useValue: {
--                        isPending: () => false,
--                        resolveDownload: (identity: string) => ({
--                            kind: onDisk().has(identity)
--                                ? 'conflict'
--                                : 'missing',
--                        }),
--                        isEligible: ({ identity }: { identity: unknown }) =>
--                            !onDisk().has(identity as string),
--                        enqueueSeason,
--                    },
--                },
--                {
--                    provide: DownloadsService,
--                    useValue: {
--                        isAvailable: signal(true),
--                        hasLoadedDownloads: () => true,
--                        hasAuthoritativeDownloadList: () => true,
--                        downloads: signal([]),
--                    },
--                },
--                { provide: DownloadFileDeletionService, useValue: {} },
--                { provide: LazyMatDialog, useValue: {} },
--                {
--                    provide: DialogService,
--                    useValue: { openConfirmDialog: ask },
--                },
--                { provide: MatSnackBar, useValue: { open: jest.fn() } },
--                {
--                    provide: TranslateService,
--                    useValue: {
--                        instant: (key: string, params?: object) =>
--                            params ? `${key} ${JSON.stringify(params)}` : key,
--                        onLangChange: NEVER,
--                        onDefaultLangChange: NEVER,
--                        onTranslationChange: NEVER,
--                        currentLang: 'en',
--                    },
--                },
--            ],
--        });
--        presenter = TestBed.inject(SeasonDownloadPresenter);
--        presenter.connect({
--            adapter: signal({ createCandidate }),
--            downloadsEnabled,
--            isLoading: signal(false),
--            selectedEpisodes: signal(SEASONS['1']),
--            selectedSeason: signal('1'),
--            seasons,
--            hasUnloadedSeasons,
--        });
--    });
--
--    afterEach(() => {
--        bridge.electron = electron;
--    });
--
--    const row = () => presenter.menuExtras().series;
--    const asked = () => ask.mock.calls[0][0];
--    const queued = () =>
--        enqueueSeason.mock.calls[0][0].map(
--            (candidate: { identity: string }) => candidate.identity
--        );
--    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
--
--    it('asks with the size, then takes every season in its order, the specials last', async () => {
--        expect(presenter.series.offer()).toEqual({
--            count: 4,
--            bytes: 4 * BYTES,
--            disabled: false,
--        });
--        expect(row()).toMatchObject({ count: 4, disabled: false, busy: false });
--        expect(row()?.size).toContain('DOWNLOADS.ABOUT_SIZE');
--        expect(row()?.size).toContain('2.2\u00a0DOWNLOADS.THROUGHPUT.UNIT.GB');
--        // Beside the season's row: its own two episodes.
--        expect(presenter.menuExtras().downloadSize).toContain('1.1\u00a0');
--
--        await presenter.series.start();
--        expect(asked().title).toBe('DOWNLOADS.SERIES_ASK.TITLE');
--        expect(asked().message).toContain('DOWNLOADS.SERIES_ASK.SIZE');
--        expect(asked().message).toContain('"count":4');
--        expect(enqueueSeason).not.toHaveBeenCalled();
--
--        asked().onConfirm();
--        await flush();
--        expect(queued()).toEqual(EVERYTHING);
--        expect(row()?.busy).toBe(false);
--    });
--
--    it.each([
--        ['enough room', 3 * BYTES * 2, 'DOWNLOADS.SERIES_ASK.ROOM'],
--        ['too little room', 3 * BYTES, 'DOWNLOADS.SERIES_ASK.NO_ROOM'],
--        ['a room nobody knows', null, null],
--    ])('says the room left on the disk: %s', async (_what, freeBytes, key) => {
--        downloadsDiskSpace.mockResolvedValue({ freeBytes });
--        await presenter.series.start();
--        const said = asked().message.match(/SERIES_ASK\.(NO_)?ROOM/);
--        expect(said ? `DOWNLOADS.${said[0]}` : null).toBe(key);
--    });
--
--    it('asks without a size when most episodes have none, on an app that tells no room', async () => {
--        bridge.electron = {};
--        seasons.set({
--            '1': [episode('1-1'), episode('1-2', [])],
--            '2': [episode('2-1', {})],
--        });
--        expect(row()).toMatchObject({ count: 3, size: null });
--        await presenter.series.start();
--        expect(asked().message).toBe('DOWNLOADS.SERIES_ASK.COUNT {"count":3}');
--    });
--
--    it('takes the only episode left without a question, and nothing once all are there', async () => {
--        onDisk.set(new Set(['1-1', '1-2', 'special']));
--        await presenter.series.start();
--        expect(ask).not.toHaveBeenCalled();
--        expect(enqueueSeason).toHaveBeenCalledTimes(1);
--
--        onDisk.set(new Set(EVERYTHING));
--        expect(row()).toMatchObject({ count: 0, disabled: true });
--        await presenter.series.start();
--        expect(enqueueSeason).toHaveBeenCalledTimes(1);
--    });
--
--    it.each<[string, () => void]>([
--        ['with a single season', () => seasons.set({ '1': SEASONS['1'] })],
--        ['before each season is read', () => hasUnloadedSeasons.set(true)],
--        ['where downloads are not shown', () => downloadsEnabled.set(false)],
--    ])('has no row %s', async (_when, given) => {
--        given();
--        expect(row()).toBeNull();
--        await presenter.series.start();
--        expect(ask).not.toHaveBeenCalled();
--    });
--
--    it('waits while a season is queued, even one started behind the question', async () => {
--        await presenter.series.start();
--        let answer!: (result: unknown) => void;
--        enqueueSeason.mockReturnValue(
--            new Promise((resolve) => (answer = resolve))
--        );
--        const season = presenter.enqueueSeason();
--        expect(row()).toMatchObject({ disabled: true, busy: false });
--        await presenter.series.start();
--        expect(ask).toHaveBeenCalledTimes(1);
--        asked().onConfirm();
--        expect(enqueueSeason).toHaveBeenCalledTimes(1);
--
--        answer({ added: 2, skipped: 0, failed: 0 });
--        await season;
--        asked().onConfirm();
--        expect(enqueueSeason).toHaveBeenCalledTimes(2);
--        expect(row()).toMatchObject({ disabled: true, busy: true });
--        expect(presenter.batchRunning()).toBe(true);
--    });
--
--    // The downloads' list changes twice a second while one runs, and a long
--    // series has a thousand episodes.
--    it('does not build the series again when a download moves', () => {
--        const builtOfSeason2 = () =>
--            createCandidate.mock.calls.filter(([{ id }]) => id === '2-1')
--                .length;
--        expect(presenter.menuExtras().downloadSize).toContain('UNIT.GB');
--        const built = builtOfSeason2();
--        expect(built).toBeGreaterThan(0);
--        onDisk.set(new Set(['1-1']));
--        expect(row()?.count).toBe(3);
--        expect(builtOfSeason2()).toBe(built);
--        // The season's own row weighs what is left of it: one of its two.
--        expect(presenter.menuExtras().downloadSize).toContain('UNIT.MB');
--    });
--});
-diff --git a/libs/ui/components/src/lib/season-container/season-download-presenter.ts b/libs/ui/components/src/lib/season-container/season-download-presenter.ts
-index 6babdab4..80a9cf71 100644
---- a/libs/ui/components/src/lib/season-container/season-download-presenter.ts
-+++ b/libs/ui/components/src/lib/season-container/season-download-presenter.ts
-@@ -12,29 +12,30 @@ import {
-     SeasonDownloadCoordinator,
-     type EpisodeDownloadCandidate,
-     type SeasonDownloadResult,
-+    type SeasonEpisodeDownloadAdapter,
- } from '@iptvnator/portal/shared/data-access';
--import {
--    batchFileBytes,
--    episodeFileBytes,
--    isEpisodeDownloadEligible,
--} from '@iptvnator/portal/shared/util';
-+import { isEpisodeDownloadEligible } from '@iptvnator/portal/shared/util';
- import { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
--import {
--    DownloadsService,
--    injectByteSizeText,
--    type DownloadItem,
--} from '@iptvnator/services';
--import type { SeriesDownloadMenuExtras } from '../detail-ui/series-download-menu';
--import {
--    EPISODE_DOWNLOAD_ACTIONS,
--    EPISODE_DOWNLOAD_STATES,
--    type EpisodeDownloadPresentation,
--} from './episode-download-presentation';
-+import { DownloadsService, type DownloadItem } from '@iptvnator/services';
- import { SeasonDiskActions } from './season-disk-actions';
--import { SeriesDownload, type SeriesDownloadSources } from './series-download';
- 
--export { EPISODE_DOWNLOAD_ACTIONS };
--export type { EpisodeDownloadPresentation };
-+export const EPISODE_DOWNLOAD_ACTIONS = {
-+    Blocked: 'blocked',
-+    Download: 'download',
-+    Pending: 'pending',
-+    Play: 'play',
-+    Resume: 'resume',
-+} as const;
-+
-+type EpisodeDownloadAction =
-+    (typeof EPISODE_DOWNLOAD_ACTIONS)[keyof typeof EPISODE_DOWNLOAD_ACTIONS];
-+
-+export interface EpisodeDownloadPresentation {
-+    readonly action: EpisodeDownloadAction;
-+    readonly ariaKey: string;
-+    readonly disabled: boolean;
-+    readonly icon: string;
-+}
- 
- export interface SeasonEpisodeDownloadRow {
-     readonly candidate: EpisodeDownloadCandidate | null;
-@@ -44,7 +45,8 @@ export interface SeasonEpisodeDownloadRow {
-     readonly presentation: EpisodeDownloadPresentation;
- }
- 
--export interface SeasonDownloadPresenterSources extends SeriesDownloadSources {
-+export interface SeasonDownloadPresenterSources {
-+    readonly adapter: Signal<SeasonEpisodeDownloadAdapter | null>;
-     readonly downloadsEnabled: Signal<boolean>;
-     readonly isLoading: Signal<boolean>;
-     readonly selectedEpisodes: Signal<readonly XtreamSerieEpisode[]>;
-@@ -77,6 +79,42 @@ export function seasonQueueResultKey(result: SeasonDownloadResult): string {
-         : 'DOWNLOADS.SEASON_QUEUE_RESULT';
- }
- 
-+const EPISODE_DOWNLOAD_STATES: Record<
-+    EpisodeDownloadAction,
-+    EpisodeDownloadPresentation
-+> = {
-+    blocked: {
-+        action: EPISODE_DOWNLOAD_ACTIONS.Blocked,
-+        ariaKey: 'DOWNLOADS.EPISODE_DOWNLOAD_ARIA',
-+        disabled: true,
-+        icon: 'block',
-+    },
-+    download: {
-+        action: EPISODE_DOWNLOAD_ACTIONS.Download,
-+        ariaKey: 'DOWNLOADS.EPISODE_DOWNLOAD_ARIA',
-+        disabled: false,
-+        icon: 'download',
-+    },
-+    pending: {
-+        action: EPISODE_DOWNLOAD_ACTIONS.Pending,
-+        ariaKey: 'DOWNLOADS.EPISODE_DOWNLOAD_PENDING_ARIA',
-+        disabled: true,
-+        icon: 'downloading',
-+    },
-+    play: {
-+        action: EPISODE_DOWNLOAD_ACTIONS.Play,
-+        ariaKey: 'DOWNLOADS.PLAY_LOCAL',
-+        disabled: false,
-+        icon: 'folder_open',
-+    },
-+    resume: {
-+        action: EPISODE_DOWNLOAD_ACTIONS.Resume,
-+        ariaKey: 'DOWNLOADS.ARIA.RESUME',
-+        disabled: false,
-+        icon: 'play_arrow',
-+    },
-+};
-+
- @Injectable()
- export class SeasonDownloadPresenter {
-     private readonly coordinator = inject(SeasonDownloadCoordinator);
-@@ -86,11 +124,9 @@ export class SeasonDownloadPresenter {
-     private readonly sources = signal<SeasonDownloadPresenterSources | null>(
-         null
-     );
--    /** What is being queued. */
--    private readonly batch = signal<'season' | 'series' | null>(null);
--    private readonly byteSize = injectByteSizeText();
-+    private readonly batchInFlight = signal(false);
- 
--    readonly batchRunning = computed(() => this.batch() !== null);
-+    readonly batchRunning = this.batchInFlight.asReadonly();
-     readonly presentationVisible = computed(() => {
-         const sources = this.sources();
-         return Boolean(
-@@ -209,45 +245,6 @@ export class SeasonDownloadPresenter {
-         batchRunning: this.batchRunning,
-     });
- 
--    /** Idea 141: « Toute la série ». */
--    readonly series = new SeriesDownload({
--        sources: this.sources,
--        visible: this.presentationVisible,
--        held: computed(
--            () =>
--                Boolean(this.sources()?.isLoading()) ||
--                this.batchRunning() ||
--                this.disk.running()
--        ),
--        queue: (candidates) => this.queue('series', candidates),
--    });
--
--    /** Ideas 133 and 141: what « Télécharger ▾ » says beside the season. */
--    readonly menuExtras = computed<SeriesDownloadMenuExtras>(() => {
--        const offer = this.series.offer();
--        const left = this.rows().filter((row) => row.eligible);
--        return {
--            downloadSize: this.sizeText(
--                batchFileBytes(left.map((row) => episodeFileBytes(row.episode)))
--            ),
--            series: offer && {
--                count: offer.count,
--                size: this.sizeText(offer.bytes),
--                disabled: offer.disabled,
--                busy: this.batch() === 'series',
--            },
--        };
--    });
--
--    /** « environ 1,4 Go »; nothing for a size nobody knows. */
--    sizeText(bytes: number | null): string | null {
--        return bytes === null
--            ? null
--            : this.translate.instant('DOWNLOADS.ABOUT_SIZE', {
--                  size: this.byteSize(bytes),
--              });
--    }
--
-     readonly seasonDisabled = computed(() => {
-         const sources = this.sources();
-         return (
-@@ -320,24 +317,13 @@ export class SeasonDownloadPresenter {
-             return;
-         }
- 
--        await this.queue(
--            'season',
--            this.rows().map((row) => row.candidate)
--        );
--    }
--
--    private async queue(
--        batch: 'season' | 'series',
--        candidates: readonly (EpisodeDownloadCandidate | null)[]
--    ): Promise<void> {
--        // Asked before: another batch may have started since.
--        if (this.batchRunning()) return;
--        this.batch.set(batch);
-+        const candidates = this.rows().map((row) => row.candidate);
-+        this.batchInFlight.set(true);
-         try {
-             const result = await this.coordinator.enqueueSeason(candidates);
-             this.notify(seasonQueueResultKey(result), result);
-         } finally {
--            this.batch.set(null);
-+            this.batchInFlight.set(false);
-         }
+-        noteMiniOut(this.float);
      }
  
+     private closeFloat(): void {
+         const float = this.float;
+         this.float = null;
+-        noteMiniOut(null);
+         float?.close();
+     }
+ 
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts
+index 4c243c31..03cf6678 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts
+@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { provideRouter } from '@angular/router';
+ import { MINI_FLOAT_FRAME_NAME } from '@iptvnator/shared/interfaces';
+ import { TranslateModule } from '@ngx-translate/core';
+-import { filmInSight } from '../web-player-view/film-in-sight';
+ import { APP_AWAY_SETTLE_MS } from './app-away';
+ import { InlinePlayerMiniDesktopComponent } from './inline-player-mini-desktop.component';
+ import { InlinePlayerMiniLink } from './inline-player-mini-link';
+@@ -161,8 +160,6 @@ describe('InlinePlayerMiniDesktopComponent out of the app (4b-1 b, mini.html fra
+ 
+         reduce();
+         expect(open).toHaveBeenCalledTimes(1);
+-        // The page is hidden, not the film.
+-        expect(filmInSight()).toBe(true);
+         expect(open).toHaveBeenCalledWith(
+             'about:blank',
+             MINI_FLOAT_FRAME_NAME,
+@@ -233,7 +230,6 @@ describe('InlinePlayerMiniDesktopComponent out of the app (4b-1 b, mini.html fra
+         reduce();
+         fixture.destroy();
+         expect(child.close).toHaveBeenCalledTimes(1);
+-        expect(filmInSight()).toBe(false);
+     });
+ 
+     it('never out of Electron: no little window without its bridge', () => {
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 7fc34de4..1c2496e6 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -14,7 +14,6 @@ import type { DiagnosticCutFacts } from '../playback-diagnostic-panel/playback-d
+ import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
+ import { readsOverNetwork } from '../playback-diagnostic-panel/playback-offline.util';
+ import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+-import { filmInSight } from './film-in-sight';
+ import type { PlayingStreamsService } from './playing-streams.service';
+ 
+ /** How long each try waits before it asks for the place and starts again. */
+@@ -407,14 +406,14 @@ export class WebPlayerCutRestart {
+     }
+ 
+     /**
+-     * « Compte plein » is up: the place asked again. Not while nothing shows
+-     * the film ({@link filmInSight}): none starts by itself in his pocket.
++     * « Compte plein » is up: the place asked again. Not while the app is
++     * hidden, or a phone's screen off: no film starts by itself in his pocket.
+      */
+     private watchPlace(issue: PlaybackDiagnostic, left: number): void {
+         if (left <= 0) return;
+         this.later(PLACE_ASKED_AGAIN_MS, async (ticket) => {
+             const place =
+-                this.deps.offline() || !filmInSight()
++                this.deps.offline() || document.visibilityState === 'hidden'
+                     ? 'unreachable'
+                     : await this.askPlace();
+             if (ticket !== this.ticket) return;
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+index f0b7bd82..d7669f80 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+@@ -1,7 +1,6 @@
+-import { computed, effect, type Signal } from '@angular/core';
++import { computed, type Signal } from '@angular/core';
+ import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
+ import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+-import { dropHeldPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
+ import {
+     WebPlayerCutRestart,
+     type WebPlayerCutRestartDeps,
+@@ -32,27 +31,21 @@ export interface WebPlayerCutReturns {
+     cancel(): void;
+ }
+ 
+-/** Called where the view is built: it holds an `effect`. */
+ export function createWebPlayerCutReturns(
+     deps: WebPlayerCutRestartDeps & WebPlayerLiveReturnDeps
+ ): WebPlayerCutReturns {
+     const film = new WebPlayerCutRestart(deps);
+     const channel = new WebPlayerLiveReturn(deps);
+     const channelAwaited = computed(() => channel.phase() === 'waiting');
+-    const reconnecting = computed(
+-        () =>
+-            film.phase() !== null ||
+-            channel.phase() !== null ||
+-            channel.noticed()
+-    );
+-    // Given up, or left: the small window it was watched in closes.
+-    effect(() => {
+-        if (!reconnecting()) dropHeldPictureInPicture();
+-    });
+     return {
+         film,
+         channel,
+-        reconnecting,
++        reconnecting: computed(
++            () =>
++                film.phase() !== null ||
++                channel.phase() !== null ||
++                channel.noticed()
++        ),
+         accountFull: computed(
+             () => film.accountFull() || channel.accountFull()
+         ),
+@@ -78,7 +71,6 @@ export function createWebPlayerCutReturns(
+         cancel: () => {
+             film.cancel();
+             channel.cancel();
+-            dropHeldPictureInPicture();
+         },
+     };
+ }
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts b/libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts
+index 79a4cc6a..cf1c5c0f 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts
+@@ -192,10 +192,6 @@ export class WebPlayerRecoveryController {
+     }
+ 
+     showFailure(issue: PlaybackDiagnostic): void {
+-        // A film opened again that stays silent is given up without a word of
+-        // its player: its start is over, or « Réessayer » would do nothing.
+-        const binding = this.deps.recoverySession.activeBinding();
+-        if (binding) this.deps.recoverySession.recordFailure(binding);
+         this.failedOffline =
+             readsOverNetwork(issue.sourceUrl) && this.deps.offline();
+         this.diagnosticOwnerToken.set(this.diagnosticIntentToken());
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
+index d3ca5e57..406cae1d 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
+@@ -21,11 +21,8 @@ import {
+ import type { PlaybackCut } from '@iptvnator/shared/interfaces';
+ import { of } from 'rxjs';
+ import { FILM_WANTED, type FilmWanted } from '../player-controls/film-wanted';
+-import { PictureInPictureTestEnvironment } from '../player-controls/picture-in-picture.spec-helpers';
+-import { releaseVideoPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
+ import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
+ import { ElectronStreamHeadersService } from './electron-stream-headers.service';
+-import { noteMiniOut } from './film-in-sight';
+ import { PlayingStreamsService } from './playing-streams.service';
+ import { WebPlayerReconnectingComponent } from './web-player-reconnecting.component';
+ import {
+@@ -274,11 +271,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+             ['failed', 'free', 1],
+             ['offline', 'free', 1],
+         ]);
+-
+-        // Still silent: « Réessayer » opens it once more.
+-        component.retryPlayback();
+-        await after(0);
+-        expect(component.reloadToken()).toBe(3);
+     });
+ 
+     // Seen by the 5th window, 22 Dec 2026: the provider that stayed silent
+@@ -342,85 +334,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+         expect(shown()).toEqual({ round: true, panel: false });
+     });
+ 
+-    // 3R-FILM-PETITE-FENETRE-REPART-PAS-SEUL-F1: Aurora reduced, its page is
+-    // « hidden » while he watches the film over the other windows.
+-    describe('watched over the other windows, Aurora reduced', () => {
+-        let windows: PictureInPictureTestEnvironment;
+-
+-        beforeEach(() => {
+-            windows = new PictureInPictureTestEnvironment();
+-            jest.spyOn(document, 'visibilityState', 'get').mockReturnValue(
+-                'hidden'
+-            );
+-        });
+-
+-        afterEach(() => {
+-            noteMiniOut(null);
+-            windows.restore();
+-        });
+-
+-        /** His film's `<video>`, in the small window of Windows. */
+-        const inSmallWindow = () => {
+-            const video = document.createElement('video');
+-            stage().append(video);
+-            windows.setActive(video);
+-            return video;
+-        };
+-
+-        it.each<[string, () => void, () => void]>([
+-            ['the small window', inSmallWindow, () => windows.setActive(null)],
+-            [
+-                'the mini out of the app',
+-                () => noteMiniOut({ closed: false }),
+-                () => noteMiniOut({ closed: true }),
+-            ],
+-        ])(
+-            'starts again by itself in %s once the place is free, never once it is closed',
+-            async (_, opens, closes) => {
+-                opens();
+-                place = 'full';
+-                plays(2918);
+-                cut();
+-                await after(1_000);
+-                expect(shown()).toEqual({ round: false, panel: true });
+-
+-                place = 'free';
+-                closes();
+-                await after(30_000);
+-                expect(component.reloadToken()).toBe(0);
+-                opens();
+-                await after(30_000);
+-                expect(component.reloadToken()).toBe(1);
+-                expect(component.effectiveStartTime()).toBe(2918);
+-            }
+-        );
+-
+-        it('keeps the small window for the player that opens again; given up or left, closes it', async () => {
+-            const cutThere = async () => {
+-                plays(2918);
+-                const video = inSmallWindow();
+-                cut();
+-                await after(2_000);
+-                // What the old player does as it goes.
+-                releaseVideoPictureInPicture(video);
+-            };
+-            await cutThere();
+-            expect(component.reloadToken()).toBe(1);
+-            expect(windows.exit).not.toHaveBeenCalled();
+-            await after(20_000);
+-            expect(shown()).toEqual({ round: false, panel: true });
+-            expect(windows.exit).toHaveBeenCalledTimes(1);
+-
+-            component.retryPlayback();
+-            await after(0);
+-            await cutThere();
+-            expect(component.reloadToken()).toBe(3);
+-            expect(windows.exit).toHaveBeenCalledTimes(1);
+-            fixture.destroy();
+-            expect(windows.exit).toHaveBeenCalledTimes(2);
+-        });
+-    });
+-
+     // Its own place is still counted 302 s after the server closed it.
+     it('asks six minutes, longer than its own place is counted; « Réessayer » stays his', async () => {
+         place = 'full';
+@@ -1296,13 +1209,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+         ).componentInstance as StubHtmlVideoPlayerComponent;
+     }
+ 
+-    /** Where its `<video>` stands. */
+-    function stage(): HTMLElement {
+-        return fixture.debugElement.query(
+-            By.css('[data-test-id="stub-html-player"]')
+-        ).nativeElement;
+-    }
+-
+     function plays(currentTime: number): void {
+         player().timeUpdate.emit({
+             currentTime,
+@@ -1331,7 +1237,9 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+ 
+     /** « Lecture », as the `<video>` says it: the event does not bubble. */
+     function pressPlay(): void {
+-        stage().dispatchEvent(new Event('play'));
++        fixture.debugElement
++            .query(By.css('[data-test-id="stub-html-player"]'))
++            .nativeElement.dispatchEvent(new Event('play'));
+         fixture.detectChanges();
+     }
+ 
+@@ -1345,7 +1253,9 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+             cancelable: true,
+             detail: { go, ...(closed ? { closed } : {}) },
+         });
+-        const goes = stage().dispatchEvent(wanted);
++        const goes = fixture.debugElement
++            .query(By.css('[data-test-id="stub-html-player"]'))
++            .nativeElement.dispatchEvent(wanted);
+         fixture.detectChanges();
+         return goes;
+     }
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+index bf8bce30..9f6bd778 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+@@ -52,7 +52,6 @@ import {
+ import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
+ import { ElectronStreamHeadersService } from './electron-stream-headers.service';
+ import { FILM_WANTED, type FilmWanted } from '../player-controls/film-wanted';
+-import { holdPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
+ import { followFilmRedemands } from './film-redemands.service';
+ import {
+     type PlaybackBinding,
+@@ -237,10 +236,8 @@ export class WebPlayerViewComponent implements OnDestroy {
+             this.recovery.syncSession();
+             // A film whose sound the PC converts goes on in the same player,
+             // the sound and the subtitles chosen with it; else a new one.
+-            if (!this.player()?.restartCut()) {
+-                holdPictureInPicture(this.fullscreenSurface);
++            if (!this.player()?.restartCut())
+                 return this.recovery.retryPlayback();
+-            }
+             this.recovery.clearDiagnostic();
+             return true;
+         },

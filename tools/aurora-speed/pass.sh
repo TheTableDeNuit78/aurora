@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One pass of measure.cjs inside an exe, on the hidden desktop (window 1, 27 Nov 2026).
-# Usage: [SANS_ANIMATIONS=1] [GARDER_PROFIL=1] [PASS_ANCIEN=1] bash tools/aurora-speed/pass.sh <n> <out dir> <exe dir>
+# Usage: [SANS_ANIMATIONS=1] [GARDER_PROFIL=1] [PASS_ANCIEN=1] [SPEED_PROBE=measure-gestes.cjs] bash tools/aurora-speed/pass.sh <n> <out dir> <exe dir>
+# SPEED_PROBE: another probe of this folder in measure.cjs's place (window 1, 22 Dec 2026: the gestures); same arguments, same passage-N.json.
 # Needs, in the main folder (main-folder.sh: AURORA_MAIN, else the folder whose .git this copy shares): `.aurora/profil-copie` (a copy
 # of the profile, brought back into `.aurora/profil-mesure-speed-<window>` for every pass — never %APPDATA%\aurora nor the profile of
 # the exe Hugo uses) and `notes/mesures-hooks/bureau-cache.ps1` (the hidden desktop: nothing comes to the front). Sound muted, port 9342 (f1), 9344 (f4), 9345 (f5).
@@ -69,7 +70,12 @@ EW=$(cygpath -w "$E")
 EXE=$!
 OPTION=""
 [ "${SANS_ANIMATIONS:-0}" = 1 ] && OPTION=--sans-animations
+if [ -n "${SPEED_PROBE:-}" ]; then
+    node "$HERE/$SPEED_PROBE" $PORT "$OUT/passage-$N.json" $OPTION > "$OUT/passage-$N.txt" 2>&1
+else
+# The next line keeps its text and its place at the start of the line: the windows' own measures put their probe there with sed.
 node "$HERE/measure.cjs" $PORT "$OUT/passage-$N.json" $OPTION > "$OUT/passage-$N.txt" 2>&1
+fi
 code=$?
 if [ "$ANCIEN" = 1 ]; then
     for i in $(seq 1 60); do kill -0 $EXE 2>/dev/null || break; sleep 1; done
