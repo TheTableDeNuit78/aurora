@@ -133,6 +133,28 @@ describe('optional legacy profile recovery', () => {
         expect(mockDialog).not.toHaveBeenCalled();
         expect(mockCopy).not.toHaveBeenCalled();
     });
+    it.each([
+        ['nothing left', '1', '1', true, true],
+        ['the Stalker flags left', '1', null, false, true],
+        // The page imports its own profile first, then asks again.
+        ['the own import left', null, '1', false, false],
+    ])(
+        'checks the startup migrations in one answer: %s',
+        async (_case, imported, stalker, upToDate, recovers) => {
+            const states: Record<string, string | null> = {
+                'm3u-playlists-indexeddb-to-sqlite-v1': imported,
+                'm3u-playlists-stalker-metadata-v1': stalker,
+            };
+            mockRequest.mockImplementation(
+                async (_operation: string, payload: { key: string }) =>
+                    states[payload.key] ?? null
+            );
+            const { checkStartupMigrations } =
+                await import('./legacy-profile-recovery');
+            await expect(checkStartupMigrations()).resolves.toBe(upToDate);
+            expect(mockAccess).toHaveBeenCalledTimes(recovers ? 1 : 0);
+        }
+    );
     it('bounds a stalled reader and destroys it without committing a receipt', async () => {
         jest.useFakeTimers();
         mockRead.mockReturnValueOnce(new Promise(() => undefined));

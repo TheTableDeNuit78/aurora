@@ -304,6 +304,26 @@ describe('database worker IPC contract', () => {
         );
     });
 
+    it('answers the first account read after the startup check it left with', async () => {
+        let answerFlags!: (value: string) => void;
+        const flags = new Promise<string>((done) => (answerFlags = done));
+        mockWorkerRequest.mockImplementation((operation: string) =>
+            operation === 'DB_GET_APP_STATE' ? flags : Promise.resolve([])
+        );
+        const asked = () =>
+            mockWorkerRequest.mock.calls.map(([operation]) => operation);
+        const event = createIpcEvent();
+        const check = getHandler('DB_RECOVER_LEGACY_PLAYLISTS')(event);
+        const metas = getHandler('DB_GET_APP_PLAYLIST_METAS')(event);
+        await new Promise((done) => setTimeout(done, 5));
+        expect(asked()).toEqual(['DB_GET_APP_STATE', 'DB_GET_APP_STATE']);
+
+        answerFlags('1');
+        await expect(check).resolves.toBe(true);
+        await expect(metas).resolves.toEqual([]);
+        expect(asked().at(-1)).toBe('DB_GET_APP_PLAYLIST_METAS');
+    });
+
     it.each(workerIpcContractCases)(
         '$operation builds the expected worker request payload',
         async ({ operation, args, payload, forwardsEvents }) => {

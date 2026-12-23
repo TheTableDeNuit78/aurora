@@ -32,7 +32,8 @@ describe('PlaylistsService inventory reads', () => {
                 async (_key: string): Promise<string | null> => '1'
             ),
             dbSetAppState: jest.fn(),
-            dbRecoverLegacyPlaylists: jest.fn(async () => undefined),
+            // The main process: every startup migration is done.
+            dbRecoverLegacyPlaylists: jest.fn(async () => true),
             dbGetAppPlaylists: jest.fn(async () => []),
             dbGetAppPlaylistMetas: jest.fn(() => {
                 const read = deferred<Playlist[]>();
@@ -77,6 +78,37 @@ describe('PlaylistsService inventory reads', () => {
 
     const source = (id: string) =>
         ({ _id: id, title: id, favorites: ['a'] }) as unknown as Playlist;
+
+    it('asks for the accounts together with the startup check, in one round trip', async () => {
+        const { electron, service, settle } = setup();
+
+        const read = firstValueFrom(service.getAllPlaylists());
+        // Both left before anything was awaited, the check first.
+        expect(electron.dbRecoverLegacyPlaylists).toHaveBeenCalledTimes(1);
+        expect(electron.dbGetAppPlaylistMetas).toHaveBeenCalledTimes(1);
+        expect(
+            electron.dbRecoverLegacyPlaylists.mock.invocationCallOrder[0]
+        ).toBeLessThan(
+            electron.dbGetAppPlaylistMetas.mock.invocationCallOrder[0]
+        );
+        await settle(0, [source('m3u')]);
+
+        await expect(read).resolves.toEqual([source('m3u')]);
+        expect(electron.dbGetAppState).not.toHaveBeenCalled();
+        expect(electron.dbGetAppPlaylistMetas).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the accounts again when a startup migration was left to run', async () => {
+        const { electron, service, settle } = setup();
+        electron.dbRecoverLegacyPlaylists.mockResolvedValue(false);
+
+        const read = firstValueFrom(service.getAllPlaylists());
+        await settle(0, [source('before the migration')]);
+        await settle(1, [source('migrated')]);
+
+        await expect(read).resolves.toEqual([source('migrated')]);
+        expect(electron.dbGetAppState).toHaveBeenCalled();
+    });
 
     it('shares one metadata read between concurrent callers', async () => {
         const { electron, service, settle } = setup();

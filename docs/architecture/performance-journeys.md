@@ -549,6 +549,17 @@ Since 17 Nov 2026 Aurora has no parental lock and no `setParentalLockState`
 call: the chain above is the 2026-09-30 measurement, kept as recorded; the
 same chain without that link has not been measured again.
 
+Since 23 Dec 2026 the chain is shorter. Each of its answers waited for a page
+that was drawing its first screen: on five Windows traces, 20 to 58 ms passed
+between the page handling the first `dbGetAppState` answer and the accounts.
+`dbRecoverLegacyPlaylists` now answers for every startup migration (both flags
+and the recovery, in that order, in the main process), and the first
+`dbGetAppPlaylistMetas` leaves with it. The main process holds that read until
+the check has answered. Anything left to migrate drops it: the page runs the
+migrations as before, then reads again.
+`playlists.service.inventory-read.spec.ts` and `worker-ipc-contract.spec.ts`
+keep both halves.
+
 ### When the window is shown
 
 J1 on the CI runner was bimodal from the first runner measurements (#1717)
