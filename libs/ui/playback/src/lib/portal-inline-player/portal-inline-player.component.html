@@ -9,7 +9,8 @@
         [class.player-shell--lifted]="miniLink.lifted()"
         [class.player-shell--moving]="miniLink.moving()"
         [attr.aria-label]="'PORTALS.INLINE_PLAYER' | translate"
-        (mousemove)="onViewportActivity()"
+        [appQuietMove]="onViewportActivity"
+        quietMoveOn="mousemove"
         (mouseenter)="onViewportActivity()"
         [style.left.px]="miniLink.box()?.x"
         [style.top.px]="miniLink.box()?.y"
@@ -217,6 +218,7 @@
     <app-fullscreen-episode-panel
         [seasons]="episodePanel.seasons()"
         [open]="open()"
+        (seasonPrefetch)="episodePanelSeasonPrefetch.emit($event)"
         (seasonSelected)="episodePanelSeasonSelected.emit($event)"
         (episodeSelected)="onPanelEpisodeSelected($event, close)"
     />

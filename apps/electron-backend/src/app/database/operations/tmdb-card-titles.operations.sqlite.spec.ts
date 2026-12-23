@@ -48,6 +48,10 @@ describe('a French name without its invisible direction marks', () => {
         bataille: string[];
         justiciers: string[];
         search: string[];
+        namesakes: Array<[string, string]>;
+        plans: string[][];
+        near: string[][];
+        widerReads: string[];
     }
     let out: Run;
 
@@ -93,6 +97,32 @@ describe('a French name without its invisible direction marks', () => {
         out.search = (await content.searchContent(db, 'synthetic-x', 'la bataille', ['movie'])).map((r) => r.title);
         await titles.setTmdbCardTitles(db, 'fr-FR', verdicts);
         out.again = (await titles.getTmdbCardTitles(db, 'fr-FR')).sort();
+        before.run('tv', 'cardTitle:Laws of Man (2025)', 'fr-FR', 1301, 'La Loi des hommes', '2026-12-03T10:00:00.000Z');
+        before.run('movie', 'cardTitle:Laws of Man (2025)', 'en-US', 1300, 'Laws of Man', '2026-12-03T10:00:00.000Z');
+        const asked = [];
+        const spy = new Proxy(db, {
+            get(target, key) {
+                if (key !== 'all') return Reflect.get(target, key);
+                return async (query) => { asked.push(db.dialect.sqlToQuery(query)); return target.all(query); };
+            },
+        });
+        out.namesakes = (await titles.getTmdbCardTitles(spy, 'fr-FR')).filter(([title]) => title === 'Laws of Man (2025)');
+        out.plans = asked.map((query) => sqlite.prepare('EXPLAIN QUERY PLAN ' + query.sql).all(...query.params).map((row) => row.detail));
+        // Idea 115: mistyped. This one also answers by the provider's name, « les » lacking there.
+        db.insert(schema.content).values([{ id: 13, categoryId: 1, xtreamId: 13, title: 'Justiciers (2024)', type: 'movie', added: '1700000013' }]).run();
+        await titles.setTmdbCardTitles(db, 'fr-FR', [{ title: 'Justiciers (2024)', type: 'movie', tmdbId: 1302, name: 'Les Justiciers' }]);
+        let sent = [];
+        const watched = drizzle(sqlite, { schema, logger: { logQuery: (query, params) => sent.push([query, params]) } });
+        // How the titles are read, but by their number or their own name.
+        const wideReads = () => sent.flatMap(([query, params]) => sqlite.prepare('EXPLAIN QUERY PLAN ' + query).all(...params))
+            .map((row) => row.detail).filter((detail) => /^(SCAN|SEARCH) content\\b/.test(detail) && !/(rowid|title)=/.test(detail));
+        const nearly = async (term, asks) => (await content.searchContent(watched, 'synthetic-x', term, ['movie'], false, undefined, asks)).map((row) => (row.nearMatch ? '~ ' : '') + row.title);
+        await nearly('les justicires', false);
+        const without = wideReads();
+        sent = [];
+        out.near = [await nearly('les justicires', true)];
+        out.widerReads = wideReads().slice(without.length);
+        out.near.push(await nearly('la batialle', true));
         console.log(JSON.stringify(out));
         sqlite.close();
     `);
@@ -145,6 +175,29 @@ describe('a French name without its invisible direction marks', () => {
         expect(out.bataille).toContain('FR - Battle of Oslo (2025)');
         expect(out.justiciers).toContain('Laws of Man (2025)');
         expect(out.search).toEqual(['FR - Battle of Oslo (2025)']);
+    });
+
+    // Idea 115: « Une faute de frappe ne cache plus le film ».
+    it('4 b. and by its French name mistyped, the nearest of its names kept, never reading the whole account', () => {
+        expect(out.near).toEqual([
+            ['~ Justiciers (2024)', '~ Laws of Man (2025)'],
+            ['~ FR - Battle of Oslo (2025)'],
+        ]);
+        expect(out.widerReads).toEqual([]);
+    });
+
+    // 5-LANCEMENT-F4: the first read of every start, which Home waits behind:
+    // never the whole table again (155,022 rows for 12,076 names on Hugo's).
+    it('5. reads every name on their own index, a film’s after a series’', () => {
+        expect(out.plans).toEqual([
+            [
+                'SEARCH tmdb_metadata USING COVERING INDEX tmdb_metadata_card_titles (language=?)',
+            ],
+        ]);
+        expect(out.namesakes).toEqual([
+            ['Laws of Man (2025)', 'La Loi des hommes'],
+            ['Laws of Man (2025)', "Les Justiciers de l'Ombre"],
+        ]);
     });
 
     it('keeps the poster, the match and the date; the same write twice reads the same', () => {

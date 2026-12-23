@@ -86,6 +86,20 @@ describe('fictional TMDB fixture', () => {
         const actor = movieDetails.credits.cast[0];
         const person = await json(`/person/${actor.id}`);
         expect(person.name).toBe(actor.name);
+        // Idea 116: found by a part of the name, with what they are known for.
+        const part = encodeURIComponent(actor.name.slice(0, -1).toUpperCase());
+        const found = await json(`/search/person?query=${part}`);
+        expect(found.results).toEqual([
+            expect.objectContaining({
+                id: actor.id,
+                name: actor.name,
+                profile_path: actor.profile_path,
+                known_for: expect.arrayContaining([
+                    expect.objectContaining({ id: movie.stream_id }),
+                ]),
+            }),
+        ]);
+        expect((await json('/search/person?query=')).results).toEqual([]);
         expect(person.combined_credits.cast).toEqual(
             expect.arrayContaining([
                 expect.objectContaining({ id: movie.stream_id }),

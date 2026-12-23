@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -7,7 +8,9 @@ import {
     untracked,
 } from '@angular/core';
 import {
+    normalizeDashboardRailOrder,
     normalizeDashboardRailsSettings,
+    phoneApp,
     playlistDisplayLabel,
 } from '@iptvnator/shared/interfaces';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -23,7 +26,7 @@ import {
     WORKSPACE_SHELL_ACTIONS,
     WorkspacePlaylistType,
 } from '@iptvnator/workspace/shell/util';
-import { DialogService } from '@iptvnator/ui/components';
+import { DialogService, keepPictures } from '@iptvnator/ui/components';
 import { provideWorkspaceSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
 import {
     dashboardBrowseMoviesLink,
@@ -65,10 +68,10 @@ import {
     dashboardTmdbCardCatalog,
     dashboardTmdbCardSubtitle,
 } from './dashboard-tmdb-rails';
+import { injectDashboardUpcoming } from './dashboard-upcoming';
 import { connectDashboardRecentlyAdded } from './dashboard-recently-added-reload';
 import { injectNewTitlesLink } from './dashboard-new-titles-link';
 import { connectDashboardSeenPositions } from './dashboard-rail-seen';
-import { keepDashboardPictures } from './dashboard-pictures-kept';
 import { DashboardRailComponent } from './dashboard-rail.component';
 import { DashboardRailSkeletonComponent } from './dashboard-rail-skeleton.component';
 import type {
@@ -79,6 +82,7 @@ import { DashboardPortalLiveEpgPresenter } from './dashboard-portal-live-epg.pre
 import { DashboardHeroComponent } from './dashboard-hero.component';
 import { DashboardProviderNoticeComponent } from './dashboard-provider-notice.component';
 import { DashboardOfflineRailComponent } from './dashboard-offline-rail.component';
+import { injectPcFilmCards } from './dashboard-pc-film-cards';
 import { buildLiveEpgCardsForEnabledRails } from './dashboard-live-epg.utils';
 import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
 import { DashboardLiveEpgClock } from './dashboard-live-epg-clock';
@@ -96,7 +100,7 @@ import {
     CONTINUE_WATCHING_RAIL_LIMIT,
     liveRailTitleKeyForSource,
     RAIL_ITEM_LIMIT,
-    recentContentSkeletonLayout,
+    recentContentSkeletonRail,
     recentlyAddedSeeAllLink,
     shouldShowLiveFavoritesSkeleton,
     shouldShowRecentContentSkeleton,
@@ -123,6 +127,7 @@ export const CLEAR_RECENT_UNDO_MS = 10_000;
         DashboardRailSkeletonComponent,
         EmptyStateComponent,
         MatIcon,
+        NgTemplateOutlet,
         RouterLink,
         TranslatePipe,
     ],
@@ -149,6 +154,11 @@ export class WorkspaceDashboardRailsComponent {
     private readonly snackBar = inject(MatSnackBar);
     /** 4-26: without a network, the showcase and the provider's strip go. */
     readonly network = inject(NetworkStatusService);
+    /**
+     * 4.41: the phone app keeps its showcase without a network. It has no
+     * downloads to head the page, and its titles and pictures are kept.
+     */
+    readonly inPhoneApp = phoneApp() !== null;
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     private readonly shellActions = inject(WORKSPACE_SHELL_ACTIONS);
@@ -156,14 +166,8 @@ export class WorkspaceDashboardRailsComponent {
     readonly trendingService = inject(DashboardTrendingService);
     readonly recommendationsService = inject(DashboardRecommendationsService);
     private readonly openedSheets = inject(OpenedSheetsService);
-    /**
-     * D798: a film's or a series' account, for its closing country — read
-     * once the home page's own rows are in (3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1).
-     */
-    private readonly titleCountries = injectDashboardTitleCountries(
-        this.data,
-        this.data.dashboardReady
-    );
+    /** D798: a film's or a series' account, for its closing country. */
+    private readonly titleCountries = injectDashboardTitleCountries(this.data);
     /** D1202: a film's or a series' category, for the language it names. */
     private readonly categoryName = injectDashboardCategoryNames(this.data);
 
@@ -174,6 +178,10 @@ export class WorkspaceDashboardRailsComponent {
     readonly liveRailTitleKeyForSource = liveRailTitleKeyForSource;
     readonly dashboardRails = computed(() =>
         normalizeDashboardRailsSettings(this.settingsStore.dashboardRails?.())
+    );
+    /** The rows' order, his own once chosen (idea 195). */
+    readonly railOrder = computed(() =>
+        normalizeDashboardRailOrder(this.settingsStore.dashboardRailOrder?.())
     );
 
     readonly continueWatchingBaseCards = computed<DashboardRailCard[]>(() => {
@@ -229,8 +237,9 @@ export class WorkspaceDashboardRailsComponent {
         )
     );
 
-    readonly recentContentSkeletonLayout = computed(() =>
-        recentContentSkeletonLayout(
+    /** The row that skeleton waits for: it stands in that row's place. */
+    readonly recentContentRail = computed(() =>
+        recentContentSkeletonRail(
             this.dashboardRails(),
             this.recentContentLoading()
         )
@@ -329,6 +338,9 @@ export class WorkspaceDashboardRailsComponent {
     /** « Nouveautés › » on both rows while a list is kept (3R-NOUVEAUTES-ECRAN). */
     readonly newTitlesLink = injectNewTitlesLink();
 
+    /** Idea 137: on the phone, what is downloaded on its PC. */
+    readonly pcFilmCards = injectPcFilmCards();
+
     readonly xtreamRecentSeriesSeeAllLink = computed(() =>
         recentlyAddedSeeAllLink(this.data.xtreamRecentlyAddedSeries(), 'series')
     );
@@ -367,6 +379,17 @@ export class WorkspaceDashboardRailsComponent {
             : this.t('WORKSPACE.DASHBOARD.TMDB_RECOMMENDED');
     });
 
+    /** Idea 77: « Cette semaine dans tes séries »; see injectDashboardUpcoming. */
+    readonly upcoming = injectDashboardUpcoming({
+        rails: this.dashboardRails,
+        data: this.data,
+        languageTick: this.languageTick,
+        seriesCard: (series) =>
+            series.from === 'recent'
+                ? this.toRecentCard(series.item)
+                : this.toFavoriteCard(series.item),
+    });
+
     /** Per-rail skeleton gates; see createDashboardRailSkeletons. */
     readonly railSkeletons = createDashboardRailSkeletons(this);
 
@@ -378,12 +401,14 @@ export class WorkspaceDashboardRailsComponent {
             hasPlaylists: this.hasPlaylists(),
             // Each as its block in the template decides it.
             railsShown: [
+                () => this.pcFilmCards().length > 0,
                 () =>
                     rails.continueWatching &&
                     this.continueWatchingCards().length > 0,
                 () =>
                     rails.recentlyWatchedLive &&
                     this.recentLiveCardsEnriched().length > 0,
+                () => this.upcoming.cards().length > 0,
                 () =>
                     rails.liveFavorites &&
                     this.liveFavoriteCardsEnriched().length > 0,
@@ -423,7 +448,7 @@ export class WorkspaceDashboardRailsComponent {
 
         // Its pictures stay loaded once he leaves: back here, they draw in
         // the first frame (3R-ACCUEIL-SERIES-LENTEUR-HORS-VITRINE-F2).
-        keepDashboardPictures();
+        keepPictures(() => 'home');
 
         this.liveEpg.connect(this.enabledLiveCards);
 
@@ -489,9 +514,7 @@ export class WorkspaceDashboardRailsComponent {
                 // Out of « Reprendre », still a seed of « Parce que vous
                 // avez regardé… » (Hugo, 18 Nov 2026 at 02:23).
                 this.recommendationsService.keepAsSeeds([item]);
-                this.runContinueWatchingMutation(() =>
-                    this.data.removeGlobalRecentItem(item)
-                );
+                this.removeRecentCard(item);
                 break;
         }
     }
@@ -510,8 +533,21 @@ export class WorkspaceDashboardRailsComponent {
         if (!item) {
             return;
         }
+        this.removeRecentCard(item);
+    }
+
+    /**
+     * One title's ⋮: its card leaves at once, as « Tout retirer » empties
+     * the row (5-ACCUEIL-RETIRER-UNE-CARTE-AU-CLIC-F4) — it waited for the
+     * write, then for the whole history read again. A removal that cannot be
+     * written gives it back, and says so.
+     */
+    private removeRecentCard(item: GlobalRecentItem): void {
+        this.data.holdGlobalRecentItems([item]);
         this.runContinueWatchingMutation(() =>
-            this.data.removeGlobalRecentItem(item)
+            this.data
+                .removeGlobalRecentItem(item)
+                .finally(() => this.data.releaseGlobalRecentItems([item]))
         );
     }
 
@@ -709,6 +745,12 @@ export class WorkspaceDashboardRailsComponent {
             id: this.recentCardId(item),
             catalogStatus: item.catalogStatus,
             title: item.title,
+            // Idea 76, where a new title says « NOUVEAU ».
+            posterBadge: this.data.hasNewEpisode(item)
+                ? this.translate.instant(
+                      'WORKSPACE.DASHBOARD.NEW_EPISODE_BADGE'
+                  )
+                : null,
             imageUrl: dashboardPosterUrl(item.poster_url),
             icon: this.typeIcon(item.type),
             contentType: item.type,

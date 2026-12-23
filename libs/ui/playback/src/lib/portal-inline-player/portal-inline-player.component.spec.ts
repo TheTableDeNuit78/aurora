@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { Component, input, output, signal } from '@angular/core';
+import {
+    afterEveryRender,
+    Component,
+    Injector,
+    input,
+    output,
+    signal,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
@@ -410,6 +417,48 @@ describe('PortalInlinePlayerComponent', () => {
             )
         ).not.toContain('arrow_back');
         expect('backClicked' in component).toBe(false);
+    });
+
+    // 5-LECTEUR-SOURIS-SANS-REVERIFIER-F7: heard in the template, each step of
+    // the mouse over the film checked the page that holds the player.
+    it('checks nothing while the mouse moves over the film, until its header comes back', async () => {
+        fixture.componentRef.setInput('playback', {
+            streamUrl: 'https://example.test/vod/1.mp4',
+            title: 'Movie',
+        });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        let checks = 0;
+        afterEveryRender(() => checks++, {
+            injector: TestBed.inject(Injector),
+        });
+        const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+        const move = async () => {
+            (fixture.nativeElement as HTMLElement)
+                .querySelector('.player-shell')
+                ?.dispatchEvent(new MouseEvent('mousemove'));
+            await settle();
+        };
+        const idle = () =>
+            (fixture.nativeElement as HTMLElement).querySelector(
+                '.player-shell__header--idle'
+            );
+        // The counter asks for a first check itself.
+        await settle();
+        checks = 0;
+
+        await move();
+        await move();
+        expect(checks).toBe(0);
+
+        component['headerControls']['visibleSignal'].set(false);
+        await settle();
+        expect(idle()).not.toBeNull();
+        checks = 0;
+
+        await move();
+        expect(checks).toBeGreaterThan(0);
+        expect(idle()).toBeNull();
     });
 
     describe('with strip country prefix enabled', () => {

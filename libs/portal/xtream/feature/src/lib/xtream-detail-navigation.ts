@@ -2,10 +2,7 @@ import { inject, Injector } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { workspacePortalCommands } from '@iptvnator/portal/shared/util';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
-import {
-    XTREAM_DATA_SOURCE,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
@@ -16,6 +13,7 @@ import {
     ACTOR_ORIGIN_PARAM,
     actorOriginParam,
 } from '@iptvnator/ui/shared-portals';
+import { injectActorPageLink } from './actor/actor-page-link';
 import type { SimilarCatalogItem } from './tmdb-similar.util';
 
 /** Where an Xtream movie or series details page can send the viewer. */
@@ -27,6 +25,11 @@ export interface XtreamDetailNavigation {
      * id, the page says where the viewer came from (A5).
      */
     openActor(member: TmdbEnrichedCastMember, tmdbId?: unknown): void;
+    /**
+     * 5-FICHES-ACTEUR-AVANT-LE-CLIC-F4: the member rested on, or pressed —
+     * their TMDB answer and their page's code, asked before the click.
+     */
+    prefetchActor(member: TmdbEnrichedCastMember): void;
     /** A Similar-rail title of this playlist: the same route, another id. */
     openSimilar(item: SimilarCatalogItem): void;
     /** A Similar-rail title found in another of the user's portals. */
@@ -47,7 +50,7 @@ export function injectXtreamDetailNavigation(
     const backNavigation = inject(WorkspaceBackNavigationService);
     const injector = inject(Injector);
     const runtime = inject(RuntimeCapabilitiesService);
-    const xtreamStore = inject(XtreamStore);
+    const actorPage = injectActorPageLink();
     const crossPortalSimilar = inject(CrossPortalSimilarService);
 
     return {
@@ -112,23 +115,15 @@ export function injectXtreamDetailNavigation(
             });
         },
         openActor(member, tmdbId) {
-            const playlistId = xtreamStore.currentPlaylist()?.id;
-            if (!playlistId || !member.tmdbPersonId) {
-                return;
-            }
-            const commands = [
-                '/workspace/xtreams',
-                playlistId,
-                'actor',
-                member.tmdbPersonId,
-            ];
             // A5: the actor page keeps the title the viewer came from.
             const from = actorOriginParam(mediaType, tmdbId);
-            void (from
-                ? router.navigate(commands, {
-                      queryParams: { [ACTOR_ORIGIN_PARAM]: from },
-                  })
-                : router.navigate(commands));
+            actorPage.open(
+                member.tmdbPersonId,
+                from ? { [ACTOR_ORIGIN_PARAM]: from } : undefined
+            );
+        },
+        prefetchActor({ tmdbPersonId }) {
+            actorPage.prefetch(tmdbPersonId);
         },
         openSimilar(item) {
             void router.navigate(['../..', item.categoryId, item.id], {

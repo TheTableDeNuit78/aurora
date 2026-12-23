@@ -8,6 +8,7 @@ import {
     test,
 } from './electron-test-fixtures';
 import { startSlowXtreamPortal as startSlowPortal } from './support/slow-xtream-portal';
+import { openBarTab, refreshOpenAccount } from './workspace-bar.helpers';
 import {
     readXtreamImportState,
     xtreamPlaylistIdFromUrl,
@@ -17,9 +18,11 @@ import {
  * Aurora's loading screen (proposal N2, Hugo, 17 Nov 2026): a new account's
  * first import that outlasts 450 ms covers the app with the screen — its
  * percentage, one step per content type, the journal, "Continue without
- * waiting" — until everything has arrived, then "Open Aurora".
+ * waiting" — until everything has arrived, then "Open Aurora". While the
+ * account works behind the open app, a ring in the bar says so (idea 111).
  */
 const SCREEN = '[data-test-id="aurora-loading-screen"]';
+const RING = '[data-test-id="workspace-work-ring"]';
 
 interface ScreenTrace {
     buttons: string[];
@@ -28,7 +31,7 @@ interface ScreenTrace {
 
 /**
  * Notes every label the screen's main button shows and its highest
- * percentage: "Open Aurora" stays up 0.9 s, shorter than a poll can promise.
+ * percentage: "Open Aurora" stays up 0.3 s, shorter than a poll can promise.
  */
 async function traceScreen(page: Page): Promise<void> {
     await page.evaluate((selector) => {
@@ -71,7 +74,7 @@ function readTrace(page: Page): Promise<ScreenTrace> {
 }
 
 test.describe("Aurora's loading screen", () => {
-    test("@xtream @electron covers a new account's slow first import, then opens Aurora; under it the shortcuts stand still, and « Continue without waiting » opens the app while the import goes on", async ({
+    test("@xtream @electron covers a new account's slow first import, then opens Aurora; under it the shortcuts stand still, and « Continue without waiting » opens the app while the import goes on, its ring in the bar", async ({
         dataDir,
         request,
     }) => {
@@ -82,7 +85,7 @@ test.describe("Aurora's loading screen", () => {
             get_vod_streams: 1_500,
             get_series: 1_500,
         });
-        const patient = await startSlowPortal({ get_series: 8_000 });
+        const patient = await startSlowPortal({ get_series: 14_000 });
         try {
             const app = await launchElectronApp(dataDir);
             try {
@@ -139,7 +142,7 @@ test.describe("Aurora's loading screen", () => {
                     series: imported,
                 });
 
-                // A second account, its series held 8 s. Under the screen
+                // A second account, its series held 14 s. Under the screen
                 // Ctrl/Cmd+F opened the search and paused the loading (since
                 // R3 it puts the cursor in the bar's search box, held as
                 // well), Ctrl/Cmd+R the history (its shortcut left the app
@@ -194,10 +197,28 @@ test.describe("Aurora's loading screen", () => {
                 await expect(loupe).toBeFocused({ timeout: 5_000 });
                 expect(new URL(page.url()).pathname).toBe(shown);
 
-                // The import goes on behind the open app, and does not cover
-                // it again.
+                // Idea 111: the ring says where the import is, on any page;
+                // its click brings the screen back, over that page too.
                 const patientId = xtreamPlaylistIdFromUrl(page.url());
                 expect(patientId).not.toBeNull();
+                const ring = page.locator(RING);
+                await openBarTab(page, 'Dashboard');
+                await expect(ring).toHaveAttribute('aria-label', /\s\d+\s%$/);
+                await page.screenshot({
+                    animations: 'disabled',
+                    path: test.info().outputPath('compte-rond-import.png'),
+                });
+                await ring.click();
+                await expect(screen).toBeVisible();
+                await expect(ring).toHaveCount(0);
+                await screen
+                    .getByRole('button', { name: 'Continue without waiting' })
+                    .click();
+                await expect(screen).toHaveCount(0, { timeout: 3_000 });
+                await expect(ring).toBeVisible();
+
+                // The import goes on behind the open app, and does not cover
+                // it again.
                 await expect
                     .poll(
                         async () =>
@@ -211,6 +232,20 @@ test.describe("Aurora's loading screen", () => {
                     )
                     .toBe('completed');
                 await expect(screen).toHaveCount(0);
+                await expect(ring).toHaveCount(0);
+
+                // « Refresh » updates in place: the ring turns, without a
+                // number, until it is done, and the page stays open.
+                patient.setDelays({ get_series: 4_000 });
+                await openBarTab(page, 'Movies');
+                await refreshOpenAccount(page);
+                await expect(ring).toHaveRole('progressbar');
+                await expect(screen).toHaveCount(0);
+                await page.screenshot({
+                    animations: 'disabled',
+                    path: test.info().outputPath('compte-rond-sur-place.png'),
+                });
+                await expect(ring).toHaveCount(0, { timeout: 30_000 });
             } finally {
                 await closeElectronApp(app);
             }

@@ -118,43 +118,53 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
             expect(component.controlsAreVisible()).toBe(true);
         });
 
-        it('toggles play after a short delay on a plain viewport click', () => {
+        it('does not toggle playback from the surface while loading', () => {
+            setState({ status: 'loading' });
+            fixture.detectChanges();
+
+            surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            setState({ status: 'playing' });
+            fixture.detectChanges();
+
+            expect(fake.commands.togglePlay).not.toHaveBeenCalled();
+        });
+
+        it('a click pauses at once; a double-click undoes it, even if the film starts loading in between, and toggles fullscreen', () => {
+            setCapabilities({ fullscreen: true });
+            setState({ status: 'playing' });
+            fixture.detectChanges();
+
+            surface.dispatchEvent(
+                new MouseEvent('click', { bubbles: true, detail: 1 })
+            );
+            expect(fake.commands.togglePlay).toHaveBeenCalledTimes(1);
+
+            setState({ status: 'loading' });
+            fixture.detectChanges();
+            surface.dispatchEvent(
+                new MouseEvent('click', { bubbles: true, detail: 2 })
+            );
+            surface.dispatchEvent(
+                new MouseEvent('dblclick', { bubbles: true, detail: 2 })
+            );
+
+            expect(fake.commands.togglePlay).toHaveBeenCalledTimes(2);
+            expect(requestFullscreen).toHaveBeenCalledTimes(1);
+        });
+
+        it('a click restarts a finished film only once no second click can follow', () => {
             jest.useFakeTimers();
+            setState({ status: 'ended' });
+            fixture.detectChanges();
+
             surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
 
-            jest.advanceTimersByTime(250);
+            jest.advanceTimersByTime(500);
             expect(fake.commands.togglePlay).toHaveBeenCalledTimes(1);
         });
 
-        it('does not toggle playback from the surface while loading', () => {
-            jest.useFakeTimers();
-            setState({ status: 'loading' });
-            fixture.detectChanges();
-
-            surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-            setState({ status: 'playing' });
-            fixture.detectChanges();
-            jest.advanceTimersByTime(250);
-
-            expect(fake.commands.togglePlay).not.toHaveBeenCalled();
-        });
-
-        it('does not toggle playback if loading starts during the click delay', () => {
-            jest.useFakeTimers();
-            setState({ status: 'playing' });
-            fixture.detectChanges();
-
-            surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-            setState({ status: 'loading' });
-            fixture.detectChanges();
-            jest.advanceTimersByTime(250);
-
-            expect(fake.commands.togglePlay).not.toHaveBeenCalled();
-        });
-
         it('detaches surface interactions while controls are disabled', () => {
-            jest.useFakeTimers();
             setCapabilities({ fullscreen: true });
             const reveal = jest.spyOn(component, 'reveal');
             fixture.componentRef.setInput('showControls', false);
@@ -165,30 +175,13 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
             surface.dispatchEvent(
                 new MouseEvent('dblclick', { bubbles: true })
             );
-            jest.advanceTimersByTime(1000);
 
             expect(reveal).not.toHaveBeenCalled();
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
             expect(requestFullscreen).not.toHaveBeenCalled();
         });
 
-        it('a double-click cancels the pending pause and toggles fullscreen', () => {
-            jest.useFakeTimers();
-            setCapabilities({ fullscreen: true });
-            fixture.detectChanges();
-
-            surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-            surface.dispatchEvent(
-                new MouseEvent('dblclick', { bubbles: true })
-            );
-            jest.advanceTimersByTime(1000);
-
-            expect(fake.commands.togglePlay).not.toHaveBeenCalled();
-            expect(requestFullscreen).toHaveBeenCalledTimes(1);
-        });
-
         it('ignores clicks and double-clicks on interactive elements', () => {
-            jest.useFakeTimers();
             setCapabilities({ fullscreen: true });
             fixture.detectChanges();
             const button = document.createElement('button');
@@ -196,35 +189,216 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
 
             button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
             button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-            jest.advanceTimersByTime(1000);
 
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
             expect(requestFullscreen).not.toHaveBeenCalled();
         });
 
-        it('a click while a menu is open dismisses it instead of pausing', () => {
+        // Idea 173, the finger's own jumps (`ControlsFingerJumps`).
+        it('two touches on the right jump 10 s, the controls away while the film loads there, back at its next cut; never out of fullscreen', () => {
             jest.useFakeTimers();
+            setCapabilities({ fullscreen: true, seek: true });
+            const film = { canSeek: true, durationSeconds: 7200 };
+            const become = (state: Partial<PlayerControlsState>) => {
+                setState({ ...film, ...state });
+                fixture.detectChanges();
+            };
+            surface.getBoundingClientRect = () =>
+                ({ left: 0, width: 300 }) as DOMRect;
+            const touchTwice = () => {
+                for (const detail of [1, 2]) {
+                    const click = new MouseEvent('click', {
+                        bubbles: true,
+                        clientX: 290,
+                        detail,
+                    });
+                    Object.defineProperty(click, 'pointerType', {
+                        value: 'touch',
+                    });
+                    surface.dispatchEvent(click);
+                }
+                fixture.detectChanges();
+            };
+            fullscreenElement = surface;
+            document.dispatchEvent(new Event('fullscreenchange'));
+            become({ status: 'playing' });
+            jest.advanceTimersByTime(10000);
+            expect(component.controlsAreVisible()).toBe(false);
+
+            touchTwice();
+            expect(fake.commands.seekBy.mock.calls).toEqual([[10]]);
+            expect(component.feedback.current()).toMatchObject({
+                icon: 'forward_10',
+                label: '+10s',
+            });
+            become({ status: 'loading' });
+            expect(component.controlsAreVisible()).toBe(false);
+            jest.advanceTimersByTime(5000);
+            fixture.detectChanges();
+            expect(component.controlsAreVisible()).toBe(false);
+
+            become({ status: 'playing' });
+            expect(component.controlsAreVisible()).toBe(false);
+            become({ status: 'loading' });
+            expect(component.controlsAreVisible()).toBe(true);
+
+            // A jump that loads nothing leaves the next cut alone too.
+            become({ status: 'playing' });
+            touchTwice();
+            jest.advanceTimersByTime(1000);
+            fixture.detectChanges();
+            expect(component.controlsAreVisible()).toBe(false);
+            become({ status: 'loading' });
+            expect(component.controlsAreVisible()).toBe(true);
+
+            // A film its server lets jump nowhere stays where it is.
+            become({ status: 'playing', jumpsBlocked: true });
+            touchTwice();
+            expect(fake.commands.seekBy).toHaveBeenCalledTimes(2);
+            expect(exitFullscreen).not.toHaveBeenCalled();
+        });
+
+        // Idea 180, the finger that slides (`ControlsFingerSlide`).
+        it('a slide shows the time it aims at, in large, and goes there once, as it lifts, the controls away', () => {
+            jest.useFakeTimers();
+            setCapabilities({ seek: true });
+            const become = (state: Partial<PlayerControlsState>) => {
+                setState({
+                    status: 'playing',
+                    canSeek: true,
+                    durationSeconds: 7200,
+                    ...state,
+                });
+                fixture.detectChanges();
+            };
+            surface.getBoundingClientRect = () =>
+                ({ left: 0, width: 300 }) as DOMRect;
+            const finger = (type: string, x: number) => {
+                const event = new MouseEvent(type, {
+                    bubbles: true,
+                    clientX: x,
+                });
+                Object.defineProperties(event, {
+                    pointerType: { value: 'touch' },
+                    pointerId: { value: 1 },
+                    isPrimary: { value: true },
+                });
+                surface.dispatchEvent(event);
+                fixture.detectChanges();
+            };
+            const slide = (from: number, ...to: number[]) => {
+                finger('pointerdown', from);
+                for (const x of to) finger('pointermove', x);
+            };
+            const shown = () => {
+                const bubble = (
+                    fixture.nativeElement as HTMLElement
+                ).querySelector<HTMLElement>('.player-controls__feedback');
+                return bubble
+                    ? {
+                          time: bubble.querySelector('span')?.textContent,
+                          by: bubble.querySelector('small')?.textContent,
+                          large: bubble.classList.contains(
+                              'player-controls__feedback--aim'
+                          ),
+                          fades: bubble.style.animationName !== 'none',
+                      }
+                    : null;
+            };
+            const { seekTo } = fake.commands;
+            become({ positionSeconds: 1000 });
+            jest.advanceTimersByTime(10000);
+            expect(component.controlsAreVisible()).toBe(false);
+
+            // Half the width: two minutes and a half; a tenth: six seconds.
+            slide(30, 180);
+            become({ positionSeconds: 1002 });
+            jest.advanceTimersByTime(5000);
+            expect(shown()).toEqual({
+                time: '19:10',
+                by: '+2:30',
+                large: true,
+                fades: false,
+            });
+            finger('pointermove', 60);
+            expect(shown()).toMatchObject({ time: '16:46', by: '+0:06' });
+            finger('pointermove', 180);
+            expect(component.timeline.value()).toBe(1150);
+            expect(seekTo).not.toHaveBeenCalled();
+
+            finger('pointerup', 180);
+            expect(seekTo.mock.calls).toEqual([[1150]]);
+            expect(component.timeline.value()).toBe(1002);
+            expect(shown()).toMatchObject({ time: '19:10', fades: true });
+            become({ status: 'loading' });
+            jest.advanceTimersByTime(5000);
+            fixture.detectChanges();
+            expect(shown()).toBeNull();
+            expect(component.controlsAreVisible()).toBe(false);
+
+            // Back where it started, or taken by the phone: nothing.
+            for (const [x, end] of [
+                [30, 'pointerup'],
+                [180, 'pointercancel'],
+            ] as const) {
+                become({ positionSeconds: 1000 });
+                slide(30, 180, x);
+                finger(end, x);
+                expect(shown()).toBeNull();
+                expect(component.timeline.value()).toBe(1000);
+            }
+            expect(seekTo).toHaveBeenCalledTimes(1);
+
+            // Never before the start, nor at the very end, which would play
+            // the next episode; a short film is slid over whole.
+            const goes = (
+                state: Partial<PlayerControlsState>,
+                from: number,
+                to: number
+            ) => {
+                seekTo.mockClear();
+                become(state);
+                slide(from, to);
+                finger('pointerup', to);
+                return seekTo.mock.calls;
+            };
+            expect(goes({ positionSeconds: 3 }, 300, 0)).toEqual([[0]]);
+            expect(goes({ positionSeconds: 7000 }, 0, 300)).toEqual([[7195]]);
+            expect(goes({ positionSeconds: 7198 }, 0, 300)).toEqual([]);
+            const short = { durationSeconds: 60 };
+            expect(goes({ ...short, positionSeconds: 10 }, 0, 150)).toEqual([
+                [25],
+            ]);
+            // A catch-up's bar goes further than what is loaded.
+            fixture.componentRef.setInput('timelineSegments', [
+                { startSeconds: 0, endSeconds: 1800, title: 'Le film' },
+            ]);
+            expect(goes({ ...short, positionSeconds: 10 }, 0, 300)).toEqual([
+                [55],
+            ]);
+
+            // A film its server lets jump nowhere aims at nothing.
+            seekTo.mockClear();
+            jest.advanceTimersByTime(1000);
+            become({ jumpsBlocked: true });
+            slide(0, 150);
+            expect(shown()).toBeNull();
+            finger('pointerup', 150);
+            expect(seekTo).not.toHaveBeenCalled();
+            expect(component.timeline.scrubPosition()).toBeNull();
+        });
+
+        it('a click while a menu is open dismisses it instead of pausing', () => {
             component.toggleMenu('settings');
             expect(component.anyMenuOpen()).toBe(true);
 
             surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-            jest.advanceTimersByTime(1000);
 
             expect(component.anyMenuOpen()).toBe(false);
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
         });
 
-        it('an outside pointerdown closes open menus', () => {
-            component.toggleMenu('settings');
-            expect(component.anyMenuOpen()).toBe(true);
-
-            document.body.dispatchEvent(
-                new MouseEvent('pointerdown', { bubbles: true })
-            );
-            expect(component.anyMenuOpen()).toBe(false);
-        });
-
-        it('keeps menus open for pointerdown inside the sibling controls root', () => {
+        it('keeps menus open for pointerdown inside the sibling controls root; an outside one closes them, and does nothing once none is open', () => {
             const controlsRoot = fixture.nativeElement as HTMLElement;
             const popoverChild = document.createElement('button');
             controlsRoot.appendChild(popoverChild);
@@ -240,10 +414,7 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
                 new MouseEvent('pointerdown', { bubbles: true })
             );
             expect(component.anyMenuOpen()).toBe(false);
-        });
 
-        it('an outside pointerdown with no open menus is a no-op', () => {
-            expect(component.anyMenuOpen()).toBe(false);
             document.body.dispatchEvent(
                 new MouseEvent('pointerdown', { bubbles: true })
             );

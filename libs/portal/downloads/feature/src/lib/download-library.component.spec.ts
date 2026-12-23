@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatIconRegistry } from '@angular/material/icon';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import type { DownloadItem } from '@iptvnator/services';
@@ -318,9 +319,23 @@ describe('DownloadLibraryComponent', () => {
     });
 
     it('puts the movie source ahead of its ordered overflow commands', async () => {
+        // Built at the click, a film's menu and a series' one: the library
+        // built one per card.
+        const icons = jest.spyOn(
+            TestBed.inject(MatIconRegistry),
+            'getNamedSvgIcon'
+        );
+        fixture.componentRef.setInput('entities', []);
+        await fixture.whenStable();
+        fixture.componentRef.setInput('entities', ENTITIES);
+        await fixture.whenStable();
+        expect(icons).toHaveBeenCalledWith('more_vert', '');
+        expect(icons).not.toHaveBeenCalledWith('content_copy', '');
+        expect(icons).not.toHaveBeenCalledWith('video_library', '');
         const card = byTestId('download-library-movie-9');
 
         await click(button(card, 'More actions: Moonrise'));
+        expect(icons).toHaveBeenCalledWith('content_copy', '');
 
         const header = document.querySelector<HTMLElement>(
             '.download-source-menu-header'
@@ -479,7 +494,7 @@ describe('DownloadLibraryComponent', () => {
         expect(opened).toEqual([SERIES.representative, SERIES.representative]);
     });
 
-    it('disables pending grouped-series navigation without blocking local episodes', async () => {
+    it('disables pending grouped-series navigation, its count control still opening the downloaded episodes', async () => {
         fixture.componentRef.setInput(
             'pendingIds',
             new Set([SERIES.representative.id])
@@ -539,20 +554,6 @@ describe('DownloadLibraryComponent', () => {
         expect(opened).toEqual([SERIES.representative, SERIES.representative]);
     });
 
-    it('opens the downloaded episode group from its count control', async () => {
-        const opened: DownloadSeriesCardViewModel[] = [];
-        component.episodesOpened.subscribe((group) => opened.push(group));
-
-        await click(
-            button(
-                byTestId('download-library-series-playlist-a-77'),
-                'Open downloaded episodes: Northwind'
-            )
-        );
-
-        expect(opened).toEqual([SERIES]);
-    });
-
     it('opens a fallback-episode detail from artwork and title, playing only via the menu', async () => {
         const card = byTestId('download-library-episode-21');
         const itemActions: unknown[] = [];
@@ -606,14 +607,30 @@ describe('DownloadLibraryComponent', () => {
         }
     });
 
-    it('replaces broken artwork with one semantic placeholder', async () => {
+    it('replaces broken artwork with the next picture, then one semantic placeholder', async () => {
+        const poster = 'https://media.example.test/broken.jpg';
+        fixture.componentRef.setInput('entities', [
+            {
+                ...ENTITIES[2],
+                item: {
+                    ...FALLBACK_EPISODE,
+                    keptImages: { [poster]: 'file:///kept/broken' },
+                },
+            },
+        ]);
+        await fixture.whenStable();
         const card = byTestId('download-library-episode-21');
-        const image = card.querySelector('img') as HTMLImageElement;
+        const image = () => card.querySelector('img');
 
-        image.dispatchEvent(new Event('error'));
+        // Kept on this PC (idea 138), then the one on the Internet.
+        expect(image()?.getAttribute('src')).toBe('file:///kept/broken');
+        image()?.dispatchEvent(new Event('error'));
+        await fixture.whenStable();
+        expect(image()?.getAttribute('src')).toBe(poster);
+        image()?.dispatchEvent(new Event('error'));
         await fixture.whenStable();
 
-        expect(card.querySelector('img')).toBeNull();
+        expect(image()).toBeNull();
         const placeholders = card.querySelectorAll(
             '[role="img"][aria-label="Artwork unavailable: Legacy episode"]'
         );

@@ -4,6 +4,8 @@ import {
     removePartialFile,
 } from './download-file-finalize';
 import { cleanupStoredCatchupPartial } from './download-catchup-removal';
+import { NotEnoughSpaceError } from './download-disk-space';
+import { DiskWriteError } from './download-disk-write';
 import { promoteCatchupDownload } from './download-catchup-completion';
 import { recoverCatchupCompletion } from './download-catchup-finalize';
 import { writeSubtitlesAfterFilm } from './download-subtitles-store';
@@ -25,8 +27,10 @@ import type {
 import {
     describeError,
     InterruptedTransferError,
+    RefusedTransferError,
     TruncatedTransferError,
 } from './download-transfer';
+import { describeFailure } from './download-transfer-errors';
 
 /**
  * Persistence for a failed startDownload() attempt, after its cancel/pause
@@ -40,20 +44,28 @@ export async function handleDownloadFailure(
     reservation: ReservedPartialDownloadFile | undefined,
     error: unknown
 ): Promise<void> {
-    if (
-        (error instanceof TruncatedTransferError ||
-            error instanceof InterruptedTransferError) &&
-        reservation
-    ) {
+    if (error instanceof NotEnoughSpaceError && reservation) {
+        await persistWaitForSpace(db, task, reservation, error);
+        return;
+    }
+
+    const retained =
+        error instanceof TruncatedTransferError ||
+        error instanceof InterruptedTransferError ||
+        error instanceof RefusedTransferError ||
+        error instanceof DiskWriteError
+            ? error.progress
+            : null;
+    if (retained && reservation) {
         // The recoverable partial is retained so a retry can continue the
         // transfer via Range instead of starting over.
         await persistCompletedPartialFailure(
             db,
             task,
             {
-                bytesDownloaded: error.progress.bytesDownloaded,
+                bytesDownloaded: retained.bytesDownloaded,
                 filePath: reservation.path,
-                totalBytes: error.progress.totalBytes,
+                totalBytes: retained.totalBytes,
             },
             error
         );
@@ -105,7 +117,7 @@ export async function handleDownloadFailure(
     await db
         .update(schema.downloads)
         .set({
-            errorMessage: describeError(error),
+            errorMessage: describeFailure(error),
             filePath:
                 task.catchup &&
                 !removed &&
@@ -114,6 +126,40 @@ export async function handleDownloadFailure(
                     : null,
             resumeValidator: null,
             status: 'failed',
+            updatedAt: sql`CURRENT_TIMESTAMP`,
+        })
+        .where(eq(schema.downloads.id, task.id));
+}
+
+/**
+ * Idea 132: paused rather than failed, what is written kept. With nothing
+ * written yet, no empty file stays behind and no folder is held to: « Resume »
+ * then goes to the folder chosen by that time.
+ */
+async function persistWaitForSpace(
+    db: DownloadsDatabase,
+    task: DownloadTask,
+    reservation: ReservedPartialDownloadFile,
+    error: NotEnoughSpaceError
+): Promise<void> {
+    console.warn(
+        `[Downloads] ${reservation.filename}: ${describeError(error)}`
+    );
+    const { bytesDownloaded, totalBytes } = error.progress;
+    const nothingKept =
+        bytesDownloaded === 0 && removePartialFile(reservation.path);
+    await db
+        .update(schema.downloads)
+        .set({
+            bytesDownloaded,
+            errorMessage: describeError(error),
+            fileName: reservation.filename,
+            filePath: nothingKept ? null : reservation.path,
+            resumeValidator: nothingKept
+                ? null
+                : (task.resumeValidator ?? null),
+            status: 'paused',
+            totalBytes,
             updatedAt: sql`CURRENT_TIMESTAMP`,
         })
         .where(eq(schema.downloads.id, task.id));

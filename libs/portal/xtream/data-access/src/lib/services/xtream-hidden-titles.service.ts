@@ -1,4 +1,8 @@
-import { Injectable, signal } from '@angular/core';
+import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import {
+    AURORA_HIDDEN_TITLES_STORAGE_KEY,
+    AURORA_LISTS_TAKEN_EVENT,
+} from '@iptvnator/shared/interfaces';
 
 /**
  * « Masquer ce titre » (C73 B, Hugo, 18 Nov 2026 at 20:05; the old card menu,
@@ -15,8 +19,11 @@ export interface HiddenTitle {
     readonly name: string;
 }
 
-/** One list for this device, every account together. */
-export const HIDDEN_TITLES_STORAGE_KEY = 'aurora-hidden-titles';
+/**
+ * One list for this device, every account together; the PC's backup keeps it
+ * (`apps/web/src/app/backup-lists.ts`).
+ */
+export const HIDDEN_TITLES_STORAGE_KEY = AURORA_HIDDEN_TITLES_STORAGE_KEY;
 /** A list past this drops its oldest entries. */
 export const MAX_HIDDEN_TITLES = 5000;
 
@@ -64,6 +71,15 @@ function readHiddenTitles(): HiddenTitle[] {
 export class XtreamHiddenTitlesService {
     private readonly list = signal<readonly HiddenTitle[]>(readHiddenTitles());
     readonly titles = this.list.asReadonly();
+
+    constructor() {
+        // A new PC took its list from the backup, this service already there.
+        const again = () => this.list.set(readHiddenTitles());
+        window.addEventListener(AURORA_LISTS_TAKEN_EVENT, again);
+        inject(DestroyRef).onDestroy(() =>
+            window.removeEventListener(AURORA_LISTS_TAKEN_EVENT, again)
+        );
+    }
 
     /** Hides `name` from `type`; null for a name with nothing to compare. */
     hide(type: HiddenTitleType, name: string): HiddenTitle | null {

@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { effect, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -14,6 +14,7 @@ import {
 } from '@iptvnator/services';
 import {
     AURORA_ELSEWHERE_PLAYING_EVENT,
+    AURORA_ELSEWHERE_LOST_GLOBAL,
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
     AURORA_ELSEWHERE_STOPPED_GLOBAL,
     AURORA_PLAYING_STOPPED_MS,
@@ -26,8 +27,11 @@ import { of } from 'rxjs';
 import {
     ACCOUNT_FULL_CHECK_TIMEOUT_MS,
     AccountFullCheckService,
+    PC_LOSSES_WAIT_MS,
 } from './account-full-check.service';
 import { AccountFullSheetComponent } from './account-full-sheet.component';
+import { ACCOUNT_AHEAD_FRESH_MS } from './account-place-ahead';
+import { CONNECTION_AHEAD_FRESH_MS } from './connection-ahead';
 import { PlaybackDownloadPauseService } from './playback-download-pause.service';
 
 const ACCOUNT = {
@@ -83,9 +87,14 @@ const FULL = { active_cons: '1', max_connections: '1' };
 
 const page = window as unknown as Record<string, unknown>;
 /** What the PC's main process sets when the phone reports (C407 D). */
-const phoneSays = (reads: string[], stopped: { url: string; at: number }[]) => {
+const phoneSays = (
+    reads: string[],
+    stopped: { url: string; at: number }[],
+    lost: string[] = []
+) => {
     page[AURORA_ELSEWHERE_PLAYING_GLOBAL] = reads;
     page[AURORA_ELSEWHERE_STOPPED_GLOBAL] = stopped;
+    page[AURORA_ELSEWHERE_LOST_GLOBAL] = lost;
     window.dispatchEvent(new CustomEvent(AURORA_ELSEWHERE_PLAYING_EVENT));
 };
 
@@ -196,8 +205,47 @@ describe('AccountFullCheckService (compte plein)', () => {
         await expect(other.service.confirmStart(ACCOUNT)).resolves.toBe(false);
     });
 
+    // 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1 (Hugo, 22 Dec 2026 at 21:35: « il
+    // y avait une deuxième personne sur le compte […] j'ai pas eu la notif »).
+    it('takes the film the provider cut for somebody else’s place: open, then closed', async () => {
+        const { service, streams, open } = setup(FULL);
+        const close = streams.begin(MY_FILM);
+        streams.placeLost(MY_FILM);
+        expect(service.holds(ACCOUNT)).toBe(false);
+        // The next episode, from the page of the cut one.
+        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+        close();
+        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+        expect(open).toHaveBeenCalledTimes(2);
+        expect(open).toHaveBeenLastCalledWith(
+            AccountFullSheetComponent,
+            expect.objectContaining({ data: { kind: 'other-device' } })
+        );
+    });
+
+    // 3R-PLACE-PERDUE-ARRETS-D-AVANT-F1: a film closed three minutes before the
+    // cut hid whoever cut the next one, and the start after it cut them.
+    it('takes no stop from before a cut for the place counted since', async () => {
+        const { service, streams, open } = setup(FULL);
+        streams.begin(MY_FILM, () => Date.now() - 3 * 60_000)();
+        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(true);
+
+        const next = 'http://x.example/series/u/p/10.mkv';
+        const close = streams.begin(next);
+        streams.placeLost(next);
+        close();
+        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+        expect(open).toHaveBeenCalledTimes(1);
+
+        // He starts anyway, then closes: his own place again.
+        streams.begin(MY_FILM, () => Date.now() + 1)();
+        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(true);
+        expect(open).toHaveBeenCalledTimes(1);
+    });
+
     describe('the place Hugo’s phone just let go (C407 D)', () => {
         afterEach(() => {
+            delete page[AURORA_ELSEWHERE_LOST_GLOBAL];
             delete page[AURORA_ELSEWHERE_PLAYING_GLOBAL];
             delete page[AURORA_ELSEWHERE_STOPPED_GLOBAL];
         });
@@ -238,6 +286,16 @@ describe('AccountFullCheckService (compte plein)', () => {
             expect(reading.open).toHaveBeenCalledWith(
                 AccountFullSheetComponent,
                 expect.objectContaining({ data: { kind: 'phone' } })
+            );
+        });
+
+        it('says somebody else, not his phone, for the film cut on the phone (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1)', async () => {
+            const { service, open } = setup(FULL);
+            phoneSays([MY_FILM], [], [MY_FILM]);
+            await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+            expect(open).toHaveBeenCalledWith(
+                AccountFullSheetComponent,
+                expect.objectContaining({ data: { kind: 'other-device' } })
             );
         });
 
@@ -330,6 +388,74 @@ describe('AccountFullCheckService (compte plein)', () => {
                 false
             );
             expect(silent.open).toHaveBeenCalledTimes(1);
+        });
+
+        // A film closed on the phone, one opened on the PC, cut by a parent:
+        // the phone's stop hid the parent, and its next start cut them.
+        it('asks the PC with the account when stops alone would let it start: a place it lost shows the sheet (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1)', async () => {
+            const { _id: id, ...credentials } = ACCOUNT;
+            const playlist = { ...credentials, id };
+            for (const lost of [false, true])
+                for (const ahead of [false, true]) {
+                    const app = setup(FULL);
+                    app.streams.begin(MY_FILM, () => Date.now() - 60_000)();
+                    const anywhere = TestBed.inject(PlayingAnywhereService);
+                    const said = jest
+                        .spyOn(anywhere, 'elsewhereStoppedWithin')
+                        .mockReturnValue([]);
+                    const asked = jest
+                        .spyOn(anywhere, 'refreshElsewhereStops')
+                        .mockImplementation(async () => {
+                            // Its own stop, in the same answer: the account
+                            // read ahead still counts. None from before a
+                            // place it lost, as the real read gives them.
+                            said.mockReturnValue(lost ? [] : [MY_FILM]);
+                            if (lost)
+                                app.streams.noteLoss(
+                                    'http://x.example/series/u/p/10.mkv',
+                                    Date.now() - 30_000
+                                );
+                        });
+                    if (ahead) {
+                        app.service.askAhead(playlist);
+                        expect(asked).toHaveBeenCalledTimes(1);
+                        await new Promise((resolve) => setTimeout(resolve));
+                    }
+                    const start = app.service.beforeStart(playlist, MY_FILM);
+                    // At once with the provider's read, never after it.
+                    expect(asked).toHaveBeenCalledTimes(1);
+                    // Read ahead, nothing lost: no wait at all, as before.
+                    if (ahead && !lost) expect(start).toBe(true);
+                    expect(await start).toBe(!lost);
+                    expect(app.open).toHaveBeenCalledTimes(lost ? 1 : 0);
+                    TestBed.resetTestingModule();
+                }
+        });
+
+        // Out on 4G, his PC is not there: a film started a minute after
+        // another one waited two seconds for it.
+        it('waits 300 ms at most for a PC that does not answer, not at all on a free place (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1)', async () => {
+            jest.useFakeTimers();
+            const free = { active_cons: '0', max_connections: '1' };
+            for (const [places, waited] of [
+                [FULL, PC_LOSSES_WAIT_MS],
+                [free, 0],
+            ] as const) {
+                const { service, streams, open } = setup(places);
+                streams.begin(MY_FILM, () => Date.now() - 60_000)();
+                jest.spyOn(
+                    TestBed.inject(PlayingAnywhereService),
+                    'refreshElsewhereStops'
+                ).mockReturnValue(new Promise(() => undefined));
+                let went = false;
+                void service.confirmStart(ACCOUNT).then((go) => (went = go));
+                await jest.advanceTimersByTimeAsync(Math.max(0, waited - 1));
+                expect(went).toBe(waited === 0);
+                await jest.advanceTimersByTimeAsync(1);
+                expect(went).toBe(true);
+                expect(open).not.toHaveBeenCalled();
+                TestBed.resetTestingModule();
+            }
         });
 
         /** The sheet the phone shows when its PC's answer says it reads `reads` (null: no answer). */
@@ -606,6 +732,220 @@ describe('AccountFullCheckService (compte plein)', () => {
             crowd.streams.begin(MY_FILM);
             TestBed.tick();
             expect(crowd.pauseDownload).toHaveBeenCalledWith(3);
+        });
+    });
+
+    // 5-LECTEUR-F5 (window 4, 22 Dec 2026): the click on « Lire » waited for
+    // the provider's answer, 2 s at most, before it asked for the film.
+    describe('the account read ahead of the click (5-LECTEUR-F5)', () => {
+        const FREE = { active_cons: '0', max_connections: '1' };
+        const { _id: id, ...credentials } = ACCOUNT;
+        const PLAYLIST = { ...credentials, id };
+        const download: DownloadItem = {
+            id: 3,
+            playlistId: 'mine',
+            xtreamId: 3,
+            contentType: 'vod',
+            title: 'Le film',
+            url: 'http://x.example/movie/u/p/3.mp4',
+            status: 'downloading',
+        };
+        const downloadsList = () =>
+            TestBed.inject(DownloadsService).downloads as WritableSignal<
+                DownloadItem[]
+            >;
+        beforeEach(() => jest.useFakeTimers());
+        /** Idea 172: the connections the page asks its browser to open ahead. */
+        const hints = () =>
+            Array.from(
+                document.head.querySelectorAll<HTMLLinkElement>(
+                    'link[rel="preconnect"]'
+                )
+            );
+        afterEach(() => hints().forEach((hint) => hint.remove()));
+        /** A fiche looked at, its account's answer there. */
+        const looked = async (...args: Parameters<typeof setup>) => {
+            const app = setup(...args);
+            app.service.askAhead(PLAYLIST);
+            await jest.advanceTimersByTimeAsync(0);
+            expect(app.getAccountInfo).toHaveBeenCalledTimes(1);
+            return app;
+        };
+
+        it('starts in the same tick on a free place, asked once however often the fiche asks', async () => {
+            const { service, getAccountInfo, open } = await looked(FREE);
+            service.askAhead(PLAYLIST);
+            await jest.advanceTimersByTimeAsync(ACCOUNT_AHEAD_FRESH_MS - 1);
+            // `true` itself, not a promise — no wait.
+            expect(service.beforeStart(PLAYLIST, MY_FILM)).toBe(true);
+            expect(getAccountInfo).toHaveBeenCalledTimes(1);
+            expect(open).not.toHaveBeenCalled();
+        });
+
+        it('lets one start go: the next one asks, the place may be taken (his TV)', async () => {
+            const { service, getAccountInfo } = await looked(FREE);
+            expect(service.beforeStart(PLAYLIST, MY_FILM)).toBe(true);
+            getAccountInfo.mockResolvedValue({ user_info: FULL });
+            await expect(service.beforeStart(PLAYLIST, MY_FILM)).resolves.toBe(
+                false
+            );
+            expect(getAccountInfo).toHaveBeenCalledTimes(2);
+        });
+
+        it('never believes a full account: the click asks again, then shows the sheet or starts', async () => {
+            const full = await looked(FULL);
+            const asked = full.service.beforeStart(PLAYLIST, MY_FILM);
+            expect(asked).toBeInstanceOf(Promise);
+            await expect(asked).resolves.toBe(false);
+            expect(full.getAccountInfo).toHaveBeenCalledTimes(2);
+            expect(full.open).toHaveBeenCalledTimes(1);
+            TestBed.resetTestingModule();
+
+            // The other device let go meanwhile.
+            const freed = await looked(FULL);
+            freed.getAccountInfo.mockResolvedValue({ user_info: FREE });
+            await expect(
+                freed.service.beforeStart(PLAYLIST, MY_FILM)
+            ).resolves.toBe(true);
+            expect(freed.open).not.toHaveBeenCalled();
+        });
+
+        it('joins the question still on its way: one in all, its sheet included', async () => {
+            const { service, getAccountInfo, open } = setup(FULL);
+            service.askAhead(PLAYLIST);
+            await expect(service.beforeStart(PLAYLIST, MY_FILM)).resolves.toBe(
+                false
+            );
+            expect(getAccountInfo).toHaveBeenCalledTimes(1);
+            expect(open).toHaveBeenCalledTimes(1);
+        });
+
+        it('asks again once the answer is too old, says nothing, or is another account’s', async () => {
+            const old = await looked(FREE);
+            await jest.advanceTimersByTimeAsync(ACCOUNT_AHEAD_FRESH_MS);
+            await old.service.beforeStart(PLAYLIST, MY_FILM);
+            expect(old.getAccountInfo).toHaveBeenCalledTimes(2);
+            TestBed.resetTestingModule();
+
+            const silent = await looked(null);
+            const asked = silent.service.beforeStart(PLAYLIST, MY_FILM);
+            expect(asked).toBeInstanceOf(Promise);
+            await asked;
+            expect(silent.getAccountInfo).toHaveBeenCalledTimes(2);
+            TestBed.resetTestingModule();
+
+            const other = await looked(FREE);
+            await other.service.confirmStart({ ...ACCOUNT, username: 'w' });
+            expect(other.getAccountInfo).toHaveBeenCalledTimes(2);
+        });
+
+        it('asks again when what this app holds has changed: a film stopped, a download started', async () => {
+            const stopped = await looked(FREE);
+            stopped.streams.begin(MY_FILM)();
+            await stopped.service.beforeStart(PLAYLIST, MY_FILM);
+            expect(stopped.getAccountInfo).toHaveBeenCalledTimes(2);
+            TestBed.resetTestingModule();
+
+            const pulling = await looked(FREE);
+            downloadsList().set([download]);
+            await pulling.service.beforeStart(PLAYLIST, MY_FILM);
+            expect(pulling.getAccountInfo).toHaveBeenCalledTimes(2);
+            TestBed.resetTestingModule();
+
+            // On the PC, a film his phone lets go: said after the read.
+            const before = window.electron;
+            window.electron = {} as typeof window.electron;
+            try {
+                const pc = await looked(FREE);
+                phoneSays([], [{ url: MY_FILM, at: Date.now() }]);
+                await pc.service.beforeStart(PLAYLIST, MY_FILM);
+                expect(pc.getAccountInfo).toHaveBeenCalledTimes(2);
+            } finally {
+                window.electron = before;
+                phoneSays([], []);
+            }
+        });
+
+        it('asks nothing without an account, nor while a player of this app reads from it', () => {
+            const { service, streams, getAccountInfo } = setup(FREE);
+            service.askAhead(null);
+            expect(service.askChannelAhead(null)).toBe(false);
+            streams.begin(MY_FILM);
+            service.askAhead(PLAYLIST);
+            expect(service.askChannelAhead(PLAYLIST)).toBe(false);
+            expect(getAccountInfo).not.toHaveBeenCalled();
+            expect(hints()).toEqual([]);
+        });
+
+        it('lets a channel go without waiting too, its connection left to its engine (5-DIRECT-1RE-CHAINE-PLACE-AVANT-F4)', async () => {
+            const { service, getAccountInfo } = setup(FREE);
+            expect(service.askChannelAhead(PLAYLIST)).toBe(true);
+            await jest.advanceTimersByTimeAsync(0);
+            expect(hints()).toEqual([]);
+            // Direct's own start: the provider, had it to answer, never would.
+            getAccountInfo.mockReturnValue(new Promise(() => undefined));
+            const start = service.confirmStart({
+                ...PLAYLIST,
+                _id: PLAYLIST.id,
+            });
+            await expect(start).resolves.toBe(true);
+            expect(getAccountInfo).toHaveBeenCalledTimes(1);
+        });
+
+        it('opens the connection to the provider too, the account not named; again before it closes, or for another provider (idea 172)', () => {
+            const { service } = setup(FREE);
+            /** The connection asked for once a fiche of this provider is looked at. */
+            const looksAt = (serverUrl: string) => {
+                service.askAhead({ ...PLAYLIST, serverUrl });
+                // One in the page: those before it ask nothing more.
+                expect(hints()).toHaveLength(1);
+                return hints()[0];
+            };
+            const mine = ' http://u:p@x.example:8080/get.php?username=u ';
+            const first = looksAt(mine);
+            expect(first.href).toBe('http://x.example:8080/');
+
+            jest.advanceTimersByTime(CONNECTION_AHEAD_FRESH_MS - 1);
+            expect(looksAt(mine)).toBe(first);
+            jest.advanceTimersByTime(1);
+            const second = looksAt(mine);
+            expect(second).not.toBe(first);
+            expect(second.href).toBe(first.href);
+
+            const other = looksAt('https://y.example');
+            expect(other.href).toBe('https://y.example/');
+            // The PC's clock set back an hour: that one is not kept for it.
+            jest.setSystemTime(Date.now() - 3_600_000);
+            expect(looksAt('https://y.example')).not.toBe(other);
+
+            // Nothing to connect to: the last one stays.
+            const last = hints()[0];
+            expect(looksAt('file:///C:/film.mp4')).toBe(last);
+            expect(looksAt('no address')).toBe(last);
+        });
+
+        it('pauses this app’s download as a start that asked does (C226 b)', async () => {
+            const { service, pauseDownload, open } = await looked(FULL, false, [
+                download,
+            ]);
+            expect(pauseDownload).not.toHaveBeenCalled();
+            expect(service.beforeStart(PLAYLIST, MY_FILM)).toBe(true);
+            expect(pauseDownload).toHaveBeenCalledWith(3);
+            expect(open).not.toHaveBeenCalled();
+        });
+
+        it('never makes the effect that starts a title follow the downloads', async () => {
+            const { service } = await looked(FREE);
+            const starts: unknown[] = [];
+            TestBed.runInInjectionContext(() =>
+                effect(() => {
+                    starts.push(service.beforeStart(PLAYLIST, MY_FILM));
+                })
+            );
+            TestBed.tick();
+            downloadsList().set([download]);
+            TestBed.tick();
+            expect(starts).toEqual([true]);
         });
     });
 });

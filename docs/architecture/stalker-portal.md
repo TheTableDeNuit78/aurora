@@ -431,7 +431,9 @@ Important store responsibilities:
   The facade splits the resource's loading flag by page: page 0 is the grid
   skeleton, later pages are the tail spinner, and `loadMore()` refuses to
   advance past an unresolved append error (a skipped page would leave a
-  silent hole in the list).
+  silent hole in the list). The content resource reads the categories for the
+  every-item genre only, and only as "none yet": any other read re-fires it
+  when they land late, and asks the portal twice for the page on its way.
 - ITV channel list + pagination (full-list session cache when the portal
   supports it, legacy 14-per-page lazy loading otherwise)
 - Radio category/station list + pagination
@@ -1712,10 +1714,10 @@ Series inline playback behavior is shared across all three modes:
   closed. Provider commands and IDs are never retained in mounted session
   state.
 - The inline player header shows the current episode metadata below the title, for example `S01E03 - Episode title`.
-- Embedded players receive previous/next episode state for the current season only.
-- On player EOF (`ended`), Stalker advances to the next mapped episode in the current season when [inline series autoplay](embedded-inline-playback.md#series-inline-episode-continuation) is enabled.
-- Autoplay and Next stop at the last episode of the current season. They do not jump to the next season and do not lazy-load an unloaded `is_series=1` season. Quick start remains the only flow that may load another VOD-series season before playback.
-- Previous is disabled on the first episode of the current season and otherwise switches directly to the previous episode.
+- Embedded players receive previous/next episode state across the loaded seasons, extras (season 0) apart.
+- On player EOF (`ended`), Stalker advances to the next mapped episode when [inline series autoplay](embedded-inline-playback.md#series-inline-episode-continuation) is enabled.
+- After the last episode of a season, autoplay and Next play the first one of the next loaded season that has any. They do not lazy-load an unloaded `is_series=1` season themselves: the Up Next prefetch loads the one after the playing one. Quick start remains the only flow that may load another VOD-series season before playback.
+- Previous is disabled on the first episode of the first loaded season and otherwise switches directly to the previous episode, the season before included.
 - Before playback starts, the resolved content info
   includes the parent `seriesXtreamId` and the mapped `seasonNumber` /
   `episodeNumber`. Future playback-position rows therefore carry enough

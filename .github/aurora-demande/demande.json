@@ -1,0 +1,24 @@
+{
+ "source": "7b4791f1b0fa6eb557bb91351bc43f2d9f3e924a",
+ "lots": [
+  "commit",
+  "coches-1530.json"
+ ],
+ "base": "addf29ddd36e44af39c7830a7837b579a4c5b4b3",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
+   "libs/services/src/lib/downloads.service.spec.ts"
+  ],
+  "fausses": [],
+  "formes": []
+ }
+}

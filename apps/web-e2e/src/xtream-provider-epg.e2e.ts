@@ -18,7 +18,11 @@ import {
  */
 const EPG_PORTAL = { name: 'EPG Portal', username: 'epg', password: 'epg' };
 
-/** Four 5-minute programmes after the provider's own: the « day » zoom groups them. */
+/**
+ * After the provider's own programmes: four of 5 minutes, which the « day »
+ * zoom groups, then one of 22: at « detail » its card has 47px for its two
+ * hours, less than they ever take (50 to 80px).
+ */
 async function addShortProgrammes(page: Page): Promise<void> {
     await page.route('**/localhost:3000/xtream**', async (route) => {
         const original = new URL(route.request().url());
@@ -30,15 +34,17 @@ async function addShortProgrammes(page: Page): Promise<void> {
         });
         const response = await route.fetch({ url: url.toString() });
         const body = await response.json();
-        const first = Math.floor(Date.now() / 1000) + 80 * 60;
-        for (const index of [0, 1, 2, 3]) {
+        let start = Math.floor(Date.now() / 1000) + 80 * 60;
+        for (const [index, minutes] of [5, 5, 5, 5, 22].entries()) {
+            const stop = start + minutes * 60;
             body.payload.epg_listings.push({
                 id: `short-${index}`,
                 title: Buffer.from(`Short ${index}`).toString('base64'),
                 description: '',
-                start_timestamp: String(first + index * 5 * 60),
-                stop_timestamp: String(first + (index + 1) * 5 * 60),
+                start_timestamp: String(start),
+                stop_timestamp: String(stop),
             });
+            start = stop;
         }
         await route.fulfill({ response, json: body });
     });
@@ -83,6 +89,15 @@ function wrongCards(page: Page): Promise<string[]> {
                         if (bottom - top < 2) continue;
                         if (line.height - (bottom - top) > 2)
                             wrong.push(`${height}px: ${holder.className} cut`);
+                        // Both hours, or the start alone: never « 13:00 – 13:4 ».
+                        const hours = holder.closest(
+                            '.epg-timeline__block-time'
+                        );
+                        if (
+                            hours &&
+                            line.right > hours.getBoundingClientRect().right + 1
+                        )
+                            wrong.push(`${height}px: hours cut on the right`);
                         if (
                             holder.matches(
                                 '.epg-timeline__block-title, .epg-timeline__group-count'
@@ -547,6 +562,9 @@ test('@xtream @epg @collections PWA shows the provider guide in the channel list
         await timeline.locator('.epg-timeline__zoom').click();
         await timeline.locator('.epg-timeline__jump').click();
         await expect(onNow).toHaveAttribute('data-tier', 'med');
+        await expect(
+            timeline.getByRole('button', { name: 'Short 4', exact: true })
+        ).toHaveAttribute('data-tier', 'med');
         await expect(
             timeline
                 .locator('[data-tier="wide"] .epg-timeline__block-desc')

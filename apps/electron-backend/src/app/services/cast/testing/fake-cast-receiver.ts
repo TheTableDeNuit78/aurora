@@ -20,6 +20,8 @@ export interface FakeCastLoad {
     readonly streamType: string;
     readonly title: string;
     readonly subtitle: string | null;
+    /** The address the TV fetches the poster from. */
+    readonly poster: string | null;
     /** 0 GENERIC, 1 MOVIE, 2 TV_SHOW… as the LOAD sent it. */
     readonly metadataType: number;
     /** Where the LOAD asked the TV to start, in the media's own seconds. */
@@ -50,6 +52,7 @@ function text(value: unknown): string | null {
 function readLoad(payload: Record<string, unknown>): FakeCastLoad {
     const media = (payload['media'] ?? {}) as Record<string, unknown>;
     const metadata = (media['metadata'] ?? {}) as Record<string, unknown>;
+    const images = (metadata['images'] ?? []) as { url?: unknown }[];
     const duration = media['duration'];
     return {
         contentId: String(media['contentId']),
@@ -57,6 +60,7 @@ function readLoad(payload: Record<string, unknown>): FakeCastLoad {
         streamType: String(media['streamType']),
         title: String(metadata['title'] ?? ''),
         subtitle: (metadata['subtitle'] as string | undefined) ?? null,
+        poster: text(images[0]?.url),
         metadataType: Number(metadata['metadataType']),
         currentTime: Number(payload['currentTime'] ?? 0),
         duration: typeof duration === 'number' ? duration : null,

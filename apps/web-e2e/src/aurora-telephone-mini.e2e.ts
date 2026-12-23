@@ -14,7 +14,8 @@ import {
  * en plein écran le met en petit, en bas à droite, sans couper le film ; le
  * 2e retour quitte la fiche et le mini reste ; « en grand » ramène la fiche
  * gardée telle quelle, même après une autre fiche ouverte entre-temps ; ✕
- * ferme. Sur le PC, rien ne change : « Fermer le lecteur » ferme.
+ * ferme. L'image tirée vers le bas fait comme ‹ (idée 179). Sur le PC, rien
+ * ne change : « Fermer le lecteur » ferme.
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-mini`
  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
@@ -109,6 +110,39 @@ async function reduire(page: Page): Promise<void> {
     }).toPass({ timeout: 15_000 });
 }
 
+/**
+ * Un doigt qui tire l'image vers le bas, de `part` de sa hauteur (idée 179) :
+ * de vrais touchers, que Chromium peut prendre pour lui (`touch-action`).
+ */
+async function tirer(
+    page: Page,
+    part: number,
+    avantDeLacher?: () => Promise<void>
+): Promise<void> {
+    const b = await page.locator('video').boundingBox();
+    expect(b).not.toBeNull();
+    if (!b) return;
+    const doigt = await page.context().newCDPSession(page);
+    const envoyer = (type: 'touchStart' | 'touchMove', fait: number) =>
+        doigt.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: [
+                {
+                    x: b.x + b.width / 2,
+                    y: b.y + b.height * (0.25 + part * fait),
+                },
+            ],
+        });
+    await envoyer('touchStart', 0);
+    for (const fait of [0.3, 0.6, 1]) await envoyer('touchMove', fait);
+    await avantDeLacher?.();
+    await doigt.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+    });
+    await doigt.detach();
+}
+
 /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
 async function boutonDuMini(page: Page, testId: string) {
     const bouton = page.locator(`[data-testid="${testId}"]`);
@@ -117,6 +151,16 @@ async function boutonDuMini(page: Page, testId: string) {
     }
     await expect(bouton).toBeVisible();
     return bouton;
+}
+
+/** Les largeurs dessinées des boutons du milieu : −10 s, pause, +10 s. */
+async function largeursDuMilieu(page: Page): Promise<number[]> {
+    const largeurs: number[] = [];
+    for (const id of ['mini-back-10', 'mini-toggle', 'mini-forward-10']) {
+        const b = await (await boutonDuMini(page, id)).boundingBox();
+        largeurs.push(Math.round(b?.width ?? 0));
+    }
+    return largeurs;
 }
 
 test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
@@ -140,9 +184,9 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
     );
     test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
 
-    test('‹ : le même film en petit, en bas à droite dans l’écran, avec ses 6 commandes ; 2e retour, « en grand » ramène la fiche gardée, sans la recharger, même après une autre fiche ouverte ; ✕ : plus aucun film dans la page', async ({
+    test('‹ : le même film en petit, en bas à droite dans l’écran, avec ses 6 commandes, plus grandes une fois agrandi ; 2e retour, « en grand » ramène la fiche gardée, sans la recharger, même après une autre fiche ouverte ; ✕ : plus aucun film dans la page', async ({
         page,
-    }) => {
+    }, testInfo) => {
         test.setTimeout(60_000);
         await lesFilms(page);
         const nom = await ouvrirFiche(page, 0);
@@ -185,6 +229,8 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
             await boutonDuMini(page, id);
         }
         await expect(page.locator('[data-testid="mini-resize"]')).toBeVisible();
+        // La maquette : 40, 46 et 40 px à l'ouverture (212 px de large).
+        await expect.poll(() => largeursDuMilieu(page)).toEqual([40, 46, 40]);
 
         // 2e retour : la fiche part, le mini reste ; « en grand » ramène la
         // fiche gardée, sans la recharger.
@@ -211,7 +257,39 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
         await page.locator('video').evaluate((video: HTMLVideoElement) => {
             video.currentTime = 0;
         });
-        await reduire(page);
+        // Le mini gardé en grand d'une fois sur l'autre, sur toute la largeur
+        // (3R-TEL-MINI-BOUTONS-AGRANDIS-F1) : ses boutons ont grandi avec lui.
+        await page.evaluate(() =>
+            localStorage.setItem(
+                'aurora:mini-lecteur',
+                JSON.stringify({ x: 12, y: 600, width: 366 })
+            )
+        );
+        // L'idée 179 : tirée un peu, l'image remonte ; plus loin, elle suit le
+        // doigt et devient la petite vidéo, le même film.
+        const haut = async () =>
+            Math.round((await lecteur(page).boundingBox())?.y ?? -1);
+        await tirer(page, 0.07, async () => {
+            await expect.poll(haut).toBe(Math.round(DEBOUT.height * 0.07));
+        });
+        await expect.poll(haut).toBe(0);
+        await expect(mini(page)).toHaveCount(0);
+        await tirer(page, 0.4, async () => {
+            await expect.poll(haut).toBe(Math.round(DEBOUT.height * 0.4));
+            await page.screenshot({
+                path: testInfo.outputPath('tirer-vers-le-bas.png'),
+            });
+        });
+        await expect(mini(page)).toBeVisible();
+        await expect(page.locator('video[data-marque="le-film"]')).toHaveCount(
+            1
+        );
+        await expect.poll(() => largeursDuMilieu(page)).toEqual([48, 56, 48]);
+        await page.screenshot({
+            path:
+                process.env['CAPTURE_PNG'] ||
+                testInfo.outputPath('mini-agrandi.png'),
+        });
         await page.goBack();
         await expect.poll(() => FICHE.test(page.url())).toBe(false);
 
@@ -248,11 +326,21 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
 });
 
 test.describe('@telephone le mini-lecteur sur le PC', () => {
-    test('« Fermer le lecteur » ferme, jamais de mini', async ({ page }) => {
+    test('aucun cadenas ; « Fermer le lecteur » ferme, jamais de mini', async ({
+        page,
+    }) => {
         await page.setViewportSize({ width: 1280, height: 800 });
         await lesFilms(page);
         await ouvrirFiche(page, 0);
         await lire(page);
+        await expect(page.locator('.player-shell__header')).toHaveCount(1);
+        await expect(
+            page.getByRole('button', { name: 'Verrouiller l’écran' })
+        ).toHaveCount(0);
+        await expect(
+            page.locator('[data-testid="inline-player-lock-layer"]')
+        ).toHaveCount(0);
+        await expect(lecteur(page)).not.toHaveClass(/player-shell--locked/);
         await page
             .locator('.player-shell__actions button')
             .filter({ hasText: 'Fermer le lecteur' })

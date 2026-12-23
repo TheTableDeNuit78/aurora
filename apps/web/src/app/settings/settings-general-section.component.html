@@ -389,7 +389,13 @@
                         {{ 'SETTINGS.HIDDEN_TITLES' | translate }}
                     </h4>
                     <p>
-                        {{ 'SETTINGS.HIDDEN_TITLES_DESCRIPTION' | translate }}
+                        {{
+                            phone()
+                                ? ('SETTINGS.HIDDEN_TITLES_DESCRIPTION_PHONE'
+                                  | translate)
+                                : ('SETTINGS.HIDDEN_TITLES_DESCRIPTION'
+                                  | translate)
+                        }}
                     </p>
                 </div>
                 <div class="setting-item__control">
@@ -400,4 +406,34 @@
             </div>
         </div>
     </section>
+
+    @if (supportsErrorReport()) {
+        <section class="settings-section" data-test-id="error-report-setting">
+            <div class="settings-section__header">
+                <h3>{{ 'SETTINGS.CARD_ERROR_REPORT' | translate }}</h3>
+            </div>
+            <div class="settings-card">
+                <div
+                    class="setting-item setting-item--full-control"
+                    data-setting-id="error-report"
+                >
+                    <div class="setting-item__meta">
+                        <h4 id="error-report-label">
+                            {{ 'SETTINGS.ERROR_REPORT' | translate }}
+                        </h4>
+                        <p>
+                            {{
+                                'SETTINGS.ERROR_REPORT_DESCRIPTION' | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control">
+                        <app-settings-error-report
+                            aria-labelledby="error-report-label"
+                        />
+                    </div>
+                </div>
+            </div>
+        </section>
+    }
 </section>

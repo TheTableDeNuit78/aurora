@@ -33,6 +33,8 @@ import {
     scheduleWeeklyDatabaseCheck,
 } from '../services/database-damage-check';
 import DatabaseEvents from '../events/database.events';
+import { showDownloadsOnIcon } from '../events/database/download-icon';
+import { settleLeftMoves } from '../events/database/download-relocate-journal';
 import {
     resetStaleDownloads,
     setMainWindow as setDownloadsMainWindow,
@@ -58,6 +60,8 @@ import {
     stopCastBeforeQuit,
 } from '../events/cast.events';
 import { registerConnectivityGuardHandlers } from '../events/connectivity-guard.events';
+import { registerErrorReportHandlers } from '../events/error-report.events';
+import { openConnectionsAhead } from '../services/connections-ahead';
 import { traceStartupPhase } from '../services/debug-trace';
 import { databaseWorkerClient } from '../services/database-worker-client';
 import { settleHeldWrites } from '../services/held-writes';
@@ -81,6 +85,10 @@ import {
     registerSoundTracksReading,
     stopSoundTracksReading,
 } from '../services/sound-tracks-reading.instance';
+import {
+    startMovedPictures,
+    stopMovedPictures,
+} from '../services/moved-pictures.instance';
 import {
     startSeriesBackdropFill,
     stopSeriesBackdropFill,
@@ -123,6 +131,10 @@ export function bootstrapDeferredEvents(): void {
     registerM3uSourceProbe();
     registerSourceProbeCancellation();
     registerConnectivityGuardHandlers();
+    // IDEE-199: « Copier le rapport » of the settings.
+    registerErrorReportHandlers();
+    // Idea 172: the connection a fiche's film starts on, open before its click.
+    openConnectionsAhead();
     // 3R-FIREBASE: Settings → Backup's commands (nothing starts here).
     registerFirebaseBackupEvents();
     // 3R-FIREBASE-TOUT-PETIT: the ⚠ titles and the Home page's, for the backup.
@@ -136,6 +148,8 @@ export function bootstrapDeferredEvents(): void {
     // rebuild the window while the process runs, and a stale reference
     // silently swallows every DOWNLOADS_UPDATE_EVENT.
     App.onMainWindowCreated(setDownloadsMainWindow);
+    // Idea 197: how far the downloads are, on that window's taskbar icon.
+    App.onMainWindowCreated(showDownloadsOnIcon);
 }
 
 /**
@@ -166,6 +180,12 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
 
     traceStartupPhase('reset-stale-downloads:done');
 
+    // Idea 145: a file the last session left between two folders. Not waited
+    // for: a sleeping disk must not hold the start.
+    void settleLeftMoves().catch((error: unknown) =>
+        console.error('[Downloads] A cut move could not be ended:', error)
+    );
+
     // 4-24 c: once a week, well after the start, the base is read whole
     // off the main process; a damage found is mended at the next start.
     scheduleWeeklyDatabaseCheck();
@@ -179,6 +199,9 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
 
     // Once per account: the series list backdrops an older import lacks (C158 a).
     startSeriesBackdropFill();
+
+    // The logos and posters whose site moved (idea 55).
+    startMovedPictures();
 
     // 3R-FIREBASE: last, once the window and the base are up — the read-back
     // first (2 a), then each change sent; nothing at all without a sign-in.
@@ -196,6 +219,7 @@ export function shutdownDeferredServices(): void {
     stopSoundTracksReading();
     // Nor a series list.
     stopSeriesBackdropFill();
+    stopMovedPictures();
     // Nor the backup: its last send is over (beforeQuitDeferredServices), but
     // a window reopened during it starts a new engine, which the quit then
     // left listening and writing to the end. What waits stays on the disk.

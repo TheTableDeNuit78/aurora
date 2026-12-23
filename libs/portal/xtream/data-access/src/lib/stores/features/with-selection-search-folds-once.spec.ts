@@ -49,8 +49,8 @@ const createTestStore = () =>
                 { id: 2, category_id: '2', name: 'Drames' },
                 { id: 3, category_id: '3', name: 'Aventure' },
             ],
-            serialStreams: [],
-            serialCategories: [],
+            serialStreams: [film(6, '9', 'Dark'), film(7, '9', 'Borgen')],
+            serialCategories: [{ id: 9, category_id: '9', name: 'Séries' }],
             contentLoadStateByType: {
                 live: 'idle',
                 vod: 'ready',
@@ -157,6 +157,28 @@ describe('the category search folds the titles once', () => {
             type('al');
             type('alp');
             expect(dateReads).toBe(onceSorted);
+        }
+    );
+
+    // 5-FILMS-RETOUR-TRI-GARDE-F1: Films' list waits, as it was, while
+    // Séries is on screen. One list for both screens sorted the 107,000
+    // films again at each return, and folded all their titles again.
+    it.each(['name-asc', 'date-desc'] as const)(
+        'sorts and folds nothing again when Films comes back after Séries (%s)',
+        (mode) => {
+            store.setSelectedCategory(null);
+            store.setContentSortMode(mode);
+            const films = store.selectItemsFromSelectedCategory();
+            expect(films.length).toBe(5);
+            type('z');
+            store.setSelectedContentType('series');
+            expect(type('').found.length).toBe(2);
+            const read = [titleReads, dateReads];
+
+            store.setSelectedContentType('vod');
+            expect(store.selectItemsFromSelectedCategory()).toBe(films);
+            expect(type('z').found).toEqual([]);
+            expect([titleReads, dateReads]).toEqual(read);
         }
     );
 

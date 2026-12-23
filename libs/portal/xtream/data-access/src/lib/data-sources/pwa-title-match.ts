@@ -47,19 +47,41 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
     else map.set(key, [value]);
 }
 
+/** What an index reads of a list's row. */
+interface PwaListedTitle {
+    readonly title?: unknown;
+    readonly xtream_id?: unknown;
+    readonly category_id?: unknown;
+}
+
+/** An index still being built, a part of the list at a time. */
+export interface PwaTitleIndexDraft extends PwaTitleIndex {
+    readonly exact: Map<string, PwaTitleRow[]>;
+    readonly base: Map<string, PwaTitleRow[]>;
+}
+
 /** The index of one account's list; a row without title or ids is none. */
 export function buildPwaTitleIndex(
     playlistId: string,
     playlistName: string,
     type: 'movie' | 'series',
-    items: readonly {
-        title?: unknown;
-        xtream_id?: unknown;
-        category_id?: unknown;
-    }[]
-): PwaTitleIndex {
-    const exact = new Map<string, PwaTitleRow[]>();
-    const base = new Map<string, PwaTitleRow[]>();
+    items: readonly PwaListedTitle[]
+): PwaTitleIndexDraft {
+    const index: PwaTitleIndexDraft = {
+        playlistId,
+        playlistName,
+        type,
+        exact: new Map(),
+        base: new Map(),
+    };
+    addPwaTitles(index, items);
+    return index;
+}
+
+export function addPwaTitles(
+    { exact, base }: PwaTitleIndexDraft,
+    items: readonly PwaListedTitle[]
+): void {
     for (const item of items) {
         const xtreamId = Number(item.xtream_id);
         const categoryId = Number(item.category_id);
@@ -75,7 +97,6 @@ export function buildPwaTitleIndex(
         push(exact, keys.exact, row);
         if (keys.base && keys.base !== keys.exact) push(base, keys.base, row);
     }
-    return { playlistId, playlistName, type, exact, base };
 }
 
 /**

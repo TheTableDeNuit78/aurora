@@ -17,7 +17,15 @@ import {
     XTREAM_DATA_SOURCE,
 } from '../../data-sources/xtream-data-source.interface';
 
-export type PositionsLoadState = 'idle' | 'loading' | 'ready' | 'error';
+/**
+ * `loading`: no read of this account's rows has landed, or the last failed.
+ * `refreshing`: the last one landed, its rows stay shown while read again.
+ */
+export type PositionsLoadState =
+    'idle' | 'loading' | 'refreshing' | 'ready' | 'error';
+/** Whether the maps hold the account's rows, being read again or not. */
+export const positionsKnown = (state: PositionsLoadState): boolean =>
+    state === 'ready' || state === 'refreshing';
 export interface PlaybackPositionsState {
     playbackPositions: Map<string, PlaybackPositionData>;
     seriesPositions: Map<number, PlaybackPositionData[]>;
@@ -111,7 +119,13 @@ export function withPlaybackPositions() {
                     const generation = ++loadGeneration;
                     const writes = new Map<string, PlaybackPositionData>();
                     pendingWrites = writes;
-                    patchState(store, { positionsLoadState: 'loading' });
+                    patchState(store, {
+                        positionsLoadState: positionsKnown(
+                            store.positionsLoadState()
+                        )
+                            ? 'refreshing'
+                            : 'loading',
+                    });
                     try {
                         const rows =
                             await dataSource.getAllPlaybackPositions(
@@ -140,8 +154,56 @@ export function withPlaybackPositions() {
                         if (pendingWrites === writes) pendingWrites = null;
                     }
                 },
+                /**
+                 * A film's row as the click on its card leaves it, shown
+                 * before it is written (5-VU-AU-CLIC-F4); null shows none.
+                 * Nothing is written here: the next read has the last word.
+                 */
+                showFilmPosition(
+                    playlistId: string,
+                    filmId: number,
+                    row: PlaybackPositionData | null
+                ): void {
+                    const key = `vod_${filmId}`;
+                    const shown = store.playbackPositions();
+                    if (
+                        store.positionsPlaylistId() !== playlistId ||
+                        (shown.get(key) ?? null) === row
+                    )
+                        return;
+                    const positions = new Map(shown);
+                    if (row) positions.set(key, row);
+                    else positions.delete(key);
+                    // No episode changes: the series keep their rows.
+                    patchState(store, { playbackPositions: positions });
+                },
                 hasSeriesProgress(id: number): boolean {
                     return (store.seriesPositions().get(id)?.length ?? 0) > 0;
+                },
+                /**
+                 * A series' stored positions, for what is asked ahead of its
+                 * sheet (5-FICHES-SAISON-OUVERTE-AVANT-F4): those in memory
+                 * when they are this playlist's, else one local read — a card
+                 * of the home page may be another playlist's. A failed read
+                 * has none: the sheet's first season is asked, as before.
+                 */
+                async seriesRowsAhead(
+                    playlistId: string,
+                    seriesId: number
+                ): Promise<readonly PlaybackPositionData[]> {
+                    if (
+                        store.positionsPlaylistId() === playlistId &&
+                        store.positionsLoadState() === 'ready'
+                    )
+                        return store.seriesPositions().get(seriesId) ?? [];
+                    try {
+                        return await dataSource.getSeriesPlaybackPositions(
+                            playlistId,
+                            seriesId
+                        );
+                    } catch {
+                        return [];
+                    }
                 },
                 async savePosition(
                     playlistId: string,

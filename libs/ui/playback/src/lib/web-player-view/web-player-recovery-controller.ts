@@ -42,6 +42,13 @@ export interface WebPlayerRecoveryControllerDeps {
     /** The device says now it has no network. */
     readonly offline: () => boolean;
     readonly emitPlaybackFailed: (code: PlaybackDiagnosticCode) => void;
+    /**
+     * 3R-FILM-COUPE-REPART-SEUL-F1: true when a cut film is being brought
+     * back — the failure stays unsaid until that is given up.
+     */
+    readonly tryCutRestart?: (issue: PlaybackDiagnostic) => boolean;
+    /** The player took its failure back. */
+    readonly recovered?: () => void;
 }
 
 /**
@@ -167,6 +174,7 @@ export class WebPlayerRecoveryController {
         if (!issue) {
             recoverySession.settle(binding);
             this.clearDiagnostic();
+            this.deps.recovered?.();
             return;
         }
         if (this.deps.tryAutoLiveFormat?.(issue)) {
@@ -178,6 +186,16 @@ export class WebPlayerRecoveryController {
         if (!recoverySession.recordFailure(binding)) {
             return;
         }
+        // The last picture stays: the engine is let go at the restart only.
+        if (this.deps.tryCutRestart?.(issue)) return;
+        this.showFailure(issue);
+    }
+
+    showFailure(issue: PlaybackDiagnostic): void {
+        // A film opened again that stays silent is given up without a word of
+        // its player: its start is over, or « Réessayer » would do nothing.
+        const binding = this.deps.recoverySession.activeBinding();
+        if (binding) this.deps.recoverySession.recordFailure(binding);
         this.failedOffline =
             readsOverNetwork(issue.sourceUrl) && this.deps.offline();
         this.diagnosticOwnerToken.set(this.diagnosticIntentToken());
@@ -185,11 +203,13 @@ export class WebPlayerRecoveryController {
         this.deps.emitPlaybackFailed(issue.code);
     }
 
-    retryPlayback(): void {
+    /** False when nothing plays here that could start again. */
+    retryPlayback(): boolean {
         if (!this.deps.recoverySession.beginRetry()) {
-            return;
+            return false;
         }
         this.deps.reloadToken.update((value) => value + 1);
+        return true;
     }
 
     syncSession(): void {

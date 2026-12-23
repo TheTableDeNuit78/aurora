@@ -3,12 +3,13 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
-    trackCrossPortalSimilar,
 } from '@iptvnator/services';
 import {
     normalizeTitleKeys,
     XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
+import { trackOtherAccountsSimilar } from '../other-accounts-similar';
+import { injectShownRecommendations } from '../shown-recommendations.util';
 import {
     SimilarCatalogItem,
     matchRecommendationsToCatalog,
@@ -74,15 +75,21 @@ export class VodDetailsSimilarService {
             : [];
     });
 
+    /** Without the films hidden by hand (3R-SIMILAIRES-TITRE-MASQUE-F3). */
+    private readonly recommendations = injectShownRecommendations(
+        'vod',
+        () => this.vodInfo()?.tmdb_recommendations
+    );
+
     /** TMDB recommendations matched against the loaded VOD catalog. */
     readonly similarItems = computed<SimilarCatalogItem[]>(() => {
-        const info = this.vodInfo();
-        if (!info?.tmdb_recommendations?.length) {
+        const recommendations = this.recommendations();
+        if (!recommendations.length) {
             return [];
         }
 
         return matchRecommendationsToCatalog(
-            info.tmdb_recommendations,
+            recommendations,
             this.scopedVodStreams(),
             {
                 excludeId: this.routeContentId(),
@@ -92,13 +99,8 @@ export class VodDetailsSimilarService {
     });
 
     /** Recommendations found in the user's OTHER portals (Electron only). */
-    private readonly crossPortalItems = trackCrossPortalSimilar(
-        this.crossPortalSimilar,
-        () => ({
-            recommendations: this.vodInfo()?.tmdb_recommendations,
-            type: 'movie',
-            excludePlaylistId: this.xtreamStore.currentPlaylist()?.id,
-        })
+    private readonly crossPortalItems = trackOtherAccountsSimilar('movie', () =>
+        this.recommendations()
     );
 
     readonly similarInPortals = computed<CrossPortalSimilarItem[]>(() => {
