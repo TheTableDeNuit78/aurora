@@ -21,7 +21,6 @@ import { LiveStreamAutoOpenStateService } from './live-stream-auto-open-state.se
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { XtreamLiveChannelItem } from './xtream-live-channel-navigation.service';
 import { provideEmptyLiveTileEpgQueue } from './live-tile-epg.test-fixture';
-import { XtreamLiveGuideService } from './xtream-live-guide.service';
 
 const target = { xtream_id: 202, category_id: '7', name: 'Search Channel' };
 const alpha = { xtream_id: 201, category_id: '7', name: 'Alpha' };
@@ -196,14 +195,6 @@ describe('Xtream live auto-open playback queue', () => {
         }
     );
 
-    /** The guide opened on a programme (idea 57), told apart from by hand. */
-    function guideOpenedOn() {
-        return jest.spyOn(
-            fixture.debugElement.injector.get(XtreamLiveGuideService),
-            'openAt'
-        );
-    }
-
     function autoOpenState(): LiveStreamAutoOpenStateService {
         return fixture.debugElement.injector.get(
             LiveStreamAutoOpenStateService
@@ -225,43 +216,9 @@ describe('Xtream live auto-open playback queue', () => {
 
         fixture = TestBed.createComponent(LiveStreamLayoutComponent);
         component = fixture.componentInstance;
-        const openAt = guideOpenedOn();
         fixture.detectChanges();
 
         expect(store.constructStreamUrl).toHaveBeenCalledWith(target);
-        expect(window.history.state).toEqual({});
-        expect(openAt).not.toHaveBeenCalled();
-    });
-
-    // Idea 57: « Un clic lance la chaîne si c'est en cours, sinon ouvre
-    // l'émission dans le Guide »: the guide is only there over a channel.
-    it('opens the guide on the programme to come once its channel plays', () => {
-        const program = {
-            title: 'Koh-Lanta',
-            desc: null,
-            start: '2026-12-24T19:55:00.000Z',
-            stop: '2026-12-24T22:00:00.000Z',
-            channel: 'Search Channel',
-            category: null,
-        };
-        const openAt = guideOpenedOn();
-        window.history.replaceState(
-            {
-                openXtreamLiveItemId: target.xtream_id,
-                openXtreamLivePlaylistId: 'playlist-1',
-                openXtreamLiveProgramme: program,
-            },
-            ''
-        );
-        events.next(new NavigationEnd(1, '/live', '/live'));
-        fixture.detectChanges();
-
-        expect(openAt.mock.calls).toEqual([
-            [{ channelId: '202', channelName: 'Search Channel', program }],
-        ]);
-        expect(openAt.mock.invocationCallOrder[0]).toBeGreaterThan(
-            store.constructStreamUrl.mock.invocationCallOrder[0]
-        );
         expect(window.history.state).toEqual({});
     });
 

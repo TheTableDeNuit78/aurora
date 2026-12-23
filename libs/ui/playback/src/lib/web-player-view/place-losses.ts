@@ -31,6 +31,11 @@ export class PlaceLosses {
         return true;
     }
 
+    /** Those of the last `withinMs`, oldest first: what the PC tells its phone. */
+    within(withinMs: number, nowMs: number): AuroraElsewhereStop[] {
+        return this.losses.filter(({ at }) => nowMs - at < withinMs);
+    }
+
     /** Whether the provider may still count this stop. */
     mayCount(stop: AuroraElsewhereStop): boolean {
         return !this.losses.some(

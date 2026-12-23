@@ -1282,7 +1282,7 @@ its term at each letter on the account's search
 writes it to the URL as `q` once the typing has paused for
 `SEARCH_INPUT_DEBOUNCE_MS` (300 ms, `WorkspaceShellSearchSyncService`).
 `SearchResultsComponent` runs `executeSearch` as soon as the applied term
-reaches the store, from two letters on, which calls the `dbSearchContent`
+reaches the store, from three letters on, which calls the `dbSearchContent`
 bridge method once (`XtreamStore.searchContent`). A newer term supersedes a
 query still in flight: its result is dropped by the store's request version.
 On the PC only one query runs at a time: of the terms typed meanwhile, the
@@ -1362,8 +1362,8 @@ until the settle). `domMutations` and `cdTicks` are split at the renderer's
 keydown stamps. `ipcCalls`, `queryCalls` (`dbSearchContent` calls) and
 `sqlStatements` are differences of the main-process samples taken just
 before each key, so their boundaries sit a few milliseconds before the
-renderer's. The first key shows zeros (one letter searches nothing), and
-each key from the second on at most one
+renderer's. The first two keys show zeros (a term under three letters
+searches nothing), and each key from the third on at most one
 `dbSearchContent` call and its statement, even when a later key supersedes
 the result: a key typed while a query runs waits for it, and gives its place to
 the next key.
@@ -1515,8 +1515,9 @@ the one `dbGetAllCategories` of before, read once per account and kind
 3 to 9: a search reads the titles written as typed, then those found without
 their accents, two statements each time.
 
-Since 23 Dec 2026 two letters search too (« M6 »: `short-search-term.util.ts`),
-so `sy` adds a fifth search.
+Since the title index (ab1b2a81b3, 23 Dec 2026) it goes from 9 to 13: three
+short statements per search (is the index whole, the titles it gives, those
+titles) where two read every title of the account, 51.2 ms before, 3.4 after.
 
 ## `renderer.initialBytes`
 
@@ -1863,7 +1864,8 @@ jobs since #1816 and in all 18 iterations of three runs of #1899. They guarded
 the debounce until 22 Dec 2026; since the search follows
 [each letter](#each-letter) they guard one query per letter, from the third
 on: a second query for the same term, or a category list read again at each
-letter, raises them. They read 5 and 9 since then.
+letter, raises them. They read 5 and 9 since then, 5 and 13 since the title
+index.
 Like the entries in the table they carry the
 guard-only note: #1899 halved the J4 wall clock without moving either.
 
@@ -1875,6 +1877,14 @@ show what the database holds without waiting for the provider's account check
 had been over its old value of 3,302 for weeks, and its note says what is
 known of the difference. `open-source/renderer.cdTicksToFirstPage` stays at 8:
 most iterations read 7, one run of the day still read 8 twice.
+
+Five entries of J1 and J3 moved on 23 Dec 2026 (run 51248434780), each with
+its reason in its note: `launch/renderer.ipcCallsToFirstCard` up to 19 (the
+two reads of the Firebase backup), `launch/renderer.cdTicksToFirstCard` down
+to 7, `launch/renderer.domMutationsToFirstCard` down to 809,
+`playback/renderer.domMutationsToPlaying` up to 1,189, slack 37 (one waiting
+ring), and `playback/renderer.layoutShiftScore` up to 0.321 (the guide ribbon
+under the player).
 
 Being deterministic is not the same as being validated. Principle 3 of the
 plan promotes a counter to a guardrail once a PR has shown that lowering it

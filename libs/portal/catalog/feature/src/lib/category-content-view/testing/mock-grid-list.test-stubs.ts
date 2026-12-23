@@ -69,8 +69,6 @@ export class MockGridListComponent {
     readonly searchTerm = input<string>('');
     readonly type = input<string>('');
     readonly auroraCards = input(false);
-    /** The rows near the screen only (5-FICHE-QUITTEE-LISTE-REVIENT-F3). */
-    readonly nearRows = input(false);
     /** The list view (C61 2 B). */
     readonly listRows = input(false);
     /** The cards' stars (C68 A). */
