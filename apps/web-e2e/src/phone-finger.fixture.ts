@@ -48,3 +48,31 @@ export async function glisserSurLImage(
     }));
     await passerLeDoigt(page, points, avantDeLacher);
 }
+
+/**
+ * Le geste ne coupe pas la vidéo qui joue : ni rechargée (« emptied »), ni
+ * arrêtée (« pause »), et elle avance encore après lui.
+ */
+export async function sansCoupure(
+    page: Page,
+    geste: () => Promise<void>
+): Promise<void> {
+    const video = page.locator('video').first();
+    const temps = () => video.evaluate((v: HTMLVideoElement) => v.currentTime);
+    const elleAvance = async () => {
+        const depuis = await temps();
+        await expect.poll(temps).toBeGreaterThan(depuis);
+    };
+    await elleAvance();
+    await video.evaluate((v) => {
+        v.dataset['coupures'] = '';
+        for (const nom of ['emptied', 'pause']) {
+            v.addEventListener(nom, () => {
+                v.dataset['coupures'] += `${nom} `;
+            });
+        }
+    });
+    await geste();
+    await elleAvance();
+    await expect(video).toHaveAttribute('data-coupures', '');
+}

@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { fulfillBytes, makeSoundClip } from './phone-relay.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
     addXtreamPortal,
@@ -431,6 +432,14 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         page,
     }) => {
         test.setTimeout(150_000);
+        // Un film en couleurs : ses barres noires se voient sur les images.
+        const enCouleurs = makeSoundClip({ indexFirst: true });
+        await page.route(
+            (url) =>
+                url.origin === MOCK_SERVER &&
+                url.pathname.startsWith('/movie/'),
+            (route) => fulfillBytes(route, enCouleurs)
+        );
         await lireUnFilm(page);
         await expect(lecteur(page)).toHaveClass(/player-shell--phone/);
         await toutLEcran(page, DEBOUT);

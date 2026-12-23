@@ -1,5 +1,5 @@
 {
- "source": "578b8b06b22d33bcf9bc9e777a4253ff417e529d",
+ "source": "99035fb51522a5c5e77dca2b2fc43d89c1abef71",
  "lots": [
   "commit",
   "player-controls.component.surface.spec.ts",
@@ -20,15 +20,6 @@
     "reglage-speed.png",
     "reglage-subtitles.png",
     "pause-film-couche.png"
-   ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "langues-arrivees.png"
    ]
   },
   {
@@ -67,31 +58,9 @@
     "glisser-chaine-apres.png",
     "glisser-chaine-avant.png"
    ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-series-playback.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 6,
-   "images": [
-    "pause-phone-915.png",
-    "pause-phone-667.png"
-   ]
   }
  ],
  "fausses": [
-  {
-   "id": "cases-tel-coin",
-   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "le bouton pause du mini ne grandit plus avec lui",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-    "de": 258,
-    "a": 260
-   }
-  },
   {
    "id": "cases-tel-geste-vif",
    "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
@@ -100,8 +69,20 @@
    "nom": "un geste vif ne suffit plus : l'image remonte",
    "lieu": {
     "fichier": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-    "de": 345,
-    "a": 347
+    "de": 355,
+    "a": 357
+   }
+  },
+  {
+   "id": "cases-tel-coupure",
+   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "tirée vers le bas, la vidéo s'arrête",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/phone-finger.fixture.ts",
+    "de": 76,
+    "a": 78
    }
   },
   {
@@ -112,32 +93,8 @@
    "nom": "le 3e toucher n'ajoute plus 10 s",
    "lieu": {
     "fichier": "apps/web-e2e/src/aurora-telephone-verrou.e2e.ts",
-    "de": 348,
-    "a": 365
-   }
-  },
-  {
-   "id": "cases-tel-chaine-glissee",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "le doigt vers la gauche passe à la chaîne d'avant",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 392,
-    "a": 403
-   }
-  },
-  {
-   "id": "cases-tel-sous-titres",
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "l'icône des sous-titres ouvre le réglage de la vitesse",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-    "de": 690,
-    "a": 698
+    "de": 349,
+    "a": 367
    }
   }
  ],

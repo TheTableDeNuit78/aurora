@@ -1,12 +1,12 @@
 diff --git a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
-index 2f06cc45..f3276648 100644
+index 283f453f..f3276648 100644
 --- a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
 +++ b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
 @@ -1,7 +1,6 @@
  import type { Locator, Page } from '@playwright/test';
  import { expect, test } from './fixtures';
  import { chainesQuiJouent } from './live-channels-playing.fixture';
--import { glisserSurLImage } from './phone-finger.fixture';
+-import { glisserSurLImage, sansCoupure } from './phone-finger.fixture';
  import { configureMockProviderBackend } from './provider-target-route';
  import {
      addXtreamPortal,
@@ -19,7 +19,7 @@ index 2f06cc45..f3276648 100644
              // La chaîne joue : tombée, le mini n'aurait pas de pause (le
              // test « une chaîne tombée » plus bas).
              await chainesQuiJouent(page);
-@@ -302,32 +301,8 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
+@@ -302,34 +301,8 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                  page.locator('video[data-marque="chaine-0"]')
              ).toHaveCount(1);
  
@@ -34,38 +34,43 @@ index 2f06cc45..f3276648 100644
 -            );
 -            await toutLEcran(page, DEBOUT);
 -            await expect(mini(page)).toHaveCount(0);
--            await glisserSurLImage(
--                page,
--                { x: 0.5, y: 0.3 },
--                { x: 0.5, y: 0.7 },
--                async () => {
--                    await expect.poll(yDuLecteur).toBeGreaterThan(250);
--                    await page.screenshot({
--                        path: testInfo.outputPath('tirer-une-chaine.png'),
--                    });
--                }
--            );
-+            await reduire(page);
-             await expect(mini(page)).toBeVisible();
+-            await sansCoupure(page, async () => {
+-                await glisserSurLImage(
+-                    page,
+-                    { x: 0.5, y: 0.3 },
+-                    { x: 0.5, y: 0.7 },
+-                    async () => {
+-                        await expect.poll(yDuLecteur).toBeGreaterThan(250);
+-                        await page.screenshot({
+-                            path: testInfo.outputPath('tirer-une-chaine.png'),
+-                        });
+-                    }
+-                );
+-                await expect(mini(page)).toBeVisible();
+-            });
 -            await expect(
 -                page.locator('video[data-marque="chaine-0"]')
 -            ).toHaveCount(1);
++            await reduire(page);
++            await expect(mini(page)).toBeVisible();
              await (await boutonDuMini(page, 'mini-close')).click();
              await expect(lecteur(page)).toHaveCount(0);
              await expect(page.locator('video')).toHaveCount(0);
-@@ -345,22 +320,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
+@@ -347,24 +320,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                  page.locator('video[data-marque="chaine-0"]')
              ).toHaveCount(1);
  
 -            // En grand, puis d'un geste vif : un bout de chemin suffit.
 -            await (await boutonDuMini(page, 'mini-expand')).click();
 -            await toutLEcran(page, DEBOUT);
--            await glisserSurLImage(
--                page,
--                { x: 0.5, y: 0.3 },
--                { x: 0.5, y: 0.5 }
--            );
--            await expect(mini(page)).toBeVisible();
+-            await sansCoupure(page, async () => {
+-                await glisserSurLImage(
+-                    page,
+-                    { x: 0.5, y: 0.3 },
+-                    { x: 0.5, y: 0.5 }
+-                );
+-                await expect(mini(page)).toBeVisible();
+-            });
 -            await expect(
 -                page.locator('video[data-marque="chaine-0"]')
 -            ).toHaveCount(1);
@@ -76,7 +81,7 @@ index 2f06cc45..f3276648 100644
              // Une autre chaîne touchée sous le mini joue en grand.
              // Une chaîne d'une autre catégorie : la liste est restée sur
              // « Tout » (sa catégorie, Newsroom, n'en a que deux).
-@@ -381,44 +340,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
+@@ -385,44 +340,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
              await changerDeChaine(page, 'before');
              await expect(nom).toHaveText(jouee);
  
@@ -122,10 +127,16 @@ index 2f06cc45..f3276648 100644
              // les chaînes disent « Tourne ton téléphone » : la chaîne s'est
              // touchée debout, puis le téléphone se couche avec elle.
 diff --git a/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
-index 6d53b9a4..cd93acd4 100644
+index 77be193d..cd93acd4 100644
 --- a/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
 +++ b/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
-@@ -6,7 +6,6 @@ import {
+@@ -1,13 +1,11 @@
+ import type { Locator, Page } from '@playwright/test';
+ import { expect, test } from './fixtures';
+-import { fulfillBytes, makeSoundClip } from './phone-relay.fixture';
+ import { configureMockProviderBackend } from './provider-target-route';
+ import {
+     addXtreamPortal,
      interceptXtreamRequests,
      MOCK_SERVER,
      playFirstSeriesEpisodeUpright,
@@ -133,7 +144,7 @@ index 6d53b9a4..cd93acd4 100644
      rewriteSeriesEpisodesToMp4,
      routeEpisodeClip,
      routeMovieClip,
-@@ -53,9 +52,6 @@ async function ficheEnMp4(page: Page): Promise<void> {
+@@ -54,9 +52,6 @@ async function ficheEnMp4(page: Page): Promise<void> {
          const response = await route.fetch({ url: url.toString() });
          const body = await response.json();
          body.payload.movie_data.container_extension = 'mp4';
@@ -143,7 +154,7 @@ index 6d53b9a4..cd93acd4 100644
          await route.fulfill({ response, json: body });
      });
  }
-@@ -107,23 +103,6 @@ async function reduire(page: Page): Promise<void> {
+@@ -108,23 +103,6 @@ async function reduire(page: Page): Promise<void> {
      }).toPass({ timeout: 15_000 });
  }
  
@@ -167,16 +178,24 @@ index 6d53b9a4..cd93acd4 100644
  /** Le lecteur couvre tout l'écran, à (0, 0), en noir. */
  async function toutLEcran(
      page: Page,
-@@ -430,7 +409,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
+@@ -431,15 +409,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
      test('un film, debout, tourné, en mini et rouvert : tout l’écran en noir, ‹, le titre, le temps et les pastilles à leur place ; illisible, la barre du haut au-dessus de l’écran d’erreur', async ({
          page,
      }) => {
 -        test.setTimeout(150_000);
+-        // Un film en couleurs : ses barres noires se voient sur les images.
+-        const enCouleurs = makeSoundClip({ indexFirst: true });
+-        await page.route(
+-            (url) =>
+-                url.origin === MOCK_SERVER &&
+-                url.pathname.startsWith('/movie/'),
+-            (route) => fulfillBytes(route, enCouleurs)
+-        );
 +        test.setTimeout(120_000);
          await lireUnFilm(page);
          await expect(lecteur(page)).toHaveClass(/player-shell--phone/);
          await toutLEcran(page, DEBOUT);
-@@ -641,10 +620,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
+@@ -650,10 +620,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
          // sur le lecteur, quand j'appuie ça change le format ») : le film 16:9
          // sur l'écran plus large du téléphone, un toucher le remplit.
          const format = page.getByTestId('player-controls-picture-format');
@@ -188,7 +207,7 @@ index 6d53b9a4..cd93acd4 100644
          await expect(format).toBeVisible();
          await page.screenshot({
              path: test.info().outputPath('format-entiere.png'),
-@@ -669,7 +645,6 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
+@@ -678,7 +645,6 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
              path: test.info().outputPath('format-debout.png'),
          });
          await expect(format).toHaveCount(0);
@@ -196,7 +215,7 @@ index 6d53b9a4..cd93acd4 100644
          await expect(film).toHaveCSS('object-fit', 'contain');
          await page.setViewportSize(TOURNE);
          await expect(sousTitres).toBeVisible();
-@@ -677,68 +652,20 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
+@@ -686,68 +652,20 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
          await expect(format).toBeVisible();
          await expect(film).toHaveCSS('object-fit', 'cover');
  
@@ -279,17 +298,21 @@ index 6d53b9a4..cd93acd4 100644
          // 3R-TEL-ERREUR-LECTEUR-CHEVAUCHE-F5 (la capture de Hugo, 10 déc. 2026
          // à 02:00, Prison Break S01E11) : ‹, le titre, « Sur la télé » et la
 diff --git a/apps/web-e2e/src/aurora-telephone-mini.e2e.ts b/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
-index e568434e..8ba574c7 100644
+index a603ec36..8ba574c7 100644
 --- a/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
 +++ b/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
-@@ -1,6 +1,5 @@
+@@ -1,10 +1,5 @@
  import type { Page } from '@playwright/test';
  import { expect, test } from './fixtures';
--import { glisserSurLImage, passerLeDoigt } from './phone-finger.fixture';
+-import {
+-    glisserSurLImage,
+-    passerLeDoigt,
+-    sansCoupure,
+-} from './phone-finger.fixture';
  import { configureMockProviderBackend } from './provider-target-route';
  import {
      addXtreamPortal,
-@@ -111,18 +110,38 @@ async function reduire(page: Page): Promise<void> {
+@@ -115,18 +110,38 @@ async function reduire(page: Page): Promise<void> {
      }).toPass({ timeout: 15_000 });
  }
  
@@ -337,7 +360,7 @@ index e568434e..8ba574c7 100644
  
  /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
  async function boutonDuMini(page: Page, testId: string) {
-@@ -134,50 +153,14 @@ async function boutonDuMini(page: Page, testId: string) {
+@@ -138,50 +153,14 @@ async function boutonDuMini(page: Page, testId: string) {
      return bouton;
  }
  
@@ -394,7 +417,7 @@ index e568434e..8ba574c7 100644
  }
  
  test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
-@@ -204,7 +187,7 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
+@@ -208,7 +187,7 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
      test('‹ : le même film en petit, en bas à droite dans l’écran, avec ses 6 commandes, plus grandes une fois agrandi ; 2e retour, « en grand » ramène la fiche gardée, sans la recharger, même après une autre fiche ouverte ; ✕ : plus aucun film dans la page', async ({
          page,
      }, testInfo) => {
@@ -403,7 +426,7 @@ index e568434e..8ba574c7 100644
          await lesFilms(page);
          const nom = await ouvrirFiche(page, 0);
          const adresse = page.url();
-@@ -248,24 +231,6 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
+@@ -252,24 +231,6 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
          await expect(page.locator('[data-testid="mini-resize"]')).toBeVisible();
          // La maquette : 40, 46 et 40 px à l'ouverture (212 px de large).
          await expect.poll(() => largeursDuMilieu(page)).toEqual([40, 46, 40]);
@@ -428,7 +451,7 @@ index e568434e..8ba574c7 100644
  
          // 2e retour : la fiche part, le mini reste ; « en grand » ramène la
          // fiche gardée, sans la recharger.
-@@ -292,15 +257,20 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
+@@ -296,31 +257,33 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
          await page.locator('video').evaluate((video: HTMLVideoElement) => {
              video.currentTime = 0;
          });
@@ -452,7 +475,20 @@ index e568434e..8ba574c7 100644
          });
          await expect.poll(haut).toBe(0);
          await expect(mini(page)).toHaveCount(0);
-@@ -314,7 +284,6 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
+-        await sansCoupure(page, async () => {
+-            await tirer(page, 0.4, async () => {
+-                await expect.poll(haut).toBe(Math.round(DEBOUT.height * 0.4));
+-                await page.screenshot({
+-                    path: testInfo.outputPath('tirer-vers-le-bas.png'),
+-                });
++        await tirer(page, 0.4, async () => {
++            await expect.poll(haut).toBe(Math.round(DEBOUT.height * 0.4));
++            await page.screenshot({
++                path: testInfo.outputPath('tirer-vers-le-bas.png'),
+             });
+-            await expect(mini(page)).toBeVisible();
+         });
++        await expect(mini(page)).toBeVisible();
          await expect(page.locator('video[data-marque="le-film"]')).toHaveCount(
              1
          );
@@ -460,14 +496,19 @@ index e568434e..8ba574c7 100644
          await expect.poll(() => largeursDuMilieu(page)).toEqual([48, 56, 48]);
          await page.screenshot({
              path:
-@@ -340,17 +309,6 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
+@@ -346,22 +309,6 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
              1
          );
  
 -        // D'un geste vif, un bout de chemin suffit ; en grand, ‹ marche
--        // toujours.
--        await tirer(page, 0.2);
--        await expect(mini(page)).toBeVisible();
+-        // toujours. Le film repris à son début : il ne dure que 30 s.
+-        await page.locator('video').evaluate((video: HTMLVideoElement) => {
+-            video.currentTime = 0;
+-        });
+-        await sansCoupure(page, async () => {
+-            await tirer(page, 0.2);
+-            await expect(mini(page)).toBeVisible();
+-        });
 -        await expect(page.locator('video[data-marque="le-film"]')).toHaveCount(
 -            1
 -        );
@@ -493,7 +534,7 @@ index 4c5873de..3d490d8b 100644
              // « French » : le film passe au relais, une fois, et le français
              // s'affiche dès que le relais liste ses sous-titres.
 diff --git a/apps/web-e2e/src/aurora-telephone-verrou.e2e.ts b/apps/web-e2e/src/aurora-telephone-verrou.e2e.ts
-index 957eaead..6272a4b5 100644
+index 3b412790..6272a4b5 100644
 --- a/apps/web-e2e/src/aurora-telephone-verrou.e2e.ts
 +++ b/apps/web-e2e/src/aurora-telephone-verrou.e2e.ts
 @@ -1,6 +1,5 @@
@@ -542,16 +583,19 @@ index 957eaead..6272a4b5 100644
  
  /** Le film repris à son début, entre deux parties : il ne dure que 30 s. */
  const reprendreAuDebut = (page: Page) =>
-@@ -329,44 +350,33 @@ test.describe('@telephone le cadenas du lecteur au téléphone', () => {
+@@ -329,46 +350,33 @@ test.describe('@telephone le cadenas du lecteur au téléphone', () => {
  
          // Idée 173 (Hugo, 22 déc. 2026 : « le double tap, soit à gauche, soit
          // à droite de l'écran, à avance ou au recul du 10 secondes, mais
 -        // n'enlève plus le mode plein écran ») : chaque toucher de plus, 10 s
--        // de plus ; les commandes restent cachées ; au milieu, deux touchers ne quittent rien non plus. Refait
+-        // de plus ; les commandes restent cachées ; au milieu, deux touchers
+-        // ne quittent rien non plus. Refait si la machine, chargée, a séparé
+-        // les deux de plus de 300 ms. Une sortie, même brève, se lirait plus
+-        // bas (appelsOrientation).
 +        // n'enlève plus le mode plein écran ») : les commandes restent
 +        // cachées ; au milieu, deux touchers ne quittent rien non plus. Refait
-         // si la machine, chargée, a séparé les deux de plus de 300 ms. Une
-         // sortie, même brève, se lirait plus bas (appelsOrientation).
++        // si la machine, chargée, a séparé les deux de plus de 300 ms. Une
++        // sortie, même brève, se lirait plus bas (appelsOrientation).
          await expect(dock(page)).not.toHaveClass(
              /player-controls__bar--visible/,
              { timeout: 10_000 }
@@ -576,7 +620,8 @@ index 957eaead..6272a4b5 100644
 -                for (let n = 0; n < touchers; n++) {
 -                    await toucherLaVue(page, x, 0.3);
 -                }
--                expect(await saut.allInnerTexts()).toEqual([dit]);
+-                // Il ne reste que 700 ms : son image aussitôt.
+-                await expect(saut).toHaveText(dit, { timeout: 600 });
 -                await page.screenshot({
 -                    path: test
 -                        .info()

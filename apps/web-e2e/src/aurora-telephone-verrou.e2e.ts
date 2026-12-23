@@ -330,9 +330,10 @@ test.describe('@telephone le cadenas du lecteur au téléphone', () => {
         // Idée 173 (Hugo, 22 déc. 2026 : « le double tap, soit à gauche, soit
         // à droite de l'écran, à avance ou au recul du 10 secondes, mais
         // n'enlève plus le mode plein écran ») : chaque toucher de plus, 10 s
-        // de plus ; les commandes restent cachées ; au milieu, deux touchers ne quittent rien non plus. Refait
-        // si la machine, chargée, a séparé les deux de plus de 300 ms. Une
-        // sortie, même brève, se lirait plus bas (appelsOrientation).
+        // de plus ; les commandes restent cachées ; au milieu, deux touchers
+        // ne quittent rien non plus. Refait si la machine, chargée, a séparé
+        // les deux de plus de 300 ms. Une sortie, même brève, se lirait plus
+        // bas (appelsOrientation).
         await expect(dock(page)).not.toHaveClass(
             /player-controls__bar--visible/,
             { timeout: 10_000 }
@@ -353,7 +354,8 @@ test.describe('@telephone le cadenas du lecteur au téléphone', () => {
                 for (let n = 0; n < touchers; n++) {
                     await toucherLaVue(page, x, 0.3);
                 }
-                expect(await saut.allInnerTexts()).toEqual([dit]);
+                // Il ne reste que 700 ms : son image aussitôt.
+                await expect(saut).toHaveText(dit, { timeout: 600 });
                 await page.screenshot({
                     path: test
                         .info()

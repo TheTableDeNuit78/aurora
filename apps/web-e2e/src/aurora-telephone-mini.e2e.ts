@@ -1,6 +1,10 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { glisserSurLImage, passerLeDoigt } from './phone-finger.fixture';
+import {
+    glisserSurLImage,
+    passerLeDoigt,
+    sansCoupure,
+} from './phone-finger.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
     addXtreamPortal,
@@ -304,13 +308,15 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
         });
         await expect.poll(haut).toBe(0);
         await expect(mini(page)).toHaveCount(0);
-        await tirer(page, 0.4, async () => {
-            await expect.poll(haut).toBe(Math.round(DEBOUT.height * 0.4));
-            await page.screenshot({
-                path: testInfo.outputPath('tirer-vers-le-bas.png'),
+        await sansCoupure(page, async () => {
+            await tirer(page, 0.4, async () => {
+                await expect.poll(haut).toBe(Math.round(DEBOUT.height * 0.4));
+                await page.screenshot({
+                    path: testInfo.outputPath('tirer-vers-le-bas.png'),
+                });
             });
+            await expect(mini(page)).toBeVisible();
         });
-        await expect(mini(page)).toBeVisible();
         await expect(page.locator('video[data-marque="le-film"]')).toHaveCount(
             1
         );
@@ -341,9 +347,14 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
         );
 
         // D'un geste vif, un bout de chemin suffit ; en grand, ‹ marche
-        // toujours.
-        await tirer(page, 0.2);
-        await expect(mini(page)).toBeVisible();
+        // toujours. Le film repris à son début : il ne dure que 30 s.
+        await page.locator('video').evaluate((video: HTMLVideoElement) => {
+            video.currentTime = 0;
+        });
+        await sansCoupure(page, async () => {
+            await tirer(page, 0.2);
+            await expect(mini(page)).toBeVisible();
+        });
         await expect(page.locator('video[data-marque="le-film"]')).toHaveCount(
             1
         );

@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { chainesQuiJouent } from './live-channels-playing.fixture';
-import { glisserSurLImage } from './phone-finger.fixture';
+import { glisserSurLImage, sansCoupure } from './phone-finger.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
     addXtreamPortal,
@@ -313,18 +313,20 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             );
             await toutLEcran(page, DEBOUT);
             await expect(mini(page)).toHaveCount(0);
-            await glisserSurLImage(
-                page,
-                { x: 0.5, y: 0.3 },
-                { x: 0.5, y: 0.7 },
-                async () => {
-                    await expect.poll(yDuLecteur).toBeGreaterThan(250);
-                    await page.screenshot({
-                        path: testInfo.outputPath('tirer-une-chaine.png'),
-                    });
-                }
-            );
-            await expect(mini(page)).toBeVisible();
+            await sansCoupure(page, async () => {
+                await glisserSurLImage(
+                    page,
+                    { x: 0.5, y: 0.3 },
+                    { x: 0.5, y: 0.7 },
+                    async () => {
+                        await expect.poll(yDuLecteur).toBeGreaterThan(250);
+                        await page.screenshot({
+                            path: testInfo.outputPath('tirer-une-chaine.png'),
+                        });
+                    }
+                );
+                await expect(mini(page)).toBeVisible();
+            });
             await expect(
                 page.locator('video[data-marque="chaine-0"]')
             ).toHaveCount(1);
@@ -348,12 +350,14 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             // En grand, puis d'un geste vif : un bout de chemin suffit.
             await (await boutonDuMini(page, 'mini-expand')).click();
             await toutLEcran(page, DEBOUT);
-            await glisserSurLImage(
-                page,
-                { x: 0.5, y: 0.3 },
-                { x: 0.5, y: 0.5 }
-            );
-            await expect(mini(page)).toBeVisible();
+            await sansCoupure(page, async () => {
+                await glisserSurLImage(
+                    page,
+                    { x: 0.5, y: 0.3 },
+                    { x: 0.5, y: 0.5 }
+                );
+                await expect(mini(page)).toBeVisible();
+            });
             await expect(
                 page.locator('video[data-marque="chaine-0"]')
             ).toHaveCount(1);
