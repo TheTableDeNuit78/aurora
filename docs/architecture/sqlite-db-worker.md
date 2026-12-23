@@ -900,7 +900,8 @@ process environment.
 
 ### The phone's worker
 
-`node apps/electron-backend/build-phone-worker.js` builds the same
+`node apps/electron-backend/build-phone-worker.js`, which
+`mobile-shell/scripts/bundle-pwa.sh` runs for the app, builds the same
 `database.worker.ts` for the page of the phone's app, into
 `dist/apps/phone-worker/phone-base.worker.js`, with the handlers of seven files
 of `events/database/` in front of it (`phone-worker.ts`). The page posts

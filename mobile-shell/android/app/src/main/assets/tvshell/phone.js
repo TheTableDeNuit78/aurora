@@ -92,6 +92,39 @@
         true
     );
 
+    /**
+     * How many pauses the page asked for, and has not heard of yet. Any other is the browser's own: an
+     * alarm rings, another app takes the sound. Android gives it back, and the browser would go on by
+     * itself: held, as after a call (4.44). A film of Android's has a `pause` of its own, and does the
+     * same (FilmPlayer).
+     */
+    var pauses = new WeakMap();
+    var pause = HTMLMediaElement.prototype.pause;
+    function pauseIt() {
+        if (!this.paused) pauses.set(this, (pauses.get(this) || 0) + 1);
+        return pause.apply(this, arguments);
+    }
+    HTMLMediaElement.prototype.pause = pauseIt;
+    document.addEventListener(
+        'pause',
+        function (event) {
+            var media = event.target;
+            if (!isMedia(media) || media.pause !== pauseIt) return;
+            var asked = pauses.get(media) || 0;
+            if (asked) pauses.set(media, asked - 1);
+            else if (!media.ended) receive('pause', []);
+        },
+        true
+    );
+    // Another film in it: the pauses of the one before are never heard of.
+    document.addEventListener(
+        'emptied',
+        function (event) {
+            pauses.delete(event.target);
+        },
+        true
+    );
+
     // --------------- what plays, for Android's buttons and its small window
     /*
      * A WebView has no media session. This one has the browser's shape, so the player fills it as in any
@@ -374,8 +407,8 @@
     }
 
     /**
-     * Only the page plays these again. A call over, Android gives the sound back and the browser goes on
-     * by itself with what the call cut: Hugo wants it paused (C643). The browser does not go through
+     * Only the page plays these again. A call or an alarm over, Android gives the sound back and the browser
+     * goes on by itself with what it cut: Hugo wants it paused (C643). The browser does not go through
      * `play`, the page always does; another film in the same element is free.
      */
     function hold() {
@@ -458,7 +491,7 @@
     function receive(order, args) {
         if (order === 'leave') leave(args[0]);
         else if (order === 'back') hidden = false;
-        // The headphones just went, or the phone rings: nothing goes on, now or after.
+        // The headphones just went, the phone or an alarm rings: nothing goes on, now or after.
         else if (order === 'pause') {
             cut();
             hold();

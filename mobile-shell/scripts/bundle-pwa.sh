@@ -12,6 +12,9 @@ mkdir -p "$DEST"
 # so .gitkeep never ships in the APK.
 find "$DEST" -mindepth 1 ! -path "$DEST/.gitkeep" -delete
 cp -R "$SRC"/. "$DEST"/
+# The worker of the page's database (4.12): its name never changes, and the shell never lets a phone keep it.
+node "$HERE/../../apps/electron-backend/build-phone-worker.js"
+cp "$HERE/../../dist/apps/phone-worker/phone-base.worker.js" "$DEST"/
 # Service worker files are never served by the shell; drop them to keep the APK small.
 rm -f "$DEST"/ngsw-worker.js "$DEST"/ngsw.json "$DEST"/safety-worker.js "$DEST"/worker-basic.min.js
 echo "PWA bundled into $DEST ($(du -sh "$DEST" | cut -f1), $(find "$DEST" -type f | wc -l) files)"

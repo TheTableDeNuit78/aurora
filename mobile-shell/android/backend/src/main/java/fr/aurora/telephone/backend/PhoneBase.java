@@ -25,6 +25,9 @@ public final class PhoneBase {
     /** What a page may send at once: a catalogue is written in slices, never whole. */
     public static final int MAX_BODY_BYTES = 4 * 1024 * 1024;
 
+    /** What SQLite writes back at once by itself (1,000 pages of 4 KB): past it, the file beside only takes room. */
+    static final int MAX_WAL_BYTES = 4 * 1024 * 1024;
+
     private static final int MAX_READY = 128;
     /** SQLite keeps the count of the last write until the next one: any other statement changed nothing. */
     private static final Set<String> WRITES = Set.of("insert", "update", "delete", "replace", "with");
@@ -91,14 +94,19 @@ public final class PhoneBase {
         db = null;
     }
 
-    /** The settings of the computer's own database (libs/shared/database, connection.ts). */
+    /**
+     * The settings of the computer's own database (libs/shared/database, connection.ts), and one for the room a phone
+     * lacks: what a catalogue wrote beside the file does not stay there. The file itself shrinks when titles leave:
+     * this SQLite is built with « auto_vacuum » on, and the page's questions cannot turn it off once a table exists.
+     */
     private void open() {
         if (db != null) return;
         SQLiteConnection opened = new BundledSQLiteDriver().open(path);
         db = opened;
         try {
-            for (String setting : new String[] {"busy_timeout = 5000", "journal_mode = WAL", "synchronous = NORMAL",
-                "foreign_keys = ON", "cache_size = -16000", "temp_store = MEMORY"}) run("PRAGMA " + setting);
+            for (String setting : new String[] {"busy_timeout = 5000", "journal_mode = WAL",
+                "journal_size_limit = " + MAX_WAL_BYTES, "synchronous = NORMAL", "foreign_keys = ON", "cache_size = -16000",
+                "temp_store = MEMORY"}) run("PRAGMA " + setting);
         } catch (RuntimeException e) {
             db = null;
             opened.close();

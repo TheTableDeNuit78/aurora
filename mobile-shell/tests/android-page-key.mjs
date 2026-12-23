@@ -1,4 +1,4 @@
-/** The app's own server answers its page, nobody else, and reads it a film whose sound needs help (3.50).
+/** The app's own server answers its page, nobody else, keeps its database (4.12), and reads it a film whose sound needs help (3.50).
  * Requires a debug APK on a test emulator and ffmpeg-static.
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-page-key.mjs emulator-5554
  */
@@ -8,7 +8,9 @@ import { once } from 'node:events';
 import { createServer, request } from 'node:http';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { _android } from '@playwright/test';
+import { build } from 'esbuild';
 
 const serial = process.argv[2];
 assert.ok(serial?.startsWith('emulator-') && process.env.ANDROID_HOME, 'Set ANDROID_HOME and pass an emulator serial.');
@@ -60,6 +62,21 @@ function vorbisFilm() {
 
 /** Where a track says that its pieces last 1024 samples at 48000 Hz, as the app writes it; -1 nowhere. */
 const lengthSaid = (film) => film.indexOf(Buffer.from('23e3838401458555', 'hex'));
+
+/** The page's side of its database, which nothing in the page opens yet. */
+async function pageDatabase() {
+    const root = fileURLToPath(new URL('../../', import.meta.url));
+    const { outputFiles } = await build({
+        stdin: {
+            contents: "import { openPhoneDatabase } from './phone-database'; globalThis.phoneBase = openPhoneDatabase();",
+            resolveDir: join(root, 'libs/services/src/lib'),
+        },
+        bundle: true,
+        write: false,
+        tsconfig: join(root, 'tsconfig.base.json'),
+    });
+    return outputFiles[0].text;
+}
 
 let reversed;
 let provider;
@@ -121,6 +138,42 @@ try {
     await opened();
     assert.deepEqual(await seen(), letIn, 'after a reload');
     console.log('PASS the page is served, and cannot read the key itself');
+
+    // The worker the app brings, its own SQLite and this phone's browser: a catalogue is written, searched, and stopped on the way.
+    await page.evaluate(await pageDatabase());
+    const COUNT = 20_000;
+    const kept = await page.evaluate(async (count) => {
+        const films = Array.from({ length: count }, (_, at) => ({
+            name: `Été ${at + 1}`, stream_id: at + 1, category_id: '1', stream_icon: '',
+            rating: '5', added: String(1_700_000_000 + at), container_extension: 'mkv',
+        }));
+        const accounts = ['synthetic-whole', 'synthetic-stopped'];
+        for (const id of accounts) {
+            await phoneBase.dbCreatePlaylist({ id, name: id, serverUrl: `http://${id}.example`, username: 'synthetic', password: 'synthetic', type: 'xtream' });
+            await phoneBase.dbSaveCategories(id, [{ category_name: 'Films', category_id: '1' }], 'movies');
+        }
+        const [whole, stopped] = accounts;
+        const written = async (id) => (await phoneBase.dbCountContentByType(id)).movie;
+        const start = performance.now();
+        await phoneBase.dbSaveContent(whole, films, 'movie');
+        const saved = performance.now();
+        const found = await phoneBase.dbSearchContent(whole, 'ete 19999', ['movie']);
+        const searched = performance.now();
+        const leave = phoneBase.onDbOperationEvent(({ status }) => {
+            if (status === 'started') void phoneBase.dbCancelOperation('long');
+        });
+        const end = await phoneBase.dbSaveContent(stopped, films, 'movie', 'long').then(() => 'went on to its end', ({ name }) => name);
+        leave();
+        const counts = [await written(whole), await written(stopped)];
+        for (const id of accounts) await phoneBase.dbDeletePlaylist(id);
+        return { found: found.map(({ title }) => title), end, counts, left: await written(whole), ms: { save: Math.round(saved - start), search: Math.round(searched - saved) } };
+    }, COUNT);
+    assert.ok(kept.found.includes('Été 19999'), JSON.stringify(kept));
+    assert.equal(kept.end, 'AbortError', JSON.stringify(kept));
+    assert.equal(kept.counts[0], COUNT);
+    assert.ok(kept.counts[1] < COUNT, 'An import that was stopped must not go on to its end.');
+    assert.equal(kept.left, 0);
+    console.log(`PASS the page writes, finds and stops in the app's database (${COUNT} films in ${kept.ms.save} ms, a search in ${kept.ms.search} ms)`);
 
     const film = vorbisFilm();
     assert.equal(lengthSaid(film), -1, 'The film itself must not say it.');

@@ -380,6 +380,72 @@ test('the buttons outside the app are the player’s own', async () => {
     assert.ok(!video.paused, 'another film is not held');
 });
 
+test('an alarm, or another app that takes the sound: what the browser paused waits for « play »', () => {
+    const page = open('<video></video>');
+    const video = page.find('video');
+    const say = (type) => video.dispatchEvent(new page.window.Event(type));
+    const heard = [];
+    page.window.addEventListener('aurora:app', ({ detail }) =>
+        heard.push(detail.order)
+    );
+    /** The browser goes through neither `play` nor `pause`. */
+    const byItself = (playing) => {
+        video.playing = playing;
+        say(playing ? 'play' : 'pause');
+    };
+
+    // The page's own pause holds nothing.
+    video.play();
+    video.pause();
+    byItself(true);
+    assert.ok(!video.paused);
+    assert.deepEqual(heard, []);
+
+    // As for a call, and the page is told so: a channel gives its place back (4.24).
+    byItself(false);
+    assert.deepEqual(heard, ['pause']);
+    byItself(true);
+    assert.ok(video.paused, 'the alarm over starts nothing');
+    video.play();
+    assert.ok(!video.paused, 'his « Lecture » does');
+
+    // At its end, a film is paused by the browser too.
+    Object.defineProperty(video, 'ended', { configurable: true, value: true });
+    byItself(false);
+    delete video.ended;
+    assert.deepEqual(heard, ['pause']);
+
+    // Two pauses asked for in a row, heard of later; then the browser's own.
+    video.playing = true;
+    const late = [];
+    video.dispatchEvent = (event) => late.push(event);
+    video.pause();
+    video.playing = true;
+    video.pause();
+    delete video.dispatchEvent;
+    for (const event of late) video.dispatchEvent(event);
+    assert.deepEqual(heard, ['pause']);
+    video.playing = true;
+    byItself(false);
+    assert.deepEqual(heard, ['pause', 'pause']);
+    video.play();
+
+    // One asked for, never heard of: another film took its place.
+    video.dispatchEvent = () => true;
+    video.pause();
+    delete video.dispatchEvent;
+    say('emptied');
+    video.play();
+    byItself(false);
+    assert.equal(heard.length, 3);
+    video.play();
+
+    // A film of Android's says its own pauses: it sees to them itself.
+    video.pause = () => byItself(false);
+    video.pause();
+    assert.equal(heard.length, 3);
+});
+
 test('a film of Android’s has a `play` of its own: held like any other, then given back', () => {
     const page = open('<video></video>');
     const video = page.find('video');

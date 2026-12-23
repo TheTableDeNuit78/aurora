@@ -66,8 +66,8 @@ répond « quiet », et ses minuteries s'arrêtent. Sans réponse en 20 secondes
 qui se reconnecte s'arrête aussi (`web-player-cut-returns.ts`) : rien ne repart app cachée. L'écran partagé et la
 petite fenêtre n'arrêtent rien : la page y est encore visible.
 
-**L'app fermée se rouvre où elle en était** (`Reopen`) : le même écran, ses pas en arrière, la place dans la liste, et le film en
-pause à sa seconde, sans aucun son. Fermée par Android une fois cachée, fermée devant toi (une panne, la batterie vide) ou sa page
+**L'app fermée se rouvre où elle en était** (`Reopen`) : le même écran, ses pas en arrière, la liste à sa place, avec son tri,
+« Non vus » et sa plateforme, et le film en pause à sa seconde, sans aucun son. Fermée par Android une fois cachée, fermée devant toi (une panne, la batterie vide) ou sa page
 morte : le même enregistrement sert aux trois, tenu à jour tant que la page vit (deux fichiers hors de toute sauvegarde). La page dit
 ses pas par « steps » (`phone-steps.ts`), le film par « film » (`phone-app-film.ts`) ; la suivante les reçoit avant son premier
 script (`AuroraReopenSteps`, `AuroraReopenFilm`), refait ses pas elle-même, puis reprend le film (`phone-reopen.ts`). Rendus par
@@ -161,7 +161,8 @@ seconde. L'app en fait la carte d'Android : `PagePlayer` y tient la place de la 
 page le tient déjà, et le film s'arrêterait et repartirait sans fin. En pause, la carte reste 10 minutes au plus. Cachée, l'app ne
 peut pas s'ouvrir d'elle-même (Android l'interdit) : la carte n'a plus de bouton, la toucher ouvre l'app et relance le film.
 Des écouteurs débranchés, le téléphone qui sonne ou un appel qui commence : « pause ». L'appel fini, Android rend le son et le
-moteur de la page relancerait le film seul ; `phone.js` n'accepte alors que les départs demandés par la page (C643).
+moteur de la page relancerait le film seul ; `phone.js` n'accepte alors que les départs demandés par la page (C643). Une alarme, ou
+une autre app qui prend le son, fait de même sans que l'app le sache : une pause que la page n'a pas demandée compte comme un appel.
 La petite fenêtre rétrécit l'app entière ; la page y montre sa vidéo seule, sans la déplacer (elle se rechargerait) : un `popover`
 la dessine par-dessus. « smallWindow » l'ouvre ; « smallWindowAuto » dit si elle s'ouvre seule quand on quitte l'app.
 

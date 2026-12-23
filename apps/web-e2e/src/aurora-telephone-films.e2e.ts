@@ -1,4 +1,5 @@
 import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { setSwitch } from './e2e-helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
@@ -256,7 +257,7 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
         page,
         request,
     }) => {
-        test.setTimeout(120_000);
+        test.setTimeout(150_000);
         await ouvrirFilms(page);
 
         await test.step('la vitrine du compte : ses cartes, sur ses ajouts les plus récents', async () => {
@@ -978,6 +979,46 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
                 path: test.info().outputPath('plateformes-vitrine-netflix.png'),
                 animations: 'disabled',
             });
+        });
+
+        // 4.46 (Hugo, 23 déc. 2026, #2704 : « faudrait adapter le pc aux
+        // mobiles ») : Android ferme l'app quand il veut, le PC ne fait que
+        // cacher sa fenêtre. Relue, la page a la même étape de l'historique que
+        // celle que l'app rouvre, et plus rien d'autre en mémoire.
+        await test.step('l’app rouverte par Android : Films a encore « Non vus » et Netflix', async () => {
+            await page.setViewportSize(TELEPHONE);
+            await page.addInitScript(() => {
+                Object.assign(window, {
+                    AuroraPhone: { tell: () => undefined },
+                });
+            });
+            await page.reload();
+            await page.getByTestId('bottom-tab-movies').tap();
+            await expect(page).toHaveURL(/\/vod/);
+            const vus = page.getByTestId('catalog-watch-pill');
+            const plateforme = page.getByTestId('catalog-platform-pill');
+            const lignes = page.getByTestId('catalog-choice-row');
+            const titres = page.locator(
+                'app-grid-list.grid-list--aurora .grid-list__grid > mat-card .title'
+            );
+            const gardes = ['Quantum Comet', 'Crimson Skylark', 'Nova Relay'];
+            await expect(plateforme).toBeVisible({ timeout: 20_000 });
+            await expect(titres.first()).toBeVisible({ timeout: 20_000 });
+            await importFini(page);
+            await vus.tap();
+            await lignes.nth(1).tap();
+            await expect(vus).toHaveText(/^\s*Non vus\s*$/);
+            await expect(lignes).toHaveCount(0);
+            await plateforme.tap();
+            await lignes.nth(1).tap();
+            await expect(titres).toHaveText(gardes);
+
+            await page.reload();
+            await expect.soft(titres).toHaveText(gardes, { timeout: 20_000 });
+            await pictureForCase(page, 'tel-films-rouvert');
+            await expect(vus).toHaveText(/^\s*Non vus\s*$/);
+            await expect(vus).toHaveClass(/is-on/);
+            await expect(plateforme).toHaveText(/^\s*Netflix\s*$/);
         });
     });
 

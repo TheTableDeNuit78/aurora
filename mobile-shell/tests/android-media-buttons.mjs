@@ -354,6 +354,50 @@ try {
         'PASS a call pauses the film, which waits for « play » after it'
     );
 
+    // --------------------------------------------------------------- an alarm
+    // The phone's own clock: it takes the sound without a word to the app, then gives it back.
+    const SET_TIMER = 'android.intent.action.SET_TIMER';
+    const extra = 'android.intent.extra.alarm';
+    const clock = adb(
+        ...['shell', 'cmd', 'package', 'resolve-activity', '--brief'],
+        ...['-a', SET_TIMER]
+    )
+        .trim()
+        .split(/\s+/)
+        .at(-1)
+        .split('/')[0];
+    assert.ok(/clock/i.test(clock), `This phone has no clock: ${clock}`);
+    /** Who holds the sound, as Android lists them. */
+    const rings = () =>
+        /USAGE_ALARM/.test(
+            /Audio Focus stack entries[\s\S]*?\n\s*\n/.exec(
+                adb('shell', 'dumpsys', 'audio')
+            )?.[0] ?? ''
+        );
+    try {
+        adb(
+            ...['shell', 'am', 'start', '-a', SET_TIMER],
+            ...['--ei', `${extra}.LENGTH`, '8'],
+            ...['--ez', `${extra}.SKIP_UI`, 'true']
+        );
+        open();
+        press('play');
+        await until(read, plays, 'The film must play before the alarm.');
+        await until(rings, (yes) => yes, 'The alarm must ring.', 120);
+        await until(read, stopped, 'The alarm rings: the film must pause.');
+        await delay(1500);
+    } finally {
+        adb('shell', 'am', 'force-stop', clock);
+    }
+    await until(rings, (yes) => !yes, 'The alarm must stop.');
+    await delay(5000);
+    assert.ok(stopped(await read()), 'After an alarm, the film stays paused.');
+    press('play');
+    await until(read, plays, 'Asked for, the film goes on.');
+    console.log(
+        'PASS an alarm pauses the film, which waits for « play » after it'
+    );
+
     // ----------------------------------------------------- left without a window
     const hidden = async (message) => {
         await until(read, stopped, message);
