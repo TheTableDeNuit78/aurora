@@ -1,713 +1,486 @@
 {
- "source": "790eca8203b9c17b14dc23bbc5120a3e0dfcd054",
+ "source": "7563859c026bea08edc3cf720c37c13b726c0873",
  "lots": [
-  "f8",
-  "pose-0426.json"
+  "commit",
+  "place-telechargement.cjs",
+  "arrets-d-avant.cjs",
+  "arrets-ecran.json"
  ],
- "base": "73854a6a87c922f1759753fc94ff82c955df4590",
- "copie": "f8",
+ "base": "3910c33fdb16434a28c6db0ff1d00e491fcf101c",
+ "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "machine": 2,
-   "captures": "apres",
-   "images": [
-    "IDEE-46-chaine-coupee-apres.png",
-    "IDEE-46-chaine-attendue-apres.png",
-    "IDEE-46-chaine-attendue-telephone-apres.png"
-   ]
+   "images": []
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "machine": 3,
-   "captures": "apres",
-   "images": [
-    "mobile-3.37-fiche-depuis-favoris-apres.png",
-    "mobile-3.41-noms-seuls-apres.png"
-   ]
+   "images": []
   },
   {
-   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
-   "sorte": "web",
-   "telephone": false
+   "e2e": "apps/electron-backend-e2e/src/download-reliability.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-favoris.e2e.ts",
-   "sorte": "web",
-   "telephone": false
+   "e2e": "apps/electron-backend-e2e/src/downloads.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
   }
  ],
- "fausses": [
-  {
-   "id": "pose-0426-avant-46",
-   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "captures": "avant",
-   "images": [
-    "IDEE-46-chaine-coupee-avant.png"
-   ],
-   "nom": "une chaîne coupée ne le dit pas (l’image d’avant)",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-    "de": 214,
-    "a": 215
-   }
-  },
-  {
-   "id": "pose-0426-avant-337",
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 3,
-   "captures": "avant",
-   "images": [
-    "mobile-3.37-fiche-depuis-favoris-avant.png"
-   ],
-   "nom": "« Favoris | Historique » reste au-dessus de la fiche (l’image d’avant)",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-    "de": 464,
-    "a": 465
-   }
-  },
-  {
-   "id": "pose-0426-avant-341",
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 4,
-   "captures": "avant",
-   "images": [
-    "mobile-3.41-noms-seuls-avant.png"
-   ],
-   "nom": "les noms seuls gardent leur rond (l’image d’avant)",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-    "de": 429,
-    "a": 433
-   }
-  },
-  {
-   "id": "pose-0426-doigt",
-   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "le bouton Lecture à 40 points : la mesure doit voir les commandes, la vidéo en pause",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-    "de": 76,
-    "a": 77
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/french-history-name.spec.ts",
-   "apps/web/src/app/french-no-break-spaces.spec.ts",
-   "apps/web/src/app/french-only.spec.ts",
-   "apps/web/src/app/french-remaining-time.spec.ts",
-   "apps/web/src/app/french-source-words.spec.ts",
-   "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/global-collection-route.component.spec.ts",
-   "apps/web/src/app/same-gesture-words.spec.ts",
-   "apps/web/src/app/server-code-texts.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/m3u-channel-playback-actions.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-catchup-timeline.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-guide-gating.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-movie-gate.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-recent-history.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-runtime.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-resume.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-runtime.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
    "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-full.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-place-gate.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts",
    "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-refusal.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-session-failures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-start-slow-notice.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-entrance.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.back-step.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.backup-servers.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.external-ownership.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.failed-channels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.slow-start.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-channel-names.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scopes.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.start-over.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-stream-failover.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/age-rating-chip.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/cast-crew.util.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-action-button.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-action-phone.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-action-shapes.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-credits.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-rail-look.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-rail-shapes.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-rows-phone.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-section-header.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-similar-source.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/hero-trailer-backdrop.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/meta-chip.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/next-episode-line.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/series-hero.state.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/similar-rail.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/trailer-dialog.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/trailer-dialog.service.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-disk-actions.service.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-lines.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.known-length.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.reach.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-legacy-shortcuts.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture-rewrap.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls-captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native-captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-read-sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.spec.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.spec.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-browser-support.util.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.browser-support.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.offline.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.phone-probe.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-server-busy.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-source-stopped.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-summary.util.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-view.util.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-offline.util.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-recommendation-view.util.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/app-away.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/history.spec-helpers.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/idle-controls-visibility.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-heading.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-lock.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-pause.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-box.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-aspect.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-pause.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-up-next.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playback-recovery-session.spec.ts",
+   "libs/shared/interfaces/src/lib/account-stream.util.spec.ts",
    "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/stopped-streams-storage.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-activity.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-playback-state.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-recovery-policy.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-sounds-heard.spec.ts",
    "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.history.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.resume-offer.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.title-source.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/browser-media-type-support.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/external-subtitle-cues.util.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/french-audio-versions.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/quality-level-labels.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-label.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.auto.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-native-audio-tracks.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-shaka-controls.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.film-audio.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.subtitles.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-track-title.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-playing-streams-entry.spec.ts"
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.history.spec.ts"
   ],
   "fausses": [
    {
-    "id": "pose-0426-1",
+    "id": "place-telechargement-1",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
     ],
-    "tombe": "the place asked before the channel opens again",
-    "dit": "place prise : repart quand même"
+    "tombe": "cut, the account silent: the next one waits",
+    "dit": "coupé, compte muet : le suivant ouvre et coupe le parent"
    },
    {
-    "id": "pose-0426-2",
+    "id": "place-telechargement-2",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
     ],
-    "tombe": "the place asked before the channel opens again",
-    "dit": "place prise : les derniers mots du moteur mort relancent"
+    "tombe": "cut, then stopped at once",
+    "dit": "un arrêt à nous d’avant la coupure cache le parent"
    },
    {
-    "id": "pose-0426-3",
+    "id": "place-telechargement-3",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
     ],
-    "tombe": "the place asked before the stream loads again",
-    "dit": "compte muet : repart quand même"
+    "tombe": "cut, then stopped at once",
+    "dit": "arrêté juste après la coupure, la place comptée comme la nôtre"
    },
    {
-    "id": "pose-0426-4",
+    "id": "place-telechargement-4",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
     ],
-    "tombe": "the place asked before the stream loads again",
-    "dit": "une réponse tardive agit encore"
+    "tombe": "refused, the account silent: the next one waits six minutes at most",
+    "dit": "refusé d’entrée, le suivant ouvre quand même"
    },
    {
-    "id": "pose-0426-5",
+    "id": "place-telechargement-5",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
     ],
-    "tombe": "the place asked before the channel opens again",
-    "dit": "pendant la question, une 2e reprise"
+    "tombe": "missing at the provider, the account silent: the next one starts",
+    "dit": "un film introuvable fait attendre les autres"
    },
    {
-    "id": "pose-0426-6",
+    "id": "place-telechargement-6",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
     ],
-    "tombe": "the place asked before the channel opens again",
-    "dit": "une image illisible demande la place"
+    "tombe": "refused, the account silent: the next one waits six minutes at most",
+    "dit": "compte muet : une attente sans fin"
    },
    {
-    "id": "pose-0426-7",
+    "id": "place-telechargement-7",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts"
     ],
-    "tombe": "the place asked before the channel opens again",
-    "dit": "un essai remis compte comme une chaîne revenue"
+    "tombe": "cut by the provider, its place is lost",
+    "dit": "un replay coupé compté comme le nôtre"
    },
    {
-    "id": "pose-0426-8",
+    "id": "place-telechargement-8",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
     ],
-    "tombe": "shows the failure of a channel the provider closes again",
-    "dit": "fermée pour de bon : muette"
+    "tombe": "waits while somebody has it, says so, asks every 30 s, then goes on",
+    "dit": "coupé, il repart sans rien demander, comme avant"
    },
    {
-    "id": "pose-0426-9",
+    "id": "place-telechargement-9",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
     ],
-    "tombe": "asks for the place of a channel the provider cut",
-    "dit": "le lecteur .ts ne passe pas la question"
+    "tombe": "opens nothing at its start, nor the next one, then starts on its own",
+    "dit": "au départ, il coupe le parent, comme avant"
    },
    {
-    "id": "pose-0426-10",
+    "id": "place-telechargement-10",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
     ],
-    "tombe": "asks for the place of a cut channel",
-    "dit": "le lecteur .m3u8 ne passe pas la question"
+    "tombe": "waits while somebody has it, says so, asks every 30 s, then goes on",
+    "dit": "après une coupure, notre arrêt ôté du compte"
    },
    {
-    "id": "pose-0426-11",
+    "id": "place-telechargement-11",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
     ],
-    "tombe": "a channel its engine opens again",
-    "dit": "la coupure ne dit pas la place perdue"
+    "tombe": "does not take the place of the one just stopped for somebody’s",
+    "dit": "au départ, notre propre arrêt pris pour un parent"
    },
    {
-    "id": "pose-0426-12",
+    "id": "place-telechargement-12",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
     ],
-    "tombe": "a channel its engine opens again",
-    "dit": "« Compte plein » pas dit tout de suite"
+    "tombe": "does not take the place of the one just stopped for somebody’s",
+    "dit": "l'arrêt d'un téléchargement oublié"
    },
    {
-    "id": "pose-0426-13",
+    "id": "place-telechargement-13",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
     ],
-    "tombe": "a channel its engine opens again",
-    "dit": "la réponse d’une autre chaîne compte"
+    "tombe": "cut, then stopped while it waits",
+    "dit": "la place prise par un parent comptée comme la nôtre"
    },
    {
-    "id": "pose-0426-14",
+    "id": "place-telechargement-14",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
     ],
-    "tombe": "asks for a film its engine loads again",
-    "dit": "un film passe par la reprise d’une chaîne"
+    "tombe": "without an answer, opens nothing: an attempt spent, then the cut is said",
+    "dit": "sans réponse après une coupure, il repart quand même"
    },
    {
-    "id": "pose-0426-15",
+    "id": "place-telechargement-15",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
     ],
-    "tombe": "comes back at once with the network",
-    "dit": "sans réseau, le compte est demandé"
+    "tombe": "without an answer, opens nothing: an attempt spent, then the cut is said",
+    "dit": "une erreur du serveur prise pour « rien à dire »"
    },
    {
-    "id": "pose-0426-16",
+    "id": "place-telechargement-16",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
     ],
-    "tombe": "a channel its engine opens again",
-    "dit": "place libre : pas rendue à la chaîne"
+    "tombe": "waits while somebody has it, says so, asks every 30 s, then goes on",
+    "dit": "sans réponse pendant l'attente, il repart"
    },
    {
-    "id": "pose-0426-17",
+    "id": "place-telechargement-17",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
     ],
-    "tombe": "goes at once at a first cut",
-    "dit": "la 1re coupure demande"
+    "tombe": "waits while somebody has it, says so, asks every 30 s, then goes on",
+    "dit": "la ligne ne dit rien"
    },
    {
-    "id": "pose-0426-18",
+    "id": "place-telechargement-18",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
     ],
-    "tombe": "goes at once at a first cut",
-    "dit": "une 2e coupure ne demande jamais"
+    "tombe": "hears a pause while it waits",
+    "dit": "la pause pas entendue pendant l'attente"
    },
    {
-    "id": "pose-0426-19",
+    "id": "place-telechargement-19",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
     ],
-    "tombe": "goes at once at a first cut",
-    "dit": "une chaîne revenue pour de bon demande"
+    "tombe": "goes on at once when another place is left",
+    "dit": "une place libre sur deux prise pour un compte plein"
    },
    {
-    "id": "pose-0426-20",
+    "id": "place-telechargement-20",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
     ],
-    "tombe": "gives a cut film its place back when he chooses it again",
-    "dit": "le même film choisi de nouveau reste sans place"
+    "tombe": "goes on at once when the plan does not say its places",
+    "dit": "un forfait qui ne dit pas ses places fait attendre"
    },
    {
-    "id": "pose-0426-21",
+    "id": "place-telechargement-21",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
     ],
-    "tombe": "is not awaited after a refusal",
-    "dit": "46 : attendue après un refus"
+    "tombe": "only a running download whose server resumes it",
+    "dit": "« en premier » refusé pendant l'attente"
    },
    {
-    "id": "pose-0426-22",
+    "id": "place-telechargement-22",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
     ],
-    "tombe": "is not awaited after a decode failure",
-    "dit": "46 : attendue après un défaut de décodage"
+    "tombe": "keeps the PC page’s stops in memory",
+    "dit": "les arrêts du PC pas entendus"
    },
    {
-    "id": "pose-0426-23",
+    "id": "place-telechargement-23",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts"
     ],
-    "tombe": "is not awaited after a paused channel",
-    "dit": "46 : attendue en pause"
+    "tombe": "sets it on the PC’s clock, with what it reads, in one event",
+    "dit": "les arrêts du téléphone pas entendus"
    },
    {
-    "id": "pose-0426-24",
+    "id": "place-telechargement-24",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
     ],
-    "tombe": "is not awaited when it never played",
-    "dit": "46 : attendue sans avoir jamais joué"
+    "tombe": "keeps the PC page’s stops in memory",
+    "dit": "un vieil arrêt compté pour toujours"
    },
    {
-    "id": "pose-0426-25",
+    "id": "place-telechargement-25",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
     ],
-    "tombe": "is asked for every thirty seconds",
-    "dit": "46 : compte muet, la chaîne repart"
+    "tombe": "keeps the PC page’s stops in memory",
+    "dit": "l'arrêt d'un autre compte compté"
    },
    {
-    "id": "pose-0426-26",
+    "id": "place-telechargement-26",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts"
     ],
-    "tombe": "starts nothing while somebody holds the place",
-    "dit": "46 : place prise, la chaîne repart"
+    "tombe": "says a queued film waits for the account’s place, not that it failed",
+    "dit": "la ligne garde la couleur d'une erreur"
    },
    {
-    "id": "pose-0426-27",
+    "id": "place-telechargement-27",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts"
     ],
-    "tombe": "stops asking for a taken place after six minutes",
-    "dit": "46 : la place redemandée sans fin"
+    "tombe": "says a queued film waits for the account’s place, not that it failed",
+    "dit": "le message en anglais brut"
    },
    {
-    "id": "pose-0426-28",
+    "id": "place-telechargement-28",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
     ],
-    "tombe": "starts nothing while somebody holds the place",
-    "dit": "46 : la place rendue ne relance pas"
+    "tombe": "reads an episode, a replay, a server under a path",
+    "dit": "un serveur sous un chemin mal lu"
    },
    {
-    "id": "pose-0426-29",
+    "id": "arrets-d-avant-1",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
     ],
-    "tombe": "goes on when the channel opened again fails",
-    "dit": "46 : rouverte et muette, plus attendue"
+    "tombe": "takes no stop from before a cut for the place counted since",
+    "dit": "un film coupé ici : la perte pas notée, comme avant"
    },
    {
-    "id": "pose-0426-30",
+    "id": "arrets-d-avant-2",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "goes on when the channel opened again fails",
-    "dit": "46 : rouverte et muette, sa place prise pour une autre"
+    "tombe": "forgets what an account let go before a place was lost there, and nothing else",
+    "dit": "les arrêts d'avant de la page gardés"
    },
    {
-    "id": "pose-0426-31",
+    "id": "arrets-d-avant-3",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "stops when he says so",
-    "dit": "46 : « Arrêter » ne rend pas le panneau"
+    "tombe": "forgets what an account let go before a place was lost there, and nothing else",
+    "dit": "les sondes d'avant encore comptées"
    },
    {
-    "id": "pose-0426-32",
+    "id": "arrets-d-avant-4",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "comes back at once with the network",
-    "dit": "46 : le réseau revenu ne relance pas aussitôt"
+    "tombe": "forgets what an account let go before a place was lost there, and nothing else",
+    "dit": "les arrêts d'avant reviennent au prochain lancement"
    },
    {
-    "id": "pose-0426-33",
+    "id": "arrets-d-avant-5",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "has its place back when he chooses the same channel again",
-    "dit": "46 : la même chaîne choisie de nouveau reste sans place"
+    "tombe": "hears back the downloads the provider cut: its stops from before go, said again once",
+    "dit": "le PC jamais prévenu que ces arrêts partent"
    },
    {
-    "id": "pose-0426-34",
+    "id": "arrets-d-avant-6",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "a channel its engine gave up on",
-    "dit": "46 : la réserve d’un moteur mort passe pour la chaîne revenue"
+    "tombe": "hears back the downloads the provider cut: its stops from before go, said again once",
+    "dit": "les téléchargements coupés pas entendus par la page"
    },
    {
-    "id": "pose-0426-35",
+    "id": "arrets-d-avant-7",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "is asked for every thirty seconds",
-    "dit": "46 : la chaîne revenue reste dite coupée"
+    "tombe": "hears back the downloads the provider cut: its stops from before go, said again once",
+    "dit": "l'heure de la coupure d'un téléchargement oubliée"
    },
    {
-    "id": "pose-0426-36",
+    "id": "arrets-d-avant-8",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "says so while the engine still tries",
-    "dit": "46 : dite coupée après une seconde"
+    "tombe": "a place lost on either device takes both devices’ stops from before away, once",
+    "dit": "un film coupé au téléphone pas noté"
    },
    {
-    "id": "pose-0426-37",
+    "id": "arrets-d-avant-9",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "is asked for every thirty seconds",
-    "dit": "46 : un essai toutes les 8 s"
+    "tombe": "a place lost on either device takes both devices’ stops from before away, once",
+    "dit": "la même coupure du téléphone notée à chaque message"
    },
    {
-    "id": "pose-0426-38",
+    "id": "arrets-d-avant-10",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "is not awaited any more once it moves again by itself",
-    "dit": "46 : repartie seule, encore attendue"
+    "tombe": "a place lost on either device takes both devices’ stops from before away, once",
+    "dit": "une coupure du téléphone d'avant l'ouverture de la page oubliée"
    },
    {
-    "id": "pose-0426-39",
+    "id": "arrets-d-avant-11",
     "specs": [
-     "apps/web/src/app/global-collection-route.component.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "leaves the top to an open title",
-    "dit": "3.37 : la fiche attendue oubliée"
+    "tombe": "a place lost on either device takes both devices’ stops from before away, once",
+    "dit": "les arrêts d'avant du téléphone encore comptés"
    },
    {
-    "id": "pose-0426-40",
+    "id": "arrets-d-avant-12",
     "specs": [
-     "apps/web/src/app/global-collection-route.component.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "leaves the top to an open title",
-    "dit": "3.37 : la fiche ouverte oubliée"
+    "tombe": "hears back the downloads the provider cut: its stops from before go, said again once",
+    "dit": "la même perte notée deux fois, dite sans fin"
    },
    {
-    "id": "pose-0426-41",
+    "id": "arrets-d-avant-13",
     "specs": [
-     "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "says a row of names alone",
-    "dit": "3.41 : une photo n’empêche pas les mots seuls"
+    "tombe": "hears back the downloads the provider cut: its stops from before go, said again once",
+    "dit": "ce qu'il ferme après la coupure oublié aussi"
    },
    {
-    "id": "pose-0426-42",
+    "id": "arrets-d-avant-14",
     "specs": [
-     "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "says a row of names alone",
-    "dit": "3.41 : une page à ouvrir n’empêche pas les mots seuls"
+    "tombe": "forgets what an account let go before a place was lost there, and nothing else",
+    "dit": "les arrêts des autres comptes oubliés aussi"
    },
    {
-    "id": "pose-0426-43",
+    "id": "arrets-d-avant-15",
     "specs": [
-     "libs/ui/components/src/lib/detail-ui/detail-rows-phone.spec.ts"
+     "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
     ],
-    "tombe": "draws names nobody can open as words",
-    "dit": "3.41 : le rond encore là"
+    "tombe": "a film and http://x.example/movie/u/q/3.mp4",
+    "dit": "le mot de passe du compte pas comparé"
+   },
+   {
+    "id": "arrets-d-avant-16",
+    "specs": [
+     "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
+    ],
+    "tombe": "a film and http://x.example/movie/v/p/3.mp4",
+    "dit": "le nom du compte pas comparé"
+   },
+   {
+    "id": "arrets-d-avant-17",
+    "specs": [
+     "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
+    ],
+    "tombe": "two addresses of no account share none",
+    "dit": "deux adresses sans compte crues sur le même"
+   },
+   {
+    "id": "arrets-d-avant-18",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
+    ],
+    "tombe": "waits while somebody has it, says so, asks every 30 s, then goes on",
+    "dit": "un téléchargement coupé qui attend, dit seulement à sa fin"
+   },
+   {
+    "id": "arrets-d-avant-19",
+    "specs": [
+     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
+    ],
+    "tombe": "keeps the PC page’s stops in memory",
+    "dit": "le processus principal ne répond rien à la page"
+   },
+   {
+    "id": "arrets-d-avant-20",
+    "specs": [
+     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
+    ],
+    "tombe": "keeps the PC page’s stops in memory",
+    "dit": "les téléchargements qui attendent pas dits"
+   },
+   {
+    "id": "arrets-d-avant-21",
+    "specs": [
+     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
+    ],
+    "tombe": "keeps the PC page’s stops in memory",
+    "dit": "les téléchargements coupés puis finis pas dits"
+   },
+   {
+    "id": "arrets-d-avant-22",
+    "specs": [
+     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
+    ],
+    "tombe": "keeps the PC page’s stops in memory",
+    "dit": "un téléchargement arrêté par lui-même dit coupé"
    }
   ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "apps/web-e2e/src/touch-target.fixture.ts",
-   "apps/web/src/app/global-collection-route.component.spec.ts",
-   "apps/web/src/app/global-collection-route.component.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.scss",
-   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-rows-phone.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss",
-   "libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts",
-   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts",
-   "libs/ui/playback/src/lib/web-video-support/place-before-restart.ts"
+   "apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-transfer.ts",
+   "apps/electron-backend/src/app/events/database/download-place.ts",
+   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-reconnect.ts",
+   "apps/electron-backend/src/app/events/database/download-runtime.ts",
+   "apps/electron-backend/src/app/events/database/download-task.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer-errors.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer.ts",
+   "apps/electron-backend/src/app/services/hosted-pc-stops.ts",
+   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
+   "apps/electron-backend/src/app/services/streams-let-go.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
+   "libs/shared/interfaces/src/lib/account-stream.util.spec.ts",
+   "libs/shared/interfaces/src/lib/account-stream.util.ts",
+   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
+   "libs/ui/playback/src/lib/web-player-view/pc-stops-url.ts",
+   "libs/ui/playback/src/lib/web-player-view/place-losses.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts",
+   "libs/ui/playback/src/lib/web-player-view/refused-at-first-request.ts"
   ]
  }
 }

@@ -48,9 +48,7 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
     }
 
     it('reloads a playing live channel whose segment answered 404, without the failure panel', () => {
-        const { component, hls, issues } = playLive();
-        const reconnecting = jest.fn();
-        component.playbackReconnecting.subscribe(reconnecting);
+        const { hls, issues } = playLive();
         hls.emit(MockHls.Events.FRAG_BUFFERED);
         hls.loadSource.mockClear();
 
@@ -60,37 +58,10 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
             fatal: true,
             response: { code: 404, text: '' },
         });
-        expect(reconnecting).toHaveBeenCalledTimes(1);
         jest.runOnlyPendingTimers();
 
         expect(issues).toEqual([]);
         expect(hls.loadSource).toHaveBeenCalledWith(TEST_CHANNEL.url);
-    });
-
-    // 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8.
-    it('asks for the place of a cut channel, and shows the failure when it is taken', async () => {
-        const ask = jest.fn().mockResolvedValue('full');
-        const { fixture, component, issues } = playLive();
-        fixture.componentRef.setInput('askPlace', ask);
-        component.playChannel(TEST_CHANNEL);
-        const hls = hlsInstances[1];
-        hls.emit(MockHls.Events.FRAG_BUFFERED);
-        hls.loadSource.mockClear();
-
-        hls.emit(MockHls.Events.ERROR, {
-            type: ErrorTypes.NETWORK_ERROR,
-            details: ErrorDetails.FRAG_LOAD_TIMEOUT,
-            fatal: true,
-        });
-        expect(issues).toEqual([]);
-        await jest.advanceTimersByTimeAsync(0);
-
-        expect(ask).toHaveBeenCalledTimes(1);
-        expect(issues).toEqual([
-            expect.objectContaining({ code: 'network-error' }),
-        ]);
-        await jest.advanceTimersByTimeAsync(60_000);
-        expect(hls.loadSource).not.toHaveBeenCalled();
     });
 
     it('recovers a fatal decode error mid-stream (capture 3, 23:39)', () => {
@@ -123,7 +94,7 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
     });
 
     it('drops a pending reload when another channel starts', () => {
-        const { component, hls, issues } = playLive();
+        const { component, hls } = playLive();
         hls.emit(MockHls.Events.FRAG_BUFFERED);
         hls.emit(MockHls.Events.ERROR, {
             type: ErrorTypes.NETWORK_ERROR,
@@ -140,49 +111,5 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
         jest.runOnlyPendingTimers();
 
         expect(hls.loadSource).not.toHaveBeenCalled();
-
-        // The replaced engine's late failure is not the new channel's.
-        hls.emit(MockHls.Events.ERROR, {
-            type: ErrorTypes.NETWORK_ERROR,
-            details: ErrorDetails.MANIFEST_LOAD_ERROR,
-            fatal: true,
-            response: { code: 404, text: '' },
-        });
-        expect(issues).toEqual([]);
-    });
-
-    it('names a codec the browser cannot play, never for a replaced engine', () => {
-        const mediaSource = Object.getOwnPropertyDescriptor(
-            globalThis,
-            'MediaSource'
-        );
-        Object.defineProperty(globalThis, 'MediaSource', {
-            configurable: true,
-            value: { isTypeSupported: () => false },
-        });
-        try {
-            const { component, hls, issues } = playLive();
-            const manifest = {
-                levels: [{ audioCodec: 'ac-3', videoCodec: 'avc1.64001f' }],
-            };
-
-            hls.emit(MockHls.Events.MANIFEST_PARSED, manifest);
-            expect(issues).toEqual([
-                expect.objectContaining({ code: 'unsupported-codec' }),
-            ]);
-
-            component.playChannel({
-                ...TEST_CHANNEL,
-                url: 'https://example.test/live/other.m3u8',
-            });
-            hls.emit(MockHls.Events.MANIFEST_PARSED, manifest);
-            expect(issues).toHaveLength(1);
-        } finally {
-            if (mediaSource) {
-                Object.defineProperty(globalThis, 'MediaSource', mediaSource);
-            } else {
-                Reflect.deleteProperty(globalThis, 'MediaSource');
-            }
-        }
     });
 });

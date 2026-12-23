@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-reconnect.ts b/apps/electron-backend/src/app/events/database/download-reconnect.ts
+index 417c129d..302da263 100644
+--- a/apps/electron-backend/src/app/events/database/download-reconnect.ts
++++ b/apps/electron-backend/src/app/events/database/download-reconnect.ts
+@@ -80,7 +80,7 @@ export async function transferWithReconnects(
+             if (isStopped(task)) {
+                 throw error;
+             }
+-            if (losesPlace(task, error)) task.place = 'lost';
++            void losesPlace;
+             const interruption = classifyReconnectableError(
+                 error,
+                 reservation,

@@ -47,7 +47,6 @@ import {
     buildCatalogTitleIndex,
     lookupCatalogTitle,
 } from '../tmdb-similar.util';
-import { addedById, savedAtMs } from './actor-title-dates.util';
 
 /** Where a title's sheet is: this account, or another one that has it. */
 type TitleSheet = PortalSheetTarget & { readonly playlistId: string };
@@ -60,6 +59,47 @@ type TitleState = Pick<
     ActorViewItem,
     'progress' | 'watched' | 'isNew' | 'onDisk' | 'playedAt'
 >;
+
+/**
+ * When a position was saved, in ms: ISO in the browser, SQLite's
+ * `CURRENT_TIMESTAMP` (« 2026-11-20 09:30:00 », UTC) on the desktop.
+ */
+function savedAtMs(updatedAt: string | undefined): number {
+    if (!updatedAt) return Number.NaN;
+    return Date.parse(
+        /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(updatedAt)
+            ? `${updatedAt.replace(' ', 'T')}Z`
+            : updatedAt
+    );
+}
+
+/**
+ * The provider's `added` of each title, by the id the catalog index gives
+ * (`xtream_id`, `stream_id`, `series_id`, `id`): « Nouveau » is the Films
+ * grid's rule (`isNewTitle`, two weeks).
+ */
+function addedById(streams: readonly object[]): Map<number, string | number> {
+    const added = new Map<number, string | number>();
+    for (const stream of streams) {
+        const row = stream as Record<string, unknown>;
+        const id = Number(
+            row['xtream_id'] ??
+                row['stream_id'] ??
+                row['series_id'] ??
+                row['id']
+        );
+        const value = row['added'];
+        if (
+            Number.isInteger(id) &&
+            id > 0 &&
+            !added.has(id) &&
+            (typeof value === 'string' || typeof value === 'number')
+        ) {
+            added.set(id, value);
+        }
+    }
+    return added;
+}
 
 /**
  * Actor page inside an Xtream portal: TMDB person + full filmography.
@@ -166,12 +206,7 @@ export class XtreamActorRouteComponent {
                                   credit.mediaType,
                                   match.xtreamId,
                                   match.playlistId,
-                                  now,
-                                  () =>
-                                      this.addedOf(
-                                          credit.mediaType,
-                                          match.xtreamId
-                                      )
+                                  now
                               ),
                           }
                         : {}),
@@ -190,8 +225,7 @@ export class XtreamActorRouteComponent {
                           credit.mediaType,
                           match.id,
                           playlistId,
-                          now,
-                          () => match.added
+                          now
                       )
                     : {}),
             };
@@ -323,8 +357,7 @@ export class XtreamActorRouteComponent {
         mediaType: ActorFilmographyCredit['mediaType'],
         id: number,
         playlistId: string | undefined,
-        now: number,
-        added: () => string | number | undefined
+        now: number
     ): TitleState {
         const here =
             playlistId !== undefined &&
@@ -337,7 +370,7 @@ export class XtreamActorRouteComponent {
                     here &&
                     !started &&
                     !this.sheetOpened(playlistId, 'series', id) &&
-                    isNewTitle(added(), now),
+                    isNewTitle(this.serialAdded().get(id), now),
                 onDisk: false,
             };
         }
@@ -359,7 +392,7 @@ export class XtreamActorRouteComponent {
                 !watched &&
                 progress <= 0 &&
                 !this.sheetOpened(playlistId, 'movie', id) &&
-                isNewTitle(added(), now),
+                isNewTitle(this.vodAdded().get(id), now),
             onDisk:
                 playlistId !== undefined &&
                 this.downloads.isDownloaded(id, playlistId, 'vod'),
@@ -374,15 +407,6 @@ export class XtreamActorRouteComponent {
         id: number
     ): boolean {
         return this.openedSheets.openedIds(playlistId, kind).has(String(id));
-    }
-
-    /** « All portals » names a title of the open account by its id alone. */
-    private addedOf(
-        mediaType: ActorFilmographyCredit['mediaType'],
-        id: number
-    ): string | number | undefined {
-        const added = mediaType === 'tv' ? this.serialAdded() : this.vodAdded();
-        return added.get(id);
     }
 
     private portalMatchFor(credit: ActorFilmographyCredit) {

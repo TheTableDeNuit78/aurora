@@ -443,7 +443,6 @@ describe('HtmlVideoElementSession', () => {
         let timeline: {
             offsetSeconds: number;
             durationSeconds: number;
-            audioCodec?: string;
         } | null = { offsetSeconds: 600, durationSeconds: 5400 };
         const session = createSession(video, {
             getStartTime: () => 600,
@@ -466,23 +465,11 @@ describe('HtmlVideoElementSession', () => {
             playing: false,
         });
 
-        // 5-FILM-SON-RETENU: and the sound the relay read, for its row.
-        timeline = {
-            offsetSeconds: 600,
-            durationSeconds: 5400,
-            audioCodec: 'ac3',
-        };
-        video.dispatchEvent(new Event('timeupdate'));
-        expect(timeUpdates.at(-1)).toEqual(
-            expect.objectContaining({ currentTime: 612, audioCodec: 'ac3' })
-        );
-
         timeline = null;
         video.dispatchEvent(new Event('timeupdate'));
         expect(timeUpdates.at(-1)).toEqual(
             expect.objectContaining({ currentTime: 12 })
         );
-        expect(timeUpdates.at(-1)).not.toHaveProperty('audioCodec');
         session.destroy();
     });
 

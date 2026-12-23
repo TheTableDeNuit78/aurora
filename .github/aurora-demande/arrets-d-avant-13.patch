@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/place-losses.ts b/libs/ui/playback/src/lib/web-player-view/place-losses.ts
+index 4d17f582..664f950e 100644
+--- a/libs/ui/playback/src/lib/web-player-view/place-losses.ts
++++ b/libs/ui/playback/src/lib/web-player-view/place-losses.ts
+@@ -34,7 +34,7 @@ export class PlaceLosses {
+     /** Whether the provider may still count this stop. */
+     mayCount(stop: AuroraElsewhereStop): boolean {
+         return !this.losses.some(
+-            (loss) => loss.at >= stop.at && onSameAccount(loss.url, stop.url)
++            (loss) => loss.at > 0 && onSameAccount(loss.url, stop.url)
+         );
+     }
+ }

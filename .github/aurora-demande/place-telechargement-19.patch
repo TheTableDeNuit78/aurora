@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-place.ts b/apps/electron-backend/src/app/events/database/download-place.ts
+index 6ebe72b2..699cb33e 100644
+--- a/apps/electron-backend/src/app/events/database/download-place.ts
++++ b/apps/electron-backend/src/app/events/database/download-place.ts
+@@ -184,7 +184,7 @@ async function askPlace(
+         const places = count(data?.user_info?.max_connections);
+         // A plan that does not say its places, or how many are taken.
+         if (taken === null || !places) return 'unknown';
+-        return taken - ours(account) >= places ? 'full' : 'free';
++        return taken - ours(account) >= 1 ? 'full' : 'free';
+     } catch {
+         return 'unreachable';
+     }

@@ -9,9 +9,4 @@ export interface PlayerTimeUpdate {
      * by an engine that cannot tell.
      */
     readonly playing?: boolean;
-    /**
-     * 5-FILM-SON-RETENU-APRES-FERMETURE: the sound the relay read in the film
-     * it plays, kept with its position.
-     */
-    readonly audioCodec?: string;
 }

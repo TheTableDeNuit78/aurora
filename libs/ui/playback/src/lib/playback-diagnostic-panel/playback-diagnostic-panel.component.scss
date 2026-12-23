@@ -592,7 +592,7 @@
  * as many lines as it takes. The phone's two queries, as the inline
  * player's (`inline-player-phone.ts`); a narrow player on the PC keeps its
  * one line. After the container rules: it outweighs the 520px `nowrap`.
- * And every button is tall enough for a finger: 44px drawn, 48 touched. */
+ * And every button is tall enough for a finger (44px). */
 @media (hover: none) and (pointer: coarse) and (max-width: 699px),
     (hover: none) and (pointer: coarse) and (max-height: 499px) {
     .web-player-diagnostic__badge span {
@@ -603,18 +603,5 @@
     .web-player-diagnostic__utility-button,
     .web-player-diagnostic__details summary {
         min-height: 44px;
-    }
-
-    .web-player-diagnostic__utility-button,
-    .web-player-diagnostic__details summary {
-        position: relative;
-    }
-
-    /* As `touch-zone.zone`, by hand: this sheet stays plain CSS. */
-    .web-player-diagnostic__utility-button::after,
-    .web-player-diagnostic__details summary::after {
-        content: '';
-        position: absolute;
-        inset: -2px 0;
     }
 }

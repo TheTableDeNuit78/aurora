@@ -1,2293 +1,1169 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts
-index ad019e5e..e516b59b 100644
---- a/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts
-@@ -2,7 +2,6 @@ import type { Locator, Page } from '@playwright/test';
- import { expect, test } from './fixtures';
- import { setSwitch } from './e2e-helpers';
- import { configureMockProviderBackend } from './provider-target-route';
--import { tropPetits } from './touch-target.fixture';
- import {
-     addXtreamPortal,
-     interceptXtreamRequests,
-@@ -363,9 +362,6 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
-             const onglet = await boite(page.locator('a.bottom-tab').first());
-             const derniere = await boite(grille.last());
-             expect(derniere.y + derniere.height).toBeLessThanOrEqual(onglet.y);
--
--            // Chaque bouton se touche sur 48 points (l'app mobile, 3.31).
--            expect(await tropPetits(page), 'trop petits').toEqual([]);
-         });
+diff --git a/apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts b/apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts
+index 1f5fff62..4ce88cdd 100644
+--- a/apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts
++++ b/apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts
+@@ -125,9 +125,7 @@ describe('TS archive transfer', () => {
+         };
+         try {
+             await writeFile(path + '.part', 'old data');
+-            task.catchupExpectedPartialIdentity = await readArchiveStats(
+-                path + '.part'
+-            );
++            task.catchupExpectedPartialIdentity = await readArchiveStats(path + '.part');
+             jest.mocked(recordArchivePartial).mockImplementationOnce(
+                 async (_db, id, filePath, identity) => {
+                     expect(filePath).toBe(path);
+@@ -204,27 +202,7 @@ describe('TS archive transfer', () => {
+             await rm(dir, { recursive: true, force: true });
+         }
      });
- });
-diff --git a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
-index 344556aa..5c3edbe5 100644
---- a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
-@@ -1,8 +1,6 @@
- import type { APIRequestContext, Page } from '@playwright/test';
- import { expect, test } from './fixtures';
--import { chainesQuiJouent } from './live-channels-playing.fixture';
- import { configureMockProviderBackend } from './provider-target-route';
--import { tropPetits } from './touch-target.fixture';
- import {
-     addXtreamPortal,
-     interceptXtreamRequests,
-@@ -26,48 +24,110 @@ import {
- const LANGUE = 'iptvnator:preferred-language';
- const COMPTE = { username: 'marketing', password: 'marketing' };
- const DEBOUT = { width: 390, height: 844 };
-+const DOIGT = 48;
- const CHARGE = { timeout: 20_000 };
+-    it.each<
+-        [
+-            string,
+-            (task: DownloadTask, body: PassThrough) => void,
+-            'held' | 'lost',
+-        ]
+-    >([
+-        [
+-            'aborted here, its place is still ours',
+-            (task) => task.abortController?.abort(),
+-            'held',
+-        ],
+-        [
+-            'cut by the provider, its place is lost',
+-            (_task, body) =>
+-                body.destroy(
+-                    Object.assign(new Error('aborted'), { code: 'ECONNRESET' })
+-                ),
+-            'lost',
+-        ],
+-    ])('never reports completion: %s', async (_label, stop, place) => {
++    it('aborts a stalled response and never reports completion', async () => {
+         const dir = await mkdtemp(join(tmpdir(), 'archive-abort-'));
+         const task: DownloadTask = {
+             id: 2,
+@@ -251,10 +229,9 @@ describe('TS archive transfer', () => {
+             );
+             const rejected = expect(transfer).rejects.toThrow('interrupted');
+             await new Promise((resolve) => setImmediate(resolve));
+-            stop(task, body);
++            task.abortController?.abort();
+             await rejected;
+             expect(body.destroyed).toBe(true);
+-            expect(task.place).toBe(place);
+         } finally {
+             await rm(dir, { recursive: true, force: true });
+         }
+diff --git a/apps/electron-backend/src/app/events/database/download-catchup-transfer.ts b/apps/electron-backend/src/app/events/database/download-catchup-transfer.ts
+index 176a1cbe..c42d2538 100644
+--- a/apps/electron-backend/src/app/events/database/download-catchup-transfer.ts
++++ b/apps/electron-backend/src/app/events/database/download-catchup-transfer.ts
+@@ -10,7 +10,6 @@ import { finished, pipeline } from 'node:stream/promises';
+ import { requestWithValidatedRedirects } from '../../util/validated-axios';
+ import { validateCatchupDownload } from './download-catchup';
+ import type { ReservedPartialDownloadFile } from './download-file-path';
+-import { isStopped, losesPlace } from './download-place';
+ import type {
+     DownloadsDatabase,
+     DownloadTask,
+@@ -95,7 +94,6 @@ export async function transferCatchupToPartialFile(
+         ) {
+             throw new Error('The provider did not return a TS archive');
+         }
+-        task.place = 'held';
+         const length = Number(response.headers['content-length']);
+         const totalBytes =
+             Number.isSafeInteger(length) && length > 0 ? length : null;
+@@ -149,9 +147,8 @@ export async function transferCatchupToPartialFile(
+         }
+         await assertArchiveCopyHeadroom(task.directory, bytesDownloaded);
+         return { bytesDownloaded, totalBytes: totalBytes ?? bytesDownloaded };
+-    } catch (error) {
+-        if (!isStopped(task) && losesPlace(task, error)) task.place = 'lost';
+-        // eslint-disable-next-line preserve-caught-error -- network errors can embed credential-bearing request URLs
++    } catch {
++        // Network errors can embed credential-bearing request URLs.
+         throw new Error(
+             'Archive download failed: the stream was interrupted, expired, exceeded the size or free-space limit, or is not a complete TS response. Retry starts from the beginning.'
+         );
+diff --git a/apps/electron-backend/src/app/events/database/download-place.ts b/apps/electron-backend/src/app/events/database/download-place.ts
+index 6ebe72b2..4d3d503c 100644
+--- a/apps/electron-backend/src/app/events/database/download-place.ts
++++ b/apps/electron-backend/src/app/events/database/download-place.ts
+@@ -6,21 +6,10 @@ import {
+     type StreamAccount,
+ } from '@iptvnator/shared/interfaces';
+ import * as schema from '../../database/schema';
+-import {
+-    noteDownloadCut,
+-    placeLostLately,
+-    streamsLetGo,
+-} from '../../services/streams-let-go';
++import { streamsLetGo } from '../../services/streams-let-go';
+ import { requestWithValidatedRedirects } from '../../util/validated-axios';
+ import { broadcastDownloadUpdate } from './download-broadcast';
+ import type { DownloadsDatabase, DownloadTask } from './download-task';
+-import {
+-    answeredStatus,
+-    getNetworkErrorCode,
+-    InterruptedTransferError,
+-    isRetainableNetworkCode,
+-    RefusedTransferError,
+-} from './download-transfer-errors';
+ 
+ /**
+  * 3R-TELECHARGEMENT-COUPE-REPREND-LA-PLACE-F1: the provider keeps the newest
+@@ -57,36 +46,15 @@ export async function waitUnlessStopped(
+     } while (left > 0 && !isStopped(task));
+ }
  
 -/**
-- * La vidéo en pause : en lecture, ses commandes se cachent 2,5 s après le
-- * dernier geste, et la mesure les sauterait. Elle reprend à la fin, si les
-- * commandes sont encore là : le mini-lecteur part d'un film qui joue.
+- * Once this download failed with `error`, is the account's place somebody
+- * else's? Cut while it was coming, or refused — unless the film is missing, or
+- * the server broken: what the account counts next is then not this download,
+- * and taking it for ours would cut whoever has it.
 - */
--const enPause = (page: Page) => ({
--    avant: () =>
--        page.evaluate(() =>
--            document.querySelectorAll('video').forEach((v) => v.pause())
--        ),
--    apres: async () => {
--        await expect(
--            page.locator('.player-controls__bar--visible'),
--            'les commandes mesurées'
--        ).toBeVisible({ timeout: 1_000 });
--        await page.evaluate(() =>
--            document.querySelectorAll('video').forEach((v) => void v.play())
--        );
--    },
--});
-+/** Les boutons trop petits sous le doigt, dans toute la page ouverte. */
-+async function tropPetits(page: Page): Promise<string[]> {
-+    return page.evaluate(async (doigt) => {
-+        const BOUTON =
-+            'button, a[href], summary, select, [role="button"], [role="tab"], ' +
-+            '[role="radio"], [role="switch"], [role="checkbox"], [role="menuitem"], ' +
-+            '.grid-card-fav';
-+        const deuxImages = () =>
-+            new Promise((fini) =>
-+                requestAnimationFrame(() => requestAnimationFrame(fini))
-+            );
-+        const nom = (e: Element) => {
-+            const id = e.getAttribute('data-test-id') ?? e.id;
-+            const classes = [...e.classList]
-+                .filter((c) => !/^(ng|cdk|mat-(mdc|ripple|un))|--|^is-/.test(c))
-+                .slice(0, 2);
-+            const parent = e.parentElement?.classList[0];
-+            return (
-+                [e.tagName.toLowerCase(), ...classes].join('.') +
-+                (id ? `#${id}` : classes.length ? '' : ` dans .${parent}`)
-+            );
-+        };
-+        /** Où va l'appui : à lui, à un autre bouton, hors de l'écran, à rien. */
-+        const appui = (e: Element, x: number, y: number) => {
-+            const touche = document.elementFromPoint(x, y);
-+            if (!touche) return 'bord';
-+            if (e.contains(touche)) return 'lui';
-+            const autre = touche.closest(BOUTON);
-+            return autre && !autre.contains(e) ? 'voisin' : 'rien';
-+        };
-+        const vus = new Map<string, number>();
-+        const petits = new Set<string>();
-+        for (const e of document.querySelectorAll<HTMLElement>(BOUTON)) {
-+            const cle = nom(e);
-+            // Les trois premiers d'une rangée disent tout d'elle.
-+            if ((vus.get(cle) ?? 0) >= 3) continue;
-+            if (
-+                e.matches(':disabled, [inert] *') ||
-+                getComputedStyle(e).pointerEvents === 'none' ||
-+                !e.checkVisibility({
-+                    opacityProperty: true,
-+                    visibilityProperty: true,
-+                })
-+            )
-+                continue;
-+            e.scrollIntoView({
-+                block: 'center',
-+                inline: 'center',
-+                behavior: 'instant',
-+            });
-+            await deuxImages();
-+            const b = e.getBoundingClientRect();
-+            const [cx, cy] = [b.x + b.width / 2, b.y + b.height / 2];
-+            if (!b.width || !b.height || appui(e, cx, cy) !== 'lui') continue;
-+            vus.set(cle, (vus.get(cle) ?? 0) + 1);
-+            const cote = (dx: number, dy: number) => {
-+                for (let i = 1; i <= doigt; i++) {
-+                    const ou = appui(e, cx + dx * i, cy + dy * i);
-+                    if (ou !== 'lui') return { va: i - 0.5, ou };
-+                }
-+                return { va: doigt, ou: 'lui' };
-+            };
-+            const axes = [
-+                [cote(-1, 0), cote(1, 0)],
-+                [cote(0, -1), cote(0, 1)],
-+            ];
-+            const juste = axes.every(
-+                ([un, deux]) =>
-+                    un.va + deux.va >= doigt - 1 ||
-+                    [un, deux].every(
-+                        ({ va, ou }) =>
-+                            va >= doigt / 2 - 1 ||
-+                            ou === 'voisin' ||
-+                            ou === 'bord'
-+                    )
-+            );
-+            if (juste) continue;
-+            const [large, haut] = axes.map(([un, deux]) =>
-+                Math.round(un.va + deux.va)
-+            );
-+            petits.add(
-+                `${cle} : dessiné ${Math.round(b.width)} × ${Math.round(b.height)}, touché ${large} × ${haut}`
-+            );
-+        }
-+        return [...petits];
-+    }, DOIGT);
-+}
- 
- /** Son nom, et comment il s'ouvre depuis l'écran d'avant. */
--type Ecran = [
--    nom: string,
--    ouvre: () => Promise<unknown>,
--    tenu?: ReturnType<typeof enPause>,
--];
-+type Ecran = [nom: string, ouvre: () => Promise<unknown>];
- 
- /** Chaque écran ouvert puis mesuré ; le premier qui manque n'arrête rien. */
- async function juger(page: Page, ecrans: Ecran[]): Promise<void> {
-     const dits: string[] = [];
--    for (const [nom, ouvre, tenu] of ecrans) {
-+    for (const [nom, ouvre] of ecrans) {
-         try {
-             await ouvre();
--            await tenu?.avant();
-             // Rien qui glisse encore.
-             await page.waitForTimeout(1_000);
-             for (const petit of await tropPetits(page))
-                 dits.push(`${nom} — ${petit}`);
--            await tenu?.apres();
-         } catch (erreur) {
-             const [ligne] = String(erreur).split('\n');
-             dits.push(`${nom} — PAS MESURÉ : ${ligne} (${page.url()})`);
-@@ -190,29 +250,6 @@ test.describe('@telephone chaque bouton se touche sur 48 points', () => {
-                         'lib-dashboard-hero-phone'
-                     ),
-             ],
--            [
--                'Films, la feuille du tri',
--                async () => {
--                    await ouvrir(page, `${base}/vod`, 'app-grid-list mat-card');
--                    await page.getByTestId('catalog-sort-pill').click();
--                    await expect(
--                        page.getByTestId('catalog-choice-sheet')
--                    ).toBeVisible();
--                },
--            ],
--            [
--                "Films, le menu d'une carte",
--                async () => {
--                    await ouvrir(page, `${base}/vod`, 'app-grid-list mat-card');
--                    await page
--                        .locator('app-grid-list mat-card')
--                        .first()
--                        .click({ button: 'right' });
--                    await expect(
--                        page.getByTestId('catalog-card-hide')
--                    ).toBeVisible();
--                },
--            ],
-             ...catalogue('Films', 'vod'),
-             ...catalogue('Séries', 'series'),
-         ]);
-@@ -258,15 +295,6 @@ test.describe('@telephone chaque bouton se touche sur 48 points', () => {
-                         'app-account-poster, .poster'
-                     ),
-             ],
--            [
--                'Comptes, Modifier',
--                async () => {
--                    await page.getByTestId('account-edit').click();
--                    await expect(
--                        page.locator('app-playlist-info')
--                    ).toBeVisible();
--                },
--            ],
-         ]);
-     });
- 
-@@ -335,7 +363,6 @@ test.describe('@telephone chaque bouton se touche sur 48 points', () => {
-                         .click(CHARGE);
-                     await expect(retour).toBeVisible(CHARGE);
-                 },
--                enPause(page),
-             ],
-             [
-                 'Le mini-lecteur',
-@@ -352,25 +379,6 @@ test.describe('@telephone chaque bouton se touche sur 48 points', () => {
-                     ).toBeVisible();
-                 },
-             ],
--            [
--                'Le lecteur du Direct',
--                async () => {
--                    await chainesQuiJouent(page);
--                    await ouvrir(
--                        page,
--                        `${base}/live`,
--                        'mat-card.grid-card--tile'
--                    );
--                    await page
--                        .locator('mat-card.grid-card--tile')
--                        .first()
--                        .click();
--                    await expect(
--                        page.locator('.live-player-phone__title')
--                    ).toBeVisible(CHARGE);
--                },
--                enPause(page),
--            ],
-         ]);
-     });
- });
-diff --git a/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts b/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
-index 4ab30f84..6315389d 100644
---- a/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
-@@ -1,5 +1,4 @@
- import type { Locator, Page } from '@playwright/test';
--import { pictureForCase } from './case-picture.helpers';
- import { expect, test } from './fixtures';
- import { setSwitch } from './e2e-helpers';
- import { configureMockProviderBackend } from './provider-target-route';
-@@ -414,61 +413,10 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
-             ).toBeLessThanOrEqual(TELEPHONE.width);
-         });
- 
--        // App mobile, 3.41 (Hugo, 23 déc. 2026 à 02:54 : « Quand je clique sur
--        // les acteurs, ça fait rien ») : sans TMDB, le fournisseur ne donne que
--        // des noms, qui ne mènent nulle part. Des mots, plus de rond à toucher.
--        await test.step('sans TMDB, la distribution n’est que des noms, sans rond à toucher', async () => {
--            await waitForSheetHeadSettled(page);
--            const coquille = page.locator('app-portal-detail-shell');
--            await coquille.evaluate((el) => (el.scrollTop = el.scrollHeight));
--            const noms = page
--                .getByTestId('detail-cast-crew')
--                .locator('.person');
--            await expect(noms.first()).toBeInViewport();
--            await pictureForCase(page, 'mobile-3.41-noms-seuls');
--            await expect(
--                noms.locator('.person__avatar').filter({ visible: true })
--            ).toHaveCount(0);
--            await coquille.evaluate((el) => (el.scrollTop = 0));
--        });
--
-         await test.step('la barre posée sur l’image, transparente, ses ronds en verre, voilée quand l’affiche passe dessous', async () => {
-             await barreSurLImage(page, fiche);
-         });
- 
--        // App mobile, 3.37 (Hugo, 23 déc. 2026, son téléphone : « En haut, ça
--        // se chevauche ») : ouverte depuis Favoris, la fiche gardait au-dessus
--        // d'elle « Favoris | Historique », sous Retour, la loupe et les
--        // réglages, et son image commençait plus bas.
--        await test.step('la même fiche ouverte depuis Favoris : la barre sur son image, sans « Favoris | Historique » ; Retour les ramène', async () => {
--            const etoile = fiche.locator('[data-testid="vod-favorite-toggle"]');
--            await etoile.tap();
--            await expect(etoile).toHaveAttribute('aria-pressed', 'true');
--            await page.goto('/workspace/global-favorites');
--            const bascule = page.locator('nav.collection-switch');
--            const carte = page
--                .locator('.fav-family__covers app-content-card')
--                .first();
--            await expect(carte).toBeVisible({ timeout: 20_000 });
--            await expect(bascule).toBeVisible();
--
--            await carte.tap();
--            const ouverte = page.locator(
--                'app-content-hero .hero__content:not(.hero__content--skeleton):not(.hero__error)'
--            );
--            await expect(ouverte.locator('.details__title')).toBeVisible({
--                timeout: 20_000,
--            });
--            await waitForSheetHeadSettled(page);
--            await pictureForCase(page, 'mobile-3.37-fiche-depuis-favoris');
--            await expect(bascule).toHaveCount(0);
--            await barreSurLImage(page, ouverte);
--
--            await page.getByTestId('workspace-header-back').tap();
--            await expect(carte).toBeVisible();
--            await expect(bascule).toBeVisible();
--        });
--
-         // 3R-TEL-FICHE-FILM-F5 : sous la tête, comme la maquette (fiche-film.html,
-         // `.rangee`, `.rang`, `.personne`, `.credits`) — la page sur la marge de
-         // 16 px, « Titres similaires » et « Distribution et équipe » 24 px sous
-@@ -587,20 +535,6 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
-             await expect(role).toHaveCSS('font-size', '12px');
-             await expect(role).toHaveCSS('color', GRIS_FONCE);
- 
--            // App mobile, 3.31 et 3.41 (Hugo, 23 déc. 2026 à 02:54 : « Quand je
--            // clique sur les acteurs, ça fait rien ») : toucher un nom, sur la
--            // tête, descend à la distribution.
--            const coquille = page.locator('app-portal-detail-shell');
--            await coquille.evaluate((el) => (el.scrollTop = 0));
--            const depart = (await boite(distribution)).y;
--            await tete
--                .getByTestId('detail-credits-cast')
--                .tap({ position: { x: 70, y: 8 } });
--            await expect
--                .poll(async () => (await boite(distribution)).y)
--                .toBeLessThan(depart - 40);
--            await expect(distribution).toBeInViewport();
--
-             // Rien ne dépasse de l'écran sur le côté.
-             expect(
-                 await page.evaluate(() => document.documentElement.scrollWidth)
-diff --git a/apps/web-e2e/src/hls-live-recovery.e2e.ts b/apps/web-e2e/src/hls-live-recovery.e2e.ts
-index 054d8359..81ade51a 100644
---- a/apps/web-e2e/src/hls-live-recovery.e2e.ts
-+++ b/apps/web-e2e/src/hls-live-recovery.e2e.ts
-@@ -2,7 +2,6 @@ import { m3uChannels } from './m3u-channels.helpers';
- import { readFileSync } from 'node:fs';
- import { join } from 'node:path';
- import type { Page } from '@playwright/test';
--import { pictureForCase } from './case-picture.helpers';
- import { expect, test } from './fixtures';
- import { configureMockProviderBackend } from './provider-target-route';
- import { selectWebPlayer } from './xtream-series-playback.fixture';
-@@ -16,11 +15,6 @@ import { openAddPlaylist } from './workspace-bar.helpers';
-  * without the failure panel. hls.js forgives one refusal, not three in a
-  * row: that is the fatal error the player used to turn into its panel. One
-  * refused from the start still shows it.
-- *
-- * IDEE-46 (Hugo, 22 Dec 2026 at 17:40): down for longer than a few seconds,
-- * the channel says so instead of a black picture, and comes back by itself.
-- * jest holds its rules (`web-player-view.component.cut-restart.spec.ts`);
-- * here, the real engine, and what is on screen.
-  */
- 
- const origin = 'https://hls-live-recovery.fixture.invalid';
-@@ -50,14 +44,12 @@ test.skip(
- /**
-  * A live channel: a window of three segments that slides every six seconds,
-  * each after a discontinuity (the same file replayed restarts its
-- * timestamps). While `state.refuse` is above 0, playlist requests answer 403;
-- * while `state.down`, the provider does not answer at all.
-+ * timestamps). While `state.refuse` is above 0, playlist requests answer 403.
-  */
- async function routeLiveChannel(page: Page) {
--    const state = { refuse: 0, refused: 0, down: false };
-+    const state = { refuse: 0, refused: 0 };
-     const startedAt = Date.now();
-     await page.route(`${origin}/**`, async (route) => {
--        if (state.down) return route.abort('connectionrefused');
-         if (!new URL(route.request().url()).pathname.endsWith('.m3u8')) {
-             return route.fulfill({ contentType: 'video/mp2t', body: segment });
-         }
-@@ -193,52 +185,6 @@ test('@web a live channel whose playlist is refused: for a few seconds while it
-         });
-     });
- 
--    await test.step('down for longer, it says so, and comes back by itself once the provider answers (IDEE-46)', async () => {
--        await page.evaluate(() =>
--            localStorage.setItem('iptvnator:preferred-language', 'fr')
--        );
--        await page.goto(listUrl);
--        await m3uChannels(page).first().click();
--        await expect
--            .poll(() => currentTime(video), { timeout: 30_000 })
--            .toBeGreaterThan(1);
--
--        const cut = page.locator('[data-test-id="player-reconnecting"]');
--        state.down = true;
--        // The picture first: the code before it shows a black one here.
--        const said = await cut.waitFor({ timeout: 45_000 }).then(
--            () => true,
--            () => false
--        );
--        await pictureForCase(page, 'IDEE-46-chaine-coupee');
--        expect(said, 'the channel says it is down').toBe(true);
--        await expect(cut).toContainText('La chaîne est coupée, je réessaie');
--
--        // Its engine's thirty tries last over 3 min: only for the pictures.
--        if (process.env['CAPTURE_DIR']) {
--            test.setTimeout(600_000);
--            const stop = page.locator(
--                '[data-test-id="player-reconnecting-stop"]'
--            );
--            await expect(stop).toBeVisible({ timeout: 360_000 });
--            await pictureForCase(page, 'IDEE-46-chaine-attendue');
--            const size = page.viewportSize();
--            await page.setViewportSize({ width: 390, height: 844 });
--            await pictureForCase(page, 'IDEE-46-chaine-attendue-telephone');
--            await expect(stop).toBeInViewport({ ratio: 1 });
--            if (size) await page.setViewportSize(size);
--        }
--
--        state.down = false;
--        // Asked again every 30 s once its engine gave up.
--        await expect(cut).toHaveCount(0, { timeout: 60_000 });
--        const resumedAt = await currentTime(video);
--        await expect
--            .poll(() => currentTime(video), { timeout: 15_000 })
--            .toBeGreaterThan(resumedAt + 1.5);
--        expect((await counters(page)).failurePanelSeen).toBe(false);
--    });
--
-     await test.step('refused before it ever played, it still shows the failure panel', async () => {
-         state.refuse = 1_000;
-         await page.goto(listUrl);
-diff --git a/apps/web/src/app/global-collection-route.component.spec.ts b/apps/web/src/app/global-collection-route.component.spec.ts
-index 6f034e31..e8650217 100644
---- a/apps/web/src/app/global-collection-route.component.spec.ts
-+++ b/apps/web/src/app/global-collection-route.component.spec.ts
-@@ -287,8 +287,6 @@ class FakeUnifiedCollectionPageComponent {
-     );
-     readonly defaultScope = input<CollectionScope | undefined>(undefined);
-     readonly catalogSizes = input<ReturnType<typeof loadedCatalogSizes>>(null);
--    readonly detailContext = signal<object | null>(null);
--    readonly isDetailPending = signal(false);
- }
- 
- // M1: on a phone, « Favoris | Historique » above the page, the open one lit.
-@@ -311,7 +309,6 @@ describe('GlobalCollectionRouteComponent', () => {
-         contentLoadStateByType: () => ({ live: 'idle', vod: 'idle' }),
-     };
-     const ACCOUNT = { _id: 'p1' } as PlaylistMeta;
--    let opened: ComponentFixture<GlobalCollectionRouteComponent> | undefined;
- 
-     async function routeHost(
-         mode: 'favorites' | 'recent',
-@@ -342,7 +339,6 @@ describe('GlobalCollectionRouteComponent', () => {
-         const route = TestBed.createComponent(GlobalCollectionRouteComponent);
-         route.componentRef.setInput('mode', mode);
-         route.detectChanges();
--        opened = route;
-         return route.nativeElement as HTMLElement;
-     }
- 
-@@ -432,29 +428,6 @@ describe('GlobalCollectionRouteComponent', () => {
-         expect(pc).not.toContain('.collection-switch__segment::after');
-     });
- 
--    // The mobile app, 3.37 (Hugo, 23 Dec 2026: « En haut, ça se chevauche »).
--    it('leaves the top to an open title, and comes back with the list', async () => {
--        const host = await routeHost('recent');
--        const page = opened?.debugElement.query(
--            By.directive(FakeUnifiedCollectionPageComponent)
--        ).componentInstance as FakeUnifiedCollectionPageComponent;
--        const shown = () => {
--            opened?.detectChanges();
--            return host.querySelector('nav.collection-switch') !== null;
--        };
--        expect(shown()).toBe(true);
--
--        // Coming from Accueil: the title is still being looked for.
--        page.isDetailPending.set(true);
--        expect(shown()).toBe(false);
--        page.detailContext.set({});
--        page.isDetailPending.set(false);
--        expect(shown()).toBe(false);
--
--        page.detailContext.set(null);
--        expect(shown()).toBe(true);
--    });
--
-     it('draws no switch without an account', async () => {
-         const host = await routeHost('favorites', []);
- 
-diff --git a/apps/web/src/app/global-collection-route.component.ts b/apps/web/src/app/global-collection-route.component.ts
-index 817e90c0..91105c1d 100644
---- a/apps/web/src/app/global-collection-route.component.ts
-+++ b/apps/web/src/app/global-collection-route.component.ts
-@@ -13,7 +13,6 @@ import {
-     output,
-     signal,
-     untracked,
--    viewChild,
- } from '@angular/core';
- import { Router, RouterLink } from '@angular/router';
- import { Store } from '@ngrx/store';
-@@ -232,35 +231,32 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
-                  address, so the bar's « ‹ » leaves the screen instead of
-                  going back to the other segment (T-ENTETE, 2nd step;
-                  favoris.html and historique.html both lead to Accueil). -->
--            @if (!sheetOpen()) {
--                <nav
--                    class="collection-switch"
--                    [attr.aria-label]="
--                        'WORKSPACE.SHELL.BAR.COLLECTION_SWITCH' | translate
--                    "
-+            <nav
-+                class="collection-switch"
-+                [attr.aria-label]="
-+                    'WORKSPACE.SHELL.BAR.COLLECTION_SWITCH' | translate
-+                "
-+            >
-+                <a
-+                    class="collection-switch__segment"
-+                    routerLink="/workspace/global-favorites"
-+                    [replaceUrl]="true"
-+                    [class.is-active]="favorites"
-+                    [attr.aria-current]="favorites ? 'page' : null"
-+                    data-test-id="collection-switch-favorites"
-+                    >{{ 'WORKSPACE.SHELL.BAR.FAVORITES' | translate }}</a
-                 >
--                    <a
--                        class="collection-switch__segment"
--                        routerLink="/workspace/global-favorites"
--                        [replaceUrl]="true"
--                        [class.is-active]="favorites"
--                        [attr.aria-current]="favorites ? 'page' : null"
--                        data-test-id="collection-switch-favorites"
--                        >{{ 'WORKSPACE.SHELL.BAR.FAVORITES' | translate }}</a
--                    >
--                    <a
--                        class="collection-switch__segment"
--                        routerLink="/workspace/global-recent"
--                        [replaceUrl]="true"
--                        [class.is-active]="!favorites"
--                        [attr.aria-current]="favorites ? null : 'page'"
--                        data-test-id="collection-switch-recent"
--                        >{{ 'WORKSPACE.SHELL.BAR.HISTORY' | translate }}</a
--                    >
--                </nav>
--            }
-+                <a
-+                    class="collection-switch__segment"
-+                    routerLink="/workspace/global-recent"
-+                    [replaceUrl]="true"
-+                    [class.is-active]="!favorites"
-+                    [attr.aria-current]="favorites ? null : 'page'"
-+                    data-test-id="collection-switch-recent"
-+                    >{{ 'WORKSPACE.SHELL.BAR.HISTORY' | translate }}</a
-+                >
-+            </nav>
-             <app-unified-collection-page
--                #page
-                 [mode]="mode()"
-                 [playlistId]="activePlaylistId() ?? undefined"
-                 [portalType]="activePortalType() ?? undefined"
-@@ -375,17 +371,6 @@ export class GlobalCollectionRouteComponent {
-     readonly mode = input<CollectionMode>('favorites');
-     readonly defaultScope = input<CollectionScope | undefined>(undefined);
- 
--    private readonly page = viewChild<UnifiedCollectionPageComponent>('page');
--    /**
--     * A title's sheet stands in place of the list, or is about to. On a phone
--     * it runs up to under the bar, whose rounds lie on its image: the switch,
--     * left above it, showed behind them (the mobile app, 3.37).
--     */
--    readonly sheetOpen = computed(() => {
--        const page = this.page();
--        return !!page && (!!page.detailContext() || page.isDetailPending());
--    });
--
-     private readonly playlists = this.store.selectSignal(
-         selectAllPlaylistsMeta
-     );
-diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index e6cb12be..e0a8befd 100644
---- a/apps/web/src/assets/i18n/en.json
-+++ b/apps/web/src/assets/i18n/en.json
-@@ -873,9 +873,7 @@
-             "RETRY_HINT": "Resumes at the same second, but may cut the other person off"
-         },
-         "CUT_RESTART": {
--            "RECONNECTING": "Reconnecting…",
--            "CHANNEL_DOWN": "The channel is down, trying again",
--            "STOP": "Stop"
-+            "RECONNECTING": "Reconnecting…"
-         },
-         "ACCOUNT_IN_USE": {
-             "TITLE": "Somebody is already on this account",
-diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index d8d28d0a..ac0e08d0 100644
---- a/apps/web/src/assets/i18n/fr.json
-+++ b/apps/web/src/assets/i18n/fr.json
-@@ -873,9 +873,7 @@
-             "RETRY_HINT": "Reprend à la même seconde, mais peut couper l’autre personne"
-         },
-         "CUT_RESTART": {
--            "RECONNECTING": "Reconnexion…",
--            "CHANNEL_DOWN": "La chaîne est coupée, je réessaie",
--            "STOP": "Arrêter"
-+            "RECONNECTING": "Reconnexion…"
-         },
-         "ACCOUNT_IN_USE": {
-             "TITLE": "Quelqu’un est déjà sur ce compte",
-diff --git a/libs/ui/components/src/lib/detail-ui/cast-crew-row.component.scss b/libs/ui/components/src/lib/detail-ui/cast-crew-row.component.scss
-index 4fa2dd46..bb5d7119 100644
---- a/libs/ui/components/src/lib/detail-ui/cast-crew-row.component.scss
-+++ b/libs/ui/components/src/lib/detail-ui/cast-crew-row.component.scss
-@@ -117,24 +117,4 @@
-         font-size: 12px;
-         line-height: 1.35;
-     }
--
--    // Names alone, nobody to open (the mobile app, 3.41): words in a line, no
--    // round to touch, as wide as they are.
--    :host(.cast-crew--names-only) {
--        .person {
--            flex: 0 0 auto;
--            max-width: 160px;
--            justify-items: start;
--            text-align: start;
--        }
--
--        .person__avatar--initials {
--            display: none;
--        }
--
--        .person__name {
--            color: #a3a3b3;
--            font-weight: 400;
--        }
+-export function losesPlace(task: DownloadTask, error: unknown): boolean {
+-    const status = answeredStatus(error);
+-    if (status !== undefined) {
+-        return status >= 400 && status < 500 && ![404, 410].includes(status);
 -    }
- }
-diff --git a/libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts b/libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts
-index b0ef6c2f..51ad7e36 100644
---- a/libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts
-+++ b/libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts
-@@ -94,30 +94,6 @@ describe('CastCrewRowComponent', () => {
-         });
-     });
- 
--    // The mobile app, 3.41: without TMDB, the provider's names open nothing.
--    it('says a row of names alone, no photo nor page to open', () => {
--        const namesOnly = (cast: Partial<TmdbEnrichedCastMember>[]) => {
--            fixture.componentRef.setInput('cast', cast);
--            fixture.detectChanges();
--            return (fixture.nativeElement as HTMLElement).classList.contains(
--                'cast-crew--names-only'
--            );
--        };
--        const NAMES = [{ name: 'Mara Venn' }, { name: 'Elias Shore' }];
--
--        expect(namesOnly(NAMES)).toBe(true);
--        // One photo, or one page to open: the rounds are back for all.
--        expect(
--            namesOnly([
--                ...NAMES,
--                { name: 'Tomas Bell', profileUrl: 'https://image.test/t.jpg' },
--            ])
--        ).toBe(false);
--        expect(namesOnly([...NAMES, ACTOR])).toBe(false);
--        fixture.componentRef.setInput('interactive', false);
--        expect(namesOnly([...NAMES, ACTOR])).toBe(true);
--    });
--
-     it('re-words the director role after a runtime language switch', () => {
-         const translate = TestBed.inject(TranslateService);
-         translate.setTranslation('en', { XTREAM: { DIRECTOR: 'Director' } });
-diff --git a/libs/ui/components/src/lib/detail-ui/cast-crew-row.component.ts b/libs/ui/components/src/lib/detail-ui/cast-crew-row.component.ts
-index 409e6be0..f5046cf2 100644
---- a/libs/ui/components/src/lib/detail-ui/cast-crew-row.component.ts
-+++ b/libs/ui/components/src/lib/detail-ui/cast-crew-row.component.ts
-@@ -32,7 +32,6 @@ export function scrollToCastCrewRow(): void {
-     templateUrl: './cast-crew-row.component.html',
-     styleUrl: './cast-crew-row.component.scss',
-     changeDetection: ChangeDetectionStrategy.OnPush,
--    host: { '[class.cast-crew--names-only]': 'namesOnly()' },
- })
- export class CastCrewRowComponent {
-     readonly cast = input<readonly TmdbEnrichedCastMember[]>([]);
-@@ -65,19 +64,6 @@ export class CastCrewRowComponent {
-         );
-     });
- 
--    /**
--     * Nobody has a photo nor a page: the provider's own names, without TMDB.
--     * On a phone, where nothing hovers, their round initials looked like
--     * buttons that do nothing (the mobile app, 3.41; Hugo, 23 Dec 2026 at
--     * 02:54: « Quand je clique sur les acteurs, ça fait rien »).
--     */
--    readonly namesOnly = computed(
--        () =>
--            !this.entries().some(
--                (entry) => entry.profileUrl || this.isClickable(entry)
--            )
+-    if (error instanceof RefusedTransferError) return true;
+-    return (
+-        task.place === 'held' &&
+-        (error instanceof InterruptedTransferError ||
+-            isRetainableNetworkCode(getNetworkErrorCode(error)))
 -    );
--
-     isClickable(entry: CastCrewEntry): boolean {
-         return this.interactive() && !!entry.member.tmdbPersonId;
-     }
-diff --git a/libs/ui/components/src/lib/detail-ui/detail-rows-phone.spec.ts b/libs/ui/components/src/lib/detail-ui/detail-rows-phone.spec.ts
-index 74937315..dd401ae8 100644
---- a/libs/ui/components/src/lib/detail-ui/detail-rows-phone.spec.ts
-+++ b/libs/ui/components/src/lib/detail-ui/detail-rows-phone.spec.ts
-@@ -225,22 +225,6 @@ describe('the rows under a sheet, on a phone held upright', () => {
-         expect(cast.pc('.person__avatar')).toContain('width: 72px;');
-     });
- 
--    // The mobile app, 3.41 (Hugo, 23 Dec 2026 at 02:54: « Quand je clique
--    // sur les acteurs, ça fait rien »).
--    it('draws names nobody can open as words, without a round to touch', () => {
--        const cast = sheet('detail-ui/cast-crew-row.component.scss');
--        const row = ':host(.cast-crew--names-only)';
--        expect(cast.phone(`${row} .person__avatar--initials`)).toBe(
--            'display: none;'
--        );
--        const name = cast.phone(`${row} .person__name`);
--        expect(name).toContain('color: #a3a3b3;');
--        expect(name).toContain('font-weight: 400;');
--        expect(cast.phone(`${row} .person`)).toContain('max-width: 160px;');
--        // The PC keeps its rounds: its pointer says what can be clicked.
--        expect(cast.pc(`${row} .person__avatar--initials`)).toBe('');
--    });
--
-     it('sets the credits 4 px apart, each cut at two lines, their words greyed', () => {
-         const credits = sheet('detail-ui/detail-credits.component.scss');
-         expect(credits.phone(':host')).toContain('gap: 4px;');
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
-index 81bb5acc..63aa382c 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
-@@ -33,7 +33,6 @@ export class HtmlVideoHls {
-             isLive: () => this.config.isLive(),
-             play: () => this.config.play(),
-             onReconnecting: () => this.config.onReconnecting?.(),
--            askPlace: this.config.askPlace?.(),
-         });
-         // A replaced engine's late events are not the channel's.
-         hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
-@@ -68,13 +67,12 @@ export class HtmlVideoHls {
-     }
- 
-     private handleError(url: string, data: ErrorData): void {
--        const fail = (): void =>
--            emitFatalHlsPlaybackError(
--                url,
--                data,
--                this.config.emitPlaybackIssue,
--                this.player?.levels ?? []
--            );
--        if (!this.recovery?.handle(data, fail)) fail();
-+        if (this.recovery?.handle(data)) return;
-+        emitFatalHlsPlaybackError(
-+            url,
-+            data,
-+            this.config.emitPlaybackIssue,
-+            this.player?.levels ?? []
-+        );
-     }
- }
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
-index af0d122f..48403af3 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
-@@ -2,7 +2,6 @@ import mpegts from 'mpegts.js';
- import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
- import { secondsPlayed } from '../web-video-support/hls-fatal-recovery';
- import { MpegTsLiveRecovery } from '../web-video-support/mpegts-live-recovery';
--import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
- import { emitMpegTsPlaybackError } from './html-video-player-diagnostics';
- 
- export interface HtmlVideoMpegTsConfig {
-@@ -13,17 +12,8 @@ export interface HtmlVideoMpegTsConfig {
-     readonly emitPlaybackIssue: (issue: PlaybackDiagnostic) => void;
-     /** A cut or closed channel starts again on the same URL (C96-2 B). */
-     readonly onReconnecting?: () => void;
--    /** The question before each restart, read when a channel starts. */
--    readonly askPlace?: () => AskPlaceBeforeRestart | null;
- }
- 
--/** What a stream the provider closed for good tells the panel. */
--const CLOSED_FOR_GOOD = {
--    type: 'NetworkError',
--    details: 'UnrecoverableEarlyEof',
--    info: { code: -1, msg: 'The provider closed the stream' },
--};
+-}
 -
  /**
-  * The HTML5 player's mpegts.js engine for a raw `.ts` stream. mpegts.js
-  * reconnects only a file of known size: a live channel that played and that
-@@ -60,7 +50,6 @@ export class HtmlVideoMpegTs {
-             },
-             secondsPlayed: () => secondsPlayed(this.config.video()),
-             onReconnecting: () => this.config.onReconnecting?.(),
--            askPlace: this.config.askPlace?.(),
-         });
-         this.startEngine(url, beforeLoad);
-     }
-@@ -84,24 +73,19 @@ export class HtmlVideoMpegTs {
-         beforeLoad?.();
-         // A replaced engine's late events are not the channel's.
-         const current = () => this.player === engine;
--        const fail = (error: {
--            type: string;
--            details: string;
--            info: unknown;
--        }): void =>
--            emitMpegTsPlaybackError(
--                url,
--                error,
--                this.config.emitPlaybackIssue,
--                engine.mediaInfo
--            );
-         engine.on(
-             mpegts.Events.ERROR,
-             (type: string, details: string, info: unknown): void => {
-                 if (!current()) return;
--                const failNow = () => fail({ type, details, info });
--                if (!this.recovery?.handleError(type, details, info, failNow))
--                    failNow();
-+                if (this.recovery?.handleError(type, details, info)) {
-+                    return;
-+                }
-+                emitMpegTsPlaybackError(
-+                    url,
-+                    { type, details, info },
-+                    this.config.emitPlaybackIssue,
-+                    engine.mediaInfo
-+                );
-             }
-         );
-         engine.on(mpegts.Events.MEDIA_INFO, () => {
-@@ -113,7 +97,7 @@ export class HtmlVideoMpegTs {
-             if (!current()) return;
-             // Complete: a 2xx read to its end (a refusal is an ERROR).
-             this.endedEmpty = !parsed;
--            this.recovery?.handleEnd(() => fail(CLOSED_FOR_GOOD));
-+            this.recovery?.handleEnd();
-         });
-         engine.load();
-         this.config.play();
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts
-index 102b0a23..180592f1 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts
-@@ -67,32 +67,6 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
-         expect(hls.loadSource).toHaveBeenCalledWith(TEST_CHANNEL.url);
-     });
- 
--    // 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8.
--    it('asks for the place of a cut channel, and shows the failure when it is taken', async () => {
--        const ask = jest.fn().mockResolvedValue('full');
--        const { fixture, component, issues } = playLive();
--        fixture.componentRef.setInput('askPlace', ask);
--        component.playChannel(TEST_CHANNEL);
--        const hls = hlsInstances[1];
--        hls.emit(MockHls.Events.FRAG_BUFFERED);
--        hls.loadSource.mockClear();
--
--        hls.emit(MockHls.Events.ERROR, {
--            type: ErrorTypes.NETWORK_ERROR,
--            details: ErrorDetails.FRAG_LOAD_TIMEOUT,
--            fatal: true,
--        });
--        expect(issues).toEqual([]);
--        await jest.advanceTimersByTimeAsync(0);
--
--        expect(ask).toHaveBeenCalledTimes(1);
--        expect(issues).toEqual([
--            expect.objectContaining({ code: 'network-error' }),
--        ]);
--        await jest.advanceTimersByTimeAsync(60_000);
--        expect(hls.loadSource).not.toHaveBeenCalled();
--    });
--
-     it('recovers a fatal decode error mid-stream (capture 3, 23:39)', () => {
-         const { hls, issues } = playLive();
-         hls.emit(MockHls.Events.FRAG_BUFFERED);
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
-index 1aa2aed2..ad068076 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
-@@ -91,55 +91,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
-         expect(mpegTsInstances).toHaveLength(1);
-     });
- 
--    // 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8.
--    it.each([
--        ['cut', ['error', 'NetworkError', 'UnrecoverableEarlyEof', cutInfo]],
--        ['closed', ['loading_complete']],
--    ] as const)(
--        'asks for the place of a channel the provider %s, and shows the failure when it is taken',
--        async (_how, [event, ...args]) => {
--            const ask = jest.fn().mockResolvedValue('full');
--            const { fixture, component, issues } = playLive();
--            fixture.componentRef.setInput('askPlace', ask);
--            component.playChannel(LIVE_TS);
--            const engine = mpegTsInstances[1];
--            engine.emit('media_info');
--            engine.emit(event, ...args);
--            expect(issues).toEqual([]);
--
--            await jest.advanceTimersByTimeAsync(0);
--            expect(ask).toHaveBeenCalledTimes(1);
--            expect(issues).toEqual([
--                expect.objectContaining({ code: 'network-error' }),
--            ]);
--            await jest.advanceTimersByTimeAsync(60_000);
--            expect(mpegTsInstances).toHaveLength(2);
--
--            // His start asks again, and the channel comes back.
--            ask.mockResolvedValue('free');
--            component.playChannel(LIVE_TS);
--            mpegTsInstances[2].emit('media_info');
--            mpegTsInstances[2].emit(event, ...args);
--            await jest.advanceTimersByTimeAsync(0);
--            expect(mpegTsInstances).toHaveLength(4);
--            expect(issues).toHaveLength(1);
--        }
--    );
--
--    it('shows the failure of a channel the provider closes again and again', () => {
--        const { issues } = playLive();
--        for (let closed = 0; closed < 31; closed++) {
--            expect(issues).toEqual([]);
--            mpegTsInstances[closed].emit('media_info');
--            mpegTsInstances[closed].emit('loading_complete');
--            jest.advanceTimersByTime(8_000);
--        }
--        expect(mpegTsInstances).toHaveLength(31);
--        expect(issues).toEqual([
--            expect.objectContaining({ code: 'network-error' }),
--        ]);
--    });
--
-     /** The element's own error, once mpegts.js ended its media source. */
-     function failElement(video: HTMLVideoElement): void {
-         Object.defineProperty(video, 'error', {
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
-index fd9cc976..05a8ecc7 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
-@@ -38,7 +38,6 @@ import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-play
- import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
- import { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
- import { exitOwnedFullscreen } from '../web-video-support/exit-owned-fullscreen.util';
--import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
- import {
-     clearNativeVideoSources,
-     resolveNativeSourceMimeType,
-@@ -101,8 +100,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
-     readonly interactionEnabled = input(true);
-     /** « Reconnexion… » shows: the film comes back, in full screen as it was. */
-     readonly reconnecting = input(false);
--    /** Asked before a cut stream opens again (`PlaceBeforeRestart`). */
--    readonly askPlace = input<AskPlaceBeforeRestart | null>(null);
-     readonly showCaptions = input(false);
-     readonly mediaTitle = input<PlayerMediaTitle | null>(null);
-     readonly upNext = input<PlayerUpNextItem | null>(null);
-@@ -158,7 +155,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
-         play: () => this.handlePlayOperation(),
-         emitPlaybackIssue: (issue) => this.emitPlaybackIssue(issue),
-         onReconnecting: () => this.playbackReconnecting.emit(),
--        askPlace: () => this.askPlace(),
-     };
-     /** hls.js, back after a fatal error (H26-5-1). */
-     private readonly hls = new HtmlVideoHls(this.engineConfig);
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-index b15b871d..3d32c8f9 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-@@ -159,9 +159,7 @@
-                 class="web-player-diagnostic__utility-button"
-                 type="button"
-                 [cdkCopyToClipboard]="diagnosticReport()"
--                (cdkCopyToClipboardCopied)="
--                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
--                "
-+                (cdkCopyToClipboardCopied)="onReportCopied($event)"
-                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
-                 data-test-id="playback-copy-diagnostic"
-             >
-@@ -172,9 +170,6 @@
-                 class="web-player-diagnostic__utility-button"
-                 type="button"
-                 [cdkCopyToClipboard]="playback().streamUrl"
--                (cdkCopyToClipboardCopied)="
--                    onCopied($event, 'PORTALS.STREAM_URL_COPIED')
--                "
-                 [matTooltip]="playback().streamUrl"
-                 data-test-id="playback-copy-url"
-             >
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-index 03508931..6b0ac1db 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-@@ -1050,7 +1050,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
-         expect(JSON.parse(copy.text).code).toBe('network-error');
-     });
- 
--    it('always renders Copy URL, whose click is answered too, and Technical details', () => {
-+    it('always renders Copy URL and Technical details utilities', () => {
-         fixture.detectChanges();
- 
-         const copy = fixture.nativeElement.querySelector(
-@@ -1065,14 +1065,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
-         expect(copy.textContent).toContain(
-             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
-         );
--        fixture.debugElement
--            .query(By.css('[data-test-id="playback-copy-url"]'))
--            .injector.get(CdkCopyToClipboard)
--            .copied.emit(true);
--        fixture.detectChanges();
--        expect(fixture.nativeElement.textContent).toContain(
--            'PORTALS.STREAM_URL_COPIED'
--        );
-         expect(details).not.toBeNull();
-         expect(details.textContent).toContain(
-             'PLAYBACK_DIAGNOSTICS.DETAILS_SUMMARY'
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-index a9c4b765..471166b8 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-@@ -242,8 +242,7 @@ export class PlaybackDiagnosticPanelComponent {
-     private readonly document = inject(DOCUMENT);
-     private readonly copyResult = signal<{
-         issue: PlaybackDiagnostic;
--        /** What was copied, in its own words; null when it was not. */
--        copied: string | null;
-+        success: boolean;
-     } | null>(null);
-     /**
-      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
-@@ -301,14 +300,13 @@ export class PlaybackDiagnosticPanelComponent {
-     readonly copyStatusKey = computed(() => {
-         const result = this.copyResult();
-         if (!result || result.issue !== this.diagnostic()) return '';
--        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
-+        return result.success
-+            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
-+            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
-     });
- 
--    onCopied(success: boolean, copied: string): void {
--        this.copyResult.set({
--            issue: this.diagnostic(),
--            copied: success ? copied : null,
--        });
-+    onReportCopied(success: boolean): void {
-+        this.copyResult.set({ issue: this.diagnostic(), success });
-     }
- 
-     readonly visibleAlternatives = computed(() =>
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
-index f86e73b4..908cff94 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
-@@ -330,8 +330,7 @@ export class WebPlayerCutRestart {
-             this.played = false;
-             this.playingSince = null;
-             this.blind = false;
--            // The same film chosen again keeps its address: its place too.
--            this.giveBack();
-+            this.lost = false;
-             this.allowed = false;
-         }
-         // Its own restart is already `starting`: only that one goes on.
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss b/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss
-index 01b3783f..fd47c2ed 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss
-@@ -1,5 +1,3 @@
--@use '../../../../styles/touch-zone';
--
- :host {
-     position: absolute;
-     inset: 0;
-@@ -32,33 +30,3 @@
-     white-space: nowrap;
-     transform: translateX(-50%);
- }
--
--// The host lets every press through; this one is for him.
--.web-player-reconnecting__stop {
--    @include touch-zone.zone;
--
--    position: absolute;
--    top: calc(50% + 84px);
--    left: 50%;
--    padding: 6px 18px;
--    border: 1px solid rgba(255, 255, 255, 0.4);
--    border-radius: 999px;
--    background: rgba(0, 0, 0, 0.55);
--    color: #fff;
--    font: inherit;
--    font-size: 14px;
--    font-weight: 600;
--    line-height: 20px;
--    cursor: pointer;
--    pointer-events: auto;
--    transform: translateX(-50%);
--
--    &:hover {
--        background: rgba(0, 0, 0, 0.8);
--    }
--
--    &:focus-visible {
--        outline: 2px solid #fff;
--        outline-offset: 2px;
--    }
--}
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts
-index ae9d3f36..c8a9d302 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts
-@@ -1,9 +1,4 @@
--import {
--    ChangeDetectionStrategy,
--    Component,
--    input,
--    output,
--} from '@angular/core';
-+import { ChangeDetectionStrategy, Component } from '@angular/core';
- import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
- import { TranslateModule } from '@ngx-translate/core';
- 
-@@ -12,9 +7,6 @@ import { TranslateModule } from '@ngx-translate/core';
-  * from the wait to its first picture — the round of the shared controls, same
-  * place and size, and « Reconnexion… » under it. The controls' own round
-  * keeps quiet meanwhile (`.web-player-view--reconnecting`): never two.
-- *
-- * IDEE-46: over a channel the provider lost, « La chaîne est coupée, je
-- * réessaie », and « Arrêter » once the app itself asks for it again.
+  * Before the first request: the places this app's own streams left a moment
+  * ago, which the provider still counts, are taken out — as before any start.
+- * Without an answer it starts, as a film does, except when a download has just
+- * lost its place on this account: whoever took it may still have it.
   */
- @Component({
-     selector: 'app-web-player-reconnecting',
-@@ -25,32 +17,12 @@ import { TranslateModule } from '@ngx-translate/core';
-             diameter="48"
-         />
-         <p class="web-player-reconnecting__text">
--            {{
--                (channelDown()
--                    ? 'PLAYBACK_DIAGNOSTICS.CUT_RESTART.CHANNEL_DOWN'
--                    : 'PLAYBACK_DIAGNOSTICS.CUT_RESTART.RECONNECTING'
--                ) | translate
--            }}
-+            {{ 'PLAYBACK_DIAGNOSTICS.CUT_RESTART.RECONNECTING' | translate }}
-         </p>
--        @if (stoppable()) {
--            <button
--                type="button"
--                class="web-player-reconnecting__stop"
--                data-test-id="player-reconnecting-stop"
--                (click)="stopRequested.emit()"
--            >
--                {{ 'PLAYBACK_DIAGNOSTICS.CUT_RESTART.STOP' | translate }}
--            </button>
--        }
-     `,
-     styleUrl: './web-player-reconnecting.component.scss',
-     changeDetection: ChangeDetectionStrategy.OnPush,
-     imports: [MatProgressSpinnerModule, TranslateModule],
-     host: { role: 'status', 'data-test-id': 'player-reconnecting' },
- })
--export class WebPlayerReconnectingComponent {
--    /** A channel, not a film: its own words. */
--    readonly channelDown = input(false);
--    readonly stoppable = input(false);
--    readonly stopRequested = output<void>();
--}
-+export class WebPlayerReconnectingComponent {}
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
-index 25e3b911..ae5483f3 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
-@@ -633,7 +633,13 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         });
-     });
+ export function waitForPlaceToStart(
+     db: DownloadsDatabase,
+     task: DownloadTask
+ ): Promise<Place> {
+-    return waitWhileFull(db, task, streamsLetGo, placeLostLately);
++    return waitWhileFull(db, task, streamsLetGo);
+ }
  
--    it('leaves a film that never played and a device offline alone', async () => {
-+    it('leaves a film that never played, Direct and a device offline alone', async () => {
-+        cut();
-+        expect(shown()).toEqual({ round: false, panel: true });
+ /**
+@@ -110,9 +78,7 @@ export function waitForPlaceAfterCut(
+ async function waitWhileFull(
+     db: DownloadsDatabase,
+     task: DownloadTask,
+-    ours: (account: StreamAccount) => number,
+-    /** Without an answer, may somebody have the place? */
+-    taken: (account: StreamAccount) => boolean = () => false
++    ours: (account: StreamAccount) => number
+ ): Promise<Place> {
+     const account = xtreamAccountOfStream({
+         streamUrl: task.url,
+@@ -121,32 +87,20 @@ async function waitWhileFull(
+     if (!account) return 'unknown';
+ 
+     let place = await askPlace(task, account, ours);
+-    let wasFull = false;
+-    // Once it was full, no answer since says nothing of the place.
+-    while (
+-        place === 'full' ||
+-        (place === 'unreachable' && (wasFull || taken(account)))
+-    ) {
+-        if (isStopped(task)) return 'full';
+-        const full = place === 'full';
+-        if (!task.waitsForPlace || (full && !wasFull)) {
+-            console.warn(
+-                `[Downloads] ${task.fileName}: ${full ? 'the account is in use' : 'the account does not answer'}, waits`
+-            );
+-            task.waitsForPlace = true;
+-            // Before the row says it: the page asks as soon as it reads it.
+-            if (task.place === 'lost') noteDownloadCut(task.url);
+-            await tellRow(db, task, 'queued', full ? WAITS_FOR_PLACE : null);
+-        }
+-        wasFull ||= full;
++    if (place !== 'full' || isStopped(task)) return place;
 +
-+        show('https://example.com/live/u/p/7.ts', true);
-+        await after(0);
-+        plays(5);
-         cut();
-         expect(shown()).toEqual({ round: false, panel: true });
- 
-@@ -846,327 +852,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         });
-     });
- 
--    // IDEE-46: a channel down longer than its engine tries.
--    describe('a channel its engine gave up on', () => {
--        const CHANNEL = 'https://example.com/live/u/p/7.ts';
--
--        beforeEach(async () => {
--            show(CHANNEL, true);
--            await after(0);
--            plays(5);
--        });
--
--        it('is asked for every thirty seconds, and comes back however late', async () => {
--            place = 'unreachable';
--            cut({ sourceUrl: CHANNEL });
--            expect(shown()).toEqual({ round: true, panel: false });
--            expect(words()).toBe('CHANNEL_DOWN');
--            await after(29_999);
--            expect(ask).not.toHaveBeenCalled();
--
--            // Ten minutes down: its account asked, the channel never.
--            await after(570_001);
--            expect(ask).toHaveBeenCalledTimes(20);
--            expect(component.reloadToken()).toBe(0);
--            expect(shown()).toEqual({ round: true, panel: false });
--
--            place = 'free';
--            await after(30_000);
--            expect(component.reloadToken()).toBe(1);
--            expect(words()).toBe('RECONNECTING');
--            plays(1);
--            expect(shown()).toEqual({ round: false, panel: false });
--            expect(failures).toEqual([]);
--            await after(60_000);
--            expect(component.reloadToken()).toBe(1);
--        });
--
--        it('goes on when the channel opened again fails, or stays without a picture', async () => {
--            cut({ sourceUrl: CHANNEL });
--            await after(30_000);
--            expect(component.reloadToken()).toBe(1);
--            cut({ sourceUrl: CHANNEL, httpStatus: 502 });
--            expect(shown()).toEqual({ round: true, panel: false });
--
--            await after(30_000);
--            expect(component.reloadToken()).toBe(2);
--            // The new player takes the last failure away as it starts.
--            player().playbackIssue.emit(null);
--            // Its own connection, still open: never « Compte plein ».
--            place = 'full';
--            await after(20_000);
--            expect(words()).toBe('CHANNEL_DOWN');
--            await after(30_000);
--            expect(component.reloadToken()).toBe(3);
--        });
--
--        it('stops when he says so, and « Réessayer » stays his', async () => {
--            cut({ sourceUrl: CHANNEL });
--            stopButton()?.click();
--            fixture.detectChanges();
--            expect(shown()).toEqual({ round: false, panel: true });
--            expect(failures).toEqual([PlaybackDiagnosticCode.NetworkError]);
--            await after(120_000);
--            expect(ask).not.toHaveBeenCalled();
--            expect(component.reloadToken()).toBe(0);
--        });
--
--        it('starts nothing while somebody holds the place, and says « Compte plein »', async () => {
--            place = 'full';
--            cut({ sourceUrl: CHANNEL });
--            await after(30_000);
--            expect(shown()).toEqual({ round: false, panel: true });
--            expect(component.accountFull()).toBe(true);
--            await after(300_000);
--            expect(component.reloadToken()).toBe(0);
--
--            // The place it counted was the channel's own.
--            place = 'free';
--            await after(30_000);
--            expect(component.reloadToken()).toBe(1);
--            expect(shown()).toEqual({ round: true, panel: false });
--        });
--
--        it('stops asking for a taken place after six minutes', async () => {
--            place = 'full';
--            cut({ sourceUrl: CHANNEL });
--            await after(30_000 + 360_000);
--            expect(ask).toHaveBeenCalledTimes(13);
--            await after(600_000);
--            expect(ask).toHaveBeenCalledTimes(13);
--        });
--
--        it.each([
--            ['a refusal', { httpStatus: 403 }],
--            [
--                'a decode failure',
--                { code: PlaybackDiagnosticCode.MediaDecodeError },
--            ],
--            [
--                'a paused channel',
--                { moment: { ...issue().moment, paused: true } },
--            ],
--        ])('is not awaited after %s', async (_, change) => {
--            cut({
--                sourceUrl: CHANNEL,
--                ...change,
--            } as Partial<PlaybackDiagnostic>);
--            expect(shown()).toEqual({ round: false, panel: true });
--            await after(60_000);
--            expect(ask).not.toHaveBeenCalled();
--        });
--
--        it('is not awaited any more once it moves again by itself', async () => {
--            const places = TestBed.inject(PlayingStreamsService);
--            cut({ sourceUrl: CHANNEL });
--            player().playbackIssue.emit(null);
--            fixture.detectChanges();
--            expect(shown()).toEqual({ round: false, panel: false });
--            expect(places.placesHeld()).toEqual([CHANNEL]);
--            await after(60_000);
--            expect(ask).not.toHaveBeenCalled();
--        });
--
--        it('is not awaited when it never played, nor once he left it', async () => {
--            show('https://example.com/live/u/p/8.ts', true);
--            await after(0);
--            cut({ sourceUrl: CHANNEL });
--            expect(shown()).toEqual({ round: false, panel: true });
--
--            show(CHANNEL, true);
--            await after(0);
--            plays(5);
--            cut({ sourceUrl: CHANNEL });
--            show('https://example.com/live/u/p/9.ts', true);
--            await after(60_000);
--            expect(shown()).toEqual({ round: false, panel: false });
--            expect(ask).not.toHaveBeenCalled();
--        });
--
--        it('has its place back when he chooses the same channel again', async () => {
--            const places = TestBed.inject(PlayingStreamsService);
--            cut({ sourceUrl: CHANNEL });
--            expect(places.lostUrls()).toEqual([CHANNEL]);
--
--            show(CHANNEL, true);
--            await after(0);
--            expect(places.lostUrls()).toEqual([]);
--            expect(shown()).toEqual({ round: false, panel: false });
--        });
--
--        it('comes back at once with the network, which is not asked for before', async () => {
--            const online = jest
--                .spyOn(window.navigator, 'onLine', 'get')
--                .mockReturnValue(false);
--            cut({ sourceUrl: CHANNEL });
--            await after(90_000);
--            expect(ask).not.toHaveBeenCalled();
--            online.mockReturnValue(true);
--            window.dispatchEvent(new Event('online'));
--            await after(0);
--            expect(component.reloadToken()).toBe(1);
--        });
--
--        it('says so while the engine still tries, five seconds without a picture', async () => {
--            player().playbackReconnecting.emit();
--            await after(4_999);
--            expect(shown()).toEqual({ round: false, panel: false });
--            await after(1);
--            expect(words()).toBe('CHANNEL_DOWN');
--            // The engine's own tries: nothing of ours to stop yet.
--            expect(stopButton()).toBeNull();
--            // What the dead engine had buffered is not the channel back.
--            await engineAsks();
--            plays(6);
--            expect(shown()).toEqual({ round: false, panel: false });
--        });
--    });
--
--    // 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: the engine's own tries.
--    describe('a channel its engine opens again', () => {
--        const CHANNEL = 'https://example.com/live/u/p/7.ts';
--        let places: PlayingStreamsService;
--
--        beforeEach(async () => {
--            places = TestBed.inject(PlayingStreamsService);
--            show(CHANNEL, true);
--            await after(0);
--            plays(5);
--        });
--
--        // The provider counts a place six minutes more: asked at the first
--        // cut, « Compte plein » would speak of ourselves.
--        it('goes at once at a first cut, and asks only when cut again within fifteen seconds', async () => {
--            place = 'full';
--            player().playbackReconnecting.emit();
--            expect(places.lostUrls()).toEqual([]);
--            expect(await engineAsks()).toBe('unknown');
--            expect(ask).not.toHaveBeenCalled();
--
--            // Never back in between: the same cut, nobody else.
--            await after(8_000);
--            player().playbackReconnecting.emit();
--            expect(await engineAsks()).toBe('unknown');
--
--            // Back, it held: a new cut.
--            plays(6);
--            await after(15_000);
--            player().playbackReconnecting.emit();
--            expect(await engineAsks()).toBe('unknown');
--            expect(ask).not.toHaveBeenCalled();
--
--            // Back, and cut 8 s later: somebody took the place.
--            plays(7);
--            await after(8_000);
--            player().playbackReconnecting.emit();
--            expect(places.lostUrls()).toEqual([CHANNEL]);
--
--            // Left already: the place is the channel's again.
--            place = 'free';
--            expect(await engineAsks()).toBe('free');
--            expect(places.lostUrls()).toEqual([]);
--
--            place = 'full';
--            plays(8);
--            await after(8_000);
--            player().playbackReconnecting.emit();
--            expect(await engineAsks()).toBe('full');
--            expect(ask).toHaveBeenCalledTimes(2);
--        });
--
--        async function cutTwice(): Promise<void> {
--            player().playbackReconnecting.emit();
--            await engineAsks();
--            plays(6);
--            await after(8_000);
--            player().playbackReconnecting.emit();
--        }
--
--        it('says « Compte plein » at once when somebody took it, then comes back by itself', async () => {
--            place = 'full';
--            await cutTwice();
--            expect(await engineAsks()).toBe('full');
--            cut({ sourceUrl: CHANNEL });
--            expect(shown()).toEqual({ round: false, panel: true });
--            expect(component.accountFull()).toBe(true);
--            expect(places.lostUrls()).toEqual([CHANNEL]);
--            await after(29_999);
--            expect(ask).toHaveBeenCalledTimes(1);
--            expect(component.reloadToken()).toBe(0);
--
--            place = 'free';
--            await after(1);
--            expect(component.reloadToken()).toBe(1);
--            expect(places.lostUrls()).toEqual([]);
--            expect(shown()).toEqual({ round: true, panel: false });
--        });
--
--        it('says it of a refusal too, once the account is known full', async () => {
--            place = 'full';
--            await cutTwice();
--            await engineAsks();
--            cut({ sourceUrl: CHANNEL, httpStatus: 403 });
--            expect(component.accountFull()).toBe(true);
--        });
--
--        it('leaves an answer that comes after another channel to nobody', async () => {
--            let answer: (place: PlaceAfterCut) => void = () => undefined;
--            await cutTwice();
--            ask.mockImplementationOnce(
--                () => new Promise((resolve) => (answer = resolve))
--            );
--            const asked = engineAsks();
--            show('https://example.com/live/u/p/8.ts', true);
--            await after(0);
--            plays(1);
--            answer('full');
--            await asked;
--            cut({ sourceUrl: 'https://example.com/live/u/p/8.ts' });
--            expect(component.accountFull()).toBe(false);
--            expect(words()).toBe('CHANNEL_DOWN');
--        });
--
--        it('starts nothing without a network, and asks nobody', async () => {
--            await cutTwice();
--            jest.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(
--                false
--            );
--            expect(await engineAsks()).toBe('unreachable');
--            expect(ask).not.toHaveBeenCalled();
--        });
--    });
--
--    it('gives a cut film its place back when he chooses it again', async () => {
--        const places = TestBed.inject(PlayingStreamsService);
--        place = 'full';
--        plays(5);
--        cut();
--        await after(1_000);
--        expect(places.placesHeld()).toEqual([]);
--
--        show(FILM);
--        await after(0);
--        expect(places.placesHeld()).toEqual([FILM]);
--    });
--
--    it('asks for a film its engine loads again, and leaves the rest to the cut film', async () => {
--        place = 'full';
--        plays(5);
--        expect(await engineAsks()).toBe('full');
--        // Its place is the cut film's to lose, not the channel's return.
--        expect(TestBed.inject(PlayingStreamsService).lostUrls()).toEqual([]);
--        cut();
--        expect(component.accountFull()).toBe(false);
--        expect(shown()).toEqual({ round: true, panel: false });
--        await after(1_000);
--        expect(component.accountFull()).toBe(true);
--    });
--
--    /** What the engine asks before each of its own tries. */
--    function engineAsks(): Promise<unknown> | undefined {
--        return player().askPlace()?.();
--    }
--
-     function show(streamUrl: string, isLive = false): void {
-         fixture.componentRef.setInput('streamUrl', streamUrl);
-         fixture.componentRef.setInput('playback', {
-@@ -1258,20 +943,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         ).componentInstance as PlaybackDiagnosticPanelComponent;
++    console.warn(`[Downloads] ${task.fileName}: the account is in use, waits`);
++    task.waitsForPlace = true;
++    await tellRow(db, task, 'queued', WAITS_FOR_PLACE);
++    // It was full: no answer since says nothing of the place.
++    while (place === 'full' || place === 'unreachable') {
+         await waitUnlessStopped(task, PLACE_CHECK_EVERY_MS);
+         if (isStopped(task)) return 'full';
+         place = await askPlace(task, account, ours);
      }
- 
--    function words(): string | undefined {
--        return (fixture.nativeElement as HTMLElement)
--            .querySelector('.web-player-reconnecting__text')
--            ?.textContent?.trim()
--            .split('.')
--            .pop();
+-    if (task.waitsForPlace && !isStopped(task)) {
+-        task.waitsForPlace = false;
+-        await tellRow(db, task, 'downloading', null);
 -    }
--
--    function stopButton(): HTMLButtonElement | null {
--        return (fixture.nativeElement as HTMLElement).querySelector(
--            '[data-test-id="player-reconnecting-stop"]'
--        );
--    }
--
-     function shown(): { round: boolean; panel: boolean } {
-         const host = fixture.nativeElement as HTMLElement;
-         return {
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
-index c523b5b5..01196ffc 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
-@@ -21,7 +21,6 @@
-                     [isLive]="resolvedIsLive()"
-                     [interactionEnabled]="playbackInteractionEnabled()"
-                     [reconnecting]="reconnecting()"
--                    [askPlace]="askEnginePlace"
-                     [startTime]="effectiveStartTime()"
-                     [seriesNavigation]="seriesNavigation()"
-                     (timeUpdate)="handleTimeUpdate($event, application)"
-@@ -44,11 +43,7 @@
- <app-fullscreen-channel-panel [stage]="fullscreenSurface" />
- 
- @if (reconnecting()) {
--    <app-web-player-reconnecting
--        [channelDown]="channelDown()"
--        [stoppable]="channelAwaited()"
--        (stopRequested)="stopAwaitingChannel()"
--    />
-+    <app-web-player-reconnecting />
++    if (isStopped(task)) return 'full';
++    task.waitsForPlace = false;
++    await tellRow(db, task, 'downloading', null);
+     return place;
  }
  
- @if (visiblePlaybackDiagnostic(); as issue) {
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
-index 9f6bd778..04647f77 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
-@@ -64,10 +64,7 @@ import {
- } from './web-player-application-ownership';
- import { createWebPlayerApplicationState } from './web-player-application-state';
- import { resolveWebPlayerMediaTitle } from './web-player-playback-state';
--import {
--    createWebPlayerCutReturns,
--    type WebPlayerCutReturns,
--} from './web-player-cut-returns';
-+import { WebPlayerCutRestart } from './web-player-cut-restart';
- import { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
- import { whenOnline } from './web-player-online';
- import { WebPlayerReconnectingComponent } from './web-player-reconnecting.component';
-@@ -223,8 +220,8 @@ export class WebPlayerViewComponent implements OnDestroy {
-         isPlaybackExternallyTransferable(this.resolvedPlayback())
-     );
-     private readonly network = inject(NetworkStatusService);
--    /** A cut film, or channel (IDEE-46), starts again by itself. */
--    private readonly cuts: WebPlayerCutReturns = createWebPlayerCutReturns({
-+    /** 3R-FILM-COUPE-REPART-SEUL-F1: a cut film starts again by itself. */
-+    private readonly cutRestart: WebPlayerCutRestart = new WebPlayerCutRestart({
-         isLive: this.resolvedIsLive,
-         offline: () => !this.network.check(),
-         stream: this.resolvedPlayback,
-@@ -244,14 +241,8 @@ export class WebPlayerViewComponent implements OnDestroy {
-         letGo: () => this.player()?.letGoOfCutFilm(),
-         giveUp: (issue) => this.recovery.showFailure(issue),
-     });
--    private readonly cutRestart = this.cuts.film;
--    private readonly liveReturn = this.cuts.channel;
--    /** The engine's own tries ask first, as the view's do. */
--    readonly askEnginePlace = () => this.liveReturn.engineAsks();
--    readonly channelDown = this.cuts.channelDown;
--    readonly channelAwaited = this.cuts.channelAwaited;
--    readonly reconnecting = this.cuts.reconnecting;
--    readonly accountFull = this.cuts.accountFull;
-+    readonly reconnecting = computed(() => this.cutRestart.phase() !== null);
-+    readonly accountFull = this.cutRestart.accountFull;
-     readonly cutFacts = this.cutRestart.facts;
-     private readonly recovery = new WebPlayerRecoveryController({
-         recoverySession: this.recoverySession,
-@@ -271,8 +262,8 @@ export class WebPlayerViewComponent implements OnDestroy {
-             this.noteAnswer();
-             this.playbackFailed.emit(code);
-         },
--        tryCutRestart: (issue) => this.cuts.take(issue),
--        recovered: () => this.cuts.recovered(),
-+        tryCutRestart: (issue) => this.cutRestart.take(issue),
-+        recovered: () => this.cutRestart.recovered(),
-     });
-     readonly playbackDiagnostic = this.recovery.playbackDiagnostic;
-     readonly hasStartedPlayback = this.recovery.hasStartedPlayback;
-@@ -324,7 +315,6 @@ export class WebPlayerViewComponent implements OnDestroy {
-         // Idea 37: the network back restarts what the cut broke, at once.
-         // Not under « Compte plein »: it would cut whoever took the place.
-         whenOnline(() => {
--            if (this.liveReturn.online()) return;
-             if (!this.accountFull()) this.retryFailedPlayback(true);
-         });
-         followFilmRedemands(
-@@ -352,7 +342,7 @@ export class WebPlayerViewComponent implements OnDestroy {
-             void this.recovery.diagnosticIntentToken();
-             const sourceRevision = this.playbackSourceRevisionToken();
-             untracked(() =>
--                this.cuts.applied(
-+                this.cutRestart.applied(
-                     this.recoverySession.syncSourceRevision(sourceRevision)
-                 )
-             );
-@@ -374,7 +364,7 @@ export class WebPlayerViewComponent implements OnDestroy {
-     }
- 
-     ngOnDestroy(): void {
--        this.cuts.cancel();
-+        this.cutRestart.cancel();
-         this.activity.flush();
-         this.liveAutoFormat.destroy();
-         this.applicationHandoff.destroy();
-@@ -395,14 +385,7 @@ export class WebPlayerViewComponent implements OnDestroy {
- 
-     /** A replaced player's late notice says nothing of the stream shown. */
-     handlePlaybackReconnecting(binding: PlaybackBinding): void {
--        if (!this.ownsBinding(binding)) return;
--        this.liveReturn.engineTries();
--        this.playbackReconnecting.emit();
--    }
--
--    /** « Arrêter »: the panel, and « Réessayer » with it. */
--    stopAwaitingChannel(): void {
--        this.liveReturn.stop();
-+        if (this.ownsBinding(binding)) this.playbackReconnecting.emit();
-     }
- 
-     handleTimeUpdate(
-@@ -411,7 +394,7 @@ export class WebPlayerViewComponent implements OnDestroy {
-     ): void {
-         if (!this.ownsApplication(ownership)) return;
- 
--        this.cuts.heard(event);
-+        this.cutRestart.heard(event);
-         if (this.recovery.recordTimeUpdate(ownership.token, event.playing))
-             this.playbackStarted.emit(
-                 this.playback() ?? this.resolvedPlayback()
-@@ -449,7 +432,7 @@ export class WebPlayerViewComponent implements OnDestroy {
-     }
- 
-     retryPlayback(): void {
--        this.cuts.startedByHand();
-+        this.cutRestart.startedByHand();
-         this.recovery.syncSession();
-         this.recovery.retryPlayback();
-     }
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts
-index 7108e871..2b1160c7 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts
-@@ -30,8 +30,6 @@ export class StubHtmlVideoPlayerComponent {
-     readonly interactionEnabled = input(true);
-     /** 3R-FILM-COUPE-SORT-PLEIN-ECRAN-F5: a cut film's wait, or its opening. */
-     readonly reconnecting = input(false);
--    /** 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: before the engine's tries. */
--    readonly askPlace = input<(() => Promise<unknown>) | null>(null);
-     readonly startTime = input(0);
-     readonly seriesNavigation = input<unknown>(null);
-     readonly timeUpdate = output<PlayerTimeUpdate>();
-diff --git a/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts b/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts
-index fd72370d..db4c5dad 100644
---- a/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts
-@@ -10,7 +10,6 @@ import {
-     secondsPlayed,
-     VOD_MAX_NETWORK_ATTEMPTS,
- } from './hls-fatal-recovery';
--import type { AskPlaceBeforeRestart } from './place-before-restart';
- 
- /** An element's `played`: its ranges, in seconds. */
- function played(...ranges: Array<readonly [number, number]>): TimeRanges {
-@@ -178,11 +177,6 @@ describe('decideHlsFatalRecovery', () => {
-     });
- });
- 
--/** The answer read, and what it leads to done. */
--async function settle(): Promise<void> {
--    for (let turn = 0; turn < 5; turn++) await Promise.resolve();
--}
--
- class FakeHls {
-     readonly handlers = new Map<string, Array<() => void>>();
-     readonly on = jest.fn((event: string, handler: () => void) => {
-@@ -219,7 +213,7 @@ describe('HlsFatalRecovery', () => {
-         response: { url: 'http://provider.test/seg-1.ts', code: 404, text: '' },
-     };
- 
--    function setup(isLive = true, askPlace?: AskPlaceBeforeRestart) {
-+    function setup(isLive = true) {
-         const hls = new FakeHls();
-         const timers: Array<{ callback: () => void; delayMs: number }> = [];
-         const play = jest.fn();
-@@ -232,7 +226,6 @@ describe('HlsFatalRecovery', () => {
-                 isLive: () => isLive,
-                 play,
-                 onReconnecting,
--                askPlace,
-                 now: () => now,
-                 setTimer: (callback, delayMs) => {
-                     const timer = { callback, delayMs };
-@@ -286,119 +279,6 @@ describe('HlsFatalRecovery', () => {
-         expect(hls.loadSource).not.toHaveBeenCalled();
-     });
- 
--    // 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: a second stream cuts the
--    // first (measured on 22 Dec 2026 at 21:52).
--    describe('the place asked before the stream loads again', () => {
--        function cutStream(ask: jest.Mock, isLive = true) {
--            const test = setup(isLive, ask);
--            const fail = jest.fn();
--            test.hls.emit(Hls.Events.FRAG_BUFFERED);
--            expect(test.recovery.handle(fragLost, fail)).toBe(true);
--            const loads = () =>
--                test.hls.loadSource.mock.calls.length +
--                test.hls.startLoad.mock.calls.length;
--            return { ...test, fail, loads };
--        }
--
--        it.each([
--            ['a channel', 'free', true],
--            ['a channel', 'unknown', true],
--            ['a film', 'free', false],
--        ])(
--            'loads %s once the account answered « %s »',
--            async (_what, place, isLive) => {
--                const ask = jest.fn().mockResolvedValue(place);
--                const test = cutStream(ask, isLive);
--                test.runTimers();
--                expect(ask).toHaveBeenCalledTimes(1);
--                expect(test.loads()).toBe(0);
--                await settle();
--                expect(test.loads()).toBe(1);
--                expect(test.fail).not.toHaveBeenCalled();
+diff --git a/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts b/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
+index 5b5e6259..11e649ff 100644
+--- a/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
++++ b/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
+@@ -74,10 +74,8 @@ async function stopEverythingLeft(): Promise<{
+ async function loadRuntime(options: {
+     headers: Record<string, string>;
+     queueOrder: () => Promise<number[]>;
+-    /** Of the account's one place; without a number, no answer. */
+-    taken?: () => number | null;
+-    /** The status that refuses a film's file. */
+-    refuses?: (url: string) => number | null;
++    /** Of the account's one place; without it, the account does not answer. */
++    taken?: () => number;
+ }) {
+     jest.resetModules();
+     const set = jest.fn<{ where: jest.Mock }, [Record<string, unknown>]>(
+@@ -92,20 +90,13 @@ async function loadRuntime(options: {
+     const requestWithValidatedRedirects = jest.fn(
+         async (url: string, request: { signal?: AbortSignal }) => {
+             if (isAccountAsk(url)) {
+-                const taken = options.taken?.() ?? null;
+-                if (taken === null) throw new Error('no answer');
++                if (!options.taken) throw new Error('no answer');
+                 const user_info = {
+-                    active_cons: String(taken),
++                    active_cons: String(options.taken()),
+                     max_connections: '1',
+                 };
+                 return { data: { user_info }, headers: {}, status: 200 };
+             }
+-            const status = options.refuses?.(url) ?? null;
+-            if (status !== null) {
+-                throw Object.assign(new Error('refused'), {
+-                    response: { status },
+-                });
 -            }
--        );
+             const stream = new PassThrough();
+             streams.push(stream);
+             request.signal?.addEventListener('abort', () => {
+@@ -482,100 +473,6 @@ describe('a download waits while somebody has its account’s place', () => {
+         await settle();
+         expect(urls()).toEqual([film(42).url]);
+     });
 -
--        it.each([
--            ['a channel', true],
--            ['a film', false],
--        ])(
--            'loads nothing of %s over somebody else, and fails once',
--            async (_what, isLive) => {
--                const ask = jest.fn().mockResolvedValue('full');
--                const test = cutStream(ask, isLive);
--                test.runTimers();
--                await settle();
--                expect(test.fail).toHaveBeenCalledTimes(1);
+-    // The place of a download cut, counted as this app's own, hid whoever had
+-    // cut it: the next start cut them (the 5th window, 23 Dec 2026).
+-    const cut = () => Object.assign(new Error('cut'), { code: 'ECONNRESET' });
 -
--                expect(test.recovery.handle(fragLost, test.fail)).toBe(true);
--                test.runTimers();
--                await settle();
--                expect(ask).toHaveBeenCalledTimes(1);
--                expect(test.loads()).toBe(0);
--                expect(test.fail).toHaveBeenCalledTimes(1);
--            }
--        );
--
--        it.each([
--            ['a channel', true, LIVE_MAX_NETWORK_ATTEMPTS],
--            ['a film', false, VOD_MAX_NETWORK_ATTEMPTS],
--        ])(
--            'waits longer and longer for %s while the account does not answer, then fails',
--            async (_what, isLive, tries) => {
--                const ask = jest.fn().mockResolvedValue('unreachable');
--                const test = cutStream(ask, isLive);
--                const delays: number[] = [];
--                while (test.timers.length > 0 && delays.length < 99) {
--                    delays.push(test.timers[0].delayMs);
--                    test.runTimers();
--                    await settle();
--                }
--                expect(delays).toEqual(
--                    Array.from({ length: tries }, (_, i) =>
--                        hlsReloadDelayMs(i + 1, false)
--                    )
--                );
--                expect(test.loads()).toBe(0);
--                expect(test.fail).toHaveBeenCalledTimes(1);
--            }
--        );
--
--        it('takes what hls.js says during the question in charge', async () => {
--            const test = cutStream(jest.fn().mockResolvedValue('free'));
--            test.runTimers();
--            expect(test.recovery.handle(fragLost, test.fail)).toBe(true);
--            expect(test.timers).toHaveLength(0);
--            await settle();
--            expect(test.loads()).toBe(1);
+-    it('cut, the account silent: the next one waits for an answer, then for the place', async () => {
+-        let taken: number | null = 0;
+-        const { partialSizes, runtime, streams, urls } = await loadRuntime({
+-            headers: RESUMABLE,
+-            queueOrder: async () => [43],
+-            taken: () => taken,
 -        });
+-        runtime.enqueueDownload(film(42));
+-        await waitUntil(() => urls().length === 1);
+-        partialSizes.set('/downloads/film-42.mp4', 25);
+-        runtime.enqueueDownload(film(43));
+-        taken = null;
+-        streams[0].destroy(cut());
+-        await waitUntil(() => !runtime.hasRuntimeDownload(42));
+-        await settle();
+-        expect(urls()).toEqual([film(42).url]);
 -
--        it.each(['free', 'full', 'unreachable'])(
--            'does nothing of « %s » once another stream plays',
--            async (place) => {
--                const test = cutStream(jest.fn().mockResolvedValue(place));
--                test.runTimers();
--                test.recovery.dispose();
--                await settle();
--                expect(test.loads()).toBe(0);
--                expect(test.fail).not.toHaveBeenCalled();
--                expect(test.timers).toHaveLength(0);
--            }
--        );
+-        taken = 1;
+-        await settle();
+-        expect(urls()).toEqual([film(42).url]);
 -
--        it('asks nothing to recover the media, which opens nothing', () => {
--            const ask = jest.fn().mockResolvedValue('full');
--            const { hls, recovery } = setup(true, ask);
--            hls.emit(Hls.Events.FRAG_BUFFERED);
--            recovery.handle({
--                type: ErrorTypes.MEDIA_ERROR,
--                details: ErrorDetails.BUFFER_APPEND_ERROR,
--                fatal: true,
--            });
--            expect(hls.recoverMediaError).toHaveBeenCalledTimes(1);
--            expect(ask).not.toHaveBeenCalled();
--        });
+-        taken = 0;
+-        await waitUntil(() => urls().length === 2);
+-        expect(urls()[1]).toBe(film(43).url);
 -    });
 -
-     it('lets the panel show a failure before anything played', () => {
-         const { recovery } = setup();
-         expect(recovery.handle(fragLost)).toBe(false);
-diff --git a/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts b/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts
-index 6c482090..05a56f61 100644
---- a/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts
-@@ -1,9 +1,5 @@
- import Hls, { ErrorDetails, ErrorTypes, type ErrorData } from 'hls.js';
- import { isServerBusyHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
--import {
--    PlaceBeforeRestart,
--    type AskPlaceBeforeRestart,
--} from './place-before-restart';
+-    it('cut, then stopped at once: neither its place nor an older one is taken for ours', async () => {
+-        let taken = 0;
+-        const { partialSizes, runtime, statuses, streams, urls } =
+-            await loadRuntime({
+-                headers: RESUMABLE,
+-                queueOrder: async () => [42, 43],
+-                taken: () => taken,
+-            });
+-        runtime.enqueueDownload(film(41));
+-        await waitUntil(() => urls().length === 1);
+-        taken = 1;
+-        runtime.enqueueDownload(film(42));
+-        await runtime.pauseDownload(41);
+-        await waitUntil(() => urls().length === 2);
+-        partialSizes.set('/downloads/film-42.mp4', 25);
+-        streams[1].destroy(cut());
+-        // Before the account is asked: nothing waits yet.
+-        await waitUntil(() =>
+-            quiet[1].mock.calls.some(([said]) =>
+-                String(said).includes('reconnecting')
+-            )
+-        );
+-        await runtime.pauseDownload(42);
+-        expect(statuses()).not.toContain('queued');
+-
+-        runtime.enqueueDownload(film(43));
+-        await waitUntil(() => statuses().includes('queued'));
+-        await settle();
+-        expect(urls()).toHaveLength(2);
+-    });
+-
+-    it('refused, the account silent: the next one waits six minutes at most', async () => {
+-        const now = jest.spyOn(Date, 'now');
+-        try {
+-            const { runtime, urls } = await loadRuntime({
+-                headers: RESUMABLE,
+-                queueOrder: async () => [42, 43],
+-                refuses: (url) => (url === film(42).url ? 458 : null),
+-            });
+-            runtime.enqueueDownload(film(42));
+-            runtime.enqueueDownload(film(43));
+-            await waitUntil(() => !runtime.hasRuntimeDownload(42));
+-            await settle();
+-            expect(urls()).toEqual([film(42).url]);
+-
+-            now.mockReturnValue(new Date().getTime() + 6 * 60_000);
+-            await waitUntil(() => urls().length === 2);
+-        } finally {
+-            now.mockRestore();
+-        }
+-    });
+-
+-    it('missing at the provider, the account silent: the next one starts', async () => {
+-        const { runtime, urls } = await loadRuntime({
+-            headers: RESUMABLE,
+-            queueOrder: async () => [42, 43],
+-            refuses: (url) => (url === film(42).url ? 404 : null),
+-        });
+-        runtime.enqueueDownload(film(42));
+-        runtime.enqueueDownload(film(43));
+-        await waitUntil(() => urls().length === 2);
+-        expect(urls()[1]).toBe(film(43).url);
+-    });
+ });
  
- /**
-  * What hls.js leaves to its host after a fatal error (H26-5-1).
-@@ -209,11 +205,6 @@ export interface HlsFatalRecoveryOptions {
-      * from (C96-2 B). Not for a media recovery.
-      */
-     readonly onReconnecting?: () => void;
+ describe('canDownloadYield (4-22)', () => {
+diff --git a/apps/electron-backend/src/app/events/database/download-reconnect.spec.ts b/apps/electron-backend/src/app/events/database/download-reconnect.spec.ts
+index 37ad4206..d9eb2081 100644
+--- a/apps/electron-backend/src/app/events/database/download-reconnect.spec.ts
++++ b/apps/electron-backend/src/app/events/database/download-reconnect.spec.ts
+@@ -8,7 +8,7 @@ import {
+ } from './download-transfer';
+ import { toRefusedTransfer } from './download-transfer-errors';
+ import { WAITS_FOR_PLACE } from './download-place';
+-import { downloadsCut, noteDownloadStop } from '../../services/streams-let-go';
++import { noteDownloadStop } from '../../services/streams-let-go';
+ import { requestWithValidatedRedirects } from '../../util/validated-axios';
+ 
+ jest.mock('./download-file-path', () => ({
+@@ -532,7 +532,6 @@ describe('transferWithReconnects', () => {
+                 const { rowDb, told } = rowOf();
+                 const transfer = cutOnce();
+                 const task = film();
+-                task.place = 'held';
+                 let outcome: unknown;
+                 void transferWithReconnects(rowDb, task, reservation, {
+                     transfer,
+@@ -545,11 +544,6 @@ describe('transferWithReconnects', () => {
+                 );
+                 expect(told).toEqual([['queued', WAITS_FOR_PLACE]]);
+                 expect(task.waitsForPlace).toBe(true);
+-                // The page hears of it now, not at the download's end.
+-                expect(downloadsCut()).toContainEqual({
+-                    url: film().url,
+-                    at: Date.now(),
+-                });
+ 
+                 await jest.advanceTimersByTimeAsync(29_000);
+                 expect(mockedRequest).toHaveBeenCalledTimes(1);
+diff --git a/apps/electron-backend/src/app/events/database/download-reconnect.ts b/apps/electron-backend/src/app/events/database/download-reconnect.ts
+index 417c129d..24ce295a 100644
+--- a/apps/electron-backend/src/app/events/database/download-reconnect.ts
++++ b/apps/electron-backend/src/app/events/database/download-reconnect.ts
+@@ -1,7 +1,6 @@
+ import type { ReservedPartialDownloadFile } from './download-file-path';
+ import {
+     isStopped,
+-    losesPlace,
+     waitForPlaceAfterCut,
+     waitUnlessStopped,
+ } from './download-place';
+@@ -80,7 +79,6 @@ export async function transferWithReconnects(
+             if (isStopped(task)) {
+                 throw error;
+             }
+-            if (losesPlace(task, error)) task.place = 'lost';
+             const interruption = classifyReconnectableError(
+                 error,
+                 reservation,
+diff --git a/apps/electron-backend/src/app/events/database/download-runtime.ts b/apps/electron-backend/src/app/events/database/download-runtime.ts
+index 60cafe49..ba973d9e 100644
+--- a/apps/electron-backend/src/app/events/database/download-runtime.ts
++++ b/apps/electron-backend/src/app/events/database/download-runtime.ts
+@@ -335,6 +335,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
+     broadcastDownloadUpdate();
+ 
+     let reservation: ReservedPartialDownloadFile | undefined;
++    let opened = false;
+     try {
+         if (await settleStop(db, task)) return;
+ 
+@@ -383,6 +384,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
+         await waitForPlaceToStart(db, task);
+         if (await settleStop(db, task)) return;
+ 
++        opened = true;
+         const progress = await (task.catchup
+             ? transferCatchupToPartialFile(db, task, reservation)
+             : transferWithReconnects(db, task, reservation));
+@@ -394,7 +396,8 @@ async function startDownload(task: DownloadTask): Promise<void> {
+ 
+         await handleDownloadFailure(db, task, reservation, error);
+     } finally {
+-        if (task.place) noteDownloadStop(task.url, task.place === 'lost');
++        // Not one that was waiting: its place went to whoever cut it.
++        if (opened && !task.waitsForPlace) noteDownloadStop(task.url);
+         task.abortController = undefined;
+         finishTask(task);
+     }
+diff --git a/apps/electron-backend/src/app/events/database/download-task.ts b/apps/electron-backend/src/app/events/database/download-task.ts
+index d4d841ac..fa14a85e 100644
+--- a/apps/electron-backend/src/app/events/database/download-task.ts
++++ b/apps/electron-backend/src/app/events/database/download-task.ts
+@@ -66,11 +66,6 @@ export interface DownloadTask {
+     yieldRequested?: boolean;
+     /** Somebody has the account's place: nothing is open (`download-place.ts`). */
+     waitsForPlace?: boolean;
 -    /**
--     * 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: asked before each try that
--     * opens the stream again ({@link PlaceBeforeRestart}).
+-     * The account's place: this download's since the film came, or lost to
+-     * whoever cut or refused it (`losesPlace`). Absent: it never had it.
 -     */
--    readonly askPlace?: AskPlaceBeforeRestart | null;
-     readonly now?: () => number;
-     readonly setTimer?: (callback: () => void, delayMs: number) => unknown;
-     readonly clearTimer?: (handle: unknown) => void;
-@@ -222,8 +213,7 @@ export interface HlsFatalRecoveryOptions {
- /**
-  * Attached to one hls.js instance: takes its fatal errors in charge while a
-  * recovery is worth trying, and says when it is not ({@link handle} returns
-- * false, the caller then shows its failure panel as before; or it calls
-- * `fail` later, once the place of the stream turned out to be taken).
-+ * false, the caller then shows its failure panel as before).
-  */
- export class HlsFatalRecovery {
-     private played = false;
-@@ -235,7 +225,6 @@ export class HlsFatalRecovery {
-     /** When the first segment was refused, nothing having played. */
-     private firstRefusalAt: number | null = null;
-     private disposed = false;
--    private readonly place: PlaceBeforeRestart;
+-    place?: 'held' | 'lost';
+ }
  
-     private readonly onFragBuffered = (): void => {
-         this.played = true;
-@@ -246,7 +235,6 @@ export class HlsFatalRecovery {
-         private readonly hls: HlsRecoveryEngine,
-         private readonly options: HlsFatalRecoveryOptions
+ export function requestDownloadCancellation(task: DownloadTask): boolean {
+diff --git a/apps/electron-backend/src/app/events/database/download-transfer-errors.ts b/apps/electron-backend/src/app/events/database/download-transfer-errors.ts
+index a8566f01..6c762b94 100644
+--- a/apps/electron-backend/src/app/events/database/download-transfer-errors.ts
++++ b/apps/electron-backend/src/app/events/database/download-transfer-errors.ts
+@@ -40,30 +40,20 @@ export class InterruptedTransferError extends Error {
+  * says nothing about the bytes on the disk, so they stay for a later retry.
+  */
+ export class RefusedTransferError extends Error {
+-    readonly status: number | undefined;
+-
+     constructor(
+         readonly progress: TransferProgress,
+         cause: unknown
      ) {
--        this.place = new PlaceBeforeRestart(options.askPlace);
-         hls.on(Hls.Events.FRAG_BUFFERED, this.onFragBuffered);
+-        const status = answeredStatus(cause);
++        const status = (cause as { response?: { status?: number } })?.response
++            ?.status;
+         super(
+             status === undefined
+                 ? describeError(cause)
+                 : `DOWNLOAD_REFUSED (${status}): Retry to continue from the saved partial file`
+         );
+-        this.status = status;
      }
+ }
  
-@@ -255,8 +243,7 @@ export class HlsFatalRecovery {
-         data: Pick<
-             ErrorData,
-             'type' | 'details' | 'fatal' | 'response' | 'errorAction'
--        >,
--        fail: () => void = () => undefined
-+        >
-     ): boolean {
-         if (this.disposed) {
-             return false;
-@@ -269,9 +256,8 @@ export class HlsFatalRecovery {
-         if (data.fatal !== true) {
-             return false;
-         }
--        if (this.timer !== null || this.place.inCharge) {
--            // A reload is already on its way, or its place is taken; hls.js
--            // stopped after its fatal.
-+        if (this.timer !== null) {
-+            // A reload is already on its way; hls.js stopped after its fatal.
-             if (isRecoverableMediaError(data)) {
-                 this.mediaFailedWhileWaiting = true;
-             }
-@@ -306,12 +292,9 @@ export class HlsFatalRecovery {
-                 this.networkAttempts += 1;
-                 this.timer = this.setTimer(() => {
-                     this.timer = null;
--                    if (this.disposed) return;
--                    this.place.before({
--                        restart: () => this.reload(),
--                        tryLater: () => this.handle(data, fail),
--                        fail,
--                    });
-+                    if (!this.disposed) {
-+                        this.reload();
-+                    }
-                 }, action.delayMs);
-                 // After the timer: a host that moves to another address at
-                 // once disposes this recovery, and its reload with it.
-@@ -322,7 +305,6 @@ export class HlsFatalRecovery {
- 
-     dispose(): void {
-         this.disposed = true;
--        this.place.drop();
-         if (this.timer !== null) {
-             this.clearTimer(this.timer);
-             this.timer = null;
-diff --git a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts
-index 9d33c8ff..f014f9c2 100644
---- a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts
-@@ -8,7 +8,6 @@ import {
-     MPEGTS_STABLE_PLAYBACK_MS,
-     MpegTsLiveRecovery,
- } from './mpegts-live-recovery';
--import type { AskPlaceBeforeRestart } from './place-before-restart';
- 
- /** The values mpegts.js 1.8.2 sends with its ERROR event. */
- const cut = {
-@@ -149,13 +148,8 @@ describe('decideMpegTsLiveRecovery', () => {
-     });
- });
- 
--/** The answer read, and what it leads to done. */
--async function settle(): Promise<void> {
--    for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+-/** The status of a request the server answered and refused. */
+-export function answeredStatus(error: unknown): number | undefined {
+-    return error instanceof RefusedTransferError
+-        ? error.status
+-        : (error as { response?: { status?: number } } | null)?.response
+-              ?.status;
 -}
 -
- describe('MpegTsLiveRecovery', () => {
--    function setup(isLive = true, askPlace?: AskPlaceBeforeRestart) {
-+    function setup(isLive = true) {
-         const timers: Array<{ callback: () => void; delayMs: number }> = [];
-         const restart = jest.fn();
-         const onReconnecting = jest.fn();
-@@ -166,7 +160,6 @@ describe('MpegTsLiveRecovery', () => {
-             restart,
-             secondsPlayed: () => secondsPlayed,
-             onReconnecting,
--            askPlace,
-             now: () => now,
-             setTimer: (callback, delayMs) => {
-                 const timer = { callback, delayMs };
-@@ -403,141 +396,6 @@ describe('MpegTsLiveRecovery', () => {
-         expect(recovery.handleEnd()).toBe(false);
+ /**
+  * Mid-transfer codes plus connection-establishment failures: a reconnect
+  * attempt against a rebooting host fails before any response, and deleting
+diff --git a/apps/electron-backend/src/app/events/database/download-transfer.ts b/apps/electron-backend/src/app/events/database/download-transfer.ts
+index 53d05aa8..1b3d2a20 100644
+--- a/apps/electron-backend/src/app/events/database/download-transfer.ts
++++ b/apps/electron-backend/src/app/events/database/download-transfer.ts
+@@ -214,7 +214,6 @@ export async function transferToPartialFile(
+         abandonAnswer(readable);
+         throw error;
+     }
+-    task.place = 'held';
+ 
+     if (probingEof && effectiveOffset === resumeOffset) {
+         // The EOF probe found MORE bytes at the offset the previous verified
+diff --git a/apps/electron-backend/src/app/services/hosted-pc-stops.ts b/apps/electron-backend/src/app/services/hosted-pc-stops.ts
+index 6ca9aacc..648565a4 100644
+--- a/apps/electron-backend/src/app/services/hosted-pc-stops.ts
++++ b/apps/electron-backend/src/app/services/hosted-pc-stops.ts
+@@ -7,7 +7,7 @@ import {
+     type AuroraElsewhereStop,
+     type HostedServerParentMessage,
+ } from '@iptvnator/shared/interfaces';
+-import { downloadsCut, noteStops } from './streams-let-go';
++import { noteStops } from './streams-let-go';
+ 
+ interface PcStopsWorker {
+     postMessage(message: HostedServerParentMessage): void;
+@@ -59,10 +59,7 @@ export function createHostedPcStops() {
+ 
+ export const hostedPcStops = createHostedPcStops();
+ 
+-/**
+- * Only the PC's main page gives its stops (`checkSender`). It hears back the
+- * downloads the provider cut (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
+- */
++/** Only the PC's main page gives its stops (`checkSender`). */
+ export function registerHostedPcStops(
+     checkSender: (event: IpcMainInvokeEvent) => void
+ ): void {
+@@ -71,7 +68,6 @@ export function registerHostedPcStops(
+         (event, value: unknown, reading: unknown) => {
+             checkSender(event);
+             hostedPcStops.set(value, reading);
+-            return downloadsCut();
+         }
+     );
+ }
+diff --git a/apps/electron-backend/src/app/services/hosted-server.service.spec.ts b/apps/electron-backend/src/app/services/hosted-server.service.spec.ts
+index 4c3b5181..f63a66ed 100644
+--- a/apps/electron-backend/src/app/services/hosted-server.service.spec.ts
++++ b/apps/electron-backend/src/app/services/hosted-server.service.spec.ts
+@@ -41,11 +41,7 @@ import {
+ } from './hosted-server.service';
+ import { createHostedPcStops } from './hosted-pc-stops';
+ import { getHostedServerAccessCode } from './hosted-server-session';
+-import {
+-    noteDownloadCut,
+-    noteDownloadStop,
+-    streamsLetGo,
+-} from './streams-let-go';
++import { streamsLetGo } from './streams-let-go';
+ import {
+     HOSTED_MIRROR_LINKS,
+     HOSTED_SERVER_ENABLED,
+@@ -931,19 +927,6 @@ describe('desktop hosted server lifecycle', () => {
+                 { pcStops: [], pcPlaying: [FILM] },
+                 { pcStops: [] },
+             ]);
+-            // Its answer: the downloads the provider cut, waiting or ended, for
+-            // the page's own starts; not one that stopped by itself.
+-            const now = Date.now();
+-            const cut = 'http://provider.test/movie/cut/p/3.mp4';
+-            const ended = 'http://provider.test/movie/cut/p/4.mp4';
+-            noteDownloadCut(cut, now - 7 * 60_000);
+-            noteDownloadCut(cut, now);
+-            noteDownloadStop(ended, true, now);
+-            noteDownloadStop('http://provider.test/movie/cut/p/5.mp4');
+-            expect(invoke(HOSTED_SERVER_PC_STOPS, [])).toEqual([
+-                { url: cut, at: now },
+-                { url: ended, at: now },
+-            ]);
+             // Never in the store, never in the server's environment.
+             expect(JSON.stringify([...settings.values()])).not.toContain(FILM);
+             expect(
+diff --git a/apps/electron-backend/src/app/services/streams-let-go.ts b/apps/electron-backend/src/app/services/streams-let-go.ts
+index a981cc1a..a78d662a 100644
+--- a/apps/electron-backend/src/app/services/streams-let-go.ts
++++ b/apps/electron-backend/src/app/services/streams-let-go.ts
+@@ -16,14 +16,7 @@ const said: Record<'pc' | 'phone', readonly AuroraElsewhereStop[]> = {
+     pc: [],
+     phone: [],
+ };
+-let downloads: readonly DownloadEnd[] = [];
+-/** The downloads cut that wait for their place, when each was. */
+-let cuts: readonly AuroraElsewhereStop[] = [];
+-
+-interface DownloadEnd extends AuroraElsewhereStop {
+-    /** Cut or refused by the provider: the place is whoever took it's. */
+-    lost: boolean;
+-}
++let downloads: readonly AuroraElsewhereStop[] = [];
+ 
+ export function noteStops(
+     device: 'pc' | 'phone',
+@@ -32,69 +25,26 @@ export function noteStops(
+     said[device] = stops;
+ }
+ 
+-export function noteDownloadStop(
+-    url: string,
+-    lost = false,
+-    at = Date.now()
+-): void {
++export function noteDownloadStop(url: string, at = Date.now()): void {
+     downloads = [
+         ...downloads.filter((stop) => isRecent(stop, at)),
+-        { url, lost, at },
++        { url, at },
+     ];
+ }
+ 
+-/**
+- * How many of them the provider may still count on this account. Those from
+- * before a download lost its place there count no more: the provider keeps the
+- * newest connection, so what it counts since is whoever cut that download.
+- */
+-export function streamsLetGo(account: Account, now = Date.now()): number {
+-    const lostAt = lastLoss(account, now);
+-    return [...said.pc, ...said.phone, ...downloads].filter(
+-        (stop) => isRecent(stop, now) && stop.at > lostAt && isOn(account, stop)
+-    ).length;
+-}
+-
+-/** Cut, a download waits for its place: the page hears of it before its end. */
+-export function noteDownloadCut(url: string, at = Date.now()): void {
+-    cuts = [...cuts.filter((cut) => isRecent(cut, at)), { url, at }];
+-}
+-
+-/**
+- * The places the downloads lost a moment ago, for the page: its own stops
+- * from before hide whoever took them (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
+- */
+-export function downloadsCut(now = Date.now()): AuroraElsewhereStop[] {
+-    return [...cuts, ...downloads.filter(({ lost }) => lost)]
+-        .filter((cut) => isRecent(cut, now))
+-        .map(({ url, at }) => ({ url, at }));
+-}
+-
+-/** A download has just lost its place there: somebody may still have it. */
+-export function placeLostLately(account: Account, now = Date.now()): boolean {
+-    return lastLoss(account, now) > 0;
+-}
+-
+-type Account = Pick<StreamAccount, 'username' | 'password'>;
+-
+-/** 0 without any. */
+-function lastLoss(account: Account, now: number): number {
+-    return Math.max(
+-        0,
+-        ...downloads
+-            .filter(
+-                (stop) =>
+-                    stop.lost && isRecent(stop, now) && isOn(account, stop)
+-            )
+-            .map((stop) => stop.at)
+-    );
+-}
+-
+-function isOn(account: Account, { url }: AuroraElsewhereStop): boolean {
+-    const its = xtreamAccountOfStream({ streamUrl: url });
+-    return (
+-        its?.username === account.username && its.password === account.password
+-    );
++/** How many of them the provider may still count on this account. */
++export function streamsLetGo(
++    account: Pick<StreamAccount, 'username' | 'password'>,
++    now = Date.now()
++): number {
++    return [...said.pc, ...said.phone, ...downloads].filter((stop) => {
++        if (!isRecent(stop, now)) return false;
++        const its = xtreamAccountOfStream({ streamUrl: stop.url });
++        return (
++            its?.username === account.username &&
++            its.password === account.password
++        );
++    }).length;
+ }
+ 
+ function isRecent({ at }: AuroraElsewhereStop, now: number): boolean {
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts
+index 6ebaaf08..b10db83b 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts
+@@ -221,26 +221,6 @@ describe('AccountFullCheckService (compte plein)', () => {
+         );
      });
  
--    // 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: a second stream cuts the
--    // first (measured on 22 Dec 2026 at 21:52).
--    describe('the place asked before the channel opens again', () => {
--        function cutChannel(ask: jest.Mock) {
--            const test = setup(true, ask);
--            const fail = jest.fn();
--            const cutAgain = () =>
--                test.recovery.handleError(
--                    'NetworkError',
--                    'UnrecoverableEarlyEof',
--                    cutInfo,
--                    fail
--                );
--            test.recovery.markPlaying();
--            expect(cutAgain()).toBe(true);
--            return { ...test, fail, cutAgain };
--        }
+-    // 3R-PLACE-PERDUE-ARRETS-D-AVANT-F1: a film closed three minutes before the
+-    // cut hid whoever cut the next one, and the start after it cut them.
+-    it('takes no stop from before a cut for the place counted since', async () => {
+-        const { service, streams, open } = setup(FULL);
+-        streams.begin(MY_FILM, () => Date.now() - 3 * 60_000)();
+-        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(true);
 -
--        it.each(['free', 'unknown'])(
--            'opens it once the account answered « %s »',
--            async (place) => {
--                const ask = jest.fn().mockResolvedValue(place);
--                const { restart, runTimers, fail } = cutChannel(ask);
--                expect(ask).not.toHaveBeenCalled();
--                runTimers();
--                expect(ask).toHaveBeenCalledTimes(1);
--                expect(restart).not.toHaveBeenCalled();
--                await settle();
--                expect(restart).toHaveBeenCalledTimes(1);
--                expect(fail).not.toHaveBeenCalled();
--            }
--        );
+-        const next = 'http://x.example/series/u/p/10.mkv';
+-        const close = streams.begin(next);
+-        streams.placeLost(next);
+-        close();
+-        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+-        expect(open).toHaveBeenCalledTimes(1);
 -
--        it('opens nothing over somebody else, and fails once', async () => {
--            const ask = jest.fn().mockResolvedValue('full');
--            const test = cutChannel(ask);
--            test.runTimers();
--            await settle();
--            expect(test.fail).toHaveBeenCalledTimes(1);
--
--            // The dead engine's late words are the same cut.
--            expect(test.cutAgain()).toBe(true);
--            expect(test.recovery.handleEnd(test.fail)).toBe(true);
--            test.runTimers();
--            await settle();
--            expect(ask).toHaveBeenCalledTimes(1);
--            expect(test.restart).not.toHaveBeenCalled();
--            expect(test.fail).toHaveBeenCalledTimes(1);
--        });
--
--        it.each([
--            ['does not answer', () => Promise.resolve('unreachable')],
--            ['cannot be asked', () => Promise.reject(new Error('down'))],
--        ])(
--            'waits longer and longer while the account %s, then fails',
--            async (_what, answer) => {
--                const ask = jest.fn(answer);
--                const test = cutChannel(ask);
--                const delays: number[] = [];
--                // Bounded: tries that never end must fail, not hang.
--                while (test.timers.length > 0 && delays.length < 99) {
--                    delays.push(test.timers[0].delayMs);
--                    test.advance(MPEGTS_STABLE_PLAYBACK_MS);
--                    test.runTimers();
--                    await settle();
--                }
--                expect(delays).toEqual(
--                    Array.from({ length: LIVE_MAX_NETWORK_ATTEMPTS }, (_, i) =>
--                        hlsReloadDelayMs(i + 1, false)
--                    )
--                );
--                expect(ask).toHaveBeenCalledTimes(LIVE_MAX_NETWORK_ATTEMPTS);
--                // Another address of the account may answer meanwhile.
--                expect(test.onReconnecting).toHaveBeenCalledTimes(
--                    LIVE_MAX_NETWORK_ATTEMPTS
--                );
--                expect(test.restart).not.toHaveBeenCalled();
--                expect(test.fail).toHaveBeenCalledTimes(1);
--            }
--        );
--
--        it('takes what the engine says during the question in charge', async () => {
--            const test = cutChannel(jest.fn().mockResolvedValue('free'));
--            test.runTimers();
--            expect(test.recovery.handleEnd(test.fail)).toBe(true);
--            expect(test.timers).toHaveLength(0);
--            await settle();
--            expect(test.restart).toHaveBeenCalledTimes(1);
--            expect(test.fail).not.toHaveBeenCalled();
--        });
--
--        it.each(['free', 'full', 'unreachable'])(
--            'does nothing of « %s » once another channel plays',
--            async (place) => {
--                const test = cutChannel(jest.fn().mockResolvedValue(place));
--                test.runTimers();
--                test.recovery.dispose();
--                await settle();
--                expect(test.restart).not.toHaveBeenCalled();
--                expect(test.fail).not.toHaveBeenCalled();
--                expect(test.timers).toHaveLength(0);
--            }
--        );
--
--        it('asks nothing for a media error, which lost no connection', () => {
--            const ask = jest.fn().mockResolvedValue('full');
--            const { recovery, restart, runTimers } = setup(true, ask);
--            recovery.markPlaying();
--            recovery.handleError('MediaError', 'MediaMSEError', {});
--            runTimers();
--            expect(restart).toHaveBeenCalledTimes(1);
--            expect(ask).not.toHaveBeenCalled();
--        });
+-        // He starts anyway, then closes: his own place again.
+-        streams.begin(MY_FILM, () => Date.now() + 1)();
+-        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(true);
+-        expect(open).toHaveBeenCalledTimes(1);
 -    });
 -
--    it('fails a channel that played and is closed for good, never one that did not play', () => {
--        const { recovery, runTimers } = setup();
--        const fail = jest.fn();
--        recovery.handleEnd(fail);
--        expect(fail).not.toHaveBeenCalled();
--
--        recovery.markPlaying();
--        for (let i = 0; i < LIVE_MAX_NETWORK_ATTEMPTS; i++) {
--            expect(recovery.handleEnd(fail)).toBe(true);
--            runTimers();
--        }
--        expect(fail).not.toHaveBeenCalled();
--        expect(recovery.handleEnd(fail)).toBe(false);
--        expect(fail).toHaveBeenCalledTimes(1);
--
--        recovery.dispose();
--        recovery.handleEnd(fail);
--        expect(fail).toHaveBeenCalledTimes(1);
--    });
--
-     it('leaves a film alone', () => {
-         const { recovery } = setup(false);
-         recovery.markPlaying();
-diff --git a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
-index 2da025a5..d3958a8e 100644
---- a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
-@@ -7,10 +7,6 @@ import {
-     MEDIA_RECOVERY_WINDOW_MS,
-     REFUSED_SOURCE_MAX_ATTEMPTS,
- } from './hls-fatal-recovery';
+     describe('the place Hugo’s phone just let go (C407 D)', () => {
+         afterEach(() => {
+             delete page[AURORA_ELSEWHERE_LOST_GLOBAL];
+diff --git a/libs/shared/interfaces/src/lib/account-stream.util.spec.ts b/libs/shared/interfaces/src/lib/account-stream.util.spec.ts
+index 352616b2..4f206ffa 100644
+--- a/libs/shared/interfaces/src/lib/account-stream.util.spec.ts
++++ b/libs/shared/interfaces/src/lib/account-stream.util.spec.ts
+@@ -1,8 +1,4 @@
 -import {
--    PlaceBeforeRestart,
--    type AskPlaceBeforeRestart,
--} from './place-before-restart';
+-    onSameAccount,
+-    playsOnAccount,
+-    xtreamAccountOfStream,
+-} from './account-stream.util';
++import { playsOnAccount, xtreamAccountOfStream } from './account-stream.util';
  
- /**
-  * What mpegts.js leaves to its host on a live channel (H26-5-1b).
-@@ -134,11 +130,6 @@ export interface MpegTsLiveRecoveryOptions {
-      * provider serves the same.
+ /** 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1 (Hugo, 22 Dec 2026, #2628). */
+ describe('playsOnAccount', () => {
+@@ -60,23 +56,3 @@ describe('xtreamAccountOfStream', () => {
+         }
+     );
+ });
+-
+-/** 3R-PLACE-PERDUE-ARRETS-D-AVANT-F1. */
+-describe('onSameAccount', () => {
+-    const film = 'http://x.example/movie/u/p/3.mp4';
+-
+-    it.each([
+-        ['http://other.example/tv/live/u/p/9.ts', true],
+-        ['http://x.example/movie/u/q/3.mp4', false],
+-        ['http://x.example/movie/v/p/3.mp4', false],
+-        ['http://x.example/films/3.mp4', false],
+-    ])('a film and %s: %s', (url, same) => {
+-        expect(onSameAccount(film, url)).toBe(same);
+-        expect(onSameAccount(url, film)).toBe(same);
+-    });
+-
+-    it('two addresses of no account share none', () => {
+-        const file = 'http://files.example/films/42.mkv';
+-        expect(onSameAccount(file, file)).toBe(false);
+-    });
+-});
+diff --git a/libs/shared/interfaces/src/lib/account-stream.util.ts b/libs/shared/interfaces/src/lib/account-stream.util.ts
+index 8f09e594..9d2a239a 100644
+--- a/libs/shared/interfaces/src/lib/account-stream.util.ts
++++ b/libs/shared/interfaces/src/lib/account-stream.util.ts
+@@ -65,14 +65,3 @@ export function xtreamAccountOfStream(
+         return null;
+     }
+ }
+-
+-/** Whether two streams play on one Xtream account, whatever server has them. */
+-export function onSameAccount(one: string, other: string): boolean {
+-    const account = xtreamAccountOfStream({ streamUrl: one });
+-    const its = account && xtreamAccountOfStream({ streamUrl: other });
+-    return (
+-        !!its &&
+-        its.username === account.username &&
+-        its.password === account.password
+-    );
+-}
+diff --git a/libs/shared/interfaces/src/lib/electron-api.interface.ts b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+index c86ae4d5..9156bced 100644
+--- a/libs/shared/interfaces/src/lib/electron-api.interface.ts
++++ b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+@@ -903,13 +903,12 @@ export interface ElectronBridgeApi
+      * C407 D: the PC page's own stops (its players', its probes'), kept in
+      * memory by the main process for its server's phone; and what its
+      * players read now (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2:
+-     * left out when they read nothing). Answers the downloads the provider
+-     * cut a moment ago, and when (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
++     * left out when they read nothing).
       */
-     readonly onReconnecting?: () => void;
--    /**
--     * 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: asked before each try that
--     * opens the stream again ({@link PlaceBeforeRestart}).
--     */
--    readonly askPlace?: AskPlaceBeforeRestart | null;
-     readonly now?: () => number;
-     readonly setTimer?: (callback: () => void, delayMs: number) => unknown;
-     readonly clearTimer?: (handle: unknown) => void;
-@@ -147,8 +138,7 @@ export interface MpegTsLiveRecoveryOptions {
- /**
-  * One per channel, across the engines it creates: the host feeds it its
-  * current engine's events and shows its failure panel only when
-- * {@link handleError} returns false, or later when the `fail` it gave is
-- * called: a restart taken in charge whose place turned out to be taken.
-+ * {@link handleError} returns false.
-  */
- export class MpegTsLiveRecovery {
-     private played = false;
-@@ -158,11 +148,8 @@ export class MpegTsLiveRecovery {
-     private mediaRestarts: number[] = [];
-     private timer: unknown = null;
-     private disposed = false;
--    private readonly place: PlaceBeforeRestart;
+     hostedServerPcStops?: (
+         stops: import('./aurora-playing').AuroraElsewhereStop[],
+         playing?: string[]
+-    ) => Promise<import('./aurora-playing').AuroraElsewhereStop[]>;
++    ) => Promise<void>;
+     /** T3 (C245 b): accounts the phone added or changed on the PC's server. */
+     onHostedMirrorIncoming?: (
+         callback: (
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts
+index 54b76408..caf73df8 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts
+@@ -121,12 +121,10 @@ describe('PlayingStreamsService (compte plein)', () => {
+     });
  
--    constructor(private readonly options: MpegTsLiveRecoveryOptions) {
--        this.place = new PlaceBeforeRestart(options.askPlace);
--    }
-+    constructor(private readonly options: MpegTsLiveRecoveryOptions) {}
+     it('adds the streams the probes opened to the stops (R4-compte-plein-faux)', () => {
+-        const openedSince = jest.fn(() => [
+-            { url: 'http://x/live/u/p/7.ts', at: 5_500 },
+-        ]);
++        const openedWithin = jest.fn(() => ['http://x/live/u/p/7.ts']);
+         TestBed.configureTestingModule({
+             providers: [
+-                { provide: StreamProbeService, useValue: { openedSince } },
++                { provide: StreamProbeService, useValue: { openedWithin } },
+             ],
+         });
+         const streams = TestBed.inject(PlayingStreamsService);
+@@ -135,7 +133,7 @@ describe('PlayingStreamsService (compte plein)', () => {
+             'http://x/movie/u/p/1.mp4',
+             'http://x/live/u/p/7.ts',
+         ]);
+-        expect(openedSince).toHaveBeenCalledWith(60_000, 6_000);
++        expect(openedWithin).toHaveBeenCalledWith(60_000, 6_000);
+         TestBed.resetTestingModule();
+     });
  
-     /** The engine parsed the stream's media: the provider sends the channel. */
-     markPlaying(): void {
-@@ -171,44 +158,22 @@ export class MpegTsLiveRecovery {
-     }
+@@ -350,62 +348,6 @@ describe('PlayingStreamsService (compte plein)', () => {
+         expect(streams.stoppedWithin(60_000, 4_000)).toEqual([film]);
+     });
  
-     /** True when the error is taken in charge: no failure to show. */
--    handleError(
--        type: unknown,
--        details: unknown,
--        info: unknown,
--        fail: () => void = () => undefined
--    ): boolean {
--        return this.handle(
--            {
--                event: 'error',
--                type,
--                details,
--                httpStatus: readHttpStatus(info),
--            },
--            fail
--        );
-+    handleError(type: unknown, details: unknown, info: unknown): boolean {
-+        return this.handle({
-+            event: 'error',
-+            type,
-+            details,
-+            httpStatus: readHttpStatus(info),
-+        });
-     }
- 
--    /**
--     * The provider closed the stream. True when the channel restarts; a
--     * channel that played and is closed for good fails, else its picture
--     * stays frozen with no message.
--     */
--    handleEnd(fail: () => void = () => undefined): boolean {
--        const restarts = this.handle({ event: 'end' }, fail);
--        if (
--            !restarts &&
--            !this.disposed &&
--            this.played &&
--            this.options.isLive()
--        ) {
--            fail();
+-    // 3R-PLACE-PERDUE-ARRETS-D-AVANT-F1: the provider keeps the newest
+-    // connection, so what it counts after a cut is whoever took the place.
+-    it('forgets what an account let go before a place was lost there, and nothing else', () => {
+-        jest.useFakeTimers({ now: 100_000 });
+-        const probed = 'http://x/live/u/p/7.ts';
+-        TestBed.configureTestingModule({
+-            providers: [
+-                {
+-                    provide: StreamProbeService,
+-                    useValue: {
+-                        openedSince: () => [
+-                            { url: probed, at: 60_000 },
+-                            { url: probed, at: 100_001 },
+-                        ],
+-                    },
+-                },
+-            ],
+-        });
+-        try {
+-            const streams = TestBed.inject(PlayingStreamsService);
+-            const closed = 'http://x/movie/u/p/1.mp4';
+-            const elsewhere = 'http://x/live/a/b/2.ts';
+-            streams.begin(closed, () => 50_000)();
+-            streams.begin(elsewhere, () => 50_000)();
+-            // The same account, from another of its servers.
+-            const film = 'http://y/movie/u/p/42.mkv';
+-            const close = streams.begin(film, () => 100_001);
+-            expect(streams.stoppedWithin(600_000, 100_001)).toEqual([
+-                closed,
+-                elsewhere,
+-                probed,
+-                probed,
+-            ]);
+-
+-            streams.placeLost(film);
+-            expect(streams.stoppedWithin(600_000, 100_001)).toEqual([
+-                elsewhere,
+-                probed,
+-            ]);
+-            expect(streams.stopsWithin(600_000, 100_001)).toEqual([
+-                { url: elsewhere, at: 50_000 },
+-                { url: probed, at: 100_001 },
+-            ]);
+-            // Nor for the next run (C319 b).
+-            expect(JSON.stringify({ ...localStorage })).not.toContain('1.mp4');
+-
+-            // His again, then closed: that stop counts.
+-            streams.placeBack(film);
+-            close();
+-            expect(streams.stoppedWithin(600_000, 100_001)).toContain(film);
+-        } finally {
+-            TestBed.resetTestingModule();
+-            jest.useRealTimers();
 -        }
--        return restarts;
-+    /** The provider closed the stream. True when the channel restarts. */
-+    handleEnd(): boolean {
-+        return this.handle({ event: 'end' });
+-    });
+-
+     it('notes a refusal at the first request only — a 4xx or 5xx on the address or its own playlist, or no answer at all, nothing shown', () => {
+         const streams = TestBed.inject(PlayingStreamsService);
+         const url = signal('http://x/live/u/p/2.m3u8');
+@@ -805,31 +747,6 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', ()
+         expect(send).toHaveBeenCalledTimes(2);
+     });
+ 
+-    // 3R-PLACE-PERDUE-ARRETS-D-AVANT-F1.
+-    it('hears back the downloads the provider cut: its stops from before go, said again once', async () => {
+-        const other = { url: 'http://x/live/a/b/2.ts', at: T - 2_000 };
+-        const after = { url: FILM, at: T - 500 };
+-        send.mockResolvedValue([
+-            { url: 'http://x/movie/u/p/9.mkv', at: T - 1_000 },
+-        ]);
+-        const streams = start();
+-        streams.begin(FILM, () => T - 2_000)();
+-        streams.begin(other.url, () => other.at)();
+-        streams.begin(after.url, () => after.at)();
+-        TestBed.tick();
+-        await jest.advanceTimersByTimeAsync(PC_STOPS_SEND_MS);
+-        expect(send.mock.calls[0][0]).toHaveLength(3);
+-        expect(streams.stoppedWithin(60_000, T)).toEqual([other.url, FILM]);
+-
+-        // The phone's « Compte plein » and the next download hear it too.
+-        for (let second = 0; second < 5; second++) {
+-            TestBed.tick();
+-            await jest.advanceTimersByTimeAsync(PC_STOPS_SEND_MS);
+-        }
+-        expect(send).toHaveBeenCalledTimes(2);
+-        expect(send).toHaveBeenLastCalledWith([other, after]);
+-    });
+-
+     it('sends the stops of the last six minutes, the 64 most recent', () => {
+         const streams = start();
+         const edge = T + PC_STOPS_SEND_MS - AURORA_PLAYING_STOPPED_MS;
+@@ -1039,45 +956,6 @@ describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () =>
+         expect(anywhere.elsewhereHeldNow()).toEqual([PHONE, film]);
+     });
+ 
+-    // 3R-PLACE-PERDUE-ARRETS-D-AVANT-F1.
+-    it('a place lost on either device takes both devices’ stops from before away, once', () => {
+-        const T = 10_000_000;
+-        jest.useFakeTimers({ now: T });
+-        try {
+-            const here = 'http://x/movie/u/p/1.mp4';
+-            const there = 'http://x/movie/u/p/2.mp4';
+-            const film = 'http://x/movie/u/p/42.mkv';
+-            const streams = TestBed.inject(PlayingStreamsService);
+-            streams.begin(here, () => T - 2_000)();
+-            (window as unknown as Record<string, unknown>)[
+-                AURORA_ELSEWHERE_STOPPED_GLOBAL
+-            ] = [
+-                { url: there, at: T - 2_000 },
+-                { url: there, at: T + 2_000 },
+-            ];
+-            // Cut on the phone before this service was made.
+-            tell([film], [film]);
+-            const anywhere = TestBed.inject(PlayingAnywhereService);
+-            expect(streams.stoppedWithin(60_000, T)).toEqual([]);
+-            expect(anywhere.elsewhereStoppedWithin(60_000, T)).toEqual([there]);
+-
+-            // Said again while its message stays up: the same loss.
+-            streams.begin(here, () => T + 1_000)();
+-            jest.setSystemTime(T + 5_000);
+-            tell([film], [film]);
+-            expect(streams.stoppedWithin(60_000, T + 5_000)).toEqual([here]);
+-
+-            // Another one cut there.
+-            tell([PHONE], [PHONE]);
+-            expect(streams.stoppedWithin(60_000, T + 5_000)).toEqual([]);
+-            expect(anywhere.elsewhereStoppedWithin(60_000, T + 5_000)).toEqual(
+-                []
+-            );
+-        } finally {
+-            jest.useRealTimers();
+-        }
+-    });
+-
+     it("keeps this app's stops only: the phone's are someone else's for a 407", () => {
+         const streams = TestBed.inject(PlayingStreamsService);
+         const anywhere = TestBed.inject(PlayingAnywhereService);
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+index df25de86..0d6f3f14 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+@@ -15,13 +15,17 @@ import {
+     StreamProbeService,
+     TvCastService,
+ } from '@iptvnator/services';
++import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+ import {
+     AURORA_ELSEWHERE_LOST_GLOBAL,
+     AURORA_ELSEWHERE_PLAYING_EVENT,
+     AURORA_ELSEWHERE_PLAYING_GLOBAL,
++    AURORA_PLAYING_DEVICE_KEY,
++    AURORA_PLAYING_DEVICE_PATTERN,
++    AURORA_PLAYING_EXCEPT_QUERY,
+     AURORA_PLAYING_MAX_STOPPED,
++    AURORA_PLAYING_PATH,
+     AURORA_PLAYING_STOPPED_MS,
+-    parseAuroraElsewhereStops,
+     parseAuroraPlayingStopped,
+     parseAuroraPlayingUrls,
+     type AuroraElsewhereStop,
+@@ -29,9 +33,6 @@ import {
+ import { firstValueFrom, timeout } from 'rxjs';
+ import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
+ import { readElsewhereStops, readElsewhereUrls } from './elsewhere-globals';
+-import { pcStopsUrl } from './pc-stops-url';
+-import { PlaceLosses } from './place-losses';
+-import { refusedAtFirstRequest } from './refused-at-first-request';
+ import {
+     readStoppedStreams,
+     writeStoppedStreams,
+@@ -92,8 +93,6 @@ export class PlayingStreamsService {
+     private readonly refusedIds = new Map<number, number | null>();
+     /** The players whose place the provider took back ({@link placeLost}). */
+     private readonly lostIds = new Set<number>();
+-    /** The places lost a moment ago, wherever: {@link noteLoss}. */
+-    readonly losses = new PlaceLosses();
+     /** This app's stops, the last run's included: read once, at the start. */
+     private stopped: StoppedStream[] = readStoppedStreams(Date.now());
+     /** One more at each stop counted (C407 D: the PC tells its server). */
+@@ -197,14 +196,7 @@ export class PlayingStreamsService {
+                     playing.length
+                         ? tellServer(stops, playing)
+                         : tellServer(stops)
+-                )
+-                    // Its answer: the downloads the provider cut.
+-                    .then((cut) =>
+-                        parseAuroraElsewhereStops(cut).forEach(({ url, at }) =>
+-                            this.noteLoss(url, at)
+-                        )
+-                    )
+-                    .catch(() => undefined);
++                ).catch(() => undefined);
+             };
+             const readingKey = computed(() => this.reading().join('\n'));
+             const pullingKey = computed(() => pulling().join('\n'));
+@@ -297,21 +289,6 @@ export class PlayingStreamsService {
+     placeLost(url: string): void {
+         this.answers.delete(url);
+         this.markPlace(url, (id) => this.lostIds.add(id));
+-        this.noteLoss(url);
+-    }
+-
+-    /**
+-     * 3R-PLACE-PERDUE-ARRETS-D-AVANT-F1: a stream of Hugo's lost its place at
+-     * `at` — a film here ({@link placeLost}), on his phone, a download. This
+-     * app's stops from before on that account go ({@link PlaceLosses}).
+-     */
+-    noteLoss(url: string, at = Date.now()): void {
+-        if (!this.losses.note({ url, at })) return;
+-        this.stopped = this.stopped.filter((stop) =>
+-            this.losses.mayCount(stop)
+-        );
+-        this.stopCount.update((count) => count + 1);
+-        this.save();
      }
  
-     dispose(): void {
-         this.disposed = true;
--        this.place.drop();
-         if (this.timer !== null) {
-             this.clearTimer(this.timer);
-             this.timer = null;
-@@ -219,14 +184,13 @@ export class MpegTsLiveRecovery {
-         event: Pick<
-             MpegTsLiveRecoveryInput,
-             'event' | 'type' | 'details' | 'httpStatus'
--        >,
--        fail: () => void
-+        >
-     ): boolean {
-         if (this.disposed) {
-             return false;
-         }
--        if (this.timer !== null || this.place.inCharge) {
--            // A restart is already on its way, or its place is taken.
-+        if (this.timer !== null) {
-+            // A restart is already on its way.
-             return true;
-         }
-         const now = this.now();
-@@ -264,22 +228,9 @@ export class MpegTsLiveRecovery {
-             if (this.disposed) {
-                 return;
-             }
--            // Before the question: a try put off is not a stream that held.
-+            this.restartedAt = this.now();
-             this.playedSinceRestart = false;
--            const restart = () => {
--                this.restartedAt = this.now();
--                this.options.restart();
--            };
--            // A media error lost no connection: its place is still ours.
--            if (media) {
--                restart();
--                return;
--            }
--            this.place.before({
--                restart,
--                tryLater: () => this.handle(event, fail),
--                fail,
--            });
-+            this.options.restart();
-         }, action.delayMs);
-         // After the timer: a host that moves to another address at once
-         // disposes this recovery, and its restart with it.
+     placeBack(url: string): void {
+@@ -336,8 +313,7 @@ export class PlayingStreamsService {
+ 
+     /**
+      * The addresses this app let go less than `withinMs` ago: one per player
+-     * stop, then one per stream a probe opened (`openedSince`). None from
+-     * before a place was lost on its account ({@link noteLoss}).
++     * stop, then one per stream a probe opened (`openedWithin`).
+      */
+     stoppedWithin(withinMs: number, nowMs: number): string[] {
+         this.stopped = this.stopped.filter(
+@@ -345,16 +321,10 @@ export class PlayingStreamsService {
+         );
+         return [
+             ...this.stopped.map((stop) => stop.url),
+-            ...this.probed(withinMs, nowMs).map((stream) => stream.url),
++            ...this.probes.openedWithin(withinMs, nowMs),
+         ];
+     }
+ 
+-    private probed(withinMs: number, nowMs: number) {
+-        return this.probes
+-            .openedSince(withinMs, nowMs)
+-            .filter((stream) => this.losses.mayCount(stream));
+-    }
+-
+     /**
+      * C407 D, the other way: the same stops as {@link stoppedWithin}, with
+      * when each was, oldest first — what the PC tells its server. Forgets
+@@ -363,7 +333,7 @@ export class PlayingStreamsService {
+     stopsWithin(withinMs: number, nowMs: number): AuroraElsewhereStop[] {
+         return [
+             ...this.stopped.filter((stop) => nowMs - stop.at < withinMs),
+-            ...this.probed(withinMs, nowMs),
++            ...this.probes.openedSince(withinMs, nowMs),
+         ]
+             .map(({ url, at }) => ({ url, at }))
+             .sort((a, b) => a.at - b.at);
+@@ -485,7 +455,9 @@ export class PlayingAnywhereService {
+     private readonly elsewhere = signal<readonly string[]>(
+         readElsewhereUrls(AURORA_ELSEWHERE_PLAYING_GLOBAL)
+     );
+-    private readonly elsewhereLost = signal<readonly string[]>([]);
++    private readonly elsewhereLost = signal<readonly string[]>(
++        readElsewhereUrls(AURORA_ELSEWHERE_LOST_GLOBAL)
++    );
+     private readonly elsewhereStops =
+         signal<readonly AuroraElsewhereStop[]>(readElsewhereStops());
+     private readonly pcReading = signal<readonly string[]>([]);
+@@ -526,15 +498,11 @@ export class PlayingAnywhereService {
+             this.elsewhere.set(
+                 readElsewhereUrls(AURORA_ELSEWHERE_PLAYING_GLOBAL)
+             );
+-            // Cut on the phone: this app's stops from before go too.
+-            const known = this.elsewhereLost();
+-            const lost = readElsewhereUrls(AURORA_ELSEWHERE_LOST_GLOBAL);
+-            for (const url of lost)
+-                if (!known.includes(url)) this.streams.noteLoss(url);
+-            this.elsewhereLost.set(lost);
++            this.elsewhereLost.set(
++                readElsewhereUrls(AURORA_ELSEWHERE_LOST_GLOBAL)
++            );
+             this.elsewhereStops.set(readElsewhereStops());
+         };
+-        untracked(take);
+         window.addEventListener(AURORA_ELSEWHERE_PLAYING_EVENT, take);
+         inject(DestroyRef).onDestroy(() =>
+             window.removeEventListener(AURORA_ELSEWHERE_PLAYING_EVENT, take)
+@@ -552,11 +520,7 @@ export class PlayingAnywhereService {
+      */
+     elsewhereStoppedWithin(withinMs: number, nowMs: number): string[] {
+         return untracked(this.elsewhereStops)
+-            .filter(
+-                (stop) =>
+-                    nowMs - stop.at < withinMs &&
+-                    this.streams.losses.mayCount(stop)
+-            )
++            .filter(({ at }) => nowMs - at < withinMs)
+             .map(({ url }) => url);
+     }
+ 
+@@ -597,6 +561,60 @@ export class PlayingAnywhereService {
+     }
+ }
+ 
++/**
++ * Where the phone asks its PC's server for the others' stops, this phone's
++ * name left out (`aurora-playing-report.ts` made it, letters, digits, `_`
++ * and `-` only: nothing to escape); `null`: no PC's server.
++ */
++function pcStopsUrl(): string | null {
++    const connection = sourceConnection();
++    if (!connection) return null;
++    let device: string | null = null;
++    try {
++        device = localStorage.getItem(AURORA_PLAYING_DEVICE_KEY);
++    } catch {
++        // No storage: no name, so none of this phone's stops on the server.
++    }
++    return `${connection.apiUrl}${AURORA_PLAYING_PATH}${
++        device && AURORA_PLAYING_DEVICE_PATTERN.test(device)
++            ? `?${AURORA_PLAYING_EXCEPT_QUERY}=${device}`
++            : ''
++    }`;
++}
++
++/**
++ * 3R-C179-M3U8-F4: the server opened no place for the stream — it refused it
++ * at its first request (a 4xx or 5xx on the address itself, or on an HLS or
++ * DASH stream's own manifest), or nothing at all answered that request: hls.js
++ * failed to load the manifest, mpegts.js its request, with no status (its
++ * picture, had one come, notes the place before: `answered`).
++ * Chromium turns a 407 met without a proxy into such a failure
++ * (`net::ERR_UNEXPECTED_PROXY_AUTH`, the page sees status 0: measured on
++ * 10 Dec 2026, `c179-m3u8/chromium-407.cjs`) — Hugo's provider's refusal
++ * while somebody else is on his account. Never a wait cut short (the server
++ * may have taken the request and sent nothing yet), an answer the player
++ * could not read, a segment after a manifest it answered, nor a source
++ * already read before.
++ */
++function refusedAtFirstRequest(
++    issue: PlaybackDiagnostic,
++    status: number | undefined
++): boolean {
++    if (issue.sourceReadBefore === true) return false;
++    if (status !== undefined)
++        return (
++            status >= 400 &&
++            status < 600 &&
++            (!issue.hls || issue.hls.stage === 'manifest') &&
++            (!issue.shaka || issue.shaka.stage === 'manifest')
++        );
++    if (issue.hls) {
++        const details: string = issue.hls.engineDetails;
++        return details === 'manifestLoadError';
++    }
++    return issue.mpegTs?.engineDetails === 'Exception';
++}
++
+ /**
+  * Called once in a player view's constructor: notes the stream it reads, and
+  * gives it back when the address changes or the view closes. 3R-C361A-EXE-

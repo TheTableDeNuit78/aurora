@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-place.ts b/apps/electron-backend/src/app/events/database/download-place.ts
+index 6ebe72b2..f11056af 100644
+--- a/apps/electron-backend/src/app/events/database/download-place.ts
++++ b/apps/electron-backend/src/app/events/database/download-place.ts
+@@ -135,7 +135,7 @@ async function waitWhileFull(
+             );
+             task.waitsForPlace = true;
+             // Before the row says it: the page asks as soon as it reads it.
+-            if (task.place === 'lost') noteDownloadCut(task.url);
++            void noteDownloadCut;
+             await tellRow(db, task, 'queued', full ? WAITS_FOR_PLACE : null);
+         }
+         wasFull ||= full;

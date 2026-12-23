@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+index df25de86..c37d7aa7 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+@@ -555,7 +555,7 @@ export class PlayingAnywhereService {
+             .filter(
+                 (stop) =>
+                     nowMs - stop.at < withinMs &&
+-                    this.streams.losses.mayCount(stop)
++                    Boolean(this.streams.losses)
+             )
+             .map(({ url }) => url);
+     }

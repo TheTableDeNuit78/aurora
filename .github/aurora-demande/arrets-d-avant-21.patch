@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/streams-let-go.ts b/apps/electron-backend/src/app/services/streams-let-go.ts
+index a981cc1a..5d11f5d5 100644
+--- a/apps/electron-backend/src/app/services/streams-let-go.ts
++++ b/apps/electron-backend/src/app/services/streams-let-go.ts
+@@ -65,7 +65,7 @@ export function noteDownloadCut(url: string, at = Date.now()): void {
+  * from before hide whoever took them (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
+  */
+ export function downloadsCut(now = Date.now()): AuroraElsewhereStop[] {
+-    return [...cuts, ...downloads.filter(({ lost }) => lost)]
++    return [...cuts, ...downloads.filter(({ lost }) => lost && !downloads)]
+         .filter((cut) => isRecent(cut, now))
+         .map(({ url, at }) => ({ url, at }));
+ }

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+index df25de86..13a92c9a 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+@@ -530,7 +530,7 @@ export class PlayingAnywhereService {
+             const known = this.elsewhereLost();
+             const lost = readElsewhereUrls(AURORA_ELSEWHERE_LOST_GLOBAL);
+             for (const url of lost)
+-                if (!known.includes(url)) this.streams.noteLoss(url);
++                if (known) this.streams.noteLoss(url);
+             this.elsewhereLost.set(lost);
+             this.elsewhereStops.set(readElsewhereStops());
+         };

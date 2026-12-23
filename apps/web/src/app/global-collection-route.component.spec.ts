@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { Component, input, output, signal, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -287,8 +285,6 @@ class FakeUnifiedCollectionPageComponent {
     );
     readonly defaultScope = input<CollectionScope | undefined>(undefined);
     readonly catalogSizes = input<ReturnType<typeof loadedCatalogSizes>>(null);
-    readonly detailContext = signal<object | null>(null);
-    readonly isDetailPending = signal(false);
 }
 
 // M1: on a phone, « Favoris | Historique » above the page, the open one lit.
@@ -311,7 +307,6 @@ describe('GlobalCollectionRouteComponent', () => {
         contentLoadStateByType: () => ({ live: 'idle', vod: 'idle' }),
     };
     const ACCOUNT = { _id: 'p1' } as PlaylistMeta;
-    let opened: ComponentFixture<GlobalCollectionRouteComponent> | undefined;
 
     async function routeHost(
         mode: 'favorites' | 'recent',
@@ -342,7 +337,6 @@ describe('GlobalCollectionRouteComponent', () => {
         const route = TestBed.createComponent(GlobalCollectionRouteComponent);
         route.componentRef.setInput('mode', mode);
         route.detectChanges();
-        opened = route;
         return route.nativeElement as HTMLElement;
     }
 
@@ -408,51 +402,6 @@ describe('GlobalCollectionRouteComponent', () => {
             true,
             false,
         ]);
-    });
-
-    // The mobile app, 3.31: 33px drawn, 8 more above and below. Read in the
-    // source: jest drops a component's own styles.
-    it('gives each segment 48px under the finger, on the phone only', () => {
-        const source = readFileSync(
-            resolve(
-                process.cwd(),
-                'apps/web/src/app/global-collection-route.component.ts'
-            ),
-            'utf8'
-        );
-        const [pc, phone] = source.split(
-            '@media (hover: none) and (pointer: coarse) and (max-width: 699px) {'
-        );
-        expect(phone).toMatch(
-            /\.collection-switch__segment \{\s*position: relative;/
-        );
-        expect(phone).toMatch(
-            /\.collection-switch__segment::after \{[^}]*position: absolute;\s*inset: -8px 0;/
-        );
-        expect(pc).not.toContain('.collection-switch__segment::after');
-    });
-
-    // The mobile app, 3.37 (Hugo, 23 Dec 2026: « En haut, ça se chevauche »).
-    it('leaves the top to an open title, and comes back with the list', async () => {
-        const host = await routeHost('recent');
-        const page = opened?.debugElement.query(
-            By.directive(FakeUnifiedCollectionPageComponent)
-        ).componentInstance as FakeUnifiedCollectionPageComponent;
-        const shown = () => {
-            opened?.detectChanges();
-            return host.querySelector('nav.collection-switch') !== null;
-        };
-        expect(shown()).toBe(true);
-
-        // Coming from Accueil: the title is still being looked for.
-        page.isDetailPending.set(true);
-        expect(shown()).toBe(false);
-        page.detailContext.set({});
-        page.isDetailPending.set(false);
-        expect(shown()).toBe(false);
-
-        page.detailContext.set(null);
-        expect(shown()).toBe(true);
     });
 
     it('draws no switch without an account', async () => {

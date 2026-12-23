@@ -59,7 +59,6 @@ class MockXtreamStore {
     clearSearchResults = jest.fn();
     forgetSearchAnswer = jest.fn();
     searchContent = jest.fn();
-    prepareSearch = jest.fn();
     setSelectedContentType = jest.fn();
 }
 

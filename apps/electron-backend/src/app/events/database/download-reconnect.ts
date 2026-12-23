@@ -1,6 +1,7 @@
 import type { ReservedPartialDownloadFile } from './download-file-path';
 import {
     isStopped,
+    losesPlace,
     waitForPlaceAfterCut,
     waitUnlessStopped,
 } from './download-place';
@@ -79,6 +80,7 @@ export async function transferWithReconnects(
             if (isStopped(task)) {
                 throw error;
             }
+            if (losesPlace(task, error)) task.place = 'lost';
             const interruption = classifyReconnectableError(
                 error,
                 reservation,
