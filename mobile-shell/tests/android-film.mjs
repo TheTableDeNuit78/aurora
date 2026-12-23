@@ -1,8 +1,8 @@
 /** Films played by Android under the page (FilmPlayer.java, PhoneFilm.java; the page's half: phone-video.ts), on a
  * simulated phone: what the page is told, the picture seen through it, a jump, the sounds and the subtitles, a film
  * the phone cannot read, a film cut that nobody asks for again, one left while its provider is silent, the app
- * hidden. Then from its own page in the app: the big player, a call, the full screen, the small player, Android's
- * small window.
+ * hidden. Then from its own page in the app: the big player, a call, the full screen, its subtitles and its picture
+ * format, the small player, Android's small window.
  * Requires the installed app and ffmpeg-static.
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-film.mjs emulator-5554
  * SHOTS=/a/folder keeps an image of the screen.
@@ -44,14 +44,53 @@ const adb = async (...args) =>
 
 const SECONDS = 30;
 /** The one of the app's own pages: long enough for all that is done there. */
-const LONG_SECONDS = 150;
+const LONG_SECONDS = 240;
 const folder = mkdtempSync(join(tmpdir(), 'film-'));
 /** Every request the provider received, by its film, and its headers; and its connections still open. */
 const asked = [];
 const heads = [];
 const open = new Set();
 
-const LINES = '1\n00:00:00,000 --> 00:00:30,000\nBonjour\n';
+/** A line from the start of a film to its end. */
+const LINE = 'Bonjour';
+const srt = (seconds) => {
+    const end = new Date(seconds * 1000).toISOString().slice(11, 19);
+    return `1\n00:00:00,000 --> ${end},000\n${LINE}\n`;
+};
+/** A subtitle that is a picture, as a Blu-ray writes it (PGS): a white band, where it would put a line. */
+const PLANE = { width: 1920, height: 1080 };
+const BAND = { x: 480, y: 900, width: 960, height: 120 };
+const two = (value) => [value >> 8, value & 255];
+function segment(at, kind, bytes) {
+    const head = Buffer.alloc(13);
+    head.write('PG');
+    head.writeUInt32BE(at * 90000, 2);
+    head[10] = kind;
+    head.writeUInt16BE(bytes.length, 11);
+    return Buffer.concat([head, Buffer.from(bytes)]);
+}
+function band(seconds) {
+    const { x, y, width, height } = BAND;
+    const place = [...two(x), ...two(y)];
+    const size = [...two(width), ...two(height)];
+    const plane = [...two(PLANE.width), ...two(PLANE.height), 0x10];
+    const row = [0, 0xc0 | (width >> 8), width & 255, 1, 0, 0];
+    const dots = Array(height).fill(row).flat();
+    const long = dots.length + 4;
+    const shown = [...two(0), 0x80, 0, 0, 1, ...two(0), 0, 0, ...place];
+    const white = [0, 0, 1, 235, 128, 128, 255];
+    const drawn = [...two(0), 0, 0xc0, long >> 16, ...two(long & 65535)];
+    return Buffer.concat([
+        segment(0, 0x16, [...plane, ...shown]),
+        segment(0, 0x17, [1, 0, ...place, ...size]),
+        segment(0, 0x14, white),
+        segment(0, 0x15, [...drawn, ...size, ...dots]),
+        segment(0, 0x80, []),
+        segment(seconds, 0x16, [...plane, ...two(1), 0, 0, 0, 0]),
+        segment(seconds, 0x17, [1, 0, ...place, ...size]),
+        segment(seconds, 0x80, []),
+    ]);
+}
 const quiet = ['-hide_banner', '-loglevel', 'error', '-y'];
 const picture = ['-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=25'];
 const tone = (hertz) => [
@@ -63,31 +102,28 @@ const h264 = [
 ];
 const tenBits = ['-pix_fmt', 'yuv420p10le', '-profile:v', 'high10'];
 
-/** Two sounds no Android reads (DTS), English then French, and a French subtitle. */
+/** Two sounds no Android reads (DTS), English then French; a French subtitle, and an English one that is pictures. */
 async function makeFilms() {
-    const lines = join(folder, 'lines.srt');
-    writeFileSync(lines, LINES);
     const films = { film: SECONDS, long: LONG_SECONDS };
-    for (const [name, seconds] of Object.entries(films))
+    for (const [name, seconds] of Object.entries(films)) {
+        const lines = join(folder, `${name}.srt`);
+        const pictures = join(folder, `${name}.sup`);
+        writeFileSync(lines, srt(seconds));
+        writeFileSync(pictures, band(seconds - 1));
         await run(ffmpeg, [
-            ...[...quiet, ...picture, ...tone(440), ...tone(660), '-i', lines],
-            ...['-map', '0:v', '-map', '1:a', '-map', '2:a', '-map', '3:s'],
-            ...[
-                ...h264,
-                '-c:a',
-                'dca',
-                '-strict',
-                '-2',
-                '-ac',
-                '2',
-                '-c:s',
-                'srt',
-            ],
+            ...[...quiet, ...picture, ...tone(440), ...tone(660)],
+            ...['-i', lines, '-i', pictures],
+            ...['-map', '0:v', '-map', '1:a', '-map', '2:a'],
+            ...['-map', '3:s', '-map', '4:s', ...h264],
+            ...['-c:a', 'dca', '-strict', '-2', '-ac', '2'],
+            ...['-c:s:0', 'srt', '-c:s:1', 'copy'],
             ...['-metadata:s:a:0', 'language=eng'],
             ...['-metadata:s:a:1', 'language=fre'],
             ...['-metadata:s:s:0', 'language=fre'],
+            ...['-metadata:s:s:1', 'language=eng'],
             ...['-t', `${seconds}`, join(folder, `${name}.mkv`)],
         ]);
+    }
     await run(ffmpeg, [
         ...[...quiet, ...picture, ...tone(440), ...h264, ...tenBits],
         ...['-c:a', 'ac3', '-t', '5', join(folder, 'tenbits.mkv')],
@@ -114,7 +150,7 @@ function answer(action) {
         case 'get_vod_info':
             return {
                 info: {
-                    ...{ plot: 'A synthetic film.', duration: '00:02:30' },
+                    ...{ plot: 'A synthetic film.', duration: '00:04:00' },
                     audio: { codec_name: 'dts', channels: 2 },
                     video: { codec_name: 'h264', width: 320, height: 180 },
                 },
@@ -234,22 +270,36 @@ async function screenshot(name) {
     return file;
 }
 
-/** How many kinds of colours a place of the screen has: a test picture has many, a page's background one. */
-async function colours(file, { x, y, w, h }) {
+/** The dots of a place of the screen, red, green and blue; made fewer to a `size`, their colours melt. */
+async function dotsOf(file, { x, y, w, h }, size) {
+    const cut = `crop=${w}:${h}:${x}:${y}`;
     const { stdout } = await run(
         ffmpeg,
         [
             ...['-hide_banner', '-loglevel', 'error', '-i', file],
-            ...['-vf', `crop=${w}:${h}:${x}:${y},scale=32:18`],
+            ...['-vf', size ? `${cut},scale=${size}` : cut],
             ...['-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'],
         ],
-        { encoding: 'buffer' }
+        { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 }
     );
-    const kinds = new Set();
-    for (let at = 0; at < stdout.length; at += 3)
-        kinds.add([...stdout.subarray(at, at + 3)].map((c) => c >> 6).join());
-    return kinds.size;
+    return Array.from({ length: stdout.length / 3 }, (_, at) => [
+        ...stdout.subarray(at * 3, at * 3 + 3),
+    ]);
 }
+
+/** How many kinds of colours a place of the screen has: a test picture has many, a page's background one. */
+async function colours(file, place) {
+    const dots = await dotsOf(file, place, '32:18');
+    return new Set(dots.map((dot) => dot.map((c) => c >> 6).join())).size;
+}
+
+/** How much of a place of the screen is of a colour, in percent. */
+async function share(file, place, colour) {
+    const dots = await dotsOf(file, place);
+    return Math.round((dots.filter(colour).length * 100) / dots.length);
+}
+const white = (dot) => Math.min(...dot) > 200;
+const blue = ([r, g, b]) => b > 150 && r < 100 && g < 100;
 
 /**
  * Where the page has its video, in its own points. The page starts under Android's bar, SHIFT points lower at most:
@@ -311,6 +361,35 @@ async function checkPicture() {
     return { colours: seen };
 }
 
+/** In pause at 20 s: what the page is told to write of each subtitle, then of its line later than the film says. */
+async function checkCaptions([words, pictures]) {
+    assert.deepEqual([words.picture, pictures.picture], [false, true]);
+    const none = ({ lines, pictures: drawn }) => !lines.length && !drawn.length;
+    await tell('caption', { id: words.id });
+    let seen = await hears(({ lines }) => lines.length, 'its line');
+    assert.deepEqual(on(seen.captions), [words.id]);
+    assert.deepEqual([seen.lines, seen.pictures], [[LINE], []]);
+    await tell('caption', { id: pictures.id });
+    seen = await hears((one) => one.pictures.length, 'its picture');
+    assert.deepEqual(on(seen.captions), [pictures.id]);
+    assert.deepEqual(seen.lines, []);
+    const [{ url, ...place }, ...others] = seen.pictures;
+    const { width: planeWidth, height: planeHeight } = PLANE;
+    const { id } = place;
+    assert.deepEqual(place, { id, ...BAND, planeWidth, planeHeight });
+    assert.deepEqual(others, []);
+    assert.match(url, /^data:image\/png;base64,/);
+    await tell('caption', { id: -1 });
+    seen = await hears(none, 'no subtitle any more');
+    assert.deepEqual(on(seen.captions), []);
+    await tell('caption', { id: words.id });
+    await hears(({ lines }) => lines.length, 'its line again');
+    await tell('delay', { delay: 25 });
+    await hears(none, '25 s later, it is not on yet');
+    await tell('delay', { delay: 3 });
+    await hears(({ lines }) => lines.length, '3 s later, it is on');
+}
+
 async function checkOrders() {
     await tell('pause');
     const paused = await hears(
@@ -320,19 +399,18 @@ async function checkOrders() {
     await tell('seek', { to: 20 });
     await hears((one) => one.state === 'ready', 'a jump, in pause');
     await tell('sound', { id: paused.sounds[0].id });
-    await tell('caption', { id: paused.captions[0].id });
+    await checkCaptions(paused.captions);
     const picked = await hears(
         (one) => one.state === 'ready',
         'another sound, a subtitle'
     );
     assert.deepEqual(on(picked.sounds), [paused.sounds[0].id]);
-    assert.deepEqual(on(picked.captions), [paused.captions[0].id]);
     assert.ok(Math.abs(picked.at - 20) < 0.5, `it moved: ${picked.at}`);
-    await tell('caption', { id: -1 });
     await tell('speed', { speed: 2 });
     await tell('play');
     const from = await hears(plays, '« Lecture »');
-    assert.deepEqual(on(from.captions), []);
+    // Later than the film says, its line is still to end when the film does: it never holds that end back.
+    assert.deepEqual(on(from.captions), [paused.captions[0].id]);
     // A report may be a second old: the speed is the one between two of them.
     const to = await hears(({ at }) => at > from.at + 4, 'twice as fast');
     const speed = ((to.at - from.at) * 1000) / (to.heard - from.heard);
@@ -445,12 +523,33 @@ const player = () =>
             box: box && { x: box.x, y: box.y, w: box.width, h: box.height },
             full: document.fullscreenElement !== null,
             small: window.AuroraPhone.small,
+            format: video?.dataset.pictureFormat ?? 'no',
         };
     });
-async function sees(right, what, seconds = 20) {
+/** The subtitles as the page writes them over the film, and whether its buttons are there too. */
+const written = () =>
+    page.evaluate(() => {
+        const all = (what) => [
+            ...document.querySelectorAll(`.phone-film-lines ${what}`),
+        ];
+        const place = (one) => {
+            const { x, y, width: w, height: h } = one.getBoundingClientRect();
+            return { x, y, w, h };
+        };
+        const dock = '[style*="--player-captions-lift"]';
+        return {
+            said: all('p').map((one) => one.textContent),
+            words: all('p > span').map(place),
+            pictures: all('img').map(place),
+            buttons: document.querySelector(dock) !== null,
+        };
+    });
+const says = (text) => (one) => one.said.join() === text;
+
+async function sees(right, what, seconds = 20, look = player) {
     let last;
     for (let tries = 0; tries < seconds * 5; tries++) {
-        last = await player();
+        last = await look();
         if (right(last)) return last;
         await wait(200);
     }
@@ -470,23 +569,23 @@ async function goesOn(what) {
     await sees((one) => !one.paused && one.at > at + 1, `${what}, its clock`);
 }
 /** How much of a place of the screen is in bright colours, in percent, for each of its `parts`, side by side. */
-async function bright(file, { x, y, w, h }, parts = 1) {
-    const { stdout } = await run(
-        ffmpeg,
-        [
-            ...['-hide_banner', '-loglevel', 'error', '-i', file],
-            ...['-vf', `crop=${w}:${h}:${x}:${y},scale=32:8`],
-            ...['-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'],
-        ],
-        { encoding: 'buffer' }
-    );
+async function bright(file, place, parts = 1) {
     const found = Array(parts).fill(0);
-    for (let at = 0; at < stdout.length; at += 3) {
-        const dot = [...stdout.subarray(at, at + 3)];
-        const part = Math.floor((((at / 3) % 32) * parts) / 32);
+    for (const [at, dot] of (await dotsOf(file, place, '32:8')).entries()) {
+        const part = Math.floor(((at % 32) * parts) / 32);
         if (Math.max(...dot) - Math.min(...dot) > 40) found[part]++;
     }
     return found.map((dots) => Math.round((dots * parts * 100) / 256));
+}
+
+/** A place of the page, on the screen. */
+async function onScreen({ x, y, w, h }, from = corner) {
+    const scale = await page.evaluate(() => devicePixelRatio);
+    const dots = (value) => Math.round(value * scale);
+    return {
+        ...{ x: from.x + dots(x), y: from.y + dots(y) },
+        ...{ w: dots(w), h: dots(h) },
+    };
 }
 
 /**
@@ -633,6 +732,107 @@ async function checkFull() {
     return { seen };
 }
 
+/** In ⚙, the `at`th choice of subtitle: 0, none; 1, the line; 2, the picture. */
+async function pickSubtitle(at) {
+    const choices = '[data-test-id="player-settings-subtitles"]';
+    await press('[data-test-id="player-controls-settings-button"]');
+    await page
+        .locator(`${choices} .player-settings__option`)
+        .nth(at)
+        .evaluate((one) => one.click());
+    await press('[data-test-id="player-settings-close"]');
+}
+
+/** The screen once the buttons are gone, what is written on the film, and how blue the two ends of the player are. */
+async function bare(name) {
+    const gone = ({ buttons }) => !buttons;
+    await sees(gone, 'the buttons stay', 20, written);
+    // The lines come down with them.
+    await wait(500);
+    const seen = await written();
+    const { box } = await player();
+    const file = await screenshot(name);
+    // In hundredths of a picture as high as the player: its fourth stripe, the blue one, goes from 50 to 67.
+    const part = (box.h * 16) / 9 / 100;
+    const x = box.x + box.w / 2 + 2 * part;
+    const ends = [];
+    for (const y of [box.y + part, box.y + box.h - 3 * part]) {
+        const place = await onScreen({ x, y, w: 8 * part, h: 2 * part });
+        ends.push(await share(file, place, blue));
+    }
+    return { ...seen, file, box, ends };
+}
+
+/**
+ * The page writes its subtitles over Android's picture: a line, that the buttons push up; those of a loaded file; one
+ * that is a picture, where the disc puts it. And its button makes the film fill the player: its edges cut, its shape
+ * kept.
+ */
+async function checkLines() {
+    await pickSubtitle(1);
+    await sees(says(LINE), 'its line', 20, written);
+    const whole = await bare('97a une ligne du film d’Android.png');
+    const words = await share(
+        whole.file,
+        await onScreen(whole.words[0]),
+        white
+    );
+    assert.ok(words >= 5, `its line is not on the screen: ${words}`);
+    assert.ok(Math.max(...whole.ends) <= 5, `not whole: ${whole.ends}`);
+
+    const format = '[data-test-id="player-controls-picture-format"]';
+    await press(format);
+    await sees((one) => one.format === 'cover', 'it does not fill');
+    await sees(({ buttons }) => buttons, 'its buttons', 20, written);
+    await wait(500);
+    const risen = whole.words[0].y - (await written()).words[0].y;
+    assert.ok(risen >= 20, `its line is under the buttons: ${risen}`);
+    const filled = await bare('97b le film d’Android remplit le lecteur.png');
+    const seen = `${filled.ends} of blue, 31 when stretched`;
+    assert.ok(Math.min(...filled.ends) >= 80, `it does not fill: ${seen}`);
+    assert.deepEqual(filled.said, [LINE]);
+    await press(format);
+    await sees((one) => one.format === 'zoom', 'it is not enlarged');
+    await press(format);
+    await sees((one) => one.format === 'no', 'it is not whole again');
+
+    await page.evaluate(() => {
+        const video = document.querySelector('video[data-phone-film-glass]');
+        window.fileTrack = video.addTextTrack('subtitles', 'Fichier');
+        window.fileTrack.addCue(new VTTCue(0, 999, 'Fichier'));
+        window.fileTrack.mode = 'showing';
+    });
+    await sees(says(`${LINE},Fichier`), 'the line of a file', 20, written);
+    await page.evaluate(() => void (window.fileTrack.mode = 'hidden'));
+    await sees(says(LINE), 'the line of a file stays', 20, written);
+
+    await pickSubtitle(2);
+    const drawn = ({ said, pictures }) => !said.length && pictures.length === 1;
+    await sees(drawn, 'its picture', 20, written);
+    const disc = await bare('97c un sous-titre en image du film d’Android.png');
+    assert.ok(Math.max(...disc.ends) <= 5, `not whole again: ${disc.ends}`);
+    const { box } = disc;
+    const dot = Math.min(box.w / PLANE.width, box.h / PLANE.height);
+    const expected = {
+        x: box.x + box.w / 2 + (BAND.x - PLANE.width / 2) * dot,
+        y: box.y + box.h / 2 + (BAND.y - PLANE.height / 2) * dot,
+        ...{ w: BAND.width * dot, h: BAND.height * dot },
+    };
+    for (const [side, value] of Object.entries(expected)) {
+        const found = disc.pictures[0][side];
+        const told = `its picture, ${side}: ${found}, not ${value}`;
+        assert.ok(Math.abs(found - value) < 2, told);
+    }
+    const place = await onScreen(disc.pictures[0]);
+    const lit = await share(disc.file, place, white);
+    assert.ok(lit >= 90, `its picture is not on the screen: ${lit}`);
+
+    await pickSubtitle(0);
+    const nothing = ({ said, pictures }) => !said.length && !pictures.length;
+    await sees(nothing, 'no subtitle any more', 20, written);
+    return { words, risen, filled: filled.ends, lit };
+}
+
 async function checkMini() {
     await press('[data-testid="inline-player-phone-back"]');
     const { box } = await sees(({ how }) => how === 'mini', 'the small player');
@@ -650,8 +850,10 @@ async function checkMini() {
     return { width: Math.round(box.w), seen };
 }
 
-/** HOME while it plays: Android's small window has the picture, and nothing of the page over it. */
+/** HOME while it plays: Android's small window has the picture and its line, and nothing else of the page. */
 async function checkSmallWindow() {
+    await pickSubtitle(1);
+    await sees(says(LINE), 'its line, before', 20, written);
     await adb('shell', 'input', 'keyevent', 'HOME');
     const alone = ({ small, how }) => small && how === 'alone';
     await sees(alone, 'Android’s small window');
@@ -671,10 +873,20 @@ async function checkSmallWindow() {
     const size = { w: right - left - 40, h: bottom - top - 40 };
     const kinds = await colours(file, { ...inside, ...size });
     assert.ok(kinds >= 6, `no picture in the small window: ${kinds} colours`);
+    const line = await written();
+    assert.deepEqual(line.said, [LINE]);
+    const there = await onScreen(line.words[0], { x: left, y: top });
+    const holds =
+        Math.min(there.x - left, there.y - top) >= 0 &&
+        Math.min(right - there.x - there.w, bottom - there.y - there.h) >= 0;
+    assert.ok(holds, `its line is out of it: ${JSON.stringify(there)}`);
+    const words = await share(file, there, white);
+    assert.ok(words >= 5, `its line is not in the small window: ${words}`);
     await adb('shell', 'am', 'start', '-W', '-n', PAGE);
     await sees(({ small, how }) => !small && how === 'big', 'the app again');
     await goesOn('the film, back in the app');
-    return { colours: kinds };
+    await sees(says(LINE), 'its line, back in the app', 20, written);
+    return { colours: kinds, words };
 }
 
 /** The next test finds the phone as this one did. */
@@ -725,6 +937,7 @@ try {
         ['from its page in the app, the big player', checkFiche],
         ['a call', checkCall],
         ['the full screen', checkFull],
+        ['its subtitles and its picture format', checkLines],
         ['the small player', checkMini],
         ['Android’s small window', checkSmallWindow],
     ];
