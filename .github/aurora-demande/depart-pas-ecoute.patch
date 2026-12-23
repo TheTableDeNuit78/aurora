@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+index 76f46e5..c1b27d1 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+@@ -70,7 +70,6 @@ function followPhoneApp(leave: () => void, back: () => void): () => void {
+     const onApp = (event: Event) => {
+         if ((event as CustomEvent).detail?.order === 'back') back();
+     };
+-    window.addEventListener('aurora:leave', leave);
+     window.addEventListener('aurora:app', onApp);
+     return () => {
+         window.removeEventListener('aurora:leave', leave);

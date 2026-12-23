@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index 0b76103..7d355c3 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -307,7 +307,7 @@ export class WebPlayerLiveReturn {
+             const place = await this.askPlace();
+             if (ticket !== this.ticket) return;
+             // Answered once the phone app is hidden: asked again in sight.
+-            if (place === 'free' && !this.hushed()) return this.start();
++            if (place === 'free') return this.start();
+             this.watchPlace(left - 1);
+         });
+     }

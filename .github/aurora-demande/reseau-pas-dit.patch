@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+index 76f46e5..78162f5 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+@@ -110,7 +110,6 @@ export function createWebPlayerCutReturns(
+               },
+               () => {
+                   away = false;
+-                  if (networkMissed) deps.networkBack();
+               }
+           )
+         : window.electron?.onWindowHiddenToTray?.(() => {

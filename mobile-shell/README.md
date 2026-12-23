@@ -62,7 +62,8 @@ montrer son écran de verrouillage : c'est son réglage « Demander le code avan
 
 **Cachée, la page s'arrête pour de vrai** : à `onStop()` (une autre app, l'écran éteint), l'app dit « leave » ; la page coupe ses
 vidéos aussitôt, attend ce qu'on lui a confié (évènement `aurora:leave`, `detail.waitUntil(promesse)` : écrire, envoyer), puis
-répond « quiet », et ses minuteries s'arrêtent. Sans réponse en 20 secondes, elles s'arrêtent quand même. L'écran partagé et la
+répond « quiet », et ses minuteries s'arrêtent. Sans réponse en 20 secondes, elles s'arrêtent quand même. Un film ou une chaîne
+qui se reconnecte s'arrête aussi (`web-player-cut-returns.ts`) : rien ne repart app cachée. L'écran partagé et la
 petite fenêtre n'arrêtent rien : la page y est encore visible.
 
 **L'app fermée se rouvre où elle en était** (`Reopen`) : le même écran, ses pas en arrière, la place dans la liste, et le film en

@@ -1119,3 +1119,95 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
         expect(component.accountFull()).toBe(true);
     });
 });
+
+// APK-MOBILE.md, 4.48: Android stops the page's timers, not an answer on its
+// way. A channel: web-player-view.component.live-return.spec.ts.
+describe('WebPlayerViewComponent: a film cut, the phone app hidden', () => {
+    const view = cutFilmView({ phone: true });
+    const { after, appBack, appPaused, ask, cut, notes, plays } = view;
+    const { pressPlay, shown } = view;
+    let component: WebPlayerViewComponent;
+    let answer: (place: PlaceAfterCut) => void;
+
+    beforeEach(() => ({ component } = view));
+
+    /** The account answers this question once the app is hidden. */
+    function answersLate(): void {
+        ask.mockReturnValueOnce(new Promise((say) => (answer = say)));
+    }
+
+    it('starts nothing behind it; in sight again, waits for his « Lecture »', async () => {
+        answersLate();
+        plays(2918);
+        cut();
+        await after(1_000);
+        expect(ask).toHaveBeenCalledTimes(1);
+        appPaused();
+        answer('free');
+        window.dispatchEvent(new Event('online'));
+        await after(60_000);
+        expect(component.reloadToken()).toBe(0);
+        expect(notes).toEqual([expect.objectContaining({ end: 'paused' })]);
+
+        appBack();
+        await after(60_000);
+        expect(ask).toHaveBeenCalledTimes(1);
+        expect(component.reloadToken()).toBe(0);
+        expect(shown()).toEqual({ round: false, panel: false });
+
+        pressPlay();
+        await after(0);
+        expect(component.reloadToken()).toBe(1);
+        expect(component.effectiveStartTime()).toBe(2918);
+    });
+
+    it('the network back meanwhile starts it in sight only, and once', async () => {
+        const network = jest
+            .spyOn(navigator, 'onLine', 'get')
+            .mockReturnValue(false);
+        plays(2918);
+        cut();
+        expect(shown().panel).toBe(true);
+        appPaused();
+        // A film that was opening says so late: `phone.js` pauses it.
+        pressPlay();
+        network.mockReturnValue(true);
+        window.dispatchEvent(new Event('online'));
+        await after(60_000);
+        expect(component.reloadToken()).toBe(0);
+
+        appBack();
+        expect(component.reloadToken()).toBe(1);
+        appPaused();
+        appBack();
+        expect(component.reloadToken()).toBe(1);
+    });
+
+    it('« Compte plein » starts nothing behind it either, and goes on asking in sight', async () => {
+        view.place = 'full';
+        plays(5);
+        cut();
+        await after(1_000);
+        expect(component.accountFull()).toBe(true);
+        answersLate();
+        await after(30_000);
+        appPaused();
+        answer('free');
+        await after(0);
+        expect(component.reloadToken()).toBe(0);
+        expect(component.accountFull()).toBe(true);
+
+        appBack();
+        view.place = 'free';
+        await after(30_000);
+        expect(component.reloadToken()).toBe(1);
+    });
+
+    it('is listened to no more once its player is gone', () => {
+        const forgets = jest.spyOn(window, 'removeEventListener');
+        view.fixture.destroy();
+        expect(forgets.mock.calls.map(([type]) => type)).toEqual(
+            expect.arrayContaining(['aurora:leave', 'aurora:app'])
+        );
+    });
+});

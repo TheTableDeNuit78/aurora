@@ -1,0 +1,15 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+index 76f46e5..6bb80f9 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+@@ -133,8 +133,8 @@ export function createWebPlayerCutReturns(
+         take: (issue) => film.take(issue) || channel.take(issue),
+         online: () => {
+             // Said late, it is missed no more.
+-            networkMissed = hushed();
+-            return networkMissed || channel.online();
++            networkMissed = networkMissed || hushed();
++            return hushed() || channel.online();
+         },
+         resumed: () => {
+             paused = false;

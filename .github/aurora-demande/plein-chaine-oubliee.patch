@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+index 76f46e5..07bbbab 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+@@ -106,7 +106,7 @@ export function createWebPlayerCutReturns(
+                   away = true;
+                   // « Compte plein » goes on asking once in sight again.
+                   if (!film.accountFull()) film.appPaused();
+-                  if (!channel.accountFull()) channel.appPaused();
++                  channel.appPaused();
+               },
+               () => {
+                   away = false;

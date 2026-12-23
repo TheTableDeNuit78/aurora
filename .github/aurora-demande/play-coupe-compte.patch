@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+index 76f46e5..53de816 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+@@ -138,6 +138,7 @@ export function createWebPlayerCutReturns(
+         },
+         resumed: () => {
+             paused = false;
++            away = false;
+             film.resumed();
+         },
+         recovered: () => {

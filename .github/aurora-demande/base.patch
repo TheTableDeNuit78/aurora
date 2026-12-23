@@ -1,0 +1,441 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 4fbee3da..e0f6afb9 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -487,9 +487,7 @@ export class WebPlayerCutRestart {
+                     ? 'unreachable'
+                     : await this.askPlace();
+             if (ticket !== this.ticket) return;
+-            // Answered once the phone app is hidden: asked again in sight.
+-            if (place !== 'free' || this.hushed())
+-                return this.watchPlace(issue, left - 1);
++            if (place !== 'free') return this.watchPlace(issue, left - 1);
+             this.place = place;
+             this.start(issue);
+         });
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+index 76f46e53..069b5abb 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
+@@ -6,7 +6,6 @@ import {
+     type Signal,
+ } from '@angular/core';
+ import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
+-import { phoneApp } from '@iptvnator/shared/interfaces';
+ import {
+     FILM_RESTED,
+     type FilmRested,
+@@ -37,10 +36,9 @@ export interface WebPlayerCutReturns {
+     readonly channelAwaited: Signal<boolean>;
+     /**
+      * 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8: Aurora paused what plays (the PC
+-     * locked or asleep, its window hidden), and he started nothing since; or
+-     * the phone app is hidden (APK-MOBILE.md, 4.48). Whatever fails or comes
+-     * back meanwhile starts nothing by itself: it would speak behind a locked
+-     * PC, on the account's only place.
++     * locked or asleep, its window hidden), and he started nothing since.
++     * Whatever fails or comes back meanwhile starts nothing by itself: it
++     * would speak behind a locked PC, on the account's only place.
+      */
+     readonly hushed: () => boolean;
+     take(issue: PlaybackDiagnostic): boolean;
+@@ -55,38 +53,12 @@ export interface WebPlayerCutReturns {
+     cancel(): void;
+ }
+ 
+-export interface WebPlayerCutReturnsDeps
+-    extends WebPlayerCutRestartDeps, WebPlayerLiveReturnDeps {
+-    /** What the network's return starts, said late: it came unseen. */
+-    readonly networkBack: () => void;
+-}
+-
+-/**
+- * The phone app is hidden, or its screen off (`phone.js`). Android stops the
+- * page's timers, not an answer on its way, nor the network's return: a film
+- * started on it is paused at once, its connection open all the same.
+- */
+-function followPhoneApp(leave: () => void, back: () => void): () => void {
+-    const onApp = (event: Event) => {
+-        if ((event as CustomEvent).detail?.order === 'back') back();
+-    };
+-    window.addEventListener('aurora:leave', leave);
+-    window.addEventListener('aurora:app', onApp);
+-    return () => {
+-        window.removeEventListener('aurora:leave', leave);
+-        window.removeEventListener('aurora:app', onApp);
+-    };
+-}
+-
+ /** Called where the view is built: it holds an `effect`. */
+ export function createWebPlayerCutReturns(
+-    deps: WebPlayerCutReturnsDeps
++    deps: WebPlayerCutRestartDeps & WebPlayerLiveReturnDeps
+ ): WebPlayerCutReturns {
+     let paused = false;
+-    // The phone app is hidden: a film it was opening may still say « play ».
+-    let away = false;
+-    let networkMissed = false;
+-    const hushed = () => paused || away;
++    const hushed = () => paused;
+     const film = new WebPlayerCutRestart(deps, hushed);
+     const channel = new WebPlayerLiveReturn(deps, hushed);
+     const channelAwaited = computed(() => channel.phase() === 'waiting');
+@@ -100,25 +72,12 @@ export function createWebPlayerCutReturns(
+     effect(() => {
+         if (!reconnecting()) dropHeldPictureInPicture();
+     });
+-    const unsubscribe = phoneApp()
+-        ? followPhoneApp(
+-              () => {
+-                  away = true;
+-                  // « Compte plein » goes on asking once in sight again.
+-                  if (!film.accountFull()) film.appPaused();
+-                  if (!channel.accountFull()) channel.appPaused();
+-              },
+-              () => {
+-                  away = false;
+-                  if (networkMissed) deps.networkBack();
+-              }
+-          )
+-        : window.electron?.onWindowHiddenToTray?.(() => {
+-              // First: the failure they may show starts nothing either.
+-              paused = true;
+-              film.appPaused();
+-              channel.appPaused();
+-          });
++    const unsubscribe = window.electron?.onWindowHiddenToTray?.(() => {
++        // First: the failure they may show starts nothing either.
++        paused = true;
++        film.appPaused();
++        channel.appPaused();
++    });
+     if (unsubscribe) inject(DestroyRef).onDestroy(unsubscribe);
+     return {
+         film,
+@@ -131,11 +90,7 @@ export function createWebPlayerCutReturns(
+         channelAwaited,
+         hushed,
+         take: (issue) => film.take(issue) || channel.take(issue),
+-        online: () => {
+-            // Said late, it is missed no more.
+-            networkMissed = hushed();
+-            return networkMissed || channel.online();
+-        },
++        online: () => paused || channel.online(),
+         resumed: () => {
+             paused = false;
+             film.resumed();
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts
+index 543006f4..42549d34 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts
+@@ -36,7 +36,6 @@ import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from '.
+ 
+ export const FILM = 'https://example.com/movie/u/p/42.mkv';
+ const page = window as unknown as {
+-    AuroraPhone?: { tell: () => void };
+     electron?: {
+         onFilmRedemand: (
+             asked: (url: string, cut: boolean) => Promise<boolean>
+@@ -49,9 +48,9 @@ const page = window as unknown as {
+ /**
+  * The player's view with a film in it, built again before each test of the
+  * `describe` that calls it: what its engine and the account say, what he does,
+- * and what is on screen. `phone`: in the phone app, without a PC.
++ * and what is on screen.
+  */
+-export function cutFilmView({ phone = false } = {}) {
++export function cutFilmView() {
+     let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
+     let fixture: ComponentFixture<WebPlayerViewComponentInstance>;
+     let component: WebPlayerViewComponentInstance;
+@@ -82,22 +81,18 @@ export function cutFilmView({ phone = false } = {}) {
+         ask.mockClear();
+         forgetsAppPaused.mockClear();
+         filmsRested.mockClear();
+-        if (phone) page.AuroraPhone = { tell: jest.fn() };
+-        appPaused = () => sayPhone('aurora:leave', { playing: [] });
+-        page.electron = phone
+-            ? undefined
+-            : {
+-                  filmsRested,
+-                  onFilmRedemand: (asked) =>
+-                      (redemand = (url, cut = true) => asked(url, cut)),
+-                  onWindowHiddenToTray: (heard) => {
+-                      appPaused = () => {
+-                          heard();
+-                          fixture.detectChanges();
+-                      };
+-                      return forgetsAppPaused;
+-                  },
+-              };
++        page.electron = {
++            filmsRested,
++            onFilmRedemand: (asked) =>
++                (redemand = (url, cut = true) => asked(url, cut)),
++            onWindowHiddenToTray: (heard) => {
++                appPaused = () => {
++                    heard();
++                    fixture.detectChanges();
++                };
++                return forgetsAppPaused;
++            },
++        };
+         await TestBed.configureTestingModule({
+             deferBlockBehavior: DeferBlockBehavior.Playthrough,
+             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
+@@ -113,7 +108,7 @@ export function cutFilmView({ phone = false } = {}) {
+                 },
+                 {
+                     provide: RuntimeCapabilitiesService,
+-                    useValue: { isElectron: !phone },
++                    useValue: { isElectron: true },
+                 },
+                 {
+                     provide: ElectronStreamHeadersService,
+@@ -152,7 +147,6 @@ export function cutFilmView({ phone = false } = {}) {
+     afterEach(() => {
+         fixture.destroy();
+         delete page.electron;
+-        delete page.AuroraPhone;
+         jest.useRealTimers();
+         jest.restoreAllMocks();
+     });
+@@ -170,8 +164,6 @@ export function cutFilmView({ phone = false } = {}) {
+         },
+         redemand: (url: string, cut?: boolean) => redemand(url, cut),
+         after,
+-        /** The phone app in sight again, as `phone.js` says it. */
+-        appBack: () => sayPhone('aurora:app', { order: 'back', args: [] }),
+         appPaused: () => appPaused(),
+         ask,
+         cut,
+@@ -195,11 +187,6 @@ export function cutFilmView({ phone = false } = {}) {
+         words,
+     };
+ 
+-    function sayPhone(type: string, detail: object): void {
+-        window.dispatchEvent(new CustomEvent(type, { detail }));
+-        fixture.detectChanges();
+-    }
+-
+     /** What the engine asks before each of its own tries. */
+     function engineAsks(): Promise<unknown> | undefined {
+         return player().askPlace()?.();
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index 0b761039..9ec98840 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -306,8 +306,7 @@ export class WebPlayerLiveReturn {
+         this.later(LIVE_RETURN_EVERY_MS, async (ticket) => {
+             const place = await this.askPlace();
+             if (ticket !== this.ticket) return;
+-            // Answered once the phone app is hidden: asked again in sight.
+-            if (place === 'free' && !this.hushed()) return this.start();
++            if (place === 'free') return this.start();
+             this.watchPlace(left - 1);
+         });
+     }
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
+index 5cb1bd93..38e94266 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
+@@ -1119,95 +1119,3 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+         expect(component.accountFull()).toBe(true);
+     });
+ });
+-
+-// APK-MOBILE.md, 4.48: Android stops the page's timers, not an answer on its
+-// way. A channel: web-player-view.component.live-return.spec.ts.
+-describe('WebPlayerViewComponent: a film cut, the phone app hidden', () => {
+-    const view = cutFilmView({ phone: true });
+-    const { after, appBack, appPaused, ask, cut, notes, plays } = view;
+-    const { pressPlay, shown } = view;
+-    let component: WebPlayerViewComponent;
+-    let answer: (place: PlaceAfterCut) => void;
+-
+-    beforeEach(() => ({ component } = view));
+-
+-    /** The account answers this question once the app is hidden. */
+-    function answersLate(): void {
+-        ask.mockReturnValueOnce(new Promise((say) => (answer = say)));
+-    }
+-
+-    it('starts nothing behind it; in sight again, waits for his « Lecture »', async () => {
+-        answersLate();
+-        plays(2918);
+-        cut();
+-        await after(1_000);
+-        expect(ask).toHaveBeenCalledTimes(1);
+-        appPaused();
+-        answer('free');
+-        window.dispatchEvent(new Event('online'));
+-        await after(60_000);
+-        expect(component.reloadToken()).toBe(0);
+-        expect(notes).toEqual([expect.objectContaining({ end: 'paused' })]);
+-
+-        appBack();
+-        await after(60_000);
+-        expect(ask).toHaveBeenCalledTimes(1);
+-        expect(component.reloadToken()).toBe(0);
+-        expect(shown()).toEqual({ round: false, panel: false });
+-
+-        pressPlay();
+-        await after(0);
+-        expect(component.reloadToken()).toBe(1);
+-        expect(component.effectiveStartTime()).toBe(2918);
+-    });
+-
+-    it('the network back meanwhile starts it in sight only, and once', async () => {
+-        const network = jest
+-            .spyOn(navigator, 'onLine', 'get')
+-            .mockReturnValue(false);
+-        plays(2918);
+-        cut();
+-        expect(shown().panel).toBe(true);
+-        appPaused();
+-        // A film that was opening says so late: `phone.js` pauses it.
+-        pressPlay();
+-        network.mockReturnValue(true);
+-        window.dispatchEvent(new Event('online'));
+-        await after(60_000);
+-        expect(component.reloadToken()).toBe(0);
+-
+-        appBack();
+-        expect(component.reloadToken()).toBe(1);
+-        appPaused();
+-        appBack();
+-        expect(component.reloadToken()).toBe(1);
+-    });
+-
+-    it('« Compte plein » starts nothing behind it either, and goes on asking in sight', async () => {
+-        view.place = 'full';
+-        plays(5);
+-        cut();
+-        await after(1_000);
+-        expect(component.accountFull()).toBe(true);
+-        answersLate();
+-        await after(30_000);
+-        appPaused();
+-        answer('free');
+-        await after(0);
+-        expect(component.reloadToken()).toBe(0);
+-        expect(component.accountFull()).toBe(true);
+-
+-        appBack();
+-        view.place = 'free';
+-        await after(30_000);
+-        expect(component.reloadToken()).toBe(1);
+-    });
+-
+-    it('is listened to no more once its player is gone', () => {
+-        const forgets = jest.spyOn(window, 'removeEventListener');
+-        view.fixture.destroy();
+-        expect(forgets.mock.calls.map(([type]) => type)).toEqual(
+-            expect.arrayContaining(['aurora:leave', 'aurora:app'])
+-        );
+-    });
+-});
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
+index 5301d8a1..a52c49dd 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
+@@ -476,58 +476,3 @@ describe('WebPlayerViewComponent: a channel cut while it plays', () => {
+         });
+     });
+ });
+-
+-// APK-MOBILE.md, 4.48. What played comes back by itself: `followPhoneLive`.
+-describe('WebPlayerViewComponent: a channel awaited, the phone app hidden', () => {
+-    const view = cutFilmView({ phone: true });
+-    const { after, appBack, appPaused, ask, cut, plays, show, shown } = view;
+-    let component: WebPlayerViewComponent;
+-    let answer: (place: PlaceAfterCut) => void;
+-
+-    beforeEach(async () => {
+-        ({ component } = view);
+-        show(CHANNEL, true);
+-        await after(0);
+-        plays(5);
+-    });
+-
+-    function answersLate(): void {
+-        ask.mockReturnValueOnce(new Promise((say) => (answer = say)));
+-    }
+-
+-    it('is awaited no more: « Réessayer » is his', async () => {
+-        answersLate();
+-        cut({ sourceUrl: CHANNEL });
+-        await after(30_000);
+-        expect(ask).toHaveBeenCalledTimes(1);
+-        appPaused();
+-        answer('free');
+-        await after(60_000);
+-        expect(component.reloadToken()).toBe(0);
+-        expect(component.pausedByAurora()).toBe(true);
+-
+-        appBack();
+-        await after(60_000);
+-        expect(component.reloadToken()).toBe(0);
+-        expect(component.pausedByAurora()).toBe(false);
+-        expect(shown()).toEqual({ round: false, panel: true });
+-    });
+-
+-    it('« Compte plein » starts nothing behind it, and goes on asking in sight', async () => {
+-        view.place = 'full';
+-        cut({ sourceUrl: CHANNEL });
+-        await after(30_000);
+-        expect(component.accountFull()).toBe(true);
+-        answersLate();
+-        await after(30_000);
+-        appPaused();
+-        answer('free');
+-        await after(0);
+-        expect(component.reloadToken()).toBe(0);
+-
+-        appBack();
+-        view.place = 'free';
+-        await after(30_000);
+-        expect(component.reloadToken()).toBe(1);
+-    });
+-});
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+index e77cf459..9dc09342 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+@@ -252,7 +252,6 @@ export class WebPlayerViewComponent implements OnDestroy {
+             return true;
+         },
+         letGo: () => this.player()?.letGoOfCutFilm(),
+-        networkBack: () => this.networkBack(),
+         giveUp: (issue) => this.recovery.showFailure(issue),
+     });
+     private readonly cutRestart = this.cuts.film;
+@@ -342,7 +341,12 @@ export class WebPlayerViewComponent implements OnDestroy {
+             this.playbackDiagnostic,
+             this.hasStartedPlayback
+         );
+-        whenOnline(() => this.networkBack());
++        // Idea 37: the network back restarts what the cut broke, at once.
++        // Not under « Compte plein »: it would cut whoever took the place.
++        whenOnline(() => {
++            if (this.cuts.online()) return;
++            if (!this.accountFull()) this.retryFailedPlayback(true);
++        });
+         hearFilm(this.fullscreenSurface, this.cuts, () => [
+             this.streamUrl(),
+             this.resolvedPlayback().streamUrl,
+@@ -468,13 +472,4 @@ export class WebPlayerViewComponent implements OnDestroy {
+         this.retryPlayback();
+         return true;
+     }
+-
+-    /**
+-     * Idea 37: the network back restarts what the cut broke, at once. Not
+-     * under « Compte plein »: it would cut whoever took the place.
+-     */
+-    private networkBack(): void {
+-        if (this.cuts.online()) return;
+-        if (!this.accountFull()) this.retryFailedPlayback(true);
+-    }
+ }
