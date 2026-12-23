@@ -233,6 +233,10 @@ export class WorkspaceShellSearchService {
         const behavior = isDegradedStalkerLive
             ? 'degraded-loaded-only'
             : route.searchMode;
+        const remoteMinLength =
+            context?.provider === 'stalker' && section === 'search'
+                ? GLOBAL_SEARCH_MIN_LENGTH
+                : 3;
 
         return {
             enabled: true,
@@ -249,9 +253,7 @@ export class WorkspaceShellSearchService {
                 ? this.translateText(SEARCH_LOADED_ONLY_STATUS)
                 : '',
             minLength:
-                route.searchMode === 'remote-search'
-                    ? GLOBAL_SEARCH_MIN_LENGTH
-                    : 1,
+                route.searchMode === 'remote-search' ? remoteMinLength : 1,
             advancedRouteTarget: null,
         };
     });

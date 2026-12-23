@@ -7,7 +7,7 @@
     [hasError]="xtreamStore.searchError()"
     (retryClick)="executeSearch()"
     [backAvailable]="true"
-    [minSearchLength]="minNotFoundLength"
+    [minSearchLength]="minSearchLength"
     [ownInitialState]="hasOwnInitialState()"
     [nearEndHasMore]="hasMoreSearchResults()"
     [nearEndRenderedCount]="renderedSearchResultsCount()"
@@ -212,7 +212,7 @@
         [excludeHidden]="excludeHidden()"
         [results]="foundSearchResults().length + extraResultsCount()"
         [busy]="isWaitShown() || xtreamStore.searchError()"
-        [minLength]="minNotFoundLength"
+        [minLength]="minSearchLength"
     />
 </app-search-layout>
 

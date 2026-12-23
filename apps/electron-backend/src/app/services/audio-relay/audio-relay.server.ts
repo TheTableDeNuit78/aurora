@@ -106,6 +106,13 @@ export interface AudioRelayServerDeps {
      * only after 5.5 s under Windows. Left off, nothing changes (the TV's).
      */
     readonly reach?: (url: string) => Promise<RelayReach>;
+    /**
+     * 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: a film cut on an account ends
+     * its stream, for the player, which asks for the place before it reads
+     * on. Left off, ffmpeg connects again by itself (the TV's: nobody there
+     * would start its film again).
+     */
+    readonly endsWhenCut?: boolean;
 }
 
 export interface AudioRelayOpenOptions {
@@ -206,7 +213,11 @@ export class AudioRelayServer {
             spawnProcess: this.spawnProcess,
             warn: deps.warn,
         };
-        this.element = { ...this.runner, reach: deps.reach };
+        this.element = {
+            ...this.runner,
+            reach: deps.reach,
+            endsWhenCut: deps.endsWhenCut,
+        };
         this.hls = new AudioRelayHls(this.runner);
     }
 

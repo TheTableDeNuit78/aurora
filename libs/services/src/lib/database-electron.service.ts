@@ -9,10 +9,10 @@ import type {
 
 import { Injectable } from '@angular/core';
 import {
+    getXtreamPendingRestoreStorageKey,
     normalizeContentMetadataPatch,
-    XTREAM_CONTENT_AS_COLUMNS,
-    xtreamContentFromColumns,
 } from '@iptvnator/shared/interfaces';
+import { sourceProfileStorageKey } from './source-sync/source-profile-storage';
 import type {
     ContentMetadataPatch,
     PlaylistMeta,
@@ -542,15 +542,7 @@ export class DatabaseService {
         playlistId: string,
         type: 'live' | 'movie' | 'series'
     ): Promise<XtreamContent[]> {
-        const answer = await window.electron.dbGetContent(
-            playlistId,
-            type,
-            XTREAM_CONTENT_AS_COLUMNS
-        );
-        // Rows: from a bridge that does not know the text.
-        return typeof answer === 'string'
-            ? xtreamContentFromColumns<XtreamContent>(answer)
-            : answer;
+        return await window.electron.dbGetContent(playlistId, type);
     }
 
     /**
@@ -736,11 +728,15 @@ export class DatabaseService {
         }
 
         try {
-            await materializePendingXtreamFavorites(
+            const parked = materializePendingXtreamFavorites(
                 window.electron,
                 undefined,
                 'continue'
             );
+            // No `await` for nothing: it alone would wait for the page's draw.
+            if (parked) {
+                await parked;
+            }
             const items = await window.electron.dbGetAllGlobalFavorites();
             return items || [];
         } catch (error) {
@@ -881,11 +877,14 @@ export class DatabaseService {
         }
 
         try {
-            await materializePendingXtreamFavorites(
+            const parked = materializePendingXtreamFavorites(
                 window.electron,
                 playlistId,
                 'continue'
             );
+            if (parked) {
+                await parked;
+            }
             return await window.electron.dbGetFavorites(playlistId);
         } catch (error) {
             console.error('Error getting favorites:', error);
@@ -1071,12 +1070,43 @@ export class DatabaseService {
     }
 }
 
-/** Defer legacy conversion code until a favorites operation actually needs it. */
-async function materializePendingXtreamFavorites(
+/**
+ * Defer legacy conversion code until a favorites operation actually needs it:
+ * undefined when nothing is parked, so that a read leaves in the same tick.
+ * Loading that code for nothing held the home page's favorites, and all that
+ * waits for them, until its first draw was over (61 to 80 ms per launch,
+ * 5-LANCEMENT-FAVORIS-SANS-ATTENDRE-LE-CODE-F4).
+ */
+function materializePendingXtreamFavorites(
     ...args: Parameters<
         typeof import('./xtream-pending-favorites').materializePendingXtreamFavorites
     >
-): Promise<void> {
-    const converter = await import('./xtream-pending-favorites');
-    return converter.materializePendingXtreamFavorites(...args);
+): Promise<void> | undefined {
+    if (!mayHoldParkedFavorites(args[1])) {
+        return undefined;
+    }
+    return import('./xtream-pending-favorites').then((converter) =>
+        converter.materializePendingXtreamFavorites(...args)
+    );
+}
+
+/** Whether a restore is parked: for this playlist, or for any without one. */
+function mayHoldParkedFavorites(playlistId?: string): boolean {
+    try {
+        const prefix = sourceProfileStorageKey(
+            getXtreamPendingRestoreStorageKey('')
+        );
+        if (playlistId) {
+            return localStorage.getItem(`${prefix}${playlistId}`) !== null;
+        }
+        for (let index = 0; index < localStorage.length; index++) {
+            if (localStorage.key(index)?.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
+    } catch {
+        // The converter decides what an unreadable storage means.
+        return true;
+    }
 }

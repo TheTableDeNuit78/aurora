@@ -1,316 +1,164 @@
 {
- "source": "d23e701996768babd994b78e0303f697b8fd0858",
+ "source": "61a1c7c07f8a34ed2ba71a4bad453c843985db69",
  "lots": [
-  "f3",
-  "lot-direct.json",
-  "lot-lettres.json"
+  "f4",
+  "accueil-dessous.json"
  ],
- "base": "125daa32a86b3b436bd004835801867711a7c8a9",
- "copie": "f3",
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "reclic-app-du-pc-oubliee",
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "l'app du PC découpe encore les chaînes sur le fil de l'affichage",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts",
-    "de": 72,
-    "a": 79
-   }
-  }
- ],
+ "base": "0c66309a44fe0b5bcede1447f974fadad6cdb3b9",
+ "copie": "f4",
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/also-in-french.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/content-search-glued.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-glued.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search.util.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search.util.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.labelled-search.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.french-names.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-content-selection.spec.ts",
-   "apps/web/src/app/french-no-break-spaces.spec.ts",
-   "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/search-before-typing/search-before-typing.component.spec.ts",
-   "apps/web/src/app/template-translation-keys.spec.ts",
-   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
-   "libs/portal/shared/util/src/lib/recent-searches.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts",
-   "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts",
-   "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.settings.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.stalker-enter.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.stalker-status.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.touch.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.whole-account.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts"
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-history-removal.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-mappers.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-navigation.util.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.util.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-present-sources.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-provider-status.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-recently-added.util.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-series-continuation.util.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-series-episodes.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-series-identity.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-tmdb-lookup.util.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-watched-movies.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-xtream-favorite.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-cleared-toast.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-draw.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slide-fields.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.utils.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-styles.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-vignette.directive.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-empty.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-texts.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg-clock.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.utils.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-new-title.utils.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-new-titles-link.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-offline-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pictures-kept.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-playing-streams-entry.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-progress-colour.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-provider-notice.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-countries.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen-badge.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-sheet-prefetch.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeleton.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-recently-added-reload.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-skeleton-grace.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-title-display.util.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
+   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "direct-app-du-pc-oubliee",
+    "id": "accueil-dessous-00",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
     ],
-    "tombe": "starts the worker from the packaged desktop app too",
+    "tombe": "builds one card first, the room of the others kept, and the others once the first image is drawn",
     "dit": ""
    },
    {
-    "id": "direct-toute-origine",
+    "id": "accueil-dessous-01",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
     ],
-    "tombe": "keeps the inline path on any other origin",
+    "tombe": "builds one card first, the room of the others kept, and the others once the first image is drawn",
     "dit": ""
    },
    {
-    "id": "lettres-au-milieu",
+    "id": "accueil-dessous-02",
     "specs": [
-     "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
     ],
-    "tombe": "never finds by the inside of a name",
+    "tombe": "builds « Reprendre » whole on a PC, wherever it stood",
     "dit": ""
    },
    {
-    "id": "lettres-etiquette",
+    "id": "accueil-dessous-03",
     "specs": [
-     "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
     ],
-    "tombe": "finds a name by its first word",
+    "tombe": "counts from where the page opens: a Back opens it further down",
     "dit": ""
    },
    {
-    "id": "lettres-mot-entier",
+    "id": "accueil-dessous-04",
     "specs": [
-     "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
     ],
-    "tombe": "finds a name by its first word",
+    "tombe": "counts from where the page opens: a Back opens it further down",
     "dit": ""
    },
    {
-    "id": "lettres-accents",
+    "id": "accueil-dessous-05",
     "specs": [
-     "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
     ],
-    "tombe": "finds a name by its first word",
+    "tombe": "follows a window made taller",
     "dit": ""
    },
    {
-    "id": "lettres-une-seule",
+    "id": "accueil-dessous-06",
     "specs": [
-     "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
     ],
-    "tombe": "leaves a longer term to its own rule",
+    "tombe": "builds what the window shows of a row that stood in it, or was never seen",
     "dit": ""
    },
    {
-    "id": "lettres-ordre",
+    "id": "accueil-dessous-07",
     "specs": [
-     "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
     ],
-    "tombe": "puts the very names first",
+    "tombe": "builds one card first, the room of the others kept, and the others once the first image is drawn",
     "dit": ""
    },
    {
-    "id": "lettres-web-tout",
+    "id": "accueil-dessous-08",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
+     "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
     ],
-    "tombe": "keeps, of what two letters find in memory",
-    "dit": ""
-   },
-   {
-    "id": "lettres-pc-range-deux-fois",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
-    ],
-    "tombe": "keeps, of what two letters find in memory",
-    "dit": ""
-   },
-   {
-    "id": "lettres-ecran-trois",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts"
-    ],
-    "tombe": "empties the results, not the term",
-    "dit": ""
-   },
-   {
-    "id": "lettres-aucun-resultat",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
-    ],
-    "tombe": "keeps the start, « Aucun résultat »",
-    "dit": ""
-   },
-   {
-    "id": "lettres-attente-du-catalogue",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
-    ],
-    "tombe": "waits, never \"no result\"",
-    "dit": ""
-   },
-   {
-    "id": "lettres-depart-oublie",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts"
-    ],
-    "tombe": "runs a prefilled search again once the catalog has loaded",
-    "dit": ""
-   },
-   {
-    "id": "lettres-prevenir",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
-    ],
-    "tombe": "keeps the start, « Aucun résultat »",
-    "dit": ""
-   },
-   {
-    "id": "lettres-groupes",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts"
-    ],
-    "tombe": "only the names that start with it, in each group",
-    "dit": ""
-   },
-   {
-    "id": "lettres-recentes-trois",
-    "specs": [
-     "libs/portal/shared/util/src/lib/recent-searches.service.spec.ts"
-    ],
-    "tombe": "keeps a term of two letters or more",
-    "dit": ""
-   },
-   {
-    "id": "lettres-recentes-une",
-    "specs": [
-     "libs/portal/shared/util/src/lib/recent-searches.service.spec.ts"
-    ],
-    "tombe": "and one letter alone",
-    "dit": ""
-   },
-   {
-    "id": "lettres-fr-tout-lu",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
-   },
-   {
-    "id": "lettres-4k",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
-   },
-   {
-    "id": "lettres-jo-derriere",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
-   },
-   {
-    "id": "lettres-une-lettre-lue",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
-   },
-   {
-    "id": "lettres-etiquette-partout",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/content-search.util.spec.ts"
-    ],
-    "tombe": "names the label heads of two letters",
-    "dit": ""
-   },
-   {
-    "id": "lettres-rang-ordre",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts"
-    ],
-    "tombe": "keeps, for two letters, the names they start",
-    "dit": ""
-   },
-   {
-    "id": "lettres-nom-francais-perdu",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts"
-    ],
-    "tombe": "keeps, for two letters, the names they start",
+    "tombe": "tells from the start of a navigation how far down the page will open",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts",
-   "apps/electron-backend-e2e/src/journeys/search-journey-app.ts",
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-held-titles.ts",
-   "apps/electron-backend/src/app/database/operations/content-search.util.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search.util.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/shared/util/src/lib/recent-searches.service.spec.ts",
-   "libs/portal/shared/util/src/lib/recent-searches.service.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.html",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
-   "libs/shared/interfaces/src/index.ts",
-   "libs/shared/interfaces/src/lib/global-search-result.interface.ts",
-   "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts",
-   "libs/shared/interfaces/src/lib/short-search-term.util.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts"
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts",
+   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts",
+   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts"
   ]
  }
 }

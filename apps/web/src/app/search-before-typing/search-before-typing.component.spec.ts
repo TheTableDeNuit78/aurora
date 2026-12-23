@@ -655,13 +655,10 @@ describe('SearchBeforeTypingComponent', () => {
                     )?.textContent ?? null
             )
         ).toEqual(['FR', 'FR', 'DE']);
-        // Read at once: the Search never waits for the home page's rows,
-        // which it never reads (3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1).
         expect(countriesApart).toHaveBeenCalledWith(
             'acc-1',
             expect.any(String),
-            'series',
-            true
+            'series'
         );
     });
 

@@ -117,8 +117,13 @@ Worker operations use the shared table contract in
    correlates requests with a generated `requestId`. The deferred startup
    group starts it ahead of the first request (`prewarm()`, as the window
    begins loading), so its bundle and native module load while the window
-   and `initDatabase()` do; the worker posts `ready` once loaded and opens
-   the database only on its first request, so this runs no SQL. A worker
+   does; the worker posts `ready` once loaded and opens the database only on
+   its first request, so this runs no SQL. On that `ready` the main process
+   runs `initDatabase()`, still while the window loads, but only on a base
+   whose open is short (`isDatabaseFileCurrent()`: this app's schema
+   generation, an empty or absent `-wal`, no check mark). It holds the main
+   process, so a base to update, check or ask about waits for the window
+   (`finishStartupAfterFirstLoad()`, `startup/deferred-events.ts`). A worker
    that is not running (failed or shut down) is started by the next request.
 5. The protocol reaches the worker dispatcher, which obtains the worker
    connection and delegates SQL work to an operation module using the shared
@@ -151,15 +156,12 @@ needs the base waiting. The long reads no click asked for run in a second
 worker of the same bundle, gone once it answers
 (`services/database-worker-of-its-own.ts`): the two checks of the base
 (`DB_CHECK_OPERATIONS`), the choices of the titles to listen to and of the
-files to read, the catalog the PC puts on its server for the phone, and the
-titles heard read back from Firebase (`DB_LONG_READ_OPERATIONS`). That catalog
-(`DB_PHONE_CATALOG`) comes back as text, in pieces whose memory is handed over:
-no row is copied, or rebuilt, in the main process. `DB_READ_BACK_HEARD` writes
-up to 100,000 rows: by short IMMEDIATE transactions with a pause between two, so
-the other connections never wait long for their turn. That second worker
-prepares no search and starts no deletion, and what it writes that the
-long-lived worker keeps in memory is read again there
-(`DB_RELOAD_HEARD_FRENCH`).
+files to read, and the catalog the PC puts on its server for the phone
+(`DB_LONG_READ_OPERATIONS`). That catalog (`DB_PHONE_CATALOG`) comes back as
+text, in pieces whose memory is handed over: no row is copied, or rebuilt, in
+the main process. That second worker prepares no search and starts no deletion,
+and what it writes that the long-lived worker keeps in memory is read again
+there (`DB_RELOAD_HEARD_FRENCH`).
 
 ### Packaged worker bootstrap
 
@@ -596,12 +598,6 @@ boundary if a handler becomes heavy enough to block the main process.
 4. `DB_GET_CONTENT_BY_XTREAM_ID`
 5. `DB_SEARCH_CONTENT`
 6. `DB_GET_GLOBAL_RECENTLY_ADDED`
-
-`DB_GET_CONTENT` answers a whole list as one text when the page asks for
-`'columns'` (`xtream-content-columns.util.ts`): the rows are written by columns
-in the worker and built again in the page, so nothing copies thousands of
-objects on the way. Without that word it answers the rows, as before. A field
-added to `selectContentFields` is added to `XTREAM_CONTENT_COLUMNS` too.
 
 `DB_SEARCH_CONTENT` searches one account (the search page and the bar). The
 search across every account, `DB_GLOBAL_SEARCH`, left the app with its M3U

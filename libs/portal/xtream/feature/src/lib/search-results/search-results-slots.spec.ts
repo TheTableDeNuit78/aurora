@@ -150,7 +150,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 XtreamStore
             ) as unknown as MockXtreamStore;
             store.searchTerm.set(typed);
-            store.isSearching.set(typed.length >= 2);
+            store.isSearching.set(typed.length >= 3);
             fixture.detectChanges();
             return shown(page);
         }
@@ -196,11 +196,8 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
 
         it('keeps the start, « Aucun résultat », then the list on screen until the next answer lands', () => {
             const page = render();
-            expect(type(page, 'a')).toBe('start for « a »');
-            expect(type(page, 'am')).toBe('start for «  »');
-            // Two letters that find nothing are still being typed.
-            expect(answer(page, [])).toBe('start for « am »');
-            expect(type(page, 'ame')).toBe('start for « am »');
+            expect(type(page, 'am')).toBe('start for « am »');
+            expect(type(page, 'ame')).toBe('start for «  »');
             expect(answer(page, [])).toBe('nothing found + alert for « ame »');
             expect(type(page, 'amel')).toBe(
                 'nothing found + alert for « ame »'
@@ -217,10 +214,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
             // Another list starts at its top, wherever the last one was.
             expect(answer(page, ['Amélie'])).toBe('1 cards for « ameli »');
             expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
-
-            // Idea 117: « tu tapes « M6 » en haut, et la chaîne sort ».
-            type(page, 'M6');
-            expect(answer(page, ['FR - M6 HEVC'])).toBe('1 cards for « M6 »');
         });
 
         it('says it waits once a search lasts, however many letters it took', () => {

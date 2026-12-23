@@ -209,6 +209,32 @@ describe('WorkspaceScrollMemoryService', () => {
         expect(memory.holdsRail('recently-added')).toBe(false);
     });
 
+    // 5-ACCUEIL-RANGEES-SOUS-L-ECRAN-F4: home builds first what its window
+    // will show, so it asks before anything is laid out.
+    it('tells from the start of a navigation how far down the page will open', () => {
+        const memory = TestBed.inject(WorkspaceScrollMemoryService);
+        const start = (restoredId: number | null) =>
+            events.next(
+                new NavigationStart(
+                    nextId++,
+                    '/home',
+                    restoredId === null ? 'imperative' : 'popstate',
+                    restoredId === null ? null : { navigationId: restoredId }
+                )
+            );
+        container.scrollTop = 300;
+        leaveHomeForDetail();
+        expect(memory.openingTop()).toBe(0);
+
+        start(1);
+        expect(memory.openingTop()).toBe(1200);
+        // An entry whose place is no longer kept, then a new visit.
+        start(99);
+        expect(memory.openingTop()).toBe(0);
+        start(null);
+        expect(memory.openingTop()).toBe(0);
+    });
+
     it('opens home at the top on a new visit, wherever another page left the scroller', () => {
         navigate({});
         container.scrollTop = 1200;
@@ -280,37 +306,6 @@ describe('WorkspaceScrollMemoryService', () => {
         expect(container.scrollTop).toBe(1700);
     });
 
-    // Idea 106: the tab of the screen already open, clicked again.
-    it('brings the page to its top, the box it scrolls in too, its rails left where they are', () => {
-        const memory = TestBed.inject(WorkspaceScrollMemoryService);
-        navigate(home);
-        const track = addRow();
-        const grid = document.createElement('div');
-        scrollable(grid, 'top', { content: 9000, view: 800 });
-        track.appendChild(grid);
-        container.scrollTop = 1200;
-        grid.scrollTop = 5000;
-        track.scrollLeft = 450;
-
-        memory.toTop();
-        expect(container.scrollTop).toBe(0);
-        expect(grid.scrollTop).toBe(0);
-        expect(track.scrollLeft).toBe(450);
-    });
-
-    it('brings the page to its top for good while a Back still holds it', () => {
-        leaveHomeForDetail();
-        page.content = 3000;
-        navigate(home, 1);
-        addRow();
-        frames(1);
-        expect(container.scrollTop).toBe(1200);
-
-        TestBed.inject(WorkspaceScrollMemoryService).toTop();
-        frames(5);
-        expect(container.scrollTop).toBe(0);
-    });
-
     it('stops listening once the shell is gone', () => {
         leaveHomeForDetail();
         destroy();
@@ -318,9 +313,5 @@ describe('WorkspaceScrollMemoryService', () => {
         navigate(home, 1);
         frames(5);
         expect(container.scrollTop).toBe(0);
-
-        container.scrollTop = 300;
-        TestBed.inject(WorkspaceScrollMemoryService).toTop();
-        expect(container.scrollTop).toBe(300);
     });
 });

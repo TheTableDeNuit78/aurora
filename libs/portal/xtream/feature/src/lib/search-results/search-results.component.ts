@@ -55,10 +55,7 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { ContentType } from '@iptvnator/portal/xtream/data-access';
-import {
-    GLOBAL_SEARCH_MIN_LENGTH,
-    withoutForeignLanguageTitles,
-} from '@iptvnator/shared/interfaces';
+import { withoutForeignLanguageTitles } from '@iptvnator/shared/interfaces';
 import { phoneUpright } from '@iptvnator/ui/components';
 
 import { type SearchCard, type SearchExtraCard } from './search-card';
@@ -163,13 +160,8 @@ export class SearchResultsComponent implements AfterViewInit {
     private static readonly EXCLUDE_HIDDEN_STORAGE_KEY =
         'xtream-search-exclude-hidden';
 
-    /** A term shorter than this searches nothing: « M6 » does (idea 117). */
-    readonly minSearchLength = GLOBAL_SEARCH_MIN_LENGTH;
-    /**
-     * Shorter, a term that finds nothing is one still being typed: the page
-     * keeps its start, never « Aucun résultat » between two letters.
-     */
-    readonly minNotFoundLength = 3;
+    /** A term shorter than this searches nothing. */
+    readonly minSearchLength = 3;
 
     /** Nothing of the portal's catalog is loading or importing any more. */
     private readonly isCatalogReady = computed(
@@ -360,14 +352,11 @@ export class SearchResultsComponent implements AfterViewInit {
             : this.foundSearchResults()
     );
 
-    /**
-     * The catalog a search reads is still loading, and gave nothing yet. Two
-     * letters keep the start of the page meanwhile, as when they find nothing.
-     */
+    /** The catalog a search reads is still loading, and gave nothing yet. */
     private readonly waitsForCatalog = computed(
         () =>
             this.xtreamStore.isLoadingContent() &&
-            this.searchTerm().length >= this.minNotFoundLength &&
+            this.searchTerm().length >= this.minSearchLength &&
             this.shownSearchResults().length === 0
     );
 
@@ -518,12 +507,7 @@ export class SearchResultsComponent implements AfterViewInit {
                 if (term.length >= this.minSearchLength) {
                     // Nothing found while the catalog was loading says
                     // nothing: the page waits, never « Aucun résultat ».
-                    // Two letters never say it: their start stays.
-                    if (
-                        becameReady &&
-                        term.length >= this.minNotFoundLength &&
-                        this.shownSearchResults().length === 0
-                    ) {
+                    if (becameReady && this.shownSearchResults().length === 0) {
                         this.xtreamStore.forgetSearchAnswer();
                     }
                     this.executeSearch();

@@ -495,6 +495,13 @@ process before the first card.
   window's. Starting it at the load event instead, beside `initDatabase()`,
   gained almost nothing (62 ms instead of 70 ms to the first read, 9
   iterations each): the worker's own load is the wait, not the schema.
+  Since 23 Dec 2026 the schema overlaps the window's load too: it had grown
+  to 123 statements, and six traces of 22 Dec showed the base opened 11 to
+  16 ms after the load event, its schema and the downloads' recovery done 22
+  to 31 ms later, and the first `db*` read sent on 4 to 6 ms after that.
+  `initDatabase()` now starts on the worker's `ready`, for a base whose open
+  is short only (`isDatabaseFileCurrent()`); any other still waits for the
+  window.
   Until #1784 the login-shell PATH lookup (`fix-path`) ran right
   after `bootstrap-events:done` and spawned `$SHELL -ilc env` synchronously:
   on a Mac with a typical zsh profile it held the main thread for about
@@ -1282,7 +1289,7 @@ its term at each letter on the account's search
 writes it to the URL as `q` once the typing has paused for
 `SEARCH_INPUT_DEBOUNCE_MS` (300 ms, `WorkspaceShellSearchSyncService`).
 `SearchResultsComponent` runs `executeSearch` as soon as the applied term
-reaches the store, from two letters on, which calls the `dbSearchContent`
+reaches the store, from three letters on, which calls the `dbSearchContent`
 bridge method once (`XtreamStore.searchContent`). A newer term supersedes a
 query still in flight: its result is dropped by the store's request version.
 On the PC only one query runs at a time: of the terms typed meanwhile, the
@@ -1362,8 +1369,8 @@ until the settle). `domMutations` and `cdTicks` are split at the renderer's
 keydown stamps. `ipcCalls`, `queryCalls` (`dbSearchContent` calls) and
 `sqlStatements` are differences of the main-process samples taken just
 before each key, so their boundaries sit a few milliseconds before the
-renderer's. The first key shows zeros (one letter searches nothing), and
-each key from the second on at most one
+renderer's. The first two keys show zeros (a term under three letters
+searches nothing), and each key from the third on at most one
 `dbSearchContent` call and its statement, even when a later key supersedes
 the result: a key typed while a query runs waits for it, and gives its place to
 the next key.
@@ -1514,9 +1521,6 @@ the one `dbGetAllCategories` of before, read once per account and kind
 (`AccountCategoryNamesService`). `renderer.sqlStatementsPerSearch` goes from
 3 to 9: a search reads the titles written as typed, then those found without
 their accents, two statements each time.
-
-Since 23 Dec 2026 two letters search too (« M6 »: `short-search-term.util.ts`),
-so `sy` adds a fifth search.
 
 ## `renderer.initialBytes`
 

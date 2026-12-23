@@ -454,20 +454,7 @@ describe('SearchResultsComponent — C200 account groups', () => {
         expect(navigate).toHaveBeenCalledWith(['/workspace', 'stalker', 's1']);
     });
 
-    // Idea 117: two letters start a name (« un » is inside « Dune »).
-    it.each([
-        ['du', ['s1'], ['download-series:42', 'download:1']],
-        ['un', [], []],
-        ['d', [], []],
-    ])(
-        'finds by « %s » only the names that start with it, in each group',
-        (q, accounts, downloads) => {
-            const found = shape(setUp({ q, depuis: 'sources' }));
-            const idsOf = (kind: string) =>
-                found.find((group) => group.kind === kind)?.ids ?? [];
-
-            expect(idsOf('sources')).toEqual(accounts);
-            expect(idsOf('downloads')).toEqual(downloads);
-        }
-    );
+    it('shows no group for a term under 3 letters', () => {
+        expect(setUp({ q: 'du', depuis: 'sources' }).extraGroups()).toEqual([]);
+    });
 });

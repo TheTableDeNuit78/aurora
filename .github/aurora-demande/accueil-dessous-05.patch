@@ -1,0 +1,11 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
+@@ -109,7 +109,6 @@ export class DashboardRailWindow {
+         if (!view) return;
+         const read = () => {
+             this.width = view.innerWidth;
+-            this.height = view.innerHeight;
+         };
+         view.addEventListener('resize', read, { passive: true });
+         inject(DestroyRef).onDestroy(() => {
