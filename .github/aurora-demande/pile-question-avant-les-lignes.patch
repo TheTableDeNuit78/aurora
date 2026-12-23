@@ -1,0 +1,15 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index dab1744..3b112a8 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -1880,7 +1880,9 @@ export function withContent() {
+                     }
+                     // Asked before the rows, answered with them: a catalog
+                     // that is not whole drops what was read.
+-                    const statuses = readCatalogStatuses(ctx.playlistId);
++                    const statuses = Promise.resolve(
++                        await readCatalogStatuses(ctx.playlistId)
++                    );
+ 
+                     // The page's categories first: the database answers one
+                     // read at a time, and the page waits for both.

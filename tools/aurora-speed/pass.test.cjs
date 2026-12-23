@@ -13,6 +13,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 
+const { generationOf } = require('./schema-generation.cjs');
+
 const SPEED = __dirname;
 // PASS_SH_SOURCE: another pass.sh to test in its place (its mutants: a test that passes on them proves nothing).
 const PASS_SH = process.env.PASS_SH_SOURCE || path.join(SPEED, 'pass.sh');
@@ -95,6 +97,11 @@ function setup() {
         write(speed, f, fs.readFileSync(path.join(SPEED, f)));
     write(speed, 'pass.sh', fs.readFileSync(PASS_SH));
     write(speed, 'measure.cjs', MEASURE);
+    write(
+        speed,
+        'lecteur-brancher.cjs',
+        'process.exit(process.argv[3] === process.env.STANDIN_PORT ? 0 : 4);'
+    );
     write(t, 'standin/mode-jeu.cjs', STANDIN);
     write(t, 'exe/Aurora.exe', '');
     return {
@@ -220,6 +227,19 @@ test(
                 path.resolve(lance).toLowerCase(),
                 path.join(exe, 'Aurora.exe').toLowerCase()
             );
+            // SPEED_PROVIDER_PORT: the exe may reach this PC, once the copy is plugged on it; not plugged, nothing opens (4)
+            assert.doesNotMatch(ligne, /PRIVATE_NETWORK/);
+            const local = { BUREAU_TRACE: trace, SPEED_PROVIDER_PORT: '3968' };
+            const branche = s.pass(3, { ...local, STANDIN_PORT: '3968' });
+            assert.equal(branche.code, 0, branche.out);
+            assert.match(
+                fs.readFileSync(trace, 'utf8'),
+                /\nset IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS=1&& set IPTVNATOR_E2E_DATA_DIR=/
+            );
+            fs.rmSync(trace);
+            const refuse = s.pass(4, local);
+            assert.equal(refuse.code, 4, refuse.out);
+            assert.ok(!fs.existsSync(trace), refuse.out);
             // a dir that does not exist: nothing launched
             const q = s.pass(2, {}, { exe: 'nulle-part', cwd: s.t });
             assert.equal(q.code, 2, q.out);
@@ -346,6 +366,80 @@ test(
             });
             assert.equal(p3.code, 0, p3.out);
             assert.ok(fs.existsSync(path.join(s.t, 'out/passage-3.json')));
+        } finally {
+            s.done();
+        }
+    }
+);
+
+// 23 Dec 2026 (window 4): an exe of generation 7 on the copy at 6 had every pass thrown away, an exe of 6 refuses a base at 7. The exe's
+// generation is the one of its commit (resources/aurora-commit.txt), read in the main folder's git.
+test(
+    "the copy at the exe's own generation serves it, whole or by the mirror; profil-copie serves the others",
+    { skip },
+    () => {
+        const s = setup();
+        const git = (...args) => {
+            const p = spawnSync('git', ['-C', s.main, ...args], {
+                encoding: 'utf8',
+            });
+            assert.equal(p.status, 0, p.stderr);
+            return p.stdout.trim();
+        };
+        const source = 'libs/shared/database/src/lib/schema-generation.ts';
+        const commitOf = (generation) => {
+            write(
+                s.main,
+                source,
+                `export const SCHEMA_GENERATION = ${generation};\n`
+            );
+            git('add', source);
+            git(
+                '-c',
+                'user.name=t',
+                '-c',
+                'user.email=t@t',
+                'commit',
+                '-qm',
+                't'
+            );
+            return git('rev-parse', 'HEAD');
+        };
+        const copy = (name) => path.join(s.main, '.aurora', name);
+        const served = (n, commit, env = {}) => {
+            write(s.t, 'exe/resources/aurora-commit.txt', `${commit}\r\n`);
+            const p = s.pass(n, env);
+            assert.equal(p.code, 0, p.out);
+            return [
+                generationOf(s.profil),
+                /profil-copie-gen\d+/.exec(p.out)?.[0] ?? 'profil-copie',
+            ];
+        };
+        try {
+            git('init', '-q');
+            const six = commitOf(6);
+            const seven = commitOf(7);
+            const base = 'databases/iptvnator.db';
+            write(copy('profil-copie'), base, sqliteBase(6));
+            // Not there yet: the copy there is, as before (the pass itself says that the exe raises it).
+            assert.deepEqual(served(1, seven), [6, 'profil-copie']);
+            write(copy('profil-copie-gen7'), base, sqliteBase(7));
+            write(copy('profil-copie-gen7'), 'config/config.json', '{"a":1}');
+            assert.deepEqual(served(2, seven), [7, 'profil-copie-gen7']);
+            assert.deepEqual(
+                snapshot(s.profil),
+                snapshot(copy('profil-copie-gen7'))
+            );
+            assert.deepEqual(served(3, six), [6, 'profil-copie']);
+            assert.deepEqual(served(4, seven, { PASS_ANCIEN: '1' }), [
+                7,
+                'profil-copie-gen7',
+            ]);
+            // A folder that lies about its generation never serves, nor does an exe without a commit choose.
+            write(copy('profil-copie-gen7'), base, sqliteBase(5));
+            assert.deepEqual(served(5, seven), [6, 'profil-copie']);
+            write(copy('profil-copie-gen7'), base, sqliteBase(7));
+            assert.deepEqual(served(6, ''), [6, 'profil-copie']);
         } finally {
             s.done();
         }

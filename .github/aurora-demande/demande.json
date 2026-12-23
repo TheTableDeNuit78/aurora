@@ -1,74 +1,15 @@
 {
- "source": "fcd3a43f46c20c1ac258c81a90c70b614202f7ae",
+ "source": "f952b928092bc79b6d5ce64069cbb9c5865e9b48",
  "lots": [
-  "f3",
-  "lot-gardees.json",
-  "lot-avance.json",
-  "lot-fiche.json",
-  "e2e.json"
+  "commit",
+  "lot-pile.json"
  ],
- "base": "a597b1d5649f7a1e5b7d8ed7f299abeb2b0ae941",
- "copie": "f3",
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "ecran-gardees-jamais-au-repos",
-   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "les cartes ne viennent pas au repos : doit tomber à « loads more Xtream catalog items on scroll » (expectCardsJoinAtRest)"
-  },
-  {
-   "id": "focus-cale-sans-ligne",
-   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "la cale mal placée : doit tomber à « loads more Xtream catalog items on scroll »"
-  }
- ],
+ "base": "8d4613816d885cc8afd9dc01eee72ec6d87e93ae",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/api/main.preload.spec.ts",
-   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
-   "apps/electron-backend/src/app/workers/catalog-revision.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-operation-lifecycle.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.windowing.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-cancel-helper-load.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-content-selection.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.user-data.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-deferred-restore.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-history-ownership.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-import-cancellation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-incomplete-cache.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-request-ownership.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-selection-metadata.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-standalone-refill.spec.ts",
    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.connectivity-guard.spec.ts",
    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.disabled-scope.spec.ts",
    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.favorites.spec.ts",
@@ -78,364 +19,11 @@
    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts",
-   "libs/services/src/lib/database-electron.service.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pictures-kept.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-recently-added-reload.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts"
   ],
   "fausses": [
    {
-    "id": "gardees-rangee-lachee",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "keeps the cards still there as the rows change",
-    "dit": ""
-   },
-   {
-    "id": "gardees-jamais-au-repos",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "builds the rows missing while the list rests, one at a time",
-    "dit": ""
-   },
-   {
-    "id": "gardees-pendant-la-molette",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts"
-    ],
-    "tombe": "waits for the list to rest, then for the page to be idle",
-    "dit": ""
-   },
-   {
-    "id": "gardees-au-doigt-aussi",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "keeps under 45 cards once 300 titles have gone past",
-    "dit": ""
-   },
-   {
-    "id": "gardees-une-autre-liste",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts"
-    ],
-    "tombe": "keeps the rows drawn before on the page, when the near ones touch them",
-    "dit": ""
-   },
-   {
-    "id": "gardees-toujours-au-dessus",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts"
-    ],
-    "tombe": "adds one row at a time, the nearest first, until every row is there",
-    "dit": ""
-   },
-   {
-    "id": "gardees-focus-tout-ce-qui-separe",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "keeps the focused card until it loses the focus, never all that parts it from the screen",
-    "dit": ""
-   },
-   {
-    "id": "gardees-focus-cale-sans-ligne",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "keeps the focused card until it loses the focus, never all that parts it from the screen",
-    "dit": ""
-   },
-   {
-    "id": "gardees-focus-place-d-une-seule-part",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "keeps the focused card until it loses the focus, never all that parts it from the screen",
-    "dit": ""
-   },
-   {
-    "id": "gardees-rangees-focus-jamais-lache",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "the rows near the screen",
-    "dit": ""
-   },
-   {
-    "id": "gardees-rangees-cale-du-bas-absente",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "the rows near the screen",
-    "dit": ""
-   },
-   {
-    "id": "gardees-rangees-page-cachee-une-carte",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "the rows near the screen",
-    "dit": ""
-   },
-   {
-    "id": "gardees-saut-place-pas-remise",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "leaves the list where it is when they are asked for down the page",
-    "dit": ""
-   },
-   {
-    "id": "avance-import-en-cours",
-    "specs": [
-     "apps/electron-backend/src/app/workers/catalog-revision.spec.ts",
-     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
-    ],
-    "tombe": "has none while an import runs",
-    "dit": ""
-   },
-   {
-    "id": "avance-ecriture-sans-numero",
-    "specs": [
-     "apps/electron-backend/src/app/workers/catalog-revision.spec.ts",
-     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
-    ],
-    "tombe": "numbers the saved catalogs, anew after the rule or a write",
-    "dit": ""
-   },
-   {
-    "id": "avance-accueil-jette-tout",
-    "specs": [
-     "apps/electron-backend/src/app/workers/catalog-revision.spec.ts",
-     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
-    ],
-    "tombe": "stays the same through what the home reads and writes on its own",
-    "dit": ""
-   },
-   {
-    "id": "avance-aiguillage-debranche",
-    "specs": [
-     "apps/electron-backend/src/app/workers/catalog-revision.spec.ts",
-     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
-    ],
-    "tombe": "numbers the saved catalogs, anew after the rule or a write",
-    "dit": ""
-   },
-   {
-    "id": "avance-filtre-sans-numero",
-    "specs": [
-     "apps/electron-backend/src/app/workers/catalog-revision.spec.ts",
-     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
-    ],
-    "tombe": "numbers the saved catalogs, anew after the rule or a write",
-    "dit": ""
-   },
-   {
-    "id": "avance-perimee-montree",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
-    ],
-    "tombe": "drops the list when the catalog changed since",
-    "dit": ""
-   },
-   {
-    "id": "avance-numero-trop-tot",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
-    ],
-    "tombe": "sees a change that lands while the click waits for the rows",
-    "dit": ""
-   },
-   {
-    "id": "avance-gardee-deux-fois",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
-    ],
-    "tombe": "gives the list once, then lets it go",
-    "dit": ""
-   },
-   {
-    "id": "avance-films-relus-au-clic",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
-    ],
-    "tombe": "opens movie without a read, once",
-    "dit": ""
-   },
-   {
-    "id": "avance-categories-relues-au-clic",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
-    ],
-    "tombe": "opens series without a read, once",
-    "dit": ""
-   },
-   {
-    "id": "avance-type-decoche-lu",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
-    ],
-    "tombe": "neither reads nor shows a type the account left unticked",
-    "dit": ""
-   },
-   {
-    "id": "avance-sans-attendre-le-repos",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts"
-    ],
-    "tombe": "rows, then for its rest",
-    "dit": ""
-   },
-   {
-    "id": "avance-accueil-pas-pret",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts"
-    ],
-    "tombe": "rows, then for its rest",
-    "dit": ""
-   },
-   {
-    "id": "avance-accueil-quitte",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts"
-    ],
-    "tombe": "stops at the click: the page left asks for no other list",
-    "dit": ""
-   },
-   {
-    "id": "avance-ecoute-jette-tout",
-    "specs": [
-     "apps/electron-backend/src/app/workers/catalog-revision.spec.ts",
-     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
-    ],
-    "tombe": "say no title shown changed",
-    "dit": ""
-   },
-   {
-    "id": "avance-tout-refus-sans-numero",
-    "specs": [
-     "apps/electron-backend/src/app/workers/catalog-revision.spec.ts",
-     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
-    ],
-    "tombe": "say no title shown changed",
-    "dit": ""
-   },
-   {
-    "id": "avance-pistes-jettent-tout",
-    "specs": [
-     "apps/electron-backend/src/app/workers/catalog-revision.spec.ts",
-     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
-    ],
-    "tombe": "say no title shown changed",
-    "dit": ""
-   },
-   {
-    "id": "avance-mise-a-jour-pas-suivie",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts"
-    ],
-    "tombe": "reads both again once the catalog was updated",
-    "dit": ""
-   },
-   {
-    "id": "avance-ecoute-pas-suivie",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts"
-    ],
-    "tombe": "reads both again once a title was heard in French",
-    "dit": ""
-   },
-   {
-    "id": "avance-pris-oublie",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
-    ],
-    "tombe": "reads no more what a visit took, until its account is left",
-    "dit": ""
-   },
-   {
-    "id": "avance-quitter-ne-rend-rien",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
-    ],
-    "tombe": "reads no more what a visit took, until its account is left",
-    "dit": ""
-   },
-   {
-    "id": "avance-quitter-rend-tout",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
-    ],
-    "tombe": "reads no more what a visit took, until its account is left",
-    "dit": ""
-   },
-   {
-    "id": "avance-source-n-oublie-rien",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
-    ],
-    "tombe": "reads nothing the store already holds, until it leaves",
-    "dit": ""
-   },
-   {
-    "id": "avance-encore-bonne-relue",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
-    ],
-    "tombe": "reads again only a list the catalog changed",
-    "dit": ""
-   },
-   {
-    "id": "avance-perimee-reprise",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
-    ],
-    "tombe": "reads again only a list the catalog changed",
-    "dit": ""
-   },
-   {
-    "id": "avance-ratee-gardee",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
-    ],
-    "tombe": "reads again a list whose read failed",
-    "dit": ""
-   },
-   {
-    "id": "avance-inscrite-une-a-une",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
-    ],
-    "tombe": "gives a click in the middle the lists still to come",
-    "dit": ""
-   },
-   {
-    "id": "fiche-question-avant-les-lignes",
+    "id": "pile-question-avant-les-lignes",
     "specs": [
      "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
@@ -443,7 +31,7 @@
     "dit": ""
    },
    {
-    "id": "fiche-pas-gardee-montree",
+    "id": "pile-pas-gardee-montree",
     "specs": [
      "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
@@ -451,7 +39,7 @@
     "dit": ""
    },
    {
-    "id": "fiche-jetee-qui-revient",
+    "id": "pile-jetee-qui-revient",
     "specs": [
      "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
@@ -459,7 +47,7 @@
     "dit": ""
    },
    {
-    "id": "fiche-vieille-jette-la-neuve",
+    "id": "pile-vieille-jette-la-neuve",
     "specs": [
      "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
@@ -467,7 +55,7 @@
     "dit": ""
    },
    {
-    "id": "fiche-web-lit-d-avance",
+    "id": "pile-web-lit-d-avance",
     "specs": [
      "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
@@ -475,71 +63,41 @@
     "dit": ""
    },
    {
-    "id": "fiche-route-l-un-apres-l-autre",
+    "id": "pile-etats-illisibles-pas-redemandes",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
-    "tombe": "row, and shows it once both are there",
+    "tombe": "takes the statuses still on their way; unreadable, they are asked again",
     "dit": ""
    },
    {
-    "id": "fiche-route-montre-sans-la-fiche",
+    "id": "pile-etats-relus",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
-    "tombe": "row, and shows it once both are there",
+    "tombe": "reads the scope ahead, and the initialization takes the reads without reading again",
     "dit": ""
    },
    {
-    "id": "fiche-route-sans-reprise",
+    "id": "pile-etats-d-un-compte-vide",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
-    "tombe": "lets a failed read-ahead change nothing",
+    "tombe": "asks the statuses again when a refresh emptied the catalog since",
+    "dit": ""
+   },
+   {
+    "id": "pile-etats-d-avant-la-restauration",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+    ],
+    "tombe": "reads the shown section again when a restore arrived since",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
-   "apps/electron-backend/src/app/api/main.preload.spec-data.ts",
-   "apps/electron-backend/src/app/api/main.preload.ts",
-   "apps/electron-backend/src/app/events/database/content.events.ts",
-   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts",
-   "apps/electron-backend/src/app/workers/catalog-revision.spec.ts",
-   "apps/electron-backend/src/app/workers/catalog-revision.ts",
-   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker.types.ts",
-   "apps/electron-backend/src/app/workers/database.worker.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.test-helpers.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts",
    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts",
-   "libs/services/src/lib/database-electron.service.ts",
-   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-recently-added-reload.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
   ]
  }
 }

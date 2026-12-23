@@ -21,6 +21,7 @@ import {
     GUIDE_ACTION_IDS,
     WorkspaceHeaderSidebarToggle,
 } from '../../services/helpers/workspace-shell-constants';
+import type { AuroraWorkRing } from '../../services/helpers/aurora-loading-screen';
 import { touchPhone } from '../../services/helpers/touch-phone';
 import { LayoutSlideDirective } from '../../layout-slide.directive';
 
@@ -103,6 +104,11 @@ export class WorkspaceShellHeaderComponent {
      */
     readonly showContextDrawerToggle = input(false);
     readonly isContextDrawerOpen = input(false);
+    /**
+     * An account at work while its pages stay free (idea 111): the import's
+     * percentage, or none for an update in place. Null when nothing works.
+     */
+    readonly workRing = input<AuroraWorkRing | null>(null);
 
     /** A phone held upright, followed when it turns (`TOUCH_PHONE_MEDIA`). */
     private readonly phone = touchPhone();
@@ -118,6 +124,18 @@ export class WorkspaceShellHeaderComponent {
         return action && this.phone() && GUIDE_ACTION_IDS.has(action.id)
             ? null
             : action;
+    });
+
+    /** Not on a phone: it has no loading screen for the ring to open. */
+    readonly shownWorkRing = computed(() =>
+        this.phone() ? null : this.workRing()
+    );
+    readonly workRingText = computed(() => {
+        const ring = this.shownWorkRing();
+        if (!ring) return '';
+        return ring.percent === null
+            ? ring.label
+            : `${ring.label} ${ring.percent}\u00a0%`;
     });
 
     /**
@@ -163,7 +181,7 @@ export class WorkspaceShellHeaderComponent {
     /** Everything else that moves the controls; recorded, not slid. */
     readonly controlsLayoutKey = computed(
         () =>
-            `${this.isSettingsRoute()}|${this.hasNoPlaylists()}|${this.searchOwnedByPage()}|${this.searchPageLoupe()}|${this.headerSidebarToggle() !== null}|${this.shownShortcut() !== null}`
+            `${this.isSettingsRoute()}|${this.hasNoPlaylists()}|${this.searchOwnedByPage()}|${this.searchPageLoupe()}|${this.headerSidebarToggle() !== null}|${this.shownShortcut() !== null}|${this.shownWorkRing() !== null}`
     );
 
     readonly backRequested = output<void>();
@@ -174,6 +192,8 @@ export class WorkspaceShellHeaderComponent {
     readonly headerShortcutRequested = output<void>();
     readonly headerSidebarToggleRequested = output<void>();
     readonly contextDrawerToggleRequested = output<void>();
+    /** The ring's click: the loading screen, for its detail and its stop. */
+    readonly workRingOpened = output<void>();
 
     focusSearchInput(options: { select?: boolean } = {}): void {
         const inputElement = this.searchInput()?.nativeElement;

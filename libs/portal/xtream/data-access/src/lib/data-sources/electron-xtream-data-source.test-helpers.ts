@@ -46,7 +46,6 @@ export function createDbServiceMock() {
         updateCategoryVisibility: jest.fn().mockResolvedValue(true),
         hasXtreamContent: jest.fn().mockResolvedValue(false),
         getXtreamContent: jest.fn().mockResolvedValue([]),
-        getCatalogRevision: jest.fn().mockResolvedValue(1),
         saveXtreamContent: jest.fn().mockResolvedValue(0),
         searchXtreamContent: jest.fn().mockResolvedValue([]),
         getFavorites: jest.fn().mockResolvedValue([]),

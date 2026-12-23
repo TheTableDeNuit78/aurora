@@ -112,7 +112,7 @@ export class DownloadsComponent {
     private readonly dialog = inject(MatDialog);
     private readonly navigation = inject(DownloadLibraryNavigationService);
     private readonly actions = inject(DownloadManagerActionsService);
-    /** « Déplacer vers… » and « Retrouver le fichier… » (idea 145). */
+    /** « Déplacer vers… » and « Retrouver… » (idea 145). */
     readonly relocation = inject(DownloadRelocationActionsService);
     private readonly translate = inject(TranslateService);
     private readonly shellActions = inject(PORTAL_SHELL_ACTIONS);

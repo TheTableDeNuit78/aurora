@@ -1,6 +1,7 @@
 import type { Injector } from '@angular/core';
 import type {
     DatabaseService,
+    SourceActivityService,
     XtreamPendingRestoreService,
 } from '@iptvnator/services';
 import {
@@ -17,6 +18,7 @@ export interface XtreamRefreshParkContext {
     readonly databaseService: DatabaseService;
     readonly pendingRestoreService: XtreamPendingRestoreService;
     readonly injector: Injector;
+    readonly activity: SourceActivityService;
 }
 
 /**
@@ -31,10 +33,21 @@ export async function parkCatalogRecovery(
         databaseService,
         pendingRestoreService,
         injector,
+        activity,
     }: XtreamRefreshParkContext,
     item: PlaylistMeta,
     types: readonly XtreamContentType[]
 ): Promise<void> {
+    // Idea 111: read before the deletion sends these statuses back to 'idle',
+    // so the import that follows is not taken for the account's first.
+    for (const type of types) {
+        const status = await databaseService.getXtreamImportStatus(
+            item._id,
+            type
+        );
+        if (status === 'completed') activity.markCatalogEmptied(item._id);
+    }
+
     // Migrate an older parked favorite list before replacing its state.
     // A durable receipt prevents replay after an explicit user removal.
     const pending = pendingRestoreService.getOrThrow(item._id);

@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { PcFilmsService } from '@iptvnator/services';
+import { PcFilmsService } from '@iptvnator/services/pc-films';
 import type { AuroraPcFilm } from '@iptvnator/shared/interfaces';
 import { injectPcFilmCards } from './dashboard-pc-film-cards';
 

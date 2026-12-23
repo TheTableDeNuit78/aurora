@@ -1,10 +1,5 @@
 import { getWorkerSqlite } from './database.worker-connection';
 import {
-    catalogRevision,
-    noteCatalogChange,
-    trackCatalogRevision,
-} from './catalog-revision';
-import {
     isDatabaseCheckOperation,
     runDatabaseCheckOperation,
 } from './database-check.worker-ops';
@@ -34,6 +29,7 @@ import {
     setFrenchContentOnlyFilter,
 } from '../database/content-language-filter';
 import type {
+    AccountTakeoverChoice,
     ContentMetadataPatch,
     VodSourcePin,
     XtreamBackupFavoriteItem,
@@ -71,6 +67,7 @@ import {
     getContent,
     countContentByType,
     getContentByXtreamId,
+    getContentByXtreamIds,
     getGlobalRecentlyAdded,
     hasContent,
     saveContent,
@@ -144,6 +141,10 @@ import {
     removeRecentItem,
     removeRecentItemsBatch,
 } from '../database/operations/recently-viewed.operations';
+import {
+    applyAccountTakeover,
+    previewAccountTakeover,
+} from '../database/operations/account-takeover.operations';
 import { matchTitles } from '../database/operations/title-match.operations';
 import {
     findTitleSources,
@@ -602,9 +603,6 @@ async function executeRequest(
             return countContentByType(db, payload.playlistId);
         }
 
-        case 'DB_GET_CATALOG_REVISION':
-            return catalogRevision();
-
         case 'DB_TITLES_TOLD_APART_BY_COUNTRY': {
             const payload = message.payload as { playlistId: string };
             return titlesToldApartByCountryInPlaylist(db, payload.playlistId);
@@ -802,6 +800,20 @@ async function executeRequest(
                 payload.contentType,
                 payload.identity,
                 payload.categoryId
+            );
+        }
+
+        case 'DB_GET_CONTENT_BY_XTREAM_IDS': {
+            const payload = message.payload as {
+                xtreamIds: number[];
+                playlistId: string;
+                contentType: 'live' | 'movie' | 'series';
+            };
+            return getContentByXtreamIds(
+                db,
+                payload.xtreamIds,
+                payload.playlistId,
+                payload.contentType
             );
         }
 
@@ -1258,6 +1270,24 @@ async function executeRequest(
             return findTitleSources(db, payload.request);
         }
 
+        // Idea 159: the new account's whole catalog is read, by slices; the
+        // clicks asked meanwhile are answered in between.
+        case 'DB_PREVIEW_ACCOUNT_TAKEOVER':
+        case 'DB_APPLY_ACCOUNT_TAKEOVER': {
+            const { from, to, choices } = message.payload as {
+                from: string;
+                to: string;
+                choices?: AccountTakeoverChoice[];
+            };
+            const { control } = createOperationController({
+                operation: message.operation,
+                requestId: message.requestId,
+            });
+            return message.operation === 'DB_PREVIEW_ACCOUNT_TAKEOVER'
+                ? previewAccountTakeover(db, from, to, control)
+                : applyAccountTakeover(db, from, to, choices ?? [], control);
+        }
+
         case 'DB_GET_VOD_SOURCE_PIN': {
             const payload = message.payload as { matchKeys: string[] };
             return getVodSourcePin(db, payload.matchKeys);
@@ -1676,7 +1706,6 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
 
     if (message.type === 'french-content-only') {
         setFrenchContentOnlyFilter(message.active === true);
-        noteCatalogChange();
         return;
     }
 
@@ -1698,7 +1727,6 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
     if (isDatabaseCheckOperation(message.operation)) {
         // 4-24 c: answered before executeRequest, which opens the worker's
         // own connection — the base is checked, maybe swapped, unopened.
-        noteCatalogChange();
         try {
             postMessage({
                 type: 'response',
@@ -1736,12 +1764,10 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
             return await executeWithWorkerPerformanceCapture(
                 performanceCapture,
                 () =>
-                    trackCatalogRevision(message.operation, () =>
-                        executeRequest(
-                            message,
-                            preRegisteredOperation?.state,
-                            performanceCapture
-                        )
+                    executeRequest(
+                        message,
+                        preRegisteredOperation?.state,
+                        performanceCapture
                     )
             );
         } finally {

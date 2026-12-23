@@ -1,5 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import {
+    RuntimeCapabilitiesService,
+    SourceActivityService,
+} from '@iptvnator/services';
 import { PortalStatusType } from '../../xtream-state';
 import {
     createContentTestProviders,
@@ -220,10 +223,22 @@ describe('withContent warm start reads the saved catalogs together', () => {
         );
     });
 
-    it('keeps the reads one after the other when a catalog is not fully imported', async () => {
+    // Idea 111: the account has a catalog, so its pages stay free: the open
+    // one is read first, and the next turn follows him to another page.
+    it('keeps the reads one after the other when a catalog is not fully imported, the open page first', async () => {
         databaseService.getXtreamImportStatus.mockImplementation(
             async (_playlistId: string, type: StreamType) =>
                 type === 'series' ? 'idle' : 'completed'
+        );
+        store.openPage('live');
+        const loading: boolean[] = [];
+        dataSource.getContent.mockImplementation(
+            (_playlistId: string, _credentials: unknown, type: StreamType) => {
+                loading.push(store.isLoadingContent());
+                return type === 'live'
+                    ? liveGate.promise
+                    : Promise.resolve(ROWS[type]);
+            }
         );
 
         const initialization = store.initializeContent();
@@ -234,15 +249,20 @@ describe('withContent warm start reads the saved catalogs together', () => {
         expect(typesOf(dataSource.getContent, 2)).toEqual(['live']);
         expect(dataSource.getCachedContent).not.toHaveBeenCalled();
 
+        store.openPage('series');
         liveGate.resolve(LIVE);
         await initialization;
 
         expect(typesOf(dataSource.getContent, 2)).toEqual([
             'live',
-            'movie',
             'series',
+            'movie',
         ]);
         expect(store.serialStreams()).toEqual(SERIES);
+        expect(store.vodStreams()).toEqual(MOVIES);
+        // Loading until the last of them, whichever it is.
+        expect(loading).toEqual([true, true, true]);
+        expect(store.isLoadingContent()).toBe(false);
     });
 
     it('hands an empty saved read back to the provider path, in its turn', async () => {
@@ -347,10 +367,53 @@ describe('withContent warm start reads the saved catalogs together', () => {
 
             expect(dataSource.getCachedContent).toHaveBeenCalledTimes(3);
             expect(dataSource.getContent).not.toHaveBeenCalled();
+            // Nor does it ask the three statuses the reads relied on again.
+            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
+                3
+            );
             expect(store.liveStreams()).toEqual(LIVE);
             expect(store.vodStreams()).toEqual(MOVIES);
             expect(store.serialStreams()).toEqual(SERIES);
             expect(store.isContentInitialized()).toBe(true);
+        });
+
+        it('takes the statuses still on their way; unreadable, they are asked again', async () => {
+            const marks = createDeferred<string>();
+            databaseService.getXtreamImportStatus.mockReturnValue(
+                marks.promise
+            );
+            const ahead = store.prefetchWarmContent('search');
+            const ready = store.initializeContent();
+            liveGate.resolve(LIVE);
+            await flush();
+            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
+                3
+            );
+
+            databaseService.getXtreamImportStatus.mockResolvedValue(
+                'completed'
+            );
+            marks.reject(new Error('the database did not answer'));
+            await Promise.all([ahead, ready]);
+
+            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
+                6
+            );
+            expect(store.vodStreams()).toEqual(MOVIES);
+        });
+
+        it('asks the statuses again when a refresh emptied the catalog since', async () => {
+            await store.prefetchWarmContent('search');
+            TestBed.inject(SourceActivityService).markCatalogEmptied(
+                'playlist-1'
+            );
+            liveGate.resolve(LIVE);
+
+            await store.initializeContent();
+
+            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
+                6
+            );
         });
 
         // A section reads its own catalog first, then the ones the
@@ -477,6 +540,9 @@ describe('withContent warm start reads the saved catalogs together', () => {
                     (type) => type === 'movie'
                 )
             ).toHaveLength(2);
+            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
+                6
+            );
             // Read, and shown: never left on its loading.
             expect(store.vodStreams()).toEqual(restored);
             expect(store.contentLoadStateByType().vod).toBe('ready');
@@ -557,6 +623,9 @@ describe('withContent warm start reads the saved catalogs together', () => {
                     (type) => type === 'movie'
                 )
             ).toHaveLength(2);
+            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
+                6
+            );
         });
 
         it('still shows the loading-cached phase while a taken read is pending', async () => {

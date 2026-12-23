@@ -95,7 +95,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
         epgOffset.set(0);
     });
 
-    function render(foundBefore: string | null = null): HTMLElement {
+    function render(): HTMLElement {
         const params = convertToParamMap({ q: TERM });
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot(), MatIconTestingModule],
@@ -152,8 +152,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 schemas: [NO_ERRORS_SCHEMA],
             },
         });
-        const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
-        store.searchResultsTerm.set(foundBefore);
         fixture = TestBed.createComponent(SearchResultsComponent);
         fixture.detectChanges();
         return fixture.nativeElement as HTMLElement;
@@ -481,8 +479,8 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 Reflect.deleteProperty(window, 'electron');
             });
 
-            function open(foundBefore?: string): HTMLElement {
-                const page = render(foundBefore);
+            function open(): HTMLElement {
+                const page = render();
                 const translate = TestBed.inject(TranslateService);
                 translate.setTranslation('fr', {
                     PORTALS: {
@@ -524,9 +522,8 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 const page = open();
                 type(page, 'koh');
                 answer(page, []);
-                await pause(page, ON_TV_PAUSE_MS - 1);
-                expect(dbSearchProgrammes).not.toHaveBeenCalled();
-                expect(await pause(page, 1)).toEqual(KOH_LANTA);
+                // The page's first term: Back from the channel finds it there.
+                expect(await pause(page, 0)).toEqual(KOH_LANTA);
                 expect(dbSearchProgrammes.mock.calls).toEqual([
                     [
                         {
@@ -583,22 +580,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                         .querySelector('[data-test-id="search-near"]')
                         ?.textContent?.trim()
                 ).toBe('PORTALS.SEARCH_VIEW.NEAR_TITLES_TOO');
-            });
-
-            it('reads the guide at once when the page opens on what was found before: Back from the channel finds the group there', async () => {
-                const page = open(TERM);
-                await pause(page, 0);
-                expect(dbSearchProgrammes.mock.calls).toEqual([
-                    [expect.objectContaining({ term: TERM })],
-                ]);
-                // Once: the same term typed again waits as any other.
-                type(page, 'koh');
-                type(page, TERM);
-                answer(page, []);
-                await pause(page, ON_TV_PAUSE_MS - 1);
-                expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
-                await pause(page, 1);
-                expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
             });
 
             it('keeps from letter to letter what still holds the term, and asks again without what he hid', async () => {

@@ -1,12 +1,9 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import {
-    type DownloadItem,
-    DownloadRelocationService,
-    DownloadsService,
-} from '@iptvnator/services';
+import { type DownloadItem, DownloadsService } from '@iptvnator/services';
 import { TranslateService } from '@ngx-translate/core';
 import { DownloadManagerActionsService } from './download-manager-actions.service';
+import { DownloadRelocationService } from './download-relocation.service';
 import {
     foundFileMessage,
     relocationLeftSomething,
@@ -14,7 +11,7 @@ import {
 } from './library/download-relocation';
 
 /**
- * What the page does of « Déplacer vers… » and « Retrouver le fichier… »
+ * What the page does of « Déplacer vers… » and « Retrouver… »
  * (idea 145): the files are busy until Electron answers, then one message
  * says what moved and what stayed, and why.
  */

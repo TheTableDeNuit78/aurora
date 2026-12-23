@@ -224,12 +224,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
-        method: 'dbGetCatalogRevision',
-        args: [],
-        channel: 'DB_GET_CATALOG_REVISION',
-        forwardedArgs: [],
-    },
-    {
         method: 'dbTitlesToldApartByCountry',
         args: [playlistId],
         channel: 'DB_TITLES_TOLD_APART_BY_COUNTRY',
@@ -394,6 +388,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [42, playlistId, 'movie', undefined, 8],
         channel: 'DB_GET_CONTENT_BY_XTREAM_ID',
         forwardedArgs: [42, playlistId, 'movie', undefined, 8],
+    },
+    {
+        method: 'dbGetContentByXtreamIds',
+        args: [[42, 7], playlistId, 'movie'],
+        channel: 'DB_GET_CONTENT_BY_XTREAM_IDS',
+        forwardedArgs: [[42, 7], playlistId, 'movie'],
     },
     {
         method: 'dbSetContentMetadataIfMissing',
@@ -677,6 +677,26 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [vodSourceRequest],
         channel: 'DB_FIND_TITLE_SOURCES',
         forwardedArgs: [vodSourceRequest],
+    },
+    {
+        method: 'dbPreviewAccountTakeover',
+        args: ['old-account', 'new-account'],
+        channel: 'DB_PREVIEW_ACCOUNT_TAKEOVER',
+        forwardedArgs: ['old-account', 'new-account'],
+    },
+    {
+        method: 'dbApplyAccountTakeover',
+        args: [
+            'old-account',
+            'new-account',
+            [{ type: 'movie', from: 11, to: 501 }],
+        ],
+        channel: 'DB_APPLY_ACCOUNT_TAKEOVER',
+        forwardedArgs: [
+            'old-account',
+            'new-account',
+            [{ type: 'movie', from: 11, to: 501 }],
+        ],
     },
     {
         method: 'dbGetVodSourcePin',
