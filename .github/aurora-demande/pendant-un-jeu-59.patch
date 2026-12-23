@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/french-audio-listening.instance.ts b/apps/electron-backend/src/app/services/french-audio-listening.instance.ts
+index f1a79100..f58e45af 100644
+--- a/apps/electron-backend/src/app/services/french-audio-listening.instance.ts
++++ b/apps/electron-backend/src/app/services/french-audio-listening.instance.ts
+@@ -108,7 +108,6 @@ export function startFrenchAudioListening(): void {
+         sleep: async (ms) => {
+             await new Promise((resolve) => setTimeout(resolve, ms));
+             // Idea 148: between two titles, the end of his game.
+-            await whenGameOver();
+         },
+     });
+     listening = current;

@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-game.ts b/apps/electron-backend/src/app/events/database/download-game.ts
+index acbbe60f..13a7bed7 100644
+--- a/apps/electron-backend/src/app/events/database/download-game.ts
++++ b/apps/electron-backend/src/app/events/database/download-game.ts
+@@ -30,7 +30,7 @@ export function isGameUnderWay(): Promise<boolean> {
+ 
+ /** « Télécharger en premier », during a game only: forgotten at its end. */
+ export async function startDuringGame(downloadId: number): Promise<void> {
+-    if (await ask()) wantedNow.add(downloadId);
++    wantedNow.add(downloadId);
+ }
+ 
+ export function runsDuringGame(task: DownloadTask): boolean {

@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/database-damage-check.ts b/apps/electron-backend/src/app/services/database-damage-check.ts
+index b00e6aa7..9875c9e9 100644
+--- a/apps/electron-backend/src/app/services/database-damage-check.ts
++++ b/apps/electron-backend/src/app/services/database-damage-check.ts
+@@ -147,7 +147,7 @@ export async function runWeeklyDatabaseCheck(now = Date.now()): Promise<void> {
+ export function scheduleWeeklyDatabaseCheck(): void {
+     setTimeout(
+         // Idea 148: a base read whole, never during a game.
+-        () => void whenGameOver().then(() => runWeeklyDatabaseCheck()),
++        () => void runWeeklyDatabaseCheck(),
+         WEEKLY_CHECK_DELAY_MS
+     ).unref?.();
+ }

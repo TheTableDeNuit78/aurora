@@ -39,10 +39,6 @@ const TEST_TRANSLATIONS = {
         REVEAL: 'Show in Folder',
         OPEN_FOLDER: 'Open folder',
         REDOWNLOAD_FILE: 'Download this file again',
-        FIND_FILE: {
-            ACTION: 'Find the file…',
-            ARIA: 'Find the file of {{title}}',
-        },
         REMOVE_FROM_LIST: 'Remove from list',
         DELETE_FROM_LIST: 'Delete from list',
         COPY_URL: 'Copy download URL',
@@ -69,6 +65,7 @@ const TEST_TRANSLATIONS = {
             NOT_A_FILM: 'Your provider sent a page',
             UNREACHABLE: 'Your provider does not answer',
             ACCOUNT_IN_USE: 'Your account is in use',
+            GAME_RUNNING: 'You are playing',
             ARCHIVE: 'The archive came incomplete',
         },
         STATUS: {
@@ -365,28 +362,6 @@ describe('DownloadQueueComponent', () => {
         expect(words(actionButton(host, 'redownload'))).toBe(
             'refresh Download again'
         );
-        // Idea 145: where the PC can look for it, that comes first.
-        const lost: DownloadItem[] = [];
-        fixture.componentInstance.findRequested.subscribe((item) =>
-            lost.push(item)
-        );
-        fixture.componentRef.setInput('canFindFile', true);
-        render([], [viewModel]);
-        expect(visibleActions(host)).toEqual([
-            'find-file',
-            'redownload',
-            'remove',
-        ]);
-        const find = actionButton(host, 'find-file');
-        expect(words(find)).toBe('search Find the file…');
-        expect(find.getAttribute('aria-label')).toBe(
-            'Find the file of Download 8'
-        );
-        find.click();
-        expect(lost).toEqual([viewModel.item]);
-        render([], [viewModel], new Set([8]));
-        expect(find.disabled).toBe(true);
-        render([], [viewModel]);
         expect(words(actionButton(host, 'remove'))).toBe('Remove from list');
         expect(host.querySelector('[data-test-action="play"]')).toBeNull();
         expect(host.querySelector('[data-test-action="reveal"]')).toBeNull();
@@ -938,6 +913,10 @@ describe('DownloadQueueComponent', () => {
         expect(
             shown('queued', 'DOWNLOAD_WAITS_FOR_PLACE: The account is in use')
         ).toEqual({ text: 'Your account is in use', waiting: true });
+        // Idea 148.
+        expect(
+            shown('queued', 'DOWNLOAD_WAITS_FOR_GAME: A game is running')
+        ).toEqual({ text: 'You are playing', waiting: true });
         expect(shown('failed', 'DOWNLOAD_REFUSED (458): Retry')).toEqual({
             text: 'Your provider refuses it',
             waiting: false,

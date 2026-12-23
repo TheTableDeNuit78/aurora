@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/local-film/local-film.server.ts b/apps/electron-backend/src/app/services/local-film/local-film.server.ts
+index 9a8e8191..5695dacd 100644
+--- a/apps/electron-backend/src/app/services/local-film/local-film.server.ts
++++ b/apps/electron-backend/src/app/services/local-film/local-film.server.ts
+@@ -196,7 +196,6 @@ export class LocalFilmServer {
+                     response
+                 );
+             } finally {
+-                letGo();
+             }
+             return;
+         }

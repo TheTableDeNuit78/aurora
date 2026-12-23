@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/local-film/local-film.server.ts b/apps/electron-backend/src/app/services/local-film/local-film.server.ts
+index 9a8e8191..eba6361b 100644
+--- a/apps/electron-backend/src/app/services/local-film/local-film.server.ts
++++ b/apps/electron-backend/src/app/services/local-film/local-film.server.ts
+@@ -189,7 +189,7 @@ export class LocalFilmServer {
+             // Its size is said at once, even where nothing has come yet.
+             response.flushHeaders();
+             const read = () => !response.destroyed;
+-            const letGo = noteFilmWatched(filePath);
++            const letGo = () => undefined;
+             try {
+                 await pipeline(
+                     bytesAsTheyCome(filePath, coming, { start, end }, read),

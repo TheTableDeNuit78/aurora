@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/game/game-watch.ts b/apps/electron-backend/src/app/services/game/game-watch.ts
+index e8b7d4c1..1eea8ca8 100644
+--- a/apps/electron-backend/src/app/services/game/game-watch.ts
++++ b/apps/electron-backend/src/app/services/game/game-watch.ts
+@@ -62,7 +62,7 @@ export class GameWatch {
+         const program = path.toLowerCase();
+         if (
+             program === this.deps.ownPath.toLowerCase() ||
+-            NEVER_A_GAME.test(program)
++            false
+         ) {
+             return false;
+         }

@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/events/settings.events.ts b/apps/electron-backend/src/app/events/settings.events.ts
+index c0af6146..59e42275 100644
+--- a/apps/electron-backend/src/app/events/settings.events.ts
++++ b/apps/electron-backend/src/app/events/settings.events.ts
+@@ -45,7 +45,6 @@ ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
+     // Applied at once: turned off during a game, what waited goes on.
+     if (arg.waitDuringGames !== undefined) {
+         const wait = arg.waitDuringGames !== false;
+-        store.set(WAIT_DURING_GAMES, wait);
+         setWaitDuringGames(wait);
+     }
+ 

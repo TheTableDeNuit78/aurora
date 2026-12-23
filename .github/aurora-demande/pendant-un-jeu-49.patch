@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/local-film/film-watched.ts b/apps/electron-backend/src/app/services/local-film/film-watched.ts
+index 87b850e0..4c646aa8 100644
+--- a/apps/electron-backend/src/app/services/local-film/film-watched.ts
++++ b/apps/electron-backend/src/app/services/local-film/film-watched.ts
+@@ -23,6 +23,6 @@ export function isFilmWatched(filePath: string): boolean {
+     const letGo = letGoAt.get(filePath);
+     return (
+         reading.has(filePath) ||
+-        (letGo !== undefined && Date.now() - letGo < FILM_LET_GO_MS)
++        (letGo !== undefined && letGo > 0)
+     );
+ }

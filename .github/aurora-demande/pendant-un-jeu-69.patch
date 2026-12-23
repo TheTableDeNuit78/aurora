@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/events/settings.events.ts b/apps/electron-backend/src/app/events/settings.events.ts
+index c0af6146..d068425b 100644
+--- a/apps/electron-backend/src/app/events/settings.events.ts
++++ b/apps/electron-backend/src/app/events/settings.events.ts
+@@ -46,7 +46,6 @@ ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
+     if (arg.waitDuringGames !== undefined) {
+         const wait = arg.waitDuringGames !== false;
+         store.set(WAIT_DURING_GAMES, wait);
+-        setWaitDuringGames(wait);
+     }
+ 
+     // Applied at once: the next catalog read of the worker is filtered.

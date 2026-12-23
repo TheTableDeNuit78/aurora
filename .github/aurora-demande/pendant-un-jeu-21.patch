@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/game/game-mode.ts b/apps/electron-backend/src/app/services/game/game-mode.ts
+index f2f322b1..30c0317b 100644
+--- a/apps/electron-backend/src/app/services/game/game-mode.ts
++++ b/apps/electron-backend/src/app/services/game/game-mode.ts
+@@ -30,7 +30,7 @@ export function registerGameMode(
+     ipcMain.handle(GAME_WHEN_OVER, () => whenGameOver());
+     // The Electron e2e runs and the speed benches: the game he plays
+     // meanwhile must not hold what they measure.
+-    registered = platform === 'win32' && !env['IPTVNATOR_E2E_DATA_DIR']?.trim();
++    registered = platform === 'win32';
+ }
+ 
+ /** Aurora leaves: nobody is told, or what waits would start as it closes. */

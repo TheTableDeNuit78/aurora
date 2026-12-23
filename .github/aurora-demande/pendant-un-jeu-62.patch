@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/startup/deferred-events.ts b/apps/electron-backend/src/app/startup/deferred-events.ts
+index 2bd41cbf..a7cbaf16 100644
+--- a/apps/electron-backend/src/app/startup/deferred-events.ts
++++ b/apps/electron-backend/src/app/startup/deferred-events.ts
+@@ -144,7 +144,6 @@ export function bootstrapDeferredEvents(): void {
+     registerWaitedArrivalNotices(() => App.mainWindow);
+     // Idea 148: while he plays, the downloads wait. Windows is first asked by
+     // the first of them, never at the start.
+-    registerGameMode();
+     askGameBeforeStarting(isGameRunning);
+     followGames(holdDownloads);
+     DatabaseEvents.bootstrapDatabaseEvents();

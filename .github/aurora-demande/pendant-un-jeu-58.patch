@@ -1,0 +1,15 @@
+diff --git a/apps/electron-backend/src/app/services/french-audio-listening.instance.ts b/apps/electron-backend/src/app/services/french-audio-listening.instance.ts
+index f1a79100..b5599ce3 100644
+--- a/apps/electron-backend/src/app/services/french-audio-listening.instance.ts
++++ b/apps/electron-backend/src/app/services/french-audio-listening.instance.ts
+@@ -113,8 +113,8 @@ export function startFrenchAudioListening(): void {
+     });
+     listening = current;
+     const run = () =>
+-        void whenGameOver()
+-            .then(() => current.run())
++        void current
++            .run()
+             .catch((error) =>
+                 console.error('[French audio] Listening pass failed:', error)
+             );

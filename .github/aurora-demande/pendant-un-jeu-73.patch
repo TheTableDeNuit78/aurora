@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/services/guide-age-checks.ts b/apps/web/src/app/services/guide-age-checks.ts
+index ebff0df2..5e9cb713 100644
+--- a/apps/web/src/app/services/guide-age-checks.ts
++++ b/apps/web/src/app/services/guide-age-checks.ts
+@@ -18,7 +18,7 @@ export function startGuideAgeChecks(check: () => void): void {
+     const timer = setInterval(() => {
+         if (waits || Date.now() - checkedAt < GUIDE_AGE_CHECK_MS) return;
+         waits = true;
+-        void Promise.resolve(window.electron?.whenGameOver?.())
++        void Promise.resolve()
+             .catch(() => undefined)
+             .then(() => {
+                 waits = false;

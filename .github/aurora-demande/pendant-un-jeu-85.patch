@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-general-section.component.html b/apps/web/src/app/settings/settings-general-section.component.html
+index b8ffaab3..bb9e9646 100644
+--- a/apps/web/src/app/settings/settings-general-section.component.html
++++ b/apps/web/src/app/settings/settings-general-section.component.html
+@@ -331,7 +331,7 @@
+                 <h3>{{ 'SETTINGS.CARD_GAMES' | translate }}</h3>
+             </div>
+             <div class="settings-card">
+-                <div class="setting-item" data-setting-id="wait-during-games">
++                <div class="setting-item">
+                     <div class="setting-item__meta">
+                         <h4 id="wait-during-games-label">
+                             {{ 'SETTINGS.WAIT_DURING_GAMES' | translate }}

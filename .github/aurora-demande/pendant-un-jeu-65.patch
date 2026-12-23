@@ -1,0 +1,15 @@
+diff --git a/apps/electron-backend/src/app/startup/deferred-events.ts b/apps/electron-backend/src/app/startup/deferred-events.ts
+index 2bd41cbf..dee9ba67 100644
+--- a/apps/electron-backend/src/app/startup/deferred-events.ts
++++ b/apps/electron-backend/src/app/startup/deferred-events.ts
+@@ -145,9 +145,9 @@ export function bootstrapDeferredEvents(): void {
+     // Idea 148: while he plays, the downloads wait. Windows is first asked by
+     // the first of them, never at the start.
+     registerGameMode();
+-    askGameBeforeStarting(isGameRunning);
+     followGames(holdDownloads);
+     DatabaseEvents.bootstrapDatabaseEvents();
++    askGameBeforeStarting(isGameRunning);
+     EpgEvents.bootstrapEpgEvents();
+ 
+     // Keep the downloads broadcaster bound to the live window. macOS can

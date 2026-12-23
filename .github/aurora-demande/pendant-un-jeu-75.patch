@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/services/guide-age-checks.ts b/apps/web/src/app/services/guide-age-checks.ts
+index ebff0df2..ee3f2d2a 100644
+--- a/apps/web/src/app/services/guide-age-checks.ts
++++ b/apps/web/src/app/services/guide-age-checks.ts
+@@ -22,7 +22,6 @@ export function startGuideAgeChecks(check: () => void): void {
+             .catch(() => undefined)
+             .then(() => {
+                 waits = false;
+-                checkedAt = Date.now();
+                 if (!destroyed) check();
+             });
+     }, CLOCK_LOOK_MS);

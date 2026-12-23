@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-runtime.ts b/apps/electron-backend/src/app/events/database/download-runtime.ts
+index 154e4ecd..9ee8503c 100644
+--- a/apps/electron-backend/src/app/events/database/download-runtime.ts
++++ b/apps/electron-backend/src/app/events/database/download-runtime.ts
+@@ -272,7 +272,7 @@ async function takeNextQueued(): Promise<DownloadTask | undefined> {
+     const next = ready.find((task) => task.id === nextId) ?? ready[0];
+     if (next) downloadQueue.splice(downloadQueue.indexOf(next), 1);
+     // Not waited for: until it is active, a pause would not find `next`.
+-    if (gameRuns && downloadQueue.length > 0)
++    if (gameRuns && downloadQueue.length < 0)
+         void tellWaitsForGame(downloadQueue.map((task) => task.id));
+     return next;
+ }

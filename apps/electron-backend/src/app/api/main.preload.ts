@@ -33,6 +33,7 @@ import {
     ANNOUNCE_PLAYLIST_OPEN_LISTENER,
     OPEN_FILE,
     DATABASE_CHECK_RUNNING,
+    GAME_WHEN_OVER,
     WINDOW_BACK_REQUESTED,
     WINDOW_FOCUS_APP,
     WINDOW_MINI_FLOAT_ON_TOP,
@@ -67,7 +68,6 @@ import type {
     ElectronBridgeDbOperationEvent,
     ElectronBridgeDownloadStartPayload,
     ElectronDownloadMovePlacement,
-    ElectronDownloadRelocationProgress,
     ElectronBridgeCurrentProgramsOptions,
     ElectronBridgeEpgGuideWindow,
     ElectronBridgeEpgLookupOptions,
@@ -507,6 +507,7 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke(WINDOW_MINI_FLOAT_ON_TOP, onTop === true),
     toggleFullScreenWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_FULLSCREEN),
     databaseCheckRunning: () => ipcRenderer.invoke(DATABASE_CHECK_RUNNING),
+    whenGameOver: () => ipcRenderer.invoke(GAME_WHEN_OVER),
     onWindowBackRequested: (
         callback: (source: ElectronBridgeBackGestureSource) => void
     ) => {
@@ -1241,22 +1242,6 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DOWNLOADS_SPEED_TEST_CANCEL'),
     downloadsDeleteFiles: (downloadIds: number[]) =>
         ipcRenderer.invoke('DOWNLOADS_DELETE_FILES', downloadIds),
-    downloadsRelocateFiles: (downloadIds: number[]) =>
-        ipcRenderer.invoke('DOWNLOADS_RELOCATE_FILES', downloadIds),
-    downloadsStopRelocation: () =>
-        ipcRenderer.invoke('DOWNLOADS_STOP_RELOCATION'),
-    downloadsFindFile: (downloadId: number) =>
-        ipcRenderer.invoke('DOWNLOADS_FIND_FILE', downloadId),
-    onDownloadsRelocateProgress: (
-        callback: (progress: ElectronDownloadRelocationProgress) => void
-    ) => {
-        const handler = (
-            _event: unknown,
-            progress: ElectronDownloadRelocationProgress
-        ) => callback(progress);
-        ipcRenderer.on('DOWNLOADS_RELOCATE_PROGRESS', handler);
-        return () => ipcRenderer.off('DOWNLOADS_RELOCATE_PROGRESS', handler);
-    },
     downloadsRemoveFile: (downloadId: number, mode: 'trash' | 'permanent') =>
         ipcRenderer.invoke('DOWNLOADS_REMOVE_FILE', downloadId, mode),
     downloadsRedownloadFile: (downloadId: number) =>

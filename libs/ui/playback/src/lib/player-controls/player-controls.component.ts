@@ -204,7 +204,6 @@ export class PlayerControlsComponent implements OnDestroy {
         menus: this.menus,
         commands: () => this.titleMemory.controller().commands,
         reveal: (options) => this.reveal(options),
-        startFormat: this.titleMemory.startFormat,
     });
     /** « Télécharger », without leaving the film (idea 146). */
     readonly download = new ControlsDownload();

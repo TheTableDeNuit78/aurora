@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-game.ts b/apps/electron-backend/src/app/events/database/download-game.ts
+index acbbe60f..ede9b87a 100644
+--- a/apps/electron-backend/src/app/events/database/download-game.ts
++++ b/apps/electron-backend/src/app/events/database/download-game.ts
+@@ -55,7 +55,7 @@ export function tellWaitsForGame(
+ 
+ export function forgetGame(): Promise<void> {
+     wantedNow.clear();
+-    return tellRows(null, eq(schema.downloads.errorMessage, WAITS_FOR_GAME));
++    return Promise.resolve();
+ }
+ 
+ /** Its word never holds the queue: unwritten, the row is only less clear. */

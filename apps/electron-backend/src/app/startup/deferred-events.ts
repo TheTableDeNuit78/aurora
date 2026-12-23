@@ -33,8 +33,9 @@ import {
     scheduleWeeklyDatabaseCheck,
 } from '../services/database-damage-check';
 import DatabaseEvents from '../events/database.events';
+import { askGameBeforeStarting } from '../events/database/download-game';
 import { showDownloadsOnIcon } from '../events/database/download-icon';
-import { settleLeftMoves } from '../events/database/download-relocate-journal';
+import { holdDownloads } from '../events/database/download-runtime';
 import {
     resetStaleDownloads,
     setMainWindow as setDownloadsMainWindow,
@@ -60,9 +61,14 @@ import {
     stopCastBeforeQuit,
 } from '../events/cast.events';
 import { registerConnectivityGuardHandlers } from '../events/connectivity-guard.events';
-import { openConnectionsAhead } from '../services/connections-ahead';
 import { traceStartupPhase } from '../services/debug-trace';
 import { databaseWorkerClient } from '../services/database-worker-client';
+import {
+    followGames,
+    isGameRunning,
+    registerGameMode,
+    stopGameMode,
+} from '../services/game/game-mode';
 import { settleHeldWrites } from '../services/held-writes';
 import {
     connectHostedTv,
@@ -130,14 +136,17 @@ export function bootstrapDeferredEvents(): void {
     registerM3uSourceProbe();
     registerSourceProbeCancellation();
     registerConnectivityGuardHandlers();
-    // Idea 172: the connection a fiche's film starts on, open before its click.
-    openConnectionsAhead();
     // 3R-FIREBASE: Settings → Backup's commands (nothing starts here).
     registerFirebaseBackupEvents();
     // 3R-FIREBASE-TOUT-PETIT: the ⚠ titles and the Home page's, for the backup.
     registerFirebaseBackupListsEvents();
     // 4-15-B: Windows says the titles he was waiting for, Aurora not in front.
     registerWaitedArrivalNotices(() => App.mainWindow);
+    // Idea 148: while he plays, the downloads wait. Windows is first asked by
+    // the first of them, never at the start.
+    registerGameMode();
+    askGameBeforeStarting(isGameRunning);
+    followGames(holdDownloads);
     DatabaseEvents.bootstrapDatabaseEvents();
     EpgEvents.bootstrapEpgEvents();
 
@@ -177,12 +186,6 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
 
     traceStartupPhase('reset-stale-downloads:done');
 
-    // Idea 145: a file the last session left between two folders. Not waited
-    // for: a sleeping disk must not hold the start.
-    void settleLeftMoves().catch((error: unknown) =>
-        console.error('[Downloads] A cut move could not be ended:', error)
-    );
-
     // 4-24 c: once a week, well after the start, the base is read whole
     // off the main process; a damage found is mended at the next start.
     scheduleWeeklyDatabaseCheck();
@@ -207,6 +210,8 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
 
 /** Tears down sessions and the DB worker; safe when nothing was started. */
 export function shutdownDeferredServices(): void {
+    // First: nothing that waits for the end of a game starts now.
+    stopGameMode();
     // A running ffmpeg would outlive Aurora on Windows.
     shutdownAudioRelay();
     // The TV's relays too; its last second was written before (will-quit).

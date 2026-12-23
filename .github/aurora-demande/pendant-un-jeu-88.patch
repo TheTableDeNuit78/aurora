@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
+index ba66687d..5df36e26 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
+@@ -59,7 +59,7 @@ export class SettingsSearchService {
+             'startup-window-mode': runtime.supportsStartupWindowMode,
+             'portal-connectivity-guard':
+                 runtime.supportsPortalConnectivityGuard,
+-            'wait-during-games': runtime.supportsWaitDuringGames,
++            'wait-during-games': false,
+             'vod-multi-source': this.vodSourceDiscovery.isAvailable,
+             'pc-layout': !this.phone(),
+             'hover-pointer': !this.fingerPhone(),

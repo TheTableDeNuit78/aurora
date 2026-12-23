@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/game/game-mode.ts b/apps/electron-backend/src/app/services/game/game-mode.ts
+index f2f322b1..ee1981a2 100644
+--- a/apps/electron-backend/src/app/services/game/game-mode.ts
++++ b/apps/electron-backend/src/app/services/game/game-mode.ts
+@@ -128,7 +128,6 @@ function end(): void {
+     tell();
+     const waiting = [...over];
+     over.clear();
+-    for (const resolve of waiting) resolve();
+ }
+ 
+ function tell(): void {

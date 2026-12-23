@@ -1,0 +1,14 @@
+diff --git a/libs/services/src/lib/runtime-capabilities.service.ts b/libs/services/src/lib/runtime-capabilities.service.ts
+index 05e50287..966aceb0 100644
+--- a/libs/services/src/lib/runtime-capabilities.service.ts
++++ b/libs/services/src/lib/runtime-capabilities.service.ts
+@@ -90,8 +90,7 @@ export class RuntimeCapabilitiesService {
+     get supportsWaitDuringGames(): boolean {
+         return (
+             this.isWindows &&
+-            this.hasElectronMethod('updateSettings') &&
+-            this.hasElectronMethod('whenGameOver')
++            this.hasElectronMethod('updateSettings')
+         );
+     }
+ 

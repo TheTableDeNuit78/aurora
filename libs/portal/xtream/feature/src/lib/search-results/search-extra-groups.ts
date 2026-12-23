@@ -1,6 +1,6 @@
 import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import { sourceDisplayName } from '@iptvnator/playlist/shared/util';
-import { keptImage, type DownloadItem } from '@iptvnator/services';
+import type { DownloadItem } from '@iptvnator/services';
 import {
     getXtreamContentRoute,
     isCatalogUnavailable,
@@ -136,9 +136,7 @@ export function matchingDownloadedSeries(
         matches.push({
             seriesXtreamId,
             title,
-            ...(posterUrl === undefined
-                ? {}
-                : { posterUrl: keptImage(members, posterUrl) ?? posterUrl }),
+            ...(posterUrl === undefined ? {} : { posterUrl }),
             episodes: members.length,
         });
     }

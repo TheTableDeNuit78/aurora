@@ -1,0 +1,14 @@
+diff --git a/apps/electron-backend/src/app/services/game/game-mode.ts b/apps/electron-backend/src/app/services/game/game-mode.ts
+index f2f322b1..75dc99fe 100644
+--- a/apps/electron-backend/src/app/services/game/game-mode.ts
++++ b/apps/electron-backend/src/app/services/game/game-mode.ts
+@@ -109,8 +109,7 @@ function look(current: GameWatch): void {
+     try {
+         now = current.look();
+     } catch (error) {
+-        console.warn('[Games] A look failed:', error);
+-        now = false;
++        now = true;
+     }
+     if (!now) {
+         end();

@@ -410,6 +410,9 @@
             "ERROR_PASSWORD_TIMEOUT": "Firebase does not answer: nothing changed, your current password still works.",
             "ERROR_UNKNOWN": "That did not work: try again."
         },
+        "CARD_GAMES": "While you play",
+        "WAIT_DURING_GAMES": "Wait until your games are over",
+        "WAIT_DURING_GAMES_DESCRIPTION": "While you play, your downloads pause, then go on by themselves once the game is over; the update of your accounts and of your guide waits too.",
         "PORTAL_CONNECTIONS": "Portal connections",
         "PORTAL_CONNECTIVITY_GUARD": "Pause requests to unavailable portals",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "After repeated connection failures, pause new account requests for 30 seconds. Try disabling this if a portal becomes unavailable intermittently. Applies after saving, without restarting.",
@@ -507,7 +510,6 @@
         "CARD_ACCOUNT_KINDS": "Account types",
         "CARD_PLAYER": "Player",
         "CARD_TRACK_LANGUAGES": "Track languages",
-        "CARD_PICTURE_FORMAT": "Picture format",
         "CARD_WATCHING": "Watching",
         "CARD_XTREAM": "Xtream",
         "CARD_GUIDE": "Guide",
@@ -721,8 +723,6 @@
         "DASHBOARD_RAIL_TMDB_RECOMMENDATIONS_DESCRIPTION": "Show recommendations based on your recently watched movies and series, matched against your libraries. Requires TMDB metadata to be enabled.",
         "DASHBOARD_RAIL_XTREAM_ADDED": "Recently added on Xtream",
         "DASHBOARD_RAIL_XTREAM_ADDED_DESCRIPTION": "Show the newest Xtream movies, series, and channels.",
-        "DASHBOARD_RAIL_ORDER": "Order of the rails",
-        "DASHBOARD_RAIL_ORDER_DESCRIPTION": "Choose what comes first on Home. A rail switched off keeps its place.",
         "VOD_AUTO_FAILOVER": "Auto-switch source on playback error",
         "VOD_AUTO_FAILOVER_DESCRIPTION": "When a movie fails to play and the same film exists in another playlist, switch to it automatically and keep the timecode. Off by default; the switch is always announced because another source can carry a different dub.",
         "PREFERRED_AUDIO_LANGUAGE": "Preferred audio language",
@@ -730,12 +730,6 @@
         "PREFERRED_SUBTITLE_LANGUAGE": "Preferred subtitle language",
         "PREFERRED_SUBTITLE_LANGUAGE_DESCRIPTION": "Subtitles in this language are picked first when a title has them.",
         "PREFERRED_LANGUAGE_NONE": "None",
-        "FILM_PICTURE_FORMAT": "Picture format of movies",
-        "FILM_PICTURE_FORMAT_DESCRIPTION": "Filled: the whole screen, the edges of the picture cut. Enlarged: the black bars inside the file cut too. A movie set by hand keeps its own.",
-        "SERIES_PICTURE_FORMAT": "Picture format of series",
-        "SERIES_PICTURE_FORMAT_DESCRIPTION": "Filled or Enlarged cuts the top and bottom of an old 4:3 series. A series set by hand keeps its own.",
-        "CHANNEL_PICTURE_FORMAT": "Picture format of channels",
-        "CHANNEL_PICTURE_FORMAT_DESCRIPTION": "Filled or Enlarged cuts the top and bottom of a 4:3 channel. A channel set by hand keeps its own.",
         "AGE_RATING_COUNTRY_LABEL": "Age rating country",
         "AGE_RATING_COUNTRY_DESCRIPTION": "Choose the country used for age classifications. Missing local ratings may use US or provider data.",
         "AGE_RATING_COUNTRY_AUTO": "Automatic — {{country}}",
@@ -1861,8 +1855,6 @@
             },
             "CHOOSE_COLUMN": "Choose",
             "CHOOSE": "Choose {{title}}",
-            "CHOOSE_FINISHED": "Choose what you finished",
-            "CHOOSE_FINISHED_HINT": "Ticks what you watched to the end. Nothing is deleted before you agree.",
             "CHOSEN_LABEL": "What is chosen",
             "CHOSEN_ONE": "1 chosen · {{size}}",
             "CHOSEN_OTHER": "{{count}} chosen · {{size}}",
@@ -1884,7 +1876,7 @@
                 "REASON": {
                     "NOT_FOUND": "already off the list",
                     "NOT_FINISHED": "download not finished",
-                    "BUSY": "download or move running",
+                    "BUSY": "download running",
                     "NOT_MEDIA": "not a video or audio file",
                     "SHARED_PATH": "also used by another download or a recording",
                     "MISSING": "file already gone from the disk",
@@ -1898,36 +1890,6 @@
             },
             "EMPTY_TITLE": "Nothing on the disk yet",
             "EMPTY_BODY": "A downloaded film or episode shows up here as soon as it is finished."
-        },
-        "RELOCATE": {
-            "ACTION": "Move to…",
-            "MOVING": "Moving “{{title}}”",
-            "STOP": "Stop",
-            "MOVED_ONE": "1 file moved to {{folder}}",
-            "MOVED_OTHER": "{{count}} files moved to {{folder}}",
-            "LEFTOVER": "the old file is open in a player: Aurora deletes it at its next start",
-            "UNMOVED_ONE": "1 file left where it was: {{reasons}}",
-            "UNMOVED_OTHER": "{{count}} files left where they were: {{reasons}}",
-            "NO_ROOM": "Nothing moved: this disk needs {{needed}} free, it has {{free}}",
-            "BUSY": "Files are already being moved",
-            "FOLDER_REFUSED": "Nothing moved: Windows refuses to write in this folder",
-            "UNAVAILABLE": "The files could not be moved",
-            "REASON": {
-                "SAME_FOLDER": "already in this folder",
-                "NO_ROOM": "no room left on the disk",
-                "TOO_LARGE": "this disk refuses files over 4 GB",
-                "STOPPED": "you stopped it",
-                "FAILED": "Windows refused the move"
-            }
-        },
-        "FIND_FILE": {
-            "ACTION": "Find the file…",
-            "ARIA": "Find the file of {{title}}",
-            "FOUND_ONE": "File found: it is in “On disk”",
-            "FOUND_OTHER": "{{count}} files found: they are in “On disk”",
-            "REFUSED": "This is not the right file: {{reason}}",
-            "SIZE_CHANGED": "it does not have the size of the downloaded file",
-            "UNAVAILABLE": "The file could not be found"
         },
         "BYTES_OF": "{{done}} of {{total}}",
         "THROUGHPUT": {
@@ -2054,6 +2016,7 @@
             "NOT_FOUND": "Your provider cannot find this file. Try again later.",
             "NOT_A_FILM": "Your provider sent a message instead of the video. Check your account, then try again.",
             "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
+            "GAME_RUNNING": "You are playing: it will start once your game is over.",
             "ACCOUNT_IN_USE": "Your account is in use, or still counts what you played last (some 5 min). It starts on its own.",
             "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
         },
@@ -2893,8 +2856,6 @@
         "PENDING": "Queued history changes: {{count}}"
     },
     "NATIVE": {
-        "MOVE_DOWNLOADS": "Move to which folder?",
-        "FIND_DOWNLOAD": "Find “{{name}}”",
         "SELECT_DOWNLOAD_FOLDER": "Select Download Folder",
         "PLAYLIST_FILES": "Playlists",
         "ALL_FILES": "All Files",

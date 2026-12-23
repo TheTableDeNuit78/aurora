@@ -106,6 +106,7 @@ export class SettingsGeneralSectionComponent {
     /** Desktop only: the window-mode select needs the main-process mirror and F11 */
     readonly supportsStartupWindowMode = input(false);
     readonly supportsPortalConnectivityGuard = input(false);
+    readonly supportsWaitDuringGames = input(false);
     /**
      * The app on the PC only: the update runs in Electron alone
      * (`xtream-daily-update-runtime.ts`); in a browser « Nouveautés » would

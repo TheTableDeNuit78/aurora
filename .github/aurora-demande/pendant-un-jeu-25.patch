@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/game/game-mode.ts b/apps/electron-backend/src/app/services/game/game-mode.ts
+index f2f322b1..72efe36a 100644
+--- a/apps/electron-backend/src/app/services/game/game-mode.ts
++++ b/apps/electron-backend/src/app/services/game/game-mode.ts
+@@ -116,7 +116,7 @@ function look(current: GameWatch): void {
+         end();
+         return;
+     }
+-    if (!running) console.log('[Games] A game runs: Aurora waits');
++    if (running) return;
+     running = true;
+     tell();
+ }

@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/game/game-watch.ts b/apps/electron-backend/src/app/services/game/game-watch.ts
+index e8b7d4c1..d1e4f8a4 100644
+--- a/apps/electron-backend/src/app/services/game/game-watch.ts
++++ b/apps/electron-backend/src/app/services/game/game-watch.ts
+@@ -67,7 +67,7 @@ export class GameWatch {
+             return false;
+         }
+         return (
+-            screen === HAS_THE_SCREEN ||
++            screen !== 5 ||
+             (screen === FILLS_THE_SCREEN && STORE_FOLDERS.test(program)) ||
+             this.isKnown(program)
+         );

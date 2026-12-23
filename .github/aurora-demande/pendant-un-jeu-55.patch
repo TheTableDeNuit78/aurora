@@ -1,0 +1,14 @@
+diff --git a/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts b/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts
+index fe3da4d0..c53bd951 100644
+--- a/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts
++++ b/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts
+@@ -39,8 +39,7 @@ function soundTracksReading(): SoundTracksReading {
+         mayRead: () =>
+             ffmpeg !== null &&
+             getFrenchContentOnlySetting() &&
+-            !hasDownloadsUnderWay() &&
+-            !gameSeen(),
++            !hasDownloadsUnderWay(),
+         notifyChanged: () => {
+             const window = App.mainWindow;
+             if (window && !window.isDestroyed())

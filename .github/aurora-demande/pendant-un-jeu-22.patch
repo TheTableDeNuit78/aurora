@@ -1,0 +1,14 @@
+diff --git a/apps/electron-backend/src/app/services/game/game-mode.ts b/apps/electron-backend/src/app/services/game/game-mode.ts
+index f2f322b1..991c5a9e 100644
+--- a/apps/electron-backend/src/app/services/game/game-mode.ts
++++ b/apps/electron-backend/src/app/services/game/game-mode.ts
+@@ -99,8 +99,7 @@ async function open(): Promise<GameWatch | null> {
+         return current;
+     } catch (error) {
+         // Without an answer, nothing waits: as before this idea.
+-        console.warn('[Games] Windows does not answer:', error);
+-        return null;
++        throw error;
+     }
+ }
+ 

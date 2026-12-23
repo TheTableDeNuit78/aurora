@@ -1,0 +1,15 @@
+diff --git a/apps/electron-backend/src/app/services/series-backdrop-fill.instance.ts b/apps/electron-backend/src/app/services/series-backdrop-fill.instance.ts
+index 552f6852..dfb0f5a3 100644
+--- a/apps/electron-backend/src/app/services/series-backdrop-fill.instance.ts
++++ b/apps/electron-backend/src/app/services/series-backdrop-fill.instance.ts
+@@ -70,8 +70,8 @@ export function startSeriesBackdropFill(): void {
+     filling = current;
+     startTimer = setTimeout(() => {
+         startTimer = null;
+-        void whenGameOver()
+-            .then(() => current.run())
++        void current
++            .run()
+             .catch((error) =>
+                 console.error('[Series backdrops] Fill failed:', error)
+             );
