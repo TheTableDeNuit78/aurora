@@ -117,6 +117,8 @@ export class AccountPosterComponent {
     readonly others = input<readonly PlaylistMeta[]>([]);
     /** Préparer re-imports the catalogue; IPTVnator offers it for Xtream accounts. */
     readonly canPrepare = input(false);
+    /** Idea 159: his things are on this PC, where one account can take them from another. */
+    readonly canTakeOver = input(false);
     /** A refresh, an import or a delete holds the account: Préparer and the bin wait. */
     readonly busy = input(false);
     /**
@@ -140,6 +142,28 @@ export class AccountPosterComponent {
      * « Ajouter un compte », only when there is something to clean (0: none).
      */
     readonly cleanCount = input(0);
+    /**
+     * Idea 159 (Hugo, 22 Dec 2026): the accounts this one can take his
+     * favourites, history and resume points from, the one ending first at
+     * the head, as their cards. Xtream only, where `canTakeOver`.
+     */
+    readonly takeoverFrom = computed(() =>
+        this.canTakeOver()
+            ? this.cards()
+                  .map(({ account }) => account)
+                  .filter((account) => isXtreamAccountPlaylist(account))
+            : []
+    );
+    /** His titles are looked for in this account's catalogue: it must be there. */
+    readonly takeoverReady = computed(() => {
+        const counts = this.catalogue();
+        return (
+            !this.busy() &&
+            !!counts &&
+            counts !== 'unknown' &&
+            counts.movies + counts.series + counts.live > 0
+        );
+    });
 
     readonly choose = output<PlaylistMeta>();
     readonly prepare = output<PlaylistMeta>();
@@ -147,6 +171,7 @@ export class AccountPosterComponent {
     readonly remove = output<PlaylistMeta>();
     readonly stopDelete = output<PlaylistMeta>();
     readonly add = output<void>();
+    readonly takeOver = output<readonly PlaylistMeta[]>();
     readonly clean = output<void>();
 
     private language(): string {

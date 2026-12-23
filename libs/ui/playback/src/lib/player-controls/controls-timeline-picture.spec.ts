@@ -23,6 +23,8 @@ import {
 
 const STREAM = 'https://provider.example/movie/u/p/1.mkv';
 const ON_DISK = `http://127.0.0.1:4100/film/${'a'.repeat(24)}/film.mkv`;
+/** The same film's picture, with the sound the relay converts. */
+const RELAYED = 'http://127.0.0.1:4200/relay/1.mp4';
 const FILM_SECONDS = 6000;
 
 /** What jsdom keeps to itself, or never does, of a video. */
@@ -84,7 +86,9 @@ describe('the film above the bar (idea 36)', () => {
         jest.useRealTimers();
     });
 
-    function bar(options: { src?: string; key?: string | null } = {}) {
+    function bar(
+        options: { src?: string; film?: string; key?: string | null } = {}
+    ) {
         const surface = document.createElement('div');
         surface.innerHTML = '<video></video>';
         const video = asFake(
@@ -101,6 +105,10 @@ describe('the film above the bar (idea 36)', () => {
         const pointerSeconds = signal<number | null>(null);
         const rest = signal<ComingFilmRest | null>(null);
         const key = signal(options.key ?? 'a film');
+        const resolvedPlayback = signal({
+            streamUrl: options.film ?? video.currentSrc,
+            title: 'A film',
+        });
         const timeline = new ControlsTimeline(state);
         const injector = createEnvironmentInjector(
             [
@@ -110,7 +118,10 @@ describe('the film above the bar (idea 36)', () => {
                     : [
                           {
                               provide: PLAYER_TITLE_SOURCE,
-                              useValue: { playbackSessionKey: key },
+                              useValue: {
+                                  playbackSessionKey: key,
+                                  resolvedPlayback,
+                              },
                           },
                       ]),
             ],
@@ -388,11 +399,25 @@ describe('the film above the bar (idea 36)', () => {
             expect(made[1].querySelector('source')).toBeNull();
         });
 
-        it('does not insist on a file it cannot read', () => {
-            const film = bar({ src: ON_DISK });
+        it('reads the file while the relay gives its sound; one it cannot read, it does not insist and shows what was seen', () => {
+            const film = bar({ src: RELAYED, film: ON_DISK });
+            film.playAt(4);
             film.pointAt(100);
+            expect(made[0].querySelector('source')?.src).toBe(ON_DISK);
+            opened(made[0]);
+            arrived(made[0]);
+            expect(film.picture()).not.toBeNull();
+            expect(drawn[1]).toEqual({ from: made[0], at: 100 });
+
             made[0].querySelector('source')?.dispatchEvent(new Event('error'));
             expect(film.pointAt(200)).toBeNull();
+            expect(film.pointAt(4)).not.toBeNull();
+            expect(made).toHaveLength(1);
+
+            // Another player than the page's own video.
+            const elsewhere = bar({ film: ON_DISK });
+            elsewhere.video.remove();
+            elsewhere.pointAt(100);
             expect(made).toHaveLength(1);
         });
 

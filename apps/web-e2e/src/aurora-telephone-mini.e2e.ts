@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
+import { importFini } from './telephone-import.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -322,6 +323,111 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
         await expect(mini(page)).toHaveCount(0);
         await expect(page.locator('video')).toHaveCount(0);
         await expect(page.locator('.mini-parking > *')).toHaveCount(0);
+    });
+});
+
+test.describe('@telephone les cases de l’Historique', () => {
+    test.skip(
+        ({ browserName }) => browserName !== 'chromium',
+        'Touch-screen emulation (isMobile) targets Chromium'
+    );
+    test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
+
+    test('un film « FR - » regardé : le nom de sa carte ; lancé de là, deux Retours, il continue en petit', async ({
+        page,
+        request,
+    }, testInfo) => {
+        test.setTimeout(150_000);
+        const langues = { username: 'langues', password: 'langues' };
+        const image = (nom: string) =>
+            page.screenshot({ path: testInfo.outputPath(nom) });
+        const film = page.locator('video[data-marque="le-film"]');
+        const heure = () =>
+            film.evaluate((v: HTMLVideoElement) => v.currentTime);
+        await request.post(
+            `${MOCK_SERVER}/reset?username=langues&password=langues`
+        );
+        await addXtreamPortal(page, langues);
+        await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
+        await page.reload();
+        await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
+        await importFini(page);
+
+        // Sa carte dans Films : le nom du fournisseur commence par « FR - ».
+        const carte = page
+            .locator('app-grid-list mat-card[title^="FR - "]')
+            .first();
+        await expect(carte).toBeVisible({ timeout: 20_000 });
+        await carte.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+        const nom = (await carte.locator('.title').innerText()).trim();
+        expect(nom).not.toBe('');
+        expect(nom).not.toMatch(/^FR/);
+        await image('historique-carte-films.png');
+
+        // Regardé jusqu'au milieu, puis fermé.
+        await carte.tap();
+        await page.waitForURL((url) => FICHE.test(url.toString()), {
+            timeout: 15_000,
+        });
+        await lire(page);
+        await film.evaluate((v: HTMLVideoElement) => {
+            v.currentTime = 14;
+        });
+        await expect.poll(heure, { timeout: 20_000 }).toBeGreaterThan(15);
+        await reduire(page);
+        await (await boutonDuMini(page, 'mini-close')).click();
+        await expect(page.locator('video')).toHaveCount(0);
+        await page.waitForTimeout(1_500);
+
+        await page.goto('/workspace/global-recent');
+        const ligne = page.locator('li.hist-row').first();
+        const reprendre = page.locator('.hist-resume__card').first();
+        await expect(ligne).toBeVisible({ timeout: 20_000 });
+        await expect(reprendre).toBeVisible({ timeout: 20_000 });
+        for (const titre of [
+            ligne.locator('.hist-title'),
+            reprendre.locator('.hist-resume__name'),
+        ]) {
+            await expect(titre).toContainText(nom);
+            await expect(
+                titre.getByTestId('history-title-language')
+            ).toHaveText(/^\s*FR\s*$/);
+            await expect(titre).not.toContainText('FR -');
+        }
+        await image('historique-nom-fr.png');
+
+        // Lancé depuis l'Historique, puis deux Retours d'Android.
+        await reprendre.tap();
+        await expect(async () => {
+            if (!(await page.locator('video').count())) {
+                await page
+                    .locator('[data-testid="vod-primary-action"]')
+                    .tap({ timeout: 1_500 });
+            }
+            await expect(page.locator('video')).toHaveCount(1, {
+                timeout: 5_000,
+            });
+        }).toPass({ timeout: 30_000 });
+        await page.locator('video').evaluate((v: HTMLVideoElement) => {
+            v.setAttribute('data-marque', 'le-film');
+            v.loop = true;
+            v.currentTime = 2;
+        });
+        await expect.poll(heure, { timeout: 20_000 }).toBeGreaterThan(3);
+        await image('historique-lecture.png');
+
+        await page.goBack();
+        await expect(mini(page)).toBeVisible();
+        await expect(film).toHaveCount(1);
+        await image('historique-retour-1.png');
+
+        await page.goBack();
+        await expect(ligne).toBeVisible();
+        await expect(mini(page)).toBeVisible();
+        await expect(film).toHaveCount(1);
+        const ici = await heure();
+        await expect.poll(heure).toBeGreaterThan(ici + 1);
+        await image('historique-retour-2.png');
     });
 });
 

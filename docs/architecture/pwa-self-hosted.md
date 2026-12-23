@@ -90,8 +90,10 @@ Angular emits hashed font and media assets under `dist/apps/web/media/`.
 Icons are inline SVG from the icon registry, not a font.
 
 No build makes a service worker (see below). Electron still clears legacy
-`serviceworkers` and `cachestorage` storage from its default session before
-loading the packaged renderer, without clearing unrelated app storage.
+`serviceworkers` and `cachestorage` storage from its default session, without
+clearing unrelated app storage — once the packaged renderer has loaded, never
+before it: a `file://` page has no service worker, and waiting for the clearing
+only kept the window hidden longer at each start.
 
 `web:serve-static` serves `dist/apps/web` and builds with `web:build:pwa`, so it
 exercises the same output layout as the hosted PWA. If Nx daemon state returns stale

@@ -100,12 +100,14 @@ export function injectSearchOnTv(
         injector.get(SettingsStore).resolvedEpgOffsetMinutes();
     const isSearched = () => page.live() && page.term().length >= MIN_LETTERS;
 
-    // The page's first term is read at once: Back from the channel finds the
-    // group where it was.
-    let pause = 0;
+    // Back from the channel: the page opens on titles found before, and finds
+    // the group where it was at once. Never a term being typed: read at its
+    // third letter, the guide was read twice.
+    let foundBefore: string | null | undefined;
     effect((onCleanup) => {
         languageChanges();
         const term = page.term();
+        if (foundBefore === undefined) foundBefore = page.answeredTerm();
         const playlistId = page.playlistId();
         const excludeHidden = page.excludeHidden();
         const search = window.electron?.dbSearchProgrammes;
@@ -113,8 +115,9 @@ export function injectSearchOnTv(
         if (page.answeredTerm() !== term) return;
         if (!injector.get(EpgPreferencesService).enabled()) return;
         let current = true;
+        const pause = term === foundBefore ? 0 : ON_TV_PAUSE_MS;
         const timer = setTimeout(async () => {
-            pause = ON_TV_PAUSE_MS;
+            foundBefore = null;
             try {
                 const hits = await search({
                     playlistId,

@@ -12,7 +12,6 @@ import {
 import { Router, RouterOutlet } from '@angular/router';
 import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
-import { TranslateService } from '@ngx-translate/core';
 import {
     EpgProgressService,
     EpgRuntimeBridgeService,
@@ -32,7 +31,6 @@ import {
 } from '@iptvnator/services';
 import {
     AUTO_UPDATE_PLAYLISTS,
-    Language,
     Settings,
     STORE_KEY,
     createDevLogger,
@@ -99,7 +97,6 @@ export class AppComponent implements OnInit {
     private epgService = inject(EpgService);
     private router = inject(Router);
     private store = inject(Store);
-    private translate = inject(TranslateService);
     private settingsService = inject(SettingsService);
     private settingsStore = inject(SettingsStore);
     private readonly epgSources = inject(EpgSourceSettingsService);
@@ -107,12 +104,6 @@ export class AppComponent implements OnInit {
     private playlistOpenRequests = inject(PlaylistOpenRequestService);
     private hostedMirrorIncoming = inject(HostedMirrorIncomingService);
     private runtime = inject(RuntimeCapabilitiesService);
-
-    /**
-     * Fallback for a key not translated yet: English, the reference every
-     * key is written in first. The language shown is set in `ngOnInit`.
-     */
-    private readonly DEFAULT_LANG = Language.ENGLISH;
 
     constructor() {
         startAppMenuActions();
@@ -152,10 +143,12 @@ export class AppComponent implements OnInit {
 
     ngOnInit() {
         this.store.dispatch(PlaylistActions.loadPlaylists());
-        this.translate.setDefaultLang(this.DEFAULT_LANG);
         // Show the remembered language (French on a first start, choice
-        // C33 A) right away instead of the English fallback while the saved
-        // settings load; their language, read next, wins if it differs.
+        // C33 A) right away while the saved settings load; their language,
+        // read next, wins if it differs. No English fallback is set here:
+        // French has every key (french-only.spec.ts), and its file (188 KB)
+        // was read at each launch, then every text on screen worked out a
+        // second time. AppDateLocaleService asks for it if a file fails.
         void this.dateLocales.use(getInitialLanguage());
 
         this.initSettings();

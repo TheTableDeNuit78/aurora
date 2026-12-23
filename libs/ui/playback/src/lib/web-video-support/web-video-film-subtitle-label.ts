@@ -37,7 +37,7 @@ export function filmSubtitleLanguage(
  * (« French SDH - SubRip » → « Français · SDH », 3R-NOMS-PISTES-REDITE-F5).
  */
 export function filmSubtitleLabel(
-    described: Pick<AudioRelaySubtitleTrack, 'language' | 'title'>,
+    described: AudioRelaySubtitleTrack,
     locale: string
 ): string {
     const raw = textOf(described.language).trim();

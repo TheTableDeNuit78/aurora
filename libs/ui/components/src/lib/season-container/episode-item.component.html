@@ -131,7 +131,7 @@
                 }
             }
         </div>
-        @if (onDisk() && !row) {
+        @if (fileMark() && !row) {
             <ng-container [ngTemplateOutlet]="onDiskMark" />
         }
         @if (!bare() && details?.plot) {
@@ -141,16 +141,18 @@
 </div>
 
 <ng-template #onDiskMark>
-    <small class="episode-item__on-disk" data-testid="episode-on-disk">{{
-        'DOWNLOADS.ON_DISK' | translate
-    }}</small>
+    @if (fileMark(); as mark) {
+        <small class="episode-item__on-disk" [attr.data-testid]="mark.testId">{{
+            mark.key | translate: { percent: mark.percent }
+        }}</small>
+    }
 </ng-template>
 
 @if (row) {
     <!-- The old sheet's two columns: the state (96 px: « Sur le disque »,
          written, not only shown on hover) and the time (58 px). -->
     <span class="episode-item__state">
-        @if (onDisk()) {
+        @if (fileMark()) {
             <ng-container [ngTemplateOutlet]="onDiskMark" />
         }
     </span>
@@ -233,46 +235,61 @@
         <mat-icon svgIcon="more_horiz" />
     </button>
     <mat-menu #episodeMenu="matMenu" xPosition="before">
-        @if (phone()) {
+        <ng-template matMenuContent>
+            @if (phone()) {
+                <button
+                    mat-menu-item
+                    data-testid="episode-menu-watched"
+                    (click)="watchedToggled.emit()"
+                >
+                    <mat-icon
+                        [svgIcon]="watched() ? 'check_circle' : 'check'"
+                    />
+                    <span>{{ watchedLabel }}</span>
+                </button>
+            }
+            @if (downloadPresenter.pc.of(item)?.action; as toPc) {
+                <button
+                    mat-menu-item
+                    data-testid="episode-menu-to-pc"
+                    [disabled]="toPc.busy"
+                    (click)="downloadPresenter.pc.run(item)"
+                >
+                    <mat-icon [svgIcon]="toPc.icon" />
+                    <span>{{ toPc.key | translate }}</span>
+                </button>
+            }
+            @if (inProgress()) {
+                <button
+                    mat-menu-item
+                    data-testid="episode-play-from-beginning"
+                    (click)="restartRequested.emit()"
+                >
+                    <mat-icon svgIcon="replay" />
+                    <span>{{
+                        'PORTALS.DETAIL.PLAY_FROM_BEGINNING' | translate
+                    }}</span>
+                </button>
+            }
+            @if (canCast()) {
+                <button
+                    mat-menu-item
+                    data-testid="episode-send-to-tv"
+                    [attr.title]="'CAST.SEND_EPISODE_HINT' | translate"
+                    (click)="castRequested.emit()"
+                >
+                    <mat-icon svgIcon="cast" />
+                    <span>{{ 'CAST.SEND' | translate }}</span>
+                </button>
+            }
             <button
                 mat-menu-item
-                data-testid="episode-menu-watched"
-                (click)="watchedToggled.emit()"
+                data-testid="episode-info-button"
+                (click)="infoRequested.emit(episodeMoreButton)"
             >
-                <mat-icon [svgIcon]="watched() ? 'check_circle' : 'check'" />
-                <span>{{ watchedLabel }}</span>
+                <mat-icon svgIcon="info_outline" />
+                <span>{{ 'PORTALS.EPISODE_INFO' | translate }}</span>
             </button>
-        }
-        @if (inProgress()) {
-            <button
-                mat-menu-item
-                data-testid="episode-play-from-beginning"
-                (click)="restartRequested.emit()"
-            >
-                <mat-icon svgIcon="replay" />
-                <span>{{
-                    'PORTALS.DETAIL.PLAY_FROM_BEGINNING' | translate
-                }}</span>
-            </button>
-        }
-        @if (canCast()) {
-            <button
-                mat-menu-item
-                data-testid="episode-send-to-tv"
-                [attr.title]="'CAST.SEND_EPISODE_HINT' | translate"
-                (click)="castRequested.emit()"
-            >
-                <mat-icon svgIcon="cast" />
-                <span>{{ 'CAST.SEND' | translate }}</span>
-            </button>
-        }
-        <button
-            mat-menu-item
-            data-testid="episode-info-button"
-            (click)="infoRequested.emit(episodeMoreButton)"
-        >
-            <mat-icon svgIcon="info_outline" />
-            <span>{{ 'PORTALS.EPISODE_INFO' | translate }}</span>
-        </button>
+        </ng-template>
     </mat-menu>
 </div>

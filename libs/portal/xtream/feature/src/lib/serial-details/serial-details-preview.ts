@@ -1,4 +1,7 @@
-import type { XtreamSerieItem } from '@iptvnator/shared/interfaces';
+import {
+    readProviderPictures,
+    type XtreamSerieItem,
+} from '@iptvnator/shared/interfaces';
 import type { SheetRowExtras } from '../vod-details/sheet-row-extras';
 import { yearInTitle } from '../vod-details/vod-details-preview';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
@@ -49,7 +52,7 @@ export function seriesCatalogPreview(
     if (!row || !name) return null;
     const backdrop =
         text(row.backdrop_url) ??
-        text(row.backdrop_path?.[0]) ??
+        readProviderPictures(row.backdrop_path)[0] ??
         text(extras?.backdrop_url);
     return {
         series_id: id,

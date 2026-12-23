@@ -511,8 +511,16 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             const adresse = page.url();
             await tri.tap();
             await expect(feuille).toBeVisible();
+            await page.screenshot({
+                path: test.info().outputPath('retour-tri-ouverte.png'),
+                animations: 'disabled',
+            });
             await demanderDeFermer(page);
             await expect(feuille).toHaveCount(0);
+            await page.screenshot({
+                path: test.info().outputPath('retour-tri-fermee.png'),
+                animations: 'disabled',
+            });
             expect(page.url()).toBe(adresse);
             await expect(tri).toHaveText(/^\s*Nom \(A→Z\)\s*$/);
 
@@ -569,6 +577,10 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             await doigtAppuye(page, b.x + b.width / 2, b.y + b.height / 3);
             const masquer = page.getByTestId('catalog-card-hide');
             await expect(masquer).toBeVisible();
+            await page.screenshot({
+                path: test.info().outputPath('doigt-appuye-menu.png'),
+                animations: 'disabled',
+            });
             // Le doigt levé n'a pas ouvert la fiche dessous.
             expect(page.url()).toBe(adresse);
 
@@ -840,8 +852,18 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             const adresse = page.url();
             await liste.tap();
             await expect(pageCategories).toHaveClass(/drawer-open/);
+            await page.waitForTimeout(500);
+            await page.screenshot({
+                path: test.info().outputPath('retour-categories-ouverte.png'),
+                animations: 'disabled',
+            });
             await demanderDeFermer(page);
             await expect(pageCategories).not.toHaveClass(/drawer-open/);
+            await page.waitForTimeout(500);
+            await page.screenshot({
+                path: test.info().outputPath('retour-categories-fermee.png'),
+                animations: 'disabled',
+            });
             expect(page.url()).toBe(adresse);
 
             // La barre du bas reste utilisable : Séries, d'un toucher.
@@ -915,6 +937,13 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
                 path: test.info().outputPath('plateformes-tel-toutes.png'),
                 animations: 'disabled',
             });
+            await titres
+                .first()
+                .evaluate((e) => e.scrollIntoView({ block: 'center' }));
+            await page.screenshot({
+                path: test.info().outputPath('plateforme-avant-liste.png'),
+                animations: 'disabled',
+            });
 
             // La feuille : celles que TMDB dit en France, la boutique ôtée ;
             // son titre nomme JustWatch, la condition de TMDB.
@@ -948,6 +977,13 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
                 path: test.info().outputPath('plateformes-tel-netflix.png'),
                 animations: 'disabled',
             });
+            await titres
+                .first()
+                .evaluate((e) => e.scrollIntoView({ block: 'center' }));
+            await page.screenshot({
+                path: test.info().outputPath('plateforme-netflix-liste.png'),
+                animations: 'disabled',
+            });
 
             // « Toutes » rend la liste d'avant.
             await pastille.tap();
@@ -956,6 +992,13 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             await expect(titres).toHaveText(toutes);
             await expect(pastille).toHaveText(/^\s*Plateforme\s*$/);
             await expect(tri).toBeVisible();
+            await titres
+                .first()
+                .evaluate((e) => e.scrollIntoView({ block: 'center' }));
+            await page.screenshot({
+                path: test.info().outputPath('plateforme-toutes-liste.png'),
+                animations: 'disabled',
+            });
 
             // Sur un grand écran, la même page a la rangée de boutons sous
             // son titre, comme l'app du PC : la vitrine n'est qu'à eux deux.

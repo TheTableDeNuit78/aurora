@@ -39,9 +39,10 @@ export interface EpgQueueEntry {
  *
  * On each `enqueue()`, the service first batch-fetches the locally
  * parsed XMLTV current-program for every entry that has an
- * `epgChannelId` (one IPC, one SQL query). Hits are used immediately,
- * either as the answer (when `preferUploadedEpgOverXtream` is on) or as
- * a fallback when the per-stream Xtream API call returns no programs.
+ * `epgChannelId` (one IPC, one SQL query). Hits are shown at once: as
+ * the answer when `preferUploadedEpgOverXtream` is on, otherwise until
+ * the per-stream Xtream API call answers — and for good when it returns
+ * no programs.
  *
  * Because the XMLTV pre-fetch is async, two overlapping `enqueue` calls
  * (e.g. fast viewport scroll) could otherwise interleave and let an
@@ -94,6 +95,8 @@ export class EpgQueueService implements OnDestroy {
     private readonly invalidationEpoch = new Map<number, number>();
     private readonly epgChannelByStreamId = new Map<number, string>();
     private readonly xmltvPreviewByStreamId = new Map<number, EpgItem>();
+    /** Shown from this PC's guide, the provider's answer still to come. */
+    private readonly awaitingProvider = new Set<number>();
     private visibleSet = new Set<number>();
     private processing = false;
     private enqueueGeneration = 0;
@@ -141,6 +144,7 @@ export class EpgQueueService implements OnDestroy {
         this.stateOffsetMinutes = current;
         this.cache.clear();
         this.failureTimestamps.clear();
+        this.awaitingProvider.clear();
     }
 
     /**
@@ -159,6 +163,7 @@ export class EpgQueueService implements OnDestroy {
         this.failureTimestamps.delete(streamId);
         this.epgChannelByStreamId.delete(streamId);
         this.xmltvPreviewByStreamId.delete(streamId);
+        this.awaitingProvider.delete(streamId);
         this.inFlight.delete(streamId);
         this.invalidationEpoch.set(
             streamId,
@@ -262,22 +267,39 @@ export class EpgQueueService implements OnDestroy {
         const preferUploaded =
             this.settingsStore.preferUploadedEpgOverXtream?.() ?? false;
 
-        const ids: number[] = [];
-        for (const entry of normalized) {
-            if (!this.shouldFetch(entry.streamId)) continue;
+        const ids = new Set<number>();
+        const onThisPc: { streamId: number; items: EpgItem[] }[] = [];
+        for (const { streamId } of normalized) {
+            if (!this.shouldFetch(streamId)) continue;
 
-            if (preferUploaded) {
-                const xmltv = this.xmltvPreviewByStreamId.get(entry.streamId);
-                if (xmltv) {
-                    this.recordSuccess(entry.streamId, [xmltv]);
-                    continue;
-                }
+            const xmltv = this.xmltvPreviewByStreamId.get(streamId);
+            if (xmltv && preferUploaded) {
+                this.recordSuccess(streamId, [xmltv]);
+                continue;
             }
+            if (xmltv) onThisPc.push({ streamId, items: [xmltv] });
 
-            ids.push(entry.streamId);
+            ids.add(streamId);
+        }
+        // A row already showing this PC's guide looks answered to its list,
+        // which asks for the others only: still on screen, it stays queued.
+        for (const streamId of this.awaitingProvider) {
+            if (!this.visibleSet.has(streamId)) {
+                this.awaitingProvider.delete(streamId);
+            } else if (this.shouldFetch(streamId)) {
+                ids.add(streamId);
+            }
         }
 
-        this.queue = ids;
+        this.queue = [...ids];
+
+        // The provider is asked two channels at a time, 0.2 s apart; what
+        // this PC's guide says for all of them is here now
+        // (5-DIRECT-PROGRAMMES-GUIDE-DU-PC-F3).
+        for (const preview of onThisPc) {
+            this.awaitingProvider.add(preview.streamId);
+            this.epgResult$.next(preview);
+        }
 
         if (!this.processing) {
             this.processQueue(credentials);
@@ -535,6 +557,7 @@ export class EpgQueueService implements OnDestroy {
         const previous = this.cache.get(streamId)?.data;
         this.cache.set(streamId, { data: items, timestamp: Date.now() });
         this.failureTimestamps.delete(streamId);
+        this.awaitingProvider.delete(streamId);
 
         if (previous && previous.length === 0 && items.length === 0) {
             return;

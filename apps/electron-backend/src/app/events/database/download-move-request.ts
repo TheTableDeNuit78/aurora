@@ -1,7 +1,6 @@
 import type { ElectronDownloadMoveResult } from '@iptvnator/shared/interfaces';
 import { getDatabase } from '../../database/connection';
 import type { DownloadDirectoryAuthorizer } from './download-directory-authorization';
-import { startDuringGame } from './download-game';
 import {
     isMovePlacement,
     placeInQueue,
@@ -38,8 +37,6 @@ export async function moveDownloadRequest(
         return { error: 'Invalid download move', success: false };
     }
     const id = downloadId as number;
-    // Idea 148: he wants it now, even while he plays.
-    if (placement.position === 'first') await startDuringGame(id);
     const db = await getDatabase();
     const waiting = await readWaitingDownloads(db);
     const order = placeInQueue(

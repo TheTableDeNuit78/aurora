@@ -25,7 +25,9 @@ class StubPlayerComponent {
     readonly episodeMetadata = input<unknown>(null);
     readonly seriesTitle = input<string | null>(null);
     readonly seriesNavigation = input<unknown>(null);
-    readonly timeUpdate = output<{ currentTime: number; duration: number }>();
+    readonly hearTime = input<
+        ((event: { currentTime: number; duration: number }) => void) | null
+    >(null);
     readonly closed = output<void>();
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
@@ -146,7 +148,7 @@ export function registerOfflinePlaybackCases(
             );
             expect(playDownload).not.toHaveBeenCalled();
 
-            player()?.timeUpdate.emit({ currentTime: 125, duration: 5_400 });
+            player()?.hearTime()?.({ currentTime: 125, duration: 5_400 });
             expect(positions.savePlaybackPosition).toHaveBeenCalledWith(
                 'playlist-a',
                 expect.objectContaining({

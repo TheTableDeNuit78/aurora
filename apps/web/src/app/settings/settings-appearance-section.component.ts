@@ -1,22 +1,15 @@
 import {
-    afterNextRender,
     ChangeDetectionStrategy,
     Component,
-    ElementRef,
     inject,
-    Injector,
     input,
     output,
-    signal,
     ViewEncapsulation,
 } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
@@ -34,6 +27,7 @@ import { fingerPhone, touchPhone } from '@iptvnator/workspace/shell/util';
 import { CoverSizeOption } from './settings.models';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import { SettingChangedDirective } from './setting-changed.directive';
+import { SettingsOrderListComponent } from './settings-order-list.component';
 
 /** Each screen of the top bar by the name the bar writes. */
 export const BAR_SCREEN_LABEL_KEYS: Readonly<Record<BarScreenKey, string>> = {
@@ -46,23 +40,15 @@ export const BAR_SCREEN_LABEL_KEYS: Readonly<Record<BarScreenKey, string>> = {
     history: 'WORKSPACE.SHELL.BAR.HISTORY',
 };
 
-/** The last move, for the screen reader: the screen and its new place. */
-interface BarScreenMove {
-    readonly key: BarScreenKey;
-    readonly place: number;
-}
-
 @Component({
     selector: 'app-settings-appearance-section',
     imports: [
         SettingChangedDirective,
+        SettingsOrderListComponent,
         ReactiveFormsModule,
-        MatButtonModule,
         MatFormFieldModule,
-        MatIconModule,
         MatSelectModule,
         MatSlideToggleModule,
-        MatTooltipModule,
         TranslateModule,
         RadioGroupDirective,
         RadioOptionDirective,
@@ -71,14 +57,12 @@ interface BarScreenMove {
     // per component, never in the root injector (ui:form-field-defaults).
     providers: [provideFormFieldDefaults()],
     templateUrl: './settings-appearance-section.component.html',
-    styleUrls: ['./_theme-picker.scss', './_bar-order.scss'],
+    styleUrl: './_theme-picker.scss',
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { style: 'display: contents' },
 })
 export class SettingsAppearanceSectionComponent {
-    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-    private readonly injector = inject(Injector);
     private readonly runtime = inject(RuntimeCapabilitiesService);
 
     readonly form = input.required<FormGroup>();
@@ -88,7 +72,7 @@ export class SettingsAppearanceSectionComponent {
     readonly barOrderChange = output<BarScreenKey[]>();
 
     readonly barScreenLabelKeys = BAR_SCREEN_LABEL_KEYS;
-    readonly barScreenMoved = signal<BarScreenMove | null>(null);
+    readonly barOrigin = BAR_SCREEN_DEFAULT_ORDER;
 
     /**
      * A phone held upright shows the size and a chevron, its four steps
@@ -120,63 +104,17 @@ export class SettingsAppearanceSectionComponent {
         );
     }
 
-    /**
-     * The screens the list shows, in the staged order: « Téléchargements »
-     * only where the bar has it (the PC app). The section re-renders on
-     * every form event, so this follows Discard and the reset.
-     */
+    /** The staged order; the section re-renders on every form event, so
+     * this follows Discard and the reset. */
+    barOrder(): BarScreenKey[] {
+        return normalizeBarOrder(this.form().value.barOrder);
+    }
+
+    /** The screens the list shows: « Téléchargements » only where the bar
+     * has it (the PC app). */
     barScreens(): BarScreenKey[] {
-        return normalizeBarOrder(this.form().value.barOrder).filter(
+        return this.barOrder().filter(
             (key) => key !== 'downloads' || this.runtime.supportsDownloads
         );
-    }
-
-    isDefaultBarOrder(): boolean {
-        return (
-            JSON.stringify(normalizeBarOrder(this.form().value.barOrder)) ===
-            JSON.stringify(BAR_SCREEN_DEFAULT_ORDER)
-        );
-    }
-
-    /**
-     * Swaps a screen with its shown neighbour (a hidden one, Téléchargements
-     * off the PC, keeps its place), then keeps the keyboard on the moved
-     * screen: on the same arrow, or the other one once it reached an end.
-     */
-    moveBarScreen(key: BarScreenKey, step: -1 | 1): void {
-        const shown = this.barScreens();
-        const from = shown.indexOf(key);
-        const neighbour = shown[from + step];
-        if (from === -1 || neighbour === undefined) return;
-        const order = normalizeBarOrder(this.form().value.barOrder);
-        // Both places read before either is written: once the first is,
-        // the neighbour's name stands twice and `indexOf` finds the wrong one.
-        const at = order.indexOf(key);
-        const to = order.indexOf(neighbour);
-        order[at] = neighbour;
-        order[to] = key;
-        this.barOrderChange.emit(order);
-        this.barScreenMoved.set({ key, place: from + step + 1 });
-        afterNextRender(() => this.focusMove(key, step), {
-            injector: this.injector,
-        });
-    }
-
-    resetBarOrder(): void {
-        this.barScreenMoved.set(null);
-        this.barOrderChange.emit([...BAR_SCREEN_DEFAULT_ORDER]);
-    }
-
-    private focusMove(key: BarScreenKey, step: -1 | 1): void {
-        const item = this.host.nativeElement.querySelector(
-            `[data-bar-screen="${key}"]`
-        );
-        const same = item?.querySelector<HTMLButtonElement>(
-            `[data-move="${step < 0 ? 'up' : 'down'}"]`
-        );
-        const other = item?.querySelector<HTMLButtonElement>(
-            `[data-move="${step < 0 ? 'down' : 'up'}"]`
-        );
-        (same && !same.disabled ? same : other)?.focus();
     }
 }

@@ -150,9 +150,13 @@ export class DownloadOfflinePlaybackService {
         return { success: true };
     }
 
-    timeUpdate(event: { currentTime: number; duration: number }): void {
+    /** A function of its own: the player's `hearTime` is handed it. */
+    readonly timeUpdate = (event: {
+        currentTime: number;
+        duration: number;
+    }): void => {
         this.writer.handleTimeUpdate(event);
-    }
+    };
 
     /** What plays next by itself, when the setting allows it. */
     ended(): OfflineDetailItem | null {

@@ -8,7 +8,9 @@
 >
     <div class="now-playing__body">
         <div class="now-playing__eyebrow">
-            @if (logoUrl(); as logo) {
+            <!-- One picture per address: the last channel's logo stayed beside
+                 the next one's name until the new one came. -->
+            @for (logo of logoAddresses(); track logo) {
                 <img
                     class="now-playing__logo"
                     [src]="logo"

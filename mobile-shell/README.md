@@ -35,6 +35,7 @@ SA classe, sans toucher `MainActivity` ni `TvShellBridge` :
   s'est fermée ;
 - `AppPage` : la page « L'app » des Réglages ;
 - `AppUpdate` : une version plus neuve, de la page ou de l'app ; `CalmMode` : la page calmée quand le téléphone chauffe ou se vide ;
+- `PhoneNetwork` : le réseau du téléphone, le seul endroit qui le connaît ;
 - `PosterCache` : la place des affiches gardées (100 Mo, dès la version 151 de la page d'Android) ;
 - `TextSize` : la taille des caractères du téléphone, suivie jusqu'à 130 % (le texte seul, jamais les cadres ni les icônes) ;
 - `WebLinks` : une adresse hors de l'app (un lien touché, ou « openLink ») ; « openTrailer », une bande-annonce que YouTube
@@ -137,6 +138,11 @@ sa source et sa place.
 n'en sait rien : l'app le lui dit (« calm ») quand ça change, et à chaque page neuve. La page le lit dans `PHONE_CALM`, ses
 feuilles dans la classe `phone-calm` : plus de flou, la vitrine à l'arrêt, aucune fiche demandée d'avance. Rien ne disparaît.
 
+**Le réseau** (`PhoneNetwork`) : la page sait seulement qu'il y en a un. L'app lui dit (« network »), quand ça change et à chaque
+page neuve : s'il mène à Internet (`none`, `signIn` pour un Wi-Fi d'hôtel pas encore ouvert, `unproven`, `internet`), s'il est
+compté, si c'est celui d'un autre pays, si « Économiseur de données » est allumé. Un VPN sur un Wi-Fi n'est pas compté, une 5G
+illimitée non plus. La page le lit par `onCountedNetwork()` et `savesData()` (`phone-network.ts`), jamais « Wi-Fi ou pas ».
+
 Un second processus (`android:process`) relancerait `ShellApp`, donc un second serveur, sur un autre port, sans les données.
 
 ## Les dossiers
@@ -159,20 +165,21 @@ cd mobile-shell/android && ./gradlew :backend:check :app:assembleRelease -PtestK
 
 `-PtestKey` signe avec la clé d'essai publique (`app/debug.keystore`), et la version finit par « -essai ». Sans lui, il
 faut la vraie clé, par quatre variables : `TVSHELL_KEYSTORE_PATH`, `TVSHELL_KEYSTORE_PASSWORD`, `TVSHELL_KEY_ALIAS`,
-`TVSHELL_KEY_PASSWORD` ; sinon la fabrication s'arrête. L'app vise Android 16, accepte Android 14 et plus, pour une
+`TVSHELL_KEY_PASSWORD` ; sinon la fabrication s'arrête. L'app d'essai se ferme dès que son écran attend le réseau ou
+une base de données (`ScreenThread.java`) : un essai la voit alors tomber, et sa panne dit où. L'app vise Android 16, accepte Android 14 et plus, pour une
 seule puce (`arm64-v8a`).
 
 - `./gradlew :backend:check` : les quatorze suites du serveur.
 - `node mobile-shell/tests/release-key.mjs` : la fabrication refuse sans la clé.
 - `node mobile-shell/tools/check-apk.mjs <app.apk>` : lit l'app construite et la refuse si elle demande un accord ou
   porte un service qui n'est pas dans `tools/apk-rights.json`, si elle dit ou montre « IPTVnator », s'il manque une
-  licence, ou si elle cherche ses mises à jour ailleurs que chez nous. `ANDROID_HOME` donné ; ses essais :
+  licence, si elle cherche ses mises à jour ailleurs que chez nous, ou si un morceau natif (le décodeur) ne s'ouvrirait pas
+  sur un téléphone à pages de 16 Ko. `ANDROID_HOME` donné ; ses essais :
   `node --test mobile-shell/tools/*.test.mjs`.
 - `node --test mobile-shell/tests/*.test.mjs` : le manifeste, le serveur en Node et le faux fournisseur.
 - `node mobile-shell/tests/android-bridge.mjs emulator-5554` (et les autres `android-*.mjs`) : sur un téléphone
-  simulé, l'app déjà posée, `ANDROID_HOME` donné. `android-decodertest.mjs` et `android-film.mjs` (le lecteur d'Android sous la
-  page) fabriquent leurs films avec `ffmpeg-static` ; le premier demande un téléphone qui donne les droits « root » (une
-  image `google_apis`) ;
+  simulé, l'app déjà posée, `ANDROID_HOME` donné. `android-decodertest.mjs` fabrique ses films avec `ffmpeg-static` et
+  demande un téléphone qui donne les droits « root » (une image `google_apis`) ;
   `android-media-buttons.mjs` et `android-calm.mjs` n'ont pas besoin du faux fournisseur. `android-page-update.mjs` non plus :
   il demande la clé d'essai, « root », JDK 17 et le port 43390 libre, où il fait le faux GitHub. `android-asleep.mjs` compte ce
   que l'app coûte cachée, une minute ; `ASLEEP_SECONDS=660` attend aussi que les boutons d'un film en pause s'en aillent.

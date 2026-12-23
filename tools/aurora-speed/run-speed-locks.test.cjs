@@ -30,6 +30,7 @@ const BENCHES = {
     'refresh-click-speed.sh': 'clic',
     'epg-refresh-speed.sh': 'guide',
     'card-titles-speed.sh': 'noms',
+    'engine-speed.sh': 'moteur',
 };
 const SIX_PASSES = Array(6).fill('passage');
 const THREE_PASSES = Array(3).fill('passage-series');
@@ -57,6 +58,7 @@ const EVERYTHING = [
     ...CHANNEL,
     ...SCROLLED,
     'noms',
+    'moteur',
 ];
 
 const CEILINGS = [
@@ -65,6 +67,7 @@ const CEILINGS = [
     'card-titles-ceilings-f5.json',
     'lecteur-ceilings-f5.json',
     'chaine-ceilings-f5.json',
+    'engine-ceilings-f5.json',
     'defile-ceilings-f3.json',
     'refresh-click-ceilings-f3.json',
     'background-click-ceilings-f3.json',
@@ -91,7 +94,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
         for (const [file, name] of Object.entries(BENCHES)) {
             fs.writeFileSync(
                 path.join(speed, file),
-                `nom=${name}\n[ -n "\${MESURE_SERIES_D_ABORD:-}" ] && nom=$nom-series\n` +
+                `nom=${name}\n[ -n "\${PASS_MALGRE:-}" ] || nom=$nom-qui-s-arrete\n[ -n "\${MESURE_SERIES_D_ABORD:-}" ] && nom=$nom-series\n` +
                     `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = measure-m3u.cjssemer-m3u.cjs ] && nom=$nom-m3u-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = gestures-f6/measure-suite-4.cjsgestures-f6/semer.cjs ] && nom=$nom-cadre-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = gestures-f6/measure-suite-5.cjs ] && nom=$nom-colonne-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
@@ -170,6 +173,7 @@ test('the code of a part that fell comes out, alone or among all', () => {
     assert.equal(run([], { 'juge-defile': 1 }).code, 1);
     assert.equal(run(['--parties=defile'], { 'passages-defile': 1 }).code, 4);
     assert.equal(run([], { noms: 1 }).code, 1);
+    assert.equal(run([], { moteur: 1 }).code, 1);
     assert.equal(run([], { 'juge-lecteur': 1 }).code, 1);
     assert.equal(run(['--parties=lecteur'], { 'passages-lecteur': 1 }).code, 4);
     assert.equal(run(['--parties=ecrans'], { passage: 6 }).code, 4);
@@ -180,9 +184,10 @@ test('a part without its ceilings says so, measures nothing and holds no other p
         'gestes',
         'direct',
         'chaine',
-        'defile',
         'noms',
         'lecteur',
+        'moteur',
+        'defile',
     ]) {
         const r = run([`--parties=import,${part}`], { import: 1 }, []);
         assert.deepEqual(r.ran, ['import'], r.out);

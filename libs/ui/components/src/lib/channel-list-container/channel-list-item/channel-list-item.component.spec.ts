@@ -352,24 +352,61 @@ describe('ChannelListItemComponent', () => {
         expect(fixture.nativeElement.querySelector('.channel-logo')).toBeNull();
     });
 
-    it('falls back to the letters when the logo fails to load', () => {
+    // 5-CHAINES-LETTRES-AVANT-LOGO-F8: a site that no longer answers (6 462 of
+    // Hugo's 21 850 logos) left the slot empty for 21 s.
+    it("shows the channel's letters until its logo has painted, and once it failed", () => {
+        const root = fixture.nativeElement as HTMLElement;
+        const logo = () => root.querySelector<HTMLElement>('.channel-logo');
+        const waiting = () => root.querySelector('.channel-logo-waiting');
+        const letters = () =>
+            root.querySelector('.channel-logo-fallback')?.textContent?.trim();
         fixture.componentRef.setInput('name', 'TF1 HEVC');
         fixture.componentRef.setInput('logo', 'http://example.invalid/tf1.png');
         fixture.detectChanges();
-        expect(
-            fixture.nativeElement.querySelector('.channel-logo-fallback')
-        ).toBeNull();
+        expect(letters()).toBeUndefined();
+        expect(waiting()?.getAttribute('data-initials')).toBe('TF1');
+        // Just under the logo: the sheet hides them by its `is-loaded`.
+        expect(waiting()?.previousElementSibling).toBe(logo());
+        // Drawn, never written: the row does not say its letters.
+        expect(waiting()?.textContent).toBe('');
 
-        fixture.nativeElement
-            .querySelector('.channel-logo')
-            .dispatchEvent(new Event('error'));
+        logo()?.dispatchEvent(new Event('load'));
+        expect(logo()?.classList.contains('is-loaded')).toBe(true);
+
+        logo()?.dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(letters()).toBe('TF1');
+        expect(waiting()).toBeNull();
+        expect(logo()?.style.display).toBe('none');
+    });
+
+    // The M3U lists reuse their rows as they scroll: the last channel's logo
+    // stayed under the new name, and a failed one hid all that followed.
+    it('takes a new picture for another channel, whatever became of the last one', () => {
+        const root = fixture.nativeElement as HTMLElement;
+        const logo = () => root.querySelector<HTMLElement>('.channel-logo');
+        fixture.componentRef.setInput('name', 'TF1');
+        fixture.componentRef.setInput('logo', 'http://example.invalid/tf1.png');
+        fixture.detectChanges();
+        const first = logo();
+        first?.dispatchEvent(new Event('error'));
         fixture.detectChanges();
 
+        fixture.componentRef.setInput('name', 'M6');
+        fixture.componentRef.setInput('logo', 'http://example.invalid/m6.png');
+        fixture.detectChanges();
+
+        expect(logo()).not.toBe(first);
+        expect(logo()?.getAttribute('src')).toBe(
+            'http://example.invalid/m6.png'
+        );
+        expect(logo()?.style.display).toBe('');
+        expect(root.querySelector('.channel-logo-fallback')).toBeNull();
         expect(
-            fixture.nativeElement
-                .querySelector('.channel-logo-fallback')
-                ?.textContent?.trim()
-        ).toBe('TF1');
+            root
+                .querySelector('.channel-logo-waiting')
+                ?.getAttribute('data-initials')
+        ).toBe('M6');
     });
 
     it('marks the programme line that is on now, not the status line', () => {

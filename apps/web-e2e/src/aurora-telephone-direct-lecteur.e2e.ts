@@ -295,6 +295,22 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 'mini-toggle',
             ]);
 
+            const enPetit = page.locator('video[data-marque="chaine-0"]');
+            const heure = () =>
+                enPetit.evaluate((v: HTMLVideoElement) => v.currentTime);
+            await page.screenshot({
+                path: testInfo.outputPath('direct-petit-barre.png'),
+            });
+            const avantOnglet = await heure();
+            await page.getByTestId('bottom-tab-live').tap();
+            await page.waitForTimeout(1_500);
+            await expect(mini(page)).toBeVisible();
+            await expect(enPetit).toHaveCount(1);
+            await expect.poll(heure).toBeGreaterThan(avantOnglet + 1);
+            await page.screenshot({
+                path: testInfo.outputPath('direct-apres-onglet.png'),
+            });
+
             await (await boutonDuMini(page, 'mini-expand')).click();
             await toutLEcran(page, DEBOUT);
             await expect(

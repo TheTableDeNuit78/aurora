@@ -2,6 +2,7 @@ import mpegts from 'mpegts.js';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
 import { secondsPlayed } from '../web-video-support/hls-fatal-recovery';
 import { MpegTsLiveRecovery } from '../web-video-support/mpegts-live-recovery';
+import { PausedCut } from '../web-video-support/paused-cut';
 import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
 import { emitMpegTsPlaybackError } from './html-video-player-diagnostics';
 
@@ -15,6 +16,10 @@ export interface HtmlVideoMpegTsConfig {
     readonly onReconnecting?: () => void;
     /** The question before each restart, read when a channel starts. */
     readonly askPlace?: () => AskPlaceBeforeRestart | null;
+    /** Somebody paused what was playing ({@link PausedCut}). */
+    readonly paused: () => boolean;
+    /** Cut in pause, a channel gives its place up until « Lecture ». */
+    readonly onHeld?: () => void;
 }
 
 /** What a stream the provider closed for good tells the panel. */
@@ -61,6 +66,7 @@ export class HtmlVideoMpegTs {
             secondsPlayed: () => secondsPlayed(this.config.video()),
             onReconnecting: () => this.config.onReconnecting?.(),
             askPlace: this.config.askPlace?.(),
+            pausedCut: new PausedCut(this.config),
         });
         this.startEngine(url, beforeLoad);
     }

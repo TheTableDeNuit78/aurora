@@ -126,7 +126,7 @@
                 (sourceCheckRequested)="sourceCheckRequested.emit($event)"
                 (playbackFailed)="playbackFailed.emit($event)"
                 (playbackStarted)="playbackStarted.emit($event)"
-                (timeUpdate)="onTimeUpdate($event)"
+                [hearTime]="onTimeUpdate"
                 (playbackEnded)="onPlaybackEnded()"
                 (previousEpisodeRequested)="onPreviousEpisodeRequested()"
                 (nextEpisodeRequested)="onNextEpisodeRequested()"

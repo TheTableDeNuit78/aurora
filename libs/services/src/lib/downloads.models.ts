@@ -49,7 +49,7 @@ export interface DownloadItem {
  * of the rows has it: a series' poster may come from any of its episodes.
  */
 export function keptImage(
-    rows: readonly DownloadItem[],
+    rows: readonly Pick<DownloadItem, 'keptImages'>[],
     url: string | null | undefined
 ): string | undefined {
     const address = url?.trim();

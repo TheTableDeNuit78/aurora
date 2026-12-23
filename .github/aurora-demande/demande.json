@@ -1,136 +1,125 @@
 {
- "source": "39ebfd7a7102835ac8d2ba16507ee7880610ae3e",
+ "source": "68b80e6d06b9458b8a83d24ea75742a39d45154b",
  "lots": [
   "commit",
-  "bonne-fiche.cjs"
+  "on-touch.pipe.spec.ts",
+  "cases-tel-e2e.json"
  ],
- "base": "a99f3cf656a63e5d42bfa8abd01c892b110d4c9c",
+ "base": "a0763ea68f7e440223a2b9a1bdd7a340a8b2bcfd",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "sur-ton-pc-accueil.png",
+    "sur-ton-pc-fiche.png",
+    "sur-ton-pc-lecture.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "reglages-titres-masques.png",
+    "reglages-bulle-retour.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "retour-tri-ouverte.png",
+    "retour-tri-fermee.png",
+    "retour-categories-ouverte.png",
+    "retour-categories-fermee.png",
+    "doigt-appuye-menu.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "plateforme-avant-liste.png",
+    "plateformes-tel-feuille.png",
+    "plateforme-netflix-liste.png",
+    "plateforme-toutes-liste.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "acteur-dans-ton-iptv.png",
+    "acteur-filmo.png",
+    "acteur-filmo-bas.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "direct-petit-barre.png",
+    "direct-apres-onglet.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-favoris.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 5,
+   "images": [
+    "favoris-chaine.png",
+    "favoris-touche-films.png",
+    "favoris-touche-tout.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 5,
+   "images": [
+    "favoris-doigt-temoin.png",
+    "favoris-doigt-affiche.png",
+    "favoris-fiche.png",
+    "menu-plus-ouvert.png",
+    "menu-plus-ferme.png",
+    "favoris-retour-liste.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 6,
+   "images": [
+    "historique-carte-films.png",
+    "historique-nom-fr.png",
+    "historique-lecture.png",
+    "historique-retour-1.png",
+    "historique-retour-2.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog-look.spec.ts",
-   "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
+   "libs/ui/pipes/src/lib/on-touch.pipe.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "bonne-fiche-1",
-    "specs": [
-     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "300 ms avant de demander, comme avant"
-   },
-   {
-    "id": "bonne-fiche-2",
-    "specs": [
-     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la liste vidée à chaque lettre, comme avant"
-   },
-   {
-    "id": "bonne-fiche-3",
-    "specs": [
-     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "les lignes grises à chaque lettre"
-   },
-   {
-    "id": "bonne-fiche-4",
-    "specs": [
-     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "jamais de lignes grises quand TMDB tarde"
-   },
-   {
-    "id": "bonne-fiche-5",
-    "specs": [
-     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la réponse d’un mot dépassé s’affiche"
-   },
-   {
-    "id": "bonne-fiche-6",
-    "specs": [
-     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "Entrée redemande les mêmes mots"
-   },
-   {
-    "id": "bonne-fiche-7",
-    "specs": [
-     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une réponse en retard change la liste du titre choisi"
-   },
-   {
-    "id": "bonne-fiche-8",
-    "specs": [
-     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "Entrée ne redemande plus après un choix"
-   },
-   {
-    "id": "bonne-fiche-9",
-    "specs": [
-     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "les réalisateurs demandés à chaque lettre"
-   },
-   {
-    "id": "bonne-fiche-10",
-    "specs": [
-     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "les réalisateurs des titres partis aussi"
-   },
-   {
-    "id": "bonne-fiche-11",
-    "specs": [
-     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "l’attente reste après la fermeture"
-   },
-   {
-    "id": "bonne-fiche-12",
-    "specs": [
-     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une réponse change la fenêtre fermée"
-   },
-   {
-    "id": "bonne-fiche-13",
-    "specs": [
-     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une seule lettre garde les titres d’avant"
-   },
-   {
-    "id": "bonne-fiche-14",
-    "specs": [
-     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un échec garde les titres d’avant"
-   }
-  ],
-  "formes": [
-   "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.html",
-   "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts",
-   "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

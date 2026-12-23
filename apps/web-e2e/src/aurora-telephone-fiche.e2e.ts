@@ -452,6 +452,36 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
             await expect(carte).toBeVisible({ timeout: 20_000 });
             await expect(bascule).toBeVisible();
 
+            const cible = await boite(carte);
+            const doigt = await page.context().newCDPSession(page);
+            /** Le doigt posé sur l'affiche, l'image, puis le geste annulé. */
+            const poser = async (nom: string) => {
+                await doigt.send('Input.dispatchTouchEvent', {
+                    type: 'touchStart',
+                    touchPoints: [
+                        {
+                            x: Math.round(cible.x + cible.width / 2),
+                            y: Math.round(cible.y + cible.height / 2),
+                        },
+                    ],
+                });
+                await page.waitForTimeout(300);
+                await page.screenshot({ path: testInfo.outputPath(nom) });
+                await doigt.send('Input.dispatchTouchEvent', {
+                    type: 'touchCancel',
+                    touchPoints: [],
+                });
+                await page.waitForTimeout(300);
+            };
+            // Le témoin : la couleur d'avant remise, le rectangle doit se voir.
+            const temoin = await page.addStyleTag({
+                content:
+                    '* { -webkit-tap-highlight-color: rgba(51, 181, 229, 0.4) !important; }',
+            });
+            await poser('favoris-doigt-temoin.png');
+            await temoin.evaluate((e) => e.parentNode?.removeChild(e));
+            await poser('favoris-doigt-affiche.png');
+            await doigt.detach();
             await carte.tap();
             const ouverte = page.locator(
                 'app-content-hero .hero__content:not(.hero__content--skeleton):not(.hero__error)'
@@ -461,12 +491,41 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
             });
             await waitForSheetHeadSettled(page);
             await pictureForCase(page, 'mobile-337-fiche-depuis-favoris');
+            await page.screenshot({
+                path: testInfo.outputPath('favoris-fiche.png'),
+            });
             await expect(bascule).toHaveCount(0);
             await barreSurLImage(page, ouverte);
+
+            // « ⋮ » ouvert, puis la demande de fermer d'Android (CloseWatcher).
+            const adresseDeLaFiche = page.url();
+            const menu = page.getByTestId('vod-more-menu');
+            await ouverte.locator('button.more-trigger').first().tap();
+            await expect(menu).toBeVisible();
+            await page.screenshot({
+                path: testInfo.outputPath('menu-plus-ouvert.png'),
+            });
+            await page.evaluate(() =>
+                window.addEventListener(
+                    'keydown',
+                    (touche) => touche.stopImmediatePropagation(),
+                    { capture: true, once: true }
+                )
+            );
+            await page.keyboard.press('Escape');
+            await expect(menu).toHaveCount(0);
+            expect(page.url()).toBe(adresseDeLaFiche);
+            await expect(ouverte.locator('.details__title')).toBeVisible();
+            await page.screenshot({
+                path: testInfo.outputPath('menu-plus-ferme.png'),
+            });
 
             await page.getByTestId('workspace-header-back').tap();
             await expect(carte).toBeVisible();
             await expect(bascule).toBeVisible();
+            await page.screenshot({
+                path: testInfo.outputPath('favoris-retour-liste.png'),
+            });
         });
 
         // 3R-TEL-FICHE-FILM-F5 : sous la tête, comme la maquette (fiche-film.html,

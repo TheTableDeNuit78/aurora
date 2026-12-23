@@ -3,6 +3,7 @@ import {
     Component,
     ElementRef,
     OnDestroy,
+    afterNextRender,
     computed,
     effect,
     inject,
@@ -291,6 +292,7 @@ export class PlayerControlsComponent implements OnDestroy {
     readonly channelButtons = new ControlsChannelButtons(this);
     constructor() {
         this.layout.attach(this.host);
+        afterNextRender({ read: () => this.layout.measure() });
         this.shortcuts.attach({
             isAvailable: () => this.shortcutsEnabled() && this.showControls(),
             hostElement: () => this.host,

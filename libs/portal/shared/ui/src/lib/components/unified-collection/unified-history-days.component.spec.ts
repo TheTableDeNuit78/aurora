@@ -266,10 +266,10 @@ describe('UnifiedHistoryDaysComponent', () => {
 
         expect(picture()?.getAttribute('src')).toBe(own);
         expect(await breakPicture()).toBe(
-            `https://image.tmdb.org/t/p/w500/${file}`
+            `https://image.tmdb.org/t/p/w342/${file}`
         );
         expect(await breakPicture()).toBe(
-            'https://image.tmdb.org/t/p/w500/named.jpg'
+            'https://image.tmdb.org/t/p/w342/named.jpg'
         );
         expect(await breakPicture()).toBeUndefined();
         expect(poster.textContent?.trim()).toBe('AE');

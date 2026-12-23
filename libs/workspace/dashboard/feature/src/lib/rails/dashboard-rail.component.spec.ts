@@ -628,10 +628,10 @@ describe('DashboardRailComponent', () => {
 
             expect(picture(0)?.getAttribute('src')).toBe(own('girl'));
             expect(await breakPicture(0)).toBe(
-                `https://image.tmdb.org/t/p/w500/${file}`
+                `https://image.tmdb.org/t/p/w342/${file}`
             );
             expect(await breakPicture(0)).toBe(
-                'https://image.tmdb.org/t/p/w500/named.jpg'
+                'https://image.tmdb.org/t/p/w342/named.jpg'
             );
             expect(await breakPicture(0)).toBeUndefined();
             // A channel's logo keeps its one address.
@@ -668,7 +668,7 @@ describe('DashboardRailComponent', () => {
             renderedFixture?.detectChanges();
             expect(pictures()).toEqual([
                 url,
-                `https://image.tmdb.org/t/p/w500/${file}`,
+                `https://image.tmdb.org/t/p/w342/${file}`,
             ]);
         });
 
