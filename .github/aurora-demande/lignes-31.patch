@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
+index 03bf9ac..f908ce8 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
+@@ -164,7 +164,7 @@ export function injectXtreamGuideSchedules(
+                 itemOf: (row: T) => XtreamLiveChannelItem | undefined
+             ): Promise<readonly T[]> | null {
+                 const asked = fullEpg.answeredHere(
+-                    rows.map((row) => guideIdOf(itemOf(row)))
++                    rows.map((row) => itemOf(row)?.epg_channel_id)
+                 );
+                 return asked && inReadingOrder(rows, itemOf, asked);
+             },

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
+index 4e40f84..5fe678c 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
+@@ -126,7 +126,7 @@ export function injectLiveLines(
+         qualityOf: (row) =>
+             versionsOf(row).length > 1 ? liveVersionQuality(row) : null,
+         guideLenderOf(row) {
+-            if (!oneLine() || liveGuideIdOf(row)) return null;
++            if (!oneLine()) return null;
+             return liveGuideLender(all(), liveChannelKey(row));
+         },
+         starredOf<T extends LiveLineRow>(row: T): T {

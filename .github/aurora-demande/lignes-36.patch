@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+index 1990f95..b7e932c 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+@@ -771,7 +771,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
+     }
+ 
+     toggleFavorite(event: Event, line: XtreamChannelListItem) {
+-        const item = this.starredOf(line);
++        const item = line;
+         event.stopPropagation();
+         const playlistId = this.xtreamStore.currentPlaylist()?.id;
+         if (!playlistId) {

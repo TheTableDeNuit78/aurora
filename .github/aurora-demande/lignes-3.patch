@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/live-twin-channels.util.ts b/libs/portal/xtream/data-access/src/lib/live-twin-channels.util.ts
+index 8c87f6d..522969a 100644
+--- a/libs/portal/xtream/data-access/src/lib/live-twin-channels.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/live-twin-channels.util.ts
+@@ -132,7 +132,6 @@ function shownMarks(marks: readonly string[]): readonly string[] {
+             /^h\.?265$/u.test(mark) ? 'HEVC' : mark.toUpperCase()
+         )
+     );
+-    if (all.has('4K') || all.has('8K')) all.delete('UHD');
+     return [...all];
+ }
+ 

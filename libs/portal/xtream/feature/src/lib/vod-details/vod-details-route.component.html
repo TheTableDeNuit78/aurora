@@ -12,14 +12,16 @@
         @let primary = hero.primaryAction();
         <app-detail-action-button
             [label]="
-                opening() ? ('XTREAM.PLAY_OPENING' | translate) : primary.label
+                awaitingDetail()
+                    ? ('XTREAM.PLAY_OPENING' | translate)
+                    : primary.label
             "
-            [meta]="opening() ? null : primary.meta"
-            [tooltip]="opening() ? null : primary.tooltip"
+            [meta]="awaitingDetail() ? null : primary.meta"
+            [tooltip]="awaitingDetail() ? null : primary.tooltip"
             [icon]="primary.icon"
             [state]="primary.state"
             [disabled]="
-                opening() ||
+                awaitingDetail() ||
                 startBlocked() ||
                 (!previewing && !playableItem && !isDownloaded()) ||
                 (previewFailed && !isDownloaded())

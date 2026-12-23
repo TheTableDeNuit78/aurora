@@ -474,8 +474,7 @@ the panel the moment the last group disappears.
   and fullscreen stays.
 - **Compact dock, and wide docks below 960px**: no chips; `tune` carries one
   **state dot** (5px, violet on a dark ring) when subtitles are on or the
-  audio track, speed, aspect or quality differ from their default (the aspect's:
-  the one the settings give films, series or channels), and the panel
+  audio track, speed, aspect or quality differ from their default, and the panel
   opens as a **bottom sheet** (`--sheet` modifier: grip, two-column rows,
   24px segmented items) that replaces the dock while open. Picture-in-
   picture stays in the compact dock — the mock shows only `tune` +
@@ -1276,6 +1275,15 @@ Contract surface:
 - commands `addExternalSubtitleFile()` (fire-and-forget; the adapter owns its
   environment's picker), `setSubtitleDelay(seconds)`, and
   `setSubtitleStyle(style)`.
+
+Idea 17: a relayed film's Blu-ray (PGS) and DVD (VobSub) subtitles are
+pictures (`PlayerTrack.picture`). The relay copies them out of the film's own
+ffmpeg run as NUT, decodes a picture only when the page asks for it
+(`<relay>/subtitle/<id>.png`, `audio-relay-picture-shelf.ts`), and the page
+shows it over the film (`SubtitlePictureLayer`, `app-subtitle-picture`) while
+its empty cue is active on an ordinary `TextTrack`: the menu, the title's
+memory and the delay hold that track like any other. The menu adds « as
+pictures » to its name and hides the size and the colour while it shows.
 
 The subtitles group stays reachable with an empty track list whenever
 `externalSubtitles` is set — loading a file is what creates the first track.

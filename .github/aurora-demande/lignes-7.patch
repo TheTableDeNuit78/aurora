@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts b/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
+index b4f471f..f8740e6 100644
+--- a/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
+@@ -245,7 +245,7 @@ export function liveChannelRows<T extends LiveLineRow>(
+ ): readonly T[] {
+     const { firsts, several, places, loose } = liveChannels(rows);
+     // One same name joins two categories: these are told apart by their key.
+-    if (key.startsWith('#')) return loose().get(key) ?? [];
++    if (key.startsWith('!')) return loose().get(key) ?? [];
+     const place = places.get(key);
+     if (place === undefined) return [];
+     return several.get(place) ?? [firsts[place]];

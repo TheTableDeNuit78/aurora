@@ -103,28 +103,6 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             descriptionKey: 'SETTINGS.PREFERRED_SUBTITLE_LANGUAGE_DESCRIPTION',
             keywords: ['subtitles', 'captions', 'language', 'track', 'vostfr'],
         },
-        // Idea 4: the picture format a title starts in.
-        {
-            id: 'film-picture-format',
-            section: 'playback',
-            labelKey: 'SETTINGS.FILM_PICTURE_FORMAT',
-            descriptionKey: 'SETTINGS.FILM_PICTURE_FORMAT_DESCRIPTION',
-            keywords: ['picture', 'aspect', 'zoom', 'black bars', 'movie'],
-        },
-        {
-            id: 'series-picture-format',
-            section: 'playback',
-            labelKey: 'SETTINGS.SERIES_PICTURE_FORMAT',
-            descriptionKey: 'SETTINGS.SERIES_PICTURE_FORMAT_DESCRIPTION',
-            keywords: ['picture', 'aspect', 'zoom', 'black bars', 'episode'],
-        },
-        {
-            id: 'channel-picture-format',
-            section: 'playback',
-            labelKey: 'SETTINGS.CHANNEL_PICTURE_FORMAT',
-            descriptionKey: 'SETTINGS.CHANNEL_PICTURE_FORMAT_DESCRIPTION',
-            keywords: ['picture', 'aspect', 'zoom', 'black bars', 'live'],
-        },
         {
             id: 'stream-format',
             section: 'playback',

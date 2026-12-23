@@ -52,25 +52,22 @@ function askYoutube(page, video) {
     }, video);
 }
 
-/** Back in the app, and still there a second later: YouTube puts its own next screen in front once it is up,
- * and an app opened for the first time asks for its permissions, closed with Back, as anyone would. */
+/** An app opened for the first time asks for its own permissions, and Android lays them over
+ * whatever is in front: closed with Back, as anyone would, then the app again. */
 async function comeBack() {
+    start();
     let asked = false;
-    let inARow = 0;
     await until('The app must come back', () => {
         const front = inFront();
-        if (front.includes('aurora.app/')) return ++inARow === 4;
-        inARow = 0;
-        if (front.includes('GrantPermissionsActivity')) {
-            if (!asked) {
-                const asking = activities().split(/\* Hist /).find((record) => record.includes('GrantPermissionsActivity')) ?? '';
-                const from = /launchedFromPackage=(\S+)/.exec(asking)?.[1];
-                console.log(`SEEN Android asks something over the app, for ${from ?? 'an app it does not name'}`);
-                assert.notEqual(from, 'aurora.app', 'The app itself has nothing to ask.');
-                asked = true;
-            }
-            adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+        if (!front.includes('GrantPermissionsActivity')) return front.includes('aurora.app/');
+        if (!asked) {
+            const asking = activities().split(/\* Hist /).find((record) => record.includes('GrantPermissionsActivity')) ?? '';
+            const from = /launchedFromPackage=(\S+)/.exec(asking)?.[1];
+            console.log(`SEEN Android asks something over the app, for ${from ?? 'an app it does not name'}`);
+            assert.notEqual(from, 'aurora.app', 'The app itself has nothing to ask.');
+            asked = true;
         }
+        adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
         start();
         return false;
     });

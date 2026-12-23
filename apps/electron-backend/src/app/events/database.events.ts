@@ -7,7 +7,6 @@ import { ipcMain } from 'electron';
 
 import './database/category.events';
 import './database/content.events';
-import './database/download-relocate.events';
 import './database/downloads.events';
 import './database/epg-db.events';
 import './database/favorites.events';

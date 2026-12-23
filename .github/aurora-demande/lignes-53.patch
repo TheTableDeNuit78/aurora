@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/settings-opt-out.util.ts b/libs/services/src/lib/settings-opt-out.util.ts
+index d2bbca2..1f46eb5 100644
+--- a/libs/services/src/lib/settings-opt-out.util.ts
++++ b/libs/services/src/lib/settings-opt-out.util.ts
+@@ -16,7 +16,6 @@ export const DEFAULT_ON_SETTINGS = [
+     'showFrenchContentOnly',
+     'subtitlesWhenMuted',
+     'subtitlesAfterBack',
+-    'oneLinePerChannel',
+ ] as const satisfies readonly (keyof Settings)[];
+ 
+ export type DefaultOnSetting = (typeof DEFAULT_ON_SETTINGS)[number];

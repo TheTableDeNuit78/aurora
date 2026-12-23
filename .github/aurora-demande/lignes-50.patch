@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
+index 6b683d1..121e17f 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
+@@ -342,7 +342,7 @@ export class PlayerControlsComponent implements OnDestroy {
+                     showControls,
+                     capabilities,
+                     state,
+-                    this.settings.versions().length
++                    0
+                 );
+                 this.visibility.scheduleHide();
+             });

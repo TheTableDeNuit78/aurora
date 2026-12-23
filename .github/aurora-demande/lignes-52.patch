@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-general-section.component.html b/apps/web/src/app/settings/settings-general-section.component.html
+index be85eca..793d53d 100644
+--- a/apps/web/src/app/settings/settings-general-section.component.html
++++ b/apps/web/src/app/settings/settings-general-section.component.html
+@@ -306,7 +306,7 @@
+                 </div>
+                 <div class="setting-item__control setting-item__toggle">
+                     <mat-slide-toggle
+-                        formControlName="oneLinePerChannel"
++                        formControlName="showLiveSectionTitles"
+                         aria-labelledby="one-line-per-channel-label"
+                         aria-describedby="one-line-per-channel-description"
+                         data-test-id="one-line-per-channel-toggle"

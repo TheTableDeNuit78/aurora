@@ -293,7 +293,6 @@ test.describe('@telephone « Français seul » au téléphone', () => {
         await page.getByTestId('bottom-tab-movies').tap();
         await expect(page).toHaveURL(/\/vod/);
         await toutRevient(page);
-        // read once: filmsTrouves attend les films, ou « rien »
         expect(
             await filmsTrouves(page, portail, mots, 'recherche-decoche.png')
         ).toBeGreaterThan(0);
@@ -302,7 +301,6 @@ test.describe('@telephone « Français seul » au téléphone', () => {
 
         await francaisSeul(page, true);
         await seulementLeFrancais(page);
-        // read once: filmsTrouves attend les films, ou « rien »
         expect(
             await filmsTrouves(page, portail, mots, 'recherche-coche.png')
         ).toBe(0);

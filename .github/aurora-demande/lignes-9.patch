@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts b/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
+index b4f471f..7ba33c8 100644
+--- a/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
+@@ -167,7 +167,7 @@ function shownVersion<T extends LiveLineRow>(
+         : undefined;
+     if (star) return star;
+     return rows.reduce((best, row) =>
+-        defaultRank(row) < defaultRank(best) ? row : best
++        defaultRank(row) < 0 ? row : best
+     );
+ }
+ 

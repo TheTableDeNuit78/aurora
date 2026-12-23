@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
+index 462cc82..5f6550f 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
+@@ -61,7 +61,6 @@ export class XtreamFullEpgService {
+                 const mapped = mapping?.epgChannelId?.trim();
+                 if (mapped) {
+                     epgChannelId = mapped;
+-                    guideStreamId = streamId;
+                 }
+             } catch {
+                 // Keep the provider's EPG identifier if mapping lookup fails.

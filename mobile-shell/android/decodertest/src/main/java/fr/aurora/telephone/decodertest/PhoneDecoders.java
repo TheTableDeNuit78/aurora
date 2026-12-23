@@ -78,7 +78,6 @@ final class PhoneDecoders {
         new Kind(R.string.decodertest_dts_hd, MimeTypes.AUDIO_DTS_HD),
         new Kind(R.string.decodertest_truehd, MimeTypes.AUDIO_TRUEHD),
         new Kind(R.string.decodertest_opus, MimeTypes.AUDIO_OPUS),
-        new Kind(R.string.decodertest_vorbis, MimeTypes.AUDIO_VORBIS),
         new Kind(R.string.decodertest_flac, MimeTypes.AUDIO_FLAC),
     };
 

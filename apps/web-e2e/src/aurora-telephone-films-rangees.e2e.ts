@@ -161,16 +161,13 @@ async function descendreAuDoigt(page: Page): Promise<Descente> {
         coups += 1;
         await doigt('touchStart', 760);
         for (let y = 700; y >= 160; y -= 60) {
-            // eslint-disable-next-line playwright/no-wait-for-timeout -- le rythme du doigt
             await page.waitForTimeout(12);
             await doigt('touchMove', y);
         }
         await doigt('touchEnd');
-        // eslint-disable-next-line playwright/no-wait-for-timeout -- la liste court sur sa lancée
         await page.waitForTimeout(120);
         if (!(await auBout())) continue;
         // Le bout de ce qui est chargé, ou de la liste ?
-        // eslint-disable-next-line playwright/no-wait-for-timeout -- la suite a ce temps pour arriver
         await page.waitForTimeout(400);
         if (await auBout()) break;
     }
@@ -273,7 +270,7 @@ test.describe('@telephone Films : au doigt, les rangées proches seules (3.28)',
             expect(descente.titres, vu).toBeGreaterThanOrEqual(300);
             expect(descente.cartesAuPlus, vu).toBeLessThan(45);
             expect(descente.vides, vu).toBeLessThanOrEqual(2);
-            await expect.poll(() => places(page)).toEqual(avant);
+            expect(await places(page)).toEqual(avant);
         });
 
         await test.step('une fiche ouverte au milieu, puis Retour : le même titre au même endroit', async () => {
@@ -314,11 +311,9 @@ test.describe('@telephone Films : au doigt, les rangées proches seules (3.28)',
 
             await expect(grille).toBeVisible({ timeout: 20_000 });
             await expect.poll(carteAuMilieu).toEqual(quittee);
-            await expect
-                .poll(() =>
-                    grille.locator('.grid-list__grid > mat-card').count()
-                )
-                .toBeLessThan(45);
+            expect(
+                await grille.locator('.grid-list__grid > mat-card').count()
+            ).toBeLessThan(45);
         });
     });
 });

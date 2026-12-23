@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
+index 4e40f84..8a84282 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
+@@ -136,7 +136,7 @@ export function injectLiveLines(
+             const sister = versionsOf(row).find(({ xtream_id }) =>
+                 starred.has(xtream_id)
+             );
+-            return (sister as T | undefined) ?? row;
++            return sister ? row : row;
+         },
+     };
+ 

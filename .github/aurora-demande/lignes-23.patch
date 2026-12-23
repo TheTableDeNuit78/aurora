@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/streaming-platforms.util.ts b/libs/portal/xtream/data-access/src/lib/streaming-platforms.util.ts
+index 7b8e759..590c3b2 100644
+--- a/libs/portal/xtream/data-access/src/lib/streaming-platforms.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/streaming-platforms.util.ts
+@@ -424,7 +424,6 @@ export function readChannelNamesAhead(channels: readonly ChannelLike[]): void {
+                 verdictOf(String(channel.title || channel.name || ''));
+                 // Idea 44: « Tout » then joins a channel's versions without
+                 // reading 21 000 names on the click.
+-                liveChannelKey(channel as LiveLineRow);
+             }
+         } while (index < channels.length && idle.timeRemaining() > 2);
+         if (index < channels.length) whenIdle(slice);

@@ -1,5 +1,6 @@
 import { inject, Injector, type Signal } from '@angular/core';
 import {
+    type LiveLineRow,
     XtreamApiService,
     XtreamFullEpgService,
     type XtreamCredentials,
@@ -23,12 +24,11 @@ const EMPTY: XtreamGuideSchedule = { items: [], programs: [] };
 /** `rows`, the channels this PC answers for ahead of those the provider is asked for. */
 function thisPcFirst<T>(
     rows: readonly T[],
-    itemOf: (row: T) => XtreamLiveChannelItem | undefined,
+    guideIdOf: (row: T) => string | null | undefined,
     here: ReadonlySet<string> | null
 ): readonly T[] {
     if (!here?.size) return rows;
-    const isHere = (row: T) =>
-        here.has(itemOf(row)?.epg_channel_id?.trim() ?? '');
+    const isHere = (row: T) => here.has(guideIdOf(row)?.trim() ?? '');
     return [...rows.filter(isHere), ...rows.filter((row) => !isHere(row))];
 }
 
@@ -85,9 +85,13 @@ export function injectXtreamGuideSchedules(
         key: string,
         revision: unknown,
         schedule: XtreamGuideSchedule
-    ) => void
+    ) => void,
+    /** The version whose guide a row without one shows (idea 44). */
+    lenderOf: (item: XtreamLiveChannelItem) => LiveLineRow | null
 ) {
     const injector = inject(Injector);
+    const guideIdOf = (item: XtreamLiveChannelItem | undefined) =>
+        item && (lenderOf(item) ?? item).epg_channel_id;
     let api: XtreamApiService | undefined;
     let cachedRevision: ScheduleRevision | undefined;
     // A channel left empty weighs nothing: it stays known beyond the schedules
@@ -123,11 +127,14 @@ export function injectXtreamGuideSchedules(
                 key,
                 checkCurrent,
                 async (options) => {
+                    const lender = lenderOf(item);
                     const items = await fullEpg.load(
                         playlist,
                         item.xtream_id,
-                        item.epg_channel_id ?? null,
-                        options
+                        (lender ?? item).epg_channel_id ?? null,
+                        lender
+                            ? { ...options, guideStreamId: lender.xtream_id }
+                            : options
                     );
                     return { items, programs: items.map(toSharedEpgProgram) };
                 },
@@ -148,7 +155,7 @@ export function injectXtreamGuideSchedules(
         ) => {
             const here = await asked;
             checkCurrent();
-            return thisPcFirst(rows, itemOf, here);
+            return thisPcFirst(rows, (row) => guideIdOf(itemOf(row)), here);
         };
         return {
             /** `null`: the rows are read as they come, the provider first. */
@@ -157,7 +164,7 @@ export function injectXtreamGuideSchedules(
                 itemOf: (row: T) => XtreamLiveChannelItem | undefined
             ): Promise<readonly T[]> | null {
                 const asked = fullEpg.answeredHere(
-                    rows.map((row) => itemOf(row)?.epg_channel_id)
+                    rows.map((row) => guideIdOf(itemOf(row)))
                 );
                 return asked && inReadingOrder(rows, itemOf, asked);
             },

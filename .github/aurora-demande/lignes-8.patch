@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts b/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
+index b4f471f..a3d9262 100644
+--- a/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
+@@ -226,7 +226,6 @@ export function liveLineCounts(
+         if (key !== ' ') {
+             let keys = seen.get(category);
+             if (!keys) seen.set(category, (keys = new Set()));
+-            if (keys.has(key)) continue;
+             keys.add(key);
+         }
+         counts.set(category, (counts.get(category) ?? 0) + 1);

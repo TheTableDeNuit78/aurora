@@ -4,6 +4,7 @@ import {
     AURORA_HOME_HIDDEN_EVENT,
     AURORA_HOME_HIDDEN_STORAGE_KEY,
     AURORA_LISTS_TAKEN_EVENT,
+    AURORA_LIVE_VERSIONS_STORAGE_KEY,
     AURORA_SHEET_CHOICE_KEY_PREFIX,
     AURORA_WAITED_SEARCHES_STORAGE_KEY,
     type AuroraBackupLists,
@@ -46,6 +47,8 @@ import {
  * hand too, a key each here, one list in the base. « Automatique » takes a key
  * away: once this window held one, none left is handed as an empty list, so a
  * choice given up never comes back from the base.
+ *
+ * Idea 44 (23 Dec 2026): the version chosen for a channel, the same way.
  */
 export type BackupLists = AuroraBackupLists;
 
@@ -53,6 +56,7 @@ export type BackupLists = AuroraBackupLists;
 const OWN_LISTS = [
     ['hiddenTitles', AURORA_HIDDEN_TITLES_STORAGE_KEY],
     ['waitedSearches', AURORA_WAITED_SEARCHES_STORAGE_KEY],
+    ['liveVersions', AURORA_LIVE_VERSIONS_STORAGE_KEY],
 ] as const;
 
 export type BackupListsBridge = Pick<

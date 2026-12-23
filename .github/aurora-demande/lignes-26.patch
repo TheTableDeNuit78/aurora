@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts b/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
+index 334a3ce..97b3f87 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
+@@ -260,7 +260,6 @@ export class EpgQueueService implements OnDestroy {
+             }
+             if (entry.guideStreamId)
+                 this.guideStreams.set(entry.streamId, entry.guideStreamId);
+-            else this.guideStreams.delete(entry.streamId);
+             this.xmltvPreviewByStreamId.delete(entry.streamId);
+         }
+         for (const [epgChannelId, item] of Object.entries(batchResult)) {

@@ -85,17 +85,7 @@
     background: var(--pc-timeline-separator);
 }
 
-// Idea 131: under the fill, the part of the film already on the disk.
-.player-controls__timeline-arrived {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    background: var(--pc-timeline-arrived);
-}
-
 .player-controls__timeline-fill {
-    position: relative;
     height: 100%;
     background: var(--pc-progress);
     border-radius: inherit;

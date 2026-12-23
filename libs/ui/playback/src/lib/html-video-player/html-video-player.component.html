@@ -13,6 +13,7 @@
             [controls]="!sharedControls"
             [attr.disableremoteplayback]="sharedControls ? '' : null"
         ></video>
+        <app-subtitle-picture [video]="videoPlayer" />
     </div>
 
     @if (sharedControls) {

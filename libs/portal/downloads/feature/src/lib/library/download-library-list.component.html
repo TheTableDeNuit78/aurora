@@ -67,7 +67,7 @@
                             alt=""
                             loading="lazy"
                             decoding="async"
-                            (error)="markArtworkFailed(src)"
+                            (error)="markArtworkFailed(entity)"
                         />
                     }
                 </span>
@@ -257,17 +257,6 @@
         >
             {{ 'DOWNLOADS.LIBRARY.UNCHECK_ALL' | translate }}
         </button>
-        @if (canRelocate()) {
-            <button
-                type="button"
-                class="library-list__bar-clear library-list__bar-relocate"
-                data-test-id="library-list-relocate-chosen"
-                (click)="relocateChosen()"
-            >
-                <mat-icon aria-hidden="true" svgIcon="drive_file_move" />
-                {{ 'DOWNLOADS.RELOCATE.ACTION' | translate }}
-            </button>
-        }
         <button
             type="button"
             class="library-list__bar-remove"

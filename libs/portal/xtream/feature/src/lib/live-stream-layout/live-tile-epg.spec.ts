@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     EpgQueueService,
+    type XtreamLiveLines,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -16,6 +17,7 @@ import {
     EpgRefreshContribution,
     EpgRefreshCoordinator,
 } from '../portal-channels-list/epg-refresh-coordinator.service';
+import { eachRowItsLine } from './live-lines.test-fixture';
 import { injectLiveTileEpg, LiveTileEpg } from './live-tile-epg';
 
 /**
@@ -72,13 +74,14 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
     let sourceChanged: Subject<void>;
     let sourceImported: Subject<string>;
     let now: number;
+    let liveLines: ReturnType<typeof signal<XtreamLiveLines>>;
 
     function create(supportsProviderEpg = true) {
         TestBed.configureTestingModule({
             providers: [
                 {
                     provide: XtreamStore,
-                    useValue: { currentPlaylist: playlist },
+                    useValue: { currentPlaylist: playlist, liveLines },
                 },
                 { provide: EpgQueueService, useValue: queue },
                 {
@@ -144,6 +147,7 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         });
         sourceChanged = new Subject();
         sourceImported = new Subject();
+        liveLines = signal(eachRowItsLine());
     });
 
     afterEach(() => jest.restoreAllMocks());
@@ -161,6 +165,30 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
             entries.map((entry: { streamId: number }) => entry.streamId)
         ).toEqual([102]);
         expect([...onScreen]).toEqual([101, 102]);
+    });
+
+    // Idea 44: of a channel's versions, the one shown may have no guide.
+    it('asks for the guide of the version that has one, under the tile’s own number', () => {
+        liveLines.set(
+            eachRowItsLine({
+                guideLenderOf: ({ xtream_id }) =>
+                    xtream_id === 102
+                        ? { xtream_id: 202, epg_channel_id: 'tf1.hd' }
+                        : null,
+            })
+        );
+        const { epg } = create();
+        epg.onVisible([tile(101), tile(102, '')]);
+
+        expect(queue.enqueue.mock.calls[0][0]).toEqual([
+            { streamId: 101, epgChannelId: 'tf1.fr', playlistId: 'compte-1' },
+            {
+                streamId: 102,
+                epgChannelId: 'tf1.hd',
+                playlistId: 'compte-1',
+                guideStreamId: 202,
+            },
+        ]);
     });
 
     it('puts the answer on its tile, and never walks a tile back to a finished programme', () => {

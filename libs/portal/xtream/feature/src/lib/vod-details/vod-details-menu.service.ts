@@ -73,7 +73,6 @@ export class VodDetailsMenuService {
                     ? { vodId, playlistId }
                     : null;
             }),
-            playsHere: true,
         });
     }
 
@@ -173,7 +172,6 @@ export class VodDetailsMenuService {
         // Picked by id, not awaited first: a reset must hold every start
         // at once, before any other microtask.
         switch (actionId) {
-            case VOD_DISK_ACTION.OpenOutside:
             case VOD_DISK_ACTION.Redownload:
             case VOD_DISK_ACTION.Remove:
                 await this.disk.run(actionId);

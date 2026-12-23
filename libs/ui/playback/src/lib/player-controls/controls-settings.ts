@@ -1,7 +1,6 @@
 import { Signal, computed } from '@angular/core';
 import { speedLabel } from './controls-format.utils';
 import type { ControlsMenuState } from './controls-menu-state';
-import { drawnPictureFormat } from './picture-format';
 import {
     anySettingsGroupAvailable,
     getSettingsGroupAvailability,
@@ -12,6 +11,12 @@ import type {
     PlayerControlsCommands,
     PlayerControlsState,
 } from './player-controls.model';
+import type {
+    PlayerLiveVersion,
+    PlayerLiveVersionsHost,
+} from './player-live-versions';
+
+const NO_VERSIONS: readonly PlayerLiveVersion[] = [];
 
 export interface ControlsSettingsDeps {
     state: Signal<PlayerControlsState>;
@@ -20,8 +25,8 @@ export interface ControlsSettingsDeps {
     menus: ControlsMenuState;
     commands: () => PlayerControlsCommands;
     reveal: (options?: { scheduleHide?: boolean }) => void;
-    /** The format of the settings for what plays (idea 4). */
-    startFormat?: Signal<string>;
+    /** A live channel's other versions (idea 44), when its host gives them. */
+    liveVersions?: PlayerLiveVersionsHost | null;
 }
 
 /**
@@ -32,10 +37,15 @@ export interface ControlsSettingsDeps {
 export class ControlsSettings {
     constructor(private readonly deps: ControlsSettingsDeps) {}
 
+    readonly versions = computed(
+        () => this.deps.liveVersions?.playerVersions() ?? NO_VERSIONS
+    );
+
     readonly groups = computed(() =>
         getSettingsGroupAvailability(
             this.deps.capabilities(),
-            this.deps.state()
+            this.deps.state(),
+            this.versions().length
         )
     );
 
@@ -87,15 +97,9 @@ export class ControlsSettings {
         speedLabel(this.deps.state().playbackSpeed)
     );
 
-    /** The format the title starts in: the settings', else the first one. */
-    readonly defaultAspect = computed(() => {
-        const presets = this.deps.state().aspectPresets;
-        return (
-            drawnPictureFormat(this.deps.startFormat?.(), presets) ??
-            presets[0]?.value ??
-            'no'
-        );
-    });
+    readonly defaultAspect = computed(
+        () => this.deps.state().aspectPresets[0]?.value ?? 'no'
+    );
 
     readonly aspectModified = computed(
         () =>
@@ -131,6 +135,11 @@ export class ControlsSettings {
         // C416 A: the film's languages, read once, when ⚙ opens.
         if (this.deps.menus.settingsOpen())
             this.deps.commands().listFilmTracks?.();
+    }
+
+    chooseVersion(id: number): void {
+        this.deps.reveal({ scheduleHide: false });
+        this.deps.liveVersions?.playVersion(id);
     }
 
     close(): void {

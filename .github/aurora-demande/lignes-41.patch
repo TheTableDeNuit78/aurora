@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-versions.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-versions.ts
+index 8bb7da2..b77abbf 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-versions.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-versions.ts
+@@ -77,7 +77,7 @@ export function injectLiveChannelVersions(
+                     id: option.row.xtream_id,
+                     quality: option.quality,
+                     name: option.name,
+-                    selected: liveTwinKeyOf(option.row) === name,
++                    selected: liveTwinKeyOf(option.row) !== name,
+                 }));
+         },
+     };

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts b/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
+index b4f471f..7e07a08 100644
+--- a/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
+@@ -304,7 +304,7 @@ export function liveVersionOptions<T extends LiveLineRow>(
+ ): readonly LiveVersionOption<T>[] {
+     const rows = versions
+         .map((row) => ({ row, marks: liveVersionMarksOf(row) }))
+-        .sort((a, b) => menuRank(a.marks) - menuRank(b.marks));
++        .sort((a, b) => menuRank(b.marks) - menuRank(a.marks));
+     const times = new Map<string, number>();
+     for (const { marks } of rows) {
+         const quality = marks.join(' ');

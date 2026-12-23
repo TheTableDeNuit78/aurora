@@ -1,0 +1,14 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts
+index 6f8cb54..dc8601b 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts
+@@ -116,8 +116,7 @@ export function createGridChannelTiles(
+         if (
+             cached?.title === title &&
+             cached.countries === current &&
+-            cached.categoryName === categoryName &&
+-            cached.version === version
++            cached.categoryName === categoryName
+         ) {
+             return cached.tile;
+         }

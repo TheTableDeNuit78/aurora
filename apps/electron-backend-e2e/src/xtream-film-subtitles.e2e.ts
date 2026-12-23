@@ -9,7 +9,8 @@
  * serves a real Matroska film with AC-3 sound (Chromium drops it, so the relay
  * takes the film) and two text subtitle tracks: French, and English titled
  * « SDH ». The menu must offer both; French picked, the line shown must be the
- * one of the film's second — after a jump too.
+ * one of the film's second — after a jump too. A third track, German, is
+ * pictures as on a Blu-ray (idea 17): the menu says so, and it shows them.
  */
 import type { CDPSession, Locator, Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -32,7 +33,9 @@ import {
     createFilmPortal,
     FILM_SECONDS,
     makeTestFilm,
+    pictureSecond,
     type TestFilm,
+    withPictureSubtitles,
 } from './xtream-film-subtitles.fixture';
 import { choosePlayer } from './xtream-live-format.fixture';
 
@@ -68,6 +71,26 @@ function lineFitsTheFilm(line: ShownLine | null): boolean {
     if (!line || line.texts.length !== 1) return false;
     const n = Number(/^Bonjour (\d+)$/.exec(line.texts[0])?.[1] ?? NaN);
     return n - 0.35 <= line.filmSeconds && line.filmSeconds <= n + 1.85;
+}
+
+/** The picture on the film (idea 17); null while there is none. */
+function shownPicture(element: HTMLVideoElement) {
+    const image = element.parentElement?.querySelector<HTMLImageElement>(
+        'app-subtitle-picture img'
+    );
+    if (!image || image.hidden || !image.complete) return null;
+    const start = Number(
+        /[?&]start=([\d.]+)/.exec(element.currentSrc)?.[1] ?? NaN
+    );
+    const box = image.getBoundingClientRect();
+    const film = element.getBoundingClientRect();
+    return {
+        filmSeconds: start + element.currentTime,
+        width: image.naturalWidth,
+        /** Its middle and its foot, as shares of the video's box. */
+        middle: (box.left + box.width / 2 - film.left) / film.width,
+        foot: (box.bottom - film.top) / film.height,
+    };
 }
 
 /** The subtitle choices of the controls' settings, the panel opened. */
@@ -175,7 +198,7 @@ const RELAY_SRC = /^http:\/\/127\.0\.0\.1:\d+\/audio-relay\/[\w-]+\?start=/;
 let film: TestFilm;
 
 test.beforeAll(() => {
-    film = makeTestFilm('matroska-ac3', true);
+    film = withPictureSubtitles(makeTestFilm('matroska-ac3', true));
 });
 
 test('@electron @xtream a relayed film offers its own subtitles, on the film clock', async ({
@@ -214,7 +237,7 @@ test('@electron @xtream a relayed film offers its own subtitles, on the film clo
             })
             .toMatch(RELAY_SRC);
 
-        // Both text tracks of the file are on the element, named in the
+        // The three tracks of the file are on the element, named in the
         // interface's language (English in the e2e app).
         await expect
             .poll(
@@ -226,7 +249,7 @@ test('@electron @xtream a relayed film offers its own subtitles, on the film clo
                     ),
                 { timeout: 20_000 }
             )
-            .toEqual(['French|fr', 'English · SDH|en']);
+            .toEqual(['French|fr', 'English · SDH|en', 'German|de']);
 
         // The window of the case in the app (1264 × 681). This clip is 4:3 and
         // its player stops at 720 px high, so never reaches the 960 px of the
@@ -463,6 +486,37 @@ test('@electron @xtream a relayed film offers its own subtitles, on the film clo
             on: [expect.stringMatching(LINE)],
             drawn: shown?.on,
         });
+
+        // Idea 17: the Blu-ray's track. The menu says it is pictures, and has
+        // no size nor colour for it; the picture on the film is its second's,
+        // in the middle, near the foot, and no text line stays with it.
+        const again = await subtitleChoices(page, video);
+        const style = page.getByTestId('player-controls-subtitle-style');
+        await expect(style).toBeVisible();
+        await again.filter({ hasText: 'German · as pictures' }).click();
+        await expect(style).toBeHidden();
+        await page.getByTestId('player-settings-close').click();
+        await expect
+            .poll(
+                async () => {
+                    const picture = await video.evaluate(shownPicture);
+                    if (!picture) return 'none';
+                    const n = pictureSecond(picture.width);
+                    return n - 0.35 <= picture.filmSeconds &&
+                        picture.filmSeconds <= n + 1.85 &&
+                        Math.abs(picture.middle - 0.5) < 0.01 &&
+                        picture.foot > 0.6 &&
+                        picture.foot <= 1
+                        ? 'in its place'
+                        : JSON.stringify(picture);
+                },
+                { timeout: 20_000, intervals: [100] }
+            )
+            .toBe('in its place');
+        await page.screenshot({
+            path: test.info().outputPath('picture-subtitle.png'),
+        });
+        expect(await drawnLines(cdp, LINE)).toEqual([]);
     } finally {
         try {
             if (app) await closeElectronApp(app);
@@ -614,7 +668,11 @@ test("@electron @xtream « show subtitles » on shows the film's track of the in
             );
         await expect
             .poll(modes, { timeout: 20_000 })
-            .toEqual(['French|hidden', 'English · SDH|showing']);
+            .toEqual([
+                'French|hidden',
+                'English · SDH|showing',
+                'German|hidden',
+            ]);
         // Its line on screen: the film's « Hello N ».
         await expect
             .poll(

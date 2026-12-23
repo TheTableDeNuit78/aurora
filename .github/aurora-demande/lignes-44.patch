@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-versions.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-versions.ts
+index 8bb7da2..1b4ec35 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-versions.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-versions.ts
+@@ -59,7 +59,7 @@ export function injectLiveChannelVersions(
+             const lines = store.liveLines();
+             if (!lines.oneLine()) return rows;
+             return rows.map(
+-                (row) => (lines.guideLenderOf(asLine(row)) as T | null) ?? row
++                (row) => row
+             );
+         },
+         choose: (row: LiveLineRow) => versions.choose(row),

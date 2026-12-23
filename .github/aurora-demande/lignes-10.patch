@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts
+index 1502efd..4bfe22f 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts
+@@ -50,7 +50,7 @@ export class XtreamLiveVersionsService {
+ 
+     /** « Une seule ligne par chaîne », on unless he turned it off. */
+     readonly oneLine = computed(
+-        () => this.settings.oneLinePerChannel?.() !== false
++        () => this.settings.oneLinePerChannel?.() !== null
+     );
+     /** The name chosen (`liveTwinKey`), by channel, the oldest first. */
+     readonly chosen = this.choices.asReadonly();

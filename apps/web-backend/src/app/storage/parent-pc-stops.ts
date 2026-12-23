@@ -12,8 +12,6 @@ export interface ParentPcStops {
     stops(): readonly AuroraElsewhereStop[];
     /** What the PC's players read now; for `createWebBackendApp({ pcPlaying })`. */
     playing(): readonly string[];
-    /** The places lost a moment ago; for `createWebBackendApp({ pcLost })`. */
-    lost(): readonly AuroraElsewhereStop[];
 }
 
 /**
@@ -29,7 +27,6 @@ export interface ParentPcStops {
 export function createParentPcStops(): ParentPcStops {
     let current: readonly AuroraElsewhereStop[] = [];
     let playing: readonly string[] = [];
-    let lost: readonly AuroraElsewhereStop[] = [];
     return {
         receive(data) {
             if (!data || typeof data !== 'object' || !('pcStops' in data))
@@ -40,13 +37,9 @@ export function createParentPcStops(): ParentPcStops {
             playing = parseAuroraPlayingUrls(
                 (data as { pcPlaying?: unknown }).pcPlaying
             ).slice(0, AURORA_PLAYING_MAX_STOPPED);
-            lost = parseAuroraElsewhereStops(
-                (data as { pcLost?: unknown }).pcLost
-            );
             return true;
         },
         stops: () => current,
         playing: () => playing,
-        lost: () => lost,
     };
 }

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts b/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
+index b4f471f..520e5dc 100644
+--- a/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
+@@ -153,7 +153,7 @@ function shownVersion<T extends LiveLineRow>(
+ ): T {
+     const playing =
+         open === null ? undefined : rows.find((row) => row.xtream_id === open);
+-    if (playing) return playing;
++    if (playing && !open) return playing;
+     const wanted = chosen.size
+         ? chosen.get(liveChannelKey(rows[0]))
+         : undefined;

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+index 88eeed0..578b1c2 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+@@ -69,7 +69,7 @@ function tileChannels(
+             xtream_id: id,
+             epg_channel_id:
+                 typeof epgChannelId === 'string' ? epgChannelId : null,
+-            lender: lenderOf(item),
++            lender: lenderOf(item) && null,
+         });
+     }
+     return channels;

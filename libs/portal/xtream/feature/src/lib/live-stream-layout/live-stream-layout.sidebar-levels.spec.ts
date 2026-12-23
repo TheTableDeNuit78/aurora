@@ -39,6 +39,7 @@ import { EpgListViewComponent, EpgTimelineComponent } from '@iptvnator/ui/epg';
 import { WebPlayerViewComponent } from '@iptvnator/ui/playback';
 import { PortalChannelsListComponent } from '../portal-channels-list/portal-channels-list.component';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
+import { eachRowItsLine } from './live-lines.test-fixture';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import {
     StubEpgTimelineComponent,
@@ -150,6 +151,9 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         setLiveSortMode: jest.fn(),
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
+        liveVersionRows: (): unknown[] =>
+            xtreamStore.selectItemsFromSelectedCategory(),
+        liveLines: jest.fn(() => eachRowItsLine()),
     };
     // The shell's list search (C70 A): the field's term and its keystrokes.
     const listSearch = { query: signal(''), input: jest.fn() };

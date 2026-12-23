@@ -18,9 +18,8 @@ import { navigateWithinWorkspace } from './workspace-route.e2e-support';
 // catalogue se recharge seul quand internet revient. »). The PC without any
 // network: « Watch without internet » heads the home page with the finished
 // downloads whose file is there, the newest first; one click plays the file
-// in the app's own player, on its offline sheet (idea 130: the main process's
-// DOWNLOADS_OPEN_FILE_HERE), and « Back » comes home; the network back, the
-// rail goes.
+// (the main process's DOWNLOADS_PLAY_FILE, the system's player) and opens no
+// page; the network back, the rail goes.
 // ---------------------------------------------------------------------------
 
 const film: ElectronDownloadItem = {
@@ -67,13 +66,12 @@ async function serveDownloads(app: LaunchedElectronApp): Promise<void> {
                 played;
             ipcMain.removeHandler('DOWNLOADS_GET_LIST');
             ipcMain.handle('DOWNLOADS_GET_LIST', () => list);
-            ipcMain.removeHandler('DOWNLOADS_OPEN_FILE_HERE');
+            ipcMain.removeHandler('DOWNLOADS_PLAY_FILE');
             ipcMain.handle(
-                'DOWNLOADS_OPEN_FILE_HERE',
+                'DOWNLOADS_PLAY_FILE',
                 (_event, filePath: string) => {
                     played.push(filePath);
-                    const film = `film/${'A'.repeat(24)}/film.mp4`;
-                    return { success: true, url: `http://127.0.0.1:9/${film}` };
+                    return { success: true };
                 }
             );
         },
@@ -174,26 +172,20 @@ test('Aurora offline: the home page heads with what is downloaded, one click pla
         });
 
         const url = page.url();
-        const player = page.locator('app-portal-inline-player');
         await cards.nth(0).click();
-        await expect(player).toBeVisible();
-        expect(page.url()).toContain('/workspace/downloads/2');
-        expect(await playedFiles(app)).toEqual([
-            '/fictional/downloads/city-lights.mp4',
-        ]);
-        await page.getByTestId('workspace-header-back').click();
-        await expect(cards).toHaveCount(2);
-        expect(page.url()).toBe(url);
+        await expect
+            .poll(() => playedFiles(app))
+            .toEqual(['/fictional/downloads/city-lights.mp4']);
         // The keyboard too.
         await cards.nth(1).focus();
         await page.keyboard.press('Enter');
-        await expect(player).toBeVisible();
-        expect(await playedFiles(app)).toEqual([
-            '/fictional/downloads/city-lights.mp4',
-            '/fictional/downloads/observatory.mp4',
-        ]);
-        await page.getByTestId('workspace-header-back').click();
-        await expect(cards).toHaveCount(2);
+        await expect
+            .poll(() => playedFiles(app))
+            .toEqual([
+                '/fictional/downloads/city-lights.mp4',
+                '/fictional/downloads/observatory.mp4',
+            ]);
+        expect(page.url()).toBe(url);
 
         await setNetwork(page, true);
         await expect(offline).toHaveCount(0, { timeout: 30_000 });

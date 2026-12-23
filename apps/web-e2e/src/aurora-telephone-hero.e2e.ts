@@ -100,7 +100,6 @@ async function dessinees(
             'disabled-by-default-devtools.timeline.frame',
         ],
     });
-    // eslint-disable-next-line playwright/no-wait-for-timeout -- on compte ce qui se dessine pendant ce temps-là
     await page.waitForTimeout(ms);
     const trace = JSON.parse(
         (await browser.stopTracing()).toString('utf8')
@@ -278,12 +277,7 @@ test.describe('@telephone le grand titre au téléphone tenu debout', () => {
                 vitrine.locator('.hero-phone__fill--running')
             ).toBeVisible({ timeout: 20_000 });
             await expect(vitrine).not.toHaveClass(/hero--paused/);
-            await expect
-                .poll(() => dessinees(browser, page, 2_000), {
-                    timeout: 45_000,
-                    intervals: [0],
-                })
-                .toBeGreaterThan(10);
+            expect(await dessinees(browser, page, 2_000)).toBeGreaterThan(10);
 
             // La page du faux compte est courte : de quoi descendre dessous.
             await page.locator('lib-dashboard-hero').evaluate((el) => {

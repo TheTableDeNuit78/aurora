@@ -507,7 +507,6 @@
         "CARD_ACCOUNT_KINDS": "Account types",
         "CARD_PLAYER": "Player",
         "CARD_TRACK_LANGUAGES": "Track languages",
-        "CARD_PICTURE_FORMAT": "Picture format",
         "CARD_WATCHING": "Watching",
         "CARD_XTREAM": "Xtream",
         "CARD_GUIDE": "Guide",
@@ -643,6 +642,8 @@
         "SUBTITLES_AFTER_BACK_DESCRIPTION": "Go back 30 seconds or less, and they show up to where you were.",
         "STRIP_COUNTRY_PREFIX": "Strip country prefixes from channel names",
         "STRIP_COUNTRY_PREFIX_DESCRIPTION": "Removes country/group prefixes like \"US | \" or \"UK - \" from live channel names throughout the app.",
+        "ONE_LINE_PER_CHANNEL": "One line per channel",
+        "ONE_LINE_PER_CHANNEL_DESCRIPTION": "In Live TV, “CANAL+” shows once, not once per quality. The small button next to its name picks HD, FHD, 4K or HEVC.",
         "SHOW_LIVE_SECTION_TITLES": "Show Live TV section titles",
         "SHOW_LIVE_SECTION_TITLES_DESCRIPTION": "The separators like \"##### SPORT #####\" your provider lists among channels, in Live TV, the guide and the search. Hidden by default: they play nothing.",
         "SHOW_STALKER_PORTALS": "Stalker portals",
@@ -719,8 +720,6 @@
         "DASHBOARD_RAIL_TMDB_RECOMMENDATIONS_DESCRIPTION": "Show recommendations based on your recently watched movies and series, matched against your libraries. Requires TMDB metadata to be enabled.",
         "DASHBOARD_RAIL_XTREAM_ADDED": "Recently added on Xtream",
         "DASHBOARD_RAIL_XTREAM_ADDED_DESCRIPTION": "Show the newest Xtream movies, series, and channels.",
-        "DASHBOARD_RAIL_ORDER": "Order of the rails",
-        "DASHBOARD_RAIL_ORDER_DESCRIPTION": "Choose what comes first on Home. A rail switched off keeps its place.",
         "VOD_AUTO_FAILOVER": "Auto-switch source on playback error",
         "VOD_AUTO_FAILOVER_DESCRIPTION": "When a movie fails to play and the same film exists in another playlist, switch to it automatically and keep the timecode. Off by default; the switch is always announced because another source can carry a different dub.",
         "PREFERRED_AUDIO_LANGUAGE": "Preferred audio language",
@@ -728,12 +727,6 @@
         "PREFERRED_SUBTITLE_LANGUAGE": "Preferred subtitle language",
         "PREFERRED_SUBTITLE_LANGUAGE_DESCRIPTION": "Subtitles in this language are picked first when a title has them.",
         "PREFERRED_LANGUAGE_NONE": "None",
-        "FILM_PICTURE_FORMAT": "Picture format of movies",
-        "FILM_PICTURE_FORMAT_DESCRIPTION": "Filled: the whole screen, the edges of the picture cut. Enlarged: the black bars inside the file cut too. A movie set by hand keeps its own.",
-        "SERIES_PICTURE_FORMAT": "Picture format of series",
-        "SERIES_PICTURE_FORMAT_DESCRIPTION": "Filled or Enlarged cuts the top and bottom of an old 4:3 series. A series set by hand keeps its own.",
-        "CHANNEL_PICTURE_FORMAT": "Picture format of channels",
-        "CHANNEL_PICTURE_FORMAT_DESCRIPTION": "Filled or Enlarged cuts the top and bottom of a 4:3 channel. A channel set by hand keeps its own.",
         "AGE_RATING_COUNTRY_LABEL": "Age rating country",
         "AGE_RATING_COUNTRY_DESCRIPTION": "Choose the country used for age classifications. Missing local ratings may use US or provider data.",
         "AGE_RATING_COUNTRY_AUTO": "Automatic — {{country}}",
@@ -784,20 +777,13 @@
             "PLAYBACK_POSITION": "Playback position",
             "TIMELINE_SEGMENT_POSITION": "{{title}} · {{time}}",
             "PROGRAMME_ON_AIR": "{{title}}, {{start}} to {{stop}}",
-            "REST_COMING": "The rest is on its way…",
-            "REST_STOPPED": "The rest is waiting: the download has stopped",
-            "DOWNLOAD": "Download",
-            "DOWNLOAD_RESUME": "Resume the download",
-            "DOWNLOAD_WAITS": "Queued, it will download on its own",
-            "DOWNLOAD_COMING": "Downloading…",
-            "DOWNLOAD_COMING_PERCENT": "Downloading… {{percent}}%",
-            "DOWNLOAD_DONE": "Downloaded",
             "DURATION_UNKNOWN": "Duration unknown",
             "MUTE": "Mute",
             "UNMUTE": "Unmute",
             "MUTED": "Muted",
             "VOLUME": "Volume",
             "VOLUME_LABEL": "Volume {{percent}}%",
+            "VERSION": "Version",
             "AUDIO_TRACKS": "Audio tracks",
             "SUBTITLES": "Subtitles",
             "SUBTITLES_OFF": "Off",
@@ -826,6 +812,7 @@
             "SEARCH_IN": "Search in {{title}}",
             "CLEAR_SEARCH": "Clear search",
             "LOAD_SUBTITLE_FILE": "Load subtitle file…",
+            "SUBTITLES_PICTURE": "as pictures",
             "FILM_SUBTITLES": "Film subtitles",
             "FILM_SUBTITLES_LOADING": "Looking for the film's subtitles…",
             "FILM_SUBTITLES_NONE": "This film has no subtitles",
@@ -893,14 +880,12 @@
         },
         "ACCOUNT_FULL": {
             "TITLE": "Account full",
-            "HEADLINE": "No free place on your account for now",
-            "DESCRIPTION": "Your playback was cut off: somebody is watching elsewhere with this account, or your provider has not given your place back yet. So as not to cut anybody off, the app waits: it goes on by itself if a place is free within 6 minutes.",
+            "HEADLINE": "This account is already in use on another device",
+            "DESCRIPTION": "Your playback was cut off: somebody is watching elsewhere with this account, or your provider has not given your place back yet. The app restarted nothing, so as not to cut anybody off.",
             "RETRY_HINT": "Resumes at the same second, but may cut the other person off"
         },
         "CUT_RESTART": {
-            "RECONNECTING": "Reconnecting…",
-            "CHANNEL_DOWN": "The channel is down, trying again",
-            "STOP": "Stop"
+            "RECONNECTING": "Reconnecting…"
         },
         "ACCOUNT_IN_USE": {
             "TITLE": "Somebody is already on this account",
@@ -999,6 +984,8 @@
         "TURN_PHONE_BACK_TEXT": "Aurora stands upright. A film, though, plays lying down."
     },
     "CHANNELS": {
+        "CHOOSE_VERSION": "Choose the version",
+        "VERSION_NO_QUALITY": "Quality not stated",
         "SHOW_PLAYING_CHANNEL": "Show playing channel",
         "ALL_CHANNELS": "All channels",
         "BACK_TO_ALL_CHANNELS": "Back to all channels",
@@ -1766,8 +1753,6 @@
         "RETRY": "Retry",
         "PLAY": "Play",
         "REVEAL": "Show in Folder",
-        "OPEN_IN_SYSTEM": "Open in Windows",
-        "OPEN_IN_SYSTEM_HINT": "The Windows player may be able to read this file.",
         "OPEN_FOLDER": "Open folder",
         "REDOWNLOAD_FILE": "Download this file again",
         "REMOVE_FROM_LIST": "Remove from list",
@@ -1849,8 +1834,6 @@
             },
             "CHOOSE_COLUMN": "Choose",
             "CHOOSE": "Choose {{title}}",
-            "CHOOSE_FINISHED": "Choose what you finished",
-            "CHOOSE_FINISHED_HINT": "Ticks what you watched to the end. Nothing is deleted before you agree.",
             "CHOSEN_LABEL": "What is chosen",
             "CHOSEN_ONE": "1 chosen · {{size}}",
             "CHOSEN_OTHER": "{{count}} chosen · {{size}}",
@@ -1872,7 +1855,7 @@
                 "REASON": {
                     "NOT_FOUND": "already off the list",
                     "NOT_FINISHED": "download not finished",
-                    "BUSY": "download or move running",
+                    "BUSY": "download running",
                     "NOT_MEDIA": "not a video or audio file",
                     "SHARED_PATH": "also used by another download or a recording",
                     "MISSING": "file already gone from the disk",
@@ -1886,36 +1869,6 @@
             },
             "EMPTY_TITLE": "Nothing on the disk yet",
             "EMPTY_BODY": "A downloaded film or episode shows up here as soon as it is finished."
-        },
-        "RELOCATE": {
-            "ACTION": "Move to…",
-            "MOVING": "Moving “{{title}}”",
-            "STOP": "Stop",
-            "MOVED_ONE": "1 file moved to {{folder}}",
-            "MOVED_OTHER": "{{count}} files moved to {{folder}}",
-            "LEFTOVER": "the old file is open in a player: Aurora deletes it at its next start",
-            "UNMOVED_ONE": "1 file left where it was: {{reasons}}",
-            "UNMOVED_OTHER": "{{count}} files left where they were: {{reasons}}",
-            "NO_ROOM": "Nothing moved: this disk needs {{needed}} free, it has {{free}}",
-            "BUSY": "Files are already being moved",
-            "FOLDER_REFUSED": "Nothing moved: Windows refuses to write in this folder",
-            "UNAVAILABLE": "The files could not be moved",
-            "REASON": {
-                "SAME_FOLDER": "already in this folder",
-                "NO_ROOM": "no room left on the disk",
-                "TOO_LARGE": "this disk refuses files over 4 GB",
-                "STOPPED": "you stopped it",
-                "FAILED": "Windows refused the move"
-            }
-        },
-        "FIND_FILE": {
-            "ACTION": "Find the file…",
-            "ARIA": "Find the file of {{title}}",
-            "FOUND_ONE": "File found: it is in “On disk”",
-            "FOUND_OTHER": "{{count}} files found: they are in “On disk”",
-            "REFUSED": "This is not the right file: {{reason}}",
-            "SIZE_CHANGED": "it does not have the size of the downloaded file",
-            "UNAVAILABLE": "The file could not be found"
         },
         "BYTES_OF": "{{done}} of {{total}}",
         "THROUGHPUT": {
@@ -2018,22 +1971,7 @@
             "RESTART_ARCHIVE": "Restart {{title}} from the beginning"
         },
         "DOWNLOAD_AGAIN": "Download again",
-        "SPACE": {
-            "FREE": "{{size}} free",
-            "WAITS": "Not enough room: this disk needs {{size}} free. It then starts again on its own.",
-            "NOTICE": "Not enough room for “{{title}}”: it needs {{size}} free. It then starts again on its own."
-        },
-        "AUTO_RETRY": {
-            "AT": "{{reason}} Next try at {{time}}.",
-            "SOON": "{{reason}} Next try as soon as possible.",
-            "CONNECTION_LOST": "The connection was cut before the end.",
-            "REFUSED": "Your provider refuses this download for now.",
-            "UNREACHABLE": "Your provider does not answer."
-        },
-        "RETRY_ALL": "Retry all",
         "FAILURE": {
-            "UNKNOWN": "The download failed.",
-            "TOO_LARGE": "This disk refuses files over 4 GB. Choose a folder on another disk, then try again.",
             "DISK_FULL": "Your disk is full: free some space, then try again.",
             "DISK_WRITE": "Your disk could not write this file: check that it is plugged in, then try again.",
             "CONNECTION_LOST": "The connection was cut before the end. Try again.",
@@ -2042,7 +1980,7 @@
             "NOT_FOUND": "Your provider cannot find this file. Try again later.",
             "NOT_A_FILM": "Your provider sent a message instead of the video. Check your account, then try again.",
             "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
-            "ACCOUNT_IN_USE": "Your account is in use, or still counts what you played last (some 5 min). It starts on its own.",
+            "ACCOUNT_IN_USE": "Your account is in use. It starts again on its own as soon as the place is free.",
             "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
         },
         "ARCHIVE_RESTART_NOTE": "Archive downloads restart from the beginning after an interruption.",
@@ -2857,8 +2795,6 @@
         "PENDING": "Queued history changes: {{count}}"
     },
     "NATIVE": {
-        "MOVE_DOWNLOADS": "Move to which folder?",
-        "FIND_DOWNLOAD": "Find “{{name}}”",
         "SELECT_DOWNLOAD_FOLDER": "Select Download Folder",
         "PLAYLIST_FILES": "Playlists",
         "ALL_FILES": "All Files",

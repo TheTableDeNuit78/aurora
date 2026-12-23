@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/channel-quality.util.ts b/libs/shared/interfaces/src/lib/channel-quality.util.ts
+index 08178f0..773a7ea 100644
+--- a/libs/shared/interfaces/src/lib/channel-quality.util.ts
++++ b/libs/shared/interfaces/src/lib/channel-quality.util.ts
+@@ -36,7 +36,6 @@ export function channelQualityAtEnd(
+     if (end < 0) return null;
+     let word = text.slice(end + 1);
+     if (word.length < 2 || word.length > 6) return null;
+-    if (RAISED.test(word)) word = word.normalize('NFKC');
+     if (word.endsWith('+')) word = word.slice(0, -1);
+     const mark = word.toLowerCase();
+     if (!MARKS.has(mark)) return null;

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts b/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
+index b4f471f..db3e335 100644
+--- a/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
+@@ -39,7 +39,7 @@ export function liveChannelKey(row: LiveLineRow): string {
+         key =
+             !channel || isLiveSectionTitle(row)
+                 ? ''
+-                : `${country || `#${row.category_id ?? ''}`}|${channel}`;
++                : `|${channel}`;
+         const known = knownKeys.get(key);
+         if (known === undefined) knownKeys.set(key, key);
+         else key = known;

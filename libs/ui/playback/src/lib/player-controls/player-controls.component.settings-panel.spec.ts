@@ -9,8 +9,11 @@ import {
     DEFAULT_PLAYER_CAPABILITIES,
     createEmptyControlsState,
 } from './player-controls-defaults';
-import { PLAYER_START_PICTURE_FORMAT } from './picture-format';
 import { PlayerControlsComponent } from './player-controls.component';
+import {
+    PLAYER_LIVE_VERSIONS,
+    type PlayerLiveVersion,
+} from './player-live-versions';
 import type {
     PlayerControlsCapabilities,
     PlayerControlsCommands,
@@ -57,8 +60,8 @@ describe('PlayerControlsComponent settings panel', () => {
     let fixture: ComponentFixture<PlayerControlsComponent>;
     let component: PlayerControlsComponent;
     let fake: ReturnType<typeof createFakeController>;
-    /** The format the settings give what plays (idea 4). */
-    const startFormat = signal('no');
+    const playerVersions = signal<readonly PlayerLiveVersion[]>([]);
+    const playVersion = jest.fn();
 
     const query = (selector: string) =>
         fixture.nativeElement.querySelector(selector) as HTMLElement | null;
@@ -128,16 +131,17 @@ describe('PlayerControlsComponent settings panel', () => {
         globalThis.ResizeObserver =
             FakeResizeObserver as unknown as typeof ResizeObserver;
         localStorage.removeItem('volume');
+        playerVersions.set([]);
+        playVersion.mockClear();
         await TestBed.configureTestingModule({
             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
             providers: [
                 {
-                    provide: PLAYER_START_PICTURE_FORMAT,
-                    useValue: startFormat,
+                    provide: PLAYER_LIVE_VERSIONS,
+                    useValue: { playerVersions, playVersion },
                 },
             ],
         }).compileComponents();
-        startFormat.set('no');
 
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('en', {
@@ -274,22 +278,38 @@ describe('PlayerControlsComponent settings panel', () => {
             expect(component.settings.isOpen()).toBe(true);
         });
 
-        it('counts the format of the settings as the title’s own start, not as a change (idea 4)', () => {
-            setState({ aspectRatio: 'cover' });
-            expect(component.settings.hasDot()).toBe(true);
-
-            startFormat.set('cover');
-            expect(component.settings.hasDot()).toBe(false);
-            component.settings.open();
+        // Idea 44: the versions of a live channel, first in the panel; they
+        // open it by themselves.
+        it('offers the versions of the channel first, and plays the one picked', () => {
+            setCapabilities({});
             fixture.detectChanges();
-            expect(
-                query(
-                    '[data-test-id="player-settings-aspect"] .player-settings__seg-item--default'
-                )?.textContent
-            ).toContain('ASPECT_FILLED');
+            expect(component.settings.available()).toBe(false);
 
-            setState({ aspectRatio: 'no' });
-            expect(component.settings.hasDot()).toBe(true);
+            playerVersions.set([
+                { id: 8, quality: '4K', name: null, selected: false },
+                { id: 9, quality: 'HD', name: null, selected: true },
+            ]);
+            component.settings.toggle();
+            fixture.detectChanges();
+            const options = queryAll(
+                '[data-test-id="player-settings-version"] .player-settings__option'
+            );
+            expect(
+                options.map((option) => [
+                    option.textContent?.trim(),
+                    option.getAttribute('aria-checked'),
+                ])
+            ).toEqual([
+                ['4K', 'false'],
+                ['HD', 'true'],
+            ]);
+            options[0].click();
+            expect(playVersion).toHaveBeenCalledWith(8);
+
+            // A single version: nothing to choose, the panel goes.
+            playerVersions.set([]);
+            fixture.detectChanges();
+            expect(component.settings.isOpen()).toBe(false);
         });
 
         it('closes from the panel button and from the tune button', () => {

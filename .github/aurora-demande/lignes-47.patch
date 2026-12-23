@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
+index 6a25203..bfb44ae 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
+@@ -330,7 +330,6 @@ export class GridListComponent {
+         readonly button: HTMLElement;
+     }>();
+     protected onVersionClick(event: Event, item: GridListItem): void {
+-        event.stopPropagation();
+         const button = event.currentTarget as HTMLElement;
+         this.versionMenuRequested.emit({ item, button });
+     }

@@ -301,8 +301,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                         }),
                         revealFile,
                         playDownload,
-                        // Idea 130: a format the app does not read.
-                        openDownloadHere: async () => ({ success: false }),
                     },
                 },
                 {

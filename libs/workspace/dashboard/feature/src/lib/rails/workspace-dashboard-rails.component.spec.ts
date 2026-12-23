@@ -11,7 +11,7 @@ import {
     buildDashboardContinueWatchingActions,
     buildDashboardRailSeeAllState,
     liveRailTitleKeyForSource,
-    recentContentSkeletonRail,
+    recentContentSkeletonLayout,
     shouldShowLiveFavoritesSkeleton,
     shouldShowRecentContentSkeleton,
 } from './dashboard-rail.utils';
@@ -657,7 +657,7 @@ describe('recent content skeleton helper', () => {
         ).toBe(false);
     });
 
-    it('waits for Continue Watching while that rail is still loading, for the channels otherwise', () => {
+    it('draws posters while Continue Watching is the rail still loading, channel cards otherwise', () => {
         const loading = {
             continueWatchingCount: 0,
             continueWatchingLoading: true,
@@ -666,24 +666,27 @@ describe('recent content skeleton helper', () => {
         };
 
         expect(
-            recentContentSkeletonRail(DEFAULT_DASHBOARD_RAILS_SETTINGS, loading)
-        ).toBe('continueWatching');
+            recentContentSkeletonLayout(
+                DEFAULT_DASHBOARD_RAILS_SETTINGS,
+                loading
+            )
+        ).toBe('cover');
         expect(
-            recentContentSkeletonRail(
+            recentContentSkeletonLayout(
                 {
                     ...DEFAULT_DASHBOARD_RAILS_SETTINGS,
                     continueWatching: false,
                 },
                 loading
             )
-        ).toBe('recentlyWatchedLive');
+        ).toBe('channel');
         // Continue Watching already shows cards; only the live history waits.
         expect(
-            recentContentSkeletonRail(DEFAULT_DASHBOARD_RAILS_SETTINGS, {
+            recentContentSkeletonLayout(DEFAULT_DASHBOARD_RAILS_SETTINGS, {
                 ...loading,
                 continueWatchingCount: 2,
             })
-        ).toBe('recentlyWatchedLive');
+        ).toBe('channel');
     });
 });
 

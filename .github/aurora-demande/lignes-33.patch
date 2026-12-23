@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts
+index 5c9bd28..dcd174f 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts
+@@ -258,7 +258,7 @@ export class XtreamLiveChannelNavigationService {
+         // One line per channel here too, this one's being `item` (idea 44).
+         const { oneLine, linesOf } = this.store.liveLines();
+         return oneLine()
+-            ? linesOf(channels, { open: item.xtream_id })
++            ? channels
+             : channels;
+     }
+ 

@@ -1,0 +1,12 @@
+diff --git a/libs/shared/database/src/lib/backup-lists.ts b/libs/shared/database/src/lib/backup-lists.ts
+index ec6eb0b..5428e37 100644
+--- a/libs/shared/database/src/lib/backup-lists.ts
++++ b/libs/shared/database/src/lib/backup-lists.ts
+@@ -36,7 +36,6 @@ const LIST_NAMES: readonly (keyof BackupLists)[] = [
+     'hiddenTitles',
+     'waitedSearches',
+     'sheetChoices',
+-    'liveVersions',
+ ];
+ 
+ const UPSERT_SQL =
