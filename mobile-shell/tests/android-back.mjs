@@ -480,14 +480,37 @@ try {
     assert.equal(await backs(), count + 1, 'Locked, the edge is not Back.');
     console.log('PASS our service: nothing asked, and no finger leaves');
 
-    /** At this point of the page, whose bottom is the screen's. */
+    /**
+     * Where Android has put the page on the screen, in its dots, read in the tree of the views: the
+     * room kept for its bars is not the same under an old engine (PhoneScreen.java, `room`).
+     */
+    const corner = () => {
+        const within = [{ indent: -1, x: 0, y: 0 }];
+        const tree = adb(
+            ...['shell', 'dumpsys', 'activity'],
+            'aurora.app/fr.aurora.telephone.ui.MainActivity'
+        );
+        for (const line of tree.split('\n')) {
+            const view =
+                /^( *)([\w.$]+)\{\S+ \S+ \S+ (-?\d+),(-?\d+)-/.exec(line);
+            if (!view) continue;
+            const indent = view[1].length;
+            while (within.at(-1).indent >= indent) within.pop();
+            const { x, y } = within.at(-1);
+            within.push({ indent, x: x + +view[3], y: y + +view[4] });
+            if (view[2].endsWith('WebView')) return within.at(-1);
+        }
+        return assert.fail('The page must be in the tree of the views.');
+    };
+    /** At this point of the page. */
     const taps = async (x, y, lying) => {
-        const { height, dots } = await page.evaluate(() => {
+        const dots = await page.evaluate(() => {
             window.syntheticTaps = [];
-            return { height: innerHeight, dots: devicePixelRatio };
+            return devicePixelRatio;
         });
-        const across = x * dots;
-        const down = (lying ? wide : high) - (height - y) * dots;
+        const from = corner();
+        const across = from.x + x * dots;
+        const down = from.y + y * dots;
         await finger(lying ? [wide - down, across] : [across, down]);
         const [seen] = await until(
             () => page.evaluate(() => window.syntheticTaps),

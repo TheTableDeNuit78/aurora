@@ -519,7 +519,9 @@ async function analyse(serie) {
     const tel = await telephone(serie);
     const { adb, id, codes, numero, photo, essai } = tel;
     const FICHIERS = 'com.google.android.documentsui';
-    const version = (p) => /versionName=([^\s]+)/.exec(adb('shell', 'dumpsys', 'package', p))?.[1] ?? 'absent';
+    const DEMANDEURS = [FICHIERS, 'com.android.providers.downloads'];
+    // trié sur le téléphone : la fiche des services de Google passe 1 Mo, où adb() coupe
+    const version = (p) => /versionName=([^\s]+)/.exec(adb('shell', `dumpsys package ${p} | grep -m1 versionName=`))?.[1] ?? 'absent';
     adb('logcat', '-G', '16M');
     // « vérifier les apps » accepté, comme sur un téléphone déjà en service
     adb('shell', 'settings', 'put', 'global', 'package_verifier_user_consent', '1');
@@ -533,8 +535,8 @@ async function analyse(serie) {
         adb('shell', 'rm -f /sdcard/Download/*.apk');
         adb('push', path.join(SORTIE, `${nom}.apk`), `/sdcard/Download/${fichier}`);
         adb('shell', 'content call --uri content://media --method scan_volume --arg external_primary');
-        // le « autoriser cette source » d'Android, déjà donné à Fichiers
-        adb('shell', 'appops', 'set', FICHIERS, 'REQUEST_INSTALL_PACKAGES', 'allow');
+        // le « autoriser cette source » d'Android : un fichier touché dans Téléchargements est ouvert par le gestionnaire de téléchargements
+        for (const p of DEMANDEURS) adb('shell', 'appops', 'set', p, 'REQUEST_INSTALL_PACKAGES', 'allow');
         adb('shell', 'am', 'force-stop', FICHIERS);
         adb('logcat', '-c');
         adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW_DOWNLOADS');
@@ -551,6 +553,7 @@ async function analyse(serie) {
         };
         let verdict = 'rien dit à l’écran';
         let posee = false;
+        let accordee = false;
         for (const fin = Date.now() + 240000; Date.now() < fin; await attendre(700)) {
             const vus = tel.mots();
             const tout = vus.map((m) => m.mot).join(' | ');
@@ -573,6 +576,17 @@ async function analyse(serie) {
                 await prendre('posée');
                 continue;
             }
+            // la source n'a pas encore le droit : l'accorder à l'écran, une fois, comme Hugo le ferait
+            if (/allowed to install unknown apps from this source/i.test(tout)) {
+                await prendre('source à autoriser');
+                if (accordee) throw new Error(`PAS JUGÉE : Android refuse encore la source, l’app n’est pas arrivée devant Google\n${tout.slice(0, 400)}`);
+                accordee = true;
+                await tel.toucher('Settings', 5000);
+                await tel.toucher('Allow from this source', 10000);
+                adb('shell', 'input', 'keyevent', 'BACK');
+                await attendre(1500);
+                continue;
+            }
             // jamais « Install anyway » ni « Install without scanning » : le mot entier
             const bouton = vus.filter((m) => /^(scan app|scan|install|continue|got it)$/i.test(m.mot)).at(-1);
             if (!bouton) continue;
@@ -580,10 +594,8 @@ async function analyse(serie) {
             adb('shell', 'input', 'tap', String((x1 + x2) / 2), String((y1 + y2) / 2));
             await attendre(1500);
         }
-        const journal = adb('logcat', '-d')
+        const journal = adb('shell', "logcat -d | grep -iE 'JIT scan|overallScanResult|threatType|VerifyApps|PlayProtect|Play Protect|VerificationCheck' | tail -n 14")
             .split('\n')
-            .filter((l) => /JIT scan|overallScanResult|threatType|VerifyApps|PlayProtect|Play Protect|VerificationCheck/i.test(l))
-            .slice(-14)
             .map((l) => l.trim().slice(0, 330))
             .join('\n');
         const texte = `${verdict} ; posée : ${posee ? 'oui' : 'non'}\n— les écrans —\n${ecrans.slice(-8).map((e) => e.slice(0, 200)).join('\n')}\n— le journal de Google —\n${journal || '(rien)'}`;
