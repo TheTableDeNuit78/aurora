@@ -176,22 +176,19 @@ export class PlayingStreamsService {
                     AURORA_PLAYING_STOPPED_MS,
                     Date.now()
                 ).slice(-AURORA_PLAYING_MAX_STOPPED);
-                const players = this.placesHeld();
-                const running = pulling();
-                const playing = [...new Set([...players, ...running])];
+                const playing = [
+                    ...new Set([...this.placesHeld(), ...pulling()]),
+                ];
                 const lost = this.losses.within(
                     AURORA_PLAYING_STOPPED_MS,
                     Date.now()
                 );
-                // The film playing may be the one downloading: one address.
                 void (
-                    running.length
-                        ? tellServer(stops, playing, lost, players)
-                        : lost.length
-                          ? tellServer(stops, playing, lost)
-                          : playing.length
-                            ? tellServer(stops, playing)
-                            : tellServer(stops)
+                    lost.length
+                        ? tellServer(stops, playing, lost)
+                        : playing.length
+                          ? tellServer(stops, playing)
+                          : tellServer(stops)
                 )
                     // Its answer: the downloads the provider cut.
                     .then((cut) =>
@@ -201,18 +198,12 @@ export class PlayingStreamsService {
                     )
                     .catch(() => undefined);
             };
-            // A place refused, lost or taken back is said too: the engine
-            // starts no download on one it takes for held (idea 146).
-            const heldKey = computed(() => {
-                this.reading();
-                this.withoutPlace();
-                return this.placesHeld().join('\n');
-            });
+            const readingKey = computed(() => this.reading().join('\n'));
             const pullingKey = computed(() => pulling().join('\n'));
             effect(() => {
                 this.stopCount();
                 this.probes.streamsOpened();
-                heldKey();
+                readingKey();
                 pullingKey();
                 untracked(() => {
                     if (sending === null)
@@ -319,24 +310,7 @@ export class PlayingStreamsService {
         this.markPlace(url, (id) => this.lostIds.delete(id));
     }
 
-    /**
-     * APK-MOBILE.md, 3.19: the phone app, hidden, closed the channel a player
-     * still shows. It holds no place any more — the next start asks for one —,
-     * and its stop counts from now as any other. {@link placeBack}: the player
-     * opens it again.
-     */
-    letGo(url: string, nowMs: number = Date.now()): void {
-        this.markPlace(url, (id) => {
-            if (!this.holdsPlace(id)) return;
-            this.stopped.push({ url, at: nowMs });
-            this.lostIds.add(id);
-        });
-    }
-
-    /**
-     * The addresses the players show now without a place ({@link placeLost},
-     * {@link letGo}).
-     */
+    /** The addresses the players show now without a place ({@link placeLost}). */
     lostUrls(): string[] {
         return [...this.playing]
             .filter(([id]) => this.lostIds.has(id))

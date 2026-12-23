@@ -30,7 +30,7 @@ interface Player {
     said(): PlaybackDiagnostic[];
 }
 
-function player(url = URL): Player {
+function player(): Player {
     const video = document.createElement('video');
     const issues: Array<PlaybackDiagnostic | null> = [];
     const state: Player = {
@@ -40,11 +40,11 @@ function player(url = URL): Player {
         paused: false,
         ended: false,
         error: null,
-        currentSrc: url,
+        currentSrc: URL,
         timeline: null,
         session: new HtmlVideoElementSession({
             video,
-            getChannelUrl: () => url,
+            getChannelUrl: () => URL,
             getStartTime: () => 1601,
             emitPlaybackIssue: (issue) => issues.push(issue),
             emitTimeUpdate: jest.fn(),
@@ -288,15 +288,6 @@ describe('a film stuck without a byte (3R-SAUT-BLOQUE-SANS-MESSAGE-F4)', () => {
         playThenJump(engine);
         jest.advanceTimersByTime(3 * SAY_MS);
         expect(engine.said()).toEqual([]);
-    });
-
-    it('never says it of a film on this PC, which only waits for its own download (idea 131)', () => {
-        const p = player(
-            'http://127.0.0.1:50000/film/AAAAAAAAAAAAAAAAAAAAAAAA/film.mkv'
-        );
-        playThenJump(p);
-        jest.advanceTimersByTime(6 * SAY_MS);
-        expect(p.said()).toEqual([]);
     });
 
     it('drops the count with a new film, a new source, or the player closed', () => {

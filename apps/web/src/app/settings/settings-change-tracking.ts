@@ -18,8 +18,6 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     player: 'playback',
     streamFormat: 'playback',
     showCaptions: 'playback',
-    subtitlesWhenMuted: 'playback',
-    subtitlesAfterBack: 'playback',
     webPlayerSharedControls: 'playback',
     playerUpNextRail: 'playback',
     seriesAutoplay: 'playback',
@@ -110,7 +108,6 @@ const SETTINGS_PATH_ROWS: Readonly<Record<string, string | null>> = {
     'dashboardRails.recentlyWatchedLive': 'dashboard-rail-recent-live',
     'dashboardRails.favoriteMoviesAndSeries': 'dashboard-rail-favorite-vod',
     'dashboardRails.xtreamRecentlyAdded': 'dashboard-rail-xtream-added',
-    'dashboardRails.upcomingEpisodes': 'dashboard-rail-upcoming',
     'dashboardRails.tmdbTrending': 'dashboard-rail-tmdb-trending',
     'dashboardRails.tmdbRecommendations': 'dashboard-rail-tmdb-recommendations',
 };

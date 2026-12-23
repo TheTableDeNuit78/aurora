@@ -7,7 +7,7 @@ import {
     type AuroraElsewhereStop,
     type HostedServerParentMessage,
 } from '@iptvnator/shared/interfaces';
-import { downloadsCut, noteReading, noteStops } from './streams-let-go';
+import { downloadsCut, noteStops } from './streams-let-go';
 
 interface PcStopsWorker {
     postMessage(message: HostedServerParentMessage): void;
@@ -40,28 +40,14 @@ export function createHostedPcStops() {
         ...(lost.length ? { pcLost: lost } : {}),
     });
     return {
-        /**
-         * From the PC page: its stops now, oldest first, what it reads and
-         * lost; `players`, its players alone, said while a download runs too.
-         */
-        set(
-            value: unknown,
-            reading?: unknown,
-            losses?: unknown,
-            players?: unknown
-        ): void {
+        /** From the PC page: its stops now, oldest first, what it reads and lost. */
+        set(value: unknown, reading?: unknown, losses?: unknown): void {
             stops = parseAuroraElsewhereStops(value);
             lost = parseAuroraElsewhereStops(losses);
             noteStops('pc', stops, lost);
             playing = parseAuroraPlayingUrls(reading).slice(
                 0,
                 AURORA_PLAYING_MAX_STOPPED
-            );
-            noteReading(
-                'pc',
-                players === undefined
-                    ? playing
-                    : parseAuroraPlayingUrls(players)
             );
             worker?.postMessage(message());
         },
@@ -89,15 +75,9 @@ export function registerHostedPcStops(
 ): void {
     ipcMain.handle(
         HOSTED_SERVER_PC_STOPS,
-        (
-            event,
-            value: unknown,
-            reading: unknown,
-            losses: unknown,
-            players: unknown
-        ) => {
+        (event, value: unknown, reading: unknown, losses: unknown) => {
             checkSender(event);
-            hostedPcStops.set(value, reading, losses, players);
+            hostedPcStops.set(value, reading, losses);
             return downloadsCut();
         }
     );

@@ -40,10 +40,9 @@ import {
     NetworkStatusService,
     StreamProbeService,
 } from '@iptvnator/services';
-import {
-    comingFilmRest,
-    type ResolvedPortalPlayback,
-    type VodSourceDescriptor,
+import type {
+    ResolvedPortalPlayback,
+    VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
 import { VodSourceRowComponent } from '@iptvnator/ui/components';
 import {
@@ -188,20 +187,6 @@ export class PlaybackDiagnosticPanelComponent {
                 )
     );
 
-    /**
-     * Idea 130: the file this player could not read, for the system's — once
-     * the whole of it is there (idea 131).
-     */
-    readonly localFile = computed(() => {
-        const file = this.playback().localFile;
-        const coming =
-            !!file &&
-            this.downloads
-                .downloads()
-                .some((row) => row.filePath === file && !!comingFilmRest(row));
-        return coming ? undefined : file;
-    });
-
     readonly retryRequested = output<void>();
     readonly alternativeSourceRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
@@ -252,10 +237,6 @@ export class PlaybackDiagnosticPanelComponent {
     /** 4-27: the Downloads page, where what is on the disk plays. */
     openDownloads(): void {
         void this.injector.get(Router).navigateByUrl(DOWNLOADS_PAGE);
-    }
-
-    openOutside(filePath: string): void {
-        void this.downloads.playDownload(filePath);
     }
 
     private readonly document = inject(DOCUMENT);

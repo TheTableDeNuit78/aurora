@@ -390,35 +390,6 @@ describe('PlayingStreamsService (compte plein)', () => {
         }
     });
 
-    // APK-MOBILE.md, 3.19: the phone app, hidden, closes the channel it shows.
-    it('counts the stop of a channel let go once, its player still there', () => {
-        const streams = TestBed.inject(PlayingStreamsService);
-        const channel = 'http://x/live/u/p/3.ts';
-        const stop = streams.begin(channel, () => 5_000);
-        streams.letGo(channel, 2_000);
-        streams.letGo(channel, 3_000);
-        expect(streams.placesHeld()).toEqual([]);
-        expect(streams.withoutPlaceNow()).toEqual([channel]);
-        expect(streams.playingUrls()).toEqual([channel]);
-        expect(streams.stoppedWithin(60_000, 4_000)).toEqual([channel]);
-
-        // Closed before it came back: the same stop.
-        stop();
-        expect(streams.stoppedWithin(60_000, 6_000)).toEqual([channel]);
-        expect(streams.stoppedWithin(60_000, 62_000)).toEqual([]);
-
-        // Opened again: his place, then its own stop.
-        const stopAgain = streams.begin(channel, () => 80_000);
-        streams.letGo(channel, 70_000);
-        streams.placeBack(channel);
-        expect(streams.placesHeld()).toEqual([channel]);
-        stopAgain();
-        expect(streams.stoppedWithin(60_000, 90_000)).toEqual([
-            channel,
-            channel,
-        ]);
-    });
-
     it('notes a refusal at the first request only — a 4xx or 5xx on the address or its own playlist, or no answer at all, nothing shown', () => {
         const streams = TestBed.inject(PlayingStreamsService);
         const url = signal('http://x/live/u/p/2.m3u8');
@@ -936,23 +907,6 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
             [{ url: channel, at: T + 2 * PC_STOPS_SEND_MS }],
         ]);
         expect(send).toHaveBeenCalledTimes(3);
-
-        // Refused, lost or taken back once it was said: said again, or a
-        // download would wait behind a film without a place (idea 146).
-        // A place lost is said with the rest, and stays known.
-        const lost = [{ url: FILM, at: T + 6 * PC_STOPS_SEND_MS }];
-        for (const [happens, said] of [
-            [() => streams.begin(channel), [[channel]]],
-            [() => streams.refused(channel), []],
-            [() => streams.begin(FILM), [[FILM]]],
-            [() => streams.placeLost(FILM), [[], lost]],
-            [() => streams.placeBack(FILM), [[FILM], lost]],
-        ] as const) {
-            happens();
-            TestBed.tick();
-            jest.advanceTimersByTime(PC_STOPS_SEND_MS);
-            expect(send.mock.lastCall?.slice(1)).toEqual(said);
-        }
     });
 
     it('gives its downloads running with what its players read, each address once — none queued, paused or done, their progress waking nothing (4-IDEE-13 téléchargements)', () => {
@@ -974,8 +928,7 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
         TestBed.tick();
         jest.advanceTimersByTime(PC_STOPS_SEND_MS);
         // A download alone wakes it: the phone hears « ton PC » for it too.
-        // Its players apart, none here (idea 146).
-        expect(send.mock.calls[1]).toEqual([[], [pulled], [], []]);
+        expect(send.mock.calls[1]).toEqual([[], [pulled]]);
 
         // Its progress: a new list, the same addresses — nothing sent.
         downloads.set([
@@ -991,8 +944,7 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
         const stopFilm = streams.begin(FILM);
         TestBed.tick();
         jest.advanceTimersByTime(PC_STOPS_SEND_MS);
-        const both = [pulled, FILM];
-        expect(send.mock.calls[2]).toEqual([[], both, [], both]);
+        expect(send.mock.calls[2]).toEqual([[], [pulled, FILM]]);
 
         // The players stopped, the download done: the stops alone.
         stopPulled();

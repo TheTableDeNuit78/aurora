@@ -16,7 +16,7 @@ import {
     CONNECTION_KEY,
     prepareSourceConnection,
 } from '@iptvnator/services/source-sync/connection';
-import type { AuroraCatalog, Playlist } from '@iptvnator/shared/interfaces';
+import type { AuroraCatalog } from '@iptvnator/shared/interfaces';
 import { of } from 'rxjs';
 import {
     XtreamApiService,
@@ -28,7 +28,6 @@ import {
     type PwaCatalogStore,
 } from './pwa-catalog-cache';
 import { isPcCatalogRow } from './pc-catalog-rows';
-import { PROVIDER_LISTS_DAY_MS, UNTOUCHED_MS } from './provider-catalog-kept';
 import {
     PWA_CATALOG_RELOAD_GATE,
     PWA_CATALOG_STORE,
@@ -109,8 +108,8 @@ interface FakeTransaction {
 
 interface FakeObjectStore {
     get(key: string): FakeRequest;
-    put(value: unknown, key: string): FakeRequest;
-    delete(key: string): FakeRequest;
+    put(value: unknown, key: string): void;
+    delete(key: string): void;
 }
 
 interface FakeIndexedDb {
@@ -126,8 +125,7 @@ const copy = (value: unknown): unknown =>
 /**
  * The little of IndexedDB the store uses, kept across « page loads » (each
  * new data source): a write is staged and lands only when its transaction
- * completes — once its last request answered —, as in a browser;
- * `failWrites` aborts every write (no room).
+ * completes, as in a browser; `failWrites` aborts every write (no room).
  */
 function fakeIndexedDb(
     options: { readonly failWrites?: boolean } = {}
@@ -141,37 +139,25 @@ function fakeIndexedDb(
         transaction: (name: string, mode: string): FakeTransaction => {
             if (!stores.has(name)) throw new Error('NotFoundError');
             const staged: (() => void)[] = [];
-            let waiting = 0;
-            const answer = (result: () => unknown): FakeRequest => {
-                const request: FakeRequest = {
-                    result: undefined,
-                    onsuccess: null,
-                    onerror: null,
-                };
-                waiting++;
-                later(() => {
-                    request.result = result();
-                    request.onsuccess?.();
-                    if (--waiting > 0 || mode !== 'readwrite') return;
-                    if (options.failWrites) {
-                        transaction.onabort?.();
-                        return;
-                    }
-                    for (const apply of staged) apply();
-                    transaction.oncomplete?.();
-                });
-                return request;
-            };
             const objectStore: FakeObjectStore = {
-                get: (key) => answer(() => copy(records.get(key))),
+                get: (key) => {
+                    const request: FakeRequest = {
+                        result: undefined,
+                        onsuccess: null,
+                        onerror: null,
+                    };
+                    later(() => {
+                        request.result = copy(records.get(key));
+                        request.onsuccess?.();
+                    });
+                    return request;
+                },
                 put: (value, key) => {
                     const kept = copy(value);
                     staged.push(() => records.set(key, kept));
-                    return answer(() => key);
                 },
                 delete: (key) => {
                     staged.push(() => records.delete(key));
-                    return answer(() => undefined);
                 },
             };
             const transaction: FakeTransaction = {
@@ -180,6 +166,16 @@ function fakeIndexedDb(
                 onabort: null,
                 objectStore: () => objectStore,
             };
+            if (mode === 'readwrite') {
+                later(() => {
+                    if (options.failWrites) {
+                        transaction.onabort?.();
+                        return;
+                    }
+                    for (const apply of staged) apply();
+                    transaction.oncomplete?.();
+                });
+            }
             return transaction;
         },
     };
@@ -248,7 +244,6 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
     let dataSource: PwaXtreamDataSource;
     let http: HttpTestingController;
     let fake: FakeIndexedDb;
-    let account: Partial<Playlist> | undefined;
 
     function load(
         store: PwaCatalogStore,
@@ -264,7 +259,7 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
                 {
                     provide: PlaylistsService,
                     useValue: {
-                        getPlaylistById: jest.fn(() => of(account)),
+                        getPlaylistById: jest.fn(() => of(undefined)),
                         transformPlaylistMeta: jest.fn(() => of(null)),
                     },
                 },
@@ -301,7 +296,6 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
         );
         await prepareSourceConnection();
         apiService = { getStreams: jest.fn(), getCategories: jest.fn() };
-        account = undefined;
         fake = fakeIndexedDb();
         load(new IndexedDbPwaCatalogStore(() => fake.factory));
     });
@@ -867,16 +861,6 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
         expect(
             await dataSource.getContentByXtreamId(51, ACCOUNT, 'movie')
         ).toMatchObject({ title: 'NL - Heat', category_id: '2000000001' });
-        // 3.38: a favorite kept by the PC's server reads its poster here.
-        const everyLanguage = await dataSource.getContent(
-            ACCOUNT,
-            credentials,
-            'movie',
-            undefined,
-            undefined,
-            { everyLanguage: true }
-        );
-        expect(titles(everyLanguage)).toEqual(['FR - Heat', 'NL - Heat']);
         await dataSource.addFavorite({ id: 51, type: 'movie' }, ACCOUNT);
         expect(titles(await dataSource.getFavorites(ACCOUNT))).toEqual([
             'NL - Heat',
@@ -999,382 +983,5 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
             await settle();
             expect(focusListeners()).toBe(0);
         });
-    });
-
-    // 3.39 — Hugo, 23 Dec 2026 at 02:26, on his phone: « quand je reviens
-    // j'ai direct l'écran de chargement » ; 02:54: « C'est vraiment tout le
-    // temps ». The phone app has no PC: each new page downloaded it all again.
-    describe('the provider’s own lists, kept by the phone app (provider-catalog-kept)', () => {
-        const HEAD = `provider:${ACCOUNT}:movie`;
-        const phone = globalThis as { AuroraPhone?: unknown };
-        const FILMS = {
-            category_id: '201',
-            category_name: 'Films',
-            parent_id: 0,
-        };
-        const film = (index: number, more: object = {}) => ({
-            stream_id: 50 + index,
-            name: `Film ${index}`,
-            category_id: '201',
-            stream_icon: `https://img.example/${index}.jpg`,
-            rating: 7,
-            ...more,
-        });
-        const films = (count: number) =>
-            Array.from({ length: count }, (_, index) => film(index));
-
-        function providerGives(
-            rows: readonly object[],
-            categories: readonly object[] = [FILMS]
-        ): void {
-            apiService.getStreams.mockReset().mockResolvedValue(rows);
-            apiService.getCategories.mockReset().mockResolvedValue(categories);
-        }
-
-        /** The app opened again on the same phone, the provider silent. */
-        function newPage(
-            gate?: () => Promise<void>,
-            frenchOnly?: WritableSignal<boolean>,
-            factory: IDBFactory = fake.factory
-        ): void {
-            apiService.getStreams
-                .mockReset()
-                .mockRejectedValue(new Error('No provider'));
-            apiService.getCategories
-                .mockReset()
-                .mockRejectedValue(new Error('No provider'));
-            load(new IndexedDbPwaCatalogStore(() => factory), gate, frenchOnly);
-        }
-
-        /** Asked as the screens do, with what the account says now. */
-        const movies = (options?: { onPhaseChange: (phase: string) => void }) =>
-            dataSource.getContent(
-                ACCOUNT,
-                {
-                    ...credentials,
-                    serverUrl: account?.serverUrl ?? credentials.serverUrl,
-                },
-                'movie',
-                undefined,
-                undefined,
-                options
-            );
-        const parts = () =>
-            [...fake.records.keys()].flatMap((key) => key.split(HEAD).slice(1));
-
-        beforeEach(async () => {
-            localStorage.removeItem(CONNECTION_KEY);
-            await prepareSourceConnection();
-            phone.AuroraPhone = { tell: jest.fn() };
-            account = {
-                _id: ACCOUNT,
-                title: 'Synthetic',
-                serverUrl: credentials.serverUrl,
-                username: credentials.username,
-                password: credentials.password,
-            };
-        });
-
-        afterEach(() => {
-            jest.useRealTimers();
-            delete phone.AuroraPhone;
-            delete (navigator as { connection?: unknown }).connection;
-        });
-
-        it('a new page shows them at once, whole, without asking the provider, nor its loading screen', async () => {
-            providerGives(films(2_500));
-            const first = await movies();
-            await settle();
-            expect(first).toHaveLength(2_500);
-            expect(apiService.getStreams).toHaveBeenCalledTimes(1);
-            // In parts, which the page reads without holding still.
-            expect(parts().sort()).toEqual(['', ':0', ':1', ':2']);
-            expect(JSON.stringify([...fake.records])).not.toContain(
-                credentials.password
-            );
-
-            newPage();
-            const onPhaseChange = jest.fn();
-            await expect(movies({ onPhaseChange })).resolves.toEqual(first);
-            // The one phase that never raises the loading screen.
-            expect(onPhaseChange.mock.calls).toEqual([['loading-cached']]);
-            newPage();
-            await expect(
-                dataSource.getCategories(ACCOUNT, credentials, 'vod')
-            ).resolves.toEqual([FILMS]);
-
-            // What the store asks first, before any list.
-            newPage();
-            await expect(
-                dataSource.hasCategories(ACCOUNT, 'movies')
-            ).resolves.toBe(true);
-            await expect(dataSource.hasContent(ACCOUNT, 'movie')).resolves.toBe(
-                true
-            );
-            await expect(
-                dataSource.hasContent(ACCOUNT, 'series')
-            ).resolves.toBe(false);
-            await settle();
-            expect(apiService.getStreams).not.toHaveBeenCalled();
-            expect(apiService.getCategories).not.toHaveBeenCalled();
-        });
-
-        it('kept in every language: the box decides when they are read (3.38)', async () => {
-            const english = { category_id: '2', category_name: '|AS| ENGLISH' };
-            providerGives(
-                [film(0), film(1, { category_id: '2' })],
-                [FILMS, english]
-            );
-            const frenchOnly = signal(true);
-            newPageKeeping(frenchOnly);
-            await dataSource.getCategories(ACCOUNT, credentials, 'vod');
-            expect(titles(await movies())).toEqual(['Film 0']);
-            await settle();
-
-            newPage(undefined, frenchOnly);
-            await expect(
-                dataSource.getCategories(ACCOUNT, credentials, 'vod')
-            ).resolves.toEqual([FILMS]);
-            newPage(undefined, frenchOnly);
-            expect(titles(await movies())).toEqual(['Film 0']);
-            frenchOnly.set(false);
-            expect(titles(await movies())).toEqual(['Film 0', 'Film 1']);
-            await expect(
-                dataSource.getCategories(ACCOUNT, credentials, 'vod')
-            ).resolves.toEqual([FILMS, english]);
-            expect(apiService.getStreams).not.toHaveBeenCalled();
-        });
-
-        it('a day later: shown at once, asked again behind once nothing plays and no finger touches, then read by the open screens', async () => {
-            jest.useFakeTimers();
-            const day = await keptADayAgo(2_500);
-            const openings: (() => void)[] = [];
-            const gate = jest.fn(
-                () => new Promise<void>((resolve) => openings.push(resolve))
-            );
-            newPage(gate);
-            const mine = openCatalog(ACCOUNT);
-            TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine);
-            providerGives(films(1));
-
-            expect(await timed(movies())).toHaveLength(2_500);
-            await pass(UNTOUCHED_MS * 2);
-            expect(gate).toHaveBeenCalledTimes(1);
-            expect(apiService.getStreams).not.toHaveBeenCalled();
-
-            openings[0]();
-            await pass(UNTOUCHED_MS - 100);
-            document.dispatchEvent(new Event('pointerdown'));
-            await pass(UNTOUCHED_MS - 100);
-            expect(apiService.getStreams).not.toHaveBeenCalled();
-            await pass(300);
-            expect(apiService.getStreams).toHaveBeenCalledTimes(1);
-
-            // The screens wait again: a film may have started meanwhile.
-            expect(gate).toHaveBeenCalledTimes(2);
-            expect(mine.reloadCategories).not.toHaveBeenCalled();
-            openings[1]();
-            await pass(100);
-            expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
-            expect(mine.reloadCachedContent).toHaveBeenCalledTimes(1);
-            expect(titles(await timed(movies()))).toEqual(['Film 0']);
-            // The parts no list uses any more left the phone.
-            expect(parts().sort()).toEqual(['', ':0']);
-            expect(fake.records.get(HEAD)).toMatchObject({ parts: 1 });
-            expect(
-                (fake.records.get(HEAD) as { savedAt: number }).savedAt
-            ).toBeGreaterThan(day);
-
-            // Of today now: the app back on the screen asks nothing.
-            document.dispatchEvent(new Event('visibilitychange'));
-            await pass(UNTOUCHED_MS * 2);
-            expect(apiService.getStreams).toHaveBeenCalledTimes(1);
-        });
-
-        it('a provider that fails, or answers nothing, never takes them away; asked again when the app comes back', async () => {
-            jest.useFakeTimers();
-            await keptADayAgo(2);
-            const before = copy([...fake.records]);
-            newPage();
-            expect(await timed(movies())).toHaveLength(2);
-            await pass(UNTOUCHED_MS * 3);
-            // Tried once, not again and again.
-            expect(apiService.getCategories).toHaveBeenCalledTimes(1);
-
-            providerGives([]);
-            document.dispatchEvent(new Event('visibilitychange'));
-            await pass(UNTOUCHED_MS * 3);
-            expect(apiService.getStreams).toHaveBeenCalledTimes(1);
-            expect(await timed(movies())).toHaveLength(2);
-            expect([...fake.records]).toEqual(before);
-
-            providerGives(films(3));
-            document.dispatchEvent(new Event('visibilitychange'));
-            await pass(UNTOUCHED_MS * 3);
-            expect(await timed(movies())).toHaveLength(3);
-        });
-
-        it('an app left open for a day asks again when it comes back', async () => {
-            jest.useFakeTimers();
-            providerGives(films(2));
-            await timed(movies());
-            providerGives(films(3));
-            document.dispatchEvent(new Event('visibilitychange'));
-            await pass(UNTOUCHED_MS * 2);
-            expect(apiService.getStreams).not.toHaveBeenCalled();
-
-            jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
-            document.dispatchEvent(new Event('visibilitychange'));
-            await pass(UNTOUCHED_MS * 2);
-            expect(await timed(movies())).toHaveLength(3);
-        });
-
-        it('on mobile data they wait for the Wi-Fi, a week at most', async () => {
-            jest.useFakeTimers();
-            await keptADayAgo(2);
-            const network = { type: 'wifi' };
-            Object.defineProperty(navigator, 'connection', {
-                configurable: true,
-                value: network,
-            });
-            const back = async () => {
-                document.dispatchEvent(new Event('visibilitychange'));
-                await pass(UNTOUCHED_MS * 2);
-            };
-            newPage();
-            providerGives(films(3));
-            expect(await timed(movies())).toHaveLength(2);
-            // Out of the house before anything was asked.
-            network.type = 'cellular';
-            await pass(UNTOUCHED_MS * 2);
-            await back();
-            expect(apiService.getCategories).not.toHaveBeenCalled();
-
-            network.type = 'wifi';
-            await back();
-            expect(apiService.getStreams).toHaveBeenCalledTimes(1);
-            expect(await timed(movies())).toHaveLength(3);
-
-            network.type = 'cellular';
-            jest.setSystemTime(Date.now() + 6 * PROVIDER_LISTS_DAY_MS);
-            await back();
-            expect(apiService.getStreams).toHaveBeenCalledTimes(1);
-            jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
-            await back();
-            expect(apiService.getStreams).toHaveBeenCalledTimes(2);
-        });
-
-        it('another address under the same account never shows the lists of the first', async () => {
-            await kept(2);
-            account = { ...account, serverUrl: 'http://other.test' };
-            newPage();
-            providerGives([film(7)]);
-            expect(titles(await movies())).toEqual(['Film 7']);
-            await settle();
-
-            newPage();
-            expect(titles(await movies())).toEqual(['Film 7']);
-
-            // Edited while the provider answers: whose lists these are is
-            // what was asked, not what the account says once they come.
-            fake.records.clear();
-            account = { ...account, serverUrl: credentials.serverUrl };
-            newPage();
-            providerGives([film(8)]);
-            const asked = movies();
-            account = { ...account, serverUrl: 'http://other.test' };
-            await asked;
-            await settle();
-            expect(fake.records.size).toBe(0);
-        });
-
-        it('a part missing, no room, an IndexedDB that refuses: the provider, as before', async () => {
-            await kept(1_500);
-            fake.records.delete(`${HEAD}:1`);
-            newPage();
-            providerGives(films(2));
-            expect(await movies()).toHaveLength(2);
-
-            fake = fakeIndexedDb({ failWrites: true });
-            for (let opening = 1; opening <= 2; opening++) {
-                newPage();
-                providerGives(films(2));
-                expect(await movies()).toHaveLength(2);
-                await settle();
-                expect(apiService.getStreams).toHaveBeenCalledTimes(1);
-            }
-            expect(fake.records.size).toBe(0);
-
-            newPage(undefined, undefined, throwingIndexedDb);
-            providerGives(films(2));
-            expect(await movies()).toHaveLength(2);
-            await settle();
-        });
-
-        it('a deleted account takes its lists with it, and only its own', async () => {
-            await kept(1_500);
-            fake.records.set('provider:another-account:movie', { parts: 1 });
-            await dataSource.deletePlaylist(ACCOUNT);
-            expect([...fake.records.keys()]).toEqual([
-                'provider:another-account:movie',
-            ]);
-        });
-
-        it('counts the account for « Comptes »: the three lists whole, once each is kept (3.54)', async () => {
-            const rows = { movie: 2_500, live: 1_000, series: 3 };
-            for (const type of ['movie', 'live', 'series'] as const) {
-                // None, one or two out of three: no figure yet.
-                expect(await dataSource.countKeptLists(ACCOUNT)).toBeNull();
-                providerGives(films(rows[type]));
-                await dataSource.getContent(ACCOUNT, credentials, type);
-                await settle();
-            }
-
-            newPage();
-            expect(await dataSource.countKeptLists(ACCOUNT)).toEqual(rows);
-            expect(apiService.getStreams).not.toHaveBeenCalled();
-
-            // The same account at another address: not its figures.
-            account = { ...account, serverUrl: 'http://other.example' };
-            expect(await dataSource.countKeptLists(ACCOUNT)).toBeNull();
-        });
-
-        it('a plain web page keeps nothing', async () => {
-            delete phone.AuroraPhone;
-            await kept(2);
-            expect(fake.open).not.toHaveBeenCalled();
-        });
-
-        function newPageKeeping(frenchOnly: WritableSignal<boolean>): void {
-            load(
-                new IndexedDbPwaCatalogStore(() => fake.factory),
-                undefined,
-                frenchOnly
-            );
-        }
-
-        /** A first opening, its lists on the phone. */
-        async function kept(count: number): Promise<void> {
-            providerGives(films(count));
-            await movies();
-            await settle();
-        }
-
-        const pass = (ms: number) => jest.advanceTimersByTimeAsync(ms);
-
-        /** Under fake timers, the little IndexedDB answers as they advance. */
-        async function timed<T>(asked: Promise<T>): Promise<T> {
-            await pass(100);
-            return asked;
-        }
-
-        /** Kept, then a day goes by; when they were. */
-        async function keptADayAgo(count: number): Promise<number> {
-            providerGives(films(count));
-            await timed(movies());
-            const { savedAt } = fake.records.get(HEAD) as { savedAt: number };
-            jest.setSystemTime(savedAt + PROVIDER_LISTS_DAY_MS);
-            return savedAt;
-        }
     });
 });

@@ -1,9 +1,6 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import {
-    waitsForSpaceMessage,
-    type ElectronDownloadItem,
-} from '@iptvnator/shared/interfaces';
+import type { ElectronDownloadItem } from '@iptvnator/shared/interfaces';
 import type { LaunchedElectronApp } from './electron-test-fixtures';
 import { openDownloads } from './workspace-bar.helpers';
 
@@ -28,8 +25,6 @@ export const styleDownloads: ElectronDownloadItem[] = [
         xtreamId: 2,
         title: 'Across the Northern Sea — a very long expedition title',
         status: 'paused',
-        // Idea 132: its disk lacks room, it resumes on its own.
-        errorMessage: waitsForSpaceMessage(5.4 * 1024 ** 3),
     },
     {
         ...base,
@@ -64,39 +59,6 @@ export const styleDownloads: ElectronDownloadItem[] = [
         status: 'completed',
     })),
 ];
-/**
- * Idea 136: what runs fails, as the main process says it, while the page is
- * open. Returns the ids « Réessayer » then asks for, in their order.
- */
-export async function failDownloads(
-    app: LaunchedElectronApp,
-    reasons: Readonly<Record<number, string>>
-): Promise<() => Promise<number[]>> {
-    const downloads = styleDownloads.map((item): ElectronDownloadItem => {
-        const errorMessage = reasons[item.id];
-        return errorMessage
-            ? { ...item, status: 'failed', errorMessage }
-            : item;
-    });
-    const tried = await app.electronApp.evaluateHandle(
-        ({ BrowserWindow, ipcMain }, list) => {
-            const ids: number[] = [];
-            ipcMain.removeHandler('DOWNLOADS_GET_LIST');
-            ipcMain.handle('DOWNLOADS_GET_LIST', () => list);
-            ipcMain.removeHandler('DOWNLOADS_RETRY');
-            ipcMain.handle('DOWNLOADS_RETRY', (_event, id: number) => {
-                ids.push(id);
-                return { success: true };
-            });
-            for (const window of BrowserWindow.getAllWindows()) {
-                window.webContents.send('DOWNLOADS_UPDATE_EVENT');
-            }
-            return ids;
-        },
-        downloads
-    );
-    return () => tried.jsonValue();
-}
 /** The downloads above, then Téléchargements (the recordings left: C125). */
 export async function seedDownloadStyles(app: LaunchedElectronApp) {
     await app.electronApp.evaluate(
@@ -105,7 +67,6 @@ export async function seedDownloadStyles(app: LaunchedElectronApp) {
                 DOWNLOADS_GET_LIST: downloads,
                 DOWNLOADS_GET_DEFAULT_FOLDER:
                     '/fictional/Library/Media/Downloaded programmes',
-                DOWNLOADS_DISK_SPACE: { freeBytes: 6 * 1024 ** 3, ready: [] },
             };
             for (const [channel, value] of Object.entries(handlers)) {
                 ipcMain.removeHandler(channel);

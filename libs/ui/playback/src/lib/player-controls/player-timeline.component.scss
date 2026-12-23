@@ -85,28 +85,10 @@
     background: var(--pc-timeline-separator);
 }
 
-// Idea 131: under the fill, the part of the film already on the disk.
-.player-controls__timeline-arrived {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    background: var(--pc-timeline-arrived);
-}
-
 .player-controls__timeline-fill {
-    position: relative;
     height: 100%;
     background: var(--pc-progress);
     border-radius: inherit;
-}
-
-// Idea 43: what the broadcast has sent since the picture one went back to.
-.player-controls__timeline-ahead {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    background: rgba(255, 255, 255, 0.4);
 }
 
 // Cut in programmes, the bar is one violet: each piece has its own fill, and

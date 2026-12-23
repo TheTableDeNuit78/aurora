@@ -4,7 +4,6 @@ import {
     PLAYBACK_REDEMAND_ANSWERED,
     PLAYBACK_REDEMAND_ASKED,
 } from '@iptvnator/shared/interfaces';
-import { beforeRequestsOf } from './before-request';
 
 /**
  * The page never answered: the request is dropped, never sent on a doubt.
@@ -161,9 +160,9 @@ export class MediaRedemandGate {
 
 /**
  * Puts the gate on the app's own media requests, and the question to its
- * page. Electron keeps one listener per event: the first is shared with the
- * pictures (`before-request.ts`), the two others are nobody else's. Called
- * once the app is ready, before the window loads.
+ * page. Electron keeps one listener per event: these three are nobody else's
+ * (the headers use `onBeforeSendHeaders`). Called once the app is ready,
+ * before the window loads.
  */
 export function registerMediaRedemandGate(
     mainWindow: () => Electron.BrowserWindow | null
@@ -196,9 +195,11 @@ export function registerMediaRedemandGate(
         urls: ['http://*/*', 'https://*/*'],
         types: ['media'],
     };
-    beforeRequestsOf('media', async (details) => ({
-        cancel: !(await gate.before(details)),
-    }));
+    webRequest.onBeforeRequest(media, (details, callback) => {
+        void gate
+            .before(details)
+            .then((leaves) => callback({ cancel: !leaves }));
+    });
     webRequest.onErrorOccurred(media, (details) =>
         gate.failed(details, details.error)
     );

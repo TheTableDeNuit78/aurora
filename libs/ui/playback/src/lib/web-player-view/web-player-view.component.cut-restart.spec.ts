@@ -3,10 +3,12 @@ import {
     DeferBlockBehavior,
     TestBed,
 } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslateModule } from '@ngx-translate/core';
 import {
     PlaybackDiagnosticCode,
+    PlaybackDiagnosticSource,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
 import {
@@ -18,13 +20,13 @@ import {
 } from '@iptvnator/services';
 import type { PlaybackCut } from '@iptvnator/shared/interfaces';
 import { of } from 'rxjs';
+import { FILM_WANTED, type FilmWanted } from '../player-controls/film-wanted';
 import { PictureInPictureTestEnvironment } from '../player-controls/picture-in-picture.spec-helpers';
 import { releaseVideoPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import { noteMiniOut } from './film-in-sight';
 import { PlayingStreamsService } from './playing-streams.service';
-import { cutFilmScreen, FILM, issue } from './web-player-cut.spec-helpers';
 import { WebPlayerReconnectingComponent } from './web-player-reconnecting.component';
 import {
     StubFullscreenChannelPanelComponent,
@@ -32,6 +34,7 @@ import {
 } from './web-player-view.spec-stubs';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
 
+const FILM = 'https://example.com/movie/u/p/42.mkv';
 const page = window as unknown as {
     electron?: {
         onFilmRedemand: (
@@ -54,19 +57,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
     let notes: PlaybackCut[];
     /** What the PC asks before Chromium's own request leaves. */
     let redemand: (url: string, cut?: boolean) => Promise<boolean>;
-    const {
-        player,
-        stage,
-        plays,
-        cut,
-        cutInPause,
-        pressPlay,
-        wants,
-        panel,
-        words,
-        stopButton,
-        shown,
-    } = cutFilmScreen(() => fixture);
     const ask = jest.fn(() =>
         place instanceof Error ? Promise.reject(place) : Promise.resolve(place)
     );
@@ -1236,75 +1226,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
             expect(words()).toBe('CHANNEL_DOWN');
         });
 
-        // APK-MOBILE.md, 3.19: the phone app, hidden, closed it itself.
-        describe('let go by the phone app', () => {
-            it('has no place left, its stop counted once, and asks as after its own stop', async () => {
-                player().connectionLetGo.emit();
-                player().connectionLetGo.emit();
-                expect(places.lostUrls()).toEqual([CHANNEL]);
-                expect(places.placesHeld()).toEqual([]);
-                expect(
-                    places
-                        .stoppedWithin(360_000, Date.now())
-                        .filter((url) => url === CHANNEL)
-                ).toHaveLength(1);
-
-                expect(await engineAsks()).toBe('free');
-                expect(ask).toHaveBeenLastCalledWith(
-                    expect.objectContaining({
-                        streamUrl: CHANNEL,
-                        letGo: true,
-                    })
-                );
-                expect(places.lostUrls()).toEqual([]);
-                // It opens as a channel he chooses: nothing is down.
-                await after(60_000);
-                expect(shown()).toEqual({ round: false, panel: false });
-
-                // Cut later on: no longer a stop of its own.
-                plays(1);
-                await cutTwice();
-                await engineAsks();
-                expect(ask).toHaveBeenLastCalledWith(
-                    expect.objectContaining({ letGo: false })
-                );
-            });
-
-            it('says « Compte plein » when somebody took it, then comes back by itself', async () => {
-                place = 'full';
-                player().connectionLetGo.emit();
-                expect(await engineAsks()).toBe('full');
-                cut({ sourceUrl: CHANNEL, moment: undefined });
-                expect(shown()).toEqual({ round: false, panel: true });
-                expect(component.accountFull()).toBe(true);
-
-                place = 'free';
-                await after(30_000);
-                expect(component.reloadToken()).toBe(1);
-                expect(places.lostUrls()).toEqual([]);
-            });
-
-            it('says the channel is down while its account stays silent, and awaits it', async () => {
-                place = 'unreachable';
-                player().connectionLetGo.emit();
-                await after(60_000);
-                // Hidden: nothing to say yet.
-                expect(shown()).toEqual({ round: false, panel: false });
-
-                await engineAsks();
-                await after(4_999);
-                expect(shown()).toEqual({ round: false, panel: false });
-                await after(1);
-                expect(words()).toBe('CHANNEL_DOWN');
-
-                cut({ sourceUrl: CHANNEL, moment: undefined });
-                expect(shown()).toEqual({ round: true, panel: false });
-                place = 'free';
-                await after(30_000);
-                expect(component.reloadToken()).toBe(1);
-            });
-        });
-
         it('starts nothing without a network, and asks nobody', async () => {
             await cutTwice();
             jest.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(
@@ -1369,8 +1290,120 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
         fixture.detectChanges();
     }
 
+    function player(): StubHtmlVideoPlayerComponent {
+        return fixture.debugElement.query(
+            By.directive(StubHtmlVideoPlayerComponent)
+        ).componentInstance as StubHtmlVideoPlayerComponent;
+    }
+
+    /** Where its `<video>` stands. */
+    function stage(): HTMLElement {
+        return fixture.debugElement.query(
+            By.css('[data-test-id="stub-html-player"]')
+        ).nativeElement;
+    }
+
+    function plays(currentTime: number): void {
+        player().timeUpdate.emit({
+            currentTime,
+            duration: 8861,
+            playing: true,
+        });
+        fixture.detectChanges();
+    }
+
+    function cut(change: Partial<PlaybackDiagnostic> = {}): void {
+        player().playbackIssue.emit({ ...issue(), ...change });
+        fixture.detectChanges();
+    }
+
+    function cutInPause(): void {
+        cut({
+            moment: {
+                phase: 'play',
+                positionSeconds: 60,
+                durationSeconds: 8861,
+                positionBuffered: false,
+                paused: true,
+            },
+        });
+    }
+
+    /** « Lecture », as the `<video>` says it: the event does not bubble. */
+    function pressPlay(): void {
+        stage().dispatchEvent(new Event('play'));
+        fixture.detectChanges();
+    }
+
+    /** A button wants the film on: true, it may move at once. */
+    function wants(
+        go: () => void,
+        closed: PlaybackDiagnostic | null = issue()
+    ): boolean {
+        const wanted = new CustomEvent<FilmWanted>(FILM_WANTED, {
+            bubbles: true,
+            cancelable: true,
+            detail: { go, ...(closed ? { closed } : {}) },
+        });
+        const goes = stage().dispatchEvent(wanted);
+        fixture.detectChanges();
+        return goes;
+    }
+
     /** Each cut noted: its end, the account's last answer, the tries. */
     function ends(): unknown[] {
         return notes.map(({ end, place, attempts }) => [end, place, attempts]);
     }
+
+    function panel(): PlaybackDiagnosticPanelComponent {
+        return fixture.debugElement.query(
+            By.directive(PlaybackDiagnosticPanelComponent)
+        ).componentInstance as PlaybackDiagnosticPanelComponent;
+    }
+
+    function words(): string | undefined {
+        return (fixture.nativeElement as HTMLElement)
+            .querySelector('.web-player-reconnecting__text')
+            ?.textContent?.trim()
+            .split('.')
+            .pop();
+    }
+
+    function stopButton(): HTMLButtonElement | null {
+        return (fixture.nativeElement as HTMLElement).querySelector(
+            '[data-test-id="player-reconnecting-stop"]'
+        );
+    }
+
+    function shown(): { round: boolean; panel: boolean } {
+        const host = fixture.nativeElement as HTMLElement;
+        return {
+            round: !!host.querySelector('[data-test-id="player-reconnecting"]'),
+            panel: !!host.querySelector(
+                '[data-test-id="playback-diagnostic-banner"]'
+            ),
+        };
+    }
 });
+
+/** What his phone reported on 22 Dec 2026 at 21:24 (#2622). */
+function issue(): PlaybackDiagnostic {
+    return {
+        code: PlaybackDiagnosticCode.NetworkError,
+        source: PlaybackDiagnosticSource.Native,
+        sourceUrl: FILM,
+        container: 'mkv',
+        player: 'html5',
+        audioCodecs: [],
+        videoCodecs: [],
+        nativeErrorCode: 2,
+        nativeErrorMessage: 'PIPELINE_ERROR_READ',
+        sourceReadBefore: true,
+        moment: {
+            phase: 'play',
+            positionSeconds: 2918.4,
+            durationSeconds: 8861,
+            positionBuffered: false,
+        },
+    };
+}

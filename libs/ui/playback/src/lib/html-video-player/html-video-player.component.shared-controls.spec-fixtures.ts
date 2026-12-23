@@ -86,7 +86,7 @@ export class MockHls {
     readonly swapAudioCodec = jest.fn();
     media: HTMLMediaElement | null = null;
 
-    constructor(readonly config: unknown = {}) {
+    constructor() {
         hlsInstances.push(this);
     }
 

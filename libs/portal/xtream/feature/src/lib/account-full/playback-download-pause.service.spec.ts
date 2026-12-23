@@ -2,11 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-    DownloadItem,
-    DownloadPlaceService,
-    DownloadsService,
-} from '@iptvnator/services';
+import { DownloadItem, DownloadsService } from '@iptvnator/services';
 import { PlayingStreamsService } from '@iptvnator/ui/playback';
 import {
     PLAYBACK_PAUSE_ARM_TIMEOUT_MS,
@@ -89,12 +85,8 @@ describe('PlaybackDownloadPauseService (C226 b)', () => {
 
     it('pauses the download on a one-place plan, says so once, and resumes it once the player has stopped', () => {
         const t = setup([item(1, 'downloading')]);
-        expect(t.service.pausedForPlayback(1)).toBe(false);
         t.service.beforeStart(ACCOUNT, ONE_PLACE);
         expect(t.pauseDownload).toHaveBeenCalledWith(1);
-        // Idea 146: the player's bar says that it waits, never « Reprendre ».
-        expect(t.service.pausedForPlayback(1)).toBe(true);
-        expect(t.service.pausedForPlayback(2)).toBe(false);
         expect(t.open).toHaveBeenCalledTimes(1);
         expect(t.open.mock.calls[0][0]).toBe(
             'XTREAM.ACCOUNT_FULL.DOWNLOAD_PAUSED_FOR_PLAYBACK'
@@ -111,35 +103,7 @@ describe('PlaybackDownloadPauseService (C226 b)', () => {
         expect(t.resumeDownload).not.toHaveBeenCalled();
         jest.advanceTimersByTime(1);
         expect(t.resumeDownload).toHaveBeenCalledWith(1);
-        expect(t.service.pausedForPlayback(1)).toBe(false);
         expect(t.open).toHaveBeenCalledTimes(1);
-    });
-
-    // Idea 132: a download waiting for room on the disk starts again on its
-    // own, and only this service knows that a film plays.
-    it('tells that the place is taken from the click until the player is gone, whatever it plays', () => {
-        const t = setup([]);
-        const { taken } = TestBed.inject(DownloadPlaceService);
-        expect(taken()).toBe(false);
-
-        t.service.beforeStart(ACCOUNT, ONE_PLACE);
-        expect(taken()).toBe(true);
-        const stop = t.streams.begin(CHANNEL);
-        TestBed.tick();
-        stop();
-        TestBed.tick();
-        jest.advanceTimersByTime(PLAYBACK_PAUSE_RELEASE_DELAY_MS - 1);
-        expect(taken()).toBe(true);
-        jest.advanceTimersByTime(1);
-        expect(taken()).toBe(false);
-
-        // No plan read, no hold: the player alone says it.
-        const stopOther = t.streams.begin(ELSEWHERE);
-        TestBed.tick();
-        expect(taken()).toBe(true);
-        stopOther();
-        TestBed.tick();
-        expect(taken()).toBe(false);
     });
 
     it('leaves the downloads alone when the plan has room, or when it could not be read', () => {

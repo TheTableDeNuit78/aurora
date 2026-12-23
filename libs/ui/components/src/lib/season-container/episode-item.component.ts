@@ -14,7 +14,6 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-    episodeFileBytes,
     getPortalPlaybackProgressPercent,
     isPortalPlaybackInProgress,
     isPortalPlaybackWatched,
@@ -183,14 +182,6 @@ export class EpisodeItemComponent {
             this.downloadPresenter.presentationVisible() &&
             this.downloadPresenter.rowFor(this.episode()).presentation
                 .action === EPISODE_DOWNLOAD_ACTIONS.Play
-    );
-
-    /** Idea 133: « environ 1,4 Go », on the download button's tooltip. */
-    readonly downloadSize = computed(
-        () =>
-            this.downloadPresenter.sizeText?.(
-                episodeFileBytes(this.episode())
-            ) ?? null
     );
 
     /** Images that failed to load: the next one is tried, then the number. */

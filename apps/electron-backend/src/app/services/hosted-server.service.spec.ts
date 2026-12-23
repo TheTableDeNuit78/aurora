@@ -47,7 +47,6 @@ import {
     noteStops,
     placeLostLately,
     streamsLetGo,
-    streamsReading,
 } from './streams-let-go';
 import {
     HOSTED_MIRROR_LINKS,
@@ -929,18 +928,9 @@ describe('desktop hosted server lifecycle', () => {
                 FILM,
                 'file:///C:/x',
             ]);
-            expect(streamsReading(account)).toBe(1);
-            // A download runs too: its players, apart (idea 146).
-            const pulled = FILM.replace('2.', '3.');
-            const both = [FILM, pulled];
-            invoke(HOSTED_SERVER_PC_STOPS, [], event, both, [], [FILM]);
-            expect(streamsReading(account)).toBe(1);
-            expect(streamsReading({ ...account, password: 'x' })).toBe(0);
             invoke(HOSTED_SERVER_PC_STOPS, []);
-            expect(streamsReading(account)).toBe(0);
-            expect(posted.slice(-3)).toEqual([
+            expect(posted.slice(-2)).toEqual([
                 { pcStops: [], pcPlaying: [FILM] },
-                { pcStops: [], pcPlaying: both },
                 { pcStops: [] },
             ]);
             // 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: the places lost, its third

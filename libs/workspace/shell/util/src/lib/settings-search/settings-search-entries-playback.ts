@@ -23,24 +23,6 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             descriptionKey: 'SETTINGS.SHOW_CAPTIONS_DESCRIPTION',
             keywords: ['subtitles', 'captions', 'cc'],
         },
-        // Idea 16. A phone's player has no sound button to cut.
-        {
-            id: 'subtitles-when-muted',
-            section: 'playback',
-            labelKey: 'SETTINGS.SUBTITLES_WHEN_MUTED',
-            descriptionKey: 'SETTINGS.SUBTITLES_WHEN_MUTED_DESCRIPTION',
-            keywords: ['subtitles', 'captions', 'mute', 'muet'],
-            requires: ['pc-layout'],
-            fallbackId: 'web-player-shared-controls',
-        },
-        {
-            id: 'subtitles-after-back',
-            section: 'playback',
-            labelKey: 'SETTINGS.SUBTITLES_AFTER_BACK',
-            descriptionKey: 'SETTINGS.SUBTITLES_AFTER_BACK_DESCRIPTION',
-            keywords: ['subtitles', 'captions', 'rewind', 'replay'],
-            fallbackId: 'web-player-shared-controls',
-        },
         {
             id: 'detail-trailer-backdrop',
             section: 'playback',

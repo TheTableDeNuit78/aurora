@@ -8,7 +8,6 @@ import {
     REDEMAND_ANSWER_MS,
     registerMediaRedemandGate,
 } from './media-redemand-gate';
-import { redirectMovedPictures } from './moved-pictures';
 
 const mockWebRequest = {
     onBeforeRequest: jest.fn(),
@@ -26,11 +25,6 @@ jest.mock('electron', () => ({
             },
         },
     },
-}));
-
-jest.mock('./store.service', () => ({
-    MOVED_PICTURE_SITES: 'MOVED_PICTURE_SITES',
-    store: { get: jest.fn() },
 }));
 
 const FILM = 'http://fournisseur.test/movie/u/p/1.mkv';
@@ -258,18 +252,14 @@ describe('registerMediaRedemandGate: the gate on the app’s own requests', () =
         );
     });
 
-    /**
-     * What Electron does with a request: only the last listener set hears it,
-     * for its own types. `cancel` false, it leaves.
-     */
-    const request = (id: number, url = FILM, resourceType = 'media') =>
-        new Promise<{ cancel?: boolean; redirectURL?: string }>((resolve) => {
-            const [filter, listener] =
-                mockWebRequest.onBeforeRequest.mock.calls.at(-1) ?? [];
-            if (filter?.types.includes(resourceType))
-                listener({ id, url, resourceType }, resolve);
-            else resolve({});
-        });
+    /** What Electron does with a request: `cancel` false, it leaves. */
+    const request = (id: number, url = FILM) =>
+        new Promise<{ cancel?: boolean }>((resolve) =>
+            mockWebRequest.onBeforeRequest.mock.calls[0][1](
+                { id, url },
+                resolve
+            )
+        );
     const cut = (id: number) =>
         mockWebRequest.onErrorOccurred.mock.calls[0][1]({ id, error: CUT });
     const answer = (question: number, mayGoOn: unknown) => {
@@ -311,32 +301,6 @@ describe('registerMediaRedemandGate: the gate on the app’s own requests', () =
         window = null;
         expect(await request(2)).toEqual({ cancel: true });
         expect(send).not.toHaveBeenCalled();
-    });
-
-    // Idea 55 sends pictures elsewhere by the same event of Electron.
-    it.each([
-        ['no site of pictures moved', {}, {}],
-        [
-            'one did',
-            { 'http://ancien.test': 'http://neuf.test' },
-            { redirectURL: 'http://neuf.test/a.png' },
-        ],
-    ])('still holds a cut film when %s', async (_what, moved, picture) => {
-        redirectMovedPictures(moved);
-        try {
-            expect(
-                await request(9, 'http://ancien.test/a.png', 'image')
-            ).toEqual(picture);
-            expect(await request(1)).toEqual({ cancel: false });
-            cut(1);
-            const held = request(2);
-            await Promise.resolve();
-            expect(send).toHaveBeenCalledTimes(1);
-            answer(send.mock.calls[0][1], false);
-            expect(await held).toEqual({ cancel: true });
-        } finally {
-            redirectMovedPictures({});
-        }
     });
 
     it('forgets a film read to its end', async () => {

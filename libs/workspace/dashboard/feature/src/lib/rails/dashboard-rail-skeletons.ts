@@ -14,11 +14,6 @@ export interface DashboardRailSkeletonHost {
     readonly continueWatchingCards: Count;
     readonly liveFavoriteCards: Count;
     readonly recentLiveCards: Count;
-    /** Idea 77; both already follow the row's own setting. */
-    readonly upcoming: {
-        readonly cards: Count;
-        readonly expected: () => boolean;
-    };
     readonly favoriteMoviesAndSeriesCards: Count;
     readonly xtreamRecentlyAddedCards: Count;
     readonly recommendationCards: Count;
@@ -35,11 +30,10 @@ export interface DashboardRailSkeletonHost {
 
 export type DashboardRailSkeletonKey =
     | 'continueWatching'
-    | 'recentLive'
-    | 'recentContent'
-    | 'upcoming'
     | 'liveFavorites'
+    | 'recentLive'
     | 'favoriteVod'
+    | 'recentContent'
     | 'xtreamRecentlyAdded'
     | 'tmdbRecommendations'
     | 'tmdbTrending';
@@ -68,26 +62,6 @@ export function createDashboardRailSkeletons(
             },
         ],
         [
-            'recentLive',
-            {
-                loading: none,
-                rendered: () =>
-                    rails().recentlyWatchedLive &&
-                    host.recentLiveCards().length > 0,
-            },
-        ],
-        [
-            'recentContent',
-            { loading: () => host.showRecentContentSkeleton(), rendered: none },
-        ],
-        [
-            'upcoming',
-            {
-                loading: () => host.upcoming.expected(),
-                rendered: () => host.upcoming.cards().length > 0,
-            },
-        ],
-        [
             'liveFavorites',
             {
                 loading: () => host.showLiveFavoritesSkeleton(),
@@ -98,6 +72,15 @@ export function createDashboardRailSkeletons(
             },
         ],
         [
+            'recentLive',
+            {
+                loading: none,
+                rendered: () =>
+                    rails().recentlyWatchedLive &&
+                    host.recentLiveCards().length > 0,
+            },
+        ],
+        [
             'favoriteVod',
             {
                 loading: none,
@@ -105,6 +88,10 @@ export function createDashboardRailSkeletons(
                     rails().favoriteMoviesAndSeries &&
                     host.favoriteMoviesAndSeriesCards().length > 0,
             },
+        ],
+        [
+            'recentContent',
+            { loading: () => host.showRecentContentSkeleton(), rendered: none },
         ],
         [
             'xtreamRecentlyAdded',

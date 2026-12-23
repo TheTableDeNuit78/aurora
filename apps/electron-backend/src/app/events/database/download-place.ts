@@ -10,7 +10,6 @@ import {
     noteDownloadStop,
     placeLostLately,
     streamsLetGo,
-    streamsReading,
 } from '../../services/streams-let-go';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
 import { broadcastDownloadUpdate } from './download-broadcast';
@@ -251,10 +250,7 @@ async function askPlace(
         // A plan that does not say its places, or how many are taken.
         if (taken === null || !places) return 'unknown';
         const own = ours({ account, askedAt, places, taken });
-        const reading = streamsReading(account);
-        if (Math.max(taken - own, reading) < places) return 'free';
-        // Hugo's own film has it: nobody took it.
-        if (reading >= places) return 'full';
+        if (taken - own < places) return 'free';
         // What was not taken out, a film Hugo closed, may be what fills it, and
         // nobody else.
         return own > 0 || taken - streamsLetGo(account) >= places

@@ -20,11 +20,8 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         touch-action: none;
     }
 
-    // The mini's surface takes every touch; what plays under it only shows,
-    // a cut its round alone.
+    // The mini's surface takes every touch; what plays under it only shows.
     :host(.portal-inline-player--mini) .player-shell__viewport {
-        --player-reconnecting-words: none;
-
         pointer-events: none;
     }
 

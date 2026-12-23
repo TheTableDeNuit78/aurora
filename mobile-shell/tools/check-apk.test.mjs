@@ -254,12 +254,6 @@ test('refuses what would let the accounts out, or erase them unasked', async () 
             '$&$1debuggable(0x0101000f)=true\n',
             /debuggable/,
         ],
-        // The app of 23 Dec 2026: its button was grey in Android's settings.
-        [
-            /( +A: \S+)allowBackup.*\n/,
-            '$&$1manageSpaceActivity(0x01010004)=".ui.ManageSpace" (Raw: ".ui.ManageSpace")\n',
-            /aurora\.app\.ui\.ManageSpace, que l’app n’a pas/,
-        ],
     ]) {
         const manifest = MANIFEST.replace(from, to);
         assert.notEqual(manifest, MANIFEST);

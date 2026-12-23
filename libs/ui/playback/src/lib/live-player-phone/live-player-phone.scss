@@ -260,11 +260,8 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         touch-action: none;
     }
 
-    // The mini's surface takes every touch; what plays under it only shows,
-    // a cut its round alone.
+    // The mini's surface takes every touch; what plays under it only shows.
     #{$mini} > app-web-player-view {
-        --player-reconnecting-words: none;
-
         display: block;
         width: 100%;
         height: 100%;

@@ -44,20 +44,9 @@ const TEST_TRANSLATIONS = {
         COPY_URL: 'Copy download URL',
         REMOVE_FROM_MANAGER: 'Remove from manager',
         ARCHIVE_RESTART_NOTE: 'An archive restarts from its beginning',
-        SPACE: { WAITS: 'Needs {{size}} free' },
-        RETRY_ALL: 'Retry all',
-        AUTO_RETRY: {
-            AT: '{{reason}}, again at {{time}}',
-            SOON: '{{reason}}, again soon',
-            CONNECTION_LOST: 'Cut',
-            REFUSED: 'Refused',
-            UNREACHABLE: 'No answer',
-        },
         FAILURE: {
-            UNKNOWN: 'The download failed',
             DISK_FULL: 'Your disk is full',
             DISK_WRITE: 'Your disk refused the file',
-            TOO_LARGE: 'Your disk takes no file that large',
             CONNECTION_LOST: 'The connection was cut',
             APP_CLOSED: 'The app was closed',
             REFUSED: 'Your provider refuses it',
@@ -765,9 +754,7 @@ describe('DownloadQueueComponent', () => {
         const error = row(21).querySelector<HTMLElement>(
             '.download-queue__alert .download-queue__error'
         );
-        // Words the app does not know: said plainly, kept in the tooltip.
-        expect(error?.textContent?.trim()).toBe('The download failed');
-        expect(error?.title).toBe(longError);
+        expect(error?.textContent?.trim()).toBe(longError);
         expect(row(22).querySelector('.download-queue__source')).toBeNull();
         expect(row(22).querySelector('.download-queue__alert')).toBeNull();
         expect(
@@ -811,10 +798,6 @@ describe('DownloadQueueComponent', () => {
             'Your provider did not find it',
         ],
         [
-            'DOWNLOAD_TOO_LARGE_FOR_DISK: This disk takes no file over 4 GB, choose another folder',
-            'Your disk takes no file that large',
-        ],
-        [
             'Request failed with status code 410',
             'Your provider did not find it',
         ],
@@ -836,60 +819,6 @@ describe('DownloadQueueComponent', () => {
         expect(
             row(24).querySelector('.download-queue__error')?.textContent?.trim()
         ).toBe(shown);
-    });
-
-    it('says when a failed film is tried again on its own, and offers to retry them all (idea 136)', () => {
-        const retryAll = jest.fn();
-        fixture.componentInstance.retryAllRequested.subscribe(retryAll);
-        const failed = (id: number, errorMessage: string) =>
-            createRow(id, 'failed', {
-                item: createItem(id, 'failed', { errorMessage }),
-            });
-        const rows = [
-            failed(1, 'DOWNLOAD_NETWORK_INTERRUPTED (ECONNRESET): Retry'),
-            createRow(2, 'canceled'),
-            failed(3, 'DOWNLOAD_REFUSED (503): Retry'),
-            failed(4, 'DOWNLOAD_UNREACHABLE (ENOTFOUND): Retry'),
-        ];
-        const texts = () =>
-            [1, 3, 4].map((id) =>
-                row(id)
-                    .querySelector('.download-queue__error')
-                    ?.textContent?.trim()
-            );
-        const button = () =>
-            fixture.nativeElement.querySelector(
-                '[data-test-id="downloads-retry-all"]'
-            ) as HTMLButtonElement | null;
-
-        // One alone has its own button.
-        render([createRow(9, 'queued')], rows.slice(0, 2));
-        expect(button()).toBeNull();
-
-        const at = new Date(2026, 11, 23, 14, 32).getTime();
-        fixture.componentRef.setInput(
-            'retryTimes',
-            new Map([
-                [1, at],
-                [3, at],
-                [4, 0],
-            ])
-        );
-        render([createRow(9, 'queued')], rows, new Set([3]));
-        expect(texts()).toEqual([
-            expect.stringMatching(/^Cut, again at 0?2:32\sPM$/),
-            expect.stringMatching(/^Refused, again at 0?2:32\sPM$/),
-            'No answer, again soon',
-        ]);
-        expect(button()?.textContent?.trim()).toBe('Retry all');
-        // One of them is on its way: not twice.
-        expect(button()?.disabled).toBe(true);
-
-        render([createRow(9, 'queued')], rows);
-        button()?.click();
-        expect(retryAll.mock.calls).toEqual([
-            [[rows[0].item, rows[2].item, rows[3].item]],
-        ]);
     });
 
     it('says a queued film waits for the account’s place, not that it failed', () => {
@@ -916,24 +845,6 @@ describe('DownloadQueueComponent', () => {
             text: 'Your provider refuses it',
             waiting: false,
         });
-    });
-
-    it('says how much room a paused film waits for, not that it failed (idea 132)', () => {
-        const errorMessage = `DOWNLOAD_WAITS_FOR_SPACE (${1.5 * 1024 ** 3}): Free some space`;
-        const waits = (status: DownloadItem['status']) => {
-            renderOne(
-                createRow(24, status, {
-                    item: createItem(24, status, { errorMessage }),
-                })
-            );
-            return row(24)
-                .querySelector('[data-test-id="download-waits-for-space"]')
-                ?.textContent?.trim();
-        };
-
-        expect(waits('paused')).toMatch(/^Needs 1\.5\u00a0\S+ free$/);
-        expect(row(24).querySelector('.download-queue__error')).toBeNull();
-        expect(waits('failed')).toBeUndefined();
     });
 
     it('tells under an archive that it restarts, and never opens it', () => {

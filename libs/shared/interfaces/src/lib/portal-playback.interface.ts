@@ -41,10 +41,4 @@ export interface ResolvedPortalPlayback {
      * nor its probe gives one (3R-REPRISE-BANDEAU-ABSENT).
      */
     knownDurationSeconds?: number;
-    /**
-     * Idea 130: the downloaded file `streamUrl` reads (`local-film.server.ts`):
-     * nothing is asked of the provider, and a file this player cannot read
-     * opens in the system's.
-     */
-    localFile?: string;
 }

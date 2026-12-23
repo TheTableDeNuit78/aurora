@@ -19,11 +19,6 @@ const said: Record<'pc' | 'phone', readonly AuroraElsewhereStop[]> = {
 /** The places the PC page knows lost: its films', its phone's, a download's. */
 let lostAnywhere: readonly AuroraElsewhereStop[] = [];
 let downloads: readonly DownloadEnd[] = [];
-/** What the players of the PC and of the phone read now. */
-const reading: Record<'pc' | 'phone', readonly string[]> = {
-    pc: [],
-    phone: [],
-};
 /** The downloads cut that wait for their place, when each was. */
 let cuts: readonly AuroraElsewhereStop[] = [];
 
@@ -40,25 +35,6 @@ export function noteStops(
 ): void {
     said[device] = stops;
     lostAnywhere = losses;
-}
-
-export function noteReading(
-    device: 'pc' | 'phone',
-    urls: readonly string[]
-): void {
-    reading[device] = urls;
-}
-
-/**
- * How many places of the account this app's players hold now. An episode that
- * has just followed another is counted alone, and the one before stopped a
- * moment ago: taken for the place it left, « Télécharger » pressed in the
- * player would cut the episode playing (idea 146).
- */
-export function streamsReading(account: Account): number {
-    return [...reading.pc, ...reading.phone].filter((url) =>
-        isOn(account, { url })
-    ).length;
 }
 
 export function noteDownloadStop(
@@ -124,10 +100,7 @@ function lastLoss(account: Account, now: number): number {
     );
 }
 
-function isOn(
-    account: Account,
-    { url }: Pick<AuroraElsewhereStop, 'url'>
-): boolean {
+function isOn(account: Account, { url }: AuroraElsewhereStop): boolean {
     const its = xtreamAccountOfStream({ streamUrl: url });
     return (
         its?.username === account.username && its.password === account.password

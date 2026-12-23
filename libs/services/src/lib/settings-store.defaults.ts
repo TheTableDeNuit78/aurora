@@ -39,9 +39,6 @@ export const DEFAULT_SETTINGS = {
     // Choice C33 A (Hugo, 16 Nov 2026): Aurora opens in French.
     language: DEFAULT_APP_LANGUAGE,
     showCaptions: false,
-    // Idea 16: the subtitles that come by themselves.
-    subtitlesWhenMuted: true,
-    subtitlesAfterBack: true,
     showDashboard: true,
     startupBehavior: StartupBehavior.FirstView,
     startupWindowMode: 'normal',

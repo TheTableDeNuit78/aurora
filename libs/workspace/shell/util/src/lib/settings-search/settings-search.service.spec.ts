@@ -237,14 +237,6 @@ describe('SettingsSearchService', () => {
                     'import-export-data'
                 );
             }
-            // Idea 16: no sound button in a phone's player.
-            expect(ids(service.search('subtitles'))).toEqual(
-                expect.arrayContaining([
-                    'show-captions',
-                    'subtitles-after-back',
-                ])
-            );
-            expect(ids(service.search('mute'))).toEqual([]);
             const server = service
                 .search('server')
                 .find(({ entry }) => entry.id === 'source-server');
@@ -279,9 +271,6 @@ describe('SettingsSearchService', () => {
             expect(ids(service.search('export'))).toContain(
                 'import-export-data'
             );
-            expect(ids(service.search('mute'))).toEqual([
-                'subtitles-when-muted',
-            ]);
             const server = service
                 .search('server')
                 .find(({ entry }) => entry.id === 'source-server');

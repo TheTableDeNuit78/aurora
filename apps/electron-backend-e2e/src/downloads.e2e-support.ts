@@ -78,11 +78,6 @@ export async function startDownload(
     return result.id;
 }
 
-/**
- * Notes each file « Play offline » asks for (idea 130), then refuses it: no
- * player comes up over the rest of the scenario. A film really read from the
- * disk: `xtream-selection-preservation.e2e.ts`.
- */
 export async function installDownloadPlayCapture(
     app: LaunchedElectronApp
 ): Promise<void> {
@@ -90,12 +85,12 @@ export async function installDownloadPlayCapture(
         const globalRef = globalThis as typeof globalThis &
             Record<string, string[] | undefined>;
         globalRef[captureKey] = [];
-        ipcMain.removeHandler('DOWNLOADS_OPEN_FILE_HERE');
+        ipcMain.removeHandler('DOWNLOADS_PLAY_FILE');
         ipcMain.handle(
-            'DOWNLOADS_OPEN_FILE_HERE',
+            'DOWNLOADS_PLAY_FILE',
             async (_event, filePath: string) => {
                 globalRef[captureKey]?.push(filePath);
-                return { error: 'Noted by the test', success: false };
+                return { success: true };
             }
         );
     }, downloadPlayCaptureKey);

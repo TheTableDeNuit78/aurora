@@ -153,55 +153,10 @@ const currentTime = (video: ReturnType<Page['locator']>) =>
 test('@web a live channel whose playlist is refused: for a few seconds while it plays it comes back without the failure panel, before it ever played it shows it', async ({
     page,
 }, testInfo) => {
-    test.setTimeout(240_000);
+    test.setTimeout(180_000);
     const state = await routeLiveChannel(page);
     const video = await startChannel(page);
     const listUrl = page.url();
-
-    // Idea 43. jest holds its rules (`player-controls.component.live-lag.spec.ts`);
-    // here, what a real engine and a real browser hold of a channel.
-    await test.step('played for half a minute, it goes back in what the player holds, then to the broadcast again', async () => {
-        const controls = page.locator('app-player-controls');
-        const picture = (name: string) =>
-            page.screenshot({
-                animations: 'disabled',
-                path: testInfo.outputPath(name),
-            });
-        await expect
-            .poll(() => currentTime(video), { timeout: 30_000 })
-            .toBeGreaterThan(1);
-        const startedAt = await currentTime(video);
-        // The oldest 15 s stay the browser's to free, then ten to go back in.
-        await expect
-            .poll(() => currentTime(video), { timeout: 60_000 })
-            .toBeGreaterThan(startedAt + 27);
-        await page
-            .locator('app-html-video-player')
-            .hover({ position: { x: 40, y: 40 } });
-        await picture('hls-live-held.png');
-
-        const back = controls.getByRole('button', { name: 'Back 10 seconds' });
-        await expect(back).toBeEnabled();
-        const { emptied } = await counters(page);
-        const before = await currentTime(video);
-        await back.click();
-        const late = controls.locator(
-            '[data-test-id="player-controls-back-to-live"]'
-        );
-        await expect(late).toContainText(/0:(09|1\d)/);
-        const wentTo = await currentTime(video);
-        expect(wentTo).toBeLessThan(before - 5);
-        await picture('hls-live-went-back.png');
-        await expect
-            .poll(() => currentTime(video), { timeout: 15_000 })
-            .toBeGreaterThan(wentTo + 1.5);
-
-        await late.click();
-        await expect(late).toHaveCount(0);
-        await expect.poll(() => currentTime(video)).toBeGreaterThan(before);
-        // Nothing was opened again at the provider.
-        expect((await counters(page)).emptied).toBe(emptied);
-    });
 
     await test.step('refused for a few seconds while it plays, it comes back without the failure panel', async () => {
         await expect
@@ -266,10 +221,6 @@ test('@web a live channel whose playlist is refused: for a few seconds while it 
                 '[data-test-id="player-reconnecting-stop"]'
             );
             await expect(stop).toBeVisible({ timeout: 360_000 });
-            // Behind by minutes: its way back is there, and does not show.
-            const back = page.locator('.player-controls__live-badge--behind');
-            await expect(back).toHaveCount(1);
-            await expect(back).toBeHidden();
             await pictureForCase(page, 'IDEE-46-chaine-attendue');
             const size = page.viewportSize();
             await page.setViewportSize({ width: 390, height: 844 });
