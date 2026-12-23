@@ -47,6 +47,7 @@ import {
     type UpNextRailItem,
 } from '@iptvnator/ui/playback';
 import {
+    phoneSaysCopied,
     ResolvedPortalPlayback,
     TmdbEnrichedCastMember,
     XtreamSerieEpisode,
@@ -433,6 +434,7 @@ export class SerialDetailsComponent implements OnDestroy {
     }
 
     showCopyNotification(): void {
+        if (phoneSaysCopied()) return;
         this.snackBar.open(
             this.translateService.instant('PORTALS.STREAM_URL_COPIED'),
             undefined,

@@ -1,5 +1,8 @@
 import { WebVideoControlsAdapter } from './web-video-controls.adapter';
-import { LIVE_EDGE_MARGIN_SECONDS } from './web-video-controls.media-helpers';
+import {
+    LIVE_EDGE_MARGIN_SECONDS,
+    LIVE_HELD_MARGIN_SECONDS,
+} from './web-video-controls.media-helpers';
 
 /** A range list as the element reports it, `[start, end]` pairs. */
 function ranges(...pairs: Array<[number, number]>): TimeRanges {
@@ -119,5 +122,84 @@ describe('WebVideoControlsAdapter — goToLive (idea 10)', () => {
 
         expect(video.currentTime).toBe(40);
         expect(video.play).not.toHaveBeenCalled();
+    });
+});
+
+// Idea 43: a live channel goes back in what the player already holds; nothing
+// is asked of the provider again.
+describe('WebVideoControlsAdapter — going back on a live channel (idea 43)', () => {
+    let adapter: WebVideoControlsAdapter;
+
+    beforeEach(() => {
+        adapter = new WebVideoControlsAdapter();
+    });
+
+    afterEach(() => adapter.detach());
+
+    it('says what is held around the picture, short of the end the browser frees', () => {
+        adapter.attach(
+            createLiveVideo({
+                currentTime: 100,
+                paused: false,
+                buffered: ranges([0, 20], [40, 104]),
+            }),
+            { isLive: () => true }
+        );
+
+        expect(adapter.capabilities()).toMatchObject({
+            seek: false,
+            liveBack: true,
+        });
+        expect(adapter.state().liveHeld).toEqual({
+            behindSeconds: 60 - LIVE_HELD_MARGIN_SECONDS,
+            aheadSeconds: 4 - LIVE_EDGE_MARGIN_SECONDS,
+        });
+    });
+
+    it('jumps inside what is held, never out of it, and reads its place at once', () => {
+        const video = createLiveVideo({
+            currentTime: 100,
+            paused: false,
+            buffered: ranges([70, 130]),
+        });
+        adapter.attach(video, { isLive: () => true });
+
+        adapter.commands.seekBy(-10);
+        expect(video.currentTime).toBe(90);
+        expect(adapter.state().positionSeconds).toBe(90);
+
+        adapter.commands.seekBy(-10);
+        expect(video.currentTime).toBe(70 + LIVE_HELD_MARGIN_SECONDS);
+        adapter.commands.seekBy(-10);
+        expect(video.currentTime).toBe(70 + LIVE_HELD_MARGIN_SECONDS);
+
+        adapter.commands.seekBy(300);
+        expect(video.currentTime).toBe(130 - LIVE_EDGE_MARGIN_SECONDS);
+    });
+
+    it('holds nothing before anything came, on a film, nor on a source that moves itself', () => {
+        const empty = createLiveVideo({ currentTime: 0, paused: false });
+        adapter.attach(empty, { isLive: () => true });
+        expect(adapter.state().liveHeld).toBeUndefined();
+        adapter.commands.seekBy(-10);
+        expect(empty.currentTime).toBe(0);
+
+        const held = () =>
+            createLiveVideo({
+                currentTime: 60,
+                paused: false,
+                buffered: ranges([0, 90]),
+            });
+        adapter.attach(held(), { isLive: () => false });
+        expect(adapter.capabilities().liveBack).toBe(false);
+        expect(adapter.state().liveHeld).toBeUndefined();
+
+        const seek = jest.fn();
+        adapter.attach(held(), {
+            isLive: () => true,
+            timeline: () => ({ offsetSeconds: 0, durationSeconds: 600, seek }),
+        });
+        expect(adapter.capabilities().liveBack).toBe(false);
+        expect(adapter.state().liveHeld).toBeUndefined();
     });
 });

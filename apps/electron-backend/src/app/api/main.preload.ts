@@ -330,8 +330,10 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke(HOSTED_SERVER_TMDB_KEY, key),
     // C407 D: the PC's own stops, kept in memory for its phone; and what it
     // reads now, when it reads (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1).
-    hostedServerPcStops: (stops, ...more) =>
-        ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops, ...more),
+    hostedServerPcStops: (stops, playing) =>
+        playing === undefined
+            ? ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops)
+            : ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops, playing),
     // T3 (C245 b): the phone's accounts, written by the PC page.
     onHostedMirrorIncoming: (callback) => {
         const handler = (

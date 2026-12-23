@@ -1,14 +1,58 @@
 import { Signal, computed } from '@angular/core';
-import type { PlayerControlsState } from './player-controls.model';
+import type { ControlsFeedback } from './controls-feedback';
+import type { LiveHeldView } from './controls-live-held';
+import type { ControlsLiveLag } from './controls-live-lag';
+import type {
+    PlayerControlsCapabilities,
+    PlayerControlsCommands,
+    PlayerControlsState,
+    PlayerController,
+} from './player-controls.model';
 
 export interface ControlsJumpsDeps {
     readonly state: Signal<PlayerControlsState>;
-    readonly capabilities: Signal<{ readonly seek: boolean }>;
+    readonly capabilities: Signal<
+        Pick<PlayerControlsCapabilities, 'seek' | 'liveBack'>
+    >;
     /** Where the film is, under the bar. */
     readonly value: () => number;
     /** Says why it cannot jump (`ControlsResume.refuseJump`). */
     readonly refuse: () => void;
+    readonly commands: () => Pick<PlayerControlsCommands, 'seekBy' | 'seekTo'>;
+    readonly feedback: ControlsFeedback;
+    /** How far a live channel is behind the broadcast. */
+    readonly liveLag: () => Pick<ControlsLiveLag, 'seconds' | 'jump'>;
 }
+
+/** What the player controls give their jumps. */
+export interface JumpsControls {
+    readonly state: Signal<PlayerControlsState>;
+    readonly capabilities: Signal<PlayerControlsCapabilities>;
+    readonly controller: Signal<PlayerController>;
+    readonly feedback: ControlsFeedback;
+    readonly timeline: { readonly value: () => number };
+    readonly resume: { refuseJump(): void };
+    readonly liveLag: Pick<ControlsLiveLag, 'seconds' | 'jump'>;
+}
+
+/**
+ * The jumps of the player controls, which pass themselves while their fields
+ * are still being set: the ones set after are read when a jump is asked.
+ */
+export function jumpsOf(controls: JumpsControls): ControlsJumpsDeps {
+    return {
+        state: controls.state,
+        capabilities: controls.capabilities,
+        value: () => controls.timeline.value(),
+        refuse: () => controls.resume.refuseJump(),
+        commands: () => controls.controller().commands,
+        feedback: controls.feedback,
+        liveLag: () => controls.liveLag,
+    };
+}
+
+/** Less than that on a live channel is a stall, not a place to go to. */
+export const LIVE_JUMP_MIN_SECONDS = 2;
 
 /**
  * Which jumps the controls make. C491 A (Hugo, 10 Dec 2026 at 21:50:
@@ -16,6 +60,10 @@ export interface ControlsJumpsDeps {
  * jump nowhere (`jumpsBlocked`), where every jump landed on 0, ±10 s, the
  * arrows, the media keys and the bar leave it where it is and say why — its
  * timeline stays one, with its time left and end time.
+ *
+ * Idea 43: a live channel has no timeline, but ±10 s and the arrows go back
+ * in the minutes the player still holds, and forward again up to the
+ * broadcast. The bar, the finger and the media keys leave it alone.
  */
 export class ControlsJumps {
     /**
@@ -25,6 +73,32 @@ export class ControlsJumps {
      */
     readonly canSeek = computed(
         () => this.deps.capabilities().seek && this.deps.state().canSeek
+    );
+    /** A live channel one can go back in, once enough of it has come. */
+    readonly live = computed(
+        () =>
+            this.deps.state().isLive &&
+            this.deps.capabilities().liveBack === true
+    );
+    /** The ±10 s buttons have their place, even when nothing is there yet. */
+    readonly shown = computed(
+        () => this.deps.capabilities().seek || this.live()
+    );
+    readonly canGoBack = computed(() => this.canSeek() || this.room(-1) > 0);
+    readonly canGoForward = computed(() => this.canSeek() || this.room(1) > 0);
+    /**
+     * What the live bar shows. Whole seconds: the picture moves four times a
+     * second, the bar once.
+     */
+    readonly held = computed<LiveHeldView | null>(
+        () =>
+            this.live()
+                ? {
+                      behind: Math.round(atLeast(this.lag())),
+                      back: Math.floor(this.room(-1)),
+                  }
+                : null,
+        { equal: (a, b) => a?.behind === b?.behind && a?.back === b?.back }
     );
     private readonly refused = computed(
         () => this.canSeek() && this.deps.state().jumpsBlocked === true
@@ -39,10 +113,71 @@ export class ControlsJumps {
         return true;
     }
 
+    /**
+     * Jumps `seconds` and says « +10s » — or `total`, once several touches
+     * add up. A live channel jumps as far as it can, and says that. False
+     * when nothing jumped.
+     */
+    by(seconds: number, total = seconds): boolean {
+        if (this.refuse()) return false;
+        if (this.canSeek()) {
+            this.deps.commands().seekBy(seconds);
+            this.say(total);
+            return true;
+        }
+        const room = this.room(seconds);
+        if (room === 0) return false;
+        const step = Math.sign(seconds) * Math.min(Math.abs(seconds), room);
+        this.deps.liveLag().jump(() => this.deps.commands().seekBy(step));
+        this.say(step);
+        return true;
+    }
+
+    /**
+     * Goes to `seconds` and says nothing: the finger's slide showed it on the
+     * way. False when nothing jumped.
+     */
+    to(seconds: number): boolean {
+        if (this.refuse() || !this.canSeek()) return false;
+        this.deps.commands().seekTo(seconds);
+        return true;
+    }
+
     /** The bar moved on such a film: it goes back under the film's place. */
     refuseSlider(event: Event): boolean {
         if (!this.refuse()) return false;
         (event.target as HTMLInputElement).value = String(this.deps.value());
         return true;
     }
+
+    private say(seconds: number): void {
+        this.deps.feedback.flash(
+            seconds >= 0 ? 'forward_10' : 'replay_10',
+            `${seconds >= 0 ? '+' : ''}${Math.round(seconds)}s`
+        );
+    }
+
+    private lag(): number {
+        return this.deps.liveLag().seconds();
+    }
+
+    /**
+     * How far a live channel goes that way. Forward, no nearer to the
+     * broadcast than it was playing: the few seconds an engine keeps ahead
+     * are what its picture lives on.
+     */
+    private room(way: number): number {
+        const held = this.live() ? this.deps.state().liveHeld : undefined;
+        if (!held) return 0;
+        return atLeast(
+            way < 0
+                ? held.behindSeconds
+                : Math.min(held.aheadSeconds, this.lag())
+        );
+    }
+}
+
+/** `seconds`, or 0 when they are too few to count. */
+function atLeast(seconds: number): number {
+    return seconds < LIVE_JUMP_MIN_SECONDS ? 0 : seconds;
 }

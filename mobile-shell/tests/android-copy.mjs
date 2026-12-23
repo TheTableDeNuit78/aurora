@@ -181,7 +181,7 @@ try {
     console.log('PASS a page Android emptied gets back what it kept');
 
     // The databases alone: what the page still has is newer than the copy. The page is read again, the
-    // app not stopped: its engine writes a setting to the disk 5 s later at best, and it would be lost.
+    // app not stopped: WebView writes a setting to the disk one second later, and it would be lost.
     await page.evaluate(() => localStorage.setItem('synthetic-copy', 'newer'));
     await empty('indexeddb');
     await page.reload({ waitUntil: 'commit' });

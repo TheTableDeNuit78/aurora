@@ -34,9 +34,11 @@ import {
     canJumpNowhere,
     hasSeekableRange,
     isVideoStalled,
+    jumpInsideLive,
     jumpVideoTowardLive,
     mapVideoStatus,
     normalizeVideoDuration,
+    readLiveHeld,
     readVideoDuration,
     readVideoIsLive,
     readVideoVolume,
@@ -167,6 +169,7 @@ export class WebVideoControlsAdapter implements PlayerController {
         return {
             ...DEFAULT_PLAYER_CAPABILITIES,
             seek: !isLive,
+            liveBack: isLive && !this.opts.timeline?.(),
             volume: true,
             playbackSpeed: true,
             fullscreen: true,
@@ -221,6 +224,8 @@ export class WebVideoControlsAdapter implements PlayerController {
         // 0. Its timeline stays a timeline (time left, end time); its jumps go.
         const jumpsBlocked =
             canSeek && timeline === null && canJumpNowhere(video);
+        const liveHeld =
+            isLive && timeline === null ? readLiveHeld(video) : null;
 
         return {
             // C1, C2: a burst of jumps holds the element empty until its
@@ -241,6 +246,7 @@ export class WebVideoControlsAdapter implements PlayerController {
             isLive,
             canSeek,
             ...(jumpsBlocked ? { jumpsBlocked } : {}),
+            ...(liveHeld ? { liveHeld } : {}),
             volume: readVideoVolume(video),
             audioTracks,
             subtitleTracks,
@@ -295,6 +301,15 @@ export class WebVideoControlsAdapter implements PlayerController {
                             delta
                     );
                 }
+                return;
+            }
+            if (
+                Number.isFinite(delta) &&
+                readVideoIsLive(this.video, this.opts)
+            ) {
+                jumpInsideLive(this.video, delta);
+                // The place is read at once: the delay follows it.
+                this.refresh();
                 return;
             }
             applyVideoCurrentTime(

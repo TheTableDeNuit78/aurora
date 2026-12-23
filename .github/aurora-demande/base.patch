@@ -1,1507 +1,1315 @@
-diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
-index 57205cc6..083233ec 100644
---- a/apps/electron-backend/src/app/api/main.preload.ts
-+++ b/apps/electron-backend/src/app/api/main.preload.ts
-@@ -330,8 +330,10 @@ const electronApi: ElectronBridgeApi = {
-         ipcRenderer.invoke(HOSTED_SERVER_TMDB_KEY, key),
-     // C407 D: the PC's own stops, kept in memory for its phone; and what it
-     // reads now, when it reads (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1).
--    hostedServerPcStops: (stops, ...more) =>
--        ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops, ...more),
-+    hostedServerPcStops: (stops, playing) =>
-+        playing === undefined
-+            ? ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops)
-+            : ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops, playing),
-     // T3 (C245 b): the phone's accounts, written by the PC page.
-     onHostedMirrorIncoming: (callback) => {
-         const handler = (
-diff --git a/apps/electron-backend/src/app/services/hosted-pc-stops.ts b/apps/electron-backend/src/app/services/hosted-pc-stops.ts
-index 5d962eb5..6ca9aacc 100644
---- a/apps/electron-backend/src/app/services/hosted-pc-stops.ts
-+++ b/apps/electron-backend/src/app/services/hosted-pc-stops.ts
-@@ -25,26 +25,20 @@ interface PcStopsWorker {
-  * 16 Dec 2026 at 16:38: « 5 oui »): with them, what the PC's players read
-  * now — the phone's sheet then says « ton PC » rather than « un autre
-  * appareil ». Left out of the message when they read nothing.
-- *
-- * 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: and the places it knows lost, its
-- * phone's stops from before hiding whoever took them; left out without any.
-  */
- export function createHostedPcStops() {
-     let stops: AuroraElsewhereStop[] = [];
-     let playing: string[] = [];
--    let lost: AuroraElsewhereStop[] = [];
-     let worker: PcStopsWorker | undefined;
--    const message = (): HostedServerParentMessage => ({
--        pcStops: stops,
--        ...(playing.length ? { pcPlaying: playing } : {}),
--        ...(lost.length ? { pcLost: lost } : {}),
--    });
-+    const message = (): HostedServerParentMessage =>
-+        playing.length
-+            ? { pcStops: stops, pcPlaying: playing }
-+            : { pcStops: stops };
-     return {
--        /** From the PC page: its stops now, oldest first, what it reads and lost. */
--        set(value: unknown, reading?: unknown, losses?: unknown): void {
-+        /** From the PC page: its stops now, oldest first, and what it reads. */
-+        set(value: unknown, reading?: unknown): void {
-             stops = parseAuroraElsewhereStops(value);
--            lost = parseAuroraElsewhereStops(losses);
--            noteStops('pc', stops, lost);
-+            noteStops('pc', stops);
-             playing = parseAuroraPlayingUrls(reading).slice(
-                 0,
-                 AURORA_PLAYING_MAX_STOPPED
-@@ -54,8 +48,7 @@ export function createHostedPcStops() {
-         /** The server is ready: it takes them at once. */
-         attach(process: PcStopsWorker): void {
-             worker = process;
--            if (stops.length || playing.length || lost.length)
--                process.postMessage(message());
-+            if (stops.length || playing.length) process.postMessage(message());
-         },
-         /** The server exited: the next one takes them when ready. */
-         detach(process: PcStopsWorker): void {
-@@ -75,9 +68,9 @@ export function registerHostedPcStops(
- ): void {
-     ipcMain.handle(
-         HOSTED_SERVER_PC_STOPS,
--        (event, value: unknown, reading: unknown, losses: unknown) => {
-+        (event, value: unknown, reading: unknown) => {
-             checkSender(event);
--            hostedPcStops.set(value, reading, losses);
-+            hostedPcStops.set(value, reading);
-             return downloadsCut();
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index 469f0e11..ce10fb32 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -767,7 +767,6 @@
+             "FORWARD_10_SECONDS": "Forward 10 seconds",
+             "LIVE_STREAM": "Live stream",
+             "LIVE_BADGE": "LIVE",
+-            "LIVE_HELD": "You can go back {{time}}",
+             "PLAYBACK_POSITION": "Playback position",
+             "TIMELINE_SEGMENT_POSITION": "{{title}} · {{time}}",
+             "PROGRAMME_ON_AIR": "{{title}}, {{start}} to {{stop}}",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 231594ef..f25603af 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -767,7 +767,6 @@
+             "FORWARD_10_SECONDS": "Avancer de 10 secondes",
+             "LIVE_STREAM": "Diffusion en direct",
+             "LIVE_BADGE": "DIRECT",
+-            "LIVE_HELD": "Tu peux remonter de {{time}}",
+             "PLAYBACK_POSITION": "Position de lecture",
+             "TIMELINE_SEGMENT_POSITION": "{{title}} · {{time}}",
+             "PROGRAMME_ON_AIR": "{{title}}, de {{start}} à {{stop}}",
+diff --git a/apps/web/src/m3-theme.scss b/apps/web/src/m3-theme.scss
+index d9499a6d..de44d9a3 100644
+--- a/apps/web/src/m3-theme.scss
++++ b/apps/web/src/m3-theme.scss
+@@ -263,11 +263,6 @@ html {
+             min-height: 36px;
+             padding: 0 10px;
+             border-radius: 6px;
+-
+-            // A finger's row, as a menu's (controls.menu-panel).
+-            @media (hover: none) and (pointer: coarse) {
+-                min-height: 48px;
+-            }
          }
-     );
-diff --git a/apps/electron-backend/src/app/services/hosted-server.service.spec.ts b/apps/electron-backend/src/app/services/hosted-server.service.spec.ts
-index f4c958d4..4c3b5181 100644
---- a/apps/electron-backend/src/app/services/hosted-server.service.spec.ts
-+++ b/apps/electron-backend/src/app/services/hosted-server.service.spec.ts
-@@ -44,8 +44,6 @@ import { getHostedServerAccessCode } from './hosted-server-session';
- import {
-     noteDownloadCut,
-     noteDownloadStop,
--    noteStops,
--    placeLostLately,
-     streamsLetGo,
- } from './streams-let-go';
- import {
-@@ -933,22 +931,6 @@ describe('desktop hosted server lifecycle', () => {
-                 { pcStops: [], pcPlaying: [FILM] },
-                 { pcStops: [] },
-             ]);
--            // 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: the places lost, its third
--            // argument, for the phone; and a download that starts takes no
--            // stop from before for its own, the phone's included.
--            const stops = [1, 3].map((at) => ({ url: FILM, at }));
--            const lost = { url: FILM, at: 2 };
--            invoke(HOSTED_SERVER_PC_STOPS, stops, event, undefined, [lost, 42]);
--            expect(posted.pop()).toEqual({ pcStops: stops, pcLost: [lost] });
--            noteStops('phone', stops);
--            expect(streamsLetGo(account, 4)).toBe(2);
--            expect(placeLostLately(account, 4)).toBe(true);
--            const other = { ...account, password: 'x' };
--            expect(placeLostLately(other, 4)).toBe(false);
--            noteStops('phone', []);
--            invoke(HOSTED_SERVER_PC_STOPS, stops);
--            expect(streamsLetGo(account, 4)).toBe(2);
--            invoke(HOSTED_SERVER_PC_STOPS, []);
-             // Its answer: the downloads the provider cut, waiting or ended, for
-             // the page's own starts; not one that stopped by itself.
-             const now = Date.now();
-diff --git a/apps/electron-backend/src/app/services/streams-let-go.ts b/apps/electron-backend/src/app/services/streams-let-go.ts
-index c8fe73c2..a981cc1a 100644
---- a/apps/electron-backend/src/app/services/streams-let-go.ts
-+++ b/apps/electron-backend/src/app/services/streams-let-go.ts
-@@ -16,8 +16,6 @@ const said: Record<'pc' | 'phone', readonly AuroraElsewhereStop[]> = {
-     pc: [],
-     phone: [],
- };
--/** The places the PC page knows lost: its films', its phone's, a download's. */
--let lostAnywhere: readonly AuroraElsewhereStop[] = [];
- let downloads: readonly DownloadEnd[] = [];
- /** The downloads cut that wait for their place, when each was. */
- let cuts: readonly AuroraElsewhereStop[] = [];
-@@ -29,12 +27,9 @@ interface DownloadEnd extends AuroraElsewhereStop {
+     }
  
- export function noteStops(
-     device: 'pc' | 'phone',
--    stops: readonly AuroraElsewhereStop[],
--    /** What the PC page alone says. */
--    losses = lostAnywhere
-+    stops: readonly AuroraElsewhereStop[]
- ): void {
-     said[device] = stops;
--    lostAnywhere = losses;
- }
- 
- export function noteDownloadStop(
-@@ -50,8 +45,8 @@ export function noteDownloadStop(
- 
- /**
-  * How many of them the provider may still count on this account. Those from
-- * before a stream of Hugo's lost its place there count no more: the provider
-- * keeps the newest connection, so what it counts since is whoever cut it.
-+ * before a download lost its place there count no more: the provider keeps the
-+ * newest connection, so what it counts since is whoever cut that download.
-  */
- export function streamsLetGo(account: Account, now = Date.now()): number {
-     const lostAt = lastLoss(account, now);
-@@ -75,7 +70,7 @@ export function downloadsCut(now = Date.now()): AuroraElsewhereStop[] {
-         .map(({ url, at }) => ({ url, at }));
- }
- 
--/** Hugo has just lost a place there: somebody may still have it. */
-+/** A download has just lost its place there: somebody may still have it. */
- export function placeLostLately(account: Account, now = Date.now()): boolean {
-     return lastLoss(account, now) > 0;
- }
-@@ -86,9 +81,12 @@ type Account = Pick<StreamAccount, 'username' | 'password'>;
- function lastLoss(account: Account, now: number): number {
-     return Math.max(
-         0,
--        ...[...downloads.filter(({ lost }) => lost), ...lostAnywhere]
--            .filter((loss) => isRecent(loss, now) && isOn(account, loss))
--            .map(({ at }) => at)
-+        ...downloads
-+            .filter(
-+                (stop) =>
-+                    stop.lost && isRecent(stop, now) && isOn(account, stop)
-+            )
-+            .map((stop) => stop.at)
-     );
- }
- 
-diff --git a/apps/web-backend/src/app/storage/aurora-playing-router.spec.ts b/apps/web-backend/src/app/storage/aurora-playing-router.spec.ts
-index 0a8afd3b..a73ec36f 100644
---- a/apps/web-backend/src/app/storage/aurora-playing-router.spec.ts
-+++ b/apps/web-backend/src/app/storage/aurora-playing-router.spec.ts
-@@ -172,42 +172,6 @@ describe('the phone says what it plays (T3, step 5)', () => {
-             });
-         }));
- 
--    it('tells the places the PC lost a moment ago to the phone, never to the PC (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1)', () =>
--        withTempStorage(async (storage) => {
--            const now = Date.now();
--            const app = createWebBackendApp({
--                clientOrigins: ['http://localhost:4200'],
--                httpClient: new StubHttpClient(),
--                resolveHostname: resolvePublicHost,
--                storage,
--                accessToken: 'test-token',
--                pcLost: () => [
--                    { url: TV, at: now - 7 * 60_000 },
--                    { url: FILM, at: now - 60_000 },
--                ],
--            });
--            await withServer(app, async (url) => {
--                const id = storage.database.instanceId;
--                const readFor = async (except: string) =>
--                    (await (
--                        await fetch(
--                            `${url}${AURORA_PLAYING_PATH}?except=${except}`,
--                            { headers: headers(id) }
--                        )
--                    ).json()) as AuroraPlayingState;
--                const { pcLost, stopped } = await readFor('phone-1');
--                expect(pcLost?.map((loss) => loss.url)).toEqual([FILM]);
--                expect(pcLost?.[0].agoMs).toBeGreaterThanOrEqual(60_000);
--                expect(pcLost?.[0].agoMs).toBeLessThan(70_000);
--                // Never one of the stops, which the phone takes for Hugo's.
--                expect(stopped).toBeUndefined();
--                expect(await readFor('pc')).toEqual({
--                    urls: [],
--                    expiresInMs: null,
--                });
--            });
--        }));
--
-     it('tells what the PC reads now, given to the app, to the phone — never to the PC, each once, none when it reads nothing (4-IDEE-13 2/2)', () =>
-         withTempStorage(async (storage) => {
-             let reading: string[] = [TV, TV];
-diff --git a/apps/web-backend/src/app/storage/aurora-playing-router.ts b/apps/web-backend/src/app/storage/aurora-playing-router.ts
-index 2c8a6160..1a2ab225 100644
---- a/apps/web-backend/src/app/storage/aurora-playing-router.ts
-+++ b/apps/web-backend/src/app/storage/aurora-playing-router.ts
-@@ -37,15 +37,12 @@ const MAX_DEVICES = 16;
-  * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1 (22 Dec 2026): a stream a device says
-  * holds no place (`lost`: cut for somebody else, or refused) gives none back
-  * when it goes — never one of the stops, which the PC takes for Hugo's.
-- * 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1 (23 Dec 2026): and the other way, the
-- * places the PC lost (`pcLost`, from its page with its stops).
-  */
- export function createAuroraPlayingRouter(
-     storage: ServerStorage,
-     now: () => number = Date.now,
-     pcStops: () => readonly AuroraElsewhereStop[] = () => [],
--    pcPlaying: () => readonly string[] = () => [],
--    pcLost: () => readonly AuroraElsewhereStop[] = () => []
-+    pcPlaying: () => readonly string[] = () => []
- ): Router {
-     const router = Router();
-     const json = express.json({ limit: '32kb' });
-@@ -95,19 +92,19 @@ export function createAuroraPlayingRouter(
-                 ? []
-                 : [...new Set(pcPlaying())];
-         const lost = [...urls].filter((url) => !held.has(url));
--        const pcLosses =
--            except === AURORA_PLAYING_PC_DEVICE ? [] : pcLost().filter(fresh);
--        const ago = ({ url, at: then }: AuroraElsewhereStop) => ({
--            url,
--            agoMs: Math.max(0, at - then),
--        });
-         return {
-             urls: [...urls],
-             expiresInMs: first === null ? null : first - at,
-             ...(lost.length > 0 ? { lost } : {}),
-             // None: the answer an older server gave.
--            ...(stops.length > 0 ? { stopped: stops.map(ago) } : {}),
--            ...(pcLosses.length > 0 ? { pcLost: pcLosses.map(ago) } : {}),
-+            ...(stops.length > 0
-+                ? {
-+                      stopped: stops.map((stop) => ({
-+                          url: stop.url,
-+                          agoMs: Math.max(0, at - stop.at),
-+                      })),
-+                  }
-+                : {}),
-             // None: the PC reads nothing, or the answer an older server gave.
-             ...(pc.length > 0 ? { pc } : {}),
-         };
-diff --git a/apps/web-backend/src/app/storage/mount-server-storage.ts b/apps/web-backend/src/app/storage/mount-server-storage.ts
-index 96919524..611ef367 100644
---- a/apps/web-backend/src/app/storage/mount-server-storage.ts
-+++ b/apps/web-backend/src/app/storage/mount-server-storage.ts
-@@ -30,8 +30,6 @@ export interface ServerStorageMountOptions {
-     readonly pcStops?: () => readonly AuroraElsewhereStop[];
-     /** What the PC reads now, as its page gave it (none: a server alone). */
-     readonly pcPlaying?: () => readonly string[];
--    /** The places the PC knows lost, as its page gave them (the same). */
--    readonly pcLost?: () => readonly AuroraElsewhereStop[];
- }
- 
- /**
-@@ -69,8 +67,7 @@ export function mountServerStorage(
-                 options.storage,
-                 Date.now,
-                 options.pcStops,
--                options.pcPlaying,
--                options.pcLost
-+                options.pcPlaying
-             )
+diff --git a/apps/web/src/styles.dialog-shell.spec.ts b/apps/web/src/styles.dialog-shell.spec.ts
+index 3679f6b8..74093e2d 100644
+--- a/apps/web/src/styles.dialog-shell.spec.ts
++++ b/apps/web/src/styles.dialog-shell.spec.ts
+@@ -306,35 +306,6 @@ describe('the dialog shell drawn as the old modal in Aurora (C531)', () => {
          );
-         // C647 B: the films cut on the phone, kept on the PC.
-diff --git a/apps/web-backend/src/app/storage/parent-pc-stops.spec.ts b/apps/web-backend/src/app/storage/parent-pc-stops.spec.ts
-index 3d1c8b30..2e35cebb 100644
---- a/apps/web-backend/src/app/storage/parent-pc-stops.spec.ts
-+++ b/apps/web-backend/src/app/storage/parent-pc-stops.spec.ts
-@@ -58,19 +58,6 @@ describe('createParentPcStops (C407 D, the other way)', () => {
-         expect(pc.playing()).toEqual([]);
      });
  
--    it('takes the places the PC lost with its stops; absent, none (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1)', () => {
--        const pc = createParentPcStops();
--        expect(pc.lost()).toEqual([]);
--        pc.receive({
--            pcStops: [],
--            pcLost: [{ url: FILM, at: 3 }, { url: 'file:///C:/x', at: 4 }, 42],
--        });
--        expect(pc.lost()).toEqual([{ url: FILM, at: 3 }]);
--        expect(pc.stops()).toEqual([]);
--        pc.receive({ pcStops: [] });
--        expect(pc.lost()).toEqual([]);
+-    // The mobile app, 3.31: a 24px cross in Aurora, 48px under the finger.
+-    it('answers a finger over 48px on its cross, a mouse on its drawing', () => {
+-        const CLOSE = '.app-dialog__header ~ .app-dialog__close';
+-        const touch = `@media (hover: none) and (pointer: coarse) { ${CLOSE} { --mat-icon-button-touch-target-display: block; } }`;
+-        expect(SHELL).toContain(touch);
+-        expect(declarations(SHELL.replace(touch, ''), CLOSE)).toContain(
+-            '--mat-icon-button-touch-target-display: none;'
+-        );
 -    });
 -
-     it('leaves the PC’s other messages to their readers, and keeps its list', () => {
-         const pc = createParentPcStops();
-         pc.receive({ pcStops: [{ url: FILM, at: 1 }] });
-diff --git a/apps/web-backend/src/app/storage/parent-pc-stops.ts b/apps/web-backend/src/app/storage/parent-pc-stops.ts
-index 70797682..19f36d1e 100644
---- a/apps/web-backend/src/app/storage/parent-pc-stops.ts
-+++ b/apps/web-backend/src/app/storage/parent-pc-stops.ts
-@@ -12,8 +12,6 @@ export interface ParentPcStops {
-     stops(): readonly AuroraElsewhereStop[];
-     /** What the PC's players read now; for `createWebBackendApp({ pcPlaying })`. */
-     playing(): readonly string[];
--    /** The places lost a moment ago; for `createWebBackendApp({ pcLost })`. */
--    lost(): readonly AuroraElsewhereStop[];
- }
- 
- /**
-@@ -29,7 +27,6 @@ export interface ParentPcStops {
- export function createParentPcStops(): ParentPcStops {
-     let current: readonly AuroraElsewhereStop[] = [];
-     let playing: readonly string[] = [];
--    let lost: readonly AuroraElsewhereStop[] = [];
-     return {
-         receive(data) {
-             if (!data || typeof data !== 'object' || !('pcStops' in data))
-@@ -40,13 +37,9 @@ export function createParentPcStops(): ParentPcStops {
-             playing = parseAuroraPlayingUrls(
-                 (data as { pcPlaying?: unknown }).pcPlaying
-             ).slice(0, AURORA_PLAYING_MAX_STOPPED);
--            lost = parseAuroraElsewhereStops(
--                (data as { pcLost?: unknown }).pcLost
--            );
-             return true;
-         },
-         stops: () => current,
-         playing: () => playing,
--        lost: () => lost,
-     };
- }
-diff --git a/apps/web-backend/src/app/web-backend-app.ts b/apps/web-backend/src/app/web-backend-app.ts
-index bc4c7b15..e012725d 100644
---- a/apps/web-backend/src/app/web-backend-app.ts
-+++ b/apps/web-backend/src/app/web-backend-app.ts
-@@ -98,8 +98,6 @@ export interface WebBackendAppOptions {
-      * now, sent with its stops, for its phone's « Compte plein ».
-      */
-     readonly pcPlaying?: () => readonly string[];
--    /** 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: the places lost, sent with them. */
--    readonly pcLost?: () => readonly AuroraElsewhereStop[];
- }
- 
- export function createWebBackendApp(
-@@ -174,7 +172,6 @@ export function createWebBackendApp(
-             options.maxDocumentBytes ?? DEFAULT_MAX_DOCUMENT_BYTES,
-         pcStops: options.pcStops,
-         pcPlaying: options.pcPlaying,
--        pcLost: options.pcLost,
-     });
-     // After the storage: under its access guard when there is a code.
-     mountTmdbProxy(app, corsMiddleware, {
-diff --git a/apps/web-backend/src/main.ts b/apps/web-backend/src/main.ts
-index 2fa57656..746b064a 100644
---- a/apps/web-backend/src/main.ts
-+++ b/apps/web-backend/src/main.ts
-@@ -73,7 +73,6 @@ async function start(): Promise<void> {
-         tmdbKey: tmdbKey.key,
-         pcStops: pcStops.stops,
-         pcPlaying: pcStops.playing,
--        pcLost: pcStops.lost,
-     });
-     if (hostedAssets) {
-         if (!storage || !config.accessToken) {
-diff --git a/apps/web/src/app/xtream-daily-update-6h.spec.ts b/apps/web/src/app/xtream-daily-update-6h.spec.ts
-index 2fd2f491..48b841be 100644
---- a/apps/web/src/app/xtream-daily-update-6h.spec.ts
-+++ b/apps/web/src/app/xtream-daily-update-6h.spec.ts
-@@ -151,7 +151,7 @@ describe('the app left open more than 6 h (3R-NOUVEAUTES-6H-VERIF)', () => {
- 
-     beforeAll(async () => {
-         ({ PlayingAnywhereService: playingToken } =
--            await import('@iptvnator/ui/playback/playing-anywhere'));
-+            await import('@iptvnator/ui/playback/playing-streams'));
-         // Loaded once here: the runtime's own import() then resolves at once.
-         await import('./xtream-new-titles-toast.component');
-     });
-diff --git a/apps/web/src/app/xtream-daily-update-in-use.spec.ts b/apps/web/src/app/xtream-daily-update-in-use.spec.ts
-index 13d3c8bc..51d08fce 100644
---- a/apps/web/src/app/xtream-daily-update-in-use.spec.ts
-+++ b/apps/web/src/app/xtream-daily-update-in-use.spec.ts
-@@ -99,7 +99,7 @@ describe('the new titles every hour while Hugo uses the app (3R-NOUVEAUTES-1H-US
- 
-     beforeAll(async () => {
-         ({ PlayingAnywhereService: playingToken } =
--            await import('@iptvnator/ui/playback/playing-anywhere'));
-+            await import('@iptvnator/ui/playback/playing-streams'));
-     });
- 
-     /** The app, its account read in full at `updateDate`. */
-diff --git a/apps/web/src/app/xtream-daily-update-runtime.spec.ts b/apps/web/src/app/xtream-daily-update-runtime.spec.ts
-index 67b54468..ee81d9e8 100644
---- a/apps/web/src/app/xtream-daily-update-runtime.spec.ts
-+++ b/apps/web/src/app/xtream-daily-update-runtime.spec.ts
-@@ -120,7 +120,7 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
- 
-     beforeAll(async () => {
-         ({ PlayingAnywhereService: playingToken } =
--            await import('@iptvnator/ui/playback/playing-anywhere'));
-+            await import('@iptvnator/ui/playback/playing-streams'));
-         // Loaded once here: the runtime's own import() then resolves at once.
-         await import('./xtream-new-titles-toast.component');
-     });
-diff --git a/apps/web/src/app/xtream-daily-update-runtime.ts b/apps/web/src/app/xtream-daily-update-runtime.ts
-index 9e6d8f16..73fc3867 100644
---- a/apps/web/src/app/xtream-daily-update-runtime.ts
-+++ b/apps/web/src/app/xtream-daily-update-runtime.ts
-@@ -491,7 +491,7 @@ function followPlayback(injector: Injector): Promise<PlaybackFollower> {
-         // In its own chunk, as everywhere in this app (`main.ts`): the
-         // players' library is loaded lazily, never imported statically
-         // (@nx/enforce-module-boundaries).
--        follower = import('@iptvnator/ui/playback/playing-anywhere').then(
-+        follower = import('@iptvnator/ui/playback/playing-streams').then(
-             ({ PlayingAnywhereService }) =>
-                 runInInjectionContext(
-                     injector,
-diff --git a/apps/web/src/app/xtream-new-titles-flow.spec.ts b/apps/web/src/app/xtream-new-titles-flow.spec.ts
-index d6fdee27..62ec96a4 100644
---- a/apps/web/src/app/xtream-new-titles-flow.spec.ts
-+++ b/apps/web/src/app/xtream-new-titles-flow.spec.ts
-@@ -162,8 +162,8 @@ describe('the new titles, from his use to the message (3R-NOUVEAUTES-NOTIF-PAS-V
-     const host = window as unknown as { electron?: Bridge };
-     const original = host.electron;
-     type PlayingAnywhere =
--        import('@iptvnator/ui/playback/playing-anywhere').PlayingAnywhereService;
--    let playingToken: typeof import('@iptvnator/ui/playback/playing-anywhere').PlayingAnywhereService;
-+        import('@iptvnator/ui/playback/playing-streams').PlayingAnywhereService;
-+    let playingToken: typeof import('@iptvnator/ui/playback/playing-streams').PlayingAnywhereService;
-     let playing: Pick<PlayingAnywhere, 'playingNow'> & {
-         playingNow: WritableSignal<readonly string[]>;
-     };
-@@ -216,7 +216,7 @@ describe('the new titles, from his use to the message (3R-NOUVEAUTES-NOTIF-PAS-V
- 
-     beforeAll(async () => {
-         ({ PlayingAnywhereService: playingToken } =
--            await import('@iptvnator/ui/playback/playing-anywhere'));
-+            await import('@iptvnator/ui/playback/playing-streams'));
-         // Loaded once here: the notice's own import() of the message then
-         // resolves at once.
-         await import('./xtream-new-titles-toast.component');
-diff --git a/apps/web/src/app/xtream-update-period.spec.ts b/apps/web/src/app/xtream-update-period.spec.ts
-index fe8e0f8c..23e07ebf 100644
---- a/apps/web/src/app/xtream-update-period.spec.ts
-+++ b/apps/web/src/app/xtream-update-period.spec.ts
-@@ -106,7 +106,7 @@ describe('startXtreamDailyUpdate follows « Nouveautés » without a restart', (
- 
-     beforeEach(async () => {
-         const { PlayingAnywhereService } =
--            await import('@iptvnator/ui/playback/playing-anywhere');
-+            await import('@iptvnator/ui/playback/playing-streams');
-         jest.useFakeTimers({ now: start });
-         host.electron = { xtreamUpdateCatalog: jest.fn() };
-         delete host.requestIdleCallback;
-diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts
-index d745bbcd..6ebaaf08 100644
---- a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts
-@@ -27,7 +27,6 @@ import { of } from 'rxjs';
- import {
-     ACCOUNT_FULL_CHECK_TIMEOUT_MS,
-     AccountFullCheckService,
--    PC_LOSSES_WAIT_MS,
- } from './account-full-check.service';
- import { AccountFullSheetComponent } from './account-full-sheet.component';
- import { ACCOUNT_AHEAD_FRESH_MS } from './account-place-ahead';
-@@ -389,74 +388,6 @@ describe('AccountFullCheckService (compte plein)', () => {
-             expect(silent.open).toHaveBeenCalledTimes(1);
-         });
- 
--        // A film closed on the phone, one opened on the PC, cut by a parent:
--        // the phone's stop hid the parent, and its next start cut them.
--        it('asks the PC with the account when stops alone would let it start: a place it lost shows the sheet (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1)', async () => {
--            const { _id: id, ...credentials } = ACCOUNT;
--            const playlist = { ...credentials, id };
--            for (const lost of [false, true])
--                for (const ahead of [false, true]) {
--                    const app = setup(FULL);
--                    app.streams.begin(MY_FILM, () => Date.now() - 60_000)();
--                    const anywhere = TestBed.inject(PlayingAnywhereService);
--                    const said = jest
--                        .spyOn(anywhere, 'elsewhereStoppedWithin')
--                        .mockReturnValue([]);
--                    const asked = jest
--                        .spyOn(anywhere, 'refreshElsewhereStops')
--                        .mockImplementation(async () => {
--                            // Its own stop, in the same answer: the account
--                            // read ahead still counts. None from before a
--                            // place it lost, as the real read gives them.
--                            said.mockReturnValue(lost ? [] : [MY_FILM]);
--                            if (lost)
--                                app.streams.noteLoss(
--                                    'http://x.example/series/u/p/10.mkv',
--                                    Date.now() - 30_000
--                                );
--                        });
--                    if (ahead) {
--                        app.service.askAhead(playlist);
--                        expect(asked).toHaveBeenCalledTimes(1);
--                        await new Promise((resolve) => setTimeout(resolve));
--                    }
--                    const start = app.service.beforeStart(playlist, MY_FILM);
--                    // At once with the provider's read, never after it.
--                    expect(asked).toHaveBeenCalledTimes(1);
--                    // Read ahead, nothing lost: no wait at all, as before.
--                    if (ahead && !lost) expect(start).toBe(true);
--                    expect(await start).toBe(!lost);
--                    expect(app.open).toHaveBeenCalledTimes(lost ? 1 : 0);
--                    TestBed.resetTestingModule();
--                }
--        });
--
--        // Out on 4G, his PC is not there: a film started a minute after
--        // another one waited two seconds for it.
--        it('waits 300 ms at most for a PC that does not answer, not at all on a free place (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1)', async () => {
--            jest.useFakeTimers();
--            const free = { active_cons: '0', max_connections: '1' };
--            for (const [places, waited] of [
--                [FULL, PC_LOSSES_WAIT_MS],
--                [free, 0],
--            ] as const) {
--                const { service, streams, open } = setup(places);
--                streams.begin(MY_FILM, () => Date.now() - 60_000)();
--                jest.spyOn(
--                    TestBed.inject(PlayingAnywhereService),
--                    'refreshElsewhereStops'
--                ).mockReturnValue(new Promise(() => undefined));
--                let went = false;
--                void service.confirmStart(ACCOUNT).then((go) => (went = go));
--                await jest.advanceTimersByTimeAsync(Math.max(0, waited - 1));
--                expect(went).toBe(waited === 0);
--                await jest.advanceTimersByTimeAsync(1);
--                expect(went).toBe(true);
--                expect(open).not.toHaveBeenCalled();
--                TestBed.resetTestingModule();
--            }
--        });
--
-         /** The sheet the phone shows when its PC's answer says it reads `reads` (null: no answer). */
-         const sheetWhenPcReads = async (
-             userInfo: unknown,
-@@ -841,20 +772,6 @@ describe('AccountFullCheckService (compte plein)', () => {
-             downloadsList().set([download]);
-             await pulling.service.beforeStart(PLAYLIST, MY_FILM);
-             expect(pulling.getAccountInfo).toHaveBeenCalledTimes(2);
--            TestBed.resetTestingModule();
--
--            // On the PC, a film his phone lets go: said after the read.
--            const before = window.electron;
--            window.electron = {} as typeof window.electron;
--            try {
--                const pc = await looked(FREE);
--                phoneSays([], [{ url: MY_FILM, at: Date.now() }]);
--                await pc.service.beforeStart(PLAYLIST, MY_FILM);
--                expect(pc.getAccountInfo).toHaveBeenCalledTimes(2);
--            } finally {
--                window.electron = before;
--                phoneSays([], []);
--            }
-         });
- 
-         it('asks nothing without an account, nor while a player of this app reads from it', () => {
-diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
-index 528f8365..4b27aaf1 100644
---- a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
-@@ -41,13 +41,6 @@ export interface StartWanted {
-     readonly dropped?: AbortSignal;
- }
- 
--/**
-- * How long a start on the phone still waits for its PC once the provider has
-- * answered ({@link AccountFullCheckService}, `read`). At home the PC answers
-- * first; out on 4G it never does, and no start must pay for it.
-- */
--export const PC_LOSSES_WAIT_MS = 300;
--
- /** The Xtream account a title would start on. */
- export interface AccountFullTarget {
-     readonly _id: string;
-@@ -92,38 +85,10 @@ export class AccountFullCheckService {
-         const account = { ...playlist, _id: playlist.id };
-         if (this.holds(account)) return;
-         this.ahead.ask(accountKey(account), this.heldKey(account), () =>
--            this.read(account)
-+            readAccountUserInfo(this.api, account)
-         );
-     }
- 
--    /**
--     * The account's places. When stops count as ours there, its PC is asked
--     * too, on the phone, whether it lost a place since
--     * (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1, the 4th window, 23 Dec 2026): a
--     * film closed on the phone, one opened on the PC and cut by a parent —
--     * the phone's next start took the parent for its own film and cut them.
--     * Both at once; the PC waited for only when a stop alone would let the
--     * start go, {@link PC_LOSSES_WAIT_MS} at most.
--     */
--    private async read(account: AccountFullTarget) {
--        const reading = readAccountUserInfo(this.api, account);
--        if (!this.letGo(account)) return reading;
--        const pc = this.anywhere.refreshElsewhereStops();
--        const userInfo = await reading;
--        if (untracked(() => this.weigh(account, userInfo, 0).sheet)) {
--            const enough = new Promise<void>((resolve) =>
--                setTimeout(resolve, PC_LOSSES_WAIT_MS)
--            );
--            await Promise.race([pc, enough]);
+-    it('gives a row of any menu or list 48px under a finger, 36px under a mouse', () => {
+-        // Each row by its name: the theme's sheet holds the menus' too.
+-        for (const [sheet, row] of [
+-            [GLOBAL, '.mat-mdc-menu-panel .mat-mdc-menu-item'],
+-            [THEME, '.mat-mdc-select-panel .mat-mdc-option'],
+-        ]) {
+-            const [touch, selector] =
+-                [
+-                    ...sheet.matchAll(
+-                        /@media \(hover: none\) and \(pointer: coarse\) \{ ([^{}]*) \{ min-height: 48px; \} \}/g
+-                    ),
+-                ].find(([, name]) => name.endsWith(row)) ?? [];
+-            expect(selector).toBeDefined();
+-            expect(
+-                declarations(sheet.replace(touch ?? '', ''), selector ?? '')
+-            ).toContain('min-height: 36px;');
 -        }
--        return userInfo;
--    }
+-    });
 -
--    /** Stops the provider may still count are taken for ours there. */
--    private letGo(account: AccountFullTarget): boolean {
--        return untracked(() => this.held(account).released.length > 0);
--    }
+     // The sheet was 16.40 kB for the 15 the build accepts (19 Dec 2026): a
+     // small button's rule holds its measures only, its look comes from
+     // `app-dialog__secondary` beside it.
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts
+index a1361627..9b61ec2b 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts
+@@ -1,5 +1,3 @@
+-import { readFileSync } from 'node:fs';
+-import { resolve } from 'node:path';
+ import { signal } from '@angular/core';
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { MatMenuTrigger } from '@angular/material/menu';
+@@ -299,25 +297,6 @@ describe('CatalogCardMenuComponent', () => {
+         ).toHaveLength(1);
+     });
+ 
+-    // The mobile app, 3.31. Read in the source: jest drops a component's own
+-    // styles.
+-    it('gives each row 48px under a finger, the old 35.5px under a mouse', () => {
+-        const source = readFileSync(
+-            resolve(
+-                process.cwd(),
+-                'libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts'
+-            ),
+-            'utf8'
+-        ).replace(/\s+/g, ' ');
+-        const row = (minHeight: string) =>
+-            `::ng-deep .cdk-overlay-pane .mat-mdc-menu-panel.catalog-card-menu-panel .mat-mdc-menu-item { min-height: ${minHeight};`;
+-        const [mouse, finger] = source.split(
+-            '@media (hover: none) and (pointer: coarse) { '
+-        );
+-        expect(mouse).toContain(row('0'));
+-        expect(finger.startsWith(row('48px'))).toBe(true);
+-    });
 -
-     /**
-      * `true` to start: a place is free, « Lancer quand même » was chosen, or
-      * nothing could be read in time. `false`: Annuler, Escape or a click
-@@ -234,7 +199,8 @@ export class AccountFullCheckService {
-         const onItsWay = untracked(() =>
-             this.ahead.onItsWay(accountKey(account), this.heldKey(account))
+     // The toast also says where the list is (C73 B 3/3): the old one said
+     // « Réglages ▸ Réseau », stale there; here it is Réglages ▸ Général.
+     it('hides the card’s title, then « Annuler » shows it again', async () => {
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+index 63945b1a..6863c007 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+@@ -225,16 +225,6 @@ export const CARD_MENU_EDGE_PX = 8;
+             border-radius: 9px;
+         }
+ 
+-        /* Under a finger, 48px a row, as every other menu (3.31). */
+-        @media (hover: none) and (pointer: coarse) {
+-            ::ng-deep
+-                .cdk-overlay-pane
+-                .mat-mdc-menu-panel.catalog-card-menu-panel
+-                .mat-mdc-menu-item {
+-                min-height: 48px;
+-            }
+-        }
+-
+         ::ng-deep
+             .cdk-overlay-pane
+             .mat-mdc-menu-panel.catalog-card-menu-panel
+diff --git a/libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts b/libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts
+index 8faaee1f..9a88111c 100644
+--- a/libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts
++++ b/libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts
+@@ -75,11 +75,6 @@ describe('VodMoreMenuComponent — the old list’s look', () => {
+         expect(item).toContain('border-radius: 9px;');
+         expect(item).toContain('font-size: 13px;');
+         expect(item).toContain('line-height: 1.5;');
+-        // The mobile app, 3.31: 48 px under a finger, and there only.
+-        expect(item).not.toContain('min-height');
+-        expect(css).toContain(
+-            '@media (hover: none) and (pointer: coarse) { .more-menu__item { min-height: 48px; } }'
+-        );
+         expect(rule('.more-menu__item:hover:not(:disabled)')).toBe(
+             'background: var(--app-card-hover-bg, #24242e); outline: none;'
          );
--        const userInfo = await (onItsWay ?? this.read(account));
-+        const userInfo = await (onItsWay ??
-+            readAccountUserInfo(this.api, account));
-         if (!stillWanted()) return false;
-         let { sheet, others } = this.weigh(account, userInfo);
-         // C407 D, the other way: on the phone, the film Hugo just closed
-@@ -267,15 +233,13 @@ export class AccountFullCheckService {
-      * phone's streams on the account stay someone else's for the sheet, as
-      * the provider sees them; the pause already counts them among its
-      * players, so they are taken out of its `others`.
--     *
--     * `recentlyReleased`: 0 to weigh as if nothing had just been let go.
-      */
-     private weigh(
-         account: AccountFullTarget,
--        userInfo: Awaited<ReturnType<typeof readAccountUserInfo>>,
--        recentlyReleased = this.held(account).released.length
-+        userInfo: Awaited<ReturnType<typeof readAccountUserInfo>>
-     ): { sheet: AccountFullSheet | null; others: number } {
--        const { pulling, phone, pc } = this.held(account);
-+        const { released, pulling, phone, pc } = this.held(account);
-+        const recentlyReleased = released.length;
-         const sheet = accountFullSheet(userInfo, {
-             player: false,
-             pulling,
-@@ -299,16 +263,15 @@ export class AccountFullCheckService {
-         // This app's stops, and those Hugo's phone said (C407 D): the
-         // provider keeps either's place a while — his, not someone else's.
-         // One per stop: the phone's never pass by this app's list.
--        const stopped = this.streams
--            .stoppedWithin(RELEASED_STREAM_GRACE_MS, nowMs)
--            .filter(ours);
--        const said = this.anywhere
--            .elsewhereStoppedWithin(RELEASED_STREAM_GRACE_MS, nowMs)
--            .filter(ours);
-+        const released = [
-+            ...this.streams.stoppedWithin(RELEASED_STREAM_GRACE_MS, nowMs),
-+            ...this.anywhere.elsewhereStoppedWithin(
-+                RELEASED_STREAM_GRACE_MS,
-+                nowMs
-+            ),
-+        ];
-         return {
--            stopped,
--            said,
--            released: [...stopped, ...said],
-+            released: released.filter(ours),
-             pulling: downloadsPulling(this.downloads.downloads(), account._id),
-             // What Hugo's phone reads on the account now: the sheet names it
-             // (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1). Not a film cut
-@@ -322,19 +285,14 @@ export class AccountFullCheckService {
-         };
-     }
+diff --git a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
+index ad50a9e8..9614b456 100644
+--- a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
++++ b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
+@@ -144,8 +144,7 @@
  
--    /**
--     * The same, to compare: a read ahead counts while it has not changed. On
--     * the phone, what its PC says comes with that very read ({@link read}):
--     * it never makes it too old, or the click would wait for the provider
--     * again. On the PC, its phone's stops come by themselves, after it.
--     */
-+    /** The same, to compare: a read ahead counts while it has not changed. */
-     private heldKey(account: AccountFullTarget): string {
--        const { stopped, said, pulling, phone } = this.held(account);
-+        const { released, pulling, phone, pc } = this.held(account);
-         return JSON.stringify([
--            stopped,
--            window.electron ? said : [],
-+            released,
-             pulling.map(({ id }) => id),
-             phone,
-+            pc,
-         ]);
-     }
- }
-diff --git a/libs/shared/interfaces/src/lib/aurora-playing.ts b/libs/shared/interfaces/src/lib/aurora-playing.ts
-index 03688ba5..7cbcb027 100644
---- a/libs/shared/interfaces/src/lib/aurora-playing.ts
-+++ b/libs/shared/interfaces/src/lib/aurora-playing.ts
-@@ -63,13 +63,6 @@ export interface AuroraPlayingState {
-      * Absent: the PC reads nothing, or an older server.
-      */
-     pc?: string[];
--    /**
--     * 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: the places the provider took back a
--     * moment ago from the PC's films and downloads, as its page gave them: the
--     * phone's own stops from before hide whoever took them. Never to the PC
--     * itself. Absent: none, or an older server.
--     */
--    pcLost?: AuroraPlayingStop[];
+     // A row (`.ctxItem`, styles.css:7177-7204): 9 px between the icon and
+     // the words, 8px 10px, radius 9, 13 px words on 19.5 px — 35.5 px, as
+-    // the card menu's rows, and 48 px under a finger, as theirs (3.31); under
+-    // the mouse or the keyboard, the hover grey.
++    // the card menu's rows; under the mouse or the keyboard, the hover grey.
+     &__item {
+         display: flex;
+         align-items: center;
+@@ -163,10 +162,6 @@
+         text-align: left;
+         cursor: pointer;
+ 
+-        @media (hover: none) and (pointer: coarse) {
+-            min-height: 48px;
+-        }
+-
+         &:hover:not(:disabled),
+         &:focus-visible {
+             background: var(--app-card-hover-bg, #24242e);
+diff --git a/libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss b/libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss
+index 4c3b6081..9407e05d 100644
+--- a/libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss
++++ b/libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss
+@@ -173,16 +173,6 @@ app-dialog-shell {
+             hover-state-layer-opacity: var(--app-dialog-close-hover-layer, 0.08),
+         )
+     );
+-
+-    // Under a finger, Material's unseen 48px box, which the kit's small
+-    // buttons turn off (the mobile app, 3.31): the drawing stays.
+-    @media (hover: none) and (pointer: coarse) {
+-        @include mat.icon-button-overrides(
+-            (
+-                touch-target-display: block,
+-            )
+-        );
+-    }
  }
  
+ .app-dialog__footer {
+diff --git a/libs/ui/components/src/lib/portal-detail-shell/content-about.component.scss b/libs/ui/components/src/lib/portal-detail-shell/content-about.component.scss
+index db357987..580a643a 100644
+--- a/libs/ui/components/src/lib/portal-detail-shell/content-about.component.scss
++++ b/libs/ui/components/src/lib/portal-detail-shell/content-about.component.scss
+@@ -116,21 +116,3 @@
+         }
+     }
+ }
+-
+-// On a phone held upright (the shell's `TOUCH_PHONE_MEDIA`), the text runs
+-// beside the poster, then under it on the whole width: kept in its own
+-// column, a long summary went down two thirds of the screen, the first third
+-// empty — worse in larger characters (3.36). Seen while a film goes on in the
+-// small player.
+-@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+-    .about {
+-        &__body {
+-            display: flow-root;
+-        }
+-
+-        &__poster {
+-            float: left;
+-            margin: 0 16px 8px 0;
+-        }
+-    }
+-}
+diff --git a/libs/ui/components/src/lib/portal-detail-shell/content-about.component.spec.ts b/libs/ui/components/src/lib/portal-detail-shell/content-about.component.spec.ts
+index d7dd148d..cd188b90 100644
+--- a/libs/ui/components/src/lib/portal-detail-shell/content-about.component.spec.ts
++++ b/libs/ui/components/src/lib/portal-detail-shell/content-about.component.spec.ts
+@@ -1,7 +1,5 @@
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { TranslateModule } from '@ngx-translate/core';
+-import { createRequire } from 'node:module';
+-import { resolve } from 'node:path';
+ import { ContentAboutComponent } from './content-about.component';
+ 
+ describe('ContentAboutComponent', () => {
+@@ -36,28 +34,4 @@ describe('ContentAboutComponent', () => {
+         fixture.detectChanges();
+         expect(poster()?.getAttribute('src')).toBe('https://img.test/b.jpg');
+     });
+-
+-    it('runs its text under the poster on a phone held upright, beside it on the PC', () => {
+-        const { compile } = createRequire(
+-            resolve(process.cwd(), 'node_modules/@angular/build/package.json')
+-        )('sass') as { compile(path: string): { css: string } };
+-        const [pc, phone] = compile(
+-            resolve(
+-                process.cwd(),
+-                'libs/ui/components/src/lib/portal-detail-shell/content-about.component.scss'
+-            )
+-        ).css.split(
+-            '@media (hover: none) and (pointer: coarse) and (max-width: 699px) {'
+-        );
+-        const rule = (css: string, name: string) =>
+-            css
+-                .slice(css.indexOf(`.about__${name} {`))
+-                .split('}')[0]
+-                .replace(/\s+/g, ' ');
+-
+-        expect(rule(phone, 'body')).toContain('display: flow-root;');
+-        expect(rule(phone, 'poster')).toContain('float: left;');
+-        expect(rule(pc, 'body')).toContain('display: flex;');
+-        expect(pc).not.toContain('float');
+-    });
+ });
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+index ff8ceae9..63aa382c 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+@@ -1,6 +1,5 @@
+ import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
+ import { HlsFatalRecovery } from '../web-video-support/hls-fatal-recovery';
+-import { HLS_LIVE_HELD } from '../web-video-support/hls-live-held';
+ import { hlsWorkerConfig } from '../web-video-support/hls-worker-config';
+ import type { HtmlVideoMpegTsConfig } from './html-video-mpegts';
+ import {
+@@ -27,10 +26,7 @@ export class HtmlVideoHls {
+      * media attachment and loading.
+      */
+     start(url: string, beforeLoad: (hls: Hls) => void): void {
+-        const hls = new Hls({
+-            ...hlsWorkerConfig(),
+-            ...(this.config.isLive() ? HLS_LIVE_HELD : {}),
+-        });
++        const hls = new Hls(hlsWorkerConfig());
+         this.player = hls;
+         this.recovery = new HlsFatalRecovery(hls, {
+             url,
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
+index 726a2b7e..1dd6acc9 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
+@@ -44,8 +44,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
+         );
+ 
+         expect(hlsInstances).toHaveLength(1);
+-        // A film loads as hls.js does by itself (idea 43 is for a channel).
+-        expect(hlsInstances[0].config).not.toHaveProperty('maxBufferLength');
+         expect(adapter.capabilities().audioTracks).toBe(true);
+         expect(adapter.state().audioTracks).toEqual([
+             { id: 0, label: 'English', selected: true },
+@@ -285,11 +283,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
+         const hls = hlsInstances[0];
+ 
+         expect(adapter.state().isLive).toBe(true);
+-        // Idea 43: three minutes to go back in, and all that comes meanwhile.
+-        expect(hls.config).toMatchObject({
+-            backBufferLength: 180,
+-            maxBufferLength: 600,
+-        });
+         expect(hls.subtitleDisplay).toBe(false);
+ 
+         fixture.componentRef.setInput('isLive', false);
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec-fixtures.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec-fixtures.ts
+index 4e6674b0..b16978c6 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec-fixtures.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec-fixtures.ts
+@@ -86,7 +86,7 @@ export class MockHls {
+     readonly swapAudioCodec = jest.fn();
+     media: HTMLMediaElement | null = null;
+ 
+-    constructor(readonly config: unknown = {}) {
++    constructor() {
+         hlsInstances.push(this);
+     }
+ 
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-jumps.ts b/libs/ui/playback/src/lib/player-controls/controls-jumps.ts
+index b6125ad9..f5c3040a 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-jumps.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-jumps.ts
+@@ -1,69 +1,27 @@
+ import { Signal, computed } from '@angular/core';
+ import type { ControlsFeedback } from './controls-feedback';
+-import type { LiveHeldView } from './controls-live-held';
+-import type { ControlsLiveLag } from './controls-live-lag';
+ import type {
+-    PlayerControlsCapabilities,
+     PlayerControlsCommands,
+     PlayerControlsState,
+-    PlayerController,
+ } from './player-controls.model';
+ 
+ export interface ControlsJumpsDeps {
+     readonly state: Signal<PlayerControlsState>;
+-    readonly capabilities: Signal<
+-        Pick<PlayerControlsCapabilities, 'seek' | 'liveBack'>
+-    >;
++    readonly capabilities: Signal<{ readonly seek: boolean }>;
+     /** Where the film is, under the bar. */
+     readonly value: () => number;
+     /** Says why it cannot jump (`ControlsResume.refuseJump`). */
+     readonly refuse: () => void;
+     readonly commands: () => Pick<PlayerControlsCommands, 'seekBy' | 'seekTo'>;
+     readonly feedback: ControlsFeedback;
+-    /** How far a live channel is behind the broadcast. */
+-    readonly liveLag: () => Pick<ControlsLiveLag, 'seconds' | 'jump'>;
+ }
+ 
+-/** What the player controls give their jumps. */
+-export interface JumpsControls {
+-    readonly state: Signal<PlayerControlsState>;
+-    readonly capabilities: Signal<PlayerControlsCapabilities>;
+-    readonly controller: Signal<PlayerController>;
+-    readonly feedback: ControlsFeedback;
+-    readonly timeline: { readonly value: () => number };
+-    readonly resume: { refuseJump(): void };
+-    readonly liveLag: Pick<ControlsLiveLag, 'seconds' | 'jump'>;
+-}
+-
+-/**
+- * The jumps of the player controls, which pass themselves while their fields
+- * are still being set: the ones set after are read when a jump is asked.
+- */
+-export function jumpsOf(controls: JumpsControls): ControlsJumpsDeps {
+-    return {
+-        state: controls.state,
+-        capabilities: controls.capabilities,
+-        value: () => controls.timeline.value(),
+-        refuse: () => controls.resume.refuseJump(),
+-        commands: () => controls.controller().commands,
+-        feedback: controls.feedback,
+-        liveLag: () => controls.liveLag,
+-    };
+-}
+-
+-/** Less than that on a live channel is a stall, not a place to go to. */
+-export const LIVE_JUMP_MIN_SECONDS = 2;
+-
  /**
-diff --git a/libs/shared/interfaces/src/lib/electron-api.interface.ts b/libs/shared/interfaces/src/lib/electron-api.interface.ts
-index 1f00ae7e..e5dfa849 100644
---- a/libs/shared/interfaces/src/lib/electron-api.interface.ts
-+++ b/libs/shared/interfaces/src/lib/electron-api.interface.ts
-@@ -903,14 +903,12 @@ export interface ElectronBridgeApi
-      * C407 D: the PC page's own stops (its players', its probes'), kept in
-      * memory by the main process for its server's phone; and what its
-      * players read now (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2:
--     * left out when they read nothing), and the places it knows lost a
--     * moment ago (left out without any). Answers the downloads the provider
-+     * left out when they read nothing). Answers the downloads the provider
-      * cut a moment ago, and when (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
-      */
-     hostedServerPcStops?: (
-         stops: import('./aurora-playing').AuroraElsewhereStop[],
--        playing?: string[],
--        lost?: import('./aurora-playing').AuroraElsewhereStop[]
-+        playing?: string[]
-     ) => Promise<import('./aurora-playing').AuroraElsewhereStop[]>;
-     /** T3 (C245 b): accounts the phone added or changed on the PC's server. */
-     onHostedMirrorIncoming?: (
-diff --git a/libs/shared/interfaces/src/lib/hosted-server.interface.ts b/libs/shared/interfaces/src/lib/hosted-server.interface.ts
-index 7a9358c2..59151043 100644
---- a/libs/shared/interfaces/src/lib/hosted-server.interface.ts
-+++ b/libs/shared/interfaces/src/lib/hosted-server.interface.ts
-@@ -86,18 +86,13 @@ export type HostedServerWorkerMessage =
-  * (3R-TEL-ACTEUR-TMDB-F5; null: none, or TMDB off on the PC), or its own
-  * stops (C407 D: the whole list each time, oldest first), with what its
-  * players read now (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2: absent,
-- * they read nothing) and the places lost a moment ago
-- * (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: absent, none).
-+ * they read nothing).
+  * Which jumps the controls make. C491 A (Hugo, 10 Dec 2026 at 21:50:
+  * « 491A »; 3R-SAUT-SANS-RANGE-RETOUR-A-0-F4): on a film its server lets
+  * jump nowhere (`jumpsBlocked`), where every jump landed on 0, ±10 s, the
+  * arrows, the media keys and the bar leave it where it is and say why — its
+  * timeline stays one, with its time left and end time.
+- *
+- * Idea 43: a live channel has no timeline, but ±10 s and the arrows go back
+- * in the minutes the player still holds, and forward again up to the
+- * broadcast. The bar, the finger and the media keys leave it alone.
   */
- export type HostedServerParentMessage =
-     | 'stop'
-     | { audioRelayAnswer: HostedAudioRelayAnswer }
-     | { tmdbKey: string | null }
--    | {
--          pcStops: AuroraElsewhereStop[];
--          pcPlaying?: string[];
--          pcLost?: AuroraElsewhereStop[];
--      };
-+    | { pcStops: AuroraElsewhereStop[]; pcPlaying?: string[] };
+ export class ControlsJumps {
+     /**
+@@ -74,32 +32,6 @@ export class ControlsJumps {
+     readonly canSeek = computed(
+         () => this.deps.capabilities().seek && this.deps.state().canSeek
+     );
+-    /** A live channel one can go back in, once enough of it has come. */
+-    readonly live = computed(
+-        () =>
+-            this.deps.state().isLive &&
+-            this.deps.capabilities().liveBack === true
+-    );
+-    /** The ±10 s buttons have their place, even when nothing is there yet. */
+-    readonly shown = computed(
+-        () => this.deps.capabilities().seek || this.live()
+-    );
+-    readonly canGoBack = computed(() => this.canSeek() || this.room(-1) > 0);
+-    readonly canGoForward = computed(() => this.canSeek() || this.room(1) > 0);
+-    /**
+-     * What the live bar shows. Whole seconds: the picture moves four times a
+-     * second, the bar once.
+-     */
+-    readonly held = computed<LiveHeldView | null>(
+-        () =>
+-            this.live()
+-                ? {
+-                      behind: Math.round(atLeast(this.lag())),
+-                      back: Math.floor(this.room(-1)),
+-                  }
+-                : null,
+-        { equal: (a, b) => a?.behind === b?.behind && a?.back === b?.back }
+-    );
+     private readonly refused = computed(
+         () => this.canSeek() && this.deps.state().jumpsBlocked === true
+     );
+@@ -115,21 +47,15 @@ export class ControlsJumps {
  
- /**
-  * C329 a (Hugo, 3 Dec 2026 at 19:56): the phone has no ffmpeg; its page asks
-diff --git a/libs/ui/playback/src/index.ts b/libs/ui/playback/src/index.ts
-index 2cda0c5a..da55caf9 100644
---- a/libs/ui/playback/src/index.ts
-+++ b/libs/ui/playback/src/index.ts
-@@ -16,5 +16,4 @@ export * from './lib/video-player/sidebar/sidebar.component';
- export * from './lib/vod-details/vod-details.component';
- export * from './lib/web-player-view/electron-stream-headers.service';
- export * from './lib/web-player-view/web-player-view.component';
--export * from './lib/web-player-view/playing-anywhere.service';
- export * from './lib/web-player-view/playing-streams.service';
-diff --git a/libs/ui/playback/src/lib/web-player-view/place-losses.ts b/libs/ui/playback/src/lib/web-player-view/place-losses.ts
-index 06c8442b..4d17f582 100644
---- a/libs/ui/playback/src/lib/web-player-view/place-losses.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/place-losses.ts
-@@ -31,11 +31,6 @@ export class PlaceLosses {
+     /**
+      * Jumps `seconds` and says « +10s » — or `total`, once several touches
+-     * add up. A live channel jumps as far as it can, and says that. False
+-     * when nothing jumped.
++     * add up. False when nothing jumped.
+      */
+     by(seconds: number, total = seconds): boolean {
+-        if (this.refuse()) return false;
+-        if (this.canSeek()) {
+-            this.deps.commands().seekBy(seconds);
+-            this.say(total);
+-            return true;
+-        }
+-        const room = this.room(seconds);
+-        if (room === 0) return false;
+-        const step = Math.sign(seconds) * Math.min(Math.abs(seconds), room);
+-        this.deps.liveLag().jump(() => this.deps.commands().seekBy(step));
+-        this.say(step);
++        if (this.refuse() || !this.canSeek()) return false;
++        this.deps.commands().seekBy(seconds);
++        this.deps.feedback.flash(
++            seconds >= 0 ? 'forward_10' : 'replay_10',
++            `${total >= 0 ? '+' : ''}${Math.round(total)}s`
++        );
          return true;
      }
  
--    /** Those of the last `withinMs`, oldest first: what the PC tells its phone. */
--    within(withinMs: number, nowMs: number): AuroraElsewhereStop[] {
--        return this.losses.filter(({ at }) => nowMs - at < withinMs);
+@@ -149,35 +75,4 @@ export class ControlsJumps {
+         (event.target as HTMLInputElement).value = String(this.deps.value());
+         return true;
+     }
+-
+-    private say(seconds: number): void {
+-        this.deps.feedback.flash(
+-            seconds >= 0 ? 'forward_10' : 'replay_10',
+-            `${seconds >= 0 ? '+' : ''}${Math.round(seconds)}s`
+-        );
 -    }
 -
-     /** Whether the provider may still count this stop. */
-     mayCount(stop: AuroraElsewhereStop): boolean {
-         return !this.losses.some(
-diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts
-index 4c74b422..54b76408 100644
---- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts
-@@ -1,4 +1,9 @@
--import { signal, type WritableSignal } from '@angular/core';
-+import { provideHttpClient } from '@angular/common/http';
-+import {
-+    HttpTestingController,
-+    provideHttpClientTesting,
-+} from '@angular/common/http/testing';
-+import { effect, signal, type WritableSignal } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
- import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
- import {
-@@ -7,12 +12,23 @@ import {
-     TvCastService,
- } from '@iptvnator/services';
- import {
-+    CONNECTION_KEY,
-+    prepareSourceConnection,
-+} from '@iptvnator/services/source-sync/connection';
-+import {
-+    AURORA_ELSEWHERE_LOST_GLOBAL,
-+    AURORA_ELSEWHERE_PLAYING_EVENT,
-+    AURORA_ELSEWHERE_PLAYING_GLOBAL,
-+    AURORA_ELSEWHERE_STOPPED_GLOBAL,
-+    AURORA_PLAYING_DEVICE_KEY,
-     AURORA_PLAYING_MAX_STOPPED,
-     AURORA_PLAYING_STOPPED_MS,
- } from '@iptvnator/shared/interfaces';
- import {
-     notePlayingStream,
-+    PC_STOPS_READ_TIMEOUT_MS,
-     PC_STOPS_SEND_MS,
-+    PlayingAnywhereService,
-     PlayingStreamsService,
- } from './playing-streams.service';
- 
-@@ -805,28 +821,13 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', ()
-         expect(send.mock.calls[0][0]).toHaveLength(3);
-         expect(streams.stoppedWithin(60_000, T)).toEqual([other.url, FILM]);
- 
--        // The phone's « Compte plein » and the next download hear it too,
--        // the loss with it (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1).
-+        // The phone's « Compte plein » and the next download hear it too.
-         for (let second = 0; second < 5; second++) {
-             TestBed.tick();
-             await jest.advanceTimersByTimeAsync(PC_STOPS_SEND_MS);
-         }
-         expect(send).toHaveBeenCalledTimes(2);
--        const cut = { url: 'http://x/movie/u/p/9.mkv', at: T - 1_000 };
--        expect(send).toHaveBeenLastCalledWith([other, after], [], [cut]);
+-    private lag(): number {
+-        return this.deps.liveLag().seconds();
+-    }
 -
--        // What is lost for six minutes is said no more; a film cut here is.
--        const film = 'http://x/movie/u/p/5.mkv';
--        jest.setSystemTime(cut.at + AURORA_PLAYING_STOPPED_MS);
--        streams.begin(film);
--        TestBed.tick();
--        await jest.advanceTimersByTimeAsync(PC_STOPS_SEND_MS);
--        expect(send).toHaveBeenLastCalledWith([], [film]);
--        const lost = { url: film, at: Date.now() };
--        streams.placeLost(film);
--        TestBed.tick();
--        await jest.advanceTimersByTimeAsync(PC_STOPS_SEND_MS);
--        expect(send).toHaveBeenLastCalledWith([], [], [lost]);
-+        expect(send).toHaveBeenLastCalledWith([other, after]);
+-    /**
+-     * How far a live channel goes that way. Forward, no nearer to the
+-     * broadcast than it was playing: the few seconds an engine keeps ahead
+-     * are what its picture lives on.
+-     */
+-    private room(way: number): number {
+-        const held = this.live() ? this.deps.state().liveHeld : undefined;
+-        if (!held) return 0;
+-        return atLeast(
+-            way < 0
+-                ? held.behindSeconds
+-                : Math.min(held.aheadSeconds, this.lag())
+-        );
+-    }
+-}
+-
+-/** `seconds`, or 0 when they are too few to count. */
+-function atLeast(seconds: number): number {
+-    return seconds < LIVE_JUMP_MIN_SECONDS ? 0 : seconds;
+ }
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-live-lag.spec.ts b/libs/ui/playback/src/lib/player-controls/controls-live-lag.spec.ts
+index 8d4b9be4..754c0cdf 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-live-lag.spec.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-live-lag.spec.ts
+@@ -159,31 +159,6 @@ describe('ControlsLiveLag — how far live playback is behind (idea 10)', () =>
+         expect(lag.seconds()).toBe(0);
      });
  
-     it('sends the stops of the last six minutes, the 64 most recent', () => {
-@@ -984,3 +985,381 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', ()
-         }
+-    // Idea 43: a place behind the anchor too, but one asked for.
+-    it('follows a jump inside what the player holds, which is no reloaded source', () => {
+-        const goTo = (positionSeconds: number) => {
+-            lag.jump(() =>
+-                state.update((current) => ({ ...current, positionSeconds }))
+-            );
+-            TestBed.tick();
+-        };
+-        setup();
+-        update({ status: 'playing', positionSeconds: 120 });
+-        wait(20, true);
+-
+-        goTo(90);
+-        expect(lag.seconds()).toBe(50);
+-        expect(lag.text()).toBe('0:50');
+-        wait(10, true);
+-        expect(lag.seconds()).toBe(50);
+-
+-        goTo(130);
+-        expect(lag.seconds()).toBe(20);
+-
+-        update({ positionSeconds: 0 });
+-        expect(lag.seconds()).toBe(0);
+-    });
+-
+     it('counts nothing for a film, an error or an ended stream', () => {
+         setup();
+         update({ status: 'playing', positionSeconds: 0 });
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-live-lag.ts b/libs/ui/playback/src/lib/player-controls/controls-live-lag.ts
+index a3f6b65d..18c3dec1 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-live-lag.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-live-lag.ts
+@@ -85,20 +85,6 @@ export class ControlsLiveLag {
+         this.anchor.set(null);
+     }
+ 
+-    /**
+-     * Idea 43: a jump inside what the player holds. The delay follows it; left
+-     * to `follow`, a place behind the anchor is a reloaded source's.
+-     */
+-    jump(move: () => void): void {
+-        const broadcast = this.state().positionSeconds + this.seconds();
+-        move();
+-        const position = this.state().positionSeconds;
+-        this.anchor.set({
+-            wallMs: this.now() - Math.max(0, broadcast - position) * 1000,
+-            position,
+-        });
+-    }
+-
+     private follow(state: PlayerControlsState): void {
+         if (
+             !state.isLive ||
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-live-programme.ts b/libs/ui/playback/src/lib/player-controls/controls-live-programme.ts
+index 842b3f44..87676e56 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-live-programme.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-live-programme.ts
+@@ -23,8 +23,6 @@ export interface LiveProgrammeView {
+     readonly stop: string;
+     /** How far the broadcast is in the programme, 0 to 100. */
+     readonly percent: number;
+-    /** How long the programme lasts. */
+-    readonly seconds: number;
+ }
+ 
+ /** The bar moves by less than a pixel in that time (an hour on 1,000 px). */
+@@ -58,7 +56,6 @@ export class ControlsLiveProgramme {
+             start: formatClock(startMs, locale),
+             stop: formatClock(stopMs, locale),
+             percent: (elapsed / (stopMs - startMs)) * 100,
+-            seconds: (stopMs - startMs) / 1000,
+         };
+     });
+ 
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts
+index a3d0c219..226e78f3 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts
+@@ -127,7 +127,6 @@ describe('PlayerControlsComponent dock', () => {
+                     LIVE_BADGE: 'LIVE',
+                     DURATION_UNKNOWN: 'Duration unknown',
+                     PROGRAMME_ON_AIR: '{{title}}, {{start}} to {{stop}}',
+-                    LIVE_HELD: 'You can go back {{time}}',
+                 },
+             },
+         });
+@@ -344,63 +343,6 @@ describe('PlayerControlsComponent dock', () => {
+                 expect(filled()).toBe('50%');
+             });
+ 
+-            // Idea 43: a mark as far back as one can go; once one went back, a
+-            // point where the picture is. An hour is 3,600 s: 36 s are 1 %.
+-            it('marks how far back one can go, and where the picture is, nothing to drag', () => {
+-                const left = (part: string) =>
+-                    query(`.player-controls__timeline-${part}`)?.style.left;
+-                fake.commands.seekBy.mockImplementation((step) =>
+-                    fake.state.update((current) => ({
+-                        ...current,
+-                        positionSeconds: current.positionSeconds + step,
+-                        liveHeld: { behindSeconds: 54, aheadSeconds: 38 },
+-                    }))
+-                );
+-                setCapabilities({ seek: false, liveBack: true });
+-                setState({
+-                    canSeek: false,
+-                    isLive: true,
+-                    status: 'playing',
+-                    positionSeconds: 100,
+-                    liveHeld: { behindSeconds: 90, aheadSeconds: 2 },
+-                });
+-                fixture.detectChanges();
+-                expect(left('marker')).toBe('22.5%');
+-                expect(filled()).toBe('25%');
+-                expect(query('.player-controls__timeline-knob')).toBeNull();
+-
+-                component.seekBy(-36);
+-                fixture.detectChanges();
+-                expect(left('marker')).toBe('22.5%');
+-                expect(left('knob')).toBe('24%');
+-                expect(filled()).toBe('24%');
+-                expect(
+-                    query('.player-controls__timeline-ahead')?.style.width
+-                ).toBe('1%');
+-                expect(query('.player-controls__slider--timeline')).toBeNull();
+-
+-                // Held since before the programme began: its start.
+-                onAir.set({
+-                    title: 'Météo',
+-                    startMs: Date.now() - 36_000,
+-                    stopMs: Date.now() + 3_564_000,
+-                });
+-                fixture.detectChanges();
+-                expect(left('marker')).toBe('0%');
+-
+-                // Without a programme, the bar is the last three minutes.
+-                onAir.set(null);
+-                fixture.detectChanges();
+-                const held = query(
+-                    '[data-test-id="player-controls-live-held"]'
+-                );
+-                expect(held?.getAttribute('aria-label')).toBe(
+-                    'You can go back 0:54'
+-                );
+-                expect(left('marker')).toBe('50%');
+-                expect(left('knob')).toBe('80%');
+-            });
+-
+             it('leaves LIVE alone without a programme, and a film, an archive still loading or a seekable stream its own bar', () => {
+                 onAir.set(null);
+                 fixture.detectChanges();
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.html b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+index 2e346cb8..bb915c2c 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+@@ -187,7 +187,6 @@
+             [canSeek]="state().canSeek"
+             [isLive]="state().isLive"
+             [liveLag]="liveLag.text()"
+-            [held]="jumps.held()"
+             [remaining]="remainingTimeText()"
+             [endsAt]="endTime.text()"
+             (scrubInput)="onTimelineInput($event)"
+@@ -339,12 +338,12 @@
+                     </button>
+                 }
+ 
+-                @if (jumps.shown()) {
++                @if (capabilities().seek) {
+                     <button
+                         mat-icon-button
+                         type="button"
+                         class="player-controls__button"
+-                        [disabled]="!jumps.canGoBack()"
++                        [disabled]="!state().canSeek"
+                         (click)="seekBy(-10)"
+                         [attr.aria-label]="
+                             'EMBEDDED_MPV.PLAYER.BACK_10_SECONDS' | translate
+@@ -381,12 +380,12 @@
+                     <mat-icon [svgIcon]="isPaused() ? 'play_arrow' : 'pause'" />
+                 </button>
+ 
+-                @if (jumps.shown()) {
++                @if (capabilities().seek) {
+                     <button
+                         mat-icon-button
+                         type="button"
+                         class="player-controls__button"
+-                        [disabled]="!jumps.canGoForward()"
++                        [disabled]="!state().canSeek"
+                         (click)="seekBy(10)"
+                         [attr.aria-label]="
+                             'EMBEDDED_MPV.PLAYER.FORWARD_10_SECONDS' | translate
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts
+index c800ed52..ac929ec9 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts
+@@ -7,7 +7,6 @@ import {
+ } from './player-controls-defaults';
+ import { PlayerControlsComponent } from './player-controls.component';
+ import type {
+-    PlayerControlsCapabilities,
+     PlayerControlsCommands,
+     PlayerControlsState,
+     PlayerController,
+@@ -15,7 +14,7 @@ import type {
+ 
+ // Idea 10 (CHOISIES.md:43-47): the old player's « ⏱ −1:23 · Revenir au
+ // direct » in place of « ● DIRECT » (`PlayerHost.tsx:3402-3414`).
+-function createFakeController(withGoToLive: boolean, liveBack: boolean) {
++function createFakeController(withGoToLive: boolean) {
+     const state: WritableSignal<PlayerControlsState> = signal({
+         ...createEmptyControlsState(),
+         status: 'loading',
+@@ -39,14 +38,11 @@ function createFakeController(withGoToLive: boolean, liveBack: boolean) {
+         ...(withGoToLive ? { goToLive } : {}),
+     } as jest.Mocked<PlayerControlsCommands>;
+     const controller: PlayerController = {
+-        capabilities: signal<PlayerControlsCapabilities>({
+-            ...DEFAULT_PLAYER_CAPABILITIES,
+-            liveBack,
+-        }),
++        capabilities: signal(DEFAULT_PLAYER_CAPABILITIES),
+         state,
+         commands,
+     };
+-    return { controller, state, goToLive, seekBy: commands.seekBy };
++    return { controller, state, goToLive };
+ }
+ 
+ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () => {
+@@ -63,15 +59,7 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () =>
+             '.player-controls__live-badge:not(.player-controls__live-badge--behind)'
+         );
+ 
+-    const jump = (way: 'BACK' | 'FORWARD') =>
+-        fixture.nativeElement.querySelector(
+-            `button[aria-label$="${way}_10_SECONDS"]`
+-        ) as HTMLButtonElement;
+-
+-    async function render(
+-        withGoToLive = true,
+-        liveBack = false
+-    ): Promise<void> {
++    async function render(withGoToLive = true): Promise<void> {
+         await TestBed.configureTestingModule({
+             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
+         }).compileComponents();
+@@ -90,7 +78,7 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () =>
+ 
+         surface = document.createElement('div');
+         document.body.appendChild(surface);
+-        fake = createFakeController(withGoToLive, liveBack);
++        fake = createFakeController(withGoToLive);
+         fixture = TestBed.createComponent(PlayerControlsComponent);
+         fixture.componentRef.setInput('controller', fake.controller);
+         fixture.componentRef.setInput('playerSurface', surface);
+@@ -165,77 +153,5 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () =>
+         wait(30);
+         expect(backToLive()).toBeNull();
+         expect(liveBadge()?.textContent).toContain('DIRECT');
+-        // Nor does it go back (idea 43): no ±10 s at all.
+-        expect(jump('BACK')).toBeNull();
+-        expect(jump('FORWARD')).toBeNull();
+-    });
+-
+-    // Idea 43: a channel goes back in the minutes the player still holds.
+-    it('goes back 10 s in what is held, says how late it is, and comes back no nearer than it was', async () => {
+-        await render(true, true);
+-        // The place and what is held around it, as the adapter reads them.
+-        fake.seekBy.mockImplementation((step) =>
+-            fake.state.update((current) => ({
+-                ...current,
+-                positionSeconds: current.positionSeconds + step,
+-                liveHeld: current.liveHeld && {
+-                    behindSeconds: current.liveHeld.behindSeconds + step,
+-                    aheadSeconds: current.liveHeld.aheadSeconds - step,
+-                },
+-            }))
+-        );
+-        const click = (way: 'BACK' | 'FORWARD') => {
+-            jump(way).click();
+-            fixture.detectChanges();
+-        };
+-
+-        // Nothing held yet: the buttons keep their place, greyed.
+-        update({ status: 'playing', positionSeconds: 30 });
+-        expect([jump('BACK').disabled, jump('FORWARD').disabled]).toEqual([
+-            true,
+-            true,
+-        ]);
+-
+-        // The seconds an engine keeps ahead are no place to go to.
+-        update({ liveHeld: { behindSeconds: 13, aheadSeconds: 4 } });
+-        expect([jump('BACK').disabled, jump('FORWARD').disabled]).toEqual([
+-            false,
+-            true,
+-        ]);
+-
+-        click('BACK');
+-        expect(backToLive()?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+-            '−0:10 · Revenir au direct'
+-        );
+-        click('BACK');
+-        expect(backToLive()?.textContent).toContain('−0:13');
+-        expect(jump('BACK').disabled).toBe(true);
+-
+-        click('FORWARD');
+-        click('FORWARD');
+-        expect(fake.seekBy.mock.calls).toEqual([[-10], [-3], [10], [3]]);
+-        expect(jump('FORWARD').disabled).toBe(true);
+-        expect(liveBadge()?.textContent).toContain('DIRECT');
+-    });
+-
+-    it('keeps ← for itself on such a channel, even with nothing to go back to', async () => {
+-        await render(true, true);
+-        const left = () => {
+-            const event = new KeyboardEvent('keydown', {
+-                key: 'ArrowLeft',
+-                bubbles: true,
+-                cancelable: true,
+-            });
+-            document.body.dispatchEvent(event);
+-            fixture.detectChanges();
+-            return event.defaultPrevented;
+-        };
+-        update({ status: 'playing', positionSeconds: 30 });
+-        expect(left()).toBe(true);
+-        expect(fake.seekBy).not.toHaveBeenCalled();
+-
+-        update({ liveHeld: { behindSeconds: 40, aheadSeconds: 1 } });
+-        expect(left()).toBe(true);
+-        expect(fake.seekBy).toHaveBeenCalledWith(-5);
      });
  });
-+
-+describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => {
-+    const PHONE = 'http://x/live/u/p/7.ts';
-+    const tell = (urls: unknown, lost?: unknown) => {
-+        const page = window as unknown as Record<string, unknown>;
-+        page[AURORA_ELSEWHERE_PLAYING_GLOBAL] = urls;
-+        page[AURORA_ELSEWHERE_LOST_GLOBAL] = lost;
-+        window.dispatchEvent(new CustomEvent(AURORA_ELSEWHERE_PLAYING_EVENT));
-+    };
-+    afterEach(() => {
-+        delete (window as unknown as Record<string, unknown>)[
-+            AURORA_ELSEWHERE_LOST_GLOBAL
-+        ];
-+        delete (window as unknown as Record<string, unknown>)[
-+            AURORA_ELSEWHERE_PLAYING_GLOBAL
-+        ];
-+        delete (window as unknown as Record<string, unknown>)[
-+            AURORA_ELSEWHERE_STOPPED_GLOBAL
-+        ];
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
+index 5832792b..4c6141ee 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
+@@ -33,7 +33,7 @@ import { ControlsTimeline } from './controls-timeline';
+ import { ControlsTimelineLabel } from './controls-timeline-label';
+ import { ControlsPauseScreen, pauseScreenOf } from './controls-pause-screen';
+ import { ControlsFingerJumps } from './controls-picture-taps';
+-import { ControlsJumps, jumpsOf } from './controls-jumps';
++import { ControlsJumps } from './controls-jumps';
+ import { ControlsResume, resumeOf } from './controls-resume';
+ import { ControlsUpNext, upNextOf } from './controls-up-next';
+ import { ControlsVisibility } from './controls-visibility';
+@@ -187,7 +187,14 @@ export class PlayerControlsComponent implements OnDestroy {
+         () => this.capabilities().volume && !this.phone
+     );
+     /** None on a film its server lets jump nowhere: it says why (C491 A). */
+-    readonly jumps: ControlsJumps = new ControlsJumps(jumpsOf(this));
++    readonly jumps = new ControlsJumps({
++        state: this.state,
++        capabilities: this.capabilities,
++        value: () => this.timeline.value(),
++        refuse: () => this.resume.refuseJump(),
++        commands: () => this.controller().commands,
++        feedback: this.feedback,
 +    });
-+
-+    it('adds what the phone reads to what this app reads, for the downloads’ pause', () => {
-+        const streams = TestBed.inject(PlayingStreamsService);
-+        const anywhere = TestBed.inject(PlayingAnywhereService);
-+        expect(anywhere.playingNow()).toEqual([]);
-+        const stop = streams.begin('http://x/movie/u/p/1.mp4');
-+        tell([PHONE]);
-+        expect(anywhere.playingNow()).toEqual([
-+            'http://x/movie/u/p/1.mp4',
-+            PHONE,
-+        ]);
-+        expect(anywhere.playingUrls()).toEqual([
-+            'http://x/movie/u/p/1.mp4',
-+            PHONE,
-+        ]);
-+        // « Compte plein » still sees this app alone.
-+        expect(streams.playingUrls()).toEqual(['http://x/movie/u/p/1.mp4']);
-+        expect(streams.playingNow()).toEqual(['http://x/movie/u/p/1.mp4']);
-+        stop();
-+        tell([]);
-+        expect(anywhere.playingNow()).toEqual([]);
-+    });
-+
-+    it('tells apart what holds no place on the phone, and still counts it for the pause (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1)', () => {
-+        const anywhere = TestBed.inject(PlayingAnywhereService);
-+        const film = 'http://x/movie/u/p/42.mkv';
-+        tell([PHONE, film], [film]);
-+        expect(anywhere.elsewhereHeldNow()).toEqual([PHONE]);
-+        expect(anywhere.elsewhereNow()).toEqual([PHONE, film]);
-+        expect(anywhere.playingNow()).toEqual([PHONE, film]);
-+        tell([PHONE, film]);
-+        expect(anywhere.elsewhereHeldNow()).toEqual([PHONE, film]);
-+    });
-+
-+    // 3R-PLACE-PERDUE-ARRETS-D-AVANT-F1.
-+    it('a place lost on either device takes both devices’ stops from before away, once', () => {
-+        const T = 10_000_000;
-+        jest.useFakeTimers({ now: T });
-+        try {
-+            const here = 'http://x/movie/u/p/1.mp4';
-+            const there = 'http://x/movie/u/p/2.mp4';
-+            const film = 'http://x/movie/u/p/42.mkv';
-+            const streams = TestBed.inject(PlayingStreamsService);
-+            streams.begin(here, () => T - 2_000)();
-+            (window as unknown as Record<string, unknown>)[
-+                AURORA_ELSEWHERE_STOPPED_GLOBAL
-+            ] = [
-+                { url: there, at: T - 2_000 },
-+                { url: there, at: T + 2_000 },
-+            ];
-+            // Cut on the phone before this service was made.
-+            tell([film], [film]);
-+            const anywhere = TestBed.inject(PlayingAnywhereService);
-+            expect(streams.stoppedWithin(60_000, T)).toEqual([]);
-+            expect(anywhere.elsewhereStoppedWithin(60_000, T)).toEqual([there]);
-+
-+            // Said again while its message stays up: the same loss.
-+            streams.begin(here, () => T + 1_000)();
-+            jest.setSystemTime(T + 5_000);
-+            tell([film], [film]);
-+            expect(streams.stoppedWithin(60_000, T + 5_000)).toEqual([here]);
-+
-+            // Another one cut there.
-+            tell([PHONE], [PHONE]);
-+            expect(streams.stoppedWithin(60_000, T + 5_000)).toEqual([]);
-+            expect(anywhere.elsewhereStoppedWithin(60_000, T + 5_000)).toEqual(
-+                []
-+            );
-+        } finally {
-+            jest.useRealTimers();
-+        }
-+    });
-+
-+    it("keeps this app's stops only: the phone's are someone else's for a 407", () => {
-+        const streams = TestBed.inject(PlayingStreamsService);
-+        const anywhere = TestBed.inject(PlayingAnywhereService);
-+        tell([PHONE]);
-+        tell([]);
-+        expect(anywhere.playingNow()).toEqual([]);
-+        expect(streams.stoppedWithin(60_000, Date.now())).toEqual([]);
-+        streams.begin('http://x/movie/u/p/1.mp4')();
-+        expect(streams.stoppedWithin(60_000, Date.now())).toEqual([
-+            'http://x/movie/u/p/1.mp4',
-+        ]);
-+    });
-+
-+    it('takes what the main process set before it was made, and nothing else', () => {
-+        (window as unknown as Record<string, unknown>)[
-+            AURORA_ELSEWHERE_PLAYING_GLOBAL
-+        ] = [
-+            PHONE,
-+            PHONE,
-+            'file:///C:/x.mkv',
-+            3,
-+            `http://x/${'a'.repeat(2048)}`,
-+        ];
-+        const anywhere = TestBed.inject(PlayingAnywhereService);
-+        expect(anywhere.playingNow()).toEqual([PHONE]);
-+        tell('not a list');
-+        expect(anywhere.playingNow()).toEqual([]);
-+    });
-+
-+    it('wakes what follows its signal when the phone starts and stops', () => {
-+        const anywhere = TestBed.inject(PlayingAnywhereService);
-+        const seen: number[] = [];
-+        TestBed.runInInjectionContext(() =>
-+            effect(() => {
-+                seen.push(anywhere.playingNow().length);
-+            })
-+        );
-+        TestBed.tick();
-+        tell([PHONE]);
-+        TestBed.tick();
-+        tell([]);
-+        TestBed.tick();
-+        expect(seen).toEqual([0, 1, 0]);
-+    });
-+
-+    describe('what the phone said it stopped (C407 D)', () => {
-+        const FILM = 'http://x/movie/u/p/2.mp4';
-+        const tellStops = (stops: unknown) => {
-+            (window as unknown as Record<string, unknown>)[
-+                AURORA_ELSEWHERE_STOPPED_GLOBAL
-+            ] = stops;
-+            window.dispatchEvent(
-+                new CustomEvent(AURORA_ELSEWHERE_PLAYING_EVENT)
-+            );
-+        };
-+
-+        it('gives each stop younger than the window, apart from this app’s', () => {
-+            const streams = TestBed.inject(PlayingStreamsService);
-+            const anywhere = TestBed.inject(PlayingAnywhereService);
-+            const now = 10_000_000;
-+            tellStops([
-+                { url: FILM, at: now - 60_000 },
-+                { url: FILM, at: now - 1_000 },
-+                { url: PHONE, at: now - 60_001 },
-+            ]);
-+            // One per stop: the same film let go twice held two places.
-+            expect(anywhere.elsewhereStoppedWithin(60_001, now)).toEqual([
-+                FILM,
-+                FILM,
-+            ]);
-+            expect(anywhere.elsewhereStoppedWithin(60_000, now)).toEqual([
-+                FILM,
-+            ]);
-+            // Read again on the phone: its stop stays, as this app's do.
-+            tell([FILM]);
-+            expect(anywhere.elsewhereStoppedWithin(60_000, now)).toEqual([
-+                FILM,
-+            ]);
-+            // Never in this app's stops: a 407 does not see them.
-+            expect(streams.stoppedWithin(600_000, now)).toEqual([]);
-+            tellStops([]);
-+            expect(anywhere.elsewhereStoppedWithin(600_000, now)).toEqual([]);
-+        });
-+
-+        it('takes what the main process set before it was made, and nothing else', () => {
-+            (window as unknown as Record<string, unknown>)[
-+                AURORA_ELSEWHERE_STOPPED_GLOBAL
-+            ] = [
-+                { url: FILM, at: 5 },
-+                { url: 'file:///C:/x.mkv', at: 5 },
-+                { url: FILM, at: -1 },
-+                FILM,
-+            ];
-+            const anywhere = TestBed.inject(PlayingAnywhereService);
-+            expect(anywhere.elsewhereStoppedWithin(10, 6)).toEqual([FILM]);
-+            tellStops('not a list');
-+            expect(anywhere.elsewhereStoppedWithin(10, 6)).toEqual([]);
-+        });
-+    });
-+
-+    // C407 D, the other way: the phone served by the PC asks it, right
-+    // before « Compte plein » would show, for the stops it keeps.
-+    describe('what the PC said it stopped, read by the phone (C407 D)', () => {
-+        const API = 'http://192.168.1.20:4334/api';
-+        const ROUTE = `${API}/v1/aurora/playing`;
-+        const FILM = 'http://x/movie/u/p/2.mp4';
-+        const NOTHING = { urls: [], expiresInMs: 45_000 };
-+        let http: HttpTestingController | undefined;
-+        const phone = async () => {
-+            localStorage.setItem(
-+                CONNECTION_KEY,
-+                JSON.stringify({ apiUrl: API, instanceId: 'pc-1' })
-+            );
-+            await prepareSourceConnection();
-+            TestBed.configureTestingModule({
-+                providers: [provideHttpClient(), provideHttpClientTesting()],
-+            });
-+            http = TestBed.inject(HttpTestingController);
-+            return TestBed.inject(PlayingAnywhereService);
-+        };
-+        afterEach(async () => {
-+            http?.verify();
-+            http = undefined;
-+            TestBed.resetTestingModule();
-+            localStorage.clear();
-+            await prepareSourceConnection();
-+        });
-+
-+        it('asks its PC for the others’ stops, its own left out, and ages them from the answer', async () => {
-+            localStorage.setItem(AURORA_PLAYING_DEVICE_KEY, 'tel-1');
-+            const anywhere = await phone();
-+            const read = anywhere.refreshElsewhereStops(() => 100_000);
-+            const request = http!.expectOne(`${ROUTE}?except=tel-1`);
-+            expect(request.request.method).toBe('GET');
-+            request.flush({
-+                ...NOTHING,
-+                stopped: [
-+                    { url: FILM, agoMs: 60_000 },
-+                    { url: FILM, agoMs: 1_000 },
-+                    { url: 'file:///C:/x.mkv', agoMs: 5 },
-+                ],
-+            });
-+            await read;
-+            // One per stop, as this app counts its own.
-+            expect(anywhere.elsewhereStoppedWithin(60_001, 100_000)).toEqual([
-+                FILM,
-+                FILM,
-+            ]);
-+            expect(anywhere.elsewhereStoppedWithin(60_000, 100_000)).toEqual([
-+                FILM,
-+            ]);
-+            // For « Compte plein » alone: never a 407's.
-+            expect(
-+                TestBed.inject(PlayingStreamsService).stoppedWithin(
-+                    600_000,
-+                    100_000
-+                )
-+            ).toEqual([]);
-+
-+            // An answer with none: none left.
-+            const again = anywhere.refreshElsewhereStops(() => 100_000);
-+            http!.expectOne(`${ROUTE}?except=tel-1`).flush(null);
-+            await again;
-+            expect(anywhere.elsewhereStoppedWithin(600_000, 100_000)).toEqual(
-+                []
-+            );
-+        });
-+
-+        it('asks without a name when the phone has none, a wrong one, or no storage', async () => {
-+            const anywhere = await phone();
-+            const ask = async () => {
-+                const read = anywhere.refreshElsewhereStops();
-+                http!.expectOne(ROUTE).flush(NOTHING);
-+                await read;
-+            };
-+            await ask();
-+            localStorage.setItem(AURORA_PLAYING_DEVICE_KEY, 'tel 1&except=pc');
-+            await ask();
-+            localStorage.setItem(AURORA_PLAYING_DEVICE_KEY, 'tel-1');
-+            const getItem = jest
-+                .spyOn(Storage.prototype, 'getItem')
-+                .mockImplementation(() => {
-+                    throw new Error('refused');
-+                });
-+            try {
-+                await ask();
-+            } finally {
-+                getItem.mockRestore();
-+            }
-+        });
-+
-+        it('asks nothing on the PC, nor with no PC’s server', async () => {
-+            const anywhere = await phone();
-+            const host = window as unknown as { electron?: unknown };
-+            // Seen at once: a request would be open right after the call.
-+            const asks = async () => {
-+                const read = anywhere.refreshElsewhereStops();
-+                expect(http!.match(() => true)).toEqual([]);
-+                await read;
-+            };
-+            host.electron = {};
-+            try {
-+                await asks();
-+            } finally {
-+                delete host.electron;
-+            }
-+            localStorage.clear();
-+            await prepareSourceConnection();
-+            await asks();
-+        });
-+
-+        it('keeps what it read when its PC fails or answers too late', async () => {
-+            const anywhere = await phone();
-+            const first = anywhere.refreshElsewhereStops(() => 100_000);
-+            http!
-+                .expectOne(ROUTE)
-+                .flush({ ...NOTHING, stopped: [{ url: FILM, agoMs: 0 }] });
-+            await first;
-+
-+            const failed = anywhere.refreshElsewhereStops();
-+            http!
-+                .expectOne(ROUTE)
-+                .flush('down', { status: 500, statusText: 'Server Error' });
-+            await failed;
-+            expect(anywhere.elsewhereStoppedWithin(60_000, 100_000)).toEqual([
-+                FILM,
-+            ]);
-+
-+            jest.useFakeTimers();
-+            try {
-+                let done = false;
-+                void anywhere.refreshElsewhereStops().then(() => (done = true));
-+                const late = http!.expectOne(ROUTE);
-+                jest.advanceTimersByTime(PC_STOPS_READ_TIMEOUT_MS - 1);
-+                for (let i = 0; i < 5; i++) await Promise.resolve();
-+                expect(done).toBe(false);
-+                expect(late.cancelled).toBe(false);
-+                jest.advanceTimersByTime(1);
-+                for (let i = 0; i < 5; i++) await Promise.resolve();
-+                expect(done).toBe(true);
-+                expect(late.cancelled).toBe(true);
-+            } finally {
-+                jest.useRealTimers();
-+            }
-+            expect(anywhere.elsewhereStoppedWithin(60_000, 100_000)).toEqual([
-+                FILM,
-+            ]);
-+        });
-+
-+        it('reads what its PC reads in the same answer — and names nothing when its PC is not heard (4-IDEE-13 2/2)', async () => {
-+            localStorage.setItem(AURORA_PLAYING_DEVICE_KEY, 'tel-1');
-+            const anywhere = await phone();
-+            const server = http as HttpTestingController;
-+            expect(anywhere.pcReadingNow()).toEqual([]);
-+            const read = anywhere.refreshElsewhereStops();
-+            server
-+                .expectOne(`${ROUTE}?except=tel-1`)
-+                .flush({ ...NOTHING, pc: [FILM, FILM, 'file:///C:/x.mkv'] });
-+            await read;
-+            expect(anywhere.pcReadingNow()).toEqual([FILM]);
-+            // Never mixed with what the phone itself reads, nor its stops.
-+            expect(anywhere.playingNow()).toEqual([]);
-+            expect(
-+                anywhere.elsewhereStoppedWithin(600_000, Date.now())
-+            ).toEqual([]);
-+
-+            // The PC reads nothing more: an answer without it.
-+            const again = anywhere.refreshElsewhereStops();
-+            server.expectOne(`${ROUTE}?except=tel-1`).flush(NOTHING);
-+            await again;
-+            expect(anywhere.pcReadingNow()).toEqual([]);
-+
-+            // A PC that fails: its reading is never guessed from before.
-+            const first = anywhere.refreshElsewhereStops();
-+            server.expectOne(`${ROUTE}?except=tel-1`).flush({ pc: [FILM] });
-+            await first;
-+            const failed = anywhere.refreshElsewhereStops();
-+            server
-+                .expectOne(`${ROUTE}?except=tel-1`)
-+                .flush('down', { status: 500, statusText: 'Server Error' });
-+            await failed;
-+            expect(anywhere.pcReadingNow()).toEqual([]);
-+        });
-+    });
-+});
-diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
-index f2f85b7c..df25de86 100644
---- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
-@@ -1,3 +1,4 @@
-+import { HttpClient } from '@angular/common/http';
- import {
-     computed,
-     DestroyRef,
-@@ -15,12 +16,20 @@ import {
-     TvCastService,
- } from '@iptvnator/services';
- import {
-+    AURORA_ELSEWHERE_LOST_GLOBAL,
-+    AURORA_ELSEWHERE_PLAYING_EVENT,
-+    AURORA_ELSEWHERE_PLAYING_GLOBAL,
-     AURORA_PLAYING_MAX_STOPPED,
-     AURORA_PLAYING_STOPPED_MS,
-     parseAuroraElsewhereStops,
-+    parseAuroraPlayingStopped,
-+    parseAuroraPlayingUrls,
-     type AuroraElsewhereStop,
- } from '@iptvnator/shared/interfaces';
-+import { firstValueFrom, timeout } from 'rxjs';
- import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
-+import { readElsewhereStops, readElsewhereUrls } from './elsewhere-globals';
-+import { pcStopsUrl } from './pc-stops-url';
- import { PlaceLosses } from './place-losses';
- import { refusedAtFirstRequest } from './refused-at-first-request';
- import {
-@@ -44,6 +53,14 @@ const STILL_PLAYING_WRITE_MS = 30_000;
-  */
- export const PC_STOPS_SEND_MS = 1_000;
+     /** The engine can seek and the stream has a timeline (`jumps`). */
+     readonly canSeek = this.jumps.canSeek;
+     /** The menus' choices, remembered per title (idea 35). */
+@@ -279,7 +286,7 @@ export class PlayerControlsComponent implements OnDestroy {
+             isAvailable: () => this.shortcutsEnabled() && this.showControls(),
+             hostElement: () => this.host,
+             canTogglePaused: () => this.canTogglePlay(),
+-            canSeek: () => this.canSeek() || this.jumps.live(),
++            canSeek: () => this.canSeek(),
+             canAdjustVolume: () => this.hasVolume(),
+             canToggleFullscreen: () => this.canFullscreen(),
+             onEscape: () => this.closePopovers(),
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.model.ts b/libs/ui/playback/src/lib/player-controls/player-controls.model.ts
+index f3d638b8..dc2c1c14 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.model.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.model.ts
+@@ -7,8 +7,6 @@ export type PlayerStatus =
+ /** Which controls an engine supports. A control is only rendered when its flag is true. */
+ export interface PlayerControlsCapabilities {
+     seek: boolean; // scrub bar / ±10s (VOD)
+-    /** Idea 43: a live channel goes back in what the player still holds. */
+-    liveBack?: boolean;
+     volume: boolean;
+     audioTracks: boolean;
+     subtitles: boolean;
+@@ -122,14 +120,6 @@ export interface PlayerPreset<T> {
+     label: string;
+ }
  
-+/**
-+ * C407 D, the other way: the phone asks its PC's server for the stops it
-+ * keeps right before « Compte plein » would show, and shows it after this
-+ * long at most (an answer of a few hundred bytes on the home Wi-Fi): a PC
-+ * that does not answer only delays the sheet as it was before.
-+ */
-+export const PC_STOPS_READ_TIMEOUT_MS = 2_000;
-+
- /**
-  * The streams this app's players read, and those it stopped a moment ago,
-  * by address (« Compte plein », 20 Nov 2026). A provider still counts a stream
-@@ -154,9 +171,6 @@ export class PlayingStreamsService {
-         // address goes with theirs, and the phone's sheet says « ton PC »
-         // for it too; queued, paused or done, it holds none. Followed by
-         // the addresses alone: its progress wakes nothing.
--        // 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: and the places lost, when
--        // there are any — the phone's own stops from before go too, and a
--        // download that starts counts none of them.
-         const tellServer =
-             typeof window === 'undefined'
-                 ? undefined
-@@ -179,16 +193,10 @@ export class PlayingStreamsService {
-                 const playing = [
-                     ...new Set([...this.placesHeld(), ...pulling()]),
-                 ];
--                const lost = this.losses.within(
--                    AURORA_PLAYING_STOPPED_MS,
--                    Date.now()
--                );
-                 void (
--                    lost.length
--                        ? tellServer(stops, playing, lost)
--                        : playing.length
--                          ? tellServer(stops, playing)
--                          : tellServer(stops)
-+                    playing.length
-+                        ? tellServer(stops, playing)
-+                        : tellServer(stops)
-                 )
-                     // Its answer: the downloads the provider cut.
-                     .then((cut) =>
-@@ -452,6 +460,143 @@ export class PlayingStreamsService {
+-/** Idea 43: the seconds of a live channel the player holds. */
+-export interface PlayerLiveHeld {
+-    /** Behind the picture, as far back as one can go. */
+-    readonly behindSeconds: number;
+-    /** Ahead of it, up to the newest data. */
+-    readonly aheadSeconds: number;
+-}
+-
+ export interface PlayerControlsState {
+     status: PlayerStatus;
+     /** Loading/error text for the player surface; '' when nothing to show. */
+@@ -147,8 +137,6 @@ export interface PlayerControlsState {
+      * Missing: false.
+      */
+     jumpsBlocked?: boolean;
+-    /** Idea 43: missing on a film, and while nothing is held. */
+-    liveHeld?: PlayerLiveHeld;
+     volume: number; // 0..1
+     audioTracks: PlayerTrack[];
+     subtitleTracks: PlayerTrack[];
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
+index 9479bde9..97e433cf 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
+@@ -14,24 +14,17 @@
+         >{{ onAir.start }}</span
+     >
+ }
+-@if (liveBar(); as bar) {
+-    <!-- 5-BARRE-PROGRAMME-F5: where the broadcast is, nothing to drag.
+-         Idea 43: where the picture is, and a mark as far back as one can go;
+-         without a programme, the last three minutes. -->
++@if (onAir) {
++    <!-- 5-BARRE-PROGRAMME-F5: where the broadcast is, nothing to drag. -->
+     <div
+         class="player-controls__timeline-bar player-controls__timeline-bar--disabled"
+         role="img"
+         [attr.aria-label]="
+-            onAir
+-                ? ('EMBEDDED_MPV.PLAYER.PROGRAMME_ON_AIR' | translate: onAir)
+-                : ('EMBEDDED_MPV.PLAYER.LIVE_HELD'
+-                  | translate: { time: formatTime(held()?.back ?? 0) })
++            'EMBEDDED_MPV.PLAYER.PROGRAMME_ON_AIR' | translate: onAir
+         "
+-        [matTooltip]="onAir?.title"
++        [matTooltip]="onAir.title"
+         matTooltipPosition="above"
+-        [attr.data-test-id]="
+-            onAir ? 'player-controls-programme' : 'player-controls-live-held'
+-        "
++        data-test-id="player-controls-programme"
+     >
+         <div class="player-controls__timeline-track" aria-hidden="true">
+             <div
+@@ -40,33 +33,10 @@
+             >
+                 <div
+                     class="player-controls__timeline-fill"
+-                    [style.margin-left.%]="bar.from"
+-                    [style.width.%]="bar.place - bar.from"
++                    [style.width.%]="onAir.percent"
+                 ></div>
+-                @if (bar.place < bar.live) {
+-                    <div
+-                        class="player-controls__timeline-ahead"
+-                        [style.left.%]="bar.place"
+-                        [style.width.%]="bar.live - bar.place"
+-                    ></div>
+-                }
+             </div>
+         </div>
+-        @if (bar.back !== null) {
+-            <div
+-                class="player-controls__timeline-marker"
+-                [style.left.%]="bar.back"
+-                data-test-id="player-controls-live-back"
+-                aria-hidden="true"
+-            ></div>
+-        }
+-        @if (bar.place < bar.live) {
+-            <div
+-                class="player-controls__timeline-knob"
+-                [style.left.%]="bar.place"
+-                aria-hidden="true"
+-            ></div>
+-        }
+     </div>
+ } @else if (seekable()) {
+     <div
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss b/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss
+index aef7d448..2011d0a9 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss
+@@ -91,14 +91,6 @@
+     border-radius: inherit;
+ }
+ 
+-// Idea 43: what the broadcast has sent since the picture one went back to.
+-.player-controls__timeline-ahead {
+-    position: absolute;
+-    top: 0;
+-    bottom: 0;
+-    background: rgba(255, 255, 255, 0.4);
+-}
+-
+ // Cut in programmes, the bar is one violet: each piece has its own fill, and
+ // the prism would start again at every boundary.
+ .player-controls__timeline-segment:not(:only-child)
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts b/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
+index 76f31352..a68bd8b4 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
+@@ -3,7 +3,6 @@ import {
+     Component,
+     ElementRef,
+     afterRenderEffect,
+-    computed,
+     effect,
+     inject,
+     input,
+@@ -14,7 +13,6 @@ import {
+ import { MatTooltip } from '@angular/material/tooltip';
+ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+ import { UNKNOWN_TIME_TEXT, formatTime } from './controls-format.utils';
+-import { type LiveHeldView, liveBarOf } from './controls-live-held';
+ import { ControlsLiveProgramme } from './controls-live-programme';
+ import type { ControlsTimeline } from './controls-timeline';
+ import {
+@@ -27,8 +25,7 @@ import { PLAYER_LIVE_PROGRAMME } from './player-live-programme';
+  * The dock's timeline row: current time, the drawn segment track with its
+  * knob and label, and the remaining time (or LIVE / `--:--`). On a live
+  * channel whose host knows its guide, the programme on air: its start, how
+- * far the broadcast is, its end, then LIVE (5-BARRE-PROGRAMME-F5); and how
+- * far back one can go in what the player holds (idea 43).
++ * far the broadcast is, its end, then LIVE (5-BARRE-PROGRAMME-F5).
+  * Presentation only — scrub state lives in
+  * {@link ControlsTimeline}, and the range input's `input`/`change` events
+  * go back to the controls component, which owns reveal and seeking.
+@@ -58,8 +55,6 @@ export class PlayerTimelineComponent {
+      * worth « Revenir au direct »; null keeps the LIVE badge (idea 10).
+      */
+     readonly liveLag = input<string | null>(null);
+-    /** Live: what the player holds; null where one cannot go back. */
+-    readonly held = input<LiveHeldView | null>(null);
+     /** `−7:03`, or null without a finite duration. */
+     readonly remaining = input<string | null>(null);
+     /** « fini à 21:32 » (idea 25), the clock already formatted; null hides it. */
+@@ -79,12 +74,6 @@ export class PlayerTimelineComponent {
+         canSeek: this.canSeek,
+         locale: () => this.translate.currentLang,
+     });
+-    /** The live bar, nothing to drag; null leaves the LIVE badge alone. */
+-    readonly liveBar = computed(() =>
+-        this.isLive() && !this.canSeek()
+-            ? liveBarOf(this.programme.view(), this.held())
+-            : null
+-    );
+ 
+     private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
+     private readonly labelElement =
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts
+index 6ffde122..96ad0af6 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts
+@@ -1,8 +1,5 @@
+ import { WebVideoControlsAdapter } from './web-video-controls.adapter';
+-import {
+-    LIVE_EDGE_MARGIN_SECONDS,
+-    LIVE_HELD_MARGIN_SECONDS,
+-} from './web-video-controls.media-helpers';
++import { LIVE_EDGE_MARGIN_SECONDS } from './web-video-controls.media-helpers';
+ 
+ /** A range list as the element reports it, `[start, end]` pairs. */
+ function ranges(...pairs: Array<[number, number]>): TimeRanges {
+@@ -124,82 +121,3 @@ describe('WebVideoControlsAdapter — goToLive (idea 10)', () => {
+         expect(video.play).not.toHaveBeenCalled();
+     });
+ });
+-
+-// Idea 43: a live channel goes back in what the player already holds; nothing
+-// is asked of the provider again.
+-describe('WebVideoControlsAdapter — going back on a live channel (idea 43)', () => {
+-    let adapter: WebVideoControlsAdapter;
+-
+-    beforeEach(() => {
+-        adapter = new WebVideoControlsAdapter();
+-    });
+-
+-    afterEach(() => adapter.detach());
+-
+-    it('says what is held around the picture, short of the end the browser frees', () => {
+-        adapter.attach(
+-            createLiveVideo({
+-                currentTime: 100,
+-                paused: false,
+-                buffered: ranges([0, 20], [40, 104]),
+-            }),
+-            { isLive: () => true }
+-        );
+-
+-        expect(adapter.capabilities()).toMatchObject({
+-            seek: false,
+-            liveBack: true,
+-        });
+-        expect(adapter.state().liveHeld).toEqual({
+-            behindSeconds: 60 - LIVE_HELD_MARGIN_SECONDS,
+-            aheadSeconds: 4 - LIVE_EDGE_MARGIN_SECONDS,
+-        });
+-    });
+-
+-    it('jumps inside what is held, never out of it, and reads its place at once', () => {
+-        const video = createLiveVideo({
+-            currentTime: 100,
+-            paused: false,
+-            buffered: ranges([70, 130]),
+-        });
+-        adapter.attach(video, { isLive: () => true });
+-
+-        adapter.commands.seekBy(-10);
+-        expect(video.currentTime).toBe(90);
+-        expect(adapter.state().positionSeconds).toBe(90);
+-
+-        adapter.commands.seekBy(-10);
+-        expect(video.currentTime).toBe(70 + LIVE_HELD_MARGIN_SECONDS);
+-        adapter.commands.seekBy(-10);
+-        expect(video.currentTime).toBe(70 + LIVE_HELD_MARGIN_SECONDS);
+-
+-        adapter.commands.seekBy(300);
+-        expect(video.currentTime).toBe(130 - LIVE_EDGE_MARGIN_SECONDS);
+-    });
+-
+-    it('holds nothing before anything came, on a film, nor on a source that moves itself', () => {
+-        const empty = createLiveVideo({ currentTime: 0, paused: false });
+-        adapter.attach(empty, { isLive: () => true });
+-        expect(adapter.state().liveHeld).toBeUndefined();
+-        adapter.commands.seekBy(-10);
+-        expect(empty.currentTime).toBe(0);
+-
+-        const held = () =>
+-            createLiveVideo({
+-                currentTime: 60,
+-                paused: false,
+-                buffered: ranges([0, 90]),
+-            });
+-        adapter.attach(held(), { isLive: () => false });
+-        expect(adapter.capabilities().liveBack).toBe(false);
+-        expect(adapter.state().liveHeld).toBeUndefined();
+-
+-        const seek = jest.fn();
+-        adapter.attach(held(), {
+-            isLive: () => true,
+-            timeline: () => ({ offsetSeconds: 0, durationSeconds: 600, seek }),
+-        });
+-        expect(adapter.capabilities().liveBack).toBe(false);
+-        expect(adapter.state().liveHeld).toBeUndefined();
+-    });
+-});
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+index 6b784ae3..7403f7a8 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+@@ -34,11 +34,9 @@ import {
+     canJumpNowhere,
+     hasSeekableRange,
+     isVideoStalled,
+-    jumpInsideLive,
+     jumpVideoTowardLive,
+     mapVideoStatus,
+     normalizeVideoDuration,
+-    readLiveHeld,
+     readVideoDuration,
+     readVideoIsLive,
+     readVideoVolume,
+@@ -169,7 +167,6 @@ export class WebVideoControlsAdapter implements PlayerController {
+         return {
+             ...DEFAULT_PLAYER_CAPABILITIES,
+             seek: !isLive,
+-            liveBack: isLive && !this.opts.timeline?.(),
+             volume: true,
+             playbackSpeed: true,
+             fullscreen: true,
+@@ -224,8 +221,6 @@ export class WebVideoControlsAdapter implements PlayerController {
+         // 0. Its timeline stays a timeline (time left, end time); its jumps go.
+         const jumpsBlocked =
+             canSeek && timeline === null && canJumpNowhere(video);
+-        const liveHeld =
+-            isLive && timeline === null ? readLiveHeld(video) : null;
+ 
+         return {
+             // C1, C2: a burst of jumps holds the element empty until its
+@@ -246,7 +241,6 @@ export class WebVideoControlsAdapter implements PlayerController {
+             isLive,
+             canSeek,
+             ...(jumpsBlocked ? { jumpsBlocked } : {}),
+-            ...(liveHeld ? { liveHeld } : {}),
+             volume: readVideoVolume(video),
+             audioTracks,
+             subtitleTracks,
+@@ -303,15 +297,6 @@ export class WebVideoControlsAdapter implements PlayerController {
+                 }
+                 return;
+             }
+-            if (
+-                Number.isFinite(delta) &&
+-                readVideoIsLive(this.video, this.opts)
+-            ) {
+-                jumpInsideLive(this.video, delta);
+-                // The place is read at once: the delay follows it.
+-                this.refresh();
+-                return;
+-            }
+             applyVideoCurrentTime(
+                 this.video,
+                 (this.video?.currentTime ?? 0) + delta,
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts
+index df87e44f..7a2d4420 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts
+@@ -1,5 +1,5 @@
+ import { wantFilm } from './film-wanted';
+-import type { PlayerLiveHeld, PlayerStatus } from './player-controls.model';
++import type { PlayerStatus } from './player-controls.model';
+ import { isCutInPause } from './web-video-cut-in-pause';
+ 
+ const HAVE_FUTURE_DATA = 3;
+@@ -175,64 +175,6 @@ export function jumpVideoTowardLive(
      }
  }
  
-+/**
-+ * T3, step 5 (« le téléphone lit »): what this app's players read (above)
-+ * and what Hugo's phone reads, as the PC's server tells the page — for the
-+ * downloads' pause (3R-T3-tel-pendant-telechargement): the provider keeps the most
-+ * recent connection, so the phone and this PC's download of a one-place
-+ * account would cut each other, as this app's player did before C226 b.
-+ * What the phone reads never counts for « Compte plein » or a 407: there the
-+ * phone is someone else, as the provider sees it. So its stops are not this
-+ * app's (`stoppedWithin`): a stream the phone just let go, still counted by
-+ * the provider, must not be taken for ours, or a refusal would read as a dead
-+ * channel. C407 D (Hugo, 8 Dec 2026 at 13:04: « tu fais le D »): except the
-+ * stops the phone SAID, for « Compte plein » alone
-+ * ({@link elsewhereStoppedWithin}) — the place the provider keeps ~5 min
-+ * after Hugo closed a film on his phone is his, not someone else's. And the
-+ * other way, on the phone: the stops its PC said ({@link
-+ * refreshElsewhereStops}), read only when « Compte plein » would show.
-+ */
-+@Injectable({ providedIn: 'root' })
-+export class PlayingAnywhereService {
-+    private readonly streams = inject(PlayingStreamsService);
-+    /** The phone's read of its PC's stops, signed by the source interceptor. */
-+    private readonly http = inject(HttpClient);
-+    private readonly elsewhere = signal<readonly string[]>(
-+        readElsewhereUrls(AURORA_ELSEWHERE_PLAYING_GLOBAL)
-+    );
-+    private readonly elsewhereLost = signal<readonly string[]>([]);
-+    private readonly elsewhereStops =
-+        signal<readonly AuroraElsewhereStop[]>(readElsewhereStops());
-+    private readonly pcReading = signal<readonly string[]>([]);
-+
-+    /** What the phone alone reads now (none of this app's players). */
-+    readonly elsewhereNow: Signal<readonly string[]> =
-+        this.elsewhere.asReadonly();
-+
-+    /**
-+     * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1: of {@link elsewhereNow}, what holds
-+     * a place — for « Compte plein » alone: a film cut on the phone holds
-+     * none, whoever cut it does, and the sheet must not say « ton
-+     * téléphone ». The downloads' pause keeps the whole list: a download that
-+     * went on then would take the place back from that person.
-+     */
-+    readonly elsewhereHeldNow: Signal<readonly string[]> = computed(() => {
-+        const lost = this.elsewhereLost();
-+        return this.elsewhere().filter((url) => !lost.includes(url));
-+    });
-+
-+    /**
-+     * 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (2/2): on the phone, what
-+     * its PC said it reads, as {@link refreshElsewhereStops} last read it —
-+     * for « Compte plein » alone, to say « ton PC ». Never on the PC.
-+     */
-+    readonly pcReadingNow: Signal<readonly string[]> =
-+        this.pcReading.asReadonly();
-+
-+    readonly playingNow: Signal<readonly string[]> = computed(() => {
-+        const here = this.streams.playingNow();
-+        const there = this.elsewhere();
-+        return there.length ? [...here, ...there] : here;
-+    });
-+
-+    constructor() {
-+        if (typeof window === 'undefined') return;
-+        const take = () => {
-+            this.elsewhere.set(
-+                readElsewhereUrls(AURORA_ELSEWHERE_PLAYING_GLOBAL)
-+            );
-+            // Cut on the phone: this app's stops from before go too.
-+            const known = this.elsewhereLost();
-+            const lost = readElsewhereUrls(AURORA_ELSEWHERE_LOST_GLOBAL);
-+            for (const url of lost)
-+                if (!known.includes(url)) this.streams.noteLoss(url);
-+            this.elsewhereLost.set(lost);
-+            this.elsewhereStops.set(readElsewhereStops());
-+        };
-+        untracked(take);
-+        window.addEventListener(AURORA_ELSEWHERE_PLAYING_EVENT, take);
-+        inject(DestroyRef).onDestroy(() =>
-+            window.removeEventListener(AURORA_ELSEWHERE_PLAYING_EVENT, take)
-+        );
-+    }
-+
-+    playingUrls(): string[] {
-+        return [...this.streams.playingUrls(), ...untracked(this.elsewhere)];
-+    }
-+
-+    /**
-+     * C407 D: the streams the phone said it stopped less than `withinMs` ago,
-+     * one per stop as {@link PlayingStreamsService.stoppedWithin} — for
-+     * « Compte plein » alone, never a 407.
-+     */
-+    elsewhereStoppedWithin(withinMs: number, nowMs: number): string[] {
-+        return untracked(this.elsewhereStops)
-+            .filter(
-+                (stop) =>
-+                    nowMs - stop.at < withinMs &&
-+                    this.streams.losses.mayCount(stop)
-+            )
-+            .map(({ url }) => url);
-+    }
-+
-+    /**
-+     * C407 D, the other way: on the phone served by the PC, the stops its PC
-+     * and the other phones said, asked of the PC's server — this phone's own
-+     * left out, it counts them itself — right before « Compte plein » would
-+     * show; never on a timer. Read: {@link elsewhereStoppedWithin} gives
-+     * them now. Nothing asked on the PC (its main process hands them over)
-+     * nor on a page with no PC's server; no answer in time: what was read
-+     * before stays. 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (2/2): in the
-+     * same answer, what the PC reads now ({@link pcReadingNow}); with no
-+     * answer, nothing — a PC not heard is never named.
-+     */
-+    async refreshElsewhereStops(nowMs: () => number = Date.now): Promise<void> {
-+        if (typeof window === 'undefined' || window.electron) return;
-+        const url = pcStopsUrl();
-+        if (!url) return;
-+        try {
-+            const body = await firstValueFrom(
-+                this.http
-+                    .get<unknown>(url)
-+                    .pipe(timeout(PC_STOPS_READ_TIMEOUT_MS))
-+            );
-+            const at = nowMs();
-+            const answer = body as { stopped?: unknown; pc?: unknown } | null;
-+            this.elsewhereStops.set(
-+                parseAuroraPlayingStopped(answer?.stopped).map(
-+                    ({ url, agoMs }) => ({ url, at: at - agoMs })
-+                )
-+            );
-+            this.pcReading.set(parseAuroraPlayingUrls(answer?.pc));
-+        } catch {
-+            // No answer in time, or a failure: what was read before stays;
-+            // the PC's reading, never guessed, goes.
-+            this.pcReading.set([]);
-+        }
-+    }
-+}
-+
- /**
-  * Called once in a player view's constructor: notes the stream it reads, and
-  * gives it back when the address changes or the view closes. 3R-C361A-EXE-
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.spec.ts
-index 2b8737a4..bf0fd585 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.spec.ts
-@@ -5,7 +5,7 @@ import {
-     DownloadSpeedTestService,
- } from '@iptvnator/services';
- import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
--import { PlayingAnywhereService } from '@iptvnator/ui/playback/playing-anywhere';
-+import { PlayingAnywhereService } from '@iptvnator/ui/playback/playing-streams';
- import { AccountFactsService } from './account-facts.service';
- import { ServerSpeedService } from './server-speed.service';
+-/**
+- * Left alone at the old end of what a live channel holds. The browser, its
+- * memory full, only frees what is behind the picture: from the very end it
+- * would find nothing, and the channel would stop coming in.
+- */
+-export const LIVE_HELD_MARGIN_SECONDS = 15;
+-
+-/** Idea 43: the unbroken stretch of a live channel held around the picture. */
+-export function readLiveHeld(
+-    video: HTMLVideoElement | null
+-): PlayerLiveHeld | null {
+-    try {
+-        const ranges = video?.buffered;
+-        const place = video?.currentTime ?? NaN;
+-        for (let at = 0; at < (ranges?.length ?? 0); at += 1) {
+-            const start = ranges?.start(at) ?? NaN;
+-            const end = ranges?.end(at) ?? NaN;
+-            if (start <= place && place <= end) {
+-                return {
+-                    behindSeconds: Math.max(
+-                        0,
+-                        place - start - LIVE_HELD_MARGIN_SECONDS
+-                    ),
+-                    aheadSeconds: Math.max(
+-                        0,
+-                        end - place - LIVE_EDGE_MARGIN_SECONDS
+-                    ),
+-                };
+-            }
+-        }
+-    } catch {
+-        // The source is changing: nothing is held.
+-    }
+-    return null;
+-}
+-
+-/** ±10 s on a live channel, never out of what is held. */
+-export function jumpInsideLive(
+-    video: HTMLVideoElement | null,
+-    deltaSeconds: number
+-): void {
+-    const held = readLiveHeld(video);
+-    if (!video || !held || !Number.isFinite(deltaSeconds)) {
+-        return;
+-    }
+-    const step = Math.max(
+-        -held.behindSeconds,
+-        Math.min(deltaSeconds, held.aheadSeconds)
+-    );
+-    if (step !== 0) {
+-        try {
+-            video.currentTime += step;
+-        } catch {
+-            // A source that refuses the jump stays where it is.
+-        }
+-    }
+-}
+-
+ function lastRangeEnd(ranges: TimeRanges | null | undefined): number | null {
+     try {
+         const count = ranges?.length ?? 0;
+diff --git a/libs/ui/styles/_app-controls.scss b/libs/ui/styles/_app-controls.scss
+index 1d3f61a9..1bff9ce1 100644
+--- a/libs/ui/styles/_app-controls.scss
++++ b/libs/ui/styles/_app-controls.scss
+@@ -287,9 +287,8 @@ $_sizes: (
+ }
  
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.ts
-index b1fe92ec..2210b415 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.ts
-@@ -7,7 +7,7 @@ import {
-     isXtreamAccountPlaylist,
-     PlaylistMeta,
- } from '@iptvnator/shared/interfaces';
--import { PlayingAnywhereService } from '@iptvnator/ui/playback/playing-anywhere';
-+import { PlayingAnywhereService } from '@iptvnator/ui/playback/playing-streams';
- import { AccountFactsService } from './account-facts.service';
+ /// The `mat-menu` panel; `styles.scss` applies it to every menu.
+-/// Items: 36px (48px under a finger), 13px, 16px icons in the body colour;
+-/// destructive items carry `app-menu-item--danger` and sit after a
+-/// `<mat-divider>`; a
++/// Items: 36px, 13px, 16px icons in the body colour; destructive items
++/// carry `app-menu-item--danger` and sit after a `<mat-divider>`; a
+ /// keyboard hint is a trailing `kbd.app-menu-item__kbd`. A long list stays
+ /// on screen and scrolls inside the panel.
+ @mixin menu-panel {
+@@ -336,11 +335,6 @@ $_sizes: (
+         min-height: 36px;
+         border-radius: 6px;
  
- /** One account's « Débit »: being read, its rate, or why there is none. */
+-        // A finger's row (the mobile app, 3.31).
+-        @media (hover: none) and (pointer: coarse) {
+-            min-height: 48px;
+-        }
+-
+         .mat-icon {
+             font-size: 16px;
+             line-height: 16px;

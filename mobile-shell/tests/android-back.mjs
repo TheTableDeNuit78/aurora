@@ -1,4 +1,5 @@
-/** Android's Back, on a test emulator with the app installed (PhoneBack.java):
+/** Android's Back, and the player's lock that holds the phone, on a test emulator with the app
+ * installed (PhoneBack.java, PhoneLock.java):
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-back.mjs emulator-5554
  */
 import assert from 'node:assert/strict';
@@ -16,7 +17,7 @@ const adb = (...args) =>
     execFileSync(
         join(process.env.ANDROID_HOME, 'platform-tools/adb'),
         ['-s', serial, ...args],
-        { encoding: 'utf8', timeout: 20000 }
+        { encoding: 'utf8', timeout: 20000, maxBuffer: 64 * 1024 * 1024 }
     );
 /** Not by the phone's home screen: Android alone would then close it on Back. */
 const open = () =>
@@ -40,6 +41,13 @@ const inFront = () =>
                 line.includes('topResumedActivity') &&
                 line.includes('aurora.app')
         );
+/** NONE, or PINNED: Android holds the app on the screen. */
+const held = () =>
+    /mLockTaskModeState=(\w+)/.exec(
+        adb('shell', 'dumpsys', 'activity', 'activities')
+    )?.[1];
+const turn = (quarter) =>
+    adb('shell', 'settings', 'put', 'system', 'user_rotation', String(quarter));
 const navigation = () =>
     adb('shell', 'settings', 'get', 'secure', 'navigation_mode').trim();
 const navigate = (way) =>
@@ -88,6 +96,8 @@ try {
     // Before the app opens: Android makes every open screen again for it.
     navigate('gestural');
     await until(navigation, (mode) => mode === '2', 'No gestures.');
+    adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0');
+    turn(0);
     await delay(3000);
 
     open();
@@ -197,7 +207,146 @@ try {
     await until(inFront, Boolean, 'The app must come back.');
     assert.equal(await backs(), 5, 'The page must still be open.');
     console.log('PASS with nothing left, the home screen, the app still open');
+
+    // ------------------------------------------------------- the player's lock
+    const tell = (order, on) =>
+        page.evaluate(
+            ([to, value]) => window.AuroraPhone.tell(to, value),
+            [order, on]
+        );
+    const lock = (on) => tell('lock', on);
+    const home = () => adb('shell', 'input', 'keyevent', '3');
+    /** The finger that goes home: from the very bottom to the middle. */
+    const slip = async () => {
+        const half = String(Math.round(wide / 2));
+        const middle = String(Math.round(high / 2));
+        adb('shell', 'input', 'swipe', half, String(high - 5), half, middle);
+        await delay(2000);
+    };
+    const size = () =>
+        page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    const SCREEN = '/sdcard/aurora-lock.xml';
+    /** Android asks in a window that never takes the keys: read among them all. */
+    const asked = () =>
+        adb(
+            'shell',
+            `rm -f ${SCREEN}; uiautomator dump --windows ${SCREEN} >/dev/null 2>&1; cat ${SCREEN} 2>/dev/null; true`
+        ).match(/<node [^>]*com\.android\.systemui:id[^>]*>/g) ?? [];
+    const button = (choice) => (nodes) =>
+        nodes.find((node) =>
+            node.includes(`:id/screen_pinning_${choice}_button"`)
+        );
+    const question = (choice) =>
+        until(asked, button(choice), `Android must ask (${choice}).`);
+    const answer = async (choice) => {
+        const [left, top, right, bottom] =
+            /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/
+                .exec(button(choice)(await question(choice)))
+                .slice(1)
+                .map(Number);
+        adb(
+            'shell',
+            'input',
+            'tap',
+            String((left + right) / 2),
+            String((top + bottom) / 2)
+        );
+        await until(asked, (nodes) => !button(choice)(nodes), 'Answered.');
+    };
+    const reopen = async (message) => {
+        open();
+        await until(inFront, Boolean, message);
+        await delay(1000);
+    };
+
+    // « No »: Android's bars gone, the screen no longer turning, all by the app.
+    await delay(1000);
+    await tell('player', true);
+    await delay(1000);
+    const still = await size();
+    await lock(true);
+    await answer('cancel');
+    assert.equal(held(), 'NONE', 'Told « no », Android must not pin the app.');
+    assert.deepEqual(
+        await size(),
+        still,
+        'Closing the lock must move nothing.'
+    );
+    turn(1);
+    await delay(2000);
+    assert.deepEqual(await size(), still, 'Locked, the screen must not turn.');
+    await slip();
+    assert.ok(inFront(), 'A finger that slips must not leave a locked film.');
+    await lock(false);
+    await until(
+        size,
+        ({ width, height }) => width > height,
+        'Unlocked, the player must turn with the phone again.'
+    );
+    turn(0);
+    await until(
+        size,
+        ({ height }) => height === still.height,
+        'It must stand up again.'
+    );
+    await delay(1000);
+    await slip();
+    assert.ok(!inFront(), 'Unlocked, the same finger must go home.');
+    await reopen('The app must come back after « no ».');
+    console.log('PASS locked, « no » to Android: a slip leaves nothing');
+
+    // « OK »: Home and the recent apps too.
+    await lock(true);
+    await answer('ok');
+    await until(
+        held,
+        (mode) => mode === 'PINNED',
+        'Android must hold the app.'
+    );
+    home();
+    await delay(2000);
+    assert.ok(inFront(), 'Locked, Home must do nothing.');
+    adb('shell', 'input', 'keyevent', '187');
+    await delay(2000);
+    assert.ok(inFront(), 'Locked, the recent apps must not show.');
+    await lock(false);
+    await until(held, (mode) => mode === 'NONE', 'Our round must let it go.');
+    home();
+    await until(inFront, (on) => !on, 'Unlocked, Home must work again.');
+    await reopen('The app must come back after « OK ».');
+    console.log(
+        'PASS locked, « OK » to Android: Home and the recent apps held'
+    );
+
+    // The film can end under the question: « OK » said then holds nothing.
+    await lock(true);
+    await question('ok');
+    await lock(false);
+    await answer('ok');
+    await delay(3000);
+    assert.equal(held(), 'NONE', 'Answered too late, nothing must stay held.');
+    console.log('PASS « OK » said once the lock is open holds nothing');
+
+    // Pinned by the user, from the recent apps: theirs to undo.
+    const task = / t(\d+)/.exec(
+        adb('shell', 'dumpsys', 'activity', 'activities')
+            .split('\n')
+            .find((line) => line.includes('topResumedActivity'))
+    )[1];
+    adb('shell', 'am', 'task', 'lock', task);
+    await until(held, (mode) => mode === 'PINNED', 'The user must pin it.');
+    await lock(true);
+    await delay(1000);
+    await lock(false);
+    await delay(2000);
+    assert.equal(held(), 'PINNED', "The user's own pin must stay.");
+    adb('shell', 'am', 'task', 'lock', 'stop');
+    await tell('player', false);
+    console.log('PASS an app the user pinned stays pinned after the lock');
 } finally {
     await device?.close();
+    adb('shell', 'am task lock stop || true');
+    turn(0);
+    adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '1');
     if (before !== '2') navigate('threebutton');
 }

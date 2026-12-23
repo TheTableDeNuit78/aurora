@@ -40,28 +40,18 @@ export class InterruptedTransferError extends Error {
  * says nothing about the bytes on the disk, so they stay for a later retry.
  */
 export class RefusedTransferError extends Error {
-    readonly status: number | undefined;
-
     constructor(
         readonly progress: TransferProgress,
         cause: unknown
     ) {
-        const status = answeredStatus(cause);
+        const status = (cause as { response?: { status?: number } })?.response
+            ?.status;
         super(
             status === undefined
                 ? describeError(cause)
                 : `DOWNLOAD_REFUSED (${status}): Retry to continue from the saved partial file`
         );
-        this.status = status;
     }
-}
-
-/** The status of a request the server answered and refused. */
-export function answeredStatus(error: unknown): number | undefined {
-    return error instanceof RefusedTransferError
-        ? error.status
-        : (error as { response?: { status?: number } } | null)?.response
-              ?.status;
 }
 
 /**

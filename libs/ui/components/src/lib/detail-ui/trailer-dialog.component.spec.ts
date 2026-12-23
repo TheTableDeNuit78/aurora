@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TrailerDialogComponent } from './trailer-dialog.component';
 
 const YOUTUBE = 'https://www.youtube-nocookie.com';
@@ -37,6 +37,11 @@ describe('TrailerDialogComponent', () => {
                 { provide: MatDialogRef, useValue: { close } },
             ],
         });
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('fr', {
+            PORTALS: { DETAIL: { TRAILER_OF: '{{title}} · Bande-annonce' } },
+        });
+        translate.use('fr');
         fixture = TestBed.createComponent(TrailerDialogComponent);
         fixture.detectChanges();
         const frame = (fixture.nativeElement as HTMLElement).querySelector(
@@ -80,14 +85,12 @@ describe('TrailerDialogComponent', () => {
         expect(youtube.postMessage).toHaveBeenCalledTimes(2);
     });
 
-    it('opens on YouTube, once, only what may play nowhere else', () => {
+    it('hands a refused trailer to the app, once, with where to find others', () => {
         page.AuroraPhone = { tell };
         open();
         hear({ event: 'onReady', info: null });
-        // A wrong address, a playback error, a removed video: no better there.
-        for (const info of [2, 5, 100]) {
-            hear({ event: 'onError', info });
-        }
+        // A playback error: YouTube says it in its frame, and may try again.
+        hear({ event: 'onError', info: 5 });
         hear({ event: 'infoDelivery', info: 150 });
         hear('not JSON');
         hear('null');
@@ -100,8 +103,20 @@ describe('TrailerDialogComponent', () => {
         hear({ event: 'onError', info: 150 });
         expect(close).toHaveBeenCalledTimes(1);
         expect(tell.mock.calls).toEqual([
-            ['openLink', 'https://www.youtube.com/watch?v=abc123def'],
+            [
+                'openTrailer',
+                'https://www.youtube.com/watch?v=abc123def',
+                'https://www.youtube.com/results?search_query=Black%20Harbor%20%C2%B7%20Bande-annonce',
+            ],
         ]);
+    });
+
+    it('does not leave a removed trailer in the frame either', () => {
+        page.AuroraPhone = { tell };
+        open();
+        hear({ event: 'onError', info: 100 });
+        expect(close).toHaveBeenCalledTimes(1);
+        expect(tell).toHaveBeenCalledTimes(1);
     });
 
     it('hears nothing more once closed', () => {

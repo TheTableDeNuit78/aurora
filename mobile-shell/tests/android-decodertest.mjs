@@ -1,5 +1,6 @@
 /** The player's trial on a simulated phone: each sound the phone lacks, the 3-byte lengths, a live channel,
- * the phone turned, the shortcut of the icon, a link copied from the page.
+ * a picture it lacks, the phone turned, a channel cut, a decoder slow to close, the shortcut of the icon, a link
+ * copied from the page, and that page still there afterwards.
  * Requires the installed app, a phone that gives root (a google_apis image: the screen is not exported) and ffmpeg-static.
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-decodertest.mjs emulator-5554
  * SHOTS=/a/folder keeps an image of the screen.
@@ -33,7 +34,8 @@ assert.ok(
     'Set ANDROID_HOME and pass an emulator serial.'
 );
 const APP = 'aurora.app';
-const SCREEN = `${APP}/fr.aurora.telephone.decodertest.DecoderTestActivity`;
+const SCREEN_NAME = 'fr.aurora.telephone.decodertest.DecoderTestActivity';
+const SCREEN = `${APP}/${SCREEN_NAME}`;
 const PAGE = `${APP}/fr.aurora.telephone.ui.MainActivity`;
 const run = promisify(execFile);
 const ffmpeg = createRequire(import.meta.url)('ffmpeg-static');
@@ -48,6 +50,8 @@ const FPS = 25;
 const SIZE = { width: 320, height: 180 };
 /** As a film of the cinema: lying, its picture is wider than the phone held upright. */
 const WIDE = { width: 480, height: 200 };
+/** Longer than all that is done to it once the phone lies. */
+const LONG = 60;
 const drawn = ({ width, height }) => [
     ...['-f', 'lavfi', '-i', `testsrc2=s=${width}x${height}:r=${FPS}`],
 ];
@@ -57,14 +61,20 @@ const h264 = [
     ...['-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p'],
     ...['-profile:v', 'main', '-bf', '0', '-g', `${FPS}`],
 ];
+/** Given after the others, they win. No chip of a phone reads it, nor does Android's own decoder. */
+const tenBits = ['-pix_fmt', 'yuv420p10le', '-profile:v', 'high10'];
 const quiet = ['-hide_banner', '-loglevel', 'error', '-y'];
 
 /** `by`: who may read the sound. No Android of the simulated phone reads DTS or TrueHD, nor does the A55. */
 const CASES = [
     { name: 'ac3.mkv', codec: ['ac3'], by: ['PHONE', 'OURS'] },
-    { name: 'eac3.mkv', codec: ['eac3'], by: ['PHONE', 'OURS'], size: WIDE },
+    {
+        ...{ name: 'eac3.mkv', codec: ['eac3'], by: ['PHONE', 'OURS'] },
+        ...{ size: WIDE, seconds: LONG },
+    },
     { name: 'dts.mkv', codec: ['dca', '-strict', '-2'], by: ['OURS'] },
     { name: 'truehd.mkv', codec: ['truehd', '-strict', '-2'], by: ['OURS'] },
+    { name: 'tenbits.mkv', codec: ['ac3'], unread: 'video/avc' },
     { name: 'nal3.mkv', silent: true },
     { name: 'live.ts', live: true, by: ['PHONE'] },
     { name: 'live-unmarked.ts', live: true, unmarked: true, by: ['PHONE'] },
@@ -73,14 +83,20 @@ const CASES = [
 const folder = mkdtempSync(join(tmpdir(), 'decodertest-'));
 /** The live channel's connections still open. */
 const open = new Set();
+/** The provider answers nothing but 404 any more. */
+let cut = false;
+/** The phone's screen, in dots. */
+let screen;
 
 async function makeFilms() {
     const length = ['-t', `${SECONDS}`];
-    for (const { name, codec, size } of CASES.filter((one) => one.codec)) {
+    for (const one of CASES.filter(({ codec }) => codec)) {
+        const { name, codec, size, seconds = SECONDS, unread } = one;
         await run(ffmpeg, [
             ...[...quiet, ...drawn(size ?? SIZE), ...sound, ...h264],
+            ...(unread ? tenBits : []),
             ...['-c:a', ...codec, '-ac', '2', '-ar', '48000'],
-            ...[...length, join(folder, name)],
+            ...['-t', `${seconds}`, join(folder, name)],
         ]);
     }
     const raw = join(folder, 'nal3.h264');
@@ -161,7 +177,7 @@ function serveFilm(req, res, name) {
 const server = createServer((req, res) => {
     const name = req.url.slice(1);
     const known = CASES.find((one) => one.name === name);
-    if (!known) res.writeHead(404).end();
+    if (!known || cut) res.writeHead(404).end();
     else if (known.live) serveChannel(res, known);
     else serveFilm(req, res, name);
 });
@@ -201,6 +217,8 @@ async function played(one) {
         await wait(1000);
         seen = await said();
         if (!seen) continue;
+        // The screen says which picture is not read, whatever the chip makes of it (Fight Club, 3.49).
+        if (one.unread && seen.unreadPicture === one.unread) return seen;
         const wrong = seen.error ?? seen.unreadPicture ?? seen.unreadSound;
         assert.ok(!wrong, `${wrong} ${JSON.stringify(seen)}`);
         if (plays(seen, one)) break;
@@ -220,55 +238,180 @@ async function checkBack() {
 const setting = (name, value) =>
     adb('shell', 'settings', 'put', 'system', name, `${value}`);
 
-/** Where the picture is in its frame, in dots: Android's own list of what the screen holds. */
-async function pictureBox() {
+/** Where each part of the screen is in the one around it, in dots, and whether it shows: Android's own list. */
+async function parts() {
     const seen = await adb('shell', 'dumpsys', 'activity', SCREEN);
     const lines = seen.split('\n');
-    const at = lines.findIndex((line) => line.includes('decodertest_picture'));
-    assert.ok(
-        at > 0,
-        `the picture is not on the screen: ${seen.slice(0, 2000)}`
-    );
-    const box = (line) => {
-        const found = / (-?\d+),(-?\d+)-(-?\d+),(-?\d+)/.exec(line);
-        assert.ok(found, `no place read in: ${line}`);
-        const [left, top, right, bottom] = found.slice(1).map(Number);
-        return { left, width: right - left, height: bottom - top };
+    const part = (name) => {
+        const line = lines.find((one) => one.includes(`decodertest_${name}`));
+        const found =
+            /\{[0-9a-f]+ ([VIG]).*? (-?\d+),(-?\d+)-(-?\d+),(-?\d+)/.exec(line);
+        assert.ok(found, `no ${name} read in: ${line ?? seen.slice(0, 2000)}`);
+        const [left, top, right, bottom] = found.slice(2).map(Number);
+        const box = { left, top, width: right - left, height: bottom - top };
+        return { shown: found[1] === 'V', ...box };
     };
-    return { ...box(lines[at]), frame: box(lines[at - 1]) };
+    return {
+        picture: part('picture'),
+        frame: part('frame'),
+        buttons: part('buttons'),
+        text: part('text'),
+    };
 }
 
-/** Lying, then upright again: the whole picture each time, at its shape, as large as its frame lets it. */
-async function checkTurned({ size }) {
-    const shape = size.width / size.height;
-    const widths = [];
+/** What the screen shows once it is `right`; it throws when it never is. */
+async function until(right, what, tries = 25) {
+    let seen;
+    for (let n = 0; n < tries; n++) {
+        await wait(250);
+        seen = await parts();
+        if (await right(seen)) return seen;
+    }
+    assert.fail(`${what}: ${JSON.stringify(seen)}`);
+}
+
+/** Lying: the picture alone, on the whole screen but for the camera's hole. */
+const alone = ({ frame, buttons, text }) =>
+    frame.height === screen.short &&
+    frame.width > 0.85 * screen.long &&
+    !buttons.shown &&
+    !text.shown;
+const upright = ({ frame, buttons, text }) =>
+    frame.width === screen.short &&
+    frame.height < 0.4 * screen.long &&
+    buttons.shown &&
+    text.shown;
+
+/** The whole picture, at its shape, as large as its frame lets it, in the middle. */
+function whole({ picture: seen, frame }, { width, height }) {
+    const shape = width / height;
+    const wide = Math.min(frame.width, frame.height * shape);
+    return (
+        Math.abs(seen.width - wide) <= 1 &&
+        Math.abs(seen.height - wide / shape) <= 1 &&
+        Math.abs(2 * seen.left + seen.width - frame.width) <= 2
+    );
+}
+
+/** `turn` lays the phone (1) or stands it up (0); it is upright again afterwards. */
+async function turning(work) {
+    const turn = (quarter) => setting('user_rotation', quarter);
     try {
         await setting('accelerometer_rotation', 0);
-        for (const quarter of [0, 1, 0]) {
-            await setting('user_rotation', quarter);
-            let seen;
-            let whole = false;
-            for (let tries = 0; tries < 20 && !whole; tries++) {
-                await wait(250);
-                seen = await pictureBox();
-                const { frame } = seen;
-                const lying = frame.width > 2.5 * frame.height;
-                const width = Math.min(frame.width, frame.height * shape);
-                whole =
-                    lying === (quarter === 1) &&
-                    Math.abs(seen.width - width) <= 1 &&
-                    Math.abs(seen.height - width / shape) <= 1 &&
-                    Math.abs(2 * seen.left + seen.width - frame.width) <= 2;
-            }
-            assert.ok(whole, `quarter ${quarter}: ${JSON.stringify(seen)}`);
-            widths.push(seen.width);
-        }
+        return await work(turn);
     } finally {
-        await setting('user_rotation', 0);
+        await turn(0);
         await setting('accelerometer_rotation', 1);
     }
-    assert.ok(widths[1] > widths[0], `never too wide upright: ${widths}`);
-    console.log(`SEEN the picture upright, lying, upright: ${widths}`);
+}
+
+const touch = (x, y) => adb('shell', 'input', 'tap', `${x}`, `${y}`);
+
+/** Lying, then upright again; lying, a touch shows the buttons over the picture, which does not move. */
+const checkTurned = ({ size }) =>
+    turning(async (turn) => {
+        const standing = (seen) => upright(seen) && whole(seen, size);
+        const lying = (seen) => alone(seen) && whole(seen, size);
+        const middle = [screen.long / 2, screen.short / 2];
+        await turn(0);
+        const before = await until(standing, 'upright');
+        await turn(1);
+        const large = await until(lying, 'lying');
+        await shoot('93 essai du lecteur, couché.png');
+
+        await touch(...middle);
+        const touched = await until(({ buttons }) => buttons.shown, 'touched');
+        assert.deepEqual(touched.picture, large.picture);
+        await shoot('94 essai du lecteur, couché, touché.png');
+        // « Pause », the first of the three: the button, not the picture under it.
+        await touch(
+            screen.long / 6,
+            screen.short - 0.4 * touched.buttons.height
+        );
+        const paused = async ({ buttons }) =>
+            buttons.shown && (await said())?.playing === false;
+        await until(paused, '« Pause », lying');
+        await touch(...middle);
+        await until(lying, 'touched again');
+
+        await turn(0);
+        const after = await until(standing, 'upright again');
+        const widths = [before, large, after].map((one) => one.picture.width);
+        assert.ok(widths[1] > widths[0], `too narrow when lying: ${widths}`);
+        console.log(`SEEN the picture upright, lying, upright: ${widths}`);
+    });
+
+/** A channel cut while the phone lies: its last picture gives way to the words that say why. */
+const checkCut = (port) =>
+    turning(async (turn) => {
+        await turn(1);
+        await check(
+            CASES.find((one) => one.name === 'live.ts'),
+            port
+        );
+        await until(alone, 'a channel, lying');
+        cut = true;
+        try {
+            for (const res of open) res.destroy();
+            // It asks the provider again for 15 s before it gives up.
+            await until(
+                async ({ text }) => text.shown && (await said())?.error,
+                'the channel cut',
+                80
+            );
+            const { cause } = await said();
+            assert.match(
+                cause,
+                /^HttpDataSource\$InvalidResponseCodeException, .+404$/
+            );
+        } finally {
+            cut = false;
+        }
+    });
+
+/** When Android wrote the last line that says `what`, in seconds. */
+async function written(buffer, tag, what) {
+    const lines = await adb(
+        ...['logcat', '-d', '-b', buffer, '-v', 'epoch', '-s', tag]
+    );
+    const last = lines
+        .split('\n')
+        .filter((line) => line.includes(what))
+        .at(-1);
+    assert.ok(last, `« ${what} » never written: ${lines.slice(-1000)}`);
+    return Number(/^\s*(\d+\.\d+)/.exec(last)?.[1]);
+}
+
+/**
+ * Back while the phone's decoders hold still: Media3 waits 500 ms for them, then says so while it closes. The
+ * screen answered, its player gone, and the whole app stopped a second later (3.46).
+ */
+async function checkSlowDecoder(port) {
+    const running = () => adb('shell', 'pidof', APP).catch(() => 'nothing');
+    await check(
+        CASES.find(({ size }) => size),
+        port
+    );
+    const before = await running();
+    const all = await adb('shell', 'ps', '-A', '-o', 'PID,NAME');
+    const decoders = all
+        .split('\n')
+        .filter((line) => /swcodec|media\.c2|media\.codec/.test(line))
+        .map((line) => line.trim().split(/\s+/)[0]);
+    assert.ok(decoders.length, `no decoder of the phone in: ${all}`);
+    await adb('shell', 'kill', '-STOP', ...decoders);
+    try {
+        await adb('shell', 'input', 'keyevent', 'BACK');
+        await wait(3000);
+    } finally {
+        await adb('shell', 'kill', '-CONT', ...decoders);
+    }
+    assert.equal(await running(), before, 'the app stopped after Back');
+    const closing = await written('main', 'ExoPlayerImpl', 'Release ');
+    const left = await written('events', 'wm_on_paused_called', SCREEN_NAME);
+    const seconds = left - closing;
+    assert.ok(seconds >= 0.5, `the decoder closed at once: ${seconds} s`);
+    return { seconds };
 }
 
 /** Android read our shortcut: a long press on the icon shows it. */
@@ -303,35 +446,78 @@ async function tap(label) {
     );
 }
 
-/** By hand: a link copied in Aurora's page, then the screen opened without a film. */
-async function checkCopied(port) {
-    const [film] = CASES;
-    await adb('shell', 'am', 'force-stop', APP);
-    await adb('logcat', '-c');
-    await adb('shell', 'am', 'start', '-W', '-n', PAGE);
+/** Aurora's page, reached anew each time: the app may have made another one. */
+async function inPage(work, given) {
     const phones = await _android.devices({ omitDriverInstall: true });
     const phone = phones.find((one) => one.serial() === serial);
     try {
         const page = await (await phone.webView({ pkg: APP })).page();
         await page.waitForLoadState('domcontentloaded');
-        const copied = await page.evaluate((link) => {
-            const field = document.createElement('textarea');
-            field.value = link;
-            document.body.append(field);
-            field.select();
-            const done = document.execCommand('copy');
-            field.remove();
-            return done;
-        }, `http://127.0.0.1:${port}/${film.name}`);
-        assert.ok(copied, 'the page could not copy the link');
+        return await page.evaluate(work, given);
     } finally {
         await phone.close();
     }
-    await adb('shell', 'am', 'start', '-W', '-n', SCREEN);
+}
+
+/** What the app and its page take, in KB, and why Android ended any of them. */
+async function state() {
+    const read = (command) => adb('shell', command).catch(() => '');
+    return [
+        await read(
+            "ps -A -o RSS,NAME | grep -E 'aurora.app|sandboxed' || true"
+        ),
+        await read(
+            `dumpsys activity exit-info ${APP} | grep -E 'timestamp=|reason=' | head -n 8 || true`
+        ),
+        await read('logcat -d -s TvShell | tail -n 8'),
+    ].join('\n');
+}
+
+/**
+ * By hand: a link copied in Aurora's page, the screen opened by the icon's shortcut, without a film, then Back
+ * and Aurora again. Its page is the same one: made again, it would read the provider's lists again (3.39).
+ */
+async function checkCopied(port) {
+    const [film] = CASES;
+    // As the home screen opens the app, and as Android opens a shortcut: home, then a task of its own, emptied.
+    const icon = [
+        ...['-a', 'android.intent.action.MAIN', '-f', '0x10200000'],
+        ...['-c', 'android.intent.category.LAUNCHER', '-n', PAGE],
+    ];
+    const shortcut = [
+        ...['-a', 'android.intent.action.VIEW', '-f', '0x1000C000'],
+        ...['-n', SCREEN],
+    ];
+    await adb('shell', 'am', 'force-stop', APP);
+    await adb('logcat', '-c');
+    await adb('shell', 'am', 'start', '-W', ...icon);
+    const before = await inPage((link) => {
+        const field = document.createElement('textarea');
+        field.value = link;
+        document.body.append(field);
+        field.select();
+        const copied = document.execCommand('copy');
+        field.remove();
+        return { copied, made: performance.timeOrigin };
+    }, `http://127.0.0.1:${port}/${film.name}`);
+    assert.ok(before.copied, 'the page could not copy the link');
+
+    await adb('shell', 'input', 'keyevent', 'HOME');
+    await wait(1500);
+    await adb('shell', 'am', 'start', '-W', ...shortcut);
     await wait(1500);
     await shoot('91 essai du lecteur, sans film.png');
     await tap('Lire le lien copié');
-    return played(film);
+    const seen = await played(film);
+    console.log(`SEEN while it plays\n${await state()}`);
+
+    await adb('shell', 'input', 'keyevent', 'BACK');
+    await wait(1500);
+    await adb('shell', 'am', 'start', '-W', ...icon);
+    const made = await inPage(() => performance.timeOrigin);
+    if (made !== before.made)
+        assert.fail(`Aurora made its page again:\n${await state()}`);
+    return seen;
 }
 
 async function shoot(name) {
@@ -355,6 +541,17 @@ try {
     await wait(1500);
     await adb('wait-for-device');
     port = await adb('reverse', 'tcp:0', `tcp:${server.address().port}`);
+    // Otherwise Android explains the whole screen, over the picture, the first time.
+    await adb(
+        ...['shell', 'settings', 'put', 'secure'],
+        ...['immersive_mode_confirmations', 'confirmed']
+    );
+    const [short, long] = /(\d+)x(\d+)/
+        .exec(await adb('shell', 'wm', 'size'))
+        .slice(1)
+        .map(Number)
+        .sort((a, b) => a - b);
+    screen = { short, long };
     const checks = CASES.map((one) => [
         one.name,
         async () => {
@@ -365,6 +562,8 @@ try {
             return seen;
         },
     ]);
+    checks.push(['a channel cut, the phone lying', () => checkCut(port)]);
+    checks.push(['a decoder slow to close', () => checkSlowDecoder(port)]);
     checks.push(['the shortcut of the icon', checkShortcut]);
     checks.push(['a link copied in the page', () => checkCopied(port)]);
     for (const [name, one] of checks) {

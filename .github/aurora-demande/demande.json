@@ -1,98 +1,61 @@
 {
- "source": "965a9e3efa50d705eb8a3597cfa1751897108184",
+ "source": "d5c31cb553e34dfbed6ed3c2cc500ffeef762593",
  "lots": [
-  "f1",
-  "tel-place-compte.cjs"
+  "f6",
+  "styles.dialog-shell.spec.ts",
+  "lot.json"
  ],
- "base": "0c64a06a739d9bfae21b74d4774750a1897b7f22",
- "copie": "f1",
+ "base": "39e2dc541b435fec1c19b5b48c9a85ab07259963",
+ "copie": "f6",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
+   "apps/web/src/styles.dialog-shell.spec.ts"
   ],
   "fausses": [
    {
-    "id": "tel-place-compte-1",
+    "id": "boutons-4",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
+     "apps/web/src/styles.dialog-shell.spec.ts"
     ],
-    "tombe": "asks the PC with the account when stops alone would let it start",
-    "dit": "le téléphone ne demande rien au PC avant de partir"
-   },
-   {
-    "id": "tel-place-compte-2",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
-    ],
-    "tombe": "asks the PC with the account when stops alone would let it start",
-    "dit": "la réponse du PC périme la place lue d’avance"
-   },
-   {
-    "id": "tel-place-compte-3",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
-    ],
-    "tombe": "asks again when what this app holds has changed",
-    "dit": "au PC, un arrêt du téléphone ne périme plus la place lue"
-   },
-   {
-    "id": "tel-place-compte-4",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
-    ],
-    "tombe": "waits 300 ms at most for a PC that does not answer, not at all on a free place",
-    "dit": "un PC muet attendu sans fin"
-   },
-   {
-    "id": "tel-place-compte-5",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
-    ],
-    "tombe": "waits 300 ms at most for a PC that does not answer, not at all on a free place",
-    "dit": "le PC pas attendu du tout"
-   },
-   {
-    "id": "tel-place-compte-6",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
-    ],
-    "tombe": "waits 300 ms at most for a PC that does not answer, not at all on a free place",
-    "dit": "le PC attendu même sur une place libre"
+    "tombe": "gives a row of any menu or list 48px under a finger, 36px under a mouse",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/api/main.preload.ts",
-   "apps/electron-backend/src/app/services/hosted-pc-stops.ts",
-   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
-   "apps/electron-backend/src/app/services/streams-let-go.ts",
-   "apps/web-backend/src/app/storage/aurora-playing-router.spec.ts",
-   "apps/web-backend/src/app/storage/aurora-playing-router.ts",
-   "apps/web-backend/src/app/storage/mount-server-storage.ts",
-   "apps/web-backend/src/app/storage/parent-pc-stops.spec.ts",
-   "apps/web-backend/src/app/storage/parent-pc-stops.ts",
-   "apps/web-backend/src/app/web-backend-app.ts",
-   "apps/web-backend/src/main.ts",
-   "apps/web/src/app/xtream-daily-update-6h.spec.ts",
-   "apps/web/src/app/xtream-daily-update-in-use.spec.ts",
-   "apps/web/src/app/xtream-daily-update-runtime.spec.ts",
-   "apps/web/src/app/xtream-daily-update-runtime.ts",
-   "apps/web/src/app/xtream-new-titles-flow.spec.ts",
-   "apps/web/src/app/xtream-update-period.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts",
-   "libs/shared/interfaces/src/lib/aurora-playing.ts",
-   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
-   "libs/shared/interfaces/src/lib/hosted-server.interface.ts",
-   "libs/ui/playback/src/index.ts",
-   "libs/ui/playback/src/lib/web-player-view/place-losses.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.ts"
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "apps/web/src/m3-theme.scss",
+   "apps/web/src/styles.dialog-shell.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts",
+   "libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss",
+   "libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss",
+   "libs/ui/components/src/lib/portal-detail-shell/content-about.component.scss",
+   "libs/ui/components/src/lib/portal-detail-shell/content-about.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec-fixtures.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-jumps.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-live-held.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-live-lag.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-live-programme.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.html",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.model.ts",
+   "libs/ui/playback/src/lib/player-controls/player-timeline.component.html",
+   "libs/ui/playback/src/lib/player-controls/player-timeline.component.scss",
+   "libs/ui/playback/src/lib/player-controls/player-timeline.component.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-live-held.ts",
+   "libs/ui/styles/_app-controls.scss"
   ]
  }
 }
