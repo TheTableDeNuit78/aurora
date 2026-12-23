@@ -1,0 +1,29 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-loading-screen.e2e.ts b/apps/electron-backend-e2e/src/aurora-loading-screen.e2e.ts
+index 7723607..3b7317c 100644
+--- a/apps/electron-backend-e2e/src/aurora-loading-screen.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-loading-screen.e2e.ts
+@@ -203,6 +203,11 @@ test.describe("Aurora's loading screen", () => {
+                 expect(patientId).not.toBeNull();
+                 const ring = page.locator(RING);
+                 await openBarTab(page, 'Dashboard');
++                await page.waitForTimeout(1_000);
++                await page.screenshot({
++                    animations: 'disabled',
++                    path: test.info().outputPath('compte-rond-avant.png'),
++                });
+                 await expect(ring).toHaveAttribute('aria-label', /\s\d+\s%$/);
+                 await page.screenshot({
+                     animations: 'disabled',
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.html
+index f6c1788..8429d59 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.html
+@@ -154,7 +154,7 @@
+     <!-- An account at work, its pages left free (idea 111), in Settings
+          too: the import's ring opens the loading screen; an update in place
+          has no number, its ring only turns. -->
+-    @if (shownWorkRing(); as ring) {
++    @if (shownWorkRing()?.percent === -1 ? shownWorkRing() : null; as ring) {
+         @if (ring.percent !== null) {
+             <button
+                 type="button"

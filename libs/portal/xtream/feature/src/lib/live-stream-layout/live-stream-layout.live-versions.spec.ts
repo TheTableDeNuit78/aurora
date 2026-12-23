@@ -128,24 +128,6 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         expect(startOf(belgian.xtream_id)).toBeNull();
     });
 
-    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
-    it('hands it to none once Aurora paused what plays: it would speak behind a locked PC', async () => {
-        const { fixture, component } = open([belgian, france2Hd]);
-        component.playLive(belgian, true);
-        fixture.detectChanges();
-        const player = component['inlinePlayer']();
-        if (!player) throw new Error('No player on screen.');
-        jest.spyOn(player, 'pausedByAurora').mockReturnValue(true);
-
-        component.onInlinePlaybackFailed('network-error');
-        await settle();
-
-        expect(component.activePlayback()?.streamUrl).toBe(
-            urlOf(belgian.xtream_id)
-        );
-        expect(component['liveStartingFor']).toBeNull();
-    });
-
     it('gives what is read to the stream it was read on, never to the channel clicked', async () => {
         knownToFail(france2.xtream_id);
         const { fixture, component } = open([france2, france2Hd]);

@@ -95,11 +95,7 @@ export class WebPlayerLiveReturn {
     private timer: ReturnType<typeof setTimeout> | null = null;
     private noticeTimer: ReturnType<typeof setTimeout> | null = null;
 
-    /** `hushed`: `WebPlayerCutReturns.hushed`. */
-    constructor(
-        private readonly deps: WebPlayerLiveReturnDeps,
-        private readonly hushed: () => boolean
-    ) {}
+    constructor(private readonly deps: WebPlayerLiveReturnDeps) {}
 
     /** The engine lost the channel and starts it again by itself. */
     engineTries(): void {
@@ -117,10 +113,7 @@ export class WebPlayerLiveReturn {
      * those of a channel he closes himself.
      */
     letGo(): void {
-        if (!this.deps.isLive()) return;
-        // Paused while its engine tried: nothing tries any more.
-        this.dropNotice();
-        if (this.lost) return;
+        if (!this.deps.isLive() || this.lost) return;
         this.lost = true;
         this.ownStop = true;
         this.deps.places.letGo(this.deps.notedUrl());
@@ -158,20 +151,15 @@ export class WebPlayerLiveReturn {
             this.dropNotice();
             this.phaseState.set(null);
             this.fullState.set(true);
-            if (!this.hushed()) this.watchPlace(LIVE_RETURN_FULL_TIMES);
+            this.watchPlace(LIVE_RETURN_FULL_TIMES);
             return false;
         }
         if (!this.isOutage(issue)) {
             this.cancel();
             return false;
         }
-        this.lose();
-        // Opened again as Aurora paused it, and failed since: his to start.
-        if (this.hushed()) {
-            this.cancel();
-            return false;
-        }
         this.issue = issue;
+        this.lose();
         this.wait();
         return true;
     }
@@ -191,18 +179,6 @@ export class WebPlayerLiveReturn {
         if (this.phaseState() !== 'waiting') return;
         this.giveBack();
         this.cancel();
-    }
-
-    /**
-     * 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8: hidden in the notification area, the
-     * PC locked or asleep, Aurora paused what plays. A channel still awaited
-     * would speak by itself hours later, on the account's only place.
-     */
-    appPaused(): void {
-        const phase = this.phaseState();
-        if (phase === 'waiting') this.stop();
-        else if (phase === 'starting') this.cancel();
-        else if (this.fullState()) this.dropWait();
     }
 
     /** The network is back: no need to wait for the next try. */
@@ -240,18 +216,14 @@ export class WebPlayerLiveReturn {
     }
 
     cancel(): void {
-        this.dropWait();
+        this.ticket += 1;
+        if (this.timer !== null) clearTimeout(this.timer);
+        this.timer = null;
         this.issue = null;
         this.engineFull = false;
         this.phaseState.set(null);
         this.fullState.set(false);
         this.dropNotice();
-    }
-
-    private dropWait(): void {
-        this.ticket += 1;
-        if (this.timer !== null) clearTimeout(this.timer);
-        this.timer = null;
     }
 
     private noticeSoon(): void {

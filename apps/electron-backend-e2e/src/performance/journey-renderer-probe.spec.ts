@@ -35,7 +35,7 @@ const PAGE = `<!doctype html><html><head></head><body class="mat-app-background"
 <div id="initial-splash" role="status" aria-label="Loading Aurora"><span class="splash-mark">Aurora</span></div>
 <app-root><main class="workspace-content"></main></app-root></body></html>`;
 
-/** Short settle timers so the launch fixtures do not wait 500 ms each. */
+/** Short settle timers so the launch fixtures do not wait 1.5 s each. */
 const FAST_SETTLE = {
     capMs: 1_000,
     quietMs: 30,
@@ -762,7 +762,9 @@ test('launch options target the dashboard first card and the shared sentinel', (
         quietMs: JOURNEY_SETTLE_QUIET_MS,
         rootSelector: 'main.workspace-content',
     });
-    assert.equal(JOURNEY_SETTLE_QUIET_MS, 500);
+    // 5-LANCEMENT-COMPTEURS-REMONTES-F2: with 500 ms, the end of a launch was
+    // counted at rest in one launch out of five.
+    assert.equal(JOURNEY_SETTLE_QUIET_MS, 1_500);
     assert.equal(JOURNEY_SETTLE_CAP_MS, 3_000);
 });
 

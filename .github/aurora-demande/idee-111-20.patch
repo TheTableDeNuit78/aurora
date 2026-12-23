@@ -1,0 +1,11 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
+@@ -401,7 +401,6 @@ export class WorkspaceShellXtreamImportService {
+ 
+     cancelXtreamImport(): void {
+         this.auroraAsked.set(false);
+-        this.isRingDue.set(false);
+         void this.xtreamStore.cancelImport();
+     }
+ }

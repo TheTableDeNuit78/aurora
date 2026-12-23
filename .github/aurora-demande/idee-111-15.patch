@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
+@@ -119,7 +119,7 @@ export class WorkspaceShellXtreamImportService {
+             Boolean(this.refreshPreparation()) ||
+             (this.isImportRunning() &&
+                 (this.xtreamStore.isImporting() ||
+-                    (this.isRingDue() && this.ringPercent() !== null)))
++                    this.isRingDue()))
+     );
+     private readonly isBarWorking = computed(
+         () => this.isAccountWork() || this.playlistRefreshAction.isWorking()

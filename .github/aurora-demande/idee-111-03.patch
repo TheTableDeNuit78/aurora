@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -963,7 +963,7 @@ export function withContent() {
+                 statuses: readonly XtreamImportStatus[] | null
+             ): boolean =>
+                 !!statuses?.includes('completed') ||
+-                sourceActivity.hadCatalog(playlistId);
++                false;
+ 
+             /** Shows one type's rows; none while a deferred reload waits. */
+             const publishContentRows = (

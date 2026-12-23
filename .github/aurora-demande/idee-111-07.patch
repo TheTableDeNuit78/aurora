@@ -1,0 +1,12 @@
+diff --git a/libs/playlist/shared/ui/src/lib/xtream-refresh-flow.service.ts b/libs/playlist/shared/ui/src/lib/xtream-refresh-flow.service.ts
+--- a/libs/playlist/shared/ui/src/lib/xtream-refresh-flow.service.ts
++++ b/libs/playlist/shared/ui/src/lib/xtream-refresh-flow.service.ts
+@@ -149,7 +149,7 @@ export class XtreamRefreshFlowService {
+      * the accounts page: the bar then shows its ring (idea 111). The day's
+      * update at launch is not one of them, and stays silent (R5).
+      */
+-    readonly isWorking = computed(() => this.runs() > 0);
++    readonly isWorking = computed(() => this.runs() > 1);
+ 
+     /**
+      * Whether a destructive run is in flight for the playlist. Opening the

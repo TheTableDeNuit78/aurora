@@ -1,6 +1,5 @@
 import Hls, { ErrorDetails, ErrorTypes, type ErrorData } from 'hls.js';
 import { isServerBusyHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
-import type { PausedCut } from './paused-cut';
 import {
     PlaceBeforeRestart,
     type AskPlaceBeforeRestart,
@@ -215,8 +214,6 @@ export interface HlsFatalRecoveryOptions {
      * opens the stream again ({@link PlaceBeforeRestart}).
      */
     readonly askPlace?: AskPlaceBeforeRestart | null;
-    /** A channel cut in pause waits for « Lecture » ({@link PausedCut}). */
-    readonly pausedCut?: PausedCut;
     readonly now?: () => number;
     readonly setTimer?: (callback: () => void, delayMs: number) => unknown;
     readonly clearTimer?: (handle: unknown) => void;
@@ -306,17 +303,12 @@ export class HlsFatalRecovery {
                 this.hls.recoverMediaError();
                 return true;
             case 'reload':
-                if (this.waitsForPlay(data, fail)) return true;
                 this.networkAttempts += 1;
                 this.timer = this.setTimer(() => {
                     this.timer = null;
                     if (this.disposed) return;
-                    // Paused since: here, or during the question.
-                    if (this.waitsForPlay(data, fail)) return;
                     this.place.before({
-                        restart: () => {
-                            if (!this.waitsForPlay(data, fail)) this.reload();
-                        },
+                        restart: () => this.reload(),
                         tryLater: () => this.handle(data, fail),
                         fail,
                     });
@@ -331,29 +323,11 @@ export class HlsFatalRecovery {
     dispose(): void {
         this.disposed = true;
         this.place.drop();
-        this.options.pausedCut?.drop();
         if (this.timer !== null) {
             this.clearTimer(this.timer);
             this.timer = null;
         }
         this.hls.off(Hls.Events.FRAG_BUFFERED, this.onFragBuffered);
-    }
-
-    /**
-     * True for a channel in pause: « Lecture » takes this cut in charge, as if
-     * it had just come. A film reloads without playing.
-     */
-    private waitsForPlay(
-        data: Parameters<HlsFatalRecovery['handle']>[0],
-        fail: () => void
-    ): boolean {
-        const { isLive, pausedCut } = this.options;
-        if (!isLive() || !pausedCut) return false;
-        const waits = pausedCut.holds(() => {
-            if (!this.handle(data, fail)) fail();
-        }, true);
-        if (waits) this.networkAttempts = 0;
-        return waits;
     }
 
     /** Nothing has played, and the provider keeps refusing the segments. */

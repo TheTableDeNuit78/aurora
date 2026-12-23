@@ -1,2372 +1,1902 @@
-diff --git a/apps/web-e2e/src/hls-live-recovery.e2e.ts b/apps/web-e2e/src/hls-live-recovery.e2e.ts
-index 1e6b650a..da2c864e 100644
---- a/apps/web-e2e/src/hls-live-recovery.e2e.ts
-+++ b/apps/web-e2e/src/hls-live-recovery.e2e.ts
-@@ -54,10 +54,9 @@ test.skip(
-  * while `state.down`, the provider does not answer at all.
+diff --git a/apps/electron-backend-e2e/src/aurora-loading-screen.e2e.ts b/apps/electron-backend-e2e/src/aurora-loading-screen.e2e.ts
+index 7723607a..0476cecb 100644
+--- a/apps/electron-backend-e2e/src/aurora-loading-screen.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-loading-screen.e2e.ts
+@@ -8,7 +8,6 @@ import {
+     test,
+ } from './electron-test-fixtures';
+ import { startSlowXtreamPortal as startSlowPortal } from './support/slow-xtream-portal';
+-import { openBarTab, refreshOpenAccount } from './workspace-bar.helpers';
+ import {
+     readXtreamImportState,
+     xtreamPlaylistIdFromUrl,
+@@ -18,11 +17,9 @@ import {
+  * Aurora's loading screen (proposal N2, Hugo, 17 Nov 2026): a new account's
+  * first import that outlasts 450 ms covers the app with the screen — its
+  * percentage, one step per content type, the journal, "Continue without
+- * waiting" — until everything has arrived, then "Open Aurora". While the
+- * account works behind the open app, a ring in the bar says so (idea 111).
++ * waiting" — until everything has arrived, then "Open Aurora".
   */
- async function routeLiveChannel(page: Page) {
--    const state = { refuse: 0, refused: 0, down: false, asked: 0 };
-+    const state = { refuse: 0, refused: 0, down: false };
-     const startedAt = Date.now();
-     await page.route(`${origin}/**`, async (route) => {
--        state.asked++;
-         if (state.down) return route.abort('connectionrefused');
-         if (!new URL(route.request().url()).pathname.endsWith('.m3u8')) {
-             return route.fulfill({ contentType: 'video/mp2t', body: segment });
-@@ -154,7 +153,7 @@ const currentTime = (video: ReturnType<Page['locator']>) =>
- test('@web a live channel whose playlist is refused: for a few seconds while it plays it comes back without the failure panel, before it ever played it shows it', async ({
-     page,
- }, testInfo) => {
--    test.setTimeout(330_000);
-+    test.setTimeout(240_000);
-     const state = await routeLiveChannel(page);
-     const video = await startChannel(page);
-     const listUrl = page.url();
-@@ -239,50 +238,6 @@ test('@web a live channel whose playlist is refused: for a few seconds while it
-         });
-     });
+ const SCREEN = '[data-test-id="aurora-loading-screen"]';
+-const RING = '[data-test-id="workspace-work-ring"]';
  
--    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8. jest holds its rules, its pause made
--    // up (`html-video-player.component.hls-recovery.spec.ts`); here, a real one.
--    await test.step('cut while he has it paused, it stays so in silence, and « Lecture » brings it back', async () => {
--        const button = page.locator('[data-test-id="player-controls-play"]');
--        await page
--            .locator('app-html-video-player')
--            .hover({ position: { x: 40, y: 40 } });
--        await button.click();
--        const paused = () => video.evaluate((v: HTMLVideoElement) => v.paused);
--        await expect.poll(paused).toBe(true);
--        const { playingAfterEmptied } = await counters(page);
--
--        // Its engine asks for its playlist every six seconds, and tried again
--        // every eight at most: ten without a request, nothing tries any more.
--        state.down = true;
--        let asked = -1;
--        await expect
--            .poll(
--                () => {
--                    const before = asked;
--                    asked = state.asked;
--                    return asked === before;
--                },
--                { timeout: 90_000, intervals: [10_000] }
--            )
--            .toBe(true);
--        state.down = false;
--        await page.waitForTimeout(9_000);
--        expect(state.asked).toBe(asked);
--        expect(await paused()).toBe(true);
--
--        await button.click();
--        await expect
--            .poll(async () => (await counters(page)).playingAfterEmptied, {
--                timeout: 30_000,
--            })
--            .toBeGreaterThan(playingAfterEmptied);
--        const resumedAt = await currentTime(video);
--        await expect
--            .poll(() => currentTime(video), { timeout: 15_000 })
--            .toBeGreaterThan(resumedAt + 1.5);
--        expect((await counters(page)).failurePanelSeen).toBe(false);
--    });
--
-     await test.step('down for longer, it says so, and comes back by itself once the provider answers (IDEE-46)', async () => {
-         await page.evaluate(() =>
-             localStorage.setItem('iptvnator:preferred-language', 'fr')
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
-index 2e383dc3..f5c850d1 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
-@@ -89,7 +89,6 @@ export class StubWebPlayerViewComponent {
-     readonly accountInUse = input(false);
-     readonly hasStartedPlayback = signal(false);
-     readonly retryFailedPlayback = jest.fn(() => false);
--    readonly pausedByAurora = jest.fn(() => false);
+ interface ScreenTrace {
+     buttons: string[];
+@@ -74,7 +71,7 @@ function readTrace(page: Page): Promise<ScreenTrace> {
  }
  
- // Matches both live-panel selectors so the host's timeline ↔ list swap can be
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-index ca99590b..c485e3f4 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-@@ -1273,10 +1273,7 @@ export class LiveStreamLayoutComponent
-             !playback?.streamUrl ||
-             !item ||
-             !account ||
--            this.panelCatchupProgram() ||
--            // The PC locked or asleep, its window hidden: another version
--            // would speak by itself (3R-DIRECT-EN-PAUSE-REPART-SEUL-F8).
--            this.inlinePlayer()?.pausedByAurora()
-+            this.panelCatchupProgram()
-         ) {
-             // Nothing takes over: the spinner kept since « Compte plein »
-             // goes (3R-CASE-ROND-SONDE).
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
-index 3dd586d3..63040d70 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
-@@ -128,24 +128,6 @@ describe('Direct plays the version that plays, for a channel that just failed',
-         expect(startOf(belgian.xtream_id)).toBeNull();
-     });
- 
--    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
--    it('hands it to none once Aurora paused what plays: it would speak behind a locked PC', async () => {
--        const { fixture, component } = open([belgian, france2Hd]);
--        component.playLive(belgian, true);
--        fixture.detectChanges();
--        const player = component['inlinePlayer']();
--        if (!player) throw new Error('No player on screen.');
--        jest.spyOn(player, 'pausedByAurora').mockReturnValue(true);
--
--        component.onInlinePlaybackFailed('network-error');
--        await settle();
--
--        expect(component.activePlayback()?.streamUrl).toBe(
--            urlOf(belgian.xtream_id)
--        );
--        expect(component['liveStartingFor']).toBeNull();
--    });
--
-     it('gives what is read to the stream it was read on, never to the channel clicked', async () => {
-         knownToFail(france2.xtream_id);
-         const { fixture, component } = open([france2, france2Hd]);
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
-index e96f2e13..1da67ac0 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
-@@ -464,16 +464,13 @@ export class HtmlVideoElementSession {
-                 : report.currentTime,
-             durationSeconds: report.duration,
-             positionBuffered: isBuffered(video.buffered, video.currentTime),
--            ...(this.pausedByHand() ? { paused: true as const } : {}),
-+            // The element is paused at its end too: nobody paused it.
-+            ...(this.played && video.paused && !video.ended
-+                ? { paused: true as const }
-+                : {}),
-         };
-     }
- 
--    /** The element is paused at its end too: nobody paused it. */
--    pausedByHand(): boolean {
--        const { video } = this.config;
--        return this.played && video.paused && !video.ended;
--    }
--
-     play(): void {
-         const playPromise = this.config.video.play();
-         if (playPromise === undefined) {
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
-index df0a5069..5252c490 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
-@@ -2,7 +2,6 @@ import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
- import { HlsFatalRecovery } from '../web-video-support/hls-fatal-recovery';
- import { HLS_LIVE_HELD } from '../web-video-support/hls-live-held';
- import { hlsWorkerConfig } from '../web-video-support/hls-worker-config';
--import { PausedCut } from '../web-video-support/paused-cut';
- import type { HtmlVideoMpegTsConfig } from './html-video-mpegts';
- import {
-     emitFatalHlsPlaybackError,
-@@ -39,7 +38,6 @@ export class HtmlVideoHls {
-             play: () => this.config.play(),
-             onReconnecting: () => this.config.onReconnecting?.(),
-             askPlace: this.config.askPlace?.(),
--            pausedCut: new PausedCut(this.config),
+ test.describe("Aurora's loading screen", () => {
+-    test("@xtream @electron covers a new account's slow first import, then opens Aurora; under it the shortcuts stand still, and « Continue without waiting » opens the app while the import goes on, its ring in the bar", async ({
++    test("@xtream @electron covers a new account's slow first import, then opens Aurora; under it the shortcuts stand still, and « Continue without waiting » opens the app while the import goes on", async ({
+         dataDir,
+         request,
+     }) => {
+@@ -85,7 +82,7 @@ test.describe("Aurora's loading screen", () => {
+             get_vod_streams: 1_500,
+             get_series: 1_500,
          });
-         // A replaced engine's late events are not the channel's.
-         hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
-index 87c2612a..af0d122f 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
-@@ -2,7 +2,6 @@ import mpegts from 'mpegts.js';
- import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
- import { secondsPlayed } from '../web-video-support/hls-fatal-recovery';
- import { MpegTsLiveRecovery } from '../web-video-support/mpegts-live-recovery';
--import { PausedCut } from '../web-video-support/paused-cut';
- import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
- import { emitMpegTsPlaybackError } from './html-video-player-diagnostics';
+-        const patient = await startSlowPortal({ get_series: 14_000 });
++        const patient = await startSlowPortal({ get_series: 8_000 });
+         try {
+             const app = await launchElectronApp(dataDir);
+             try {
+@@ -142,7 +139,7 @@ test.describe("Aurora's loading screen", () => {
+                     series: imported,
+                 });
  
-@@ -16,10 +15,6 @@ export interface HtmlVideoMpegTsConfig {
-     readonly onReconnecting?: () => void;
-     /** The question before each restart, read when a channel starts. */
-     readonly askPlace?: () => AskPlaceBeforeRestart | null;
--    /** Somebody paused what was playing ({@link PausedCut}). */
--    readonly paused: () => boolean;
--    /** Cut in pause, a channel gives its place up until « Lecture ». */
--    readonly onHeld?: () => void;
- }
+-                // A second account, its series held 14 s. Under the screen
++                // A second account, its series held 8 s. Under the screen
+                 // Ctrl/Cmd+F opened the search and paused the loading (since
+                 // R3 it puts the cursor in the bar's search box, held as
+                 // well), Ctrl/Cmd+R the history (its shortcut left the app
+@@ -197,28 +194,10 @@ test.describe("Aurora's loading screen", () => {
+                 await expect(loupe).toBeFocused({ timeout: 5_000 });
+                 expect(new URL(page.url()).pathname).toBe(shown);
  
- /** What a stream the provider closed for good tells the panel. */
-@@ -66,7 +61,6 @@ export class HtmlVideoMpegTs {
-             secondsPlayed: () => secondsPlayed(this.config.video()),
-             onReconnecting: () => this.config.onReconnecting?.(),
-             askPlace: this.config.askPlace?.(),
--            pausedCut: new PausedCut(this.config),
-         });
-         this.startEngine(url, beforeLoad);
-     }
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts
-index 7131bf2d..102b0a23 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts
-@@ -47,16 +47,6 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
-         return { ...rendered, hls: hlsInstances[0], issues };
-     }
- 
--    /** It played, then somebody paused it: jsdom's element does neither. */
--    function setPaused(video: HTMLVideoElement, paused: boolean): void {
--        video.dispatchEvent(new Event('playing'));
--        Object.defineProperty(video, 'paused', {
--            configurable: true,
--            get: () => paused,
--        });
--        video.dispatchEvent(new Event(paused ? 'pause' : 'play'));
--    }
--
-     it('reloads a playing live channel whose segment answered 404, without the failure panel', () => {
-         const { component, hls, issues } = playLive();
-         const reconnecting = jest.fn();
-@@ -103,146 +93,6 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
-         expect(hls.loadSource).not.toHaveBeenCalled();
-     });
- 
--    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
--    describe('a channel in pause', () => {
--        function playedLive(isLive = true) {
--            const { fixture, component, issues } = playLive();
--            const ask = jest.fn().mockResolvedValue('free');
--            const letGo = jest.fn();
--            const reconnecting = jest.fn();
--            component.connectionLetGo.subscribe(letGo);
--            component.playbackReconnecting.subscribe(reconnecting);
--            fixture.componentRef.setInput('askPlace', ask);
--            fixture.componentRef.setInput('isLive', isLive);
--            component.playChannel(TEST_CHANNEL);
--            const hls = hlsInstances[1];
--            hls.emit(MockHls.Events.FRAG_BUFFERED);
--            const video = component.videoPlayer.nativeElement;
--            const play = jest.mocked(video.play);
--            setPaused(video, false);
--            hls.loadSource.mockClear();
--            play.mockClear();
--            const cut = () =>
--                hls.emit(MockHls.Events.ERROR, {
--                    type: ErrorTypes.NETWORK_ERROR,
--                    details: ErrorDetails.LEVEL_LOAD_TIMEOUT,
--                    fatal: true,
+-                // Idea 111: the ring says where the import is, on any page;
+-                // its click brings the screen back, over that page too.
+-                const patientId = xtreamPlaylistIdFromUrl(page.url());
+-                expect(patientId).not.toBeNull();
+-                const ring = page.locator(RING);
+-                await openBarTab(page, 'Dashboard');
+-                await expect(ring).toHaveAttribute('aria-label', /\s\d+\s%$/);
+-                await page.screenshot({
+-                    animations: 'disabled',
+-                    path: test.info().outputPath('compte-rond-import.png'),
 -                });
--            return {
--                component,
--                issues,
--                ask,
--                letGo,
--                reconnecting,
--                hls,
--                video,
--                play,
--                cut,
--            };
--        }
+-                await ring.click();
+-                await expect(screen).toBeVisible();
+-                await expect(ring).toHaveCount(0);
+-                await screen
+-                    .getByRole('button', { name: 'Continue without waiting' })
+-                    .click();
+-                await expect(screen).toHaveCount(0, { timeout: 3_000 });
+-                await expect(ring).toBeVisible();
 -
--        it('cut, waits for « Lecture » in silence, its place given up; then it asks and comes back', async () => {
--            const { ask, letGo, reconnecting, video, play, cut, hls, issues } =
--                playedLive();
--            setPaused(video, true);
--            cut();
--            cut();
--            await jest.advanceTimersByTimeAsync(3_600_000);
--            expect(play).not.toHaveBeenCalled();
--            expect(hls.loadSource).not.toHaveBeenCalled();
--            expect(ask).not.toHaveBeenCalled();
--            // No other address either, nor « La chaîne est coupée ».
--            expect(reconnecting).not.toHaveBeenCalled();
--            expect(letGo).toHaveBeenCalledTimes(1);
--            expect(issues).toEqual([]);
+                 // The import goes on behind the open app, and does not cover
+                 // it again.
++                const patientId = xtreamPlaylistIdFromUrl(page.url());
++                expect(patientId).not.toBeNull();
+                 await expect
+                     .poll(
+                         async () =>
+@@ -232,20 +211,6 @@ test.describe("Aurora's loading screen", () => {
+                     )
+                     .toBe('completed');
+                 await expect(screen).toHaveCount(0);
+-                await expect(ring).toHaveCount(0);
 -
--            setPaused(video, false);
--            await jest.advanceTimersByTimeAsync(0);
--            expect(reconnecting).toHaveBeenCalledTimes(1);
--            expect(ask).toHaveBeenCalledTimes(1);
--            expect(hls.loadSource).toHaveBeenCalledTimes(1);
--            expect(play).toHaveBeenCalledTimes(1);
--
--            // Heard once: his next pause and « Lecture » open nothing more.
--            setPaused(video, true);
--            setPaused(video, false);
--            await jest.advanceTimersByTimeAsync(60_000);
--            expect(hls.loadSource).toHaveBeenCalledTimes(1);
--
--            // Cut in another pause: the same again.
--            setPaused(video, true);
--            cut();
--            expect(letGo).toHaveBeenCalledTimes(2);
--            setPaused(video, false);
--            await jest.advanceTimersByTimeAsync(0);
--            expect(hls.loadSource).toHaveBeenCalledTimes(2);
--        });
--
--        it('paused while a try waits, asks nothing until « Lecture », then tries at once', async () => {
--            const { ask, letGo, video, cut, hls } = playedLive();
--            cut();
--            await jest.advanceTimersByTimeAsync(0);
--            expect(hls.loadSource).toHaveBeenCalledTimes(1);
--            cut();
--            setPaused(video, true);
--            await jest.advanceTimersByTimeAsync(60_000);
--            expect(ask).toHaveBeenCalledTimes(1);
--            expect(hls.loadSource).toHaveBeenCalledTimes(1);
--            expect(letGo).toHaveBeenCalledTimes(1);
--
--            setPaused(video, false);
--            await jest.advanceTimersByTimeAsync(0);
--            expect(ask).toHaveBeenCalledTimes(2);
--            expect(hls.loadSource).toHaveBeenCalledTimes(2);
--        });
--
--        it('paused during the question, opens nothing on its answer, and asks again', async () => {
--            const { ask, video, play, cut, hls } = playedLive();
--            let answer: (place: string) => void = () => undefined;
--            ask.mockImplementationOnce(
--                () => new Promise((resolve) => (answer = resolve))
--            );
--            cut();
--            await jest.advanceTimersByTimeAsync(0);
--            setPaused(video, true);
--            answer('free');
--            await jest.advanceTimersByTimeAsync(60_000);
--            expect(hls.loadSource).not.toHaveBeenCalled();
--            expect(play).not.toHaveBeenCalled();
--
--            setPaused(video, false);
--            await jest.advanceTimersByTimeAsync(0);
--            expect(ask).toHaveBeenCalledTimes(2);
--            expect(hls.loadSource).toHaveBeenCalledTimes(1);
--        });
--
--        it('is forgotten once another channel plays', async () => {
--            const { component, issues, reconnecting, video, cut, hls } =
--                playedLive();
--            setPaused(video, true);
--            cut();
--            component.playChannel({
--                ...TEST_CHANNEL,
--                url: 'https://example.test/live/other.m3u8',
--            });
--            setPaused(video, false);
--            await jest.advanceTimersByTimeAsync(60_000);
--            expect(hls.loadSource).not.toHaveBeenCalled();
--            expect(reconnecting).not.toHaveBeenCalled();
--            expect(issues).toEqual([]);
--        });
--
--        it('leaves a film as it was: loaded again, never played', async () => {
--            const { letGo, video, play, cut, hls } = playedLive(false);
--            setPaused(video, true);
--            cut();
--            await jest.advanceTimersByTimeAsync(0);
--            expect(hls.startLoad).toHaveBeenCalledTimes(1);
--            expect(play).not.toHaveBeenCalled();
--            expect(letGo).not.toHaveBeenCalled();
--        });
--    });
--
-     it('recovers a fatal decode error mid-stream (capture 3, 23:39)', () => {
-         const { hls, issues } = playLive();
-         hls.emit(MockHls.Events.FRAG_BUFFERED);
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
-index b9586e17..1aa2aed2 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
-@@ -51,16 +51,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
-         return { ...rendered, engine: mpegTsInstances[0], issues };
-     }
+-                // « Refresh » updates in place: the ring turns, without a
+-                // number, until it is done, and the page stays open.
+-                patient.setDelays({ get_series: 4_000 });
+-                await openBarTab(page, 'Movies');
+-                await refreshOpenAccount(page);
+-                await expect(ring).toHaveRole('progressbar');
+-                await expect(screen).toHaveCount(0);
+-                await page.screenshot({
+-                    animations: 'disabled',
+-                    path: test.info().outputPath('compte-rond-sur-place.png'),
+-                });
+-                await expect(ring).toHaveCount(0, { timeout: 30_000 });
+             } finally {
+                 await closeElectronApp(app);
+             }
+diff --git a/apps/web/src/app/entrance-first-frame.spec.ts b/apps/web/src/app/entrance-first-frame.spec.ts
+index d4e1ea43..c34892a6 100644
+--- a/apps/web/src/app/entrance-first-frame.spec.ts
++++ b/apps/web/src/app/entrance-first-frame.spec.ts
+@@ -77,7 +77,6 @@ const WITHOUT_END: Record<string, string> = {
+     'epg-timeline-shimmer': 'the guide is',
+     'epg-list-shimmer': 'the same',
+     'catalog-toolbar-spin': 'a catalogue is read again',
+-    'header-work-ring-turn': 'the same, said in the bar',
+     'vod-source-spin': 'a film’s other sources are looked for',
+     'speed-test-spin': 'the speed is measured',
+     'download-ring-spin': 'a film is being downloaded',
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index a85daf80..550a7250 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -2422,7 +2422,6 @@
+             "XTREAM_IMPORT_PROGRESS": "{{type}} imported: {{current}} / {{total}}",
+             "XTREAM_IMPORT_CANCEL": "Stop sync",
+             "XTREAM_IMPORT_CANCELLING": "Stopping sync...",
+-            "UPDATING": "Updating…",
+             "XTREAM_REFRESH_COLLECTING_DATA": "Preserving your library data...",
+             "XTREAM_REFRESH_DELETING_CONTENT": "Removing cached streams...",
+             "XTREAM_REFRESH_DELETING_CATEGORIES": "Removing cached categories...",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 90bf3317..f76169c6 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -2422,7 +2422,6 @@
+             "XTREAM_IMPORT_PROGRESS": "{{type}} : {{current}} / {{total}}",
+             "XTREAM_IMPORT_CANCEL": "Arrêter la synchronisation",
+             "XTREAM_IMPORT_CANCELLING": "Arrêt de la synchronisation…",
+-            "UPDATING": "Mise à jour en cours…",
+             "XTREAM_REFRESH_COLLECTING_DATA": "Préservation des données de ta bibliothèque...",
+             "XTREAM_REFRESH_DELETING_CONTENT": "Suppression des flux en cache...",
+             "XTREAM_REFRESH_DELETING_CATEGORIES": "Suppression des catégories en cache...",
+diff --git a/libs/playlist/shared/ui/src/lib/playlist-refresh-action.service.spec.ts b/libs/playlist/shared/ui/src/lib/playlist-refresh-action.service.spec.ts
+index 7507e4b7..0503b54a 100644
+--- a/libs/playlist/shared/ui/src/lib/playlist-refresh-action.service.spec.ts
++++ b/libs/playlist/shared/ui/src/lib/playlist-refresh-action.service.spec.ts
+@@ -33,7 +33,6 @@ import {
+ } from '@iptvnator/shared/logging';
+ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+ import { PlaylistRefreshActionService } from './playlist-refresh-action.service';
+-import { XtreamRefreshFlowService } from './xtream-refresh-flow.service';
  
--    /** It played, then somebody paused it: jsdom's element does neither. */
--    function setPaused(video: HTMLVideoElement, paused: boolean): void {
--        video.dispatchEvent(new Event('playing'));
--        Object.defineProperty(video, 'paused', {
--            configurable: true,
--            get: () => paused,
--        });
--        video.dispatchEvent(new Event(paused ? 'pause' : 'play'));
--    }
--
-     it('starts a new engine on the same channel when the provider cuts a playing stream, without the panel', () => {
-         const { engine, issues } = playLive();
-         engine.emit('media_info');
-@@ -136,134 +126,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
-         }
-     );
+ const performanceHookSymbol = Symbol.for(RENDERER_PERFORMANCE_PHASE_HOOK_KEY);
  
--    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
--    it.each([
--        ['cut', ['error', 'NetworkError', 'UnrecoverableEarlyEof', cutInfo]],
--        ['closed', ['loading_complete']],
--    ] as const)(
--        'a channel %s in pause waits for « Lecture », its place given up',
--        async (_how, [event, ...args]) => {
--            const { component, engine, issues } = playLive();
--            const letGo = jest.fn();
--            const reconnecting = jest.fn();
--            component.connectionLetGo.subscribe(letGo);
--            component.playbackReconnecting.subscribe(reconnecting);
--            const video = component.videoPlayer.nativeElement;
--            engine.emit('media_info');
--            setPaused(video, true);
--            jest.mocked(video.play).mockClear();
--
--            engine.emit(event, ...args);
--            await jest.advanceTimersByTimeAsync(3_600_000);
--            expect(mpegTsInstances).toHaveLength(1);
--            expect(engine.destroy).not.toHaveBeenCalled();
--            expect(video.play).not.toHaveBeenCalled();
--            expect(reconnecting).not.toHaveBeenCalled();
--            expect(letGo).toHaveBeenCalledTimes(1);
--            expect(issues).toEqual([]);
--
--            setPaused(video, false);
--            await jest.advanceTimersByTimeAsync(0);
--            expect(mpegTsInstances).toHaveLength(2);
--            expect(video.play).toHaveBeenCalledTimes(1);
--
--            // Cut in another pause, then left for another channel.
--            mpegTsInstances[1].emit('media_info');
--            setPaused(video, true);
--            mpegTsInstances[1].emit(event, ...args);
--            component.playChannel(LIVE_TS);
--            setPaused(video, false);
--            await jest.advanceTimersByTimeAsync(60_000);
--            expect(mpegTsInstances).toHaveLength(3);
--            expect(issues).toEqual([]);
--        }
--    );
--
--    it('a channel paused while a try waits, or during its question, waits too', async () => {
--        const { fixture, component, issues } = playLive();
--        let answer: (place: string) => void = () => undefined;
--        const ask = jest.fn(
--            () => new Promise<string>((resolve) => (answer = resolve))
--        );
--        fixture.componentRef.setInput('askPlace', ask);
--        component.playChannel(LIVE_TS);
--        const video = component.videoPlayer.nativeElement;
--        mpegTsInstances[1].emit('media_info');
--        setPaused(video, false);
--
--        mpegTsInstances[1].emit('loading_complete');
--        setPaused(video, true);
--        await jest.advanceTimersByTimeAsync(60_000);
--        expect(ask).not.toHaveBeenCalled();
--
--        setPaused(video, false);
--        await jest.advanceTimersByTimeAsync(0);
--        expect(ask).toHaveBeenCalledTimes(1);
--        setPaused(video, true);
--        answer('free');
--        await jest.advanceTimersByTimeAsync(60_000);
--        expect(mpegTsInstances).toHaveLength(2);
--
--        setPaused(video, false);
--        await jest.advanceTimersByTimeAsync(0);
--        expect(ask).toHaveBeenCalledTimes(2);
--        answer('free');
--        await jest.advanceTimersByTimeAsync(0);
--        expect(mpegTsInstances).toHaveLength(3);
--        expect(issues).toEqual([]);
--    });
--
--    it('a picture broken in pause keeps its place, unless its stream closes too', async () => {
--        const { fixture, component, issues } = playLive();
--        const ask = jest.fn().mockResolvedValue('free');
--        const letGo = jest.fn();
--        fixture.componentRef.setInput('askPlace', ask);
--        component.connectionLetGo.subscribe(letGo);
--        component.playChannel(LIVE_TS);
--        const video = component.videoPlayer.nativeElement;
--        const breaks = (engine: (typeof mpegTsInstances)[number]) =>
--            engine.emit('error', 'MediaError', 'MediaMSEError', {});
--
--        mpegTsInstances[1].emit('media_info');
--        setPaused(video, true);
--        breaks(mpegTsInstances[1]);
--        await jest.advanceTimersByTimeAsync(60_000);
--        expect(mpegTsInstances).toHaveLength(2);
--        expect(letGo).not.toHaveBeenCalled();
--        setPaused(video, false);
--        await jest.advanceTimersByTimeAsync(0);
--        expect(mpegTsInstances).toHaveLength(3);
--        expect(ask).not.toHaveBeenCalled();
--
--        mpegTsInstances[2].emit('media_info');
--        setPaused(video, true);
--        breaks(mpegTsInstances[2]);
--        mpegTsInstances[2].emit('loading_complete');
--        breaks(mpegTsInstances[2]);
--        await jest.advanceTimersByTimeAsync(60_000);
--        expect(letGo).toHaveBeenCalledTimes(1);
--        setPaused(video, false);
--        await jest.advanceTimersByTimeAsync(0);
--        expect(ask).toHaveBeenCalledTimes(1);
--        expect(mpegTsInstances).toHaveLength(4);
--        expect(issues).toEqual([]);
--    });
--
--    it('a channel at its end is not one he paused: it comes back by itself', () => {
--        const { component, engine } = playLive();
--        const video = component.videoPlayer.nativeElement;
--        engine.emit('media_info');
--        setPaused(video, true);
--        Object.defineProperty(video, 'ended', {
--            configurable: true,
--            value: true,
--        });
--
--        engine.emit('loading_complete');
--        jest.runOnlyPendingTimers();
--        expect(mpegTsInstances).toHaveLength(2);
--    });
--
-     it('shows the failure of a channel the provider closes again and again', () => {
-         const { issues } = playLive();
-         for (let closed = 0; closed < 31; closed++) {
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
-index 3fd67bc5..f294384d 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
-@@ -131,7 +131,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
-     @Output() nextEpisodeRequested = new EventEmitter<void>();
-     /** The stream stopped on the network and starts again on the same URL. */
-     @Output() playbackReconnecting = new EventEmitter<void>();
--    /** The phone app hid, or a paused channel was cut: its place may go. */
-+    /** The phone app, hidden, closed the channel: its place may be taken. */
-     @Output() connectionLetGo = new EventEmitter<void>();
- 
-     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
-@@ -162,8 +162,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
-         emitPlaybackIssue: (issue) => this.emitPlaybackIssue(issue),
-         onReconnecting: () => this.playbackReconnecting.emit(),
-         askPlace: () => this.askPlace(),
--        paused: () => this.getVideoSession().pausedByHand(),
--        onHeld: () => this.connectionLetGo.emit(),
-     };
-     /** hls.js, back after a fatal error (H26-5-1). */
-     private readonly hls = new HtmlVideoHls(this.engineConfig);
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
-index 846b6e67..7fc34de4 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
-@@ -149,8 +149,6 @@ export class WebPlayerCutRestart {
-     private taken = false;
-     /** Cut during his pause, and when: it waits for his « Lecture ». */
-     private held: { issue: PlaybackDiagnostic; at: number } | null = null;
--    /** The failure the try to come answers, for {@link appPaused}. */
--    private awaited: PlaybackDiagnostic | null = null;
-     /** What waits for the place, the film untouched ({@link wanted}). */
-     private go: (() => void) | null = null;
-     /** The last picture heard, for a cut that raised no failure. */
-@@ -170,11 +168,7 @@ export class WebPlayerCutRestart {
-     private place: PlaceAfterCut | null = null;
-     private attempts = 0;
- 
--    /** `hushed`: `WebPlayerCutReturns.hushed`. */
--    constructor(
--        private readonly deps: WebPlayerCutRestartDeps,
--        private readonly hushed: () => boolean
--    ) {}
-+    constructor(private readonly deps: WebPlayerCutRestartDeps) {}
- 
-     /** True when this failure is a cut the film is brought back from. */
-     take(issue: PlaybackDiagnostic): boolean {
-@@ -195,8 +189,10 @@ export class WebPlayerCutRestart {
-             // The silent connection closed at last: its panel is up already.
-             if (this.silent) return true;
-         }
--        if (issue.moment?.paused || this.hushed()) {
--            this.hold(issue);
-+        if (issue.moment?.paused) {
-+            this.held = { issue, at: Date.now() };
-+            this.taken = false;
-+            this.finish('paused');
-             return true;
-         }
-         if (offline) {
-@@ -318,29 +314,11 @@ export class WebPlayerCutRestart {
-         if (!this.blind) this.tries = 0;
-         this.attempts = 0;
-         this.go = go;
--        this.awaited = issue;
-         this.phaseState.set('waiting');
-         this.later(0, (ticket) => this.tryAgain(issue, ticket));
-         return true;
-     }
- 
--    /**
--     * Aurora paused what plays (the PC locked or asleep, its window hidden):
--     * no film starts after it. The one about to is now a film cut during his
--     * pause: it waits for his « Lecture ».
--     */
--    appPaused(): void {
--        if (this.fullState()) return this.dropWait();
--        const phase = this.phaseState();
--        if (phase === null) return;
--        this.dropWait();
--        this.go = null;
--        this.phaseState.set(null);
--        if (phase === 'waiting' && this.awaited) this.hold(this.awaited);
--        // Its connection is open again: paused, it has nothing to ask.
--        else this.finish('paused');
--    }
--
-     /** « Réessayer », or the network back: his start, not this one's. */
-     startedByHand(): void {
-         this.cancel();
-@@ -367,7 +345,9 @@ export class WebPlayerCutRestart {
-     }
- 
-     cancel(): void {
--        this.dropWait();
-+        this.ticket += 1;
-+        if (this.timer !== null) clearTimeout(this.timer);
-+        this.timer = null;
-         this.silent = false;
-         this.taken = false;
-         this.held = null;
-@@ -377,19 +357,6 @@ export class WebPlayerCutRestart {
-         this.finish('left');
-     }
- 
--    private dropWait(): void {
--        this.ticket += 1;
--        if (this.timer !== null) clearTimeout(this.timer);
--        this.timer = null;
--    }
--
--    /** Cut during his pause: nothing said, his « Lecture » starts it. */
--    private hold(issue: PlaybackDiagnostic): void {
--        this.held = { issue, at: Date.now() };
--        this.taken = false;
--        this.finish('paused');
--    }
--
-     private wasCut(issue: PlaybackDiagnostic): boolean {
-         return (
-             this.played &&
-@@ -407,7 +374,6 @@ export class WebPlayerCutRestart {
-         if (this.tries >= CUT_RESTART_DELAYS_MS.length) return false;
-         this.tries += 1;
-         this.attempts += 1;
--        this.awaited = issue;
-         this.phaseState.set('waiting');
-         this.later(delay, (ticket) => this.tryAgain(issue, ticket));
-         return true;
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
-index 5100a728..f0b7bd82 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
-@@ -1,10 +1,4 @@
--import {
--    computed,
--    DestroyRef,
--    effect,
--    inject,
--    type Signal,
--} from '@angular/core';
-+import { computed, effect, type Signal } from '@angular/core';
- import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
- import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
- import { dropHeldPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
-@@ -30,18 +24,7 @@ export interface WebPlayerCutReturns {
-     /** « La chaîne est coupée, je réessaie »; « Arrêter » once it is ours. */
-     readonly channelDown: Signal<boolean>;
-     readonly channelAwaited: Signal<boolean>;
--    /**
--     * 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8: Aurora paused what plays (the PC
--     * locked or asleep, its window hidden), and he started nothing since.
--     * Whatever fails or comes back meanwhile starts nothing by itself: it
--     * would speak behind a locked PC, on the account's only place.
--     */
--    readonly hushed: () => boolean;
-     take(issue: PlaybackDiagnostic): boolean;
--    /** The network is back: true when nothing else is to start. */
--    online(): boolean;
--    /** « Lecture », whichever button gave it. */
--    resumed(): void;
-     recovered(): void;
-     applied(newTitle: boolean): void;
-     heard(event: PlayerTimeUpdate): void;
-@@ -53,10 +36,8 @@ export interface WebPlayerCutReturns {
- export function createWebPlayerCutReturns(
-     deps: WebPlayerCutRestartDeps & WebPlayerLiveReturnDeps
- ): WebPlayerCutReturns {
--    let paused = false;
--    const hushed = () => paused;
--    const film = new WebPlayerCutRestart(deps, hushed);
--    const channel = new WebPlayerLiveReturn(deps, hushed);
-+    const film = new WebPlayerCutRestart(deps);
-+    const channel = new WebPlayerLiveReturn(deps);
-     const channelAwaited = computed(() => channel.phase() === 'waiting');
-     const reconnecting = computed(
-         () =>
-@@ -68,13 +49,6 @@ export function createWebPlayerCutReturns(
-     effect(() => {
-         if (!reconnecting()) dropHeldPictureInPicture();
+@@ -409,7 +408,6 @@ describe('PlaylistRefreshActionService', () => {
+         const activity = TestBed.inject(SourceActivityService);
+         service.refresh(playlist);
+         expect(service.isSourceBusy('busy')).toBe(true);
+-        expect(service.isWorking()).toBe(true);
+         expect(service.isSourceBusy('other')).toBe(false);
+         // One refresh at a time: no other source is offered meanwhile.
+         const other = createPlaylistMeta({
+@@ -426,7 +424,6 @@ describe('PlaylistRefreshActionService', () => {
+         await Promise.resolve();
+         await Promise.resolve();
+         expect(service.isSourceBusy('busy')).toBe(false);
+-        expect(service.isWorking()).toBe(false);
+         expect(activity.isBusy('busy')).toBe(false);
+         expect(service.canRefresh(other)).toBe(true);
      });
--    const unsubscribe = window.electron?.onWindowHiddenToTray?.(() => {
--        // First: the failure they may show starts nothing either.
--        paused = true;
--        film.appPaused();
--        channel.appPaused();
--    });
--    if (unsubscribe) inject(DestroyRef).onDestroy(unsubscribe);
-     return {
-         film,
-         channel,
-@@ -84,29 +58,20 @@ export function createWebPlayerCutReturns(
-         ),
-         channelDown: computed(() => channelAwaited() || channel.noticed()),
-         channelAwaited,
--        hushed,
-         take: (issue) => film.take(issue) || channel.take(issue),
--        online: () => paused || channel.online(),
--        resumed: () => {
--            paused = false;
--            film.resumed();
--        },
-         recovered: () => {
-             film.recovered();
-             channel.recovered();
-         },
-         applied: (newTitle) => {
--            if (newTitle) paused = false;
-             film.applied(newTitle);
-             channel.applied(newTitle);
-         },
-         heard: (event) => {
--            if (event.playing) paused = false;
-             film.heard(event);
-             channel.heard(event.playing);
-         },
-         startedByHand: () => {
--            paused = false;
-             film.startedByHand();
-             channel.startedByHand();
-         },
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts
-index 02bb10c6..3bc0f5a8 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts
-@@ -1,225 +1,27 @@
--import {
--    ComponentFixture,
--    DeferBlockBehavior,
--    TestBed,
--} from '@angular/core/testing';
-+import type { ComponentFixture } from '@angular/core/testing';
- import { By } from '@angular/platform-browser';
--import { StorageMap } from '@ngx-pwa/local-storage';
--import { TranslateModule } from '@ngx-translate/core';
- import {
-     PlaybackDiagnosticCode,
-     PlaybackDiagnosticSource,
-     type PlaybackDiagnostic,
- } from '@iptvnator/playback/util';
--import {
--    ASK_PLACE_AFTER_CUT,
--    NOTE_PLAYBACK_CUT,
--    RuntimeCapabilitiesService,
--    SettingsStore,
--    type PlaceAfterCut,
--} from '@iptvnator/services';
--import type { PlaybackCut } from '@iptvnator/shared/interfaces';
--import { of } from 'rxjs';
--import { FILM_WANTED, type FilmWanted } from '../player-controls/film-wanted';
- import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
--import { ElectronStreamHeadersService } from './electron-stream-headers.service';
--import { WebPlayerReconnectingComponent } from './web-player-reconnecting.component';
--import {
--    StubFullscreenChannelPanelComponent,
--    StubHtmlVideoPlayerComponent,
--} from './web-player-view.spec-stubs';
--import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
-+import { FILM_WANTED, type FilmWanted } from '../player-controls/film-wanted';
-+import { StubHtmlVideoPlayerComponent } from './web-player-view.spec-stubs';
- 
- export const FILM = 'https://example.com/movie/u/p/42.mkv';
--const page = window as unknown as {
--    electron?: {
--        onFilmRedemand: (
--            asked: (url: string, cut: boolean) => Promise<boolean>
--        ) => void;
--        onWindowHiddenToTray: (heard: () => void) => () => void;
--    };
--};
+@@ -1029,28 +1026,6 @@ describe('PlaylistRefreshActionService', () => {
+         ]);
+         expect(service.isRefreshing()).toBe(false);
+         expect(service.canRefresh(item)).toBe(true);
 -
--/**
-- * The player's view with a film in it, built again before each test of the
-- * `describe` that calls it: what its engine and the account say, what he does,
-- * and what is on screen.
-- */
--export function cutFilmView() {
--    let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
--    let fixture: ComponentFixture<WebPlayerViewComponentInstance>;
--    let component: WebPlayerViewComponentInstance;
--    let place: PlaceAfterCut | Error;
--    const failures: string[] = [];
--    const notes: PlaybackCut[] = [];
--    /** What the PC asks before Chromium's own request leaves. */
--    let redemand: (url: string, cut?: boolean) => Promise<boolean>;
--    /** Aurora hidden, the PC locked or asleep: what plays was paused. */
--    let appPaused: () => void;
--    const forgetsAppPaused = jest.fn();
--    const ask = jest.fn(() =>
--        place instanceof Error ? Promise.reject(place) : Promise.resolve(place)
--    );
--
--    beforeAll(async () => {
--        ({ WebPlayerViewComponent } =
--            await import('./web-player-view.component'));
--    });
--
--    beforeEach(async () => {
--        localStorage.removeItem('aurora-stopped-streams');
--        place = 'free';
--        failures.length = 0;
--        notes.length = 0;
--        ask.mockClear();
--        forgetsAppPaused.mockClear();
--        page.electron = {
--            onFilmRedemand: (asked) =>
--                (redemand = (url, cut = true) => asked(url, cut)),
--            onWindowHiddenToTray: (heard) => {
--                appPaused = () => {
--                    heard();
--                    fixture.detectChanges();
--                };
--                return forgetsAppPaused;
--            },
--        };
--        await TestBed.configureTestingModule({
--            deferBlockBehavior: DeferBlockBehavior.Playthrough,
--            imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
--            providers: [
--                { provide: ASK_PLACE_AFTER_CUT, useValue: ask },
--                {
--                    provide: NOTE_PLAYBACK_CUT,
--                    useValue: (cut: PlaybackCut) => notes.push(cut),
--                },
--                {
--                    provide: StorageMap,
--                    useValue: { get: jest.fn(() => of(undefined)) },
--                },
--                {
--                    provide: RuntimeCapabilitiesService,
--                    useValue: { isElectron: true },
--                },
--                {
--                    provide: ElectronStreamHeadersService,
--                    useValue: { apply: jest.fn(() => null), clear: jest.fn() },
--                },
--                {
--                    provide: SettingsStore,
--                    useValue: {
--                        showCaptions: () => false,
--                        webPlayerSharedControls: () => false,
--                    },
--                },
--            ],
--        })
--            .overrideComponent(WebPlayerViewComponent, {
--                set: {
--                    imports: [
--                        PlaybackDiagnosticPanelComponent,
--                        StubFullscreenChannelPanelComponent,
--                        StubHtmlVideoPlayerComponent,
--                        WebPlayerReconnectingComponent,
--                    ],
--                },
--            })
--            .compileComponents();
--
--        fixture = TestBed.createComponent(WebPlayerViewComponent);
--        component = fixture.componentInstance;
--        component.playbackFailed.subscribe((code) => failures.push(code));
--        fixture.componentRef.setInput('playbackSessionKey', 'film-42');
--        show(FILM);
--        await render();
--        jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
--    });
--
--    afterEach(() => {
--        fixture.destroy();
--        delete page.electron;
--        jest.useRealTimers();
--        jest.restoreAllMocks();
--    });
--
--    return {
--        get fixture() {
--            return fixture;
--        },
--        get component() {
--            return component;
--        },
--        /** What the account answers from now on. */
--        set place(answer: PlaceAfterCut | Error) {
--            place = answer;
--        },
--        redemand: (url: string, cut?: boolean) => redemand(url, cut),
--        after,
--        appPaused: () => appPaused(),
--        ask,
--        cut,
--        cutInPause,
--        ends,
--        engineAsks,
--        failures,
--        forgetsAppPaused,
--        notes,
--        panel,
--        player,
--        plays,
--        pressPlay,
--        show,
--        shown,
--        stage,
--        stopButton,
--        wants,
--        words,
--    };
--
--    /** What the engine asks before each of its own tries. */
--    function engineAsks(): Promise<unknown> | undefined {
--        return player().askPlace()?.();
--    }
--
--    function show(streamUrl: string, isLive = false): void {
--        fixture.componentRef.setInput('streamUrl', streamUrl);
--        fixture.componentRef.setInput('playback', {
--            streamUrl,
--            title: 'Film',
--            isLive,
+-        // Idea 111: the accounts page's own refresh never blocks this button,
+-        // but the bar's ring says it too.
+-        const elsewhere = createDeferred<unknown>();
+-        dailyRefresh.updateAccount.mockReturnValue(elsewhere.promise);
+-        const run = TestBed.inject(XtreamRefreshFlowService).refresh(item, {
+-            isBusy: () => false,
+-            begin: jest.fn(),
+-            report: jest.fn(),
+-            end: jest.fn(),
 -        });
--    }
--
--    async function render(): Promise<void> {
--        fixture.detectChanges();
--        await fixture.whenStable();
--        fixture.detectChanges();
--    }
--
--    /**
--     * Lets `ms` pass, the answers and the screen with it. Ten seconds at a
--     * time: in one leap the screen never follows, and a second try goes unseen.
--     */
--    async function after(ms: number): Promise<void> {
--        for (let left = ms; left > 0; left -= 10_000) {
--            await jest.advanceTimersByTimeAsync(Math.min(left, 10_000));
--            fixture.detectChanges();
--        }
--        await jest.advanceTimersByTimeAsync(0);
--        fixture.detectChanges();
--        await jest.advanceTimersByTimeAsync(0);
--        fixture.detectChanges();
--    }
+-        expect(service.isRefreshing()).toBe(false);
+-        expect(service.isWorking()).toBe(true);
+-        elsewhere.resolve({
+-            status: 'done',
+-            outcome: { types: [] },
+-            updateDate: 78,
+-            shrunk: [],
+-            changed: false,
+-        });
+-        await run;
+-        expect(service.isWorking()).toBe(false);
+     });
  
-+/** The screen of a film that plays, then is cut: what it does, what it shows. */
-+export function cutFilmScreen(fixture: () => ComponentFixture<unknown>) {
-     function player(): StubHtmlVideoPlayerComponent {
--        return fixture.debugElement.query(
-+        return fixture().debugElement.query(
-             By.directive(StubHtmlVideoPlayerComponent)
-         ).componentInstance as StubHtmlVideoPlayerComponent;
-     }
- 
-     /** Where its `<video>` stands. */
-     function stage(): HTMLElement {
--        return fixture.debugElement.query(
-+        return fixture().debugElement.query(
-             By.css('[data-test-id="stub-html-player"]')
-         ).nativeElement;
-     }
-@@ -230,12 +32,12 @@ export function cutFilmView() {
-             duration: 8861,
-             playing: true,
-         });
--        fixture.detectChanges();
-+        fixture().detectChanges();
-     }
- 
-     function cut(change: Partial<PlaybackDiagnostic> = {}): void {
-         player().playbackIssue.emit({ ...issue(), ...change });
--        fixture.detectChanges();
-+        fixture().detectChanges();
-     }
- 
-     function cutInPause(): void {
-@@ -253,7 +55,7 @@ export function cutFilmView() {
-     /** « Lecture », as the `<video>` says it: the event does not bubble. */
-     function pressPlay(): void {
-         stage().dispatchEvent(new Event('play'));
--        fixture.detectChanges();
-+        fixture().detectChanges();
-     }
- 
-     /** A button wants the film on: true, it may move at once. */
-@@ -267,23 +69,18 @@ export function cutFilmView() {
-             detail: { go, ...(closed ? { closed } : {}) },
-         });
-         const goes = stage().dispatchEvent(wanted);
--        fixture.detectChanges();
-+        fixture().detectChanges();
-         return goes;
-     }
- 
--    /** Each cut noted: its end, the account's last answer, the tries. */
--    function ends(): unknown[] {
--        return notes.map(({ end, place, attempts }) => [end, place, attempts]);
--    }
--
-     function panel(): PlaybackDiagnosticPanelComponent {
--        return fixture.debugElement.query(
-+        return fixture().debugElement.query(
-             By.directive(PlaybackDiagnosticPanelComponent)
-         ).componentInstance as PlaybackDiagnosticPanelComponent;
-     }
- 
-     function words(): string | undefined {
--        return (fixture.nativeElement as HTMLElement)
-+        return (fixture().nativeElement as HTMLElement)
-             .querySelector('.web-player-reconnecting__text')
-             ?.textContent?.trim()
-             .split('.')
-@@ -291,13 +88,13 @@ export function cutFilmView() {
-     }
- 
-     function stopButton(): HTMLButtonElement | null {
--        return (fixture.nativeElement as HTMLElement).querySelector(
-+        return (fixture().nativeElement as HTMLElement).querySelector(
-             '[data-test-id="player-reconnecting-stop"]'
+     it("stays blocked while the day's update runs from the launch", () => {
+diff --git a/libs/playlist/shared/ui/src/lib/playlist-refresh-action.service.ts b/libs/playlist/shared/ui/src/lib/playlist-refresh-action.service.ts
+index 0d6048c4..3f4341a6 100644
+--- a/libs/playlist/shared/ui/src/lib/playlist-refresh-action.service.ts
++++ b/libs/playlist/shared/ui/src/lib/playlist-refresh-action.service.ts
+@@ -1,4 +1,4 @@
+-import { computed, inject, Injectable, signal } from '@angular/core';
++import { inject, Injectable, signal } from '@angular/core';
+ import { Store } from '@ngrx/store';
+ import { TranslateService } from '@ngx-translate/core';
+ import { MatSnackBar } from '@angular/material/snack-bar';
+@@ -66,10 +66,6 @@ export class PlaylistRefreshActionService {
          );
      }
+     readonly isRefreshing = signal(false);
+-    /** Any refresh he asked for, the accounts page's too (idea 111). */
+-    readonly isWorking = computed(
+-        () => this.isRefreshing() || this.xtreamRefreshFlow.isWorking()
+-    );
+     readonly refreshPreparation = this.refreshPreparationState.asReadonly();
  
-     function shown(): { round: boolean; panel: boolean } {
--        const host = fixture.nativeElement as HTMLElement;
-+        const host = fixture().nativeElement as HTMLElement;
-         return {
-             round: !!host.querySelector('[data-test-id="player-reconnecting"]'),
-             panel: !!host.querySelector(
-@@ -305,6 +102,20 @@ export function cutFilmView() {
-             ),
-         };
-     }
-+
-+    return {
-+        player,
-+        stage,
-+        plays,
-+        cut,
-+        cutInPause,
-+        pressPlay,
-+        wants,
-+        panel,
-+        words,
-+        stopButton,
-+        shown,
-+    };
- }
+     canRefresh(playlist: PlaylistMeta | null): boolean {
+diff --git a/libs/playlist/shared/ui/src/lib/xtream-refresh-flow.service.spec.ts b/libs/playlist/shared/ui/src/lib/xtream-refresh-flow.service.spec.ts
+index 4683b434..f9d2000e 100644
+--- a/libs/playlist/shared/ui/src/lib/xtream-refresh-flow.service.spec.ts
++++ b/libs/playlist/shared/ui/src/lib/xtream-refresh-flow.service.spec.ts
+@@ -416,13 +416,8 @@ describe('XtreamRefreshFlowService', () => {
+         const item = createPlaylistMeta();
+         let heldDuringDelete = false;
+         let runningDuringDelete = false;
+-        let workingDuringDelete = false;
+-        // Read before the deletion, which sends the statuses back to 'idle'.
+-        let hadCatalogAtDelete = false;
+         databaseService.deleteXtreamPlaylistContent.mockImplementationOnce(
+             () => {
+-                workingDuringDelete = service.isWorking();
+-                hadCatalogAtDelete = activity.hadCatalog(item._id);
+                 heldDuringDelete = activity.isBusy(item._id);
+                 runningDuringDelete = service.isRunning(item._id);
+                 return Promise.resolve({
+@@ -437,11 +432,8 @@ describe('XtreamRefreshFlowService', () => {
+         await confirmPromise;
+         expect(heldDuringDelete).toBe(true);
+         expect(runningDuringDelete).toBe(true);
+-        expect(workingDuringDelete).toBe(true);
+-        expect(hadCatalogAtDelete).toBe(true);
+         expect(activity.isBusy(item._id)).toBe(false);
+         expect(service.isRunning(item._id)).toBe(false);
+-        expect(service.isWorking()).toBe(false);
  
- /** What his phone reported on 22 Dec 2026 at 21:24 (#2622). */
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
-index 9ec98840..efe7af53 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
-@@ -95,11 +95,7 @@ export class WebPlayerLiveReturn {
-     private timer: ReturnType<typeof setTimeout> | null = null;
-     private noticeTimer: ReturnType<typeof setTimeout> | null = null;
+         // A delete or another refresh already holds it: nothing runs.
+         const release = activity.begin([item._id]);
+@@ -821,30 +813,23 @@ describe('XtreamRefreshFlowService', () => {
+         });
  
--    /** `hushed`: `WebPlayerCutReturns.hushed`. */
--    constructor(
--        private readonly deps: WebPlayerLiveReturnDeps,
--        private readonly hushed: () => boolean
--    ) {}
-+    constructor(private readonly deps: WebPlayerLiveReturnDeps) {}
+         it('updates in place, asks nothing and leaves alone a type unticked since its import that still holds its catalog (C597 B)', async () => {
+-            const working: boolean[] = [];
+             const { reporter, runs } = createReporter();
+             const item = createPlaylistMeta({ xtreamContentTypes: ['movie'] });
+             // Films ticked; Direct unticked, its channels still stored.
+             databaseService.countContent.mockResolvedValue(
+                 titles({ live: 40, movie: 12 })
+             );
+-            dailyRefresh.updateAccount.mockImplementation(async () => {
+-                working.push(service.isWorking());
+-                return {
+-                    status: 'done',
+-                    outcome: { types: [] },
+-                    updateDate: 1,
+-                    shrunk: [],
+-                    changed: false,
+-                };
++            dailyRefresh.updateAccount.mockResolvedValue({
++                status: 'done',
++                outcome: { types: [] },
++                updateDate: 1,
++                shrunk: [],
++                changed: false,
+             });
  
-     /** The engine lost the channel and starts it again by itself. */
-     engineTries(): void {
-@@ -117,10 +113,7 @@ export class WebPlayerLiveReturn {
-      * those of a channel he closes himself.
-      */
-     letGo(): void {
--        if (!this.deps.isLive()) return;
--        // Paused while its engine tried: nothing tries any more.
--        this.dropNotice();
--        if (this.lost) return;
-+        if (!this.deps.isLive() || this.lost) return;
-         this.lost = true;
-         this.ownStop = true;
-         this.deps.places.letGo(this.deps.notedUrl());
-@@ -158,20 +151,15 @@ export class WebPlayerLiveReturn {
-             this.dropNotice();
-             this.phaseState.set(null);
-             this.fullState.set(true);
--            if (!this.hushed()) this.watchPlace(LIVE_RETURN_FULL_TIMES);
-+            this.watchPlace(LIVE_RETURN_FULL_TIMES);
-             return false;
-         }
-         if (!this.isOutage(issue)) {
-             this.cancel();
-             return false;
-         }
--        this.lose();
--        // Opened again as Aurora paused it, and failed since: his to start.
--        if (this.hushed()) {
--            this.cancel();
--            return false;
--        }
-         this.issue = issue;
-+        this.lose();
-         this.wait();
-         return true;
-     }
-@@ -193,18 +181,6 @@ export class WebPlayerLiveReturn {
-         this.cancel();
-     }
+             // The next one too: it used to ask again every time.
+             await service.refresh(item, reporter);
+             await service.refresh(item, reporter);
+-            // The bar's ring lasts as long as the update (idea 111).
+-            expect(working).toEqual([true, true]);
+-            expect(service.isWorking()).toBe(false);
  
+             expect(dailyRefresh.updateAccount.mock.calls).toEqual([
+                 [item],
+diff --git a/libs/playlist/shared/ui/src/lib/xtream-refresh-flow.service.ts b/libs/playlist/shared/ui/src/lib/xtream-refresh-flow.service.ts
+index 49a171db..59d93dd8 100644
+--- a/libs/playlist/shared/ui/src/lib/xtream-refresh-flow.service.ts
++++ b/libs/playlist/shared/ui/src/lib/xtream-refresh-flow.service.ts
+@@ -1,4 +1,4 @@
+-import { computed, inject, Injectable, Injector, signal } from '@angular/core';
++import { inject, Injectable, Injector, signal } from '@angular/core';
+ import { Router } from '@angular/router';
+ import { Store } from '@ngrx/store';
+ import { TranslateService } from '@ngx-translate/core';
+@@ -142,15 +142,6 @@ export class XtreamRefreshFlowService {
+         new Set()
+     );
+ 
+-    private readonly runs = signal(0);
+-
 -    /**
--     * 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8: hidden in the notification area, the
--     * PC locked or asleep, Aurora paused what plays. A channel still awaited
--     * would speak by itself hours later, on the account's only place.
+-     * Whether « Actualiser » is at work on any account, from the bar or from
+-     * the accounts page: the bar then shows its ring (idea 111). The day's
+-     * update at launch is not one of them, and stays silent (R5).
 -     */
--    appPaused(): void {
--        const phase = this.phaseState();
--        if (phase === 'waiting') this.stop();
--        else if (phase === 'starting') this.cancel();
--        else if (this.fullState()) this.dropWait();
--    }
+-    readonly isWorking = computed(() => this.runs() > 0);
 -
-     /** The network is back: no need to wait for the next try. */
-     online(): boolean {
-         if (this.phaseState() !== 'waiting') return false;
-@@ -240,7 +216,9 @@ export class WebPlayerLiveReturn {
+     /**
+      * Whether a destructive run is in flight for the playlist. Opening the
+      * playlist meanwhile would start its import against a half-deleted
+@@ -251,7 +242,6 @@ export class XtreamRefreshFlowService {
+             mode: 'update',
+         };
+         reporter.begin(run);
+-        this.runs.update((runs) => runs + 1);
+         let reimport = false;
+         // C220 b: the ticked types whose import did not finish, imported on
+         // their own once the finished ones are updated in place.
+@@ -314,7 +304,6 @@ export class XtreamRefreshFlowService {
+             announce = false;
+         } finally {
+             reporter.end(run);
+-            this.runs.update((runs) => runs - 1);
+             if (reimport) this.confirmAndRefresh(item, reporter);
+             else if (importUnfinished)
+                 await this.runRefresh(item, reporter, {
+@@ -466,7 +455,6 @@ export class XtreamRefreshFlowService {
+             mode: 'reimport',
+         };
+         reporter.begin(run);
+-        this.runs.update((runs) => runs + 1);
+         this.setRunning(item._id, true);
+         const release = this.activity.begin([item._id]);
+ 
+@@ -578,7 +566,6 @@ export class XtreamRefreshFlowService {
+             this.setRunning(item._id, false);
+             release();
+             reporter.end(run);
+-            this.runs.update((runs) => runs - 1);
+         }
      }
  
-     cancel(): void {
--        this.dropWait();
-+        this.ticket += 1;
-+        if (this.timer !== null) clearTimeout(this.timer);
-+        this.timer = null;
-         this.issue = null;
-         this.engineFull = false;
-         this.phaseState.set(null);
-@@ -248,12 +226,6 @@ export class WebPlayerLiveReturn {
-         this.dropNotice();
-     }
- 
--    private dropWait(): void {
--        this.ticket += 1;
--        if (this.timer !== null) clearTimeout(this.timer);
--        this.timer = null;
--    }
--
-     private noticeSoon(): void {
-         if (!this.played) return;
-         if (this.noticeTimer !== null || this.noticeState()) return;
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
-index 34583c74..92a40d05 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
-@@ -1,15 +1,44 @@
--import { ComponentFixture, TestBed } from '@angular/core/testing';
-+import {
-+    ComponentFixture,
-+    DeferBlockBehavior,
-+    TestBed,
-+} from '@angular/core/testing';
-+import { StorageMap } from '@ngx-pwa/local-storage';
-+import { TranslateModule } from '@ngx-translate/core';
+@@ -593,7 +580,6 @@ export class XtreamRefreshFlowService {
+                 databaseService: this.databaseService,
+                 pendingRestoreService: this.pendingRestoreService,
+                 injector: this.injector,
+-                activity: this.activity,
+             },
+             item,
+             types
+diff --git a/libs/playlist/shared/ui/src/lib/xtream-refresh-park.ts b/libs/playlist/shared/ui/src/lib/xtream-refresh-park.ts
+index bb0526f1..609e84b7 100644
+--- a/libs/playlist/shared/ui/src/lib/xtream-refresh-park.ts
++++ b/libs/playlist/shared/ui/src/lib/xtream-refresh-park.ts
+@@ -1,7 +1,6 @@
+ import type { Injector } from '@angular/core';
+ import type {
+     DatabaseService,
+-    SourceActivityService,
+     XtreamPendingRestoreService,
+ } from '@iptvnator/services';
  import {
-     PlaybackDiagnosticCode,
-     type PlaybackDiagnostic,
- } from '@iptvnator/playback/util';
--import type { PlaceAfterCut } from '@iptvnator/services';
-+import {
-+    ASK_PLACE_AFTER_CUT,
-+    NOTE_PLAYBACK_CUT,
-+    RuntimeCapabilitiesService,
-+    SettingsStore,
-+    type PlaceAfterCut,
-+} from '@iptvnator/services';
-+import type { PlaybackCut } from '@iptvnator/shared/interfaces';
-+import { of } from 'rxjs';
- import { PictureInPictureTestEnvironment } from '../player-controls/picture-in-picture.spec-helpers';
- import { releaseVideoPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
-+import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
-+import { ElectronStreamHeadersService } from './electron-stream-headers.service';
- import { noteMiniOut } from './film-in-sight';
- import { PlayingStreamsService } from './playing-streams.service';
--import { cutFilmView, FILM, issue } from './web-player-cut.spec-helpers';
--import type { WebPlayerViewComponent } from './web-player-view.component';
-+import { cutFilmScreen, FILM, issue } from './web-player-cut.spec-helpers';
-+import { WebPlayerReconnectingComponent } from './web-player-reconnecting.component';
-+import {
-+    StubFullscreenChannelPanelComponent,
-+    StubHtmlVideoPlayerComponent,
-+} from './web-player-view.spec-stubs';
-+import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
-+
-+const page = window as unknown as {
-+    electron?: {
-+        onFilmRedemand: (
-+            asked: (url: string, cut: boolean) => Promise<boolean>
-+        ) => void;
-+    };
-+};
+@@ -18,7 +17,6 @@ export interface XtreamRefreshParkContext {
+     readonly databaseService: DatabaseService;
+     readonly pendingRestoreService: XtreamPendingRestoreService;
+     readonly injector: Injector;
+-    readonly activity: SourceActivityService;
+ }
  
  /**
-  * 3R-FILM-COUPE-REPART-SEUL-F1 and 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1
-@@ -17,33 +46,102 @@ import type { WebPlayerViewComponent } from './web-player-view.component';
-  * a parent on the same account; the app neither started again nor said why.
-  */
- describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
--    const view = cutFilmView();
-+    let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
-+    let fixture: ComponentFixture<WebPlayerViewComponentInstance>;
-+    let component: WebPlayerViewComponentInstance;
-+    let place: PlaceAfterCut | Error;
-+    let failures: string[];
-+    let notes: PlaybackCut[];
-+    /** What the PC asks before Chromium's own request leaves. */
-+    let redemand: (url: string, cut?: boolean) => Promise<boolean>;
-     const {
--        after,
--        appPaused,
--        ask,
--        cut,
--        cutInPause,
--        ends,
--        engineAsks,
--        failures,
--        forgetsAppPaused,
--        notes,
--        panel,
-         player,
-+        stage,
-         plays,
-+        cut,
-+        cutInPause,
-         pressPlay,
--        redemand,
--        show,
--        shown,
--        stage,
-         wants,
--    } = view;
--    let fixture: ComponentFixture<WebPlayerViewComponent>;
--    let component: WebPlayerViewComponent;
-+        panel,
-+        words,
-+        stopButton,
-+        shown,
-+    } = cutFilmScreen(() => fixture);
-+    const ask = jest.fn(() =>
-+        place instanceof Error ? Promise.reject(place) : Promise.resolve(place)
-+    );
-+
-+    beforeAll(async () => {
-+        ({ WebPlayerViewComponent } =
-+            await import('./web-player-view.component'));
-+    });
-+
-+    beforeEach(async () => {
-+        localStorage.removeItem('aurora-stopped-streams');
-+        place = 'free';
-+        failures = [];
-+        notes = [];
-+        ask.mockClear();
-+        page.electron = {
-+            onFilmRedemand: (asked) =>
-+                (redemand = (url, cut = true) => asked(url, cut)),
-+        };
-+        await TestBed.configureTestingModule({
-+            deferBlockBehavior: DeferBlockBehavior.Playthrough,
-+            imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
-+            providers: [
-+                { provide: ASK_PLACE_AFTER_CUT, useValue: ask },
-+                {
-+                    provide: NOTE_PLAYBACK_CUT,
-+                    useValue: (cut: PlaybackCut) => notes.push(cut),
-+                },
-+                {
-+                    provide: StorageMap,
-+                    useValue: { get: jest.fn(() => of(undefined)) },
-+                },
-+                {
-+                    provide: RuntimeCapabilitiesService,
-+                    useValue: { isElectron: true },
-+                },
-+                {
-+                    provide: ElectronStreamHeadersService,
-+                    useValue: { apply: jest.fn(() => null), clear: jest.fn() },
-+                },
-+                {
-+                    provide: SettingsStore,
-+                    useValue: {
-+                        showCaptions: () => false,
-+                        webPlayerSharedControls: () => false,
-+                    },
-+                },
-+            ],
-+        })
-+            .overrideComponent(WebPlayerViewComponent, {
-+                set: {
-+                    imports: [
-+                        PlaybackDiagnosticPanelComponent,
-+                        StubFullscreenChannelPanelComponent,
-+                        StubHtmlVideoPlayerComponent,
-+                        WebPlayerReconnectingComponent,
-+                    ],
-+                },
-+            })
-+            .compileComponents();
- 
--    beforeEach(() => {
--        ({ fixture, component } = view);
-+        fixture = TestBed.createComponent(WebPlayerViewComponent);
-+        component = fixture.componentInstance;
-+        component.playbackFailed.subscribe((code) => failures.push(code));
-+        fixture.componentRef.setInput('playbackSessionKey', 'film-42');
-+        show(FILM);
-+        await render();
-+        jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
-+    });
-+
-+    afterEach(() => {
-+        fixture.destroy();
-+        delete page.electron;
-+        jest.useRealTimers();
-+        jest.restoreAllMocks();
+@@ -33,21 +31,10 @@ export async function parkCatalogRecovery(
+         databaseService,
+         pendingRestoreService,
+         injector,
+-        activity,
+     }: XtreamRefreshParkContext,
+     item: PlaylistMeta,
+     types: readonly XtreamContentType[]
+ ): Promise<void> {
+-    // Idea 111: read before the deletion sends these statuses back to 'idle',
+-    // so the import that follows is not taken for the account's first.
+-    for (const type of types) {
+-        const status = await databaseService.getXtreamImportStatus(
+-            item._id,
+-            type
+-        );
+-        if (status === 'completed') activity.markCatalogEmptied(item._id);
+-    }
+-
+     // Migrate an older parked favorite list before replacing its state.
+     // A durable receipt prevents replay after an explicit user removal.
+     const pending = pendingRestoreService.getOrThrow(item._id);
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts
+index f1cb8183..e35f5e20 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts
+@@ -217,64 +217,6 @@ describe('withContent loading-cached phase', () => {
+         expect(activity.isBusy('playlist-1')).toBe(false);
      });
  
-     it('starts again at the same second once the account has a place', async () => {
-@@ -92,13 +190,13 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         cut();
-         await after(999);
-         expect(restartCut).not.toHaveBeenCalled();
--        view.place = 'full';
-+        place = 'full';
-         await after(1);
-         expect(shown()).toEqual({ round: false, panel: true });
-         expect(restartCut).not.toHaveBeenCalled();
+-    // Idea 111: only an account's first import covers the app, in the order
+-    // its loading screen lists; any other leaves the pages free and starts
+-    // with the open one (Films, in this store).
+-    it.each<{
+-        account: string;
+-        finished: ContentType[];
+-        emptied: boolean;
+-        isFirst: boolean;
+-        startsWith: ContentType;
+-    }>([
+-        {
+-            account: 'no catalog yet',
+-            finished: [],
+-            emptied: false,
+-            isFirst: true,
+-            startsWith: 'live',
+-        },
+-        {
+-            account: 'one catalog finished',
+-            finished: ['series'],
+-            emptied: false,
+-            isFirst: false,
+-            startsWith: 'movie',
+-        },
+-        {
+-            account: 'a catalog a refresh just emptied',
+-            finished: [],
+-            emptied: true,
+-            isFirst: false,
+-            startsWith: 'movie',
+-        },
+-    ])(
+-        'tells a first import from another: $account',
+-        async ({ finished, emptied, isFirst, startsWith }) => {
+-            databaseService.getXtreamImportStatus.mockImplementation(
+-                async (_playlistId: string, type: ContentType) =>
+-                    finished.includes(type) ? 'completed' : 'idle'
+-            );
+-            if (emptied)
+-                TestBed.inject(SourceActivityService).markCatalogEmptied(
+-                    'playlist-1'
+-                );
+-            const gate = createDeferred<unknown[]>();
+-            dataSource.getContent.mockImplementation(() => gate.promise);
+-
+-            const initialization = store.initializeContent();
+-            await waitForCondition(
+-                () => dataSource.getContent.mock.calls.length === 1
+-            );
+-            expect(store.isFirstImport()).toBe(isFirst);
+-            expect(dataSource.getContent.mock.calls[0][2]).toBe(startsWith);
+-
+-            gate.resolve([]);
+-            await initialization;
+-            expect(store.isFirstImport()).toBe(false);
+-        }
+-    );
+-
+     it('still marks the import as running once a remote phase is reported', async () => {
+         dataSource.getCategories.mockImplementation(
+             (
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec-helpers.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec-helpers.ts
+index 83a56b6d..9a7d5057 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec-helpers.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec-helpers.ts
+@@ -16,7 +16,7 @@ import {
+     XtreamPlaylistData,
+ } from '../../data-sources/xtream-data-source.interface';
+ import { XtreamApiService } from '../../services/xtream-api.service';
+-import type { ContentType, PortalStatusType } from '../../xtream-state';
++import { PortalStatusType } from '../../xtream-state';
+ import { withContent } from './with-content.feature';
  
-         // The place is free again: the panel goes, the film comes.
--        view.place = 'free';
-+        place = 'free';
-         await after(30_000);
-         expect(restartCut).toHaveBeenCalledTimes(1);
-         expect(shown()).toEqual({ round: true, panel: false });
-@@ -220,7 +318,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+ export const TEST_PLAYLIST: XtreamPlaylistData = {
+@@ -107,7 +107,7 @@ export function createContentTestStore(
+             playlistId: TEST_PLAYLIST.id,
+             currentPlaylist: TEST_PLAYLIST,
+             portalStatus: 'active' as PortalStatusType,
+-            selectedContentType: 'vod' as ContentType,
++            selectedContentType: 'vod' as const,
+         }),
+         withMethods((store) => ({
+             async checkPortalStatus(): Promise<PortalStatusType> {
+@@ -119,10 +119,6 @@ export function createContentTestStore(
+             switchPlaylist(playlistId: string): void {
+                 patchState(store, { playlistId });
+             },
+-            /** Simulates the user opening that type's page. */
+-            openPage(selectedContentType: ContentType): void {
+-                patchState(store, { selectedContentType });
+-            },
+         })),
+         withContent()
+     );
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index 3581f28e..c9b491ac 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -118,12 +118,6 @@ export interface ContentState {
+     isLoadingCategories: boolean;
+     isLoadingContent: boolean;
+     isImporting: boolean;
+-    /**
+-     * The running load is the account's first: none of its enabled catalogs
+-     * ever finished an import. Only that one covers the app with the loading
+-     * screen; any other leaves its pages free (idea 111).
+-     */
+-    isFirstImport: boolean;
+     contentLoadStateByType: XtreamContentLoadStateByType;
+     isCancellingImport: boolean;
+     importCount: number;
+@@ -161,7 +155,6 @@ const initialContentState: ContentState = {
+     isLoadingCategories: false,
+     isLoadingContent: false,
+     isImporting: false,
+-    isFirstImport: false,
+     contentLoadStateByType: { ...initialContentLoadStateByType },
+     isCancellingImport: false,
+     importCount: 0,
+@@ -922,13 +915,18 @@ export function withContent() {
+                 }
+             };
+ 
+-            /** The enabled catalogs' import statuses; null when unreadable. */
+-            const readCatalogStatuses = async (
++            /**
++             * Every enabled catalog finished its import, so a saved read that
++             * returns rows is exactly what `loadContent` (Electron data
++             * source) would return. Any doubt — a check that fails — answers
++             * false and keeps the reads one at a time.
++             */
++            const areAllCatalogsWarm = async (
+                 playlistId: string
+-            ): Promise<readonly XtreamImportStatus[] | null> => {
+-                if (!usesSqlite) return null;
++            ): Promise<boolean> => {
++                if (!usesSqlite) return false;
+                 try {
+-                    return await Promise.all(
++                    const statuses = await Promise.all(
+                         importTypes
+                             .filter(isEnabled)
+                             .map((type) =>
+@@ -938,33 +936,12 @@ export function withContent() {
+                                 )
+                             )
+                     );
++                    return statuses.every((status) => status === 'completed');
+                 } catch {
+-                    return null;
++                    return false;
+                 }
+             };
+ 
+-            /**
+-             * Every enabled catalog finished its import, so a saved read that
+-             * returns rows is exactly what `loadContent` (Electron data
+-             * source) would return. Any doubt — a check that fails — answers
+-             * false and keeps the reads one at a time.
+-             */
+-            const areAllCompleted = (
+-                statuses: readonly XtreamImportStatus[] | null
+-            ): boolean => !!statuses?.every((status) => status === 'completed');
+-
+-            /**
+-             * The account already had a catalog: one is finished, or a
+-             * refresh of this session emptied it to import it again (which
+-             * sends its statuses back to 'idle').
+-             */
+-            const hadCatalog = (
+-                playlistId: string,
+-                statuses: readonly XtreamImportStatus[] | null
+-            ): boolean =>
+-                !!statuses?.includes('completed') ||
+-                sourceActivity.hadCatalog(playlistId);
+-
+             /** Shows one type's rows; none while a deferred reload waits. */
+             const publishContentRows = (
+                 type: ContentType,
+@@ -1159,21 +1136,6 @@ export function withContent() {
+                         throwIfImportCancelled(importSessionId);
+                     }
+ 
+-                    // Read beside the categories, which never wait for them:
+-                    // the loading screen learns at once whether this is the
+-                    // account's first import (idea 111).
+-                    const catalogStatuses = readCatalogStatuses(ctx.playlistId);
+-                    void catalogStatuses.then((statuses) => {
+-                        if (store.activeImportSessionId() !== importSessionId)
+-                            return;
+-                        patchState(store, {
+-                            isFirstImport: !hadCatalog(
+-                                ctx.playlistId,
+-                                statuses
+-                            ),
+-                        });
+-                    });
+-
+                     // Electron content persistence maps remote category IDs
+                     // to internal DB category rows, so categories must exist
+                     // before content import starts.
+@@ -1189,7 +1151,6 @@ export function withContent() {
+                         signal: importController.signal,
+                         completedTypes,
+                         warmType,
+-                        catalogStatuses,
+                     });
+                     throwIfImportCancelled(importSessionId);
+ 
+@@ -1326,7 +1287,6 @@ export function withContent() {
+                         () =>
+                             patchState(store, {
+                                 isImporting: false,
+-                                isFirstImport: false,
+                                 isCancellingImport: false,
+                                 importCount: 0,
+                                 importPhase: null,
+@@ -1502,8 +1462,6 @@ export function withContent() {
+                     completedTypes?: Set<ContentType>;
+                     /** Shown by `publishWarmContent`, among `completedTypes`. */
+                     warmType?: ContentType | null;
+-                    /** Already asked by the caller; read here otherwise. */
+-                    catalogStatuses?: ReturnType<typeof readCatalogStatuses>;
+                 }): Promise<void> {
+                     const ctx = getCredentialsFromStore();
+                     if (!ctx) return;
+@@ -1599,10 +1557,7 @@ export function withContent() {
+                             ContentType,
+                             ReturnType<typeof readSavedContent>
+                         >();
+-                        const statuses = await (options?.catalogStatuses ??
+-                            readCatalogStatuses(ctx.playlistId));
+-                        const isWarmStart = areAllCompleted(statuses);
+-                        if (isWarmStart) {
++                        if (await areAllCatalogsWarm(ctx.playlistId)) {
+                             for (const type of importTypes.filter(isEnabled)) {
+                                 if (alreadyLoaded.has(type)) continue;
+                                 const read = readSavedContent(
+@@ -1642,33 +1597,9 @@ export function withContent() {
+                             );
+                         };
+                         const freshTypes: ContentType[] = [];
+-                        // Idea 111: with the pages free while the account
+-                        // imports again, the open one fills first — looked up
+-                        // at each turn, so it follows the user. A first import
+-                        // keeps the order its loading screen lists, a warm
+-                        // start the one of its reads.
+-                        const openPageFirst =
+-                            !isWarmStart &&
+-                            hadCatalog(ctx.playlistId, statuses);
+-                        const pending = importTypes.filter(
+-                            (type) =>
+-                                isEnabled(type) &&
+-                                (type === options?.warmType ||
+-                                    !alreadyLoaded.has(type))
+-                        );
+-                        while (pending.length) {
++                        for (const type of importTypes) {
+                             throwIfImportCancelled(options?.importSessionId);
+-                            const openPage = openPageFirst
+-                                ? pending.indexOf(
+-                                      getPortalStore().selectedContentType?.() ??
+-                                          pending[0]
+-                                  )
+-                                : 0;
+-                            const [type] = pending.splice(
+-                                Math.max(openPage, 0),
+-                                1
+-                            );
+-                            const isLast = pending.length === 0;
++                            if (!isEnabled(type)) continue;
+                             if (type === options?.warmType) {
+                                 addStatusRewrite(
+                                     setImportStatus(
+@@ -1677,12 +1608,13 @@ export function withContent() {
+                                         'completed'
+                                     )
+                                 );
+-                                if (isLast)
++                                if (type === 'series')
+                                     patchState(store, {
+                                         isLoadingContent: false,
+                                     });
+                                 continue;
+                             }
++                            if (alreadyLoaded.has(type)) continue;
+                             setActiveImportProgress(type);
+                             const savedContent = await savedReads.get(type);
+                             const content = savedContent?.length
+@@ -1702,7 +1634,7 @@ export function withContent() {
+                             }
+                             options?.completedTypes?.add(type);
+                             publishContentRows(type, ctx.playlistId, content);
+-                            if (isLast)
++                            if (type === 'series')
+                                 patchState(store, { isLoadingContent: false });
+                         }
+                         await Promise.all(statusRewrites);
+@@ -1844,9 +1776,7 @@ export function withContent() {
+                         hasCancelledPlaylistInitializationLock(
+                             ctx.playlistId
+                         ) ||
+-                        !areAllCompleted(
+-                            await readCatalogStatuses(ctx.playlistId)
+-                        ) ||
++                        !(await areAllCatalogsWarm(ctx.playlistId)) ||
+                         getCredentialsFromStore()?.playlistId !== ctx.playlistId
+                     ) {
+                         return;
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
+index 91b131c2..daf7223d 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
+@@ -219,23 +219,11 @@ describe('withContent warm start reads the saved catalogs together', () => {
+         );
      });
  
-     it('starts nothing while somebody holds the place, and says « Compte plein »', async () => {
--        view.place = 'full';
-+        place = 'full';
-         plays(2918);
-         cut();
-         await after(1_000);
-@@ -241,7 +339,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         // pocket, the phone's screen off.
-         await after(30_000);
-         expect(component.reloadToken()).toBe(0);
--        view.place = 'free';
-+        place = 'free';
-         const screen = jest
-             .spyOn(document, 'visibilityState', 'get')
-             .mockReturnValue('hidden');
-@@ -290,13 +388,13 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-             'starts again by itself in %s once the place is free, never once it is closed',
-             async (_, opens, closes) => {
-                 opens();
--                view.place = 'full';
-+                place = 'full';
-                 plays(2918);
-                 cut();
-                 await after(1_000);
-                 expect(shown()).toEqual({ round: false, panel: true });
+-    // Idea 111: the account has a catalog, so its pages stay free: the open
+-    // one is read first, and the next turn follows him to another page.
+-    it('keeps the reads one after the other when a catalog is not fully imported, the open page first', async () => {
++    it('keeps the reads one after the other when a catalog is not fully imported', async () => {
+         databaseService.getXtreamImportStatus.mockImplementation(
+             async (_playlistId: string, type: StreamType) =>
+                 type === 'series' ? 'idle' : 'completed'
+         );
+-        store.openPage('live');
+-        const loading: boolean[] = [];
+-        dataSource.getContent.mockImplementation(
+-            (_playlistId: string, _credentials: unknown, type: StreamType) => {
+-                loading.push(store.isLoadingContent());
+-                return type === 'live'
+-                    ? liveGate.promise
+-                    : Promise.resolve(ROWS[type]);
+-            }
+-        );
  
--                view.place = 'free';
-+                place = 'free';
-                 closes();
-                 await after(30_000);
-                 expect(component.reloadToken()).toBe(0);
-@@ -333,144 +431,9 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+         const initialization = store.initializeContent();
+         await waitForCondition(
+@@ -245,20 +233,15 @@ describe('withContent warm start reads the saved catalogs together', () => {
+         expect(typesOf(dataSource.getContent, 2)).toEqual(['live']);
+         expect(dataSource.getCachedContent).not.toHaveBeenCalled();
+ 
+-        store.openPage('series');
+         liveGate.resolve(LIVE);
+         await initialization;
+ 
+         expect(typesOf(dataSource.getContent, 2)).toEqual([
+             'live',
+-            'series',
+             'movie',
++            'series',
+         ]);
+         expect(store.serialStreams()).toEqual(SERIES);
+-        expect(store.vodStreams()).toEqual(MOVIES);
+-        // Loading until the last of them, whichever it is.
+-        expect(loading).toEqual([true, true, true]);
+-        expect(store.isLoadingContent()).toBe(false);
+     });
+ 
+     it('hands an empty saved read back to the provider path, in its turn', async () => {
+diff --git a/libs/services/src/lib/source-activity.service.spec.ts b/libs/services/src/lib/source-activity.service.spec.ts
+index 5c351a1c..a9eced15 100644
+--- a/libs/services/src/lib/source-activity.service.spec.ts
++++ b/libs/services/src/lib/source-activity.service.spec.ts
+@@ -53,13 +53,4 @@ describe('SourceActivityService coordination', () => {
+         expect(activity.isLeaving('gone')).toBe(false);
+         expect(activity.leavingIds().size).toBe(0);
+     });
+-
+-    it('remembers for the session that a refresh emptied a finished catalog (idea 111)', () => {
+-        const activity = TestBed.inject(SourceActivityService);
+-        expect(activity.hadCatalog('source')).toBe(false);
+-        activity.markCatalogEmptied('source');
+-        expect(activity.hadCatalog('source')).toBe(true);
+-        expect(activity.hadCatalog('other')).toBe(false);
+-        expect(activity.isBusy('source')).toBe(false);
+-    });
+ });
+diff --git a/libs/services/src/lib/source-activity.service.ts b/libs/services/src/lib/source-activity.service.ts
+index c23aa45a..503255b8 100644
+--- a/libs/services/src/lib/source-activity.service.ts
++++ b/libs/services/src/lib/source-activity.service.ts
+@@ -6,21 +6,6 @@ export class SourceActivityService {
+     private readonly counts = signal<ReadonlyMap<string, number>>(new Map());
+     private readonly waiters = new Set<() => void>();
+     private readonly leaving = signal<ReadonlySet<string>>(new Set());
+-    private readonly emptied = new Set<string>();
+-
+-    /**
+-     * Idea 111: a refresh is about to empty this source's finished catalog.
+-     * Its import statuses then read like a new source's, but its pages stay
+-     * free: the loading screen is for a first import only.
+-     */
+-    markCatalogEmptied(id: string): void {
+-        this.emptied.add(id);
+-    }
+-
+-    /** Whether the source had a finished catalog earlier in this session. */
+-    hadCatalog(id: string): boolean {
+-        return this.emptied.has(id);
+-    }
+ 
+     /**
+      * 3B-SUPPR-COMPTE-BLOQUE (Hugo, 3 Dec 2026 at 19:25: « c'est pas instant
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.html
+index f6c17885..82ec7bed 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.html
+@@ -7,7 +7,7 @@
+     [class.is-settings-route]="isSettingsRoute()"
+     [appLayoutSlide]="leadingNavigationKey()"
+     [layoutSlideRecordOn]="controlsLayoutKey()"
+-    layoutSlideTargets=".context-drawer-toggle, .search-field, .search-loupe--page, .header-work-ring, .header-actions"
++    layoutSlideTargets=".context-drawer-toggle, .search-field, .search-loupe--page, .header-actions"
+ >
+     <!-- "Retour": a page's own Back, or the history one off the bar's
+          screens. Under the bar at its left edge (in the header row on
+@@ -151,31 +151,6 @@
+         </label>
+     }
+ 
+-    <!-- An account at work, its pages left free (idea 111), in Settings
+-         too: the import's ring opens the loading screen; an update in place
+-         has no number, its ring only turns. -->
+-    @if (shownWorkRing(); as ring) {
+-        @if (ring.percent !== null) {
+-            <button
+-                type="button"
+-                class="bar-round header-work-ring"
+-                data-test-id="workspace-work-ring"
+-                [style.--work-ring]="ring.percent + '%'"
+-                (click)="workRingOpened.emit()"
+-                [matTooltip]="workRingText()"
+-                [attr.aria-label]="workRingText()"
+-            ></button>
+-        } @else {
+-            <span
+-                class="bar-round header-work-ring header-work-ring--turning"
+-                role="progressbar"
+-                data-test-id="workspace-work-ring"
+-                [matTooltip]="workRingText()"
+-                [attr.aria-label]="workRingText()"
+-            ></span>
+-        }
+-    }
+-
+     <div class="header-actions">
+         @if (!isSettingsRoute()) {
+             @if (headerSidebarToggle(); as sidebarToggle) {
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
+index b9acefcb..d82fecd7 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
+@@ -75,59 +75,6 @@
+     color: var(--app-selection-text-color, #b9a8ff);
+ }
+ 
+-// The account at work (idea 111): the arc is the import's share; an update
+-// in place has none, and a quarter of the ring turns. A typed property: the
+-// arc slides from one percentage to the next.
+-@property --work-ring {
+-    syntax: '<percentage>';
+-    inherits: true;
+-    initial-value: 25%;
+-}
+-
+-.header-work-ring::before {
+-    width: 20px;
+-    height: 20px;
+-    border-radius: 50%;
+-    background: conic-gradient(
+-        var(--app-selection-text-color, #b9a8ff) var(--work-ring),
+-        color-mix(in srgb, var(--bar-text, #eeeef2) 20%, transparent) 0
+-    );
+-    mask: radial-gradient(
+-        farthest-side,
+-        transparent calc(100% - 3px),
+-        #000 calc(100% - 2.5px)
+-    );
+-    transition: --work-ring 240ms linear;
+-    content: '';
+-}
+-
+-// Not a button: the round stays still under the mouse, its arc turns.
+-.header-work-ring--turning {
+-    &,
+-    &:hover {
+-        background: color-mix(
+-            in srgb,
+-            var(--bar-text, #eeeef2) 10%,
+-            transparent
+-        );
+-        cursor: default;
+-    }
+-
+-    &::before {
+-        animation: header-work-ring-turn 900ms linear infinite;
+-
+-        @media (prefers-reduced-motion: reduce) {
+-            animation: none;
+-        }
+-    }
+-}
+-
+-@keyframes header-work-ring-turn {
+-    to {
+-        transform: rotate(360deg);
+-    }
+-}
+-
+ // "Retour" (the old `.globalBack`): a pill 4px under the bar, 24px from the
+ // window's left edge; the page below keeps its room (`has-back`, shell).
+ .header-back {
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.spec.ts
+index 98a5e7d7..197e25e4 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.spec.ts
+@@ -574,50 +574,6 @@ describe('WorkspaceShellHeaderComponent', () => {
          });
      });
  
--    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8: the PC locked, asleep, or Aurora
--    // hidden; without these, the film spoke by itself behind the lock.
--    describe('once Aurora paused what plays', () => {
--        it('a film about to start again waits for his « Lecture », and asks then', async () => {
--            plays(2918);
--            cut();
--            appPaused();
--            expect(shown()).toEqual({ round: false, panel: false });
--            window.dispatchEvent(new Event('online'));
--            await after(3_600_000);
--            expect(ask).not.toHaveBeenCalled();
--            expect(component.reloadToken()).toBe(0);
--            expect(notes).toEqual([expect.objectContaining({ end: 'paused' })]);
+-    // Idea 111: the account at work, while its pages stay free.
+-    it('draws a ring for the account at work: with a number it opens the loading screen, without it only turns', () => {
+-        const ring = () =>
+-            fixture.nativeElement.querySelector(
+-                '[data-test-id="workspace-work-ring"]'
+-            ) as HTMLElement | null;
+-        const show = (percent: number | null, label: string) => {
+-            fixture.componentRef.setInput('workRing', { percent, label });
+-            fixture.detectChanges();
+-        };
+-        const opened = jest.fn();
+-        component.workRingOpened.subscribe(opened);
+-        // Settings hides the live page's buttons, never this one.
+-        fixture.componentRef.setInput('isSettingsRoute', true);
+-        fixture.detectChanges();
+-        expect(ring()).toBeNull();
+-        const layout = component.controlsLayoutKey();
 -
--            pressPlay();
--            await after(0);
--            expect(ask).toHaveBeenCalledTimes(1);
--            expect(component.reloadToken()).toBe(1);
--            expect(component.effectiveStartTime()).toBe(2918);
--        });
+-        show(37, 'Saving…');
+-        expect(ring()?.tagName).toBe('BUTTON');
+-        expect(ring()?.style.getPropertyValue('--work-ring')).toBe('37%');
+-        expect(ring()?.getAttribute('aria-label')).toBe('Saving… 37\u00a0%');
+-        expect(
+-            fixture.debugElement
+-                .query(By.css('.header-work-ring'))
+-                .injector.get(MatTooltip).message
+-        ).toBe('Saving… 37\u00a0%');
+-        // The controls after it are recorded where it moves them.
+-        expect(component.controlsLayoutKey()).not.toBe(layout);
+-        ring()?.click();
+-        expect(opened).toHaveBeenCalledTimes(1);
 -
--        it('a film that was opening again, and fails since, waits too', async () => {
--            plays(2918);
--            cut();
--            await after(1_000);
--            expect(component.reloadToken()).toBe(1);
--            appPaused();
--            expect(shown()).toEqual({ round: false, panel: false });
--            cut();
--            await after(3_600_000);
--            expect(ask).toHaveBeenCalledTimes(1);
--            expect(component.reloadToken()).toBe(1);
--            // One cut, noted once.
--            expect(notes).toHaveLength(1);
--            expect(failures).toEqual([]);
+-        show(null, 'Updating…');
+-        expect(ring()?.tagName).toBe('SPAN');
+-        expect(ring()?.getAttribute('role')).toBe('progressbar');
+-        expect(ring()?.getAttribute('aria-label')).toBe('Updating…');
+-        ring()?.click();
+-        expect(opened).toHaveBeenCalledTimes(1);
 -
--            pressPlay();
--            await after(0);
--            expect(component.reloadToken()).toBe(2);
--        });
--
--        it('the network back starts no film it had cut; « Réessayer » does', async () => {
--            const network = jest
--                .spyOn(navigator, 'onLine', 'get')
--                .mockReturnValue(false);
--            plays(2918);
--            cut();
--            expect(shown().panel).toBe(true);
--            appPaused();
--            network.mockReturnValue(true);
--            window.dispatchEvent(new Event('online'));
--            await after(60_000);
--            expect(component.reloadToken()).toBe(0);
--
--            component.retryPlayback();
--            await after(0);
--            expect(component.reloadToken()).toBe(1);
--            // His again: the next one is brought back as before.
--            plays(2918);
--            cut();
--            await after(1_000);
--            expect(component.reloadToken()).toBe(2);
--        });
--
--        it('no other source is tried for a film that fails; one he starts is as before', async () => {
--            appPaused();
--            cut({ httpStatus: 404 });
--            expect(shown().panel).toBe(true);
--            expect(component.pausedByAurora()).toBe(true);
--            expect(failures).toEqual([]);
--
--            component.retryPlayback();
--            await after(0);
--            cut({ httpStatus: 404 });
--            expect(failures).toEqual([PlaybackDiagnosticCode.NetworkError]);
--        });
--
--        it('his « Lecture » on what was only paused: a cut after it is brought back', async () => {
--            plays(2918);
--            appPaused();
--            pressPlay();
--            cut();
--            expect(shown()).toEqual({ round: true, panel: false });
--            await after(1_000);
--            expect(component.reloadToken()).toBe(1);
--        });
--
--        it.each<[string, () => void]>([
--            ['pictures, whatever started them', () => plays(2919)],
--            [
--                'another film',
--                () => show('https://example.com/movie/u/p/43.mkv'),
--            ],
--        ])('%s: what plays is his again', async (_, starts) => {
--            plays(2918);
--            appPaused();
--            starts();
--            await after(0);
--            expect(component.pausedByAurora()).toBe(false);
--        });
--
--        it('a film asleep that he wanted on, not gone yet, waits too', async () => {
--            const go = jest.fn();
--            plays(2918);
--            expect(wants(go)).toBe(false);
--            appPaused();
--            await after(60_000);
--            expect(ask).not.toHaveBeenCalled();
--
--            pressPlay();
--            await after(0);
--            expect(component.reloadToken()).toBe(1);
--            expect(go).not.toHaveBeenCalled();
--        });
+-        fixture.componentRef.setInput('workRing', null);
+-        fixture.detectChanges();
+-        expect(ring()).toBeNull();
 -    });
 -
-     // Its own place is still counted 302 s after the server closed it.
--    it('« Compte plein » asks no more once Aurora paused what plays', async () => {
--        view.place = 'full';
--        plays(5);
--        cut();
--        await after(1_000);
--        expect(component.accountFull()).toBe(true);
--        ask.mockClear();
--        appPaused();
--        view.place = 'free';
--        await after(600_000);
--        expect(ask).not.toHaveBeenCalled();
--        expect(component.reloadToken()).toBe(0);
--        expect(component.accountFull()).toBe(true);
--
--        forgetsAppPaused.mockClear();
--        fixture.destroy();
--        expect(forgetsAppPaused).toHaveBeenCalledTimes(1);
--    });
--
-     it('asks six minutes, longer than its own place is counted; « Réessayer » stays his', async () => {
--        view.place = 'full';
-+        place = 'full';
-         plays(2918);
-         cut();
-         await after(1_000);
-@@ -479,7 +442,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         for (let asked = 0; asked < 3; asked++) await after(30_000);
-         expect(ask).toHaveBeenCalledTimes(1 + 12);
+     it('hides a yielding Back only in the phone layout', () => {
+         const styleSource = readFileSync(
+             join(__dirname, 'workspace-shell-header.component.scss'),
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.ts
+index b936c014..cdb11008 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.ts
+@@ -21,7 +21,6 @@ import {
+     GUIDE_ACTION_IDS,
+     WorkspaceHeaderSidebarToggle,
+ } from '../../services/helpers/workspace-shell-constants';
+-import type { AuroraWorkRing } from '../../services/helpers/aurora-loading-screen';
+ import { touchPhone } from '../../services/helpers/touch-phone';
+ import { LayoutSlideDirective } from '../../layout-slide.directive';
  
--        view.place = 'free';
-+        place = 'free';
-         await after(120_000);
-         expect(component.reloadToken()).toBe(0);
-         component.retryPlayback();
-@@ -494,7 +457,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-     ])(
-         'never starts on a doubt: an account that %s spends the tries',
-         async (_, answer) => {
--            view.place = answer;
-+            place = answer;
-             plays(60);
-             cut();
-             await after(1_000);
-@@ -518,7 +481,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+@@ -104,11 +103,6 @@ export class WorkspaceShellHeaderComponent {
+      */
+     readonly showContextDrawerToggle = input(false);
+     readonly isContextDrawerOpen = input(false);
+-    /**
+-     * An account at work while its pages stay free (idea 111): the import's
+-     * percentage, or none for an update in place. Null when nothing works.
+-     */
+-    readonly workRing = input<AuroraWorkRing | null>(null);
+ 
+     /** A phone held upright, followed when it turns (`TOUCH_PHONE_MEDIA`). */
+     private readonly phone = touchPhone();
+@@ -126,18 +120,6 @@ export class WorkspaceShellHeaderComponent {
+             : action;
+     });
+ 
+-    /** Not on a phone: it has no loading screen for the ring to open. */
+-    readonly shownWorkRing = computed(() =>
+-        this.phone() ? null : this.workRing()
+-    );
+-    readonly workRingText = computed(() => {
+-        const ring = this.shownWorkRing();
+-        if (!ring) return '';
+-        return ring.percent === null
+-            ? ring.label
+-            : `${ring.label} ${ring.percent}\u00a0%`;
+-    });
+-
+     /**
+      * The bar's search: not on a titled screen (its mock-up draws none),
+      * nor where the page owns the query; Settings search needs no playlist.
+@@ -181,7 +163,7 @@ export class WorkspaceShellHeaderComponent {
+     /** Everything else that moves the controls; recorded, not slid. */
+     readonly controlsLayoutKey = computed(
+         () =>
+-            `${this.isSettingsRoute()}|${this.hasNoPlaylists()}|${this.searchOwnedByPage()}|${this.searchPageLoupe()}|${this.headerSidebarToggle() !== null}|${this.shownShortcut() !== null}|${this.shownWorkRing() !== null}`
++            `${this.isSettingsRoute()}|${this.hasNoPlaylists()}|${this.searchOwnedByPage()}|${this.searchPageLoupe()}|${this.headerSidebarToggle() !== null}|${this.shownShortcut() !== null}`
      );
  
-     it('with no account to ask, three tries for the whole film', async () => {
--        view.place = 'unknown';
-+        place = 'unknown';
-         plays(60);
-         for (let cuts = 1; cuts <= 3; cuts++) {
-             cut();
-@@ -594,7 +557,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+     readonly backRequested = output<void>();
+@@ -192,8 +174,6 @@ export class WorkspaceShellHeaderComponent {
+     readonly headerShortcutRequested = output<void>();
+     readonly headerSidebarToggleRequested = output<void>();
+     readonly contextDrawerToggleRequested = output<void>();
+-    /** The ring's click: the loading screen, for its detail and its stop. */
+-    readonly workRingOpened = output<void>();
+ 
+     focusSearchInput(options: { select?: boolean } = {}): void {
+         const inputElement = this.searchInput()?.nativeElement;
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts
+index 93945cf3..6170f4fb 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts
+@@ -290,12 +290,7 @@ describe('the magnifier on a phone held upright', () => {
+         const host = await render({
+             searchOpensPage: true,
+             showContextDrawerToggle: true,
+-            workRing: { percent: 37, label: 'Enregistrement…' },
          });
+-        // A phone has no loading screen for the PC's ring to open.
+-        expect(
+-            host.querySelector('[data-test-id="workspace-work-ring"]')
+-        ).toBeNull();
  
-         it('says « Compte plein » at his « Lecture » only, and never starts before it', async () => {
--            view.place = 'full';
-+            place = 'full';
-             plays(60);
-             // On the PC, the account is asked as the film is cut, and the
-             // player says that cut itself.
-@@ -605,29 +568,29 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-             expect(shown()).toEqual({ round: false, panel: false });
-             expect(component.accountFull()).toBe(false);
-             expect(await redemand(FILM)).toBe(false);
--            view.place = 'free';
-+            place = 'free';
-             await after(120_000);
-             expect(ask).toHaveBeenCalledTimes(1);
-             expect(component.reloadToken()).toBe(0);
+         const loupe = host.querySelector<HTMLButtonElement>(
+             'button.search-loupe'
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/aurora-loading-screen.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/aurora-loading-screen.spec.ts
+index 76d7fc28..6c95af7e 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/aurora-loading-screen.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/aurora-loading-screen.spec.ts
+@@ -17,7 +17,6 @@ const base: AuroraLoadingStepsInput = {
+     preparing: false,
+     hadPreparation: false,
+     ready: false,
+-    inOrder: true,
+ };
  
--            view.place = 'full';
-+            place = 'full';
-             pressPlay();
-             await after(0);
-             expect(shown()).toEqual({ round: false, panel: true });
-             expect(component.accountFull()).toBe(true);
-             expect(component.reloadToken()).toBe(0);
-             // He wants it playing now: the place free, it starts by itself.
--            view.place = 'free';
-+            place = 'free';
-             await after(30_000);
-             expect(component.reloadToken()).toBe(1);
-         });
- 
-         it('forgets what the account said during the pause', async () => {
--            view.place = 'full';
-+            place = 'full';
-             plays(60);
-             await redemand(FILM);
-             cutInPause();
--            view.place = 'free';
-+            place = 'free';
-             pressPlay();
-             await after(0);
-             plays(60);
-@@ -718,7 +681,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         });
- 
-         it('says « Compte plein » without a request, then starts once the place is free', async () => {
--            view.place = 'full';
-+            place = 'full';
-             plays(2918);
-             const go = jest.fn();
-             wants(go);
-@@ -727,7 +690,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-             expect(component.accountFull()).toBe(true);
-             // A key of his headphones, under the panel.
-             expect(wants(go)).toBe(false);
--            view.place = 'free';
-+            place = 'free';
-             await after(30_000);
-             expect(component.reloadToken()).toBe(1);
-             expect(component.effectiveStartTime()).toBe(2918);
-@@ -741,13 +704,13 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         });
- 
-         it('waits for an account that does not answer; left meanwhile, it moves no more', async () => {
--            view.place = 'unreachable';
-+            place = 'unreachable';
-             plays(60);
-             const go = jest.fn();
-             wants(go);
-             await after(0);
-             expect(go).not.toHaveBeenCalled();
--            view.place = 'free';
-+            place = 'free';
-             await after(1_000);
-             expect(go).toHaveBeenCalledTimes(1);
- 
-@@ -811,7 +774,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
- 
-     it('gives the place back to nobody it is not: a cut film is not ours', async () => {
-         const streams = TestBed.inject(PlayingStreamsService);
--        view.place = 'full';
-+        place = 'full';
-         plays(60);
-         expect(streams.placesHeld()).toEqual([FILM]);
-         cut();
-@@ -870,7 +833,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-             expect(streams.placesHeld()).toEqual([FILM]);
-             expect(notes).toEqual([]);
- 
--            view.place = 'full';
-+            place = 'full';
-             jest.spyOn(player(), 'letGoOfCutFilm').mockImplementation(cut);
-             expect(await redemand(FILM, false)).toBe(false);
-             expect(component.accountFull()).toBe(true);
-@@ -878,7 +841,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         });
- 
-         it('is dropped while somebody holds the place: « Compte plein » at once', async () => {
--            view.place = 'full';
-+            place = 'full';
-             plays(2918);
-             // The player says it at once: Chromium might try thirty times.
-             jest.spyOn(player(), 'letGoOfCutFilm').mockImplementation(cut);
-@@ -892,19 +855,19 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-             expect(ask).toHaveBeenCalledTimes(1);
- 
-             // The place is free: started again, its first request unasked.
--            view.place = 'free';
-+            place = 'free';
-             await after(30_000);
-             expect(component.reloadToken()).toBe(1);
-             expect(ask).toHaveBeenCalledTimes(2);
-             expect(await redemand(FILM)).toBe(true);
-             expect(ask).toHaveBeenCalledTimes(2);
-             // Cut once more before its first picture: asked.
--            view.place = 'full';
-+            place = 'full';
-             expect(await redemand(FILM)).toBe(false);
-         });
- 
-         it('« Réessayer » leaves unasked: his own choice', async () => {
--            view.place = 'full';
-+            place = 'full';
-             plays(2918);
-             await redemand(FILM);
-             cut();
-@@ -926,7 +889,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         });
- 
-         it('waits for an account that does not answer, thirty seconds, the film playing on', async () => {
--            view.place = 'unreachable';
-+            place = 'unreachable';
-             plays(60);
-             const said = jest.fn();
-             const letGo = jest.spyOn(player(), 'letGoOfCutFilm');
-@@ -934,12 +897,12 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-             await after(10_000);
-             expect(said).not.toHaveBeenCalled();
-             expect(shown()).toEqual({ round: false, panel: false });
--            view.place = 'free';
-+            place = 'free';
-             await after(1_000);
-             expect(said).toHaveBeenCalledWith(true);
- 
-             plays(90);
--            view.place = 'unreachable';
-+            place = 'unreachable';
-             void redemand(FILM).then(said);
-             await after(31_000);
-             expect(said).toHaveBeenLastCalledWith(false);
-@@ -948,7 +911,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         });
- 
-         it('is dropped once the film is left, or shown as cut meanwhile', async () => {
--            view.place = 'unreachable';
-+            place = 'unreachable';
-             plays(60);
-             const said = jest.fn();
-             void redemand(FILM).then(said);
-@@ -956,7 +919,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-             // Nothing left to play: the player's own count says it.
-             cut();
-             expect(shown()).toEqual({ round: true, panel: false });
--            view.place = 'free';
-+            place = 'free';
-             await after(600);
-             expect(said).toHaveBeenCalledWith(false);
-             expect(await redemand(FILM)).toBe(false);
-@@ -983,16 +946,378 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-                 },
-             ],
-         ])('goes on as before for %s', async (_, given) => {
--            view.place = 'full';
-+            place = 'full';
-             given();
-             expect(await redemand(FILM)).toBe(true);
-             expect(ask).not.toHaveBeenCalled();
-         });
+ const states = (input: Partial<AuroraLoadingStepsInput>) =>
+@@ -73,33 +72,6 @@ describe('Aurora loading screen steps', () => {
+         ).toEqual(['live:current', 'vod:done', 'series:waiting']);
      });
  
-+    // IDEE-46: a channel down longer than its engine tries.
-+    describe('a channel its engine gave up on', () => {
-+        const CHANNEL = 'https://example.com/live/u/p/7.ts';
-+
-+        beforeEach(async () => {
-+            show(CHANNEL, true);
-+            await after(0);
-+            plays(5);
+-    // Idea 111: an account imported again starts with the open page, and
+-    // what it still holds is about to be replaced.
+-    it('takes only what is ready as done when the import starts with the open page', () => {
+-        expect(states({ inOrder: false, activeType: 'series' })).toEqual([
+-            'live:waiting',
+-            'vod:waiting',
+-            'series:current',
+-        ]);
+-        const preparing = buildAuroraLoadingSteps({
+-            ...base,
+-            inOrder: false,
+-            loadStates: { live: 'ready', vod: 'ready', series: 'ready' },
+-            received: { live: 64, vod: 250, series: 12 },
+-            preparing: true,
+-            current: 3,
+-            total: 4,
+-        });
+-        expect(preparing.map((s) => `${s.key}:${s.state}`)).toEqual([
+-            'prepare:current',
+-            'live:waiting',
+-            'vod:waiting',
+-            'series:waiting',
+-        ]);
+-        // Three quarters of the first of four steps.
+-        expect(auroraLoadingPercent(preparing, false)).toBe(18);
+-    });
+-
+     it('never shows a count it does not have', () => {
+         const steps = buildAuroraLoadingSteps({ ...base, activeType: 'vod' });
+         expect(steps[0].count).toBeNull();
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/aurora-loading-screen.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/aurora-loading-screen.ts
+index 59ad77e6..5f6065c7 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/aurora-loading-screen.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/aurora-loading-screen.ts
+@@ -59,21 +59,9 @@ export interface AuroraLoadingStepsInput {
+     /** A refresh preparation ran earlier while this screen was up. */
+     readonly hadPreparation: boolean;
+     readonly ready: boolean;
+-    /** The loop runs in `IMPORT_ORDER`: a first import only (idea 111). */
+-    readonly inOrder: boolean;
+ }
+ 
+-/** What the bar's ring says while the loading screen is away (idea 111). */
+-export interface AuroraWorkRing {
+-    /** Of the import; null for an update in place, which has no number. */
+-    readonly percent: number | null;
+-    readonly label: string;
+-}
+-
+-/**
+- * The order a first import runs in, and the screen lists; any other starts
+- * with the open page (`with-content.feature.ts`).
+- */
++/** The order the import loop really runs in (`with-content.feature.ts`). */
+ const IMPORT_ORDER: readonly ContentType[] = ['live', 'vod', 'series'];
+ 
+ const SELECTION_TYPE: Record<ContentType, XtreamContentType> = {
+@@ -98,10 +86,8 @@ function progressOf(
+ 
+ /**
+  * The steps the screen lists, from what the Xtream store reports; nothing
+- * is predicted. A type is done once the store marks it ready or a first
+- * import, which runs live, movies then series, has moved past it. While a
+- * refresh prepares, what the store still holds is about to be replaced:
+- * none is done yet.
++ * is predicted. A type is done once the store marks it ready or the import
++ * loop, which runs live, movies then series, has moved past it.
+  */
+ export function buildAuroraLoadingSteps(
+     input: AuroraLoadingStepsInput
+@@ -112,13 +98,12 @@ export function buildAuroraLoadingSteps(
+     );
+     const activeIndex =
+         input.activeType === null ? -1 : IMPORT_ORDER.indexOf(input.activeType);
+-    const preparingNow = input.preparing && !input.ready;
+     const typeDone = (type: ContentType): boolean =>
+         input.ready ||
+-        (!preparingNow &&
+-            input.activeType !== type &&
++        (input.activeType !== type &&
+             (input.loadStates[type] === 'ready' ||
+-                (input.inOrder && IMPORT_ORDER.indexOf(type) < activeIndex)));
++                IMPORT_ORDER.indexOf(type) < activeIndex));
++    const preparingNow = input.preparing && !input.ready;
+ 
+     const steps: AuroraLoadingStep[] = [];
+     if (input.preparing || input.hadPreparation) {
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.spec.ts
+index fd46426b..7a45f4d4 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.spec.ts
+@@ -60,22 +60,7 @@ describe('WorkspaceShellXtreamImportService', () => {
+     describe('import overlay visibility', () => {
+         const activeImportSessionId = signal<string | null>(null);
+         const isImporting = signal(false);
+-        const isFirstImport = signal(true);
+-        const activeImportContentType = signal<
+-            'live' | 'vod' | 'series' | null
+-        >(null);
+-        const activeImportCurrentCount = signal(0);
+-        const activeImportTotalCount = signal(0);
+-        const currentImportPhase = signal<string | null>(null);
+-        const refreshPreparation = signal<{
+-            playlistId: string;
+-            phase?: string;
+-            current?: number;
+-            total?: number;
+-        } | null>(null);
+-        const isRefreshWorking = signal(false);
+-        const account = { provider: 'xtreams', playlistId: 'portal-1' };
+-        const currentContext = signal<typeof account | null>(account);
++        const refreshPreparation = signal<{ playlistId: string } | null>(null);
+         const currentSection = signal('vod');
+         type LoadState = 'idle' | 'loading' | 'ready' | 'error';
+         /** An import's start: every type loading, as the store sets it. */
+@@ -89,11 +74,6 @@ describe('WorkspaceShellXtreamImportService', () => {
+             vod: LoadState;
+             series: LoadState;
+         }>(allLoading);
+-        const allReady = {
+-            live: 'ready',
+-            vod: 'ready',
+-            series: 'ready',
+-        } as const;
+         let actions: ActionsSubject;
+         let service: WorkspaceShellXtreamImportService;
+ 
+@@ -101,14 +81,7 @@ describe('WorkspaceShellXtreamImportService', () => {
+             jest.useFakeTimers();
+             activeImportSessionId.set(null);
+             isImporting.set(false);
+-            isFirstImport.set(true);
+-            activeImportContentType.set(null);
+-            activeImportCurrentCount.set(0);
+-            activeImportTotalCount.set(0);
+-            currentImportPhase.set(null);
+             refreshPreparation.set(null);
+-            isRefreshWorking.set(false);
+-            currentContext.set(account);
+             currentSection.set('vod');
+             contentLoadStateByType.set(allLoading);
+             actions = new ActionsSubject();
+@@ -122,35 +95,23 @@ describe('WorkspaceShellXtreamImportService', () => {
+                         useValue: {
+                             activeImportSessionId,
+                             isImporting,
+-                            isFirstImport,
+                             contentLoadStateByType,
+                             contentInitBlockReason: signal(null),
+-                            activeImportContentType,
+-                            activeImportCurrentCount,
+-                            activeImportTotalCount,
+-                            currentImportPhase,
+-                            currentPlaylist: signal(null),
+-                            liveStreams: signal([]),
+-                            vodStreams: signal([]),
+-                            serialStreams: signal([]),
+-                            // The store drops the session at the click.
+-                            cancelImport: async () =>
+-                                activeImportSessionId.set(null),
+                         },
+                     },
+                     {
+                         provide: PlaylistRefreshActionService,
+-                        useValue: {
+-                            refreshPreparation,
+-                            isWorking: isRefreshWorking,
+-                        },
++                        useValue: { refreshPreparation },
+                     },
+                     { provide: RuntimeCapabilitiesService, useValue: {} },
+                     {
+                         provide: WorkspaceShellRouteStateService,
+                         useValue: {
+                             currentRoute: signal({ kind: 'xtreams' }),
+-                            currentContext,
++                            currentContext: signal({
++                                provider: 'xtreams',
++                                playlistId: 'portal-1',
++                            }),
+                             currentSection,
+                         },
+                     },
+@@ -263,11 +224,8 @@ describe('WorkspaceShellXtreamImportService', () => {
+ 
+             advance(300 - 1);
+             expect(service.showAuroraLoadingScreen()).toBe(true);
+-            expect(service.workRing()).toBeNull();
+             advance(1);
+             expect(service.showAuroraLoadingScreen()).toBe(false);
+-            // Nor does the bar's ring come up behind it.
+-            expect(service.workRing()).toBeNull();
+         });
+ 
+         it('shows the screen at once for an account added in this session', () => {
+@@ -357,146 +315,17 @@ describe('WorkspaceShellXtreamImportService', () => {
+             expect(service.showAuroraLoadingScreen()).toBe(false);
+         });
+ 
+-        describe('the bar’s ring, the pages left free (idea 111)', () => {
+-            const ring = () => service.workRing();
+-            const isCovered = () => service.showAuroraLoadingScreen();
+-
+-            it('says one work from a refresh’s preparation to the end of its import, never going back nor covering a page', () => {
+-                contentLoadStateByType.set(allReady);
+-                refreshPreparation.set({
+-                    playlistId: 'portal-1',
+-                    phase: 'deleting-content',
+-                    current: 3,
+-                    total: 4,
+-                });
+-                advance(AURORA_LOADING_SCREEN_DELAY_MS);
+-                expect(isCovered()).toBe(false);
+-                // Three quarters of the first of four steps.
+-                expect(ring()).toEqual({
+-                    percent: 18,
+-                    label: 'WORKSPACE.SHELL.XTREAM_REFRESH_DELETING_CONTENT',
+-                });
+-
+-                // The import's session opens; the provider is asked for the
+-                // account, with no phase yet, however long it takes.
+-                isFirstImport.set(false);
+-                contentLoadStateByType.set(allLoading);
+-                activeImportSessionId.set('session-1');
+-                refreshPreparation.set(null);
+-                advance(60_000);
+-                expect(ring()).toEqual({
+-                    percent: 25,
+-                    label: 'WORKSPACE.SHELL.UPDATING',
+-                });
+-
+-                // The open page's own content still waits, uncovered.
+-                currentSection.set('series');
+-                isImporting.set(true);
+-                currentImportPhase.set('loading-series');
+-                activeImportContentType.set('series');
+-                activeImportCurrentCount.set(1);
+-                activeImportTotalCount.set(2);
+-                advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS);
+-                expect(isCovered()).toBe(false);
+-                expect(ring()).toEqual({
+-                    percent: 37,
+-                    label: 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING',
+-                });
+-
+-                activeImportSessionId.set(null);
+-                isImporting.set(false);
+-                activeImportContentType.set(null);
+-                advance(AURORA_LOADING_SCREEN_DELAY_MS - 1);
+-                expect(ring()?.percent).toBe(37);
+-                advance(1);
+-                expect(ring()).toBeNull();
+-                expect(isCovered()).toBe(false);
+-            });
+-
+-            it('turns without a number for an update in place, 450 ms after its start and as long after its end', () => {
+-                isRefreshWorking.set(true);
+-                advance(AURORA_LOADING_SCREEN_DELAY_MS - 1);
+-                expect(ring()).toBeNull();
+-                advance(1);
+-                expect(ring()).toEqual({
+-                    percent: null,
+-                    label: 'WORKSPACE.SHELL.UPDATING',
+-                });
+-
+-                // A page opened meanwhile reads its saved catalog: no number.
+-                activeImportSessionId.set('session-1');
+-                advance(0);
+-                expect(ring()?.percent).toBeNull();
+-                activeImportSessionId.set(null);
+-
+-                isRefreshWorking.set(false);
+-                advance(AURORA_LOADING_SCREEN_DELAY_MS - 1);
+-                expect(ring()).not.toBeNull();
+-                advance(1);
+-                expect(ring()).toBeNull();
+-            });
+-
+-            it('opens the loading screen over any page, which gives way to the ring again, then ends with the work', () => {
+-                // A first import, left for Home.
+-                currentContext.set(null);
+-                currentSection.set('dashboard');
+-                activeImportSessionId.set('session-1');
+-                isImporting.set(true);
+-                advance(AURORA_LOADING_SCREEN_DELAY_MS);
+-                const ringAt = Date.now();
+-                advance(5_000);
+-                expect(isCovered()).toBe(false);
+-                expect(ring()?.percent).toBe(0);
+-
+-                service.openLoadingScreen();
+-                advance(0);
+-                expect(isCovered()).toBe(true);
+-                expect(ring()).toBeNull();
+-                // It counts its seconds from the ring's.
+-                expect(service.auroraLoadingShownAt()).toBe(ringAt);
+-
+-                service.continueWithoutWaiting();
+-                advance(AURORA_LOADING_SCREEN_DELAY_MS);
+-                expect(isCovered()).toBe(false);
+-                expect(ring()?.percent).toBe(0);
+-
+-                service.openLoadingScreen();
+-                advance(0);
+-                expect(isCovered()).toBe(true);
+-                contentLoadStateByType.set(allReady);
+-                activeImportSessionId.set(null);
+-                isImporting.set(false);
+-                advance(0);
+-                expect(service.isAuroraLoadingReady()).toBe(true);
+-                advance(300);
+-                expect(isCovered()).toBe(false);
+-                expect(ring()).toBeNull();
+-
+-                // Asked for that work only: the next one gets its ring.
+-                activeImportSessionId.set('session-2');
+-                isImporting.set(true);
+-                advance(AURORA_LOADING_SCREEN_DELAY_MS);
+-                expect(isCovered()).toBe(false);
+-                expect(ring()).not.toBeNull();
+-            });
+-
+-            it('goes at once with "Arrêter la synchronisation", and does not come back while the requests stop', () => {
+-                currentContext.set(null);
+-                activeImportSessionId.set('session-1');
+-                isImporting.set(true);
+-                advance(AURORA_LOADING_SCREEN_DELAY_MS);
+-                service.openLoadingScreen();
+-                advance(0);
+-                expect(isCovered()).toBe(true);
++        it('keeps one screen when a refresh prepares, then imports', () => {
++            refreshPreparation.set({ playlistId: 'portal-1' });
++            advance(AURORA_LOADING_SCREEN_DELAY_MS);
++            expect(service.showAuroraLoadingScreen()).toBe(true);
+ 
+-                service.cancelXtreamImport();
+-                advance(0);
+-                expect(isCovered()).toBe(false);
+-                expect(ring()).toBeNull();
+-                advance(60_000);
+-                expect(isCovered()).toBe(false);
+-                expect(ring()).toBeNull();
+-            });
++            refreshPreparation.set(null);
++            activeImportSessionId.set('session-1');
++            isImporting.set(true);
++            advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS);
++            expect(service.isAuroraLoadingReady()).toBe(false);
++            expect(service.showAuroraLoadingScreen()).toBe(true);
+         });
+ 
+         it('shows the loading screen at once when a long saved-catalog read turns into an import', () => {
+@@ -518,6 +347,14 @@ describe('WorkspaceShellXtreamImportService', () => {
+             expect(service.showAuroraLoadingScreen()).toBe(false);
+         });
+ 
++        it('shows the loading screen once a refresh of the playlist outlasts 450 ms', () => {
++            refreshPreparation.set({ playlistId: 'portal-1' });
++            advance(AURORA_LOADING_SCREEN_DELAY_MS - 1);
++            expect(service.showAuroraLoadingScreen()).toBe(false);
++            advance(1);
++            expect(service.showAuroraLoadingScreen()).toBe(true);
 +        });
 +
-+        it('is asked for every thirty seconds, and comes back however late', async () => {
-+            place = 'unreachable';
-+            cut({ sourceUrl: CHANNEL });
-+            expect(shown()).toEqual({ round: true, panel: false });
-+            expect(words()).toBe('CHANNEL_DOWN');
-+            // What the dead engine had buffered is not the channel back.
-+            plays(6);
-+            expect(shown()).toEqual({ round: true, panel: false });
-+            await after(29_999);
-+            expect(ask).not.toHaveBeenCalled();
+         describe('never over a page that already has its content (3R-CHARGEMENT-PAR-DESSUS-FILMS-F5)', () => {
+             /** A new account whose Films came first, its Séries still on the way. */
+             function newAccountFilmsFirst(): void {
+@@ -601,6 +438,17 @@ describe('WorkspaceShellXtreamImportService', () => {
+                 expect(service.isAuroraLoadingReady()).toBe(true);
+             });
+ 
++            it('still covers a page already filled for a refresh', () => {
++                contentLoadStateByType.set({
++                    live: 'ready',
++                    vod: 'ready',
++                    series: 'ready',
++                });
++                refreshPreparation.set({ playlistId: 'portal-1' });
++                advance(AURORA_LOADING_SCREEN_DELAY_MS);
++                expect(service.showAuroraLoadingScreen()).toBe(true);
++            });
 +
-+            // Ten minutes down: its account asked, the channel never.
-+            await after(570_001);
-+            expect(ask).toHaveBeenCalledTimes(20);
-+            expect(component.reloadToken()).toBe(0);
-+            expect(shown()).toEqual({ round: true, panel: false });
+             /** An import running past the delay over `section`. */
+             function importOver(
+                 section: string,
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
+index 61ab899d..18205cb7 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
+@@ -25,7 +25,6 @@ import {
+     auroraLoadingPercent,
+     buildAuroraLoadingSteps,
+     type AuroraLoadingScreenState,
+-    type AuroraWorkRing,
+ } from './helpers/aurora-loading-screen';
+ import {
+     buildXtreamImportPhaseLabel,
+@@ -86,12 +85,26 @@ export class WorkspaceShellXtreamImportService {
+             Boolean(this.xtreamStore.activeImportSessionId()) &&
+             !this.xtreamStore.isCancellingImport()
+     );
+-    /** Whether the current route is waiting on an import. */
++    /** Whether the current route is waiting on an import or refresh. */
+     private readonly isOverlayWanted = computed(() => {
++        const route = this.routeState.currentRoute();
++        const context = this.routeState.currentContext();
+         const section = this.routeState.currentSection();
++        const hasRefreshPreparation = Boolean(this.refreshPreparation());
 +
-+            place = 'free';
-+            await after(30_000);
-+            expect(component.reloadToken()).toBe(1);
-+            expect(words()).toBe('RECONNECTING');
-+            plays(1);
-+            expect(shown()).toEqual({ round: false, panel: false });
-+            expect(failures).toEqual([]);
-+            await after(60_000);
-+            expect(component.reloadToken()).toBe(1);
-+        });
-+
-+        it('goes on when the channel opened again fails, or stays without a picture', async () => {
-+            cut({ sourceUrl: CHANNEL });
-+            await after(30_000);
-+            expect(component.reloadToken()).toBe(1);
-+            cut({ sourceUrl: CHANNEL, httpStatus: 502 });
-+            expect(shown()).toEqual({ round: true, panel: false });
-+
-+            await after(30_000);
-+            expect(component.reloadToken()).toBe(2);
-+            // The new player takes the last failure away as it starts.
-+            player().playbackIssue.emit(null);
-+            // Its own connection, still open: never « Compte plein ».
-+            place = 'full';
-+            await after(20_000);
-+            expect(words()).toBe('CHANNEL_DOWN');
-+            await after(30_000);
-+            expect(component.reloadToken()).toBe(3);
-+        });
-+
-+        it('stops when he says so, and « Réessayer » stays his', async () => {
-+            cut({ sourceUrl: CHANNEL });
-+            stopButton()?.click();
-+            fixture.detectChanges();
-+            expect(shown()).toEqual({ round: false, panel: true });
-+            expect(failures).toEqual([PlaybackDiagnosticCode.NetworkError]);
-+            await after(120_000);
-+            expect(ask).not.toHaveBeenCalled();
-+            expect(component.reloadToken()).toBe(0);
-+        });
-+
-+        it('starts nothing while somebody holds the place, and says « Compte plein »', async () => {
-+            place = 'full';
-+            cut({ sourceUrl: CHANNEL });
-+            await after(30_000);
-+            expect(shown()).toEqual({ round: false, panel: true });
-+            expect(component.accountFull()).toBe(true);
-+            await after(300_000);
-+            expect(component.reloadToken()).toBe(0);
-+
-+            // The place it counted was the channel's own.
-+            place = 'free';
-+            await after(30_000);
-+            expect(component.reloadToken()).toBe(1);
-+            expect(shown()).toEqual({ round: true, panel: false });
-+        });
-+
-+        it('stops asking for a taken place after six minutes', async () => {
-+            place = 'full';
-+            cut({ sourceUrl: CHANNEL });
-+            await after(30_000 + 360_000);
-+            expect(ask).toHaveBeenCalledTimes(13);
-+            await after(600_000);
-+            expect(ask).toHaveBeenCalledTimes(13);
-+        });
-+
-+        it.each([
-+            ['a refusal', { httpStatus: 403 }],
-+            [
-+                'a decode failure',
-+                { code: PlaybackDiagnosticCode.MediaDecodeError },
-+            ],
-+            [
-+                'a paused channel',
-+                { moment: { ...issue().moment, paused: true } },
-+            ],
-+        ])('is not awaited after %s', async (_, change) => {
-+            cut({
-+                sourceUrl: CHANNEL,
-+                ...change,
-+            } as Partial<PlaybackDiagnostic>);
-+            expect(shown()).toEqual({ round: false, panel: true });
-+            await after(60_000);
-+            expect(ask).not.toHaveBeenCalled();
-+        });
-+
-+        it('is not awaited any more once it moves again by itself', async () => {
-+            const places = TestBed.inject(PlayingStreamsService);
-+            cut({ sourceUrl: CHANNEL });
-+            player().playbackIssue.emit(null);
-+            fixture.detectChanges();
-+            expect(shown()).toEqual({ round: false, panel: false });
-+            expect(places.placesHeld()).toEqual([CHANNEL]);
-+            await after(60_000);
-+            expect(ask).not.toHaveBeenCalled();
-+        });
-+
-+        it('is not awaited when it never played, nor once he left it', async () => {
-+            show('https://example.com/live/u/p/8.ts', true);
-+            await after(0);
-+            cut({ sourceUrl: CHANNEL });
-+            expect(shown()).toEqual({ round: false, panel: true });
-+
-+            show(CHANNEL, true);
-+            await after(0);
-+            plays(5);
-+            cut({ sourceUrl: CHANNEL });
-+            show('https://example.com/live/u/p/9.ts', true);
-+            await after(60_000);
-+            expect(shown()).toEqual({ round: false, panel: false });
-+            expect(ask).not.toHaveBeenCalled();
-+        });
-+
-+        it('has its place back when he chooses the same channel again', async () => {
-+            const places = TestBed.inject(PlayingStreamsService);
-+            cut({ sourceUrl: CHANNEL });
-+            expect(places.lostUrls()).toEqual([CHANNEL]);
-+
-+            show(CHANNEL, true);
-+            await after(0);
-+            expect(places.lostUrls()).toEqual([]);
-+            expect(shown()).toEqual({ round: false, panel: false });
-+        });
-+
-+        it('comes back at once with the network, which is not asked for before', async () => {
-+            const online = jest
-+                .spyOn(window.navigator, 'onLine', 'get')
-+                .mockReturnValue(false);
-+            cut({ sourceUrl: CHANNEL });
-+            await after(90_000);
-+            expect(ask).not.toHaveBeenCalled();
-+            online.mockReturnValue(true);
-+            window.dispatchEvent(new Event('online'));
-+            await after(0);
-+            expect(component.reloadToken()).toBe(1);
-+        });
-+
-+        it('says so while the engine still tries, five seconds without a picture', async () => {
-+            player().playbackReconnecting.emit();
-+            await after(4_999);
-+            expect(shown()).toEqual({ round: false, panel: false });
-+            await after(1);
-+            expect(words()).toBe('CHANNEL_DOWN');
-+            // The engine's own tries: nothing of ours to stop yet.
-+            expect(stopButton()).toBeNull();
-+            // What the dead engine had buffered is not the channel back.
-+            await engineAsks();
-+            plays(6);
-+            expect(shown()).toEqual({ round: false, panel: false });
-+        });
-+    });
-+
-+    // 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: the engine's own tries.
-+    describe('a channel its engine opens again', () => {
-+        const CHANNEL = 'https://example.com/live/u/p/7.ts';
-+        let places: PlayingStreamsService;
-+
-+        beforeEach(async () => {
-+            places = TestBed.inject(PlayingStreamsService);
-+            show(CHANNEL, true);
-+            await after(0);
-+            plays(5);
-+        });
-+
-+        // The provider counts a place six minutes more: asked at the first
-+        // cut, « Compte plein » would speak of ourselves.
-+        it('goes at once at a first cut, and asks only when cut again within fifteen seconds', async () => {
-+            place = 'full';
-+            player().playbackReconnecting.emit();
-+            expect(places.lostUrls()).toEqual([]);
-+            expect(await engineAsks()).toBe('unknown');
-+            expect(ask).not.toHaveBeenCalled();
-+
-+            // Never back in between: the same cut, nobody else.
-+            await after(8_000);
-+            player().playbackReconnecting.emit();
-+            expect(await engineAsks()).toBe('unknown');
-+
-+            // Back, it held: a new cut.
-+            plays(6);
-+            await after(15_000);
-+            player().playbackReconnecting.emit();
-+            expect(await engineAsks()).toBe('unknown');
-+            expect(ask).not.toHaveBeenCalled();
-+
-+            // Back, and cut 8 s later: somebody took the place.
-+            plays(7);
-+            await after(8_000);
-+            player().playbackReconnecting.emit();
-+            expect(places.lostUrls()).toEqual([CHANNEL]);
-+
-+            // Left already: the place is the channel's again.
-+            place = 'free';
-+            expect(await engineAsks()).toBe('free');
-+            expect(places.lostUrls()).toEqual([]);
-+
-+            place = 'full';
-+            plays(8);
-+            await after(8_000);
-+            player().playbackReconnecting.emit();
-+            expect(await engineAsks()).toBe('full');
-+            expect(ask).toHaveBeenCalledTimes(2);
-+        });
-+
-+        async function cutTwice(): Promise<void> {
-+            player().playbackReconnecting.emit();
-+            await engineAsks();
-+            plays(6);
-+            await after(8_000);
-+            player().playbackReconnecting.emit();
++        if (route.kind === 'dashboard') {
++            return hasRefreshPreparation;
 +        }
 +
-+        it('says « Compte plein » at once when somebody took it, then comes back by itself', async () => {
-+            place = 'full';
-+            await cutTwice();
-+            expect(await engineAsks()).toBe('full');
-+            cut({ sourceUrl: CHANNEL });
-+            expect(shown()).toEqual({ round: false, panel: true });
-+            expect(component.accountFull()).toBe(true);
-+            expect(places.lostUrls()).toEqual([CHANNEL]);
-+            await after(29_999);
-+            expect(ask).toHaveBeenCalledTimes(1);
-+            expect(component.reloadToken()).toBe(0);
++        if (context?.provider !== 'xtreams') {
++            return false;
++        }
 +
-+            place = 'free';
-+            await after(1);
-+            expect(component.reloadToken()).toBe(1);
-+            expect(places.lostUrls()).toEqual([]);
-+            expect(shown()).toEqual({ round: true, panel: false });
++        const isPreparingCurrentPlaylist =
++            this.isRefreshPreparationRunningForPlaylist(context.playlistId);
++
+         return (
+-            this.routeState.currentContext()?.provider === 'xtreams' &&
+-            this.isImportRunning() &&
++            (this.isImportRunning() || isPreparingCurrentPlaylist) &&
+             (section === 'vod' ||
+                 section === 'live' ||
+                 section === 'series' ||
+@@ -100,31 +113,30 @@ export class WorkspaceShellXtreamImportService {
+     });
+ 
+     /**
+-     * The bar's ring (idea 111): due once some work outlasts the loading
+-     * screen's own delay, and as long after its end — a refresh prepares,
+-     * then its import starts: one ring for both.
++     * New content from the provider: a remote import (the store flags
++     * `isImporting` for every phase except `loading-cached`) or the refresh
++     * preparation of the shown playlist (any on the dashboard). That wait
++     * gets Aurora's full-screen loading screen, after
++     * `AURORA_LOADING_SCREEN_DELAY_MS` (at once for an account added in this
++     * session). A session that has only read the saved catalog so far covers
++     * nothing, however long it takes: each page shows its own wait (the grey
++     * cards, the « loading » of Direct, the spinner of the search) and the
++     * rest of the app stays open. IPTVnator's card, which held the window,
++     * is gone (Hugo, 19 Dec 2026 at 01:12).
+      */
+-    private readonly isRingDue = signal(false);
+-    /** The import's percentage; null for an update in place. */
+-    private readonly ringPercent = signal<number | null>(null);
+-    private ringShownAt = 0;
+-
+-    /**
+-     * An import from the provider, or the refresh that prepares one. Between
+-     * the two the provider is asked for the account: the session runs, with
+-     * no phase yet, and the ring already up stays.
+-     */
+-    private readonly isAccountWork = computed(
+-        () =>
+-            Boolean(this.refreshPreparation()) ||
+-            (this.isImportRunning() &&
+-                (this.xtreamStore.isImporting() ||
+-                    (this.isRingDue() && this.ringPercent() !== null)))
+-    );
+-    private readonly isBarWorking = computed(
+-        () => this.isAccountWork() || this.playlistRefreshAction.isWorking()
+-    );
+-
++    private readonly isProviderWork = computed(() => {
++        if (this.xtreamStore.isImporting()) {
++            return true;
++        }
++        if (this.routeState.currentRoute().kind === 'dashboard') {
++            return Boolean(this.refreshPreparation());
++        }
++        const playlistId = this.routeState.currentContext()?.playlistId;
++        return (
++            playlistId !== undefined &&
++            this.isRefreshPreparationRunningForPlaylist(playlistId)
++        );
++    });
+     /**
+      * The page shown still waits for its own content (Films for `vod`,
+      * Séries for `series`, Direct for `live`; any of them for the search).
+@@ -156,13 +168,8 @@ export class WorkspaceShellXtreamImportService {
+     private readonly auroraScreenState =
+         signal<AuroraLoadingScreenState>('hidden');
+     private readonly auroraDismissed = signal(false);
+-    /** Opened from the ring: over any page, until the work ends. */
+-    private readonly auroraAsked = signal(false);
+     private readonly auroraHadPreparation = signal(false);
+-    /**
+-     * When the loading screen came up (`Date.now()`), for its timer; opened
+-     * from the ring, when the ring did.
+-     */
++    /** When the loading screen came up (`Date.now()`), for its timer. */
+     readonly auroraLoadingShownAt = signal(0);
+ 
+     /** Aurora's loading screen is on screen. */
+@@ -189,7 +196,6 @@ export class WorkspaceShellXtreamImportService {
+             preparing: Boolean(this.activeRefreshPreparation()),
+             hadPreparation: this.auroraHadPreparation(),
+             ready: this.isAuroraLoadingReady(),
+-            inOrder: this.xtreamStore.isFirstImport(),
+         })
+     );
+     readonly auroraLoadingPercent = computed(() =>
+@@ -217,19 +223,6 @@ export class WorkspaceShellXtreamImportService {
+         );
+     });
+ 
+-    /** The bar's ring, while the loading screen is away. */
+-    readonly workRing = computed<AuroraWorkRing | null>(() => {
+-        this.languageTick();
+-        if (!this.isRingDue() || this.showAuroraLoadingScreen()) return null;
+-        const percent = this.ringPercent();
+-        return {
+-            percent,
+-            label:
+-                (percent !== null && this.xtreamImportPhaseLabel()) ||
+-                this.translateText('WORKSPACE.SHELL.UPDATING'),
+-        };
+-    });
+-
+     constructor() {
+         // Restart the delay for every wait: it runs from the moment the
+         // route starts waiting and resets as soon as the wait ends.
+@@ -245,58 +238,27 @@ export class WorkspaceShellXtreamImportService {
+             onCleanup(() => clearTimeout(timer));
+         });
+ 
+-        // The ring comes and goes `AURORA_LOADING_SCREEN_DELAY_MS` after
+-        // the work does.
+-        effect((onCleanup) => {
+-            const working = this.isBarWorking();
+-            if (working === this.isRingDue()) return;
+-            const timer = setTimeout(() => {
+-                this.ringShownAt = Date.now();
+-                this.isRingDue.set(working);
+-            }, AURORA_LOADING_SCREEN_DELAY_MS);
+-            onCleanup(() => clearTimeout(timer));
+-        });
+-
+-        // Its number follows the import and stays as it was once that ends,
+-        // or until the import a refresh prepared starts: it never goes back.
+-        effect(() => {
+-            if (this.isAccountWork()) {
+-                if (this.refreshPreparation())
+-                    this.auroraHadPreparation.set(true);
+-                this.ringPercent.set(this.auroraLoadingPercent());
+-            } else if (this.isBarWorking()) {
+-                this.ringPercent.set(null);
+-            }
+-        });
+-
+-        // The loading screen: up once a first import outlasts its delay (at
+-        // once for a new account), or asked from the ring; "ready" when the
+-        // work ends, then gone. An account imported again leaves its pages
+-        // free (idea 111): each shows its own wait, the ring says the rest.
++        // The loading screen: up once provider work outlasts its delay (at
++        // once for a new account), "ready" when the work ends, then gone.
+         effect(() => {
+-            const asked = this.auroraAsked();
+-            const isImporting = this.xtreamStore.isImporting();
+-            const providerWait = asked
+-                ? this.isAccountWork()
+-                : this.isOverlayWanted() && isImporting;
+-            const isJustAdded = this.isShownPlaylistJustAdded();
+-            const due = asked || this.auroraDelayElapsed() || isJustAdded;
+-            const workRunning =
+-                isImporting || Boolean(this.refreshPreparation());
+-            // Up only over a page that waits, unless asked; once up, it
+-            // stays for the whole wait.
+-            const mayCover =
+-                asked ||
+-                ((isJustAdded || this.xtreamStore.isFirstImport()) &&
+-                    this.isShownPageWaiting());
+-            const isOver = !this.isBarWorking() && !this.isRingDue();
++            const providerWait =
++                this.isOverlayWanted() && this.isProviderWork();
++            const due =
++                this.auroraDelayElapsed() || this.isShownPlaylistJustAdded();
++            const preparing = Boolean(this.refreshPreparation());
++            const workRunning = this.xtreamStore.isImporting() || preparing;
++            // Up only over a page that waits (a refresh always counts);
++            // once up, it stays for the whole wait.
++            const mayCover = preparing || this.isShownPageWaiting();
+             untracked(() => {
+                 const state = this.auroraScreenState();
+                 if (providerWait) {
++                    if (preparing && state !== 'hidden') {
++                        this.auroraHadPreparation.set(true);
++                    }
+                     if (state === 'hidden' && due && mayCover) {
+-                        this.auroraLoadingShownAt.set(
+-                            asked ? this.ringShownAt : Date.now()
+-                        );
++                        this.auroraHadPreparation.set(preparing);
++                        this.auroraLoadingShownAt.set(Date.now());
+                         this.auroraScreenState.set('loading');
+                     } else if (state === 'ready') {
+                         // More work right after (a refresh prepares, then
+@@ -306,18 +268,19 @@ export class WorkspaceShellXtreamImportService {
+                     return;
+                 }
+                 if (state === 'loading') {
+-                    // The route left the playlist while the work runs:
+-                    // nothing to announce. "Continuer sans attendre" still
+-                    // holds when it comes back.
+-                    this.auroraScreenState.set(
+-                        workRunning ? 'hidden' : 'ready'
+-                    );
+-                } else if (state === 'hidden' && isOver) {
++                    if (workRunning) {
++                        // The route left the playlist while the work runs:
++                        // nothing to announce. "Continuer sans attendre"
++                        // still holds when it comes back.
++                        this.auroraScreenState.set('hidden');
++                        this.auroraHadPreparation.set(false);
++                    } else {
++                        this.auroraScreenState.set('ready');
++                    }
++                } else if (state === 'hidden' && !workRunning) {
+                     // "Continuer sans attendre" lasts until the work ends:
+                     // each screen then loads what it lacks on its own.
+                     this.auroraDismissed.set(false);
+-                    this.auroraAsked.set(false);
+-                    this.auroraHadPreparation.set(false);
+                 }
+             });
+         });
+@@ -365,13 +328,6 @@ export class WorkspaceShellXtreamImportService {
+             return;
+         }
+         this.auroraDismissed.set(true);
+-        this.auroraAsked.set(false);
+-    }
+-
+-    /** The ring's click: the loading screen, whatever page is open. */
+-    openLoadingScreen(): void {
+-        this.auroraDismissed.set(false);
+-        this.auroraAsked.set(true);
+     }
+ 
+     private finishAuroraLoadingScreen(): void {
+@@ -388,9 +344,7 @@ export class WorkspaceShellXtreamImportService {
+         }
+         this.auroraScreenState.set('hidden');
+         this.auroraDismissed.set(false);
+-        this.auroraAsked.set(false);
+         this.auroraHadPreparation.set(false);
+-        this.isRingDue.set(false);
+     }
+ 
+     readonly isImportRunning = computed(
+@@ -399,9 +353,11 @@ export class WorkspaceShellXtreamImportService {
+             Boolean(this.xtreamStore.activeImportSessionId())
+     );
+ 
++    isRefreshPreparationRunningForPlaylist(playlistId: string): boolean {
++        return this.refreshPreparation()?.playlistId === playlistId;
++    }
++
+     cancelXtreamImport(): void {
+-        this.auroraAsked.set(false);
+-        this.isRingDue.set(false);
+         void this.xtreamStore.cancelImport();
+     }
+ }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts
+index f8a833d6..3f3f03ef 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts
+@@ -38,8 +38,6 @@ class MockXtreamStore {
+     readonly searchTerm = signal('');
+     readonly categorySearchTerm = signal('');
+     readonly isImporting = signal(false);
+-    readonly isFirstImport = signal(false);
+-    readonly currentPlaylist = signal(null);
+     readonly isCancellingImport = signal(false);
+     readonly contentInitBlockReason = signal(null);
+     readonly activeImportSessionId = signal<string | null>(null);
+@@ -260,7 +258,6 @@ describe('WorkspaceShellFacade', () => {
+                     useValue: {
+                         canRefresh: jest.fn(() => true),
+                         isRefreshing: signal(false),
+-                        isWorking: signal(false),
+                         refreshPreparation:
+                             refreshPreparationSignal.asReadonly(),
+                         refresh: jest.fn(),
+@@ -406,50 +403,35 @@ describe('WorkspaceShellFacade', () => {
+         );
+     });
+ 
+-    // Idea 111: a refresh leaves every page free. The bar's ring says it once
+-    // it outlasts AURORA_LOADING_SCREEN_DELAY_MS, never a flash for a quick
+-    // one; the ring's click opens the loading screen (proposal N2, 17 Nov
+-    // 2026) over the page.
+-    it.each([
+-        ['the account shown', '/workspace/xtreams/pl-1/vod', 'pl-1'],
+-        ['an account seen from Home', '/workspace/dashboard', 'pl-1'],
+-        [
+-            'another account than the one shown',
+-            '/workspace/xtreams/pl-1/vod',
+-            'other-playlist',
+-        ],
+-    ])(
+-        'says in the bar, never over the page, that a refresh prepares %s',
+-        (_account, url, playlistId) => {
+-            jest.useFakeTimers();
+-            try {
+-                facade.currentUrl.set(url);
+-                refreshPreparationSignal.set({
+-                    playlistId,
+-                    operationId: 'xtream-refresh-op',
+-                    phase: 'collecting-user-data',
+-                });
+-                TestBed.tick();
+-                jest.advanceTimersByTime(AURORA_LOADING_SCREEN_DELAY_MS - 1);
+-                TestBed.tick();
+-                expect(facade.workRing()).toBeNull();
+-                jest.advanceTimersByTime(1);
+-                TestBed.tick();
+-                expect(facade.workRing()).toEqual({
+-                    percent: 0,
+-                    label: 'WORKSPACE.SHELL.XTREAM_REFRESH_COLLECTING_DATA',
+-                });
+-                expect(facade.showXtreamImportOverlay()).toBe(false);
+-
+-                facade.openLoadingScreen();
+-                TestBed.tick();
+-                expect(facade.showXtreamImportOverlay()).toBe(true);
+-                expect(facade.workRing()).toBeNull();
+-            } finally {
+-                jest.useRealTimers();
+-            }
++    /**
++     * A refresh brings new content: Aurora's loading screen once it outlasts
++     * AURORA_LOADING_SCREEN_DELAY_MS (proposal N2, Hugo, 17 Nov 2026), never
++     * a flash for a quick one.
++     */
++    function expectLoadingScreenAfterDelay(): void {
++        jest.useFakeTimers();
++        try {
++            TestBed.tick();
++            jest.advanceTimersByTime(AURORA_LOADING_SCREEN_DELAY_MS - 1);
++            TestBed.tick();
++            expect(facade.showXtreamImportOverlay()).toBe(false);
++            jest.advanceTimersByTime(1);
++            TestBed.tick();
++            expect(facade.showXtreamImportOverlay()).toBe(true);
++        } finally {
++            jest.useRealTimers();
+         }
+-    );
++    }
++
++    it('shows the Xtream overlay during refresh preparation for the active playlist', () => {
++        refreshPreparationSignal.set({
++            playlistId: 'pl-1',
++            operationId: 'xtream-refresh-op',
++            phase: 'collecting-user-data',
 +        });
 +
-+        it('says it of a refusal too, once the account is known full', async () => {
-+            place = 'full';
-+            await cutTwice();
-+            await engineAsks();
-+            cut({ sourceUrl: CHANNEL, httpStatus: 403 });
-+            expect(component.accountFull()).toBe(true);
++        expectLoadingScreenAfterDelay();
++    });
+ 
+     it('leaves the window open during a slow read of the saved catalog', () => {
+         jest.useFakeTimers();
+@@ -469,6 +451,27 @@ describe('WorkspaceShellFacade', () => {
+         }
+     });
+ 
++    it('shows the Xtream overlay during refresh preparation on the dashboard', () => {
++        facade.currentUrl.set('/workspace/dashboard');
++        refreshPreparationSignal.set({
++            playlistId: 'dashboard-xtream-playlist',
++            operationId: 'xtream-refresh-op',
++            phase: 'collecting-user-data',
 +        });
 +
-+        it('leaves an answer that comes after another channel to nobody', async () => {
-+            let answer: (place: PlaceAfterCut) => void = () => undefined;
-+            await cutTwice();
-+            ask.mockImplementationOnce(
-+                () => new Promise((resolve) => (answer = resolve))
-+            );
-+            const asked = engineAsks();
-+            show('https://example.com/live/u/p/8.ts', true);
-+            await after(0);
-+            plays(1);
-+            answer('full');
-+            await asked;
-+            cut({ sourceUrl: 'https://example.com/live/u/p/8.ts' });
-+            expect(component.accountFull()).toBe(false);
-+            expect(words()).toBe('CHANNEL_DOWN');
-+        });
-+
-+        // APK-MOBILE.md, 3.19: the phone app, hidden, closed it itself.
-+        describe('let go by the phone app', () => {
-+            it('has no place left, its stop counted once, and asks as after its own stop', async () => {
-+                player().connectionLetGo.emit();
-+                player().connectionLetGo.emit();
-+                expect(places.lostUrls()).toEqual([CHANNEL]);
-+                expect(places.placesHeld()).toEqual([]);
-+                expect(
-+                    places
-+                        .stoppedWithin(360_000, Date.now())
-+                        .filter((url) => url === CHANNEL)
-+                ).toHaveLength(1);
-+
-+                expect(await engineAsks()).toBe('free');
-+                expect(ask).toHaveBeenLastCalledWith(
-+                    expect.objectContaining({
-+                        streamUrl: CHANNEL,
-+                        letGo: true,
-+                    })
-+                );
-+                expect(places.lostUrls()).toEqual([]);
-+                // It opens as a channel he chooses: nothing is down.
-+                await after(60_000);
-+                expect(shown()).toEqual({ round: false, panel: false });
-+
-+                // Cut later on: no longer a stop of its own.
-+                plays(1);
-+                await cutTwice();
-+                await engineAsks();
-+                expect(ask).toHaveBeenLastCalledWith(
-+                    expect.objectContaining({ letGo: false })
-+                );
-+            });
-+
-+            it('says « Compte plein » when somebody took it, then comes back by itself', async () => {
-+                place = 'full';
-+                player().connectionLetGo.emit();
-+                expect(await engineAsks()).toBe('full');
-+                cut({ sourceUrl: CHANNEL, moment: undefined });
-+                expect(shown()).toEqual({ round: false, panel: true });
-+                expect(component.accountFull()).toBe(true);
-+
-+                place = 'free';
-+                await after(30_000);
-+                expect(component.reloadToken()).toBe(1);
-+                expect(places.lostUrls()).toEqual([]);
-+            });
-+
-+            it('says the channel is down while its account stays silent, and awaits it', async () => {
-+                place = 'unreachable';
-+                player().connectionLetGo.emit();
-+                await after(60_000);
-+                // Hidden: nothing to say yet.
-+                expect(shown()).toEqual({ round: false, panel: false });
-+
-+                await engineAsks();
-+                await after(4_999);
-+                expect(shown()).toEqual({ round: false, panel: false });
-+                await after(1);
-+                expect(words()).toBe('CHANNEL_DOWN');
-+
-+                cut({ sourceUrl: CHANNEL, moment: undefined });
-+                expect(shown()).toEqual({ round: true, panel: false });
-+                place = 'free';
-+                await after(30_000);
-+                expect(component.reloadToken()).toBe(1);
-+            });
-+        });
-+
-+        it('starts nothing without a network, and asks nobody', async () => {
-+            await cutTwice();
-+            jest.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(
-+                false
-+            );
-+            expect(await engineAsks()).toBe('unreachable');
-+            expect(ask).not.toHaveBeenCalled();
-+        });
++        expectLoadingScreenAfterDelay();
 +    });
 +
-     it('gives a cut film its place back when he chooses it again', async () => {
-         const places = TestBed.inject(PlayingStreamsService);
--        view.place = 'full';
-+        place = 'full';
-         plays(5);
-         cut();
-         await after(1_000);
-@@ -1004,7 +1329,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-     });
- 
-     it('asks for a film its engine loads again, and leaves the rest to the cut film', async () => {
--        view.place = 'full';
-+        place = 'full';
-         plays(5);
-         expect(await engineAsks()).toBe('full');
-         // Its place is the cut film's to lose, not the channel's return.
-@@ -1015,4 +1340,37 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         await after(1_000);
-         expect(component.accountFull()).toBe(true);
-     });
-+
-+    /** What the engine asks before each of its own tries. */
-+    function engineAsks(): Promise<unknown> | undefined {
-+        return player().askPlace()?.();
-+    }
-+
-+    function show(streamUrl: string, isLive = false): void {
-+        fixture.componentRef.setInput('streamUrl', streamUrl);
-+        fixture.componentRef.setInput('playback', {
-+            streamUrl,
-+            title: 'Film',
-+            isLive,
++    it('does not show the Xtream overlay for another playlist refresh preparation', () => {
++        refreshPreparationSignal.set({
++            playlistId: 'other-playlist',
++            operationId: 'xtream-refresh-op',
++            phase: 'collecting-user-data',
 +        });
-+    }
 +
-+    async function render(): Promise<void> {
-+        fixture.detectChanges();
-+        await fixture.whenStable();
-+        fixture.detectChanges();
-+    }
++        expect(facade.showXtreamImportOverlay()).toBe(false);
++    });
 +
-+    /** Lets `ms` pass, the answers and the screen with it. */
-+    async function after(ms: number): Promise<void> {
-+        await jest.advanceTimersByTimeAsync(ms);
-+        fixture.detectChanges();
-+        await jest.advanceTimersByTimeAsync(0);
-+        fixture.detectChanges();
-+    }
-+
-+    /** Each cut noted: its end, the account's last answer, the tries. */
-+    function ends(): unknown[] {
-+        return notes.map(({ end, place, attempts }) => [end, place, attempts]);
-+    }
- });
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
-index fe83ee45..088306ec 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
-@@ -256,8 +256,6 @@ export class WebPlayerViewComponent implements OnDestroy {
-     readonly reconnecting = this.cuts.reconnecting;
-     readonly accountFull = this.cuts.accountFull;
-     readonly cutFacts = this.cutRestart.facts;
--    /** No other address, version or source starts by itself meanwhile. */
--    readonly pausedByAurora = this.cuts.hushed;
-     private readonly recovery = new WebPlayerRecoveryController({
-         recoverySession: this.recoverySession,
-         applicationHandoff: this.applicationHandoff,
-@@ -274,9 +272,6 @@ export class WebPlayerViewComponent implements OnDestroy {
-         offline: () => !this.network.check(),
-         emitPlaybackFailed: (code) => {
-             this.noteAnswer();
--            // A film's screen would start its next source. Direct, whose
--            // spinner this failure ends, asks `pausedByAurora` itself.
--            if (this.pausedByAurora() && !this.resolvedIsLive()) return;
-             this.playbackFailed.emit(code);
-         },
-         tryCutRestart: (issue) => this.cuts.take(issue),
-@@ -332,7 +327,7 @@ export class WebPlayerViewComponent implements OnDestroy {
-         // Idea 37: the network back restarts what the cut broke, at once.
-         // Not under « Compte plein »: it would cut whoever took the place.
-         whenOnline(() => {
--            if (this.cuts.online()) return;
-+            if (this.liveReturn.online()) return;
-             if (!this.accountFull()) this.retryFailedPlayback(true);
-         });
-         followFilmRedemands(
-@@ -343,7 +338,7 @@ export class WebPlayerViewComponent implements OnDestroy {
-         // bubble, it is heard on its way down.
-         this.fullscreenSurface.addEventListener(
-             'play',
--            () => this.cuts.resumed(),
-+            () => this.cutRestart.resumed(),
-             true
-         );
-         this.fullscreenSurface.addEventListener(FILM_WANTED, (event) => {
-@@ -408,7 +403,7 @@ export class WebPlayerViewComponent implements OnDestroy {
-         this.playbackReconnecting.emit();
+     it('says the refresh preparation before the import', () => {
+         const xtreamStore = TestBed.inject(
+             XtreamStore
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.ts
+index 686c74d5..f6b8ade2 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.ts
+@@ -47,8 +47,6 @@ export class WorkspaceShellFacade {
+     );
+     readonly showXtreamImportOverlay =
+         this.xtreamImport.showAuroraLoadingScreen;
+-    /** The account at work, in the bar (idea 111). */
+-    readonly workRing = this.xtreamImport.workRing;
+     readonly searchCapability = this.search.searchCapability;
+     readonly canUseSearch = this.search.canUseSearch;
+     readonly searchPlaceholder = this.search.searchPlaceholder;
+@@ -81,10 +79,6 @@ export class WorkspaceShellFacade {
+         this.header.openAddPlaylistDialog();
      }
  
--    /** The phone app hid, or a paused channel was cut: no connection left. */
-+    /** The phone app is hidden: the channel gave its connection back. */
-     handleConnectionLetGo(binding: PlaybackBinding): void {
-         if (this.ownsBinding(binding)) this.liveReturn.letGo();
-     }
-diff --git a/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts b/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts
-index e4d24236..6c482090 100644
---- a/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts
-@@ -1,6 +1,5 @@
- import Hls, { ErrorDetails, ErrorTypes, type ErrorData } from 'hls.js';
- import { isServerBusyHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
--import type { PausedCut } from './paused-cut';
- import {
-     PlaceBeforeRestart,
-     type AskPlaceBeforeRestart,
-@@ -215,8 +214,6 @@ export interface HlsFatalRecoveryOptions {
-      * opens the stream again ({@link PlaceBeforeRestart}).
-      */
-     readonly askPlace?: AskPlaceBeforeRestart | null;
--    /** A channel cut in pause waits for « Lecture » ({@link PausedCut}). */
--    readonly pausedCut?: PausedCut;
-     readonly now?: () => number;
-     readonly setTimer?: (callback: () => void, delayMs: number) => unknown;
-     readonly clearTimer?: (handle: unknown) => void;
-@@ -306,17 +303,12 @@ export class HlsFatalRecovery {
-                 this.hls.recoverMediaError();
-                 return true;
-             case 'reload':
--                if (this.waitsForPlay(data, fail)) return true;
-                 this.networkAttempts += 1;
-                 this.timer = this.setTimer(() => {
-                     this.timer = null;
-                     if (this.disposed) return;
--                    // Paused since: here, or during the question.
--                    if (this.waitsForPlay(data, fail)) return;
-                     this.place.before({
--                        restart: () => {
--                            if (!this.waitsForPlay(data, fail)) this.reload();
--                        },
-+                        restart: () => this.reload(),
-                         tryLater: () => this.handle(data, fail),
-                         fail,
-                     });
-@@ -331,7 +323,6 @@ export class HlsFatalRecovery {
-     dispose(): void {
-         this.disposed = true;
-         this.place.drop();
--        this.options.pausedCut?.drop();
-         if (this.timer !== null) {
-             this.clearTimer(this.timer);
-             this.timer = null;
-@@ -339,23 +330,6 @@ export class HlsFatalRecovery {
-         this.hls.off(Hls.Events.FRAG_BUFFERED, this.onFragBuffered);
-     }
- 
--    /**
--     * True for a channel in pause: « Lecture » takes this cut in charge, as if
--     * it had just come. A film reloads without playing.
--     */
--    private waitsForPlay(
--        data: Parameters<HlsFatalRecovery['handle']>[0],
--        fail: () => void
--    ): boolean {
--        const { isLive, pausedCut } = this.options;
--        if (!isLive() || !pausedCut) return false;
--        const waits = pausedCut.holds(() => {
--            if (!this.handle(data, fail)) fail();
--        }, true);
--        if (waits) this.networkAttempts = 0;
--        return waits;
+-    openLoadingScreen(): void {
+-        this.xtreamImport.openLoadingScreen();
 -    }
 -
-     /** Nothing has played, and the provider keeps refusing the segments. */
-     private refusedTooLong(
-         data: Pick<ErrorData, 'details' | 'response' | 'errorAction'>
-diff --git a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
-index 635ce927..2da025a5 100644
---- a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
-@@ -7,7 +7,6 @@ import {
-     MEDIA_RECOVERY_WINDOW_MS,
-     REFUSED_SOURCE_MAX_ATTEMPTS,
- } from './hls-fatal-recovery';
--import type { PausedCut } from './paused-cut';
- import {
-     PlaceBeforeRestart,
-     type AskPlaceBeforeRestart,
-@@ -140,8 +139,6 @@ export interface MpegTsLiveRecoveryOptions {
-      * opens the stream again ({@link PlaceBeforeRestart}).
-      */
-     readonly askPlace?: AskPlaceBeforeRestart | null;
--    /** A channel cut in pause waits for « Lecture » ({@link PausedCut}). */
--    readonly pausedCut?: PausedCut;
-     readonly now?: () => number;
-     readonly setTimer?: (callback: () => void, delayMs: number) => unknown;
-     readonly clearTimer?: (handle: unknown) => void;
-@@ -212,7 +209,6 @@ export class MpegTsLiveRecovery {
-     dispose(): void {
-         this.disposed = true;
-         this.place.drop();
--        this.options.pausedCut?.drop();
-         if (this.timer !== null) {
-             this.clearTimer(this.timer);
-             this.timer = null;
-@@ -257,9 +253,6 @@ export class MpegTsLiveRecovery {
-         if (action.kind === 'give-up') {
-             return false;
-         }
--        if (this.waitsForPlay(event, fail)) {
--            return true;
--        }
-         const media = event.type === MEDIA_ERROR;
-         if (media) {
-             this.mediaRestarts.push(now);
-@@ -268,14 +261,12 @@ export class MpegTsLiveRecovery {
-         }
-         this.timer = this.setTimer(() => {
-             this.timer = null;
--            // Paused since: here, or during the question.
--            if (this.disposed || this.waitsForPlay(event, fail)) {
-+            if (this.disposed) {
-                 return;
-             }
-             // Before the question: a try put off is not a stream that held.
-             this.playedSinceRestart = false;
-             const restart = () => {
--                if (this.waitsForPlay(event, fail)) return;
-                 this.restartedAt = this.now();
-                 this.options.restart();
-             };
-@@ -296,22 +287,6 @@ export class MpegTsLiveRecovery {
-         return true;
+     toggleLiveSidebar(): void {
+         this.header.toggleLiveSidebar();
      }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
+index 85b9236e..07614b33 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
+@@ -74,7 +74,6 @@
+             [phoneSearchScreen]="bar.phoneSearchScreen()"
+             [showContextDrawerToggle]="facade.hasContextPanelContent()"
+             [isContextDrawerOpen]="drawerOpen"
+-            [workRing]="facade.workRing()"
+             (backRequested)="bar.runPhoneParentBack() || facade.goBack()"
+             (contextDrawerToggleRequested)="contextDrawer.toggle()"
+             (searchChanged)="facade.onSearchInput($event)"
+@@ -82,7 +81,6 @@
+             (searchPageRequested)="facade.onSearchEnter('')"
+             (headerShortcutRequested)="facade.runHeaderShortcut()"
+             (headerSidebarToggleRequested)="facade.toggleLiveSidebar()"
+-            (workRingOpened)="facade.openLoadingScreen()"
+         />
+     </app-workspace-shell-rail>
  
--    /**
--     * True for a channel in pause: « Lecture » takes this event in charge, as
--     * if it had just come.
--     */
--    private waitsForPlay(
--        event: Parameters<MpegTsLiveRecovery['handle']>[0],
--        fail: () => void
--    ): boolean {
--        const waits =
--            this.options.pausedCut?.holds(() => {
--                if (!this.handle(event, fail)) fail();
--            }, event.type !== MEDIA_ERROR) ?? false;
--        if (waits) this.attempts = 0;
--        return waits;
--    }
--
-     private now(): number {
-         return this.options.now?.() ?? Date.now();
-     }
