@@ -12,11 +12,6 @@ import {
     recordRecoveredHistory,
     takeRecoveredHistory,
 } from './xtream-history-recovery';
-import {
-    namesItsYear,
-    onlyRelabelled,
-    wholeTitleKey,
-} from './xtream-title-names';
 
 /**
  * Idea 126 (Hugo, 22 Dec 2026): a title the provider takes out and puts back
@@ -27,9 +22,7 @@ import {
  * another one, for its whole name in the new list:
  * - borne by one number only: the title goes on under that one;
  * - borne by two (13.3 % of his films, counted on 23 Dec 2026) or by none:
- *   nothing moves, as before. Never a guess;
- * - borne by another copy that was there already, his own only labelled anew
- *   (« Heat (1995) » is now « Heat (1995) 4K »): it stays on the one he chose.
+ *   nothing moves, as before. Never a guess.
  * A film's name must hold its year (94.9 % do): « Heat » alone may be another
  * film. A series or a channel needs none (0.7 % of his series share a name).
  */
@@ -47,6 +40,19 @@ interface HisTitle {
     readonly title: string;
     /** When he last watched it. */
     readonly viewedAt?: string;
+}
+
+/** « Heat (1995) », « Heat [1995] », « Heat 1995 (MULTI) ». */
+const NAMED_YEAR =
+    /[([]\s*(?:19|20)\d{2}\s*[)\]]|(?:19|20)\d{2}\s*(?:[([][^)\]]*[)\]]\s*)*$/;
+
+/** The whole name, its language and its year included; spaces and case apart. */
+export function wholeTitleKey(title: string): string {
+    return title.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+export function namesItsYear(title: string): boolean {
+    return NAMED_YEAR.test(title);
 }
 
 /** One whose number names another film already keeps its own way back. */
@@ -167,12 +173,12 @@ export function planReplacedTitles(
     );
     if (his.size === 0) return [];
 
-    const listed = new Map<number, string>();
+    const listed = new Set<number>();
     const sameName = new Set<number>();
     for (const { xtreamId, title } of incoming) {
         const mine = his.get(xtreamId);
         if (!mine) continue;
-        listed.set(xtreamId, title);
+        listed.add(xtreamId);
         if (wholeTitleKey(mine.title) === wholeTitleKey(title))
             sameName.add(xtreamId);
     }
@@ -185,30 +191,13 @@ export function planReplacedTitles(
     if (bearers.size > 0)
         for (const { xtreamId, title } of incoming)
             bearers.get(wholeTitleKey(title))?.add(xtreamId);
-    // The name each of those numbers had until now, if it was there already.
-    const alone = new Set(
-        [...bearers.values()].flatMap((numbers) =>
-            numbers.size === 1 ? [...numbers] : []
-        )
-    );
-    const before = new Map<number, string>();
-    if (alone.size > 0)
-        for (const { xtreamId, title } of kept)
-            if (alone.has(xtreamId)) before.set(xtreamId, wholeTitleKey(title));
 
     const replaced: ReplacedTitle[] = [];
     const found: GoneTitle[] = [];
     const missing: GoneTitle[] = [];
     for (const [xtreamId, { title, viewedAt }] of lost) {
-        const name = wholeTitleKey(title);
-        const numbers = bearers.get(name);
+        const numbers = bearers.get(wholeTitleKey(title));
         const to = numbers?.size === 1 ? [...numbers][0] : undefined;
-        if (
-            to !== undefined &&
-            before.get(to) === name &&
-            onlyRelabelled(title, listed.get(xtreamId))
-        )
-            continue;
         if (to !== undefined) replaced.push({ from: xtreamId, to });
         // Its number still listed, and its name nowhere else: only relabelled.
         else if (listed.has(xtreamId)) continue;

@@ -1,6 +1,6 @@
 import { computed, inject, type Signal } from '@angular/core';
 import { buildXtreamItemLink } from '@iptvnator/portal/shared/util';
-import { PcFilmsService } from '@iptvnator/services/pc-films';
+import { PcFilmsService } from '@iptvnator/services';
 import type { AuroraPcFilm } from '@iptvnator/shared/interfaces';
 import type { DashboardRailCard } from './dashboard-rail.component';
 import { RAIL_ITEM_LIMIT } from './dashboard-rail.utils';

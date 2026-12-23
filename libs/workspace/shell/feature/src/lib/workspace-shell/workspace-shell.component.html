@@ -74,7 +74,6 @@
             [phoneSearchScreen]="bar.phoneSearchScreen()"
             [showContextDrawerToggle]="facade.hasContextPanelContent()"
             [isContextDrawerOpen]="drawerOpen"
-            [workRing]="facade.workRing()"
             (backRequested)="bar.runPhoneParentBack() || facade.goBack()"
             (contextDrawerToggleRequested)="contextDrawer.toggle()"
             (searchChanged)="facade.onSearchInput($event)"
@@ -82,7 +81,6 @@
             (searchPageRequested)="facade.onSearchEnter('')"
             (headerShortcutRequested)="facade.runHeaderShortcut()"
             (headerSidebarToggleRequested)="facade.toggleLiveSidebar()"
-            (workRingOpened)="facade.openLoadingScreen()"
         />
     </app-workspace-shell-rail>
 

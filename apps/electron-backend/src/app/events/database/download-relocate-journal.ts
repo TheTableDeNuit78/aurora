@@ -133,20 +133,8 @@ async function settleFile(
 ): Promise<boolean> {
     const keptPath = kept === 'from' ? file.from : file.to;
     const otherPath = kept === 'from' ? file.to : file.from;
-    const partial = getPartialDownloadPath(file.to);
     try {
-        // Two disks each write their names in their own time: the power cut,
-        // the old file may be gone and the new one still have its provisional
-        // name. The last copy is never deleted, it takes its own name.
-        if (
-            !(await isThatFile(file.from, file.bytes)) &&
-            !(await isThatFile(file.to, file.bytes)) &&
-            (await isThatFile(partial, file.bytes))
-        ) {
-            await rename(partial, file.to);
-        } else {
-            await unlink(partial).catch(ignoreMissing);
-        }
+        await unlink(getPartialDownloadPath(file.to)).catch(ignoreMissing);
         if (!(await isThatFile(otherPath, file.bytes))) return true;
         if (await isThatFile(keptPath, file.bytes)) await unlink(otherPath);
         else await rename(otherPath, keptPath);

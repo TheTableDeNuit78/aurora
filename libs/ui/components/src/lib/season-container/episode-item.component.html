@@ -131,7 +131,7 @@
                 }
             }
         </div>
-        @if (fileMark() && !row) {
+        @if (onDisk() && !row) {
             <ng-container [ngTemplateOutlet]="onDiskMark" />
         }
         @if (!bare() && details?.plot) {
@@ -141,18 +141,16 @@
 </div>
 
 <ng-template #onDiskMark>
-    @if (fileMark(); as mark) {
-        <small class="episode-item__on-disk" [attr.data-testid]="mark.testId">{{
-            mark.key | translate: { percent: mark.percent }
-        }}</small>
-    }
+    <small class="episode-item__on-disk" data-testid="episode-on-disk">{{
+        'DOWNLOADS.ON_DISK' | translate
+    }}</small>
 </ng-template>
 
 @if (row) {
     <!-- The old sheet's two columns: the state (96 px: « Sur le disque »,
          written, not only shown on hover) and the time (58 px). -->
     <span class="episode-item__state">
-        @if (fileMark()) {
+        @if (onDisk()) {
             <ng-container [ngTemplateOutlet]="onDiskMark" />
         }
     </span>
@@ -243,17 +241,6 @@
             >
                 <mat-icon [svgIcon]="watched() ? 'check_circle' : 'check'" />
                 <span>{{ watchedLabel }}</span>
-            </button>
-        }
-        @if (downloadPresenter.pc.of(item)?.action; as toPc) {
-            <button
-                mat-menu-item
-                data-testid="episode-menu-to-pc"
-                [disabled]="toPc.busy"
-                (click)="downloadPresenter.pc.run(item)"
-            >
-                <mat-icon [svgIcon]="toPc.icon" />
-                <span>{{ toPc.key | translate }}</span>
             </button>
         }
         @if (inProgress()) {

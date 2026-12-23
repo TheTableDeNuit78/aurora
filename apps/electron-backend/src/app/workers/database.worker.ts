@@ -29,7 +29,6 @@ import {
     setFrenchContentOnlyFilter,
 } from '../database/content-language-filter';
 import type {
-    AccountTakeoverChoice,
     ContentMetadataPatch,
     VodSourcePin,
     XtreamBackupFavoriteItem,
@@ -67,7 +66,6 @@ import {
     getContent,
     countContentByType,
     getContentByXtreamId,
-    getContentByXtreamIds,
     getGlobalRecentlyAdded,
     hasContent,
     saveContent,
@@ -141,10 +139,6 @@ import {
     removeRecentItem,
     removeRecentItemsBatch,
 } from '../database/operations/recently-viewed.operations';
-import {
-    applyAccountTakeover,
-    previewAccountTakeover,
-} from '../database/operations/account-takeover.operations';
 import { matchTitles } from '../database/operations/title-match.operations';
 import {
     findTitleSources,
@@ -803,20 +797,6 @@ async function executeRequest(
             );
         }
 
-        case 'DB_GET_CONTENT_BY_XTREAM_IDS': {
-            const payload = message.payload as {
-                xtreamIds: number[];
-                playlistId: string;
-                contentType: 'live' | 'movie' | 'series';
-            };
-            return getContentByXtreamIds(
-                db,
-                payload.xtreamIds,
-                payload.playlistId,
-                payload.contentType
-            );
-        }
-
         case 'DB_SET_CONTENT_METADATA_IF_MISSING': {
             const payload = message.payload as {
                 contentId: number;
@@ -1268,24 +1248,6 @@ async function executeRequest(
                 request: FindTitleSourcesRequest;
             };
             return findTitleSources(db, payload.request);
-        }
-
-        // Idea 159: the new account's whole catalog is read, by slices; the
-        // clicks asked meanwhile are answered in between.
-        case 'DB_PREVIEW_ACCOUNT_TAKEOVER':
-        case 'DB_APPLY_ACCOUNT_TAKEOVER': {
-            const { from, to, choices } = message.payload as {
-                from: string;
-                to: string;
-                choices?: AccountTakeoverChoice[];
-            };
-            const { control } = createOperationController({
-                operation: message.operation,
-                requestId: message.requestId,
-            });
-            return message.operation === 'DB_PREVIEW_ACCOUNT_TAKEOVER'
-                ? previewAccountTakeover(db, from, to, control)
-                : applyAccountTakeover(db, from, to, choices ?? [], control);
         }
 
         case 'DB_GET_VOD_SOURCE_PIN': {

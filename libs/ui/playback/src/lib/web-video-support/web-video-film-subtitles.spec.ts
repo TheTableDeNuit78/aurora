@@ -502,9 +502,7 @@ describe('WebVideoFilmSubtitles', () => {
         expect(pictures.added).toEqual([cue]);
         expect(cueTimes(pictures)).toEqual([[1, 4]]);
 
-        // A jump keeps the end that was told last (shown: one that is not
-        // waits, idea 19).
-        pictures.mode = 'showing';
+        // A jump keeps the end that was told last.
         subtitles.setOffset(62);
         expect(cueTimes(pictures)).toEqual([[0, 2]]);
         expect(pictureOf(pictures.added[0])?.id).toBe(7);

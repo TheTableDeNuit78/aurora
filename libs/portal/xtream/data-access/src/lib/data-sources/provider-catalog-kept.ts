@@ -1,6 +1,6 @@
 import { DestroyRef } from '@angular/core';
 import {
-    onCountedNetwork,
+    normalizeXtreamServerUrl,
     type AuroraCatalogType,
     type XtreamCategory,
 } from '@iptvnator/shared/interfaces';
@@ -8,13 +8,7 @@ import type {
     CategoryType,
     XtreamCredentials,
 } from '../services/xtream-api.service';
-import {
-    asHead,
-    keyOf,
-    sourceOf,
-    type KeptHead,
-} from './provider-catalog-head';
-import { sharedAsk, untouched } from './provider-catalog-quiet';
+import { onMobileData, untouched } from './provider-catalog-quiet';
 import {
     PROVIDER_RECENT_TYPES,
     keepProviderRecent,
@@ -24,7 +18,6 @@ import type { XtreamCachedContentItem } from './pwa-cached-content';
 import {
     PWA_CATALOG_OBJECT_STORE,
     notePwaCatalogWritten,
-    type PwaCatalogLists,
     type PwaCatalogStore,
 } from './pwa-catalog-cache';
 import { normalizePwaCatalogContent } from './pwa-content-metadata';
@@ -35,7 +28,6 @@ import {
     type XtreamPlaylistData,
 } from './xtream-data-source.interface';
 
-export { asHead, keyOf, sourceOf } from './provider-catalog-head';
 export { UNTOUCHED_MS } from './provider-catalog-quiet';
 
 /**
@@ -79,14 +71,32 @@ export type ProviderListsOwner = Pick<
     | 'reloadOpenCatalogs'
 >;
 
+/** Kept under the lists' key; the rows, under `<key>:<part>`. */
+interface KeptHead {
+    readonly savedAt: number;
+    readonly source: string;
+    readonly categories: XtreamCategory[];
+    readonly parts: number;
+}
+
 /** A part of the lists, ready for the screens; `categories`: all of them. */
 type TakeKeptRows = (
     rows: XtreamContentItem[],
     categories: readonly XtreamCategory[]
 ) => void;
 
+export const keyOf = (playlistId: string, type: AuroraCatalogType): string =>
+    `provider:${playlistId}:${type}`;
+
 const categoryTypeOf = (type: AuroraCatalogType): CategoryType =>
     type === 'movie' ? 'vod' : type;
+
+/** Whose lists these are: the account may be edited. Never the password. */
+export const sourceOf = ({
+    serverUrl,
+    username,
+}: Pick<XtreamCredentials, 'serverUrl' | 'username'>): string =>
+    `${normalizeXtreamServerUrl(serverUrl)} ${username}`;
 
 export const credentialsOf = (
     playlist: XtreamPlaylistData
@@ -96,6 +106,17 @@ export const credentialsOf = (
     password: playlist.password,
     userAgent: playlist.userAgent?.trim() || undefined,
 });
+
+export function asHead(value: unknown): KeptHead | null {
+    const head = value as Partial<KeptHead> | null | undefined;
+    return typeof head?.savedAt === 'number' &&
+        typeof head.source === 'string' &&
+        typeof head.parts === 'number' &&
+        head.parts > 0 &&
+        Array.isArray(head.categories)
+        ? (head as KeptHead)
+        : null;
+}
 
 /** Each part is its own task. `null`: what was taken before is to drop. */
 function readKept(
@@ -212,7 +233,7 @@ const followings = new WeakMap<ProviderListsOwner, Following>();
 /** A clock set back never leaves lists « of tomorrow » for good. */
 const isDue = ({ savedAt }: FollowedLists): boolean =>
     Math.abs(Date.now() - savedAt) >=
-    PROVIDER_LISTS_DAY_MS * (onCountedNetwork() ? MOBILE_DATA_DAYS : 1);
+    PROVIDER_LISTS_DAY_MS * (onMobileData() ? MOBILE_DATA_DAYS : 1);
 
 /**
  * Lists of a day are asked again at once, behind what they show; and when the
@@ -271,59 +292,44 @@ async function askAgain(
     lists: FollowedLists
 ): Promise<void> {
     const { playlistId, type } = lists;
-    // Neither the film, nor its connection, nor his finger is disturbed.
-    await untouched(owner.catalogReloadGate);
+    // Nothing plays: neither the film nor its connection is disturbed.
+    await owner.catalogReloadGate();
+    await untouched();
     // The Wi-Fi may have gone during a whole film.
     if (!isDue(lists)) return;
-    if (!(await askProviderLists(owner, store, playlistId, type))) return;
+    const playlist = await owner.getPlaylist(playlistId);
+    if (!playlist) return;
+    const credentials = credentialsOf(playlist);
+    // Asked by nobody: a failure says nothing on the screen.
+    const quiet = { suppressErrorLog: true };
+    const categories = await owner.apiService.getCategories(
+        credentials,
+        categoryTypeOf(type),
+        quiet
+    );
+    const rows: readonly XtreamCachedContentItem[] =
+        await owner.apiService.getStreams(credentials, type, quiet);
+    if (
+        !(await keep(
+            owner,
+            store,
+            playlistId,
+            credentials,
+            type,
+            categories,
+            rows
+        ))
+    )
+        return;
+    lists.savedAt = Date.now();
+    // The session left this account meanwhile: its next opening reads them.
+    if (!owner.contentCache.has(`${playlistId}-${type}-content`)) return;
+    owner.applyAuroraCatalog(playlistId, type, {
+        categories,
+        items: normalizePwaCatalogContent(rows, type),
+    });
     await owner.catalogReloadGate();
     owner.reloadOpenCatalogs(playlistId);
-}
-
-/**
- * Asked at once, kept, and this session's when it holds this type: the day's
- * update, or « Préparer » (4.15). `null`: nothing to take, he keeps his.
- */
-export function askProviderLists(
-    owner: ProviderListsOwner,
-    store: PwaCatalogStore,
-    playlistId: string,
-    type: AuroraCatalogType
-): Promise<PwaCatalogLists | null> {
-    const key = keyOf(playlistId, type);
-    return sharedAsk(owner, key, async () => {
-        const playlist = await owner.getPlaylist(playlistId);
-        if (!playlist) return null;
-        const asked = credentialsOf(playlist);
-        // A failure says nothing on the screen by itself.
-        const quiet = { suppressErrorLog: true };
-        const categories = await owner.apiService.getCategories(
-            asked,
-            categoryTypeOf(type),
-            quiet
-        );
-        const rows: readonly XtreamCachedContentItem[] =
-            await owner.apiService.getStreams(asked, type, quiet);
-        if (
-            !(await keep(
-                owner,
-                store,
-                playlistId,
-                asked,
-                type,
-                categories,
-                rows
-            ))
-        )
-            return null;
-        const followed = followings.get(owner)?.lists.get(key);
-        if (followed) followed.savedAt = Date.now();
-        const items = normalizePwaCatalogContent(rows, type);
-        // Left by the session meanwhile: its next opening reads them.
-        if (owner.contentCache.has(`${playlistId}-${type}-content`))
-            owner.applyAuroraCatalog(playlistId, type, { categories, items });
-        return { categories, items };
-    });
 }
 
 /**

@@ -234,10 +234,8 @@ available after restart and after the source archive expires.
   `completed` and the old path (`download-relocate-row.ts`); last, the other
   place is emptied. The same step ends a move cut by a crash, at the next
   start and before each new move: the place the row does not name is emptied,
-  and nothing is erased without its twin of the same size. After a power cut
-  the old file may be gone while the whole copy still has its `.part` name
-  (each disk writes its names in its own time): it takes its own name. No file
-  at the destination is ever replaced (`Movie (1).mkv`). An old file a player holds
+  and nothing is erased without its twin of the same size. No file at the
+  destination is ever replaced (`Movie (1).mkv`). An old file a player holds
   goes at the next start. `updatedAt` does not change: it chooses the freshest
   sheet of a series.
   `download-find-file.ts` points a missing row at the file chosen, if it is a
@@ -440,8 +438,7 @@ available after restart and after the source archive expires.
   (`local-film.server.ts`). It listens on the loopback interface alone, serves
   only the files opened that way, one 144-bit token per file, by `GET` and
   `HEAD` with `Range`. An `http:` address rather than `file:`: the sound relay
-  and the film's subtitles read it as they read the provider's. A film moved or
-  found again (idea 145) keeps its address (`follow`, from `pointRowAt`).
+  and the film's subtitles read it as they read the provider's.
 - `ResolvedPortalPlayback.localFile` says a playback reads the disk: a failure
   then asks nothing of the provider, and the error card offers Windows instead
   of « Copy URL ». `isLocalFilmUrl` keeps it out of « no connection ».
@@ -510,9 +507,8 @@ available after restart and after the source archive expires.
 ## Watched on the phone (idea 137)
 
 - The page the PC serves to its phone lists the PC's finished films and
-  episodes (`PcFilmsService`, `@iptvnator/services/pc-films`): a row of the
-  Home, a chip on their sheets. The sheet's own « Play » takes that copy; when
-  it does not open, the provider's.
+  episodes (`PcFilmsService`): a row of the Home, a chip on their sheets. The
+  sheet's own « Play » takes that copy; when it does not open, the provider's.
 - Nothing is pushed nor kept: `GET /v1/aurora/pc-films` asks the PC there and
   then, over the sound relay's channel (`films`, `film`). The PC leaves out a
   file gone from the disk, a format its player does not read, an account its
@@ -523,23 +519,6 @@ available after restart and after the source archive expires.
 - The sound relay and the probe are given the film's address on the PC in
   place of the phone's (`HostedPcFilms.link`): their routers do not know of it.
 - A PC that stops sending it is named (`pcSilent`), never the provider.
-
-## Asked from the phone (idea 143)
-
-- On that same page, a film's « Télécharger » and the line of an episode's
-  « ⋯ » are the PC's (`PcDownloadsService`): ask, pause, go on. The sheet
-  says how far it is, every 3 s while something comes down, a sheet shows it
-  and the page is looked at.
-- `GET /v1/aurora/pc-downloads` lists what is on its way or failed; `POST`
-  sends what the PC's own button would, or a press. The PC answers there and
-  then, or the phone says it does not: nothing waits anywhere.
-- `doPcDownload` calls the functions of the PC's own buttons, with the PC's
-  folder. It takes only an address of the account itself (its server or one
-  of its others, its name, its password, a film or an episode): a phone cannot
-  have the PC fetch anything else. A title whose provider gives a direct
-  address of its own is therefore refused.
-- A finished film is read among the PC's before it leaves this list, so that
-  its button does not come back in between.
 
 ## Focused offline details
 

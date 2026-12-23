@@ -18,19 +18,11 @@ public class WebBackendTest {
         final List<Map<String, String>> headers = new ArrayList<Map<String, String>>();
         final Map<String, String> answers = new LinkedHashMap<String, String>();
         ProviderException failure;
-        boolean letsIn;
-        String network = "wifi";
 
         @Override
-        public String network() {
-            return network;
-        }
-
-        @Override
-        public Result get(String url, Map<String, String> requestHeaders, int timeoutMs, Runnable onConnect) throws ProviderException {
+        public Result get(String url, Map<String, String> requestHeaders, int timeoutMs) throws ProviderException {
             urls.add(url);
             headers.add(requestHeaders == null ? new LinkedHashMap<String, String>() : requestHeaders);
-            if (letsIn) onConnect.run();
             if (failure != null) throw failure;
             for (Map.Entry<String, String> entry : answers.entrySet()) {
                 if (url.startsWith(entry.getKey())) return new Result(200, entry.getValue(), "application/json");
@@ -126,94 +118,8 @@ public class WebBackendTest {
         assertEquals("sha256 hex", 64, Integer.valueOf(id1.length()));
         assertEquals("missing targetId", 400, Integer.valueOf(backend.handle("GET", "/parse", query(), null).status));
         assertEquals("unknown targetId", 404, Integer.valueOf(backend.handle("GET", "/parse", query("targetId", "zzz"), null).status));
-        assertEquals("reset without url", 400, Integer.valueOf(backend.handle("POST", "/connectivity-guard/reset", null, "{}").status));
-        assertEquals("reset of garbage", Boolean.FALSE, reset(backend, "not a url"));
-    }
-
-    private static Object reset(WebBackend backend, String url) {
-        return body(backend.handle("POST", "/connectivity-guard/reset", null, "{\"url\":" + Json.write(url) + "}")).get("reset");
-    }
-
-    /** Asks four times; how many reached the provider. */
-    private static int askedOfFour(WebBackend backend, FakeFetcher fetcher, String path, String... keyValues) {
-        int before = fetcher.urls.size();
-        for (int i = 0; i < 4; i++) {
-            assertEquals("answered with 200", 200, Integer.valueOf(backend.handle("GET", path, query(keyValues), null).status));
-        }
-        return fetcher.urls.size() - before;
-    }
-
-    public void testASilentProviderIsNoLongerAsked() {
-        FakeFetcher fetcher = new FakeFetcher();
-        WebBackend backend = new WebBackend(fetcher, "/api");
-        String id = register(backend, "http://Dead.example:80/panel/get.php?username=u");
-        String[] catalog = {"targetId", id, "username", "u", "action", "get_series"};
-        for (String code : new String[] {"ENOTFOUND", "ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH", "ETIMEDOUT"}) {
-            fetcher.failure = new ProviderException("synthetic", code);
-            assertEquals(code, 2, Integer.valueOf(askedOfFour(backend, fetcher, "/xtream", catalog)));
-            assertEquals("asked for a real try", Boolean.TRUE, reset(backend, "http://dead.example/my list.m3u"));
-        }
-
-        askedOfFour(backend, fetcher, "/xtream", catalog);
-        for (String test : new String[] {"false", "true"}) {
-            Map<String, Object> refused = body(backend.handle("GET", "/xtream", query("targetId", id, "connectionTest", test), null));
-            assertEquals("the words the page knows",
-                "{message=Portal http://dead.example is not responding; skipped after repeated connection failures, status=502}", refused.toString());
-        }
-        int before = fetcher.urls.size();
-        backend.handle("GET", "/parse", query("targetId", id), null);
-        assertEquals("a list is always asked", before + 1, Integer.valueOf(fetcher.urls.size()));
-
-        fetcher.network = "4g";
-        assertEquals("over another network", 2, Integer.valueOf(askedOfFour(backend, fetcher, "/xtream", catalog)));
-    }
-
-    public void testAProviderThatIsThereIsAlwaysAsked() {
-        ProviderException elsewhere = new ProviderException("a dead address it sent us to", "ECONNREFUSED");
-        elsewhere.initialResponded = true;
-        ProviderException slow = new ProviderException("let in, never answered", "ETIMEDOUT");
-        for (ProviderException failure : new ProviderException[] {elsewhere, slow, new ProviderException(502, "Bad Gateway"),
-            new ProviderException("cut", "ECONNRESET"), new ProviderException("certificate", "UNABLE_TO_VERIFY_LEAF_SIGNATURE")}) {
-            FakeFetcher fetcher = new FakeFetcher();
-            WebBackend backend = new WebBackend(fetcher, "/api");
-            String id = register(backend, "http://there.example");
-            fetcher.failure = failure;
-            fetcher.letsIn = failure == slow;
-            assertEquals(failure.getMessage(), 4, Integer.valueOf(askedOfFour(backend, fetcher, "/xtream", "targetId", id)));
-        }
-    }
-
-    public void testLookingForAPortalIsNeverHeldBack() {
-        FakeFetcher fetcher = new FakeFetcher();
-        WebBackend backend = new WebBackend(fetcher, "/api");
-        String id = register(backend, "http://portal.example/c/");
-        String[] looking = {"targetId", id, "action", "handshake", "skipConnectionGuard", "true"};
-        String[] ordinary = {"targetId", id, "action", "get_genres"};
-        fetcher.failure = new ProviderException("synthetic", "ECONNREFUSED");
-        assertEquals("looking", 4, Integer.valueOf(askedOfFour(backend, fetcher, "/stalker", looking)));
-        assertEquals("nothing was counted", 2, Integer.valueOf(askedOfFour(backend, fetcher, "/stalker", ordinary)));
-        assertEquals("still looking", 4, Integer.valueOf(askedOfFour(backend, fetcher, "/stalker", looking)));
-        fetcher.failure = new ProviderException(404, "Not Found");
-        assertEquals("not there, but there is someone", 4, Integer.valueOf(askedOfFour(backend, fetcher, "/stalker", looking)));
-        assertEquals("asked again", 4, Integer.valueOf(askedOfFour(backend, fetcher, "/stalker", ordinary)));
-    }
-
-    /** The one request sent to see must always give its place back, whatever stops it. */
-    public void testALookThatProvesNothingLetsTheNextOneLook() {
-        long[] at = {1_000_000};
-        FakeFetcher fetcher = new FakeFetcher();
-        WebBackend backend = new WebBackend(fetcher, "/api", new HostGuard() {
-            @Override
-            long now() {
-                return at[0];
-            }
-        });
-        String id = register(backend, "http://dead.example");
-        fetcher.failure = new ProviderException("synthetic", "ETIMEDOUT");
-        askedOfFour(backend, fetcher, "/xtream", "targetId", id);
-        at[0] += 30_000;
-        fetcher.failure = new ProviderException("synthetic", "ECONNRESET");
-        assertEquals("each looks in turn", 4, Integer.valueOf(askedOfFour(backend, fetcher, "/xtream", "targetId", id)));
+        WebBackend.Response reset = backend.handle("POST", "/connectivity-guard/reset", null, "{\"url\":\"http://x\"}");
+        assertEquals("reset", Boolean.FALSE, body(reset).get("reset"));
     }
 
     public void testPlaylistUrlWithSpacesIsNormalizedWithoutReencoding() {

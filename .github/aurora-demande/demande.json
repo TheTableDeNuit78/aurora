@@ -1,20 +1,48 @@
 {
- "source": "9bcf304da3f7805768ce7e564a1c3a69f974564e",
+ "source": "64b06d747c0000d146d0369d1a3bfd895094f0f3",
  "lots": [
   "commit",
-  "episode-phone.spec.ts"
+  "lot-tele.json"
  ],
- "base": "8d4613816d885cc8afd9dc01eee72ec6d87e93ae",
+ "base": "b8c73c3bf3b62171fd46d249ef735f0a37ea325a",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/season-container/episode-phone.spec.ts"
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "tele-premier-mot-aussitot",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "says its channel and its hour under everything once the typing pauses",
+    "dit": ""
+   },
+   {
+    "id": "tele-jamais-aussitot",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "reads the guide at once when the page opens on what was found before",
+    "dit": ""
+   },
+   {
+    "id": "tele-aussitot-a-chaque-fois",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "reads the guide at once when the page opens on what was found before",
+    "dit": ""
+   }
+  ],
   "formes": [
-   "libs/ui/components/src/lib/season-container/episode-phone.spec.ts"
+   "libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
   ]
  }
 }

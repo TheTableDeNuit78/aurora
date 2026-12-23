@@ -111,7 +111,7 @@ export class DownloadQueueComponent {
     readonly rateOf = input<DownloadRateReader | null>(null);
     /** 4-22: ↑ ↓ and « Télécharger en premier » on each waiting line. */
     readonly canMove = input(false);
-    /** « Retrouver… » on a file that left its place (idea 145). */
+    /** « Retrouver le fichier… » on a file that left its place (idea 145). */
     readonly canFindFile = input(false);
     readonly findRequested = output<DownloadItem>();
     /**

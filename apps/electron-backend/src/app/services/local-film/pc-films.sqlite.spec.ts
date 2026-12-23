@@ -4,7 +4,6 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { AURORA_PC_FILMS_LIMIT } from '@iptvnator/shared/interfaces';
 
 let dir: string;
 
@@ -14,8 +13,8 @@ beforeEach(() => {
 
 afterEach(() => rmSync(dir, { force: true, recursive: true }));
 
-// Ideas 137 and 143: what the phone is told of this PC's downloads, on SQLite.
-it('lists what the phone can watch from this PC and what comes down there, the newest first, opens nothing else, and downloads only from its account', () => {
+// Idea 137: what the phone is told it can watch from this PC, on SQLite.
+it('lists what the phone can watch from this PC, the newest first, and opens nothing else', () => {
     for (const name of ['one.mkv', 'two.mp4', 'episode.mkv', 'old.wmv'])
         writeFileSync(join(dir, name), 'film');
     const moduleUrl = (path: string) =>
@@ -27,7 +26,6 @@ it('lists what the phone can watch from this PC and what comes down there, the n
         const schema = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/schema.ts'))});
         const { __databaseConnectionTestHooks: hooks } = await import(${JSON.stringify(moduleUrl('libs/shared/database/src/lib/connection.ts'))});
         const { listPcFilms, pcFilmPath } = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/services/local-film/pc-films.ts'))});
-        const { doPcDownload, listPcDownloads } = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/services/local-film/pc-downloads.ts'))});
         const sqlite = new Database(':memory:');
         for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
             try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
@@ -72,81 +70,15 @@ it('lists what the phone can watch from this PC and what comes down there, the n
         const opened = {};
         for (const { id } of db.select().from(schema.downloads).all())
             opened[id] = await pcFilmPath(db, id);
-        db.insert(schema.downloads).values([
-            row(51, { status: 'queued' }),
-            row(52, { status: 'paused', contentType: 'episode', seriesXtreamId: 77, bytesDownloaded: 439, totalBytes: 1000 }),
-            row(53, { status: 'failed', bytesDownloaded: 5, totalBytes: 4 }),
-            row(54, { status: 'downloading', playlistId: 'pc-2' }),
-            row(55, { status: 'paused', contentType: 'catchup', programmeStart: 5 }),
-            row(56, { status: 'canceled' }),
-        ]).run();
-        console.error = () => undefined;
-        const calls = [];
-        const did = (name, answer) => async (...args) => { calls.push([name, ...args]); return answer; };
-        const actions = {
-            start: did('start', { success: true, id: 99 }),
-            pause: did('pause', true),
-            resume: did('resume', { success: true }),
-            retry: did('retry', { success: true }),
-            folder: async () => 'D:/Films',
-        };
-        const account = { _id: 'pc-1', serverUrl: 'http://synthetic.invalid:8080', backupServerUrls: ['http://spare.invalid'], username: 'some one', password: 'a/b' };
-        const start = (url, over) => ({ action: 'start', order: { playlistId: 'remote-1', xtreamId: 60, contentType: 'vod', title: 'Synthetic', url, ...over } });
-        const server = 'http://synthetic.invalid:8080';
-        const own = server + '/movie/some%20one/a%2Fb/60.mkv';
-        const asked = {};
-        for (const [name, ask, over] of [
-            ['its film', start(own)],
-            ['its episode, on its other server', start('http://spare.invalid/series/some one/a%2Fb/61.mp4')],
-            ['one it has', start(own), { start: did('start', { success: false, reason: 'already-downloaded', error: 'D:/Films/60.mkv' }) }],
-            ['another server', start('http://elsewhere.invalid/movie/some%20one/a%2Fb/60.mkv')],
-            ['another name', start(server + '/movie/another/a%2Fb/60.mkv')],
-            ['another password', start(server + '/movie/some%20one/another/60.mkv')],
-            ['a channel', start(server + '/live/some%20one/a%2Fb/60.ts')],
-            ['another page of it', start(server + '/movie/some%20one/a%2Fb/get.php')],
-            ['no address', start('60.mkv')],
-            ['an account its phone does not have', start(own, { playlistId: 'pc-1' })],
-            ['no folder', start(own), { folder: async () => { throw new Error('disk taken out'); } }],
-            ['pause', { action: 'pause', id: 13 }],
-            ['pause, not taken', { action: 'pause', id: 51 }, { pause: did('pause', false) }],
-            ['pause, a little late', { action: 'pause', id: 52 }],
-            ['resume', { action: 'resume', id: 52 }],
-            ['resume, failed', { action: 'resume', id: 53 }],
-            ['resume, a little late', { action: 'resume', id: 13 }],
-            ['pause, of another account', { action: 'pause', id: 54 }],
-            ['resume, a finished one', { action: 'resume', id: 11 }],
-        ])
-            asked[name] = await doPcDownload(ask, db, accounts, [account], { ...actions, ...over });
-        const films = await listPcFilms(db, accounts);
-        // Newer, and as many as the list may hold: all of the other account.
-        db.insert(schema.downloads).values(
-            Array.from({ length: ${AURORA_PC_FILMS_LIMIT} }, (_, index) =>
-                row(1000 + index, { playlistId: 'pc-2', updatedAt: '2026-12-24 07:00:00' }))
-        ).run();
         console.log(JSON.stringify({
-            asked,
-            calls,
-            coming: await listPcDownloads(db, accounts),
-            noneComing: await listPcDownloads(db, []),
-            films,
-            crowded: await listPcFilms(db, accounts),
+            films: await listPcFilms(db, accounts),
             none: await listPcFilms(db, []),
             opened,
             unknown: await pcFilmPath(db, 999),
         }));
         sqlite.close();
     `;
-    const {
-        asked,
-        calls,
-        coming,
-        crowded,
-        films,
-        none,
-        noneComing,
-        opened,
-        unknown,
-    } = JSON.parse(
+    const { films, none, opened, unknown } = JSON.parse(
         execFileSync(
             createRequire(__filename)('electron'),
             ['--import', 'tsx', '--eval', script],
@@ -201,7 +133,6 @@ it('lists what the phone can watch from this PC and what comes down there, the n
             posterUrl: 'http://synthetic.invalid/11.jpg',
         },
     ]);
-    expect(crowded).toEqual(films);
     // Where a film is on the disk never leaves the PC.
     expect(JSON.stringify(films)).not.toContain('.mkv');
     expect(none).toEqual([]);
@@ -219,70 +150,4 @@ it('lists what the phone can watch from this PC and what comes down there, the n
         41: join(dir, 'episode.mkv'),
     });
     expect(unknown).toBeNull();
-
-    // Never a replay, a cancelled one, or of an account the phone does not have.
-    const down = { playlistId: 'remote-1', contentType: 'vod' };
-    expect(coming).toEqual([
-        { ...down, id: 53, xtreamId: 53, status: 'failed', percent: 100 },
-        {
-            ...down,
-            id: 52,
-            contentType: 'episode',
-            xtreamId: 52,
-            status: 'paused',
-            percent: 43,
-        },
-        { ...down, id: 51, xtreamId: 51, status: 'queued', percent: null },
-        { ...down, id: 13, xtreamId: 13, status: 'downloading', percent: null },
-    ]);
-    expect(noneComing).toEqual([]);
-
-    const done = { success: true };
-    const not = { success: false };
-    expect(asked).toEqual({
-        'its film': done,
-        'its episode, on its other server': done,
-        'one it has': { success: false, reason: 'already-downloaded' },
-        'another server': not,
-        'another name': not,
-        'another password': not,
-        'a channel': not,
-        'another page of it': not,
-        'no address': not,
-        'an account its phone does not have': not,
-        'no folder': not,
-        pause: done,
-        'pause, not taken': not,
-        'pause, a little late': done,
-        resume: done,
-        'resume, failed': done,
-        'resume, a little late': done,
-        'pause, of another account': not,
-        'resume, a finished one': not,
-    });
-    // As the PC's own button: its account, its folder, « Réessayer » for one
-    // that failed; nothing at all for what is refused or done already.
-    const order = {
-        playlistId: 'pc-1',
-        xtreamId: 60,
-        contentType: 'vod',
-        title: 'Synthetic',
-        url: 'http://synthetic.invalid:8080/movie/some%20one/a%2Fb/60.mkv',
-        downloadFolder: 'D:/Films',
-    };
-    expect(calls).toEqual([
-        ['start', order],
-        [
-            'start',
-            {
-                ...order,
-                url: 'http://spare.invalid/series/some one/a%2Fb/61.mp4',
-            },
-        ],
-        ['start', order],
-        ['pause', 13],
-        ['pause', 51],
-        ['resume', 52, 'D:/Films'],
-        ['retry', 53, 'D:/Films'],
-    ]);
 });

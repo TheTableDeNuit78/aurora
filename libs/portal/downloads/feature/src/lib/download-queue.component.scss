@@ -229,14 +229,11 @@
     color: var(--app-downloads-warn, var(--app-expiry-warn-text));
 }
 
-// `.dlActions` (l. 135-137): 6 px apart, against the right, on one line. They
-// wrap only when the row is narrower than all of them (a longer language):
-// a missing file's three buttons went 20 px past their row at 1280 px.
+// `.dlActions` (l. 135-137): never wrapping, 6 px apart, against the right.
 .download-queue__actions {
     display: flex;
     flex: none;
-    flex-wrap: wrap;
-    max-width: 100%;
+    flex-wrap: nowrap;
     align-items: center;
     align-self: center;
     justify-content: flex-end;
@@ -262,6 +259,7 @@
 
     .download-queue__actions {
         flex-basis: 100%;
+        flex-wrap: wrap;
         justify-content: flex-start;
     }
 }
