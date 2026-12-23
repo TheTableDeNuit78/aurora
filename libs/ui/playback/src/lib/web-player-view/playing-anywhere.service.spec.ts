@@ -64,6 +64,11 @@ describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => 
         // « Compte plein » still sees this app alone.
         expect(streams.playingUrls()).toEqual(['http://x/movie/u/p/1.mp4']);
         expect(streams.playingNow()).toEqual(['http://x/movie/u/p/1.mp4']);
+        // IDEE-160: asleep, his film keeps no connection; the phone does.
+        expect(anywhere.connectedNow()).toEqual(anywhere.playingNow());
+        streams.placeRested('http://x/movie/u/p/1.mp4', Date.now());
+        expect(anywhere.connectedNow()).toEqual([PHONE]);
+        expect(anywhere.playingNow()).toHaveLength(2);
         stop();
         tell([]);
         expect(anywhere.playingNow()).toEqual([]);

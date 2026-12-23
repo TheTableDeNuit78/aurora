@@ -58,7 +58,7 @@
     }
 
     &:focus-visible {
-        outline: 2px solid var(--app-focus-ring);
+        outline: 2px solid #fff;
         outline-offset: 2px;
     }
 }

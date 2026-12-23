@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
     addXtreamPortal,
@@ -169,4 +170,77 @@ test('a dialog over a mounted player keeps the playback keys away from it', asyn
     }
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    // The witness: once it is closed, the same key reaches the player.
+    await expect.poll(() => whatKeepsKeysFrom(video)).toBe('');
+    await noteTheNextKey(page);
+    await page.keyboard.press('ArrowDown');
+    await expect
+        .poll(async () => {
+            const now = await video.evaluate(
+                (element: HTMLVideoElement) => element.volume
+            );
+            return now === volume ? await fateOfTheKey(page) : 'volume changed';
+        })
+        .toBe('volume changed');
 });
+
+/**
+ * What would keep a playback key from the player (`controls-shortcuts.ts`),
+ * '' when nothing does. The focus comes back to the episode's button, which
+ * keeps its own keys: dropped here, it must stay dropped two frames later.
+ */
+function whatKeepsKeysFrom(video: Locator): Promise<string> {
+    return video.evaluate(async (element: HTMLVideoElement) => {
+        (document.activeElement as HTMLElement | null)?.blur();
+        for (let frame = 0; frame < 2; frame += 1) {
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+        const holder = document.activeElement?.closest(
+            'a[href], button, input, select, textarea, [role="button"], [role="dialog"], [role^="menuitem"]'
+        );
+        const error = document.querySelector('app-playback-diagnostic-panel');
+        if (!document.hasFocus()) return 'the page has no focus';
+        if (holder) {
+            return `the focus went back to ${holder.tagName} ${holder.className}`;
+        }
+        if (element.closest('[inert], [data-player-shortcuts-suspended]')) {
+            return 'an inert or suspended ancestor';
+        }
+        return error ? `the player's error: ${error.textContent?.trim()}` : '';
+    });
+}
+
+/**
+ * Lost once on GitHub (run 50949092401), the volume left at 1 and no word on
+ * why: the page notes who received the key and whether anyone took it.
+ */
+async function noteTheNextKey(page: Page): Promise<void> {
+    await page.evaluate(() => {
+        const note = (fate: string) =>
+            document.documentElement.setAttribute('data-e2e-key', fate);
+        const receiver = (event: KeyboardEvent) => {
+            const target = event.target as Element;
+            return `${event.key} received by ${target.tagName} ${target.className}`;
+        };
+        note('the key never reached the page');
+        window.addEventListener(
+            'keydown',
+            (event) => note(`${receiver(event)}, stopped on its way`),
+            { capture: true, once: true }
+        );
+        // After the player's own listener, on the document.
+        window.addEventListener(
+            'keydown',
+            (event) =>
+                note(
+                    `${receiver(event)}, ${event.defaultPrevented ? 'taken' : 'taken by nobody'}`
+                ),
+            { once: true }
+        );
+    });
+}
+
+async function fateOfTheKey(page: Page): Promise<string> {
+    const fate = await page.locator('html').getAttribute('data-e2e-key');
+    return `volume unchanged: ${fate}`;
+}

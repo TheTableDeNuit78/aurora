@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+index 2cdeaee5..14fef534 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+@@ -403,7 +403,6 @@ export class HtmlVideoElementSession {
+             video: config.video,
+             // The PC alone: on the phone no download waits in this page.
+             mayRest: () =>
+-                !!window.electron &&
+                 config.isFilm?.() === true &&
+                 this.readsItself() &&
+                 config.video.paused &&
