@@ -40,8 +40,24 @@ export const WAITS_FOR_PLACE =
 /** How often a full account is asked again (the old Aurora's « Me prévenir »). */
 export const PLACE_CHECK_EVERY_MS = 30_000;
 const ANSWER_TIMEOUT_MS = 10_000;
+/**
+ * A stream of this app's that stopped this lately is the place counted: nobody
+ * had the time to come since. More than the 3 s a download paused for a film
+ * waits after it (`PLAYBACK_PAUSE_RELEASE_DELAY_MS`).
+ */
+const JUST_STOPPED_MS = 10_000;
 /** A pause or a cancel asked during a wait is heard within this. */
 const WAIT_STEP_MS = 250;
+
+/** What the account said, and when it was asked. */
+interface PlacesSaid {
+    readonly account: StreamAccount;
+    readonly askedAt: number;
+    readonly places: number;
+    readonly taken: number;
+    /** An answer before this one, in the same wait, was « full ». */
+    readonly wasFull: boolean;
+}
 
 export function isStopped(task: DownloadTask): boolean {
     return !!task.cancelRequested || !!task.pauseRequested;
@@ -65,6 +81,15 @@ export async function waitUnlessStopped(
  */
 function losePlace(task: DownloadTask): void {
     noteDownloadStop(task.url, true);
+    task.hasPlace = false;
+}
+
+/**
+ * Its last byte is here: a download leaves the place it had now, not once its
+ * file is moved and its subtitles written, which may take minutes.
+ */
+export function leavePlace(task: DownloadTask): void {
+    if (task.hasPlace) noteDownloadStop(task.url);
     task.hasPlace = false;
 }
 
@@ -95,8 +120,13 @@ function losesPlace(task: DownloadTask, error: unknown): boolean {
 }
 
 /**
- * Before the first request: the places this app's own streams left a moment
- * ago, which the provider still counts, are taken out — as before any start.
+ * Before the first request: the places this app's own streams left, which the
+ * provider still counts for some 5 min, are taken out. But an account may
+ * never say more than its plan: Hugo's says « 1 » with two streams open
+ * (measured on 22 Dec 2026). Exactly full, a film he closed a minute ago hides
+ * the parent who came since: only a stream stopped just now is taken out, and
+ * the download waits until the provider forgets the older ones
+ * (3R-TELECHARGEMENT-APRES-UN-FILM-COUPE-UN-PARENT-F5).
  * Without an answer it starts, as a film does, except when a download has just
  * lost its place on this account: whoever took it may still have it.
  */
@@ -107,7 +137,10 @@ export function waitForPlaceToStart(
     return waitWhileFull(
         db,
         task,
-        (account) => streamsLetGo(account),
+        ({ account, askedAt, places, taken }) =>
+            taken > places
+                ? streamsLetGo(account)
+                : streamsLetGo(account, askedAt, JUST_STOPPED_MS),
         placeLostLately
     );
 }
@@ -125,7 +158,7 @@ export function waitForPlaceAfterCut(
     task: DownloadTask,
     letGo = false
 ): Promise<Place> {
-    return waitWhileFull(db, task, (_account, wasFull) =>
+    return waitWhileFull(db, task, ({ wasFull }) =>
         letGo && !wasFull ? 1 : 0
     );
 }
@@ -138,7 +171,8 @@ export function waitForPlaceAfterCut(
 async function waitWhileFull(
     db: DownloadsDatabase,
     task: DownloadTask,
-    ours: (account: StreamAccount, wasFull: boolean) => number,
+    /** How many of the places taken this app left. */
+    ours: (said: PlacesSaid) => number,
     /** Without an answer, may somebody have the place? */
     taken: (account: StreamAccount) => boolean = () => false
 ): Promise<Place> {
@@ -149,7 +183,8 @@ async function waitWhileFull(
     if (!account) return 'unknown';
 
     let wasFull = false;
-    const ask = () => askPlace(task, account, (asked) => ours(asked, wasFull));
+    const ask = () =>
+        askPlace(task, account, (said) => ours({ ...said, wasFull }));
     let place = await ask();
     // Once it was full, no answer since says nothing of the place.
     while (
@@ -182,7 +217,7 @@ async function waitWhileFull(
 async function askPlace(
     task: DownloadTask,
     account: StreamAccount,
-    ours: (account: StreamAccount) => number
+    ours: (said: Omit<PlacesSaid, 'wasFull'>) => number
 ): Promise<Place> {
     const url = new URL(`${account.serverUrl}/player_api.php`);
     url.searchParams.set('username', account.username);
@@ -190,6 +225,7 @@ async function askPlace(
     // What a pause or a cancel aborts.
     const abort = new AbortController();
     task.abortController = abort;
+    const askedAt = Date.now();
     try {
         const { data, status } = await requestWithValidatedRedirects<{
             user_info?: { active_cons?: unknown; max_connections?: unknown };
@@ -213,10 +249,10 @@ async function askPlace(
         const places = count(data?.user_info?.max_connections);
         // A plan that does not say its places, or how many are taken.
         if (taken === null || !places) return 'unknown';
-        const own = ours(account);
+        const own = ours({ account, askedAt, places, taken });
         if (taken - own < places) return 'free';
-        // After a cut nothing is taken out: a film Hugo has closed since may be
-        // what fills it, and nobody else.
+        // What was not taken out, a film Hugo closed, may be what fills it, and
+        // nobody else.
         return own > 0 || taken - streamsLetGo(account) >= places
             ? 'theirs'
             : 'full';

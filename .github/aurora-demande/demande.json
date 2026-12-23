@@ -1,70 +1,89 @@
 {
- "source": "bf2f7a35f1012017bd89d276fd8fca45f78a78fa",
+ "source": "4abd64ed44ae23901329cdc2de3f88a6fc9040c3",
  "lots": [
-  "f1",
-  "playing-streams.service.spec.ts",
-  "longue-pause-electron-2.json"
+  "commit",
+  "web-player-view.component.cut-restart.spec.ts",
+  "e2e.json"
  ],
- "base": "9fe3c339cb99a43bce56a0dd614dc7592f7a7538",
- "copie": "f1",
+ "base": "c777a3e984f39910148c480f46ed70ea5b68f13e",
+ "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "longue-pause-avant.png",
-    "longue-pause-endormi.png"
-   ]
+   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films-rangees.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-verrou.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
+   "sorte": "web",
+   "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "longue-pause-endort",
-   "e2e": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
-   "sorte": "electron",
+   "id": "haut-lente-sans",
+   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "nom": "le film n'est pas rendu petit : Chromium garde sa connexion",
+   "nom": "l'entrée de Direct ralentie, l'attente neutralisée",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
-    "de": 390,
-    "a": 392
+    "fichier": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
+    "de": 143,
+    "a": 145
+   }
+  },
+  {
+   "id": "haut-lente-avec",
+   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "l'entrée de Direct ralentie, l'attente gardée : DOIT PASSER",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
+    "de": 143,
+    "a": 145
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
-   "apps/electron-backend-e2e/src/sound-film.fixture.ts",
-   "apps/electron-backend-e2e/src/support/slow-xtream-portal.ts",
-   "apps/electron-backend/src/app/api/main.preload.ts",
-   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
-   "apps/electron-backend/src/app/services/media-redemand-gate.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts",
-   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
-   "libs/shared/interfaces/src/lib/ipc-commands.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-rest.ts",
-   "libs/ui/playback/src/lib/web-player-view/film-redemands.service.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts",
+   "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-films-rangees.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-verrou.e2e.ts",
+   "apps/web-e2e/src/hls-live-recovery.e2e.ts",
    "libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts"
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
   ]
- }
+ },
+ "tours": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 103,
+   "fois": 20,
+   "workers": 3
+  }
+ ]
 }

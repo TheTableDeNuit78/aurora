@@ -60,6 +60,8 @@ export function createSettingsForm(
         streamFormat: StreamFormat.AutoStreamFormat,
         language: DEFAULT_APP_LANGUAGE,
         showCaptions: false,
+        subtitlesWhenMuted: true,
+        subtitlesAfterBack: true,
         showDashboard: true,
         dashboardRails: formBuilder.group({
             hero: DEFAULT_DASHBOARD_RAILS_SETTINGS.hero,
@@ -175,6 +177,8 @@ export function createSettingsFromFormValue(
         streamFormat: value.streamFormat ?? StreamFormat.AutoStreamFormat,
         language: value.language ?? DEFAULT_APP_LANGUAGE,
         showCaptions: value.showCaptions ?? false,
+        subtitlesWhenMuted: value.subtitlesWhenMuted !== false,
+        subtitlesAfterBack: value.subtitlesAfterBack !== false,
         showDashboard: value.showDashboard ?? true,
         dashboardRails: normalizeDashboardRailsSettings(value.dashboardRails),
         startupBehavior: value.startupBehavior ?? StartupBehavior.FirstView,

@@ -18,6 +18,8 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     player: 'playback',
     streamFormat: 'playback',
     showCaptions: 'playback',
+    subtitlesWhenMuted: 'playback',
+    subtitlesAfterBack: 'playback',
     webPlayerSharedControls: 'playback',
     playerUpNextRail: 'playback',
     seriesAutoplay: 'playback',

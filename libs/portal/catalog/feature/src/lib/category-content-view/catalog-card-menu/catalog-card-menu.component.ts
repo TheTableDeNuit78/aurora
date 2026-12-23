@@ -225,6 +225,16 @@ export const CARD_MENU_EDGE_PX = 8;
             border-radius: 9px;
         }
 
+        /* Under a finger, 48px a row, as every other menu (3.31). */
+        @media (hover: none) and (pointer: coarse) {
+            ::ng-deep
+                .cdk-overlay-pane
+                .mat-mdc-menu-panel.catalog-card-menu-panel
+                .mat-mdc-menu-item {
+                min-height: 48px;
+            }
+        }
+
         ::ng-deep
             .cdk-overlay-pane
             .mat-mdc-menu-panel.catalog-card-menu-panel

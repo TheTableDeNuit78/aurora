@@ -91,6 +91,14 @@
     border-radius: inherit;
 }
 
+// Idea 43: what the broadcast has sent since the picture one went back to.
+.player-controls__timeline-ahead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: rgba(255, 255, 255, 0.4);
+}
+
 // Cut in programmes, the bar is one violet: each piece has its own fill, and
 // the prism would start again at every boundary.
 .player-controls__timeline-segment:not(:only-child)

@@ -258,6 +258,16 @@ export interface Settings {
     streamFormat: StreamFormat;
     language: Language;
     showCaptions: boolean;
+    /**
+     * Show the subtitles while the sound is cut in the player (idea 16). On
+     * by default; missing values mean enabled.
+     */
+    subtitlesWhenMuted?: boolean;
+    /**
+     * Show them after a jump back of 30 s or less, up to where the film was
+     * (idea 16). On by default; missing values mean enabled.
+     */
+    subtitlesAfterBack?: boolean;
     showDashboard: boolean;
     startupBehavior: StartupBehavior;
     /**

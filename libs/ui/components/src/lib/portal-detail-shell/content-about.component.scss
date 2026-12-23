@@ -116,3 +116,21 @@
         }
     }
 }
+
+// On a phone held upright (the shell's `TOUCH_PHONE_MEDIA`), the text runs
+// beside the poster, then under it on the whole width: kept in its own
+// column, a long summary went down two thirds of the screen, the first third
+// empty — worse in larger characters (3.36). Seen while a film goes on in the
+// small player.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .about {
+        &__body {
+            display: flow-root;
+        }
+
+        &__poster {
+            float: left;
+            margin: 0 16px 8px 0;
+        }
+    }
+}

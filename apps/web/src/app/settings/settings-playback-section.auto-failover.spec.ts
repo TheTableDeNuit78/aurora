@@ -56,6 +56,8 @@ function createForm(): FormGroup {
         webPlayerSharedControls: new FormControl(false),
         detailTrailerBackdrop: new FormControl(false),
         showCaptions: new FormControl(false),
+        subtitlesWhenMuted: new FormControl(true),
+        subtitlesAfterBack: new FormControl(true),
         playerUpNextRail: new FormControl(true),
         seriesAutoplay: new FormControl(true),
         playerUpNextCard: new FormControl(true),

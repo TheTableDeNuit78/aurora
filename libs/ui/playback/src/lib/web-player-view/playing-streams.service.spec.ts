@@ -334,46 +334,6 @@ describe('PlayingStreamsService (compte plein)', () => {
         expect(streams.stoppedWithin(60_000, 4_000)).toEqual([film]);
     });
 
-    // IDEE-160: a film asleep in a long pause closed its connection itself.
-    it('takes a film asleep for a place lost when it closed, until he plays it', () => {
-        jest.useFakeTimers({ now: 100_000 });
-        try {
-            const streams = TestBed.inject(PlayingStreamsService);
-            const film = 'http://x/movie/u/p/42.mkv';
-            const channel = 'http://x/live/a/b/3.ts';
-            const after = 'http://x/movie/u/p/2.mp4';
-            streams.begin('http://x/movie/u/p/1.mp4', () => 50_000)();
-            streams.begin(after, () => 90_000)();
-            const close = streams.begin(film);
-            streams.begin(channel);
-            expect(streams.connectedNow()).toEqual([film, channel]);
-
-            streams.placeRested(film, 80_000);
-            // Still on screen, without a connection nor a place.
-            expect(streams.playingNow()).toEqual([film, channel]);
-            expect(streams.connectedNow()).toEqual([channel]);
-            expect(streams.placesHeld()).toEqual([channel]);
-            expect(streams.withoutPlaceNow()).toEqual([film]);
-            // Never a stop of ours: somebody may have come in his pause.
-            expect(streams.stoppedWithin(600_000, 100_000)).toEqual([after]);
-
-            streams.placeBack(film);
-            expect(streams.connectedNow()).toEqual([film, channel]);
-            expect(streams.placesHeld()).toEqual([film, channel]);
-
-            // A film cut keeps its line in both: it opens again by itself.
-            streams.placeLost(film);
-            expect(streams.connectedNow()).toEqual([film, channel]);
-
-            streams.placeRested(film, 100_000);
-            close();
-            expect(streams.connectedNow()).toEqual([channel]);
-            expect(streams.stoppedWithin(600_000, 100_000)).toEqual([]);
-        } finally {
-            jest.useRealTimers();
-        }
-    });
-
     // 3R-PLACE-PERDUE-ARRETS-D-AVANT-F1: the provider keeps the newest
     // connection, so what it counts after a cut is whoever took the place.
     it('forgets what an account let go before a place was lost there, and nothing else', () => {
@@ -428,6 +388,35 @@ describe('PlayingStreamsService (compte plein)', () => {
             TestBed.resetTestingModule();
             jest.useRealTimers();
         }
+    });
+
+    // APK-MOBILE.md, 3.19: the phone app, hidden, closes the channel it shows.
+    it('counts the stop of a channel let go once, its player still there', () => {
+        const streams = TestBed.inject(PlayingStreamsService);
+        const channel = 'http://x/live/u/p/3.ts';
+        const stop = streams.begin(channel, () => 5_000);
+        streams.letGo(channel, 2_000);
+        streams.letGo(channel, 3_000);
+        expect(streams.placesHeld()).toEqual([]);
+        expect(streams.withoutPlaceNow()).toEqual([channel]);
+        expect(streams.playingUrls()).toEqual([channel]);
+        expect(streams.stoppedWithin(60_000, 4_000)).toEqual([channel]);
+
+        // Closed before it came back: the same stop.
+        stop();
+        expect(streams.stoppedWithin(60_000, 6_000)).toEqual([channel]);
+        expect(streams.stoppedWithin(60_000, 62_000)).toEqual([]);
+
+        // Opened again: his place, then its own stop.
+        const stopAgain = streams.begin(channel, () => 80_000);
+        streams.letGo(channel, 70_000);
+        streams.placeBack(channel);
+        expect(streams.placesHeld()).toEqual([channel]);
+        stopAgain();
+        expect(streams.stoppedWithin(60_000, 90_000)).toEqual([
+            channel,
+            channel,
+        ]);
     });
 
     it('notes a refusal at the first request only — a 4xx or 5xx on the address or its own playlist, or no answer at all, nothing shown', () => {

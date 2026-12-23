@@ -22,12 +22,6 @@ export const CUT_ARMED_MS = 10_000;
 /** A network that changed since, or this little before, closed it. */
 export const NETWORK_SETTLED_MS = 5_000;
 
-/**
- * A jump closes the request before it, heard of after the jump: in a pause,
- * that end is not the film's, which reads on from its new place.
- */
-export const JUMP_ENDS_MS = 2_000;
-
 /** How much more than what was held must be there, and left to come. */
 const GROUND_SECONDS = 0.5;
 
@@ -44,8 +38,6 @@ export interface HtmlVideoCutWatchConfig {
     readonly playsOn: () => boolean;
     /** Says the cut and lets go of the film, before Chromium asks again. */
     readonly letGo: () => void;
-    /** Its connection closed in his pause, and when. */
-    readonly closedInPause?: (at: number) => void;
 }
 
 /**
@@ -70,8 +62,7 @@ export interface HtmlVideoCutWatchConfig {
  * 3R-LECTURE-APRES-PAUSE-PREND-LA-PLACE-F1: it also keeps when the connection
  * closed in a pause. Chromium closes it 15 to 20 s after the pause of a film
  * hidden or small, and keeps it open while the film is on screen
- * (`WebMediaPlayerImpl::OnIdleTimeout`): only what ended says which. The PC
- * hears that much and no more: `HtmlVideoRest` lives on it.
+ * (`WebMediaPlayerImpl::OnIdleTimeout`): only what ended says which.
  */
 export class HtmlVideoCutWatch {
     private observer: PerformanceObserver | null = null;
@@ -85,22 +76,20 @@ export class HtmlVideoCutWatch {
     private closedAt: number | null = null;
     /** His last « Lecture », on the clock of the requests (`responseEnd`). */
     private resumedAt = -Infinity;
-    /** His last jump, on the same clock. */
-    private jumpedAt = -Infinity;
 
     constructor(private readonly config: HtmlVideoCutWatchConfig) {}
 
     attach(): void {
         const network = phoneNetwork();
-        // Elsewhere than on Android nothing says that the network changed.
-        if (this.observer || !(window.electron || network)) return;
+        // On the PC the request waits in Electron; elsewhere than on Android
+        // nothing says that the network changed.
+        if (this.observer || window.electron || !network) return;
         if (typeof PerformanceObserver !== 'function') return;
         this.observer = new PerformanceObserver((list) => {
             for (const entry of list.getEntries())
                 this.requestEnded(entry as PerformanceResourceTiming);
         });
         this.observer.observe({ type: 'resource' });
-        if (!network) return;
         this.networkType = network.type;
         network.addEventListener('change', this.networkChanged);
     }
@@ -123,7 +112,6 @@ export class HtmlVideoCutWatch {
         this.forget();
         this.held = heldRanges(this.config.video.buffered);
         this.closedAt = null;
-        this.jumpedAt = performance.now();
         this.quietSince = Date.now();
     }
 
@@ -133,13 +121,9 @@ export class HtmlVideoCutWatch {
         this.resumedAt = performance.now();
     }
 
-    /**
-     * A place the provider counts now is not this film's any more. On the PC,
-     * Electron holds the film's own request.
-     */
+    /** A place the provider counts now is not this film's any more. */
     closedLongAgo(): boolean {
         return (
-            !window.electron &&
             this.closedAt !== null &&
             Date.now() - this.closedAt >= AURORA_PLAYING_STOPPED_MS
         );
@@ -166,15 +150,7 @@ export class HtmlVideoCutWatch {
         const heardAt = performance.now();
         const { responseEnd } = entry;
         const endedAt = Date.now() - (heardAt - responseEnd);
-        if (
-            this.config.video.paused &&
-            responseEnd - this.jumpedAt >= JUMP_ENDS_MS
-        ) {
-            this.closedAt = endedAt;
-            this.config.closedInPause?.(endedAt);
-        }
-        // There the request that follows a cut waits in Electron.
-        if (window.electron) return;
+        if (this.config.video.paused) this.closedAt = endedAt;
         const armed = Date.now() - this.quietSince >= CUT_ARMED_MS;
         const { held } = this;
         this.quietSince = Date.now();

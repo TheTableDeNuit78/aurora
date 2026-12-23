@@ -65,7 +65,7 @@ public final class LocalMain {
                     in.close();
                 }
             }
-        }, "/api");
+        }, "/api", 0);
         final WebBackend backend = new WebBackend(new HttpFetcher(), "/api");
         final ShellSite finalSite = site;
 

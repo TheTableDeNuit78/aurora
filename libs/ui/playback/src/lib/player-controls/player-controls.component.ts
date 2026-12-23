@@ -22,6 +22,7 @@ import { liftCaptionsAboveDock } from './controls-caption-lift';
 import { hideCursorOnSurface } from './controls-cursor';
 import { ControlsFeedback } from './controls-feedback';
 import { ControlsFullscreen } from './controls-fullscreen';
+import { ControlsHelpSubtitles } from './controls-help-subtitles';
 import { ControlsLayout } from './controls-layout';
 import { ControlsLiveLag } from './controls-live-lag';
 import { ControlsMenuSelection } from './controls-menu-selection';
@@ -32,7 +33,8 @@ import { ControlsSurface } from './controls-surface';
 import { ControlsTimeline } from './controls-timeline';
 import { ControlsTimelineLabel } from './controls-timeline-label';
 import { ControlsPauseScreen, pauseScreenOf } from './controls-pause-screen';
-import { ControlsJumps } from './controls-jumps';
+import { ControlsFingerJumps } from './controls-picture-taps';
+import { ControlsJumps, jumpsOf } from './controls-jumps';
 import { ControlsResume, resumeOf } from './controls-resume';
 import { ControlsUpNext, upNextOf } from './controls-up-next';
 import { ControlsVisibility } from './controls-visibility';
@@ -91,7 +93,7 @@ import { isTouchPhone } from './touch-phone';
 })
 export class PlayerControlsComponent implements OnDestroy {
     private readonly host = inject(ElementRef<HTMLElement>).nativeElement;
-    private readonly translate = inject(TranslateService);
+    readonly translate = inject(TranslateService);
     readonly controller = input.required<PlayerController>();
     readonly playerSurface = input<HTMLElement | null>(null);
     /**
@@ -133,8 +135,11 @@ export class PlayerControlsComponent implements OnDestroy {
         openPopover: () => this.menus.open('volume'),
         closePopover: () => this.menus.close('volume'),
     });
+    /** On the picture: two touches, ±10 s (173); a slide, further (180). */
+    private readonly fingerJumps = new ControlsFingerJumps(this);
     private readonly surface = new ControlsSurface(
         {
+            touches: this.fingerJumps,
             reveal: () => this.reveal(),
             toggleFullscreen: () => void this.toggleFullscreen(),
             closePopovers: () => this.closePopovers(),
@@ -183,16 +188,13 @@ export class PlayerControlsComponent implements OnDestroy {
         () => this.capabilities().volume && !this.phone
     );
     /** None on a film its server lets jump nowhere: it says why (C491 A). */
-    readonly jumps = new ControlsJumps({
-        state: this.state,
-        capabilities: this.capabilities,
-        value: () => this.timeline.value(),
-        refuse: () => this.resume.refuseJump(),
-    });
+    readonly jumps: ControlsJumps = new ControlsJumps(jumpsOf(this));
     /** The engine can seek and the stream has a timeline (`jumps`). */
     readonly canSeek = this.jumps.canSeek;
     /** The menus' choices, remembered per title (idea 35). */
     readonly titleMemory = new ControlsTitleMemory(this.controller);
+    /** Sound cut, or just gone back: subtitles (idea 16), after the memory. */
+    readonly helpSubtitles = new ControlsHelpSubtitles(this);
     readonly settings = new ControlsSettings({
         state: this.state,
         capabilities: this.capabilities,
@@ -251,6 +253,7 @@ export class PlayerControlsComponent implements OnDestroy {
         showControls: this.showControls,
         autoHideVisible: this.visibility.visible,
         anyMenuOpen: this.menus.anyOpen,
+        quietLoading: this.fingerJumps.quiet,
     });
 
     readonly isLoading = this.vm.isLoading;
@@ -279,7 +282,7 @@ export class PlayerControlsComponent implements OnDestroy {
             isAvailable: () => this.shortcutsEnabled() && this.showControls(),
             hostElement: () => this.host,
             canTogglePaused: () => this.canTogglePlay(),
-            canSeek: () => this.canSeek(),
+            canSeek: () => this.canSeek() || this.jumps.live(),
             canAdjustVolume: () => this.hasVolume(),
             canToggleFullscreen: () => this.canFullscreen(),
             onEscape: () => this.closePopovers(),
@@ -360,14 +363,7 @@ export class PlayerControlsComponent implements OnDestroy {
     }
     seekBy(deltaSeconds: number): void {
         this.reveal();
-        if (this.jumps.refuse() || !this.canSeek()) {
-            return;
-        }
-        this.controller().commands.seekBy(deltaSeconds);
-        this.feedback.flash(
-            deltaSeconds >= 0 ? 'forward_10' : 'replay_10',
-            `${deltaSeconds >= 0 ? '+' : ''}${Math.round(deltaSeconds)}s`
-        );
+        this.jumps.by(deltaSeconds);
     }
     onTimelineInput(event: Event): void {
         this.reveal();

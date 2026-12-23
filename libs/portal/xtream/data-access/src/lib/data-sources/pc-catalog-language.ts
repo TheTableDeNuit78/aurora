@@ -30,8 +30,17 @@ export interface PcCatalogOwner {
 
 type Row = Readonly<Record<string, unknown>>;
 
-/** Per data source: the accounts listed from a marked catalog. */
-const listedAccounts = new WeakMap<PcCatalogOwner, Set<string>>();
+/** Whose rows an account lists: a PC's marked catalog, or the provider's. */
+type ListedFrom = 'pc' | 'provider';
+type Relist = (playlistId: string) => void;
+
+type ListedAccounts = Map<
+    string,
+    { readonly from: ListedFrom; readonly relist: Relist }
+>;
+
+/** Per data source: the accounts listed under the box, and how to again. */
+const listedAccounts = new WeakMap<PcCatalogOwner, ListedAccounts>();
 
 /** A catalog of a PC that marks its rows; an older PC's was filtered by it. */
 function isMarked(catalog: AuroraCatalog): boolean {
@@ -60,23 +69,21 @@ export function pcCatalogFrenchOnlyUnder(
 }
 
 /**
- * Under which box the catalog is listed: `null` for an unmarked one (listed
- * as it came). The first marked one sets the watch: the box changed, each
- * account listed so far forgets its lists and its open screens read them
- * again — from the device's copy, under the new box.
+ * This device's box, for an account being listed under it. The first one sets
+ * the watch: the box changed, each account listed so far is listed again, once
+ * (`relist`). One that a PC feeds, even in part, keeps the PC's way.
  */
-export function pcCatalogFrenchOnly(
-    catalog: AuroraCatalog,
-    owner?: PcCatalogOwner,
-    playlistId?: string
-): boolean | null {
-    if (!isMarked(catalog)) return null;
-    if (!owner || !playlistId) return true;
+export function followFrenchBox(
+    owner: PcCatalogOwner,
+    playlistId: string,
+    from: ListedFrom,
+    relist: Relist
+): boolean {
     const settings = owner.injector.get(SettingsStore);
     const frenchOnly = () => frenchOnlyBox(settings);
     let accounts = listedAccounts.get(owner);
     if (!accounts) {
-        const listed = new Set<string>();
+        const listed: ListedAccounts = new Map();
         accounts = listed;
         listedAccounts.set(owner, listed);
         let seen = untracked(frenchOnly);
@@ -86,17 +93,36 @@ export function pcCatalogFrenchOnly(
                 if (now === seen) return;
                 seen = now;
                 untracked(() => {
-                    for (const account of [...listed]) {
-                        owner.clearCacheForPlaylist(account);
-                        owner.reloadOpenCatalogs(account);
+                    for (const [account, { relist }] of [...listed]) {
+                        relist(account);
                     }
                 });
             },
             { injector: owner.injector }
         );
     }
-    accounts.add(playlistId);
+    if (from === 'pc' || accounts.get(playlistId)?.from !== 'pc') {
+        accounts.set(playlistId, { from, relist });
+    }
     return untracked(frenchOnly);
+}
+
+/**
+ * Under which box the catalog is listed: `null` for an unmarked one (listed
+ * as it came). The box changed, its account forgets its lists and its open
+ * screens read them again — from the device's copy, under the new box.
+ */
+export function pcCatalogFrenchOnly(
+    catalog: AuroraCatalog,
+    owner?: PcCatalogOwner,
+    playlistId?: string
+): boolean | null {
+    if (!isMarked(catalog)) return null;
+    if (!owner || !playlistId) return true;
+    return followFrenchBox(owner, playlistId, 'pc', (account) => {
+        owner.clearCacheForPlaylist(account);
+        owner.reloadOpenCatalogs(account);
+    });
 }
 
 /**
