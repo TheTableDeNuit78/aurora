@@ -1,4 +1,5 @@
 import { PwaXtreamBackupStorage } from './pwa-xtream-backup-storage';
+import { phoneSourcePinsOf } from './phone-source-pins';
 import {
     PHONE_CATEGORIES_KEY,
     keepPhoneCategories,
@@ -127,6 +128,29 @@ describe('the categories hidden on the phone', () => {
         expect(movies(storage)).toEqual({ hidden: [203], shownByHand: [2] });
         await backup.restore('p', saying([]), entry);
         expect(movies(storage)).toEqual({ hidden: [], shownByHand: [2] });
+    });
+
+    // 4.34: « ton choix gardé vient de Firebase ».
+    it('the copies he pinned come with a restore and leave with an export; a backup that says nothing of them changes none', async () => {
+        const { storage } = fixture();
+        const backup = new PwaXtreamBackupStorage(storage);
+        const pins = (id = 'p') => phoneSourcePinsOf(storage, id);
+        const sourcePins = [{ matchKey: 'tmdb:603', contentId: 501 }];
+        expect(backup.exportInto(entry).userState).not.toHaveProperty(
+            'sourcePins'
+        );
+
+        await backup.restore('p', { ...saying([]), sourcePins }, entry);
+        expect(pins()).toEqual(sourcePins);
+        expect(pins('other')).toBeNull();
+        expect(backup.exportInto(entry).userState.sourcePins).toEqual(
+            sourcePins
+        );
+
+        await backup.restore('p', saying([]), entry);
+        expect(pins()).toEqual(sourcePins);
+        await backup.restore('p', { ...saying([]), sourcePins: [] }, entry);
+        expect(pins()).toEqual([]);
     });
 
     it('a restore still waiting exports what it brings, not what is here', () => {

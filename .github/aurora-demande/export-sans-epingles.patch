@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/phone-source-pins.ts b/libs/services/src/lib/phone-source-pins.ts
+index 24268a6..7aed6c0 100644
+--- a/libs/services/src/lib/phone-source-pins.ts
++++ b/libs/services/src/lib/phone-source-pins.ts
+@@ -137,7 +137,6 @@ export function phoneChoices(
+     const sourcePins = phoneSourcePinsOf(storage, playlistId);
+     return {
+         ...(hiddenCategories ? { hiddenCategories } : {}),
+-        ...(sourcePins ? { sourcePins } : {}),
+     };
+ }
+ 

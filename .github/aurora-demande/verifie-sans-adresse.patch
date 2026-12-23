@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/stream-probe.service.ts b/libs/services/src/lib/stream-probe.service.ts
+index 5e21915..efafb3b 100644
+--- a/libs/services/src/lib/stream-probe.service.ts
++++ b/libs/services/src/lib/stream-probe.service.ts
+@@ -107,7 +107,7 @@ export class StreamProbeService {
+         return (
+             typeof window !== 'undefined' &&
+             (typeof window.electron?.probeStreamUrl === 'function' ||
+-                (phoneApp() !== null && hostedStreamProbeBridge() !== null))
++                (phoneApp() !== null))
+         );
+     }
+ 

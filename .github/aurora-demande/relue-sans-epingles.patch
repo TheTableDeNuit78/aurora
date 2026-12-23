@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/pwa-xtream-backup-storage.ts b/libs/services/src/lib/pwa-xtream-backup-storage.ts
+index 41f50e8..def1d03 100644
+--- a/libs/services/src/lib/pwa-xtream-backup-storage.ts
++++ b/libs/services/src/lib/pwa-xtream-backup-storage.ts
+@@ -250,7 +250,6 @@ export class PwaXtreamBackupStorage {
+             playlistId,
+             state.hiddenCategories
+         );
+-        restorePhoneSourcePins(this.storage, playlistId, state.sourcePins);
+     }
+ 
+     private replaceLists(

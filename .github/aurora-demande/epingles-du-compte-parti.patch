@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+index 2c36361..1eeeb7d 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+@@ -456,7 +456,6 @@ export async function forgetProviderLists(
+ ): Promise<void> {
+     const storage = createBrowserUserDataStorage();
+     forgetPhoneCategories(storage, playlistId);
+-    forgetPhoneSourcePins(storage, playlistId);
+     const following = followings.get(owner);
+     const database = await store.open?.();
+     if (!database) return;

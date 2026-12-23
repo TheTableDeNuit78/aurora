@@ -1,0 +1,359 @@
+{
+ "source": "77e228fc38e36b9588dbb6e5d61409cd2fab126f",
+ "lots": [
+  "f2",
+  "434.json",
+  "434-e2e.json"
+ ],
+ "base": "d3f172de90de940f0dccf9dcd5136ea1e9d6accf",
+ "copie": "f2",
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "captures": "apres",
+   "images": [
+    "tel-sources-menu-apres.png",
+    "tel-sources-apres.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1
+  }
+ ],
+ "fausses": [
+  {
+   "id": "sources-avant",
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "captures": "avant",
+   "images": [
+    "tel-sources-menu-avant.png"
+   ],
+   "nom": "l'écran d'avant : pas d'« Autres sources » dans l'app (l'image d'avant)",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+    "de": 712,
+    "a": 717
+   }
+  }
+ ],
+ "petits": {
+  "verts": [
+   "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-matching.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources.operations.spec.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin-writes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-races.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
+   "libs/services/src/lib/pwa-xtream-backup-storage.progress.spec.ts",
+   "libs/services/src/lib/stream-probe.service.on-demand.spec.ts",
+   "libs/services/src/lib/vod-source-pin.service.spec.ts",
+   "libs/shared/interfaces/src/lib/title-normalization.util.spec.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-look.spec.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "navigateur-lit-les-listes",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un navigateur lit les listes gardées"
+   },
+   {
+    "id": "copie-epinglee-oubliee",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la copie épinglée du compte ouvert oubliée"
+   },
+   {
+    "id": "autre-annee-au-telephone",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le film d'une autre année proposé au téléphone"
+   },
+   {
+    "id": "autre-annee-au-pc",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-matching.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le film d'une autre année proposé au PC (la règle est la même)"
+   },
+   {
+    "id": "copies-du-compte-perdues",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "les autres qualités du compte ouvert perdues"
+   },
+   {
+    "id": "une-copie-par-categorie",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un film de deux catégories donne deux copies"
+   },
+   {
+    "id": "categories-pas-dites",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le nom des catégories perdu"
+   },
+   {
+    "id": "francais-seul-pas-lu",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Français seul » pas lu"
+   },
+   {
+    "id": "categories-cachees-pas-lues",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une copie rangée dans une catégorie cachée proposée"
+   },
+   {
+    "id": "film-cache-sans-copie",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le film ouvert, dans une catégorie cachée, ne trouve plus ses copies"
+   },
+   {
+    "id": "affiche-du-film-perdue",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une copie d'un autre compte sans affiche"
+   },
+   {
+    "id": "epingles-du-compte-parti",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un compte supprimé laisse ses copies épinglées"
+   },
+   {
+    "id": "app-sans-copies",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "l'app ne cherche aucune copie"
+   },
+   {
+    "id": "navigateur-les-propose",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un navigateur croit pouvoir chercher"
+   },
+   {
+    "id": "app-n-epingle-pas",
+    "specs": [
+     "libs/services/src/lib/vod-source-pin.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "l'app n'épingle rien"
+   },
+   {
+    "id": "ancien-nom-garde",
+    "specs": [
+     "libs/services/src/lib/vod-source-pin.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "l'ancien nom du film garde l'ancienne épingle"
+   },
+   {
+    "id": "autre-nom-oublie",
+    "specs": [
+     "libs/services/src/lib/vod-source-pin.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "l'épingle pas gardée sous l'autre nom du film"
+   },
+   {
+    "id": "pas-de-place-pas-dit",
+    "specs": [
+     "libs/services/src/lib/vod-source-pin.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un téléphone plein : l'épingle dite gardée"
+   },
+   {
+    "id": "sauvegarde-ajoute-sans-remplacer",
+    "specs": [
+     "libs/services/src/lib/vod-source-pin.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "l'épingle ôtée revient après une sauvegarde relue"
+   },
+   {
+    "id": "export-sans-epingles",
+    "specs": [
+     "libs/services/src/lib/pwa-xtream-backup-storage.progress.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la sauvegarde écrite sans les copies épinglées"
+   },
+   {
+    "id": "relue-sans-epingles",
+    "specs": [
+     "libs/services/src/lib/pwa-xtream-backup-storage.progress.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "les copies épinglées de la sauvegarde pas reprises"
+   },
+   {
+    "id": "absentes-prises-pour-aucune",
+    "specs": [
+     "libs/services/src/lib/pwa-xtream-backup-storage.progress.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une ancienne sauvegarde efface les épingles"
+   },
+   {
+    "id": "app-ne-verifie-pas",
+    "specs": [
+     "libs/services/src/lib/stream-probe.service.on-demand.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Vérifier » ne marche pas dans l'app"
+   },
+   {
+    "id": "verifie-sans-adresse",
+    "specs": [
+     "libs/services/src/lib/stream-probe.service.on-demand.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "l'app sans adresse de serveur croit pouvoir vérifier"
+   },
+   {
+    "id": "verifier-sur-la-ligne",
+    "specs": [
+     "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Vérifier » dessiné sur la ligne où rien ne peut vérifier"
+   },
+   {
+    "id": "verifier-sur-la-copie",
+    "specs": [
+     "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Vérifier » dessiné sur une copie où rien ne peut vérifier"
+   },
+   {
+    "id": "disponibles-au-navigateur",
+    "specs": [
+     "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Disponibles » dessiné où rien ne peut vérifier"
+   },
+   {
+    "id": "tout-verifier-au-navigateur",
+    "specs": [
+     "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Tout vérifier » dessiné où rien ne peut vérifier"
+   },
+   {
+    "id": "doigt-sans-place",
+    "specs": [
+     "libs/ui/components/src/lib/vod-sources/vod-sources-look.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "les pastilles sans leurs 48px sous le doigt"
+   },
+   {
+    "id": "copies-serrees",
+    "specs": [
+     "libs/ui/components/src/lib/vod-sources/vod-sources-look.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "deux copies trop serrées pour le doigt"
+   },
+   {
+    "id": "pastilles-serrees",
+    "specs": [
+     "libs/ui/components/src/lib/vod-sources/vod-sources-look.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "deux lignes de pastilles trop serrées"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend/src/app/database/operations/account-takeover-match.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources.operations.ts",
+   "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
+   "apps/web-e2e/src/telephone-import.fixture.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-match.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-sources.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts",
+   "libs/services/src/lib/phone-source-pins.ts",
+   "libs/services/src/lib/pwa-xtream-backup-storage.progress.spec.ts",
+   "libs/services/src/lib/pwa-xtream-backup-storage.ts",
+   "libs/services/src/lib/stream-probe.service.on-demand.spec.ts",
+   "libs/services/src/lib/stream-probe.service.ts",
+   "libs/services/src/lib/vod-source-pin.service.spec.ts",
+   "libs/services/src/lib/vod-source-pin.service.ts",
+   "libs/shared/interfaces/src/index.ts",
+   "libs/shared/interfaces/src/lib/film-source-match.util.ts",
+   "libs/ui/components/src/lib/vod-sources/_source-tag.scss",
+   "libs/ui/components/src/lib/vod-sources/vod-source-ahead.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-source-copy-row.component.html",
+   "libs/ui/components/src/lib/vod-sources/vod-source-copy-row.component.scss",
+   "libs/ui/components/src/lib/vod-sources/vod-source-row.component.scss",
+   "libs/ui/components/src/lib/vod-sources/vod-source-row.component.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-look.spec.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.scss",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.ts"
+  ]
+ }
+}

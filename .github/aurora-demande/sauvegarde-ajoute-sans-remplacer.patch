@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/phone-source-pins.ts b/libs/services/src/lib/phone-source-pins.ts
+index 24268a6..84cccbe 100644
+--- a/libs/services/src/lib/phone-source-pins.ts
++++ b/libs/services/src/lib/phone-source-pins.ts
+@@ -156,7 +156,7 @@ export function restorePhoneSourcePins(
+         all,
+         pins.map(({ matchKey }) => matchKey)
+     );
+-    all[playlistId] = {};
++    all[playlistId] ??= {};
+     for (const { matchKey, contentId, updatedAt } of pins)
+         all[playlistId][matchKey] = {
+             contentId,

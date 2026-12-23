@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.scss b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.scss
+index 0213d75..c47663d 100644
+--- a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.scss
++++ b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.scss
+@@ -316,7 +316,7 @@
+     }
+ 
+     .sources-menu__chips {
+-        row-gap: 20px;
++        row-gap: 8px;
+         padding-block: 10px 18px;
+     }
+ 

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html
+index d98caac..522dfe9 100644
+--- a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html
++++ b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html
+@@ -68,7 +68,7 @@
+             <span>{{ 'PORTALS.MULTI_SOURCE.FILTER_ALL' | translate }}</span>
+             <b class="filter-chip__count">{{ totalCount() }}</b>
+         </button>
+-        @if (canCheck) {
++        @if (true) {
+             <button
+                 type="button"
+                 class="filter-chip"

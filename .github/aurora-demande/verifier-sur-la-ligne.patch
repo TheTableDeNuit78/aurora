@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/vod-sources/vod-source-row.component.ts b/libs/ui/components/src/lib/vod-sources/vod-source-row.component.ts
+index 5d49e1e..798f43f 100644
+--- a/libs/ui/components/src/lib/vod-sources/vod-source-row.component.ts
++++ b/libs/ui/components/src/lib/vod-sources/vod-source-row.component.ts
+@@ -68,7 +68,7 @@ export class VodSourceRowComponent {
+ 
+     readonly tags = computed(() => buildVodSourceTags(this.source()));
+     readonly showCheckChip = computed(
+-        () => this.ahead?.canCheck !== false && sourceNeedsCheck(this.source())
++        () => sourceNeedsCheck(this.source())
+     );
+     readonly pinLabelKey = computed(() =>
+         this.source().isPinned

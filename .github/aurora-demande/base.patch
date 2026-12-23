@@ -1,0 +1,1942 @@
+diff --git a/apps/electron-backend/src/app/database/operations/account-takeover-match.ts b/apps/electron-backend/src/app/database/operations/account-takeover-match.ts
+index 3c323b2d..19f8c7d1 100644
+--- a/apps/electron-backend/src/app/database/operations/account-takeover-match.ts
++++ b/apps/electron-backend/src/app/database/operations/account-takeover-match.ts
+@@ -1,5 +1,4 @@
+ import {
+-    bracketedYear,
+     classifyTitleLanguage,
+     normalizeTitleKeys,
+     titleLanguageLabel,
+@@ -7,6 +6,7 @@ import {
+     type AccountTakeoverCandidate,
+     type AccountTakeoverType,
+ } from '@iptvnator/shared/interfaces';
++import { bracketedYear } from './title-sources.operations';
+ import { namesItsYear, wholeTitleKey } from './xtream-title-names';
+ 
+ /** One row of the new catalog; a title listed in two categories comes twice. */
+diff --git a/apps/electron-backend/src/app/database/operations/title-sources.operations.ts b/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
+index 14efe32c..31d7499e 100644
+--- a/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
+@@ -1,9 +1,8 @@
+ import { sql, type SQL } from 'drizzle-orm';
+ import {
+-    filmSourceYear,
+-    matchFilmSource,
++    normalizeTitleKeys,
+     titleIndexWords,
+-    wantedFilm,
++    titleYearsCompatible,
+     type VodSourceCandidateRow,
+ } from '@iptvnator/shared/interfaces';
+ import type { AppDatabase } from '../database.types';
+@@ -97,6 +96,20 @@ export interface FindTitleSourcesRequest {
+     currentContentId?: number | null;
+ }
+ 
++/**
++ * A year written in brackets — "Dune (1984)", the commonest catalog form.
++ *
++ * `normalizeTitleKeys` strips bracketed segments wholesale, because they
++ * usually hold quality and language tags. A year written that way therefore
++ * survives in neither key, and both Dunes normalize to exactly "dune" — which
++ * the exact tier accepts without ever consulting the year, so failover could
++ * switch the user to the other film entirely.
++ */
++export function bracketedYear(title: string): number | null {
++    const match = title.match(/[([{]\s*(19\d{2}|20\d{2})\s*[)\]}]/);
++    return match ? Number(match[1]) : null;
++}
++
+ /**
+  * The playlist the user is already on, removed IN SQL.
+  *
+@@ -162,7 +175,7 @@ async function mayBeElsewhere(
+  * shortest-title-first because a match is the title plus decoration
+  * ("IT (2017) 1080p").
+  *
+- * Still a necessary-not-sufficient filter — `matchFilmSource` below is what
++ * Still a necessary-not-sufficient filter — `normalizeTitleKeys` below is what
+  * confirms a match.
+  */
+ function scanCandidateQuery(
+@@ -245,11 +258,16 @@ export async function findTitleSources(
+         return [];
+     }
+ 
+-    const wanted = wantedFilm(rawTitle, request.year);
++    const wanted = normalizeTitleKeys(rawTitle);
+     if (!wanted.base) {
+         return [];
+     }
+ 
++    // The year the caller knows, falling back to a release tag on the title
++    // in either of the two forms providers write it.
++    const wantedYear =
++        request.year ?? wanted.trailingYear ?? bracketedYear(rawTitle);
++
+     // Search on the year-stripped form so a portal that tags the year and one
+     // that does not still find each other; the year gate below re-tightens it.
+     // By the words the index holds whole: a piece of one finds nothing.
+@@ -321,8 +339,34 @@ export async function findTitleSources(
+             continue;
+         }
+ 
+-        const match = matchFilmSource(row.title, wanted);
+-        if (!match) {
++        const rowKeys = normalizeTitleKeys(row.title);
++        const rowBracketedYear = bracketedYear(row.title);
++        const rowYear = rowKeys.trailingYear ?? rowBracketedYear;
++        // Two films share a title far too often for this to be optional, and
++        // it applies to BOTH tiers: "Dune (1984)" normalizes to exactly the
++        // same string as "Dune", so an exact match says nothing about which
++        // film it is. When each side states a year and they disagree, it is
++        // not the same movie. An unknown year still never blocks.
++        const yearsAgree = titleYearsCompatible(rowYear, wantedYear);
++        // The exact tier reads only the BRACKETED year, though. Reaching it
++        // means both titles are the same string, so any trailing four digits
++        // belong to both — and comparing a number that is part of the NAME
++        // against a release year from metadata rejects the very copy it was
++        // meant to confirm: "Blade Runner 2049" against a stated 2017 vanishes
++        // the moment enrichment lands. Brackets are never part of a name, so
++        // that form still decides.
++        const exactYearsAgree = titleYearsCompatible(
++            rowBracketedYear,
++            wantedYear
++        );
++        const exactMatch =
++            rowKeys.exact !== '' &&
++            rowKeys.exact === wanted.exact &&
++            exactYearsAgree;
++        const baseMatch =
++            !exactMatch && rowKeys.base === wanted.base && yearsAgree;
++
++        if (!exactMatch && !baseMatch) {
+             continue;
+         }
+ 
+@@ -339,8 +383,8 @@ export async function findTitleSources(
+             xtreamId: row.xtream_id,
+             title: row.title,
+             posterUrl: row.poster_url,
+-            matchConfidence: match.confidence,
+-            year: match.year,
++            matchConfidence: exactMatch ? 'exact' : 'fuzzy',
++            year: rowYear,
+             categoryNames: categoryNames.get(dedupeKey) ?? [],
+         });
+     }
+@@ -369,7 +413,9 @@ export async function findTitleSources(
+             // the listening proved it — by its name in the same year, or by
+             // TMDB's number —, or only the picture's quality tells them apart.
+             matchConfidence: 'exact',
+-            year: filmSourceYear(row.title),
++            year:
++                normalizeTitleKeys(row.title).trailingYear ??
++                bracketedYear(row.title),
+             categoryNames: names,
+         });
+     }
+diff --git a/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts b/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
+index b95918d7..6dc14081 100644
+--- a/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
+@@ -4,7 +4,6 @@ import { expect, test } from './fixtures';
+ import { setSwitch } from './e2e-helpers';
+ import { configureMockProviderBackend } from './provider-target-route';
+ import { waitForSheetHeadSettled } from './sheet-head.helpers';
+-import { filmsGardes, importFini } from './telephone-import.fixture';
+ import {
+     addXtreamPortal,
+     interceptXtreamRequests,
+@@ -32,8 +31,8 @@ async function boite(locator: Locator) {
+ }
+ 
+ /** Le compte ajouté ; rend son adresse, sans la page. */
+-async function ajouterCompte(page: Page, name?: string): Promise<string> {
+-    await addXtreamPortal(page, { ...COMPTE, name });
++async function ajouterCompte(page: Page): Promise<string> {
++    await addXtreamPortal(page, COMPTE);
+     return page.url().replace(/\/vod.*$/, '');
+ }
+ 
+@@ -216,18 +215,17 @@ interface Serie {
+ }
+ 
+ /**
+- * La réponse du fournisseur à une demande, changée par l'essai (comme
++ * La réponse de `get_series_info` changée par l'essai (comme
+  * `rewriteSeriesEpisodesToMp4`, posée après `interceptXtreamRequests`, elle
+  * passe avant lui ; posée deux fois, la dernière seule répond).
+  */
+-async function changerLaReponse<T>(
++async function changerLaSerie(
+     page: Page,
+-    action: string,
+-    changer: (reponse: T) => void
++    changer: (serie: Serie) => void
+ ): Promise<void> {
+     await page.route('**/localhost:3000/xtream**', async (route) => {
+         const original = new URL(route.request().url());
+-        if (original.searchParams.get('action') !== action) {
++        if (original.searchParams.get('action') !== 'get_series_info') {
+             await route.fallback();
+             return;
+         }
+@@ -236,49 +234,12 @@ async function changerLaReponse<T>(
+             if (key !== 'targetId') mockUrl.searchParams.set(key, value);
+         });
+         const response = await route.fetch({ url: mockUrl.toString() });
+-        const body = (await response.json()) as { payload: T };
++        const body = (await response.json()) as { payload: Serie };
+         changer(body.payload);
+         await route.fulfill({ response, json: body });
+     });
+ }
+ 
+-async function changerLaSerie(
+-    page: Page,
+-    changer: (serie: Serie) => void
+-): Promise<void> {
+-    await changerLaReponse(page, 'get_series_info', changer);
+-}
+-
+-/** Loin des numéros du faux fournisseur : celui d'une copie en 4K. */
+-const COPIE_4K = 9_000_000;
+-
+-/** Chaque film listé une seconde fois, en 4K ; sa fiche est celle du film. */
+-async function ajouterLes4K(page: Page): Promise<void> {
+-    await changerLaReponse<
+-        Array<{ stream_id: number; name: string; added?: string }>
+-    >(page, 'get_vod_streams', (films) => {
+-        films.push(
+-            ...films.map((film) => ({
+-                ...film,
+-                stream_id: film.stream_id + COPIE_4K,
+-                name: `${film.name} 4K`,
+-                // La plus ancienne : la 1re carte reste celle du film.
+-                added: '1',
+-            }))
+-        );
+-    });
+-    await page.route('**/localhost:3000/xtream**', async (route) => {
+-        const demande = new URL(route.request().url());
+-        const film = Number(demande.searchParams.get('vod_id'));
+-        if (film < COPIE_4K) {
+-            await route.fallback();
+-            return;
+-        }
+-        demande.searchParams.set('vod_id', String(film - COPIE_4K));
+-        await route.fallback({ url: demande.toString() });
+-    });
+-}
+-
+ /** Réduite à sa 1re saison : une série d'une seule saison. */
+ async function uneSeuleSaison(page: Page): Promise<void> {
+     await changerLaSerie(page, (serie) => {
+@@ -655,113 +616,6 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
+         });
+     });
+ 
+-    // 4.34 (Hugo, 23 déc. 2026 à 03:22 : « Je ne veux plus du tout que
+-    // l'application mobile passe par le PC. Tout doit se gérer directement
+-    // dans l'application ») : les autres copies d'un film, que le PC cherche
+-    // dans sa base, l'app les trouve dans les listes qu'elle garde.
+-    test('dans l’app, « Autres sources » : la copie 4K du compte et le film de l’autre compte, vérifié sans le PC ; l’épingle y reste', async ({
+-        page,
+-    }) => {
+-        test.setTimeout(120_000);
+-        const verifies: Array<{ url: string; method: string }> = [];
+-        await page.route(
+-            '**/localhost:3000/v1/aurora/stream-probe',
+-            async (route) => {
+-                const demande = route.request();
+-                if (demande.method() === 'POST')
+-                    verifies.push(demande.postDataJSON());
+-                await route.fulfill({
+-                    headers: {
+-                        'access-control-allow-headers': 'content-type',
+-                        'access-control-allow-origin': '*',
+-                    },
+-                    json: { status: 200, latencyMs: 120 },
+-                });
+-            }
+-        );
+-        await ajouterLes4K(page);
+-        // L'app, que son petit serveur dit par `AuroraPhone`, garde les listes
+-        // de chaque compte ouvert.
+-        await page.addInitScript(() => {
+-            Object.assign(window, { AuroraPhone: { tell: () => undefined } });
+-        });
+-        let base = '';
+-        for (const [rang, compte] of [
+-            'Compte du salon',
+-            'Mon compte',
+-        ].entries()) {
+-            base = await ajouterCompte(page, compte);
+-            await importFini(page);
+-            await expect
+-                .poll(() => filmsGardes(page), { timeout: 20_000 })
+-                .toBe(rang + 1);
+-        }
+-        await ouvrirFiche(page, base);
+-
+-        const menu = page.getByTestId('vod-more-menu');
+-        const ligne = page.getByTestId('vod-menu-sources');
+-        const sources = menu.locator('app-vod-source-row');
+-        const autre = sources.filter({ hasText: 'Compte du salon' });
+-        const ouvrirLeMenu = async () => {
+-            await waitForSheetHeadSettled(page);
+-            await page.locator('[data-testid="vod-more-menu"]').tap();
+-            await expect(menu).toBeVisible();
+-        };
+-
+-        await ouvrirLeMenu();
+-        await expect
+-            .soft(ligne)
+-            .toContainText('Autres sources', { timeout: 10_000 });
+-        await pictureForCase(page, 'tel-sources-menu');
+-        await expect(ligne).toBeVisible();
+-        await ligne.tap();
+-
+-        await test.step('un compte par ligne, ses copies dessous, dans l’écran ; rien n’est encore demandé', async () => {
+-            await expect(sources).toHaveCount(2);
+-            await expect(
+-                sources.filter({ hasText: 'Mon compte' })
+-            ).toContainText('Actuelle');
+-            await expect(
+-                menu.locator('.sources-menu__variants-toggle')
+-            ).toHaveText([/2 copies/, /2 copies/]);
+-            await toutPose(page);
+-            await pictureForCase(page, 'tel-sources');
+-            const cadre = await boite(menu);
+-            expect(cadre.x).toBeGreaterThanOrEqual(12);
+-            expect(cadre.x + cadre.width).toBeLessThanOrEqual(
+-                TELEPHONE.width - 12
+-            );
+-            expect(cadre.y + cadre.height).toBeLessThanOrEqual(
+-                TELEPHONE.height
+-            );
+-            expect(verifies).toEqual([]);
+-        });
+-
+-        await test.step('« Vérifier » : l’app le demande au fournisseur elle-même, une fois', async () => {
+-            await autre.locator('.source-tag--action').tap();
+-            await expect(autre).toContainText('disponible');
+-            expect(verifies).toEqual([
+-                expect.objectContaining({
+-                    method: 'HEAD',
+-                    url: expect.stringContaining(
+-                        `/movie/${COMPTE.username}/${COMPTE.password}/`
+-                    ),
+-                }),
+-            ]);
+-        });
+-
+-        await test.step('« Épingler » : l’app rouverte, la copie est encore épinglée', async () => {
+-            const epingle = autre.locator('.source-row__action--quiet');
+-            await expect(epingle).toHaveText('Épingler');
+-            await epingle.tap();
+-            await expect(epingle).toHaveText('Épinglée');
+-            await page.reload();
+-            await ouvrirLeMenu();
+-            await ligne.tap();
+-            await expect(epingle).toHaveText('Épinglée');
+-        });
+-    });
+-
+     test('une série : la barre posée sur l’image, ses boutons, ses saisons, ses épisodes et « ⋯ », puis une seule saison, puis une saison de 60 épisodes', async ({
+         page,
+     }, testInfo) => {
+diff --git a/apps/web-e2e/src/aurora-telephone-langue.e2e.ts b/apps/web-e2e/src/aurora-telephone-langue.e2e.ts
+index 4d2dca38..fed11cf2 100644
+--- a/apps/web-e2e/src/aurora-telephone-langue.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-langue.e2e.ts
+@@ -1,7 +1,7 @@
+ import type { APIRequestContext, Page } from '@playwright/test';
+ import { expect, test } from './fixtures';
+ import { configureMockProviderBackend } from './provider-target-route';
+-import { filmsGardes, importFini } from './telephone-import.fixture';
++import { importFini } from './telephone-import.fixture';
+ import {
+     addXtreamPortal,
+     interceptXtreamRequests,
+@@ -218,6 +218,35 @@ async function pastilles(page: Page): Promise<string[]> {
+         );
+ }
+ 
++/** Les films du fournisseur sont gardés dans ce téléphone (3.39). */
++async function filmsGardes(page: Page): Promise<boolean> {
++    return page.evaluate(async () => {
++        // Jamais ouverte avant l'app : elle la créerait vide à sa place.
++        const bases = await indexedDB.databases();
++        if (!bases.some((base) => base.name === 'aurora-catalog')) return false;
++        return new Promise<boolean>((resolve) => {
++            const ouverture = indexedDB.open('aurora-catalog');
++            ouverture.onerror = () => resolve(false);
++            ouverture.onsuccess = () => {
++                const base = ouverture.result;
++                const cles = base
++                    .transaction('catalogs', 'readonly')
++                    .objectStore('catalogs')
++                    .getAllKeys();
++                cles.onerror = () => resolve(false);
++                cles.onsuccess = () => {
++                    base.close();
++                    resolve(
++                        cles.result.some((cle) =>
++                            /^provider:.+:movie$/.test(String(cle))
++                        )
++                    );
++                };
++            };
++        });
++    });
++}
++
+ test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
+ 
+ test.beforeEach(async ({ page, request }) => {
+@@ -304,7 +333,9 @@ test.describe('@telephone « Français seul » au téléphone', () => {
+             Object.assign(window, { AuroraPhone: { tell: () => undefined } });
+         });
+         await page.reload();
+-        await expect.poll(() => filmsGardes(page), { timeout: 20_000 }).toBe(1);
++        await expect
++            .poll(() => filmsGardes(page), { timeout: 20_000 })
++            .toBe(true);
+         const demandes: string[] = [];
+         page.on('request', (demande) => {
+             const action = /action=(get_vod_\w+)/.exec(demande.url())?.[1];
+diff --git a/apps/web-e2e/src/telephone-import.fixture.ts b/apps/web-e2e/src/telephone-import.fixture.ts
+index e3796f79..e6cdc11f 100644
+--- a/apps/web-e2e/src/telephone-import.fixture.ts
++++ b/apps/web-e2e/src/telephone-import.fixture.ts
+@@ -32,32 +32,3 @@ export async function importFini(page: Page): Promise<void> {
+         { polling: 100, timeout: 30_000 }
+     );
+ }
+-
+-/** De combien de comptes les films sont gardés dans ce téléphone (3.39). */
+-export async function filmsGardes(page: Page): Promise<number> {
+-    return page.evaluate(async () => {
+-        // Jamais ouverte avant l'app : elle la créerait vide à sa place.
+-        const bases = await indexedDB.databases();
+-        if (!bases.some((base) => base.name === 'aurora-catalog')) return 0;
+-        return new Promise<number>((resolve) => {
+-            const ouverture = indexedDB.open('aurora-catalog');
+-            ouverture.onerror = () => resolve(0);
+-            ouverture.onsuccess = () => {
+-                const base = ouverture.result;
+-                const cles = base
+-                    .transaction('catalogs', 'readonly')
+-                    .objectStore('catalogs')
+-                    .getAllKeys();
+-                cles.onerror = () => resolve(0);
+-                cles.onsuccess = () => {
+-                    base.close();
+-                    resolve(
+-                        cles.result.filter((cle) =>
+-                            /^provider:.+:movie$/.test(String(cle))
+-                        ).length
+-                    );
+-                };
+-            };
+-        });
+-    });
+-}
+diff --git a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts
+index 84e97320..f88cc32d 100644
+--- a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts
+@@ -1,5 +1,4 @@
+ import { TestBed } from '@angular/core/testing';
+-import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+ 
+ import { VodSourceDiscoveryService } from './vod-source-discovery.service';
+ 
+@@ -177,63 +176,3 @@ describe('VodSourceDiscoveryService without the parental lock', () => {
+         ]);
+     });
+ });
+-
+-// The phone app has no database (4.34): the lists it keeps answer.
+-describe('VodSourceDiscoveryService — the phone app', () => {
+-    const page = globalThis as { AuroraPhone?: object };
+-    const request = { title: 'Dune', currentPlaylistId: 'playlist-1' };
+-    const findFilmSources = jest.fn();
+-
+-    beforeEach(() => {
+-        findFilmSources.mockReset().mockResolvedValue([
+-            {
+-                playlistId: 'playlist-2',
+-                playlistName: 'Autre',
+-                categoryId: 201,
+-                xtreamId: 7,
+-                title: 'FR - Dune 4K',
+-                posterUrl: null,
+-                matchConfidence: 'exact',
+-                year: null,
+-                categoryNames: ['FR | Films'],
+-            },
+-        ]);
+-        TestBed.resetTestingModule();
+-        TestBed.configureTestingModule({
+-            providers: [
+-                { provide: XTREAM_DATA_SOURCE, useValue: { findFilmSources } },
+-            ],
+-        });
+-    });
+-
+-    afterEach(() => {
+-        delete page.AuroraPhone;
+-    });
+-
+-    it('offers the copies found in the lists it keeps', async () => {
+-        page.AuroraPhone = { tell: jest.fn() };
+-        const service = TestBed.inject(VodSourceDiscoveryService);
+-
+-        expect(service.isAvailable).toBe(true);
+-        const { sources } = await service.discover(request);
+-
+-        expect(findFilmSources.mock.calls).toEqual([[request]]);
+-        expect(sources).toEqual([
+-            expect.objectContaining({
+-                id: 'playlist-2:xtream:7',
+-                contentId: 7,
+-                categoryLanguage: 'FR',
+-            }),
+-        ]);
+-    });
+-
+-    it('asks nothing in a browser', async () => {
+-        const service = TestBed.inject(VodSourceDiscoveryService);
+-
+-        expect(service.isAvailable).toBe(false);
+-        await expect(service.discover(request)).resolves.toMatchObject({
+-            sources: [],
+-        });
+-        expect(findFilmSources).not.toHaveBeenCalled();
+-    });
+-});
+diff --git a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.ts b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.ts
+index ea455bf4..23b8e89d 100644
+--- a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.ts
++++ b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.ts
+@@ -1,7 +1,5 @@
+-import { inject, Injectable, Injector } from '@angular/core';
+-import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
++import { Injectable } from '@angular/core';
+ import {
+-    phoneApp,
+     unambiguousCategoryLanguage,
+     type VodSourceCandidate,
+     type VodSourceCandidateRow,
+@@ -13,9 +11,8 @@ import { parseTitleMetadata } from './vod-source-metadata.util';
+ /**
+  * Finds the same movie in the user's other playlists.
+  *
+- * On the PC by its database, in the phone app by the lists it keeps (4.34),
+- * nowhere else; deliberately lazy: it runs when a detail page opens, not as a
+- * background index. Discovery returns rows the `content` table can prove
++ * Electron-only, and deliberately lazy: it runs when a detail page opens, not
++ * as a background index. Discovery returns rows the `content` table can prove
+  * — title, ids, poster — and NOTHING about container, codec or audio, because
+  * those columns do not exist. Everything a row shows at this stage is either a
+  * hard id or a guess parsed off the title and marked as one.
+@@ -51,14 +48,8 @@ export interface VodSourceDiscoveryResult {
+ @Injectable({ providedIn: 'root' })
+ export class VodSourceDiscoveryService {
+     private readonly logger = createLogger('VodSourceDiscovery');
+-    /** Lazily, as `VodSourceResolverService` does and for its reason. */
+-    private readonly injector = inject(Injector);
+ 
+     get isAvailable(): boolean {
+-        return this.hasDatabase || phoneApp() !== null;
+-    }
+-
+-    private get hasDatabase(): boolean {
+         return (
+             typeof window !== 'undefined' &&
+             typeof window.electron?.dbFindTitleSources === 'function'
+@@ -78,17 +69,13 @@ export class VodSourceDiscoveryService {
+         }
+ 
+         try {
+-            const rows = this.hasDatabase
+-                ? await window.electron.dbFindTitleSources({
+-                      title: request.title,
+-                      year: request.year ?? null,
+-                      excludePlaylistId: request.currentPlaylistId,
+-                      keepContentId: request.keepContentId ?? null,
+-                      currentContentId: request.currentContentId ?? null,
+-                  })
+-                : await this.injector
+-                      .get(XTREAM_DATA_SOURCE, null, { optional: true })
+-                      ?.findFilmSources?.(request);
++            const rows = await window.electron.dbFindTitleSources({
++                title: request.title,
++                year: request.year ?? null,
++                excludePlaylistId: request.currentPlaylistId,
++                keepContentId: request.keepContentId ?? null,
++                currentContentId: request.currentContentId ?? null,
++            });
+ 
+             return {
+                 sources: (rows ?? []).map(toCandidate),
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
+index 87706673..5bc51ad7 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
+@@ -2,10 +2,6 @@ import { HttpTestingController } from '@angular/common/http/testing';
+ import { signal, type WritableSignal } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+ import { XTREAM_OPEN_CATALOGS } from '@iptvnator/services';
+-import {
+-    keepPhoneSourcePin,
+-    phoneSourcePinsOf,
+-} from '@iptvnator/services/phone-source-pins';
+ import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
+ import {
+     keepPhoneCategories,
+@@ -539,25 +535,12 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+         await settle();
+     });
+ 
+-    it('a deleted account takes its lists, his categories and the copies he pinned with it, and only its own', async () => {
++    it('a deleted account takes its lists and his categories with it, and only its own', async () => {
+         await kept(1_500);
+         fake.records.set('provider:another-account:movie', { parts: 1 });
+         const choices = { hidden: [203], shownByHand: [2] };
+-        for (const id of [ACCOUNT, 'another-account']) {
++        for (const id of [ACCOUNT, 'another-account'])
+             keepPhoneCategories(localStorage, id, 'movies', choices);
+-            const matchKey = `title:${id}`;
+-            keepPhoneSourcePin(
+-                localStorage,
+-                {
+-                    matchKey,
+-                    playlistId: id,
+-                    contentId: 7,
+-                    portalType: 'xtream',
+-                },
+-                [matchKey],
+-                []
+-            );
+-        }
+         await dataSource.deletePlaylist(ACCOUNT);
+         expect([...fake.records.keys()]).toEqual([
+             'provider:another-account:movie',
+@@ -566,10 +549,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+             readPhoneCategories(localStorage, id, 'movies');
+         expect(left(ACCOUNT)).toEqual({ hidden: [], shownByHand: [] });
+         expect(left('another-account')).toEqual(choices);
+-        expect(phoneSourcePinsOf(localStorage, ACCOUNT)).toBeNull();
+-        expect(phoneSourcePinsOf(localStorage, 'another-account')).toHaveLength(
+-            1
+-        );
+     });
+ 
+     it('counts the account for « Comptes »: the three lists whole, once each is kept (3.54)', async () => {
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+index 2c363616..250e3318 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+@@ -1,6 +1,5 @@
+ import { DestroyRef } from '@angular/core';
+ import { createBrowserUserDataStorage } from '@iptvnator/services';
+-import { forgetPhoneSourcePins } from '@iptvnator/services/phone-source-pins';
+ import { forgetPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
+ import {
+     onCountedNetwork,
+@@ -445,18 +444,13 @@ export async function keepProviderLists(
+     if (taken) follow(owner, store, { playlistId, type, savedAt: Date.now() });
+ }
+ 
+-/**
+- * An account that leaves takes its lists with it, his categories (4.5) and the
+- * copies he pinned there (4.34).
+- */
++/** An account that leaves takes its lists with it, and his categories (4.5). */
+ export async function forgetProviderLists(
+     owner: ProviderListsOwner,
+     store: PwaCatalogStore,
+     playlistId: string
+ ): Promise<void> {
+-    const storage = createBrowserUserDataStorage();
+-    forgetPhoneCategories(storage, playlistId);
+-    forgetPhoneSourcePins(storage, playlistId);
++    forgetPhoneCategories(createBrowserUserDataStorage(), playlistId);
+     const following = followings.get(owner);
+     const database = await store.open?.();
+     if (!database) return;
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts
+index 5b49d669..51ce4576 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts
+@@ -11,7 +11,6 @@ import {
+     type XtreamOpenCatalog,
+ } from '@iptvnator/services';
+ import type { Playlist } from '@iptvnator/shared/interfaces';
+-import { Store } from '@ngrx/store';
+ import { of } from 'rxjs';
+ import {
+     XtreamApiService,
+@@ -191,15 +190,12 @@ export function loadCatalogPage({
+     store,
+     gate,
+     frenchOnly,
+-    playlists,
+ }: {
+     readonly apiService: CatalogApiMock;
+     readonly account: () => Partial<Playlist> | undefined;
+     readonly store: PwaCatalogStore;
+     readonly gate?: () => Promise<void>;
+     readonly frenchOnly?: WritableSignal<boolean>;
+-    /** All his accounts, for what looks in each. */
+-    readonly playlists?: readonly Partial<Playlist>[];
+ }): { dataSource: PwaXtreamDataSource; http: HttpTestingController } {
+     TestBed.resetTestingModule();
+     TestBed.configureTestingModule({
+@@ -226,14 +222,6 @@ export function loadCatalogPage({
+                       },
+                   ]
+                 : []),
+-            ...(playlists
+-                ? [
+-                      {
+-                          provide: Store,
+-                          useValue: { select: () => of(playlists) },
+-                      },
+-                  ]
+-                : []),
+         ],
+     });
+     return {
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts
+index a4675f4b..819d5d31 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts
+@@ -16,11 +16,6 @@ import {
+     pwaCatalogGeneration,
+     type PwaCatalogStore,
+ } from './pwa-catalog-cache';
+-import {
+-    credentials,
+-    fakeIndexedDb,
+-    loadCatalogPage,
+-} from './pwa-catalog.spec-helpers';
+ import { matchKeptCatalogTitles } from './pwa-kept-title-match';
+ import {
+     PWA_CATALOG_STORE,
+@@ -481,156 +476,3 @@ describe('the kept catalogs read again once the device wrote them', () => {
+         await expect(match(['Tenet'])).resolves.toEqual([]);
+     });
+ });
+-
+-// « Sources » in the phone app (4.34): the other copies of the film open,
+-// found in the same indexes, by the PC's rule.
+-describe('findFilmSources, in the phone app', () => {
+-    const page = globalThis as { AuroraPhone?: object };
+-    const frenchOnly = signal(false);
+-    let source: PwaXtreamDataSource;
+-    let store: IndexedDbPwaCatalogStore;
+-
+-    const film = (stream_id: number, name: string, category_id = '201') => ({
+-        stream_id,
+-        name,
+-        category_id,
+-    });
+-    const hide = (playlistId: string, ...hidden: number[]) =>
+-        keepPhoneCategories(localStorage, playlistId, 'movies', {
+-            hidden,
+-            shownByHand: [],
+-        });
+-    /** Of « Dune (2021) », open in the first account. */
+-    const find = (more: { title?: string; keepContentId?: number } = {}) =>
+-        source.findFilmSources({
+-            title: 'Dune (2021)',
+-            currentPlaylistId: 'pl-1',
+-            currentContentId: 1,
+-            ...more,
+-        });
+-    const ids = async (...request: Parameters<typeof find>) =>
+-        (await find(...request)).map((row) => row.xtreamId);
+-
+-    beforeEach(async () => {
+-        localStorage.clear();
+-        page.AuroraPhone = { tell: jest.fn() };
+-        frenchOnly.set(false);
+-        const { factory } = fakeIndexedDb();
+-        store = new IndexedDbPwaCatalogStore(() => factory);
+-        const account = { ...credentials, _id: 'pl-1', title: 'Mon compte' };
+-        ({ dataSource: source } = loadCatalogPage({
+-            apiService: { getStreams: jest.fn(), getCategories: jest.fn() },
+-            account: () => account,
+-            store,
+-            frenchOnly,
+-            playlists: [
+-                { ...account, _id: 'pl-1' },
+-                { ...account, _id: 'pl-2', title: 'Autre' },
+-                // No list of its own is kept here.
+-                { _id: 'm3u', title: 'Une liste M3U' },
+-            ],
+-        }));
+-        const keep = (playlistId: string, rows: object[]) => {
+-            source.categoryCache.set(
+-                `${playlistId}-vod-categories`,
+-                ['FR | Films', '|AS| ENGLISH', 'FR | Netflix'].map(
+-                    (category_name, index) => ({
+-                        category_id: String(201 + index),
+-                        category_name,
+-                        parent_id: 0,
+-                    })
+-                )
+-            );
+-            return keepProviderLists(
+-                source,
+-                store,
+-                playlistId,
+-                credentials,
+-                'movie',
+-                rows
+-            );
+-        };
+-        await keep('pl-1', [
+-            film(1, 'Dune (2021)'),
+-            film(2, 'FR - Dune (2021) 4K', '203'),
+-            film(3, 'Dune (1984) 4K'),
+-            film(4, 'EN - Dune (2021)'),
+-        ]);
+-        await keep('pl-2', [
+-            film(11, 'FR - Dune (2021)'),
+-            film(11, 'FR - Dune (2021)', '203'),
+-            film(12, 'DUNE'),
+-            film(13, 'Dune (1984)'),
+-            film(14, 'Arrival (2016)'),
+-            film(15, 'Dune 2021', '202'),
+-        ]);
+-    });
+-
+-    afterEach(() => {
+-        delete page.AuroraPhone;
+-        localStorage.clear();
+-    });
+-
+-    it('offers those of his other accounts, then its own of another quality; never the film of another year', async () => {
+-        const found = await find();
+-        expect(
+-            found.map((row) => [
+-                row.playlistName,
+-                row.xtreamId,
+-                row.matchConfidence,
+-                row.year,
+-            ])
+-        ).toEqual([
+-            ['Autre', 11, 'exact', 2021],
+-            ['Autre', 12, 'exact', null],
+-            ['Autre', 15, 'fuzzy', 2021],
+-            ['Mon compte', 2, 'exact', 2021],
+-        ]);
+-        // One stream in two categories is one copy, and says both.
+-        expect(found[0]).toMatchObject({
+-            playlistId: 'pl-2',
+-            categoryId: 201,
+-            title: 'FR - Dune (2021)',
+-            categoryNames: ['FR | Films', 'FR | Netflix'],
+-        });
+-        // The one he pinned in the account open, whatever its language.
+-        await expect(ids({ keepContentId: 4 })).resolves.toEqual([
+-            11, 12, 15, 4, 2,
+-        ]);
+-        await expect(ids({ title: ' ' })).resolves.toEqual([]);
+-    });
+-
+-    it('offers nothing of a category he hid, nor of another language under « Show French content only »', async () => {
+-        frenchOnly.set(true);
+-        await expect(ids()).resolves.toEqual([11, 12, 2]);
+-        frenchOnly.set(false);
+-        hide('pl-2', 201);
+-        await expect(ids()).resolves.toEqual([11, 15, 2]);
+-        // The open film's own is hidden: its sheet's name finds its copy.
+-        hide('pl-1', 201);
+-        await expect(ids({ title: 'FR - Dune (2021)' })).resolves.toEqual([
+-            11, 15, 2,
+-        ]);
+-    });
+-
+-    it('gives each its poster, as the session holds it, else the open film’s', async () => {
+-        const poster = (id: number) => `http://p.example/${id}.jpg`;
+-        source.contentCache.set(
+-            'pl-1-movie-content',
+-            [1, 2].map((id) => ({ xtream_id: id, poster_url: poster(id) }))
+-        );
+-        expect((await find()).map((row) => row.posterUrl)).toEqual([
+-            poster(1),
+-            poster(1),
+-            poster(1),
+-            poster(2),
+-        ]);
+-    });
+-
+-    it('reads nothing in a browser', async () => {
+-        delete page.AuroraPhone;
+-        const read = jest.spyOn(store, 'read');
+-        await expect(find()).resolves.toEqual([]);
+-        expect(read).not.toHaveBeenCalled();
+-    });
+-});
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.ts
+index e20f3278..652242a1 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.ts
+@@ -15,7 +15,6 @@ import {
+     type PwaCatalogStore,
+ } from './pwa-catalog-cache';
+ import {
+-    addPwaCategoryNames,
+     addPwaTitles,
+     buildPwaTitleIndex,
+     matchPwaTitles,
+@@ -49,9 +48,7 @@ export interface KeptTitleAccount {
+     readonly name: string;
+ }
+ 
+-type MatchedType = PwaTitleIndex['type'];
+-
+-const MATCHED_TYPES: readonly MatchedType[] = ['movie', 'series'];
++const MATCHED_TYPES = ['movie', 'series'] as const;
+ 
+ interface KeptIndex {
+     readonly generation: number;
+@@ -78,20 +75,6 @@ export async function matchKeptCatalogTitles(
+     box: boolean,
+     provider?: ProviderAccounts
+ ): Promise<CatalogTitleMatch[]> {
+-    return matchPwaTitles(
+-        titles,
+-        await keptTitleIndexes(store, accounts, MATCHED_TYPES, box, provider)
+-    );
+-}
+-
+-/** The accounts' indexes of these types; an account that keeps none has none. */
+-export async function keptTitleIndexes(
+-    store: PwaCatalogStore,
+-    accounts: readonly KeptTitleAccount[],
+-    types: readonly MatchedType[],
+-    box: boolean,
+-    provider?: ProviderAccounts
+-): Promise<PwaTitleIndex[]> {
+     let cache = keptIndexes.get(store);
+     if (!cache) {
+         cache = new Map();
+@@ -99,12 +82,14 @@ export async function keptTitleIndexes(
+     }
+     const reads: Promise<PwaTitleIndex | null>[] = [];
+     for (const account of accounts) {
+-        for (const type of types) {
++        for (const type of MATCHED_TYPES) {
+             reads.push(keptIndex(store, cache, account, type, box, provider));
+         }
+     }
+-    return (await Promise.all(reads)).filter(
+-        (index): index is PwaTitleIndex => index !== null
++    const indexes = await Promise.all(reads);
++    return matchPwaTitles(
++        titles,
++        indexes.filter((index): index is PwaTitleIndex => index !== null)
+     );
+ }
+ 
+@@ -112,7 +97,7 @@ async function keptIndex(
+     store: PwaCatalogStore,
+     cache: Map<string, KeptIndex>,
+     account: KeptTitleAccount,
+-    type: MatchedType,
++    type: (typeof MATCHED_TYPES)[number],
+     box: boolean,
+     provider: ProviderAccounts | undefined
+ ): Promise<PwaTitleIndex | null> {
+@@ -149,26 +134,18 @@ async function keptIndex(
+ async function readIndex(
+     store: PwaCatalogStore,
+     account: KeptTitleAccount,
+-    type: MatchedType,
++    type: (typeof MATCHED_TYPES)[number],
+     box: boolean,
+     choices: ProviderCategoryChoices,
+     provider: ProviderAccounts | undefined
+ ): Promise<PwaTitleIndex | null> {
+     try {
+         const catalog = await store.read(account.id, type);
+-        const lists = catalog
+-            ? toPwaCatalogLists(catalog, undefined, undefined, box)
+-            : null;
+-        const index = buildPwaTitleIndex(
+-            account.id,
+-            account.name,
+-            type,
+-            lists?.items ?? []
+-        );
+-        if (lists) {
+-            addPwaCategoryNames(index, lists.categories);
+-            return index;
+-        }
++        const items = catalog
++            ? toPwaCatalogLists(catalog, undefined, undefined, box).items
++            : [];
++        const index = buildPwaTitleIndex(account.id, account.name, type, items);
++        if (catalog) return index;
+         const kept =
+             provider &&
+             (await readProviderLists(
+@@ -176,14 +153,11 @@ async function readIndex(
+                 store,
+                 account.id,
+                 type,
+-                (rows, categories) => {
+-                    if (index.categoryNames.size === 0)
+-                        addPwaCategoryNames(index, categories);
++                (rows, categories) =>
+                     addPwaTitles(
+                         index,
+                         listedRows(rows, categories, box, choices)
+-                    );
+-                }
++                    )
+             ));
+         return kept ? index : null;
+     } catch {
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-match.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-match.ts
+index 3de842c2..45465118 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-match.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-match.ts
+@@ -39,8 +39,6 @@ export interface PwaTitleIndex {
+     readonly exact: ReadonlyMap<string, readonly PwaTitleRow[]>;
+     /** By the year-stripped key, only for rows that HAVE a trailing year. */
+     readonly base: ReadonlyMap<string, readonly PwaTitleRow[]>;
+-    /** Its categories' names by id: they may say a row's language (4.34). */
+-    readonly categoryNames: ReadonlyMap<number, string>;
+ }
+ 
+ function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
+@@ -60,7 +58,6 @@ interface PwaListedTitle {
+ export interface PwaTitleIndexDraft extends PwaTitleIndex {
+     readonly exact: Map<string, PwaTitleRow[]>;
+     readonly base: Map<string, PwaTitleRow[]>;
+-    readonly categoryNames: Map<number, string>;
+ }
+ 
+ /** The index of one account's list; a row without title or ids is none. */
+@@ -76,34 +73,11 @@ export function buildPwaTitleIndex(
+         type,
+         exact: new Map(),
+         base: new Map(),
+-        categoryNames: new Map(),
+     };
+     addPwaTitles(index, items);
+     return index;
+ }
+ 
+-/** What an index reads of a category, the PC's or the provider's. */
+-interface PwaListedCategory {
+-    readonly category_id?: unknown;
+-    readonly category_name?: unknown;
+-    readonly id?: unknown;
+-    readonly name?: unknown;
+-}
+-
+-export function addPwaCategoryNames(
+-    { categoryNames }: PwaTitleIndexDraft,
+-    categories: readonly PwaListedCategory[]
+-): void {
+-    for (const category of categories) {
+-        const name = category.category_name ?? category.name;
+-        if (typeof name === 'string')
+-            categoryNames.set(
+-                Number(category.category_id ?? category.id),
+-                name
+-            );
+-    }
+-}
+-
+ export function addPwaTitles(
+     { exact, base }: PwaTitleIndexDraft,
+     items: readonly PwaListedTitle[]
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+index 0cd48d0e..9ca6d826 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+@@ -7,7 +7,6 @@ import {
+     Injector,
+ } from '@angular/core';
+ import {
+-    type VodSourceCandidateRow,
+     AURORA_CATALOG_PATH,
+     type AuroraCatalogType,
+     type AuroraRecentLists,
+@@ -44,7 +43,6 @@ import {
+ import { firstValueFrom } from 'rxjs';
+ import {
+     DbCategoryType,
+-    type FilmSourcesRequest,
+     XTREAM_CONTENT_TYPES,
+     IXtreamDataSource,
+     XtreamCollectionRef,
+@@ -1797,18 +1795,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         return this.catalogKit;
+     }
+ 
+-    /** The other copies of a film (4.34). Rejects; its caller logs it. */
+-    async findFilmSources(
+-        request: FilmSourcesRequest
+-    ): Promise<VodSourceCandidateRow[]> {
+-        if (!phoneApp()) return [];
+-        const [sources, { store }] = await Promise.all([
+-            import('./pwa-title-sources'),
+-            this.auroraCatalogKit(),
+-        ]);
+-        return sources.findKeptFilmSources(this, store, request);
+-    }
+-
+     /**
+      * 3R-TEL-ACCUEIL-TMDB-F5: which titles of the catalogs this device keeps
+      * answer TMDB titles, under its own « Show French content only » — the
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+index 1830f501..255776ab 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+@@ -10,7 +10,6 @@ import {
+     XtreamDetailAnswerWrite,
+     PlaybackPositionData,
+     XtreamPendingRestoreState,
+-    VodSourceCandidateRow,
+     XtreamCategory,
+     XtreamLiveStream,
+     XtreamSerieItem,
+@@ -593,14 +592,6 @@ export interface IXtreamDataSource {
+      */
+     clearSessionCache(playlistId: string): void;
+ 
+-    /**
+-     * The other copies of a film, in the lists the phone app keeps (4.34).
+-     * Absent on the PC, whose database answers.
+-     */
+-    findFilmSources?(
+-        request: FilmSourcesRequest
+-    ): Promise<VodSourceCandidateRow[]>;
+-
+     /**
+      * C145 d1: the playlist's recently opened sheets kept on disk, the most
+      * recent first, so one opened again after a restart is drawn whole at
+@@ -628,18 +619,6 @@ export interface IXtreamDataSource {
+     ): Promise<void>;
+ }
+ 
+-/** The film whose other copies « Sources » offers. */
+-export interface FilmSourcesRequest {
+-    readonly title: string;
+-    readonly year?: number | null;
+-    /** The account open. */
+-    readonly currentPlaylistId: string;
+-    /** The film open in it. */
+-    readonly currentContentId?: number | null;
+-    /** A copy to keep there whatever its name: the one he pinned. */
+-    readonly keepContentId?: number | null;
+-}
+-
+ /**
+  * Injection token for the data source
+  */
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
+index ae785d93..3bac0144 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
+@@ -396,11 +396,6 @@ export class VodMultiSourceHostService {
+         });
+     }
+ 
+-    /** `VOD_SOURCE_AHEAD`: a phone's browser has no way to ask a server. */
+-    get canCheck(): boolean {
+-        return this.probes.isAvailable;
+-    }
+-
+     /**
+      * 5-FICHES-AUTRE-VERSION-AVANT-LE-CLIC-F4 (`VOD_SOURCE_AHEAD`): « Play
+      * here » reached, its account is asked before the click. Never at the
+diff --git a/libs/services/src/lib/pwa-xtream-backup-storage.progress.spec.ts b/libs/services/src/lib/pwa-xtream-backup-storage.progress.spec.ts
+index f9040f91..e682e90f 100644
+--- a/libs/services/src/lib/pwa-xtream-backup-storage.progress.spec.ts
++++ b/libs/services/src/lib/pwa-xtream-backup-storage.progress.spec.ts
+@@ -1,5 +1,4 @@
+ import { PwaXtreamBackupStorage } from './pwa-xtream-backup-storage';
+-import { phoneSourcePinsOf } from './phone-source-pins';
+ import {
+     PHONE_CATEGORIES_KEY,
+     keepPhoneCategories,
+@@ -130,29 +129,6 @@ describe('the categories hidden on the phone', () => {
+         expect(movies(storage)).toEqual({ hidden: [], shownByHand: [2] });
+     });
+ 
+-    // 4.34: « ton choix gardé vient de Firebase ».
+-    it('the copies he pinned come with a restore and leave with an export; a backup that says nothing of them changes none', async () => {
+-        const { storage } = fixture();
+-        const backup = new PwaXtreamBackupStorage(storage);
+-        const pins = (id = 'p') => phoneSourcePinsOf(storage, id);
+-        const sourcePins = [{ matchKey: 'tmdb:603', contentId: 501 }];
+-        expect(backup.exportInto(entry).userState).not.toHaveProperty(
+-            'sourcePins'
+-        );
+-
+-        await backup.restore('p', { ...saying([]), sourcePins }, entry);
+-        expect(pins()).toEqual(sourcePins);
+-        expect(pins('other')).toBeNull();
+-        expect(backup.exportInto(entry).userState.sourcePins).toEqual(
+-            sourcePins
+-        );
+-
+-        await backup.restore('p', saying([]), entry);
+-        expect(pins()).toEqual(sourcePins);
+-        await backup.restore('p', { ...saying([]), sourcePins: [] }, entry);
+-        expect(pins()).toEqual([]);
+-    });
+-
+     it('a restore still waiting exports what it brings, not what is here', () => {
+         const { storage } = fixture();
+         keepPhoneCategories(storage, 'p', 'live', {
+diff --git a/libs/services/src/lib/pwa-xtream-backup-storage.ts b/libs/services/src/lib/pwa-xtream-backup-storage.ts
+index 41f50e82..5c4efcc1 100644
+--- a/libs/services/src/lib/pwa-xtream-backup-storage.ts
++++ b/libs/services/src/lib/pwa-xtream-backup-storage.ts
+@@ -13,8 +13,10 @@ import type { UserDataStorage } from './user-data-storage';
+ import { XTREAM_USER_DATA_KEYS } from './xtream-user-data-keys';
+ import { PwaXtreamRestoreProgress } from './pwa-xtream-restore-progress';
+ import { preparePwaRestore } from './pwa-xtream-restore-ack';
+-import { phoneChoices, restorePhoneSourcePins } from './phone-source-pins';
+-import { restoreHiddenPhoneCategories } from './xtream-phone-categories';
++import {
++    hiddenPhoneCategories,
++    restoreHiddenPhoneCategories,
++} from './xtream-phone-categories';
+ 
+ type StoredMap = Record<string, unknown>;
+ type UserDataMap = keyof typeof XTREAM_USER_DATA_KEYS;
+@@ -61,9 +63,9 @@ export class PwaXtreamBackupStorage {
+ 
+     /**
+      * The entry with the playlist's stored lists and snapshots filled in,
+-     * and the categories hidden (the mobile app, 4.5) and the copies pinned
+-     * (4.34) on this phone once a choice was kept there; else they stay as
+-     * `entry` has them. An unreadable store fails the export: restore
++     * and the categories hidden on this phone (the mobile app, 4.5) once a
++     * choice was kept there; pins, which the browser build does not track,
++     * stay as `entry` has them. An unreadable store fails the export: restore
+      * treats these lists as authoritative, so "could not read" written as
+      * `[]` would turn the archive into an instruction to delete.
+      */
+@@ -122,13 +124,15 @@ export class PwaXtreamBackupStorage {
+             .filter((key) => key in byKey)
+             .map((key) => byKey[key]);
+ 
++        // A restore still waiting: its own are in `entry`, not kept here yet.
++        const hiddenCategories = pending
++            ? null
++            : hiddenPhoneCategories(this.storage, playlistId);
+         const exported: XtreamPlaylistBackupEntry = {
+             ...entry,
+             userState: {
+                 ...entry.userState,
+-                // A restore still waiting: its own are in `entry`, not kept
+-                // here yet.
+-                ...(pending ? {} : phoneChoices(this.storage, playlistId)),
++                ...(hiddenCategories ? { hiddenCategories } : {}),
+                 favorites: [...favorites.values()],
+                 recentlyViewed: [...recent.values()],
+                 playbackPositions: listFor('playbackPositions')
+@@ -250,7 +254,6 @@ export class PwaXtreamBackupStorage {
+             playlistId,
+             state.hiddenCategories
+         );
+-        restorePhoneSourcePins(this.storage, playlistId, state.sourcePins);
+     }
+ 
+     private replaceLists(
+diff --git a/libs/services/src/lib/stream-probe.service.on-demand.spec.ts b/libs/services/src/lib/stream-probe.service.on-demand.spec.ts
+index c045bffa..7fcba691 100644
+--- a/libs/services/src/lib/stream-probe.service.on-demand.spec.ts
++++ b/libs/services/src/lib/stream-probe.service.on-demand.spec.ts
+@@ -10,8 +10,7 @@ import { StreamProbeService } from './stream-probe.service';
+ /**
+  * C510 B (Hugo, 11 Dec 2026 at 15:51: « 510. On fait ton avis »): what the
+  * player asks after a failure is asked on the phone too, by its PC through the
+- * server; the checks of a film's copies (`probe`, `isAvailable`) stay the
+- * PC's, and the phone app's, which asks the provider itself (4.29, 4.34).
++ * server; the background checks (`probe`, `isAvailable`) stay the PC's.
+  */
+ const FILM = 'http://provider.example/movie/user/pass/7.mkv';
+ const ENDPOINT = 'http://192.168.1.94:4334/api/v1/aurora/stream-probe';
+@@ -89,64 +88,6 @@ describe('StreamProbeService.probeOnDemand (C510 B)', () => {
+         });
+     });
+ 
+-    describe('in the phone app, linked to a PC or not (4.34)', () => {
+-        const page = window as unknown as {
+-            AuroraPhone?: unknown;
+-            __IPTVNATOR_CONFIG__?: unknown;
+-        };
+-
+-        beforeEach(() => {
+-            page.AuroraPhone = { tell: jest.fn() };
+-            page.__IPTVNATOR_CONFIG__ = { BACKEND_URL: '/api' };
+-        });
+-
+-        afterEach(() => {
+-            delete page.AuroraPhone;
+-            delete page.__IPTVNATOR_CONFIG__;
+-        });
+-
+-        it('« Vérifier » on another copy: the app asks the provider itself, with what its list plays with', async () => {
+-            const fetchMock = answer(200, { status: 200, latencyMs: 120 });
+-            globalThis.fetch = fetchMock;
+-            const probes = service();
+-
+-            expect(probes.isAvailable).toBe(true);
+-            await expect(
+-                probes.probe(FILM, 'HEAD', { userAgent: 'VLC/3.0' })
+-            ).resolves.toEqual(
+-                expect.objectContaining({
+-                    status: 'ok',
+-                    httpStatus: 200,
+-                    latencyMs: 120,
+-                })
+-            );
+-            expect(fetchMock).toHaveBeenCalledTimes(1);
+-            expect(fetchMock.mock.calls[0][0]).toBe(
+-                '/api/v1/aurora/stream-probe'
+-            );
+-            expect(sentBodies(fetchMock)).toEqual([
+-                expect.objectContaining({
+-                    url: FILM,
+-                    method: 'HEAD',
+-                    userAgent: 'VLC/3.0',
+-                }),
+-            ]);
+-        });
+-
+-        it('an app that cannot say where its server is checks nothing', async () => {
+-            delete page.__IPTVNATOR_CONFIG__;
+-            const fetchMock = jest.fn();
+-            globalThis.fetch = fetchMock;
+-            const probes = service();
+-
+-            expect(probes.isAvailable).toBe(false);
+-            await expect(probes.probe(FILM)).resolves.toEqual({
+-                status: 'unknown',
+-            });
+-            expect(fetchMock).not.toHaveBeenCalled();
+-        });
+-    });
+-
+     describe('on the phone with its PC', () => {
+         beforeEach(async () => {
+             saveBrowserSourceConnection(
+diff --git a/libs/services/src/lib/stream-probe.service.ts b/libs/services/src/lib/stream-probe.service.ts
+index 5e219153..c8860207 100644
+--- a/libs/services/src/lib/stream-probe.service.ts
++++ b/libs/services/src/lib/stream-probe.service.ts
+@@ -1,9 +1,8 @@
+ import { Injectable, signal } from '@angular/core';
+-import {
+-    phoneApp,
+-    type StreamProbeHeaders,
+-    type StreamProbeOptions,
+-    type VodSourceProbeResult,
++import type {
++    StreamProbeHeaders,
++    StreamProbeOptions,
++    VodSourceProbeResult,
+ } from '@iptvnator/shared/interfaces';
+ import { redactSensitiveData } from '@iptvnator/shared/logging';
+ import {
+@@ -98,16 +97,10 @@ export class StreamProbeService {
+     private readonly asked = new Set<string>();
+     private readonly answersHeard = signal(0);
+ 
+-    /**
+-     * The PC's own probe, or the phone app's (4.34, over 4.29): the app asks
+-     * the provider itself, so « Vérifier » works there without a PC. A phone's
+-     * browser linked to its PC keeps only {@link onDemandAvailable}.
+-     */
+     get isAvailable(): boolean {
+         return (
+             typeof window !== 'undefined' &&
+-            (typeof window.electron?.probeStreamUrl === 'function' ||
+-                (phoneApp() !== null && hostedStreamProbeBridge() !== null))
++            typeof window.electron?.probeStreamUrl === 'function'
+         );
+     }
+ 
+@@ -118,8 +111,8 @@ export class StreamProbeService {
+      * (`hostedStreamProbeBridge`).
+      * Only for what the player says after a failure: « Ton fournisseur ne
+      * répond pas », and the server's answer in the copied diagnostic. The
+-     * other sources of a film keep {@link isAvailable}: a phone's browser
+-     * never asks its PC about them.
++     * other sources of a film keep {@link isAvailable}: the phone never asks
++     * the provider about them.
+      */
+     get onDemandAvailable(): boolean {
+         return this.isAvailable || hostedStreamProbeBridge() !== null;
+@@ -182,9 +175,7 @@ export class StreamProbeService {
+             // Not "offline" — we are simply unable to find out.
+             return { status: 'unknown' };
+         }
+-        // Null on the PC, whose probe is `window.electron`'s.
+-        const bridge = hostedStreamProbeBridge() ?? undefined;
+-        return this.askOnce(url, method, headers, options, bridge);
++        return this.askOnce(url, method, headers, options);
+     }
+ 
+     /**
+diff --git a/libs/services/src/lib/vod-source-pin.service.spec.ts b/libs/services/src/lib/vod-source-pin.service.spec.ts
+index 224bbc6d..79624c8c 100644
+--- a/libs/services/src/lib/vod-source-pin.service.spec.ts
++++ b/libs/services/src/lib/vod-source-pin.service.spec.ts
+@@ -65,77 +65,5 @@ describe('VodSourcePinService listing', () => {
+         // Not a failure — there is no pin store in the PWA at all, so an empty
+         // list is the true answer and a backup built there is complete.
+         await expect(service.listForPlaylistOrThrow('p1')).resolves.toEqual([]);
+-        expect(service.isAvailable).toBe(false);
+-    });
+-
+-    // The mobile app, 4.34: without a PC, his choices live in the app.
+-    describe('in the phone app', () => {
+-        const page = globalThis as { AuroraPhone?: object };
+-        const pin = (contentId: number, playlistId = 'p1') => ({
+-            matchKey: 'tmdb:603',
+-            playlistId,
+-            contentId,
+-            portalType: 'xtream' as const,
+-        });
+-
+-        beforeEach(() => {
+-            page.AuroraPhone = { tell: () => undefined };
+-            localStorage.clear();
+-        });
+-        afterEach(() => {
+-            delete page.AuroraPhone;
+-            localStorage.clear();
+-        });
+-
+-        it('keeps the copy he pins from one opening to the next, one a film, under each of its names', async () => {
+-            expect(service.isAvailable).toBe(true);
+-            await expect(service.get(['tmdb:603'])).resolves.toBeNull();
+-            await service.set({ ...pin(1), matchKey: 'title:matrix' });
+-            // TMDB named the film since, and he pins another account's.
+-            const kept = service.set(
+-                pin(501, 'p2'),
+-                ['title:matrix'],
+-                ['title:matrix:1999']
+-            );
+-            await expect(kept).resolves.toBe(true);
+-
+-            const next = new VodSourcePinService();
+-            for (const matchKey of ['tmdb:603', 'title:matrix:1999'])
+-                await expect(next.get([matchKey])).resolves.toMatchObject({
+-                    ...pin(501, 'p2'),
+-                    matchKey,
+-                });
+-            await expect(next.get(['title:matrix'])).resolves.toBeNull();
+-            await expect(next.listForPlaylistOrThrow('p1')).resolves.toEqual(
+-                []
+-            );
+-
+-            await next.clear(['tmdb:603', 'title:matrix:1999']);
+-            await expect(
+-                service.get(['tmdb:603', 'title:matrix:1999'])
+-            ).resolves.toBeNull();
+-        });
+-
+-        it('takes what a backup says of an account in place of what was kept', async () => {
+-            await service.set({ ...pin(1), matchKey: 'title:gone' });
+-            await service.set({ ...pin(2, 'p2'), matchKey: 'title:other' });
+-            await service.replaceForPlaylist('p1', [pin(7)]);
+-            await expect(service.listForPlaylistOrThrow('p1')).resolves.toEqual(
+-                [pin(7)]
+-            );
+-            await expect(service.get(['title:other'])).resolves.toMatchObject({
+-                contentId: 2,
+-            });
+-        });
+-
+-        it('says it is not kept when the phone has no room', async () => {
+-            const full = jest
+-                .spyOn(Storage.prototype, 'setItem')
+-                .mockImplementation(() => {
+-                    throw new Error('quota');
+-                });
+-            await expect(service.set(pin(1))).resolves.toBe(false);
+-            full.mockRestore();
+-        });
+     });
+ });
+diff --git a/libs/services/src/lib/vod-source-pin.service.ts b/libs/services/src/lib/vod-source-pin.service.ts
+index d9768099..25c4e685 100644
+--- a/libs/services/src/lib/vod-source-pin.service.ts
++++ b/libs/services/src/lib/vod-source-pin.service.ts
+@@ -1,37 +1,24 @@
+ import { Injectable } from '@angular/core';
+-import { phoneApp, type VodSourcePin } from '@iptvnator/shared/interfaces';
++import type { VodSourcePin } from '@iptvnator/shared/interfaces';
+ import { redactSensitiveData } from '@iptvnator/shared/logging';
+-import type { SourcePinCalls } from './phone-source-pins';
+ 
+ /**
+  * Persistence for the per-movie pinned source ("play this film from here").
+  *
+- * On the PC in its database, in the phone app in its page
+- * (`phone-source-pins.ts`, 4.34), like the discovery that feeds it: without
+- * cross-playlist matching there is nothing to pin between. In any other
+- * browser every call is a no-op and `isAvailable` is false, so the UI hides
+- * the affordance rather than offering a button that silently forgets.
++ * Electron-only, like the discovery that feeds it: without cross-playlist
++ * matching there is nothing to pin between. In the PWA every call is a no-op
++ * and `isAvailable` is false, so the UI hides the affordance rather than
++ * offering a button that silently forgets.
+  */
+ @Injectable({ providedIn: 'root' })
+ export class VodSourcePinService {
+     get isAvailable(): boolean {
+-        return this.hasDatabase || phoneApp() !== null;
+-    }
+-
+-    private get hasDatabase(): boolean {
+         return (
+             typeof window !== 'undefined' &&
+             typeof window.electron?.dbGetVodSourcePin === 'function'
+         );
+     }
+ 
+-    /** The PC's database; in the phone app, its page answers the same calls. */
+-    private async pins(): Promise<SourcePinCalls> {
+-        if (this.hasDatabase) return window.electron;
+-        const { phoneSourcePinCalls } = await import('./phone-source-pins');
+-        return phoneSourcePinCalls();
+-    }
+-
+     /**
+      * @param matchKeys every key this movie may be stored under, MOST TRUSTED
+      * FIRST. A film pinned before TMDB enrichment landed is keyed by title and
+@@ -44,7 +31,7 @@ export class VodSourcePinService {
+         }
+ 
+         try {
+-            return await (await this.pins()).dbGetVodSourcePin(matchKeys);
++            return await window.electron.dbGetVodSourcePin(matchKeys);
+         } catch (error) {
+             console.warn(
+                 'Reading the pinned VOD source failed:',
+@@ -74,9 +61,7 @@ export class VodSourcePinService {
+             return [];
+         }
+ 
+-        return (
+-            (await (await this.pins()).dbListVodSourcePins(playlistId)) ?? []
+-        );
++        return (await window.electron.dbListVodSourcePins(playlistId)) ?? [];
+     }
+ 
+     /**
+@@ -98,8 +83,7 @@ export class VodSourcePinService {
+         }
+ 
+         try {
+-            const pins = await this.pins();
+-            const result = await pins.dbSetVodSourcePin(
++            const result = await window.electron.dbSetVodSourcePin(
+                 pin,
+                 retireKeys,
+                 aliasKeys
+@@ -131,8 +115,10 @@ export class VodSourcePinService {
+         }
+ 
+         try {
+-            const kept = await this.pins();
+-            const result = await kept.dbReplaceVodSourcePins(playlistId, pins);
++            const result = await window.electron.dbReplaceVodSourcePins(
++                playlistId,
++                pins
++            );
+             return result?.success === true;
+         } catch (error) {
+             console.warn(
+@@ -151,8 +137,7 @@ export class VodSourcePinService {
+         }
+ 
+         try {
+-            const pins = await this.pins();
+-            const result = await pins.dbClearVodSourcePin(matchKeys);
++            const result = await window.electron.dbClearVodSourcePin(matchKeys);
+             return result?.success === true;
+         } catch (error) {
+             console.warn(
+diff --git a/libs/shared/interfaces/src/index.ts b/libs/shared/interfaces/src/index.ts
+index fd79ba9c..4bacf794 100644
+--- a/libs/shared/interfaces/src/index.ts
++++ b/libs/shared/interfaces/src/index.ts
+@@ -83,7 +83,6 @@ export * from './lib/search-text-fold.util';
+ export * from './lib/short-search-term.util';
+ export * from './lib/folded-text-filter.util';
+ export * from './lib/near-title.util';
+-export * from './lib/film-source-match.util';
+ export * from './lib/title-normalization.util';
+ export * from './lib/tmdb.interface';
+ export * from './lib/vod-source.interface';
+diff --git a/libs/ui/components/src/lib/vod-sources/_source-tag.scss b/libs/ui/components/src/lib/vod-sources/_source-tag.scss
+index 9ee373d3..ea42cb47 100644
+--- a/libs/ui/components/src/lib/vod-sources/_source-tag.scss
++++ b/libs/ui/components/src/lib/vod-sources/_source-tag.scss
+@@ -1,5 +1,4 @@
+ @use '../../../../styles/focus-ring';
+-@use '../../../../styles/touch-zone';
+ 
+ // Shared look of the metadata/status tags on multi-source rows. A mixin
+ // rather than a global class: the row and the copy-row are separate components
+@@ -128,12 +127,6 @@
+         &:focus-visible {
+             @include focus-ring.focus-ring-declarations;
+         }
+-
+-        // 28px drawn, 48 under the finger (the mobile app, 3.31).
+-        @media (hover: none) and (pointer: coarse) {
+-            @include touch-zone.zone;
+-            position: relative;
+-        }
+     }
+ }
+ 
+diff --git a/libs/ui/components/src/lib/vod-sources/vod-source-ahead.ts b/libs/ui/components/src/lib/vod-sources/vod-source-ahead.ts
+index 32493986..696ced8b 100644
+--- a/libs/ui/components/src/lib/vod-sources/vod-source-ahead.ts
++++ b/libs/ui/components/src/lib/vod-sources/vod-source-ahead.ts
+@@ -8,12 +8,6 @@ import { InjectionToken } from '@angular/core';
+  */
+ export interface VodSourceAhead {
+     askAhead(sourceId: string): void;
+-    /**
+-     * False: this device cannot ask a server whether a version answers (a
+-     * phone's browser; the PC and the phone app can), so « Vérifier », « Tout
+-     * vérifier » and « Disponibles » would lead nowhere: they are not drawn.
+-     */
+-    readonly canCheck?: boolean;
+ }
+ 
+ export const VOD_SOURCE_AHEAD = new InjectionToken<VodSourceAhead>(
+diff --git a/libs/ui/components/src/lib/vod-sources/vod-source-copy-row.component.html b/libs/ui/components/src/lib/vod-sources/vod-source-copy-row.component.html
+index f4e4bb2e..1e01be3b 100644
+--- a/libs/ui/components/src/lib/vod-sources/vod-source-copy-row.component.html
++++ b/libs/ui/components/src/lib/vod-sources/vod-source-copy-row.component.html
+@@ -32,19 +32,15 @@
+     </div>
+ 
+     <div class="copy-row__actions">
+-        @if (ahead?.canCheck !== false) {
+-            <button
+-                type="button"
+-                class="copy-row__action copy-row__action--quiet"
+-                (click)="onCheck($event)"
+-                [matTooltip]="'PORTALS.MULTI_SOURCE.CHECK_TOOLTIP' | translate"
+-                [attr.aria-label]="
+-                    'PORTALS.MULTI_SOURCE.CHECK_TOOLTIP' | translate
+-                "
+-            >
+-                {{ 'PORTALS.MULTI_SOURCE.CHECK' | translate }}
+-            </button>
+-        }
++        <button
++            type="button"
++            class="copy-row__action copy-row__action--quiet"
++            (click)="onCheck($event)"
++            [matTooltip]="'PORTALS.MULTI_SOURCE.CHECK_TOOLTIP' | translate"
++            [attr.aria-label]="'PORTALS.MULTI_SOURCE.CHECK_TOOLTIP' | translate"
++        >
++            {{ 'PORTALS.MULTI_SOURCE.CHECK' | translate }}
++        </button>
+         <button
+             type="button"
+             class="copy-row__action copy-row__action--play"
+diff --git a/libs/ui/components/src/lib/vod-sources/vod-source-copy-row.component.scss b/libs/ui/components/src/lib/vod-sources/vod-source-copy-row.component.scss
+index 26de21d1..068123e2 100644
+--- a/libs/ui/components/src/lib/vod-sources/vod-source-copy-row.component.scss
++++ b/libs/ui/components/src/lib/vod-sources/vod-source-copy-row.component.scss
+@@ -26,13 +26,6 @@
+     }
+ }
+ 
+-// Two rows' buttons never answer for one another.
+-@media (hover: none) and (pointer: coarse) {
+-    .copy-row {
+-        min-height: 48px;
+-    }
+-}
+-
+ .copy-row__main {
+     flex: 1;
+     min-width: 0;
+diff --git a/libs/ui/components/src/lib/vod-sources/vod-source-row.component.scss b/libs/ui/components/src/lib/vod-sources/vod-source-row.component.scss
+index 46b8e3ce..be3585e8 100644
+--- a/libs/ui/components/src/lib/vod-sources/vod-source-row.component.scss
++++ b/libs/ui/components/src/lib/vod-sources/vod-source-row.component.scss
+@@ -127,13 +127,6 @@
+     gap: 6px;
+ }
+ 
+-// Two rows' buttons never answer for one another.
+-@media (hover: none) and (pointer: coarse) {
+-    .source-row {
+-        min-height: 48px;
+-    }
+-}
+-
+ // A phone: the tags go under the name, which keeps the whole line.
+ @container (max-width: 400px) {
+     .source-row__info {
+diff --git a/libs/ui/components/src/lib/vod-sources/vod-source-row.component.ts b/libs/ui/components/src/lib/vod-sources/vod-source-row.component.ts
+index 5d49e1e1..069e35ba 100644
+--- a/libs/ui/components/src/lib/vod-sources/vod-source-row.component.ts
++++ b/libs/ui/components/src/lib/vod-sources/vod-source-row.component.ts
+@@ -67,9 +67,7 @@ export class VodSourceRowComponent {
+     );
+ 
+     readonly tags = computed(() => buildVodSourceTags(this.source()));
+-    readonly showCheckChip = computed(
+-        () => this.ahead?.canCheck !== false && sourceNeedsCheck(this.source())
+-    );
++    readonly showCheckChip = computed(() => sourceNeedsCheck(this.source()));
+     readonly pinLabelKey = computed(() =>
+         this.source().isPinned
+             ? 'PORTALS.MULTI_SOURCE.UNPIN_SOURCE'
+diff --git a/libs/ui/components/src/lib/vod-sources/vod-sources-look.spec.ts b/libs/ui/components/src/lib/vod-sources/vod-sources-look.spec.ts
+index 34c2a903..de5220c2 100644
+--- a/libs/ui/components/src/lib/vod-sources/vod-sources-look.spec.ts
++++ b/libs/ui/components/src/lib/vod-sources/vod-sources-look.spec.ts
+@@ -55,36 +55,6 @@ const TAGS = sheet('vod-sources/vod-source-tag-list.component.scss');
+ const MORE = sheet('detail-ui/vod-more-menu.component.scss');
+ 
+ describe('the sources list — its look', () => {
+-    // The mobile app, 3.31 and 4.34: drawn as before, 48px under the finger.
+-    it('answers a finger over 48px, no two boxes meeting', () => {
+-        for (const [css, button] of [
+-            [ROW, '.source-row__action'],
+-            [COPY, '.copy-row__action'],
+-            [MENU, '.filter-chip'],
+-            [MENU, '.sources-menu__variants-toggle'],
+-        ] as const) {
+-            const [, touch = ''] = css.split(
+-                '@media (hover: none) and (pointer: coarse)'
+-            );
+-            expect(touch).toContain(`${button}::after`);
+-            expect(declared(css, button).get('position')).toBe('relative');
+-            expect(declared(css, `${button}::after`).get('height')).toBe(
+-                'max(100%, 48px)'
+-            );
+-        }
+-        // Two lines of 28px chips.
+-        expect(declared(MENU, '.sources-menu__chips').get('row-gap')).toBe(
+-            '20px'
+-        );
+-        for (const [css, row] of [
+-            [ROW, '.source-row'],
+-            [COPY, '.copy-row'],
+-            [MENU, '.sources-menu__filter'],
+-            [MENU, '.sources-menu__footer'],
+-        ] as const)
+-            expect(declared(css, row).get('min-height')).toBe('48px');
+-    });
+-
+     it('draws no frame of its own: the list it opens in has one', () => {
+         const menu = declared(MENU, '.sources-menu');
+         expect(menu.get('display')).toBe('flex');
+diff --git a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html
+index d98caacc..22e217d9 100644
+--- a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html
++++ b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html
+@@ -68,20 +68,18 @@
+             <span>{{ 'PORTALS.MULTI_SOURCE.FILTER_ALL' | translate }}</span>
+             <b class="filter-chip__count">{{ totalCount() }}</b>
+         </button>
+-        @if (canCheck) {
+-            <button
+-                type="button"
+-                class="filter-chip"
+-                [class.filter-chip--on]="filters().availableOnly"
+-                [attr.aria-pressed]="filters().availableOnly"
+-                (click)="toggleAvailableFilter()"
+-            >
+-                <mat-icon class="filter-chip__icon" svgIcon="check" />
+-                <span>{{
+-                    'PORTALS.MULTI_SOURCE.FILTER_AVAILABLE' | translate
+-                }}</span>
+-            </button>
+-        }
++        <button
++            type="button"
++            class="filter-chip"
++            [class.filter-chip--on]="filters().availableOnly"
++            [attr.aria-pressed]="filters().availableOnly"
++            (click)="toggleAvailableFilter()"
++        >
++            <mat-icon class="filter-chip__icon" svgIcon="check" />
++            <span>{{
++                'PORTALS.MULTI_SOURCE.FILTER_AVAILABLE' | translate
++            }}</span>
++        </button>
+         <button
+             type="button"
+             class="filter-chip"
+diff --git a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.scss b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.scss
+index 0213d75b..3e7ccc1d 100644
+--- a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.scss
++++ b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.scss
+@@ -2,7 +2,6 @@
+ @use '../../../../styles/catalog-toolbar' as toolbar;
+ @use '../../../../styles/focus-ring';
+ @use '../../../../styles/switch';
+-@use '../../../../styles/touch-zone';
+ 
+ // The popover is height-capped by its overlay to the space beside the anchor,
+ // so everything from the host down must let the list — and only the list —
+@@ -303,30 +302,3 @@
+     padding-left: 4px;
+     border-left: 1px solid var(--app-separator);
+ }
+-
+-// ── Under the finger ────────────────────────────────────────────────────────
+-
+-// 48px each, drawn as with a mouse (the mobile app, 3.31): two lines of chips
+-// lie 48px apart, and the last « copies » keeps its own room below.
+-@media (hover: none) and (pointer: coarse) {
+-    .filter-chip,
+-    .sources-menu__variants-toggle {
+-        @include touch-zone.zone;
+-        position: relative;
+-    }
+-
+-    .sources-menu__chips {
+-        row-gap: 20px;
+-        padding-block: 10px 18px;
+-    }
+-
+-    .sources-menu__filter,
+-    .sources-menu__footer {
+-        min-height: 48px;
+-        box-sizing: border-box;
+-    }
+-
+-    .sources-menu__list {
+-        padding-bottom: 13px;
+-    }
+-}
+diff --git a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts
+index cbfb8268..46de1230 100644
+--- a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts
++++ b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts
+@@ -75,13 +75,11 @@ function createSource(
+ describe('VodSourcesMenuComponent', () => {
+     let fixture: ComponentFixture<VodSourcesMenuComponent>;
+     const askAhead = jest.fn();
+-    const ahead: { askAhead: jest.Mock; canCheck?: boolean } = { askAhead };
+ 
+     beforeEach(async () => {
+         askAhead.mockClear();
+-        delete ahead.canCheck;
+         await TestBed.configureTestingModule({
+-            providers: [{ provide: VOD_SOURCE_AHEAD, useValue: ahead }],
++            providers: [{ provide: VOD_SOURCE_AHEAD, useValue: { askAhead } }],
+             imports: [
+                 VodSourcesMenuComponent,
+                 TranslateModule.forRoot({
+@@ -185,35 +183,6 @@ describe('VodSourcesMenuComponent', () => {
+         expect(checkChip()).not.toBeNull();
+     });
+ 
+-    // A phone's browser cannot ask a server; the PC and the phone app can (4.34).
+-    it('offers no check at all where none can be made', () => {
+-        const copies = [
+-            createSource({ quality: undefined }),
+-            createSource({ id: 'playlist-1:xtream:43', contentId: 43 }),
+-            createSource({
+-                id: 'playlist-2:xtream:7',
+-                playlistId: 'playlist-2',
+-                probe: { status: 'unknown' },
+-            }),
+-        ];
+-        const checks = /check|available/i;
+-        render(copies);
+-        expect(fixture.nativeElement.textContent).toMatch(checks);
+-
+-        ahead.canCheck = false;
+-        fixture = TestBed.createComponent(VodSourcesMenuComponent);
+-        render(copies);
+-        fixture.debugElement
+-            .query(By.css('.sources-menu__variants-toggle'))
+-            .nativeElement.click();
+-        fixture.detectChanges();
+-        expect(
+-            fixture.debugElement.queryAll(By.css('.filter-chip')).length
+-        ).toBeGreaterThan(1);
+-        expect(checkChip()).toBeNull();
+-        expect(fixture.nativeElement.textContent).not.toMatch(checks);
+-    });
+-
+     it('renders a successful probe with its latency in seconds', () => {
+         render([
+             createSource({
+diff --git a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.ts b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.ts
+index 50b93e66..9659e031 100644
+--- a/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.ts
++++ b/libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.ts
+@@ -2,7 +2,6 @@ import {
+     ChangeDetectionStrategy,
+     Component,
+     computed,
+-    inject,
+     input,
+     output,
+     signal,
+@@ -25,7 +24,6 @@ import {
+     VodSourceDescriptor,
+     VodSourceMatchKind,
+ } from '@iptvnator/shared/interfaces';
+-import { VOD_SOURCE_AHEAD } from './vod-source-ahead';
+ import { VodSourceCopyRowComponent } from './vod-source-copy-row.component';
+ import {
+     collectLanguagePrefixes,
+@@ -168,18 +166,14 @@ export class VodSourcesMenuComponent {
+         });
+     }
+ 
+-    protected readonly canCheck =
+-        inject(VOD_SOURCE_AHEAD, { optional: true })?.canCheck !== false;
+-
+     /** Anything still worth probing — drives the "check all" affordance. */
+-    readonly uncheckedCount = computed(() =>
+-        !this.canCheck
+-            ? 0
+-            : this.searchedSources().filter(
+-                  (source) =>
+-                      source.probe.status === 'idle' ||
+-                      source.probe.status === 'unknown'
+-              ).length
++    readonly uncheckedCount = computed(
++        () =>
++            this.searchedSources().filter(
++                (source) =>
++                    source.probe.status === 'idle' ||
++                    source.probe.status === 'unknown'
++            ).length
+     );
+ 
+     readonly matchKindLabelKey = computed(() =>

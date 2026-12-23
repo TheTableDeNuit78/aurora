@@ -7,6 +7,7 @@ import {
     Injector,
 } from '@angular/core';
 import {
+    type VodSourceCandidateRow,
     AURORA_CATALOG_PATH,
     type AuroraCatalogType,
     type AuroraRecentLists,
@@ -43,6 +44,7 @@ import {
 import { firstValueFrom } from 'rxjs';
 import {
     DbCategoryType,
+    type FilmSourcesRequest,
     XTREAM_CONTENT_TYPES,
     IXtreamDataSource,
     XtreamCollectionRef,
@@ -1793,6 +1795,18 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             this.catalogKit = kit;
         }
         return this.catalogKit;
+    }
+
+    /** The other copies of a film (4.34). Rejects; its caller logs it. */
+    async findFilmSources(
+        request: FilmSourcesRequest
+    ): Promise<VodSourceCandidateRow[]> {
+        if (!phoneApp()) return [];
+        const [sources, { store }] = await Promise.all([
+            import('./pwa-title-sources'),
+            this.auroraCatalogKit(),
+        ]);
+        return sources.findKeptFilmSources(this, store, request);
     }
 
     /**

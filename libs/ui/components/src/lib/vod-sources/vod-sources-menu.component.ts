@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    inject,
     input,
     output,
     signal,
@@ -24,6 +25,7 @@ import {
     VodSourceDescriptor,
     VodSourceMatchKind,
 } from '@iptvnator/shared/interfaces';
+import { VOD_SOURCE_AHEAD } from './vod-source-ahead';
 import { VodSourceCopyRowComponent } from './vod-source-copy-row.component';
 import {
     collectLanguagePrefixes,
@@ -166,14 +168,18 @@ export class VodSourcesMenuComponent {
         });
     }
 
+    protected readonly canCheck =
+        inject(VOD_SOURCE_AHEAD, { optional: true })?.canCheck !== false;
+
     /** Anything still worth probing — drives the "check all" affordance. */
-    readonly uncheckedCount = computed(
-        () =>
-            this.searchedSources().filter(
-                (source) =>
-                    source.probe.status === 'idle' ||
-                    source.probe.status === 'unknown'
-            ).length
+    readonly uncheckedCount = computed(() =>
+        !this.canCheck
+            ? 0
+            : this.searchedSources().filter(
+                  (source) =>
+                      source.probe.status === 'idle' ||
+                      source.probe.status === 'unknown'
+              ).length
     );
 
     readonly matchKindLabelKey = computed(() =>

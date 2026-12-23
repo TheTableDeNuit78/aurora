@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-sources.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-sources.ts
+index a1563d4..5ce7a88 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-sources.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-sources.ts
+@@ -141,7 +141,6 @@ function ownCopies(
+     const keys = new Set<string>();
+     for (const row of openFilm(index, currentContentId, base) ?? [
+         // In none of the lists shown (a hidden category): by its sheet's name.
+-        { title, categoryId: NaN },
+     ]) {
+         const film = copyOf(row);
+         if (film) keys.add(film.key);

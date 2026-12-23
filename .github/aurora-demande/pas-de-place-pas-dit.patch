@@ -1,0 +1,19 @@
+diff --git a/libs/services/src/lib/phone-source-pins.ts b/libs/services/src/lib/phone-source-pins.ts
+index 24268a6..51e94b8 100644
+--- a/libs/services/src/lib/phone-source-pins.ts
++++ b/libs/services/src/lib/phone-source-pins.ts
+@@ -68,7 +68,13 @@ function readAll(storage: PinsStorage): Record<string, AccountPins> {
+ const writeAll = (
+     storage: PinsStorage,
+     all: Record<string, AccountPins>
+-): void => storage.setItem(PHONE_SOURCE_PINS_KEY, JSON.stringify(all));
++): void => {
++    try {
++        storage.setItem(PHONE_SOURCE_PINS_KEY, JSON.stringify(all));
++    } catch {
++        return;
++    }
++};
+ 
+ function without(
+     all: Record<string, AccountPins>,
