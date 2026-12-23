@@ -43,10 +43,7 @@ import { FullscreenChannelPanelComponent } from '../fullscreen-channel-panel/ful
 import { HtmlVideoPlayerComponent } from '../html-video-player/html-video-player.component';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
 import { PlaybackHistoryConfirmation } from '../playback-history/playback-history-confirmation';
-import type {
-    HearPlayerTime,
-    PlayerTimeUpdate,
-} from '../playback-history/player-time-update';
+import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import {
     type PlayerMediaTitle,
     PlayerUpNextItem,
@@ -153,7 +150,7 @@ export class WebPlayerViewComponent implements OnDestroy {
     /** C425 B: the host's provider sends nothing for this film or episode. */
     readonly providerSilent = input(false);
 
-    readonly hearTime = input<HearPlayerTime | null>(null);
+    readonly timeUpdate = output<PlayerTimeUpdate>();
     readonly alternativeSourceRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
     readonly playbackFailed = output<PlaybackDiagnosticCode>();
@@ -308,24 +305,19 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly resolvedMediaTitle = computed(() =>
         resolveWebPlayerMediaTitle(this.mediaTitle(), this.resolvedPlayback())
     );
-    readonly renderedApplications = computed(() => {
+    readonly renderedApplications = computed<
+        readonly PlaybackApplicationOwnership[]
+    >(() => {
         if (this.liveAutoFormat.pending()) return [];
         const binding = this.activeBinding();
         if (!binding) return [];
 
-        const application: PlaybackApplicationOwnership = {
-            binding,
-            isLive: this.resolvedIsLive(),
-            sourceRevision: this.playbackSourceRevisionToken(),
-            token: this.playbackApplicationToken(),
-        };
         return [
             Object.freeze({
-                ...application,
-                // Made with its application, never in the template: a new
-                // function at each check would be a new input each time.
-                hearTime: (event: PlayerTimeUpdate) =>
-                    this.handleTimeUpdate(event, application),
+                binding,
+                isLive: this.resolvedIsLive(),
+                sourceRevision: this.playbackSourceRevisionToken(),
+                token: this.playbackApplicationToken(),
             }),
         ];
     });
@@ -433,7 +425,7 @@ export class WebPlayerViewComponent implements OnDestroy {
             return;
         this.recoverySession.recordTimeUpdate(event, ownership.isLive);
         this.historyConfirmation.record(event, !ownership.isLive);
-        this.hearTime()?.(event);
+        this.timeUpdate.emit(event);
     }
 
     handleActivityEnded(ownership: PlaybackApplicationOwnership): void {

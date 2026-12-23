@@ -46,7 +46,7 @@ export function toXtreamPlaylistData(
     };
 }
 
-export function hasPlaylistConnectionChanges(
+function hasPlaylistConnectionChanges(
     currentPlaylist: XtreamPlaylistData | null,
     nextPlaylist: XtreamPlaylistData | null
 ): boolean {

@@ -18,7 +18,7 @@
              the first history load runs, and nothing when there is nothing
              to feature. Each block below renders as soon as ITS data is
              ready — no longer pinned on the slowest rail's I/O. -->
-        @if (dashboardRails().hero && (network.online() || inPhoneApp)) {
+        @if (dashboardRails().hero && network.online()) {
             <lib-dashboard-hero />
         }
 

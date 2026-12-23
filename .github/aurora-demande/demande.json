@@ -1,32 +1,65 @@
 {
- "source": "4c864fced174d5b23f05c4902534d79e0698a5b2",
+ "source": "ac984e075fd7bfbb0f2344e6e667bf8a344ee54a",
  "lots": [
-  "f2",
-  "phone-app.spec.ts",
-  "son-vorbis-e2e.json"
+  "commit",
+  "grid-list.near-rows.spec.ts",
+  "grid-poster-artwork.spec.ts",
+  "grid-list.windowing.spec.ts",
+  "cartes-cachees.json",
+  "cartes-cachees-ecran.json"
  ],
- "base": "c34017152faf5a23846e84256cee7d8db54a9888",
- "copie": "f2",
+ "base": "7bb0fd852ef376981d8f50f62ca8968fd3262bd6",
+ "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/son-vorbis-preuve.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "images": []
+   "machine": 1,
+   "captures": "apres",
+   "images": [
+    "tel-categories-films-apres.png",
+    "tel-cartes-titres-apres.png"
+   ]
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "id": "cartes-cachees-ecran",
+   "nom": "une page cachée annonce toutes ses cartes à TMDB",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 636,
+    "a": 637
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/shared/interfaces/src/lib/phone-app.spec.ts"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.windowing.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "cartes-cachees-1",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une page cachée annonce toutes ses cartes à TMDB"
+   }
+  ],
   "formes": [
-   "apps/web-e2e/src/son-vorbis-preuve.e2e.ts",
-   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
-   "libs/shared/interfaces/src/lib/phone-app.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts"
+   "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.ts"
   ]
  }
 }

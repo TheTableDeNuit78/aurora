@@ -120,7 +120,7 @@
                 [seasonLoadStates]="vodSeasonLoadStates()"
                 (playbackStarted)="handleInlinePlaybackStarted($event)"
                 (playbackFailed)="handleInlinePlaybackFailed()"
-                [hearTime]="handleInlineTimeUpdate"
+                (timeUpdate)="handleInlineTimeUpdate($event)"
                 (closed)="closeInlinePlayer()"
                 (streamUrlCopied)="showCopyNotification()"
                 (playbackEnded)="handleInlinePlaybackEnded()"

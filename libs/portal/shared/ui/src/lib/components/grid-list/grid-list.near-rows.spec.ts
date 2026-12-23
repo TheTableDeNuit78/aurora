@@ -7,6 +7,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
+import { TmdbCardPostersService } from '@iptvnator/services';
 import { GridListComponent } from './grid-list.component';
 import { GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
 
@@ -423,14 +424,28 @@ describe('GridListComponent, the rows near the screen', () => {
     });
 
     it('draws every card on a hidden page, then the near rows once shown', async () => {
+        // The phone app asks TMDB for the cards told drawn (4.32): on a hidden
+        // page, the one that says the columns at most; then the screen's.
+        const told = new Set<string>();
+        const list = movies(120, 19_000);
         layout.hidden = true;
-        await open(movies(120, 19_000));
+        await create(list);
+        fixture.componentRef.setInput('type', 'vod');
+        TestBed.inject(TmdbCardPostersService).phone.set(
+            (title) => void told.add(String(title))
+        );
+        await render();
         expect(cards()).toHaveLength(120);
+        // Its titles redrawn, as each French name that comes does.
+        fixture.componentRef.setInput('items', [...list]);
+        await render();
+        expect(told.size).toBeLessThanOrEqual(1);
 
         layout.hidden = false;
         FakeResizeObserver.resized();
         await render();
         expect(cards()).toHaveLength(16);
+        expect([...told]).toEqual(list.slice(0, 16).map(({ name }) => name));
     });
 
     it('shows an empty list, then a longer one, without a spacer left behind', async () => {

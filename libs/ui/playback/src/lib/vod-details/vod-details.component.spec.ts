@@ -55,7 +55,7 @@ class StubPortalInlinePlayerComponent {
     readonly playback = input<unknown>(null);
     readonly overview = input<string | null>(null);
     readonly year = input<string | null>(null);
-    readonly hearTime = input<unknown>(null);
+    readonly timeUpdate = output<{ currentTime: number; duration: number }>();
     readonly closed = output<void>();
     readonly backClicked = output<void>();
     readonly streamUrlCopied = output<void>();
@@ -170,10 +170,8 @@ describe('VodDetailsComponent offline playback', () => {
         await fixture.whenStable();
     };
 
-    it('passes the host-owned session key and listener unchanged to inline playback', async () => {
+    it('passes the host-owned session key unchanged to inline playback', async () => {
         await render();
-        const hearInlineTime = jest.fn();
-        fixture.componentRef.setInput('hearInlineTime', hearInlineTime);
         fixture.componentRef.setInput('inlinePlayback', {
             streamUrl: 'https://portal.example/movie.mp4',
             title: 'Catalog Movie',
@@ -184,12 +182,10 @@ describe('VodDetailsComponent offline playback', () => {
             By.css('app-portal-inline-player')
         ).componentInstance as {
             playbackSessionKey(): string;
-            hearTime(): unknown;
         };
         expect(inlinePlayer.playbackSessionKey()).toBe(
             'stalker-host-owned-key'
         );
-        expect(inlinePlayer.hearTime()).toBe(hearInlineTime);
     });
 
     // Window 4's « Tu regardes » (idea 24, c938a8c80): the pause screen

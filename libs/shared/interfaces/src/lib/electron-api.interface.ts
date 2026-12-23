@@ -1508,12 +1508,6 @@ export interface ElectronBridgeApi
         identity?: ContentMetadataPatch,
         categoryId?: number
     ) => Promise<ElectronBridgeXtreamContent | null>;
-    /** Several titles of one kind, in the order asked: null for one that is gone. */
-    dbGetContentByXtreamIds?: (
-        xtreamIds: number[],
-        playlistId: string,
-        contentType: ElectronBridgePortalContentType
-    ) => Promise<(ElectronBridgeXtreamContent | null)[]>;
     dbSetContentMetadataIfMissing: (
         contentId: number,
         patch?: ContentMetadataPatch

@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PlaylistsService, SettingsStore } from '@iptvnator/services';
 import type { AuroraCatalog } from '@iptvnator/shared/interfaces';
+import { keepPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
 import { of } from 'rxjs';
 import { XtreamApiService } from '../services/xtream-api.service';
 import {
@@ -441,6 +442,24 @@ describe('the kept catalogs read again once the device wrote them', () => {
         await expect(match(['Polder'])).resolves.toEqual([
             expect.objectContaining({ xtreamId: 5_002, categoryId: 202 }),
         ]);
+
+        // His categories on this phone (4.5): none hidden is proposed; one of
+        // another language shown by hand is, whatever the box says.
+        const choose = (hidden: number[], shownByHand: number[]) =>
+            keepPhoneCategories(localStorage, 'pl-1', 'movies', {
+                hidden,
+                shownByHand,
+            });
+        choose([202], []);
+        await expect(match(['Polder', 'Dune'])).resolves.toEqual([
+            expect.objectContaining({ xtreamId: 5_001 }),
+        ]);
+        frenchOnly.set(true);
+        choose([], [202]);
+        await expect(match(['Polder'])).resolves.toEqual([
+            expect.objectContaining({ xtreamId: 5_002 }),
+        ]);
+        frenchOnly.set(false);
 
         const read = pwaCatalogGeneration();
         await come('live', [film(1, 'FR - Une chaîne')]);

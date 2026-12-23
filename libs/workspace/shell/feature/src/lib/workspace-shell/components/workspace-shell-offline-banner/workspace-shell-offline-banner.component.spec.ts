@@ -12,7 +12,6 @@ import { WorkspaceShellOfflineBannerComponent } from './workspace-shell-offline-
 // quand internet tombe, qui dit que ce qui est gardé reste accessible »).
 describe('WorkspaceShellOfflineBannerComponent', () => {
     const online = signal(true);
-    const signIn = signal(false);
     let fixture: ComponentFixture<WorkspaceShellOfflineBannerComponent>;
 
     async function render(supportsDownloads: boolean): Promise<void> {
@@ -24,10 +23,7 @@ describe('WorkspaceShellOfflineBannerComponent', () => {
             ],
             providers: [
                 provideRouter([]),
-                {
-                    provide: NetworkStatusService,
-                    useValue: { online, signIn },
-                },
+                { provide: NetworkStatusService, useValue: { online } },
                 {
                     provide: RuntimeCapabilitiesService,
                     useValue: { supportsDownloads },
@@ -76,32 +72,5 @@ describe('WorkspaceShellOfflineBannerComponent', () => {
         );
         expect(banner()?.textContent).not.toContain('WITH_DOWNLOADS');
         expect(downloadsLink()).toBeNull();
-    });
-
-    // APK-MOBILE.md, 4.37.
-    it('on a Wi-Fi to sign in to first, says so and opens Android’s list of Wi-Fi', async () => {
-        const tell = jest.fn();
-        Object.assign(globalThis, { AuroraPhone: { tell } });
-        try {
-            await render(false);
-            const button = (): HTMLButtonElement | null =>
-                fixture.nativeElement.querySelector(
-                    '[data-test-id="network-open-wifi"]'
-                );
-            online.set(false);
-            fixture.detectChanges();
-            expect(button()).toBeNull();
-
-            signIn.set(true);
-            fixture.detectChanges();
-            expect(banner()?.textContent).toContain(
-                'WORKSPACE.SHELL.OFFLINE_BANNER.SIGN_IN'
-            );
-            button()?.click();
-            expect(tell.mock.calls).toEqual([['openWifi']]);
-        } finally {
-            signIn.set(false);
-            Reflect.deleteProperty(globalThis, 'AuroraPhone');
-        }
     });
 });

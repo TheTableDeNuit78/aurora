@@ -3,7 +3,6 @@ import {
     Component,
     ElementRef,
     OnDestroy,
-    afterNextRender,
     computed,
     effect,
     inject,
@@ -68,7 +67,6 @@ import { PlayerSettingsPanelComponent } from './player-settings-panel.component'
 import { PlayerTimelineComponent } from './player-timeline.component';
 import { PlayerUpNextCardComponent } from './player-up-next-card.component';
 import { PlayerContextMenuComponent } from './player-context-menu.component';
-import { QuietMoveDirective } from './quiet-move.directive';
 import { isTouchPhone } from './touch-phone';
 
 @Component({
@@ -92,7 +90,6 @@ import { isTouchPhone } from './touch-phone';
         PlayerTimelineComponent,
         PlayerUpNextCardComponent,
         PlayerContextMenuComponent,
-        QuietMoveDirective,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
@@ -292,7 +289,6 @@ export class PlayerControlsComponent implements OnDestroy {
     readonly channelButtons = new ControlsChannelButtons(this);
     constructor() {
         this.layout.attach(this.host);
-        afterNextRender({ read: () => this.layout.measure() });
         this.shortcuts.attach({
             isAvailable: () => this.shortcutsEnabled() && this.showControls(),
             hostElement: () => this.host,

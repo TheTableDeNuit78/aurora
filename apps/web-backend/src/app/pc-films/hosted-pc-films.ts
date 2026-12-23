@@ -1,10 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
 import {
-    AURORA_PC_DOWNLOADS_PATH,
     AURORA_PC_FILM_STREAM_PATH,
     AURORA_PC_FILMS_PATH,
-    parseAuroraPcDownloadAsk,
 } from '@iptvnator/shared/interfaces';
 import express, { type Request, type Response, type Router } from 'express';
 import type {
@@ -106,34 +104,6 @@ export function createHostedPcFilms(options: {
         const name = url.pathname.split('/').pop();
         res.json({ path: `${AURORA_PC_FILM_STREAM_PATH}/${token}/${name}` });
     });
-
-    // Idea 143: what the PC downloads, and its phone's press on it. Never an
-    // address of the provider nor a place on the disk in an answer.
-    router.get(AURORA_PC_DOWNLOADS_PATH, guard, async (_req, res) => {
-        const answer = await options.link.ask({ kind: 'downloads' });
-        res.set('Cache-Control', 'no-store');
-        if (answer?.kind === 'downloads' && answer.downloads)
-            res.json(answer.downloads);
-        else res.status(503).json(null);
-    });
-
-    router.post(
-        AURORA_PC_DOWNLOADS_PATH,
-        guard,
-        // The film's sheet goes with it, for the PC to show without internet.
-        express.json({ limit: '256kb' }),
-        async (req, res) => {
-            const asked = parseAuroraPcDownloadAsk(req.body);
-            if (!asked) {
-                res.status(400).json(null);
-                return;
-            }
-            const answer = await options.link.ask({ kind: 'download', asked });
-            res.set('Cache-Control', 'no-store');
-            if (answer?.kind === 'download') res.json(answer.result);
-            else res.status(503).json(null);
-        }
-    );
 
     router.get(`${AURORA_PC_FILM_STREAM_PATH}/:token/:name`, (req, res) =>
         stream(req, res)

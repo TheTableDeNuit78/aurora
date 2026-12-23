@@ -8,10 +8,9 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     DownloadsService,
+    PcFilmsService,
     injectByteSizeText,
-    type DownloadStartInput,
 } from '@iptvnator/services';
-import { PcFilmsService } from '@iptvnator/services/pc-films';
 import { DialogService } from '@iptvnator/ui/components';
 import { resolveXtreamVodPlaybackSource } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -34,7 +33,6 @@ import {
 } from './vod-details-download-queue';
 import { VodDetailsSelectionService } from './vod-details-selection.service';
 import { vodFileBytes, vodLengthSeconds } from './vod-chips.util';
-import { VodPcDownload } from './vod-pc-download';
 import { vodSubtitleDownloads } from './vod-subtitles.util';
 
 function textList(value: string | undefined): string[] | undefined {
@@ -90,15 +88,12 @@ export class VodDetailsDownloadsService {
 
     private routeContentId: Signal<number> = signal(NaN);
 
-    /** Idea 143: on the phone, its PC's downloads in place of these. */
-    readonly toPc = new VodPcDownload(() => this.context());
-
     private readonly adding = signal(false);
     /**
      * The old « Ajout… » (MovieDetailPage.tsx:347-366, :537): the film is on
      * its way to the queue. A second press meanwhile is not sent.
      */
-    readonly isAdding = computed(() => this.adding() || this.toPc.isAsking());
+    readonly isAdding = this.adding.asReadonly();
 
     private readonly byteSize = injectByteSizeText();
     /** Idea 133: « 1,4 Go », the copy that would be downloaded. */
@@ -171,7 +166,7 @@ export class VodDetailsDownloadsService {
                   context.vodId,
                   context.playlistId,
                   'vod'
-              ) || this.toPc.row()?.status === 'paused'
+              )
             : false;
     });
 
@@ -208,7 +203,7 @@ export class VodDetailsDownloadsService {
         const item = this.activeDownload();
         return item && item.totalBytes
             ? this.downloadsService.getProgressPercent(item)
-            : this.toPc.percent();
+            : null;
     });
 
     /** 2πr of the r=15.5 progress-ring circle in its 36×36 viewBox. */
@@ -288,8 +283,6 @@ export class VodDetailsDownloadsService {
         if (!vodItem || !playlist || this.adding()) {
             return;
         }
-        // It failed on the PC: it goes on from where it stopped.
-        if (this.toPc.row()) return this.toPc.press();
 
         // A provider can omit the route id entirely (sparse details), and the
         // resolved source is then the only place the stream id exists.
@@ -314,60 +307,65 @@ export class VodDetailsDownloadsService {
             // the film once it is complete (the sheet says how many).
             const subtitles = vodSubtitleDownloads(vodItem);
 
-            outcome = await this.queue({
-                playlistId: playlist.id,
-                xtreamId: id,
-                contentType: 'vod',
-                title: presentation.title,
-                url,
-                posterUrl: presentation.posterUrl,
-                ...(subtitles.length ? { subtitles } : {}),
-                metadataSnapshot: createMovieDownloadSnapshot({
-                    language:
-                        this.translateService.currentLang ||
-                        this.translateService.defaultLang ||
-                        'en',
+            outcome = movieQueueOutcome(
+                await this.downloadsService.startDownload({
+                    playlistId: playlist.id,
+                    xtreamId: id,
+                    contentType: 'vod',
                     title: presentation.title,
-                    originalTitle: info?.o_name,
-                    plot: info?.description || info?.plot,
-                    releaseDate: info?.releasedate,
-                    year: year(info?.releasedate),
-                    durationMinutes: durationMinutes(info),
-                    genres: textList(info?.genre),
-                    rating: number(info?.rating_imdb),
-                    status: info?.status,
+                    url,
                     posterUrl: presentation.posterUrl,
-                    backdropUrl: info?.backdrop_path?.[0],
-                    tmdbId: number(info?.tmdb_id),
-                    providerCategoryId: vodItem.movie_data?.category_id,
-                    cast: info?.tmdb_cast?.length
-                        ? info.tmdb_cast.map((person) => ({
-                              name: person.name,
-                              role: person.character,
-                              profileUrl: person.profileUrl ?? undefined,
-                              tmdbPersonId: person.tmdbPersonId,
-                          }))
-                        : textList(info?.actors || info?.cast)?.map((name) => ({
-                              name,
-                          })),
-                    creators: info?.tmdb_directors?.length
-                        ? info.tmdb_directors.map((person) => ({
-                              name: person.name,
-                              role: person.character,
-                              profileUrl: person.profileUrl ?? undefined,
-                              tmdbPersonId: person.tmdbPersonId,
-                          }))
-                        : textList(info?.director)?.map((name) => ({
-                              name,
-                          })),
-                }),
-                headers: {
-                    userAgent:
-                        playlist.userAgent?.trim() || XTREAM_CLIENT_USER_AGENT,
-                    referer: playlist.referrer,
-                    origin: playlist.origin,
-                },
-            });
+                    ...(subtitles.length ? { subtitles } : {}),
+                    metadataSnapshot: createMovieDownloadSnapshot({
+                        language:
+                            this.translateService.currentLang ||
+                            this.translateService.defaultLang ||
+                            'en',
+                        title: presentation.title,
+                        originalTitle: info?.o_name,
+                        plot: info?.description || info?.plot,
+                        releaseDate: info?.releasedate,
+                        year: year(info?.releasedate),
+                        durationMinutes: durationMinutes(info),
+                        genres: textList(info?.genre),
+                        rating: number(info?.rating_imdb),
+                        status: info?.status,
+                        posterUrl: presentation.posterUrl,
+                        backdropUrl: info?.backdrop_path?.[0],
+                        tmdbId: number(info?.tmdb_id),
+                        providerCategoryId: vodItem.movie_data?.category_id,
+                        cast: info?.tmdb_cast?.length
+                            ? info.tmdb_cast.map((person) => ({
+                                  name: person.name,
+                                  role: person.character,
+                                  profileUrl: person.profileUrl ?? undefined,
+                                  tmdbPersonId: person.tmdbPersonId,
+                              }))
+                            : textList(info?.actors || info?.cast)?.map(
+                                  (name) => ({
+                                      name,
+                                  })
+                              ),
+                        creators: info?.tmdb_directors?.length
+                            ? info.tmdb_directors.map((person) => ({
+                                  name: person.name,
+                                  role: person.character,
+                                  profileUrl: person.profileUrl ?? undefined,
+                                  tmdbPersonId: person.tmdbPersonId,
+                              }))
+                            : textList(info?.director)?.map((name) => ({
+                                  name,
+                              })),
+                    }),
+                    headers: {
+                        userAgent:
+                            playlist.userAgent?.trim() ||
+                            XTREAM_CLIENT_USER_AGENT,
+                        referer: playlist.referrer,
+                        origin: playlist.origin,
+                    },
+                })
+            );
         } catch {
             // The queue's own words stay in its log; the toast says the rest.
         } finally {
@@ -378,14 +376,6 @@ export class VodDetailsDownloadsService {
             undefined,
             { duration: 5000 }
         );
-    }
-
-    private async queue(order: DownloadStartInput): Promise<MovieQueueOutcome> {
-        return this.toPc.available()
-            ? this.toPc.start(order)
-            : movieQueueOutcome(
-                  await this.downloadsService.startDownload(order)
-              );
     }
 
     /** The finished file in the system's player. */

@@ -21,7 +21,6 @@ import {
     STALKER_DETAIL_SIMILAR_PROVIDERS,
     StalkerDetailSimilar,
 } from '../stalker-detail-similar';
-import type { HearPlayerTime } from '@iptvnator/ui/playback';
 
 @Component({
     selector: 'app-stalker-inline-detail',
@@ -73,7 +72,10 @@ export class StalkerInlineDetailComponent {
         item: VodDetailsItem;
         watched: boolean;
     }>();
-    readonly hearInlineTime = input<HearPlayerTime | null>(null);
+    readonly inlineTimeUpdated = output<{
+        currentTime: number;
+        duration: number;
+    }>();
     readonly inlinePlaybackClosed = output<void>();
     readonly streamUrlCopied = output<void>();
     readonly resetProgressRequested = output<VodDetailsItem>();
@@ -118,6 +120,10 @@ export class StalkerInlineDetailComponent {
 
     onWatchedToggled(event: { item: VodDetailsItem; watched: boolean }) {
         this.watchedToggled.emit(event);
+    }
+
+    onInlineTimeUpdated(event: { currentTime: number; duration: number }) {
+        this.inlineTimeUpdated.emit(event);
     }
 
     onInlinePlaybackClosed() {

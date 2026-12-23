@@ -77,11 +77,12 @@ public class MainActivity extends ComponentActivity {
     private final WebLinks webLinks = new WebLinks(this);
     private final AppPage appPage = new AppPage(this);
     private final SettingsCopy settingsCopy = new SettingsCopy(this);
+    private final Vault vault = new Vault(this);
     private final PhoneScreen screen = new PhoneScreen(this);
     private final List<PhonePart> parts = Arrays.asList(screen, new PhoneLock(this, screen), new PhoneBack(this),
-        new MediaButtons(this), new SmallWindow(this), reopen, new AppUpdate(this), settingsCopy,
-        crashScreen, new CalmMode(this), new PhoneNetwork(this), new PosterCache(this), webLinks,
-        new Secrets(this), appPage, new TextSize(this), new SpareMemory(this));
+        new MediaButtons(this), new SmallWindow(this), reopen, new AppUpdate(this), settingsCopy, vault,
+        crashScreen, new CalmMode(this), new PosterCache(this), webLinks, new Secrets(this), appPage,
+        new TextSize(this));
     private final WebFileChooser fileChooser = new WebFileChooser(this);
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -308,6 +309,7 @@ public class MainActivity extends ComponentActivity {
         splash.setVisibility(View.VISIBLE);
         reopen.forget();
         settingsCopy.forget();
+        vault.forget();
         if (webView == null) return;
         onPlaying(false);
         for (PhonePart part : parts) part.onRendererGone(false, visible);

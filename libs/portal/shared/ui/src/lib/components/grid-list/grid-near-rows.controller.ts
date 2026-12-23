@@ -47,6 +47,11 @@ export interface GridRowsView<T> extends Omit<
 > {
     /** True while the rows near the screen are the only ones drawn. */
     readonly near: Signal<boolean>;
+    /**
+     * True on a page hidden before its first measure (an account being read):
+     * every card is drawn, and none is on the screen.
+     */
+    readonly unseen: Signal<boolean>;
     /** The items to render, each in its {@link GridCell} when `near`. */
     readonly rendered: Signal<readonly (T | GridCell<T>)[]>;
     /** The spacers before and after the cards; null without one. */
@@ -92,11 +97,13 @@ export function createGridRows<T extends object>(
     const tv = createGridWindow(items, suspended);
     if (tv.enabled) {
         const none = computed(() => null);
+        const never = computed(() => false);
         const nothing = () => undefined;
         return {
             ...tv,
             trackKey: (index, cell) => tv.trackKey(index, itemOf(cell)),
-            near: computed(() => false),
+            near: never,
+            unseen: never,
             topSpacer: none,
             bottomSpacer: none,
             itemOf,
@@ -122,6 +129,7 @@ export function createGridRows<T extends object>(
     const learnt = signal(0);
     /** No box to measure (a hidden page): every card, as without this. */
     const whole = signal(false);
+    const unseen = signal(false);
     /** The place of the card that has the focus. */
     const focused = signal<number | null>(null);
 
@@ -190,9 +198,13 @@ export function createGridRows<T extends object>(
         const seen = readGridRows(host, grid);
         if (!seen) {
             // Hidden before its first measure; hidden later, it stays as is.
-            if (!layout()) whole.set(true);
+            if (!layout()) {
+                whole.set(true);
+                unseen.set(true);
+            }
             return null;
         }
+        unseen.set(false);
         const { look, columns } = seen.layout;
         const lead = topPx > 0 ? 1 : 0;
         const rows = Math.ceil((end - start) / columns);
@@ -352,6 +364,7 @@ export function createGridRows<T extends object>(
     return {
         ...tv,
         near,
+        unseen,
         rendered,
         topSpacer: spacer('topPx'),
         bottomSpacer: spacer('bottomPx'),

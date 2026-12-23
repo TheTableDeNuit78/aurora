@@ -13,7 +13,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
-import { EpgItem, EpgProgram, Playlist } from '@iptvnator/shared/interfaces';
+import { Playlist } from '@iptvnator/shared/interfaces';
 import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import { StreamResolverService } from './stream-resolver.service';
 
@@ -36,10 +36,11 @@ describe('StreamResolverService provider EPG', () => {
         tvgId: 'xtream.tv',
         logo: 'xtream.png',
     } satisfies UnifiedCollectionItem;
+    // Rows carry the provider's XMLTV id at runtime, outside the interface.
     const xtreamXmltvItem = {
         ...xtreamItem,
         epgChannelId: 'xtream.xmltv',
-    } satisfies UnifiedCollectionItem;
+    } as UnifiedCollectionItem;
     const stalkerItem = {
         uid: 'stalker::stalker-1::77',
         name: 'Stalker Channel',
@@ -88,14 +89,6 @@ describe('StreamResolverService provider EPG', () => {
         start_timestamp: String(nowSeconds - 60),
         stop_timestamp: String(nowSeconds + 60),
     });
-    const programOnThisPc = (channel: string, title: string) => ({
-        start: new Date((nowSeconds - 60) * 1000).toISOString(),
-        stop: new Date((nowSeconds + 60) * 1000).toISOString(),
-        channel,
-        title,
-        desc: null,
-        category: null,
-    });
     const stalkerShortEpg = {
         js: [
             {
@@ -116,21 +109,17 @@ describe('StreamResolverService provider EPG', () => {
     let epgBridge: {
         supportsProgramLookup: boolean;
         getChannelPrograms: jest.Mock;
-        getCurrentProgramsBatch: jest.Mock;
         getEpgMapping: jest.Mock;
         getEpgMappingsBatch: jest.Mock;
     };
-    let preferUploaded: boolean;
     let xtreamApi: { getShortEpg: jest.Mock; getFullEpg: jest.Mock };
     let dataService: { sendIpcEvent: jest.Mock };
 
     beforeEach(() => {
         runtime = { supportsProviderEpg: true };
-        preferUploaded = false;
         epgBridge = {
             supportsProgramLookup: false,
             getChannelPrograms: jest.fn().mockResolvedValue([]),
-            getCurrentProgramsBatch: jest.fn().mockResolvedValue({}),
             getEpgMapping: jest.fn().mockResolvedValue(null),
             getEpgMappingsBatch: jest.fn().mockResolvedValue(null),
         };
@@ -179,10 +168,7 @@ describe('StreamResolverService provider EPG', () => {
                 { provide: DataService, useValue: dataService },
                 {
                     provide: SettingsStore,
-                    useValue: {
-                        resolvedEpgOffsetMinutes: () => 0,
-                        preferUploadedEpgOverXtream: () => preferUploaded,
-                    },
+                    useValue: { resolvedEpgOffsetMinutes: () => 0 },
                 },
                 { provide: EpgRuntimeBridgeService, useValue: epgBridge },
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
@@ -430,176 +416,30 @@ describe('StreamResolverService provider EPG', () => {
     it('loads M3U rows from XMLTV and asks no portal without a portal transport', async () => {
         runtime.supportsProviderEpg = false;
         epgBridge.supportsProgramLookup = true;
-        epgBridge.getCurrentProgramsBatch.mockResolvedValue({
-            'news.tv': programOnThisPc('news.tv', 'M3U Now'),
-        });
-        const heard = jest.fn();
+        epgBridge.getChannelPrograms.mockResolvedValue([
+            {
+                start: new Date((nowSeconds - 60) * 1000).toISOString(),
+                stop: new Date((nowSeconds + 60) * 1000).toISOString(),
+                channel: 'news.tv',
+                title: 'M3U Now',
+                desc: null,
+                category: null,
+            },
+        ]);
 
-        const epgMap = await service.loadEpgForItems(
-            [
-                m3uItem,
-                { ...m3uItem, uid: 'm3u::m3u-1::sport', tvgId: 'sport.tv' },
-                xtreamXmltvItem,
-                stalkerItem,
-            ],
-            heard
-        );
+        const epgMap = await service.loadEpgForItems([
+            m3uItem,
+            xtreamXmltvItem,
+            stalkerItem,
+        ]);
 
         expect(epgMap.get('news.tv')?.title).toBe('M3U Now');
-        expect(epgMap.get('sport.tv')).toBeNull();
-        expect(epgMap.size).toBe(2);
-        // One question for every row, never a channel's whole schedule.
-        expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
-        expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledWith(
-            ['news.tv', 'sport.tv'],
-            { nowMs: expect.any(Number) }
-        );
-        expect(epgBridge.getChannelPrograms).not.toHaveBeenCalled();
-        expect([...heard.mock.calls[0][0].keys()]).toEqual(['news.tv']);
+        expect(epgMap.size).toBe(1);
+        expect(epgBridge.getChannelPrograms).toHaveBeenCalledTimes(1);
         expect(epgBridge.getEpgMappingsBatch).not.toHaveBeenCalled();
         expect(xtreamApi.getShortEpg).not.toHaveBeenCalled();
         expect(xtreamApi.getFullEpg).not.toHaveBeenCalled();
         expect(dataService.sendIpcEvent).not.toHaveBeenCalled();
-    });
-
-    describe('with a guide on this PC', () => {
-        const row = (xtreamId: number, epgChannelId?: string) =>
-            ({
-                ...xtreamItem,
-                uid: `xtream::xtream-1::${xtreamId}`,
-                xtreamId,
-                epgChannelId,
-            }) satisfies UnifiedCollectionItem;
-        const rows = [row(1, 'one.xmltv'), row(2, 'two.xmltv'), row(3)];
-        const idOf = (key: string) => Number(JSON.parse(key)[2]);
-        const titles = (programs: ReadonlyMap<string, EpgProgram | null>) =>
-            [...programs]
-                .map(([key, program]) => [idOf(key), program?.title ?? null])
-                .sort(([a], [b]) => Number(a) - Number(b));
-        const settle = async () => {
-            for (let i = 0; i < 50; i++) await Promise.resolve();
-        };
-
-        beforeEach(() => {
-            epgBridge.supportsProgramLookup = true;
-            epgBridge.getCurrentProgramsBatch.mockResolvedValue({
-                'one.xmltv': programOnThisPc('one.xmltv', 'PC one'),
-                'two.xmltv': programOnThisPc('two.xmltv', 'PC two'),
-            });
-        });
-
-        it('shows it in one question, before any provider answer, then lets the provider correct it', async () => {
-            const answer = new Map<number, (items: EpgItem[]) => void>();
-            xtreamApi.getShortEpg.mockImplementation(
-                (_credentials: unknown, streamId: number) =>
-                    new Promise((resolve) => answer.set(streamId, resolve))
-            );
-            const heard: unknown[] = [];
-            const load = service.loadEpgForItems(rows, (known) =>
-                heard.push(titles(known))
-            );
-            await settle();
-
-            // Nothing has answered yet, and two rows are already readable.
-            expect(heard).toEqual([
-                [
-                    [1, 'PC one'],
-                    [2, 'PC two'],
-                ],
-            ]);
-            expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
-            expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledWith(
-                ['one.xmltv', 'two.xmltv'],
-                { nowMs: expect.any(Number) }
-            );
-            // The row with nothing to show is asked for first.
-            expect([...answer.keys()]).toEqual([3, 1, 2]);
-
-            answer.get(3)?.([xtreamListing('Provider three')]);
-            await settle();
-            expect(heard[1]).toEqual([[3, 'Provider three']]);
-            answer.get(1)?.([xtreamListing('Provider one')]);
-            // A provider with nothing to say leaves this PC's guide.
-            answer.get(2)?.([]);
-
-            expect(titles(await load)).toEqual([
-                [1, 'Provider one'],
-                [2, 'PC two'],
-                [3, 'Provider three'],
-            ]);
-            expect(heard).toHaveLength(3);
-        });
-
-        it('tells it alone to a page that asks the provider itself', async () => {
-            const known = await service.loadEpgOnThisPc([
-                ...rows,
-                stalkerItem,
-                { ...row(1, 'one.xmltv'), contentType: 'movie' },
-            ]);
-
-            expect(titles(known)).toEqual([
-                [1, 'PC one'],
-                [2, 'PC two'],
-            ]);
-            expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
-            expect(xtreamApi.getShortEpg).not.toHaveBeenCalled();
-            expect(dataService.sendIpcEvent).not.toHaveBeenCalled();
-
-            await TestBed.inject(EpgPreferencesService).apply(false);
-            expect((await service.loadEpgOnThisPc(rows)).size).toBe(0);
-            expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
-        });
-
-        it('redraws nothing for an answer that says the same', async () => {
-            xtreamApi.getShortEpg.mockResolvedValue([xtreamListing('PC one')]);
-            const heard = jest.fn();
-
-            await service.loadEpgForItems([rows[0]], heard);
-
-            expect(xtreamApi.getShortEpg).toHaveBeenCalledTimes(1);
-            expect(heard).toHaveBeenCalledTimes(1);
-        });
-
-        it('asks the provider only for the rest when the uploaded guide is preferred', async () => {
-            preferUploaded = true;
-
-            const programs = await service.loadEpgForItems(rows);
-
-            expect(
-                xtreamApi.getShortEpg.mock.calls.map(([, streamId]) => streamId)
-            ).toEqual([3]);
-            expect(titles(programs)).toEqual([
-                [1, 'PC one'],
-                [2, 'PC two'],
-                [3, 'Xtream Now'],
-            ]);
-        });
-
-        it('opens a channel on the provider guide, unless this PC is preferred or alone', async () => {
-            epgBridge.getChannelPrograms.mockResolvedValue([
-                programOnThisPc('xtream.xmltv', 'On this PC'),
-            ]);
-            xtreamApi.getFullEpg.mockResolvedValue([xtreamListing('Provider')]);
-            const open = async () =>
-                (await service.loadEpgItems(xtreamXmltvItem)).map(
-                    (item) => item.title
-                );
-
-            expect(await open()).toEqual(['Provider']);
-            expect(epgBridge.getChannelPrograms).not.toHaveBeenCalled();
-
-            preferUploaded = true;
-            expect(await open()).toEqual(['On this PC']);
-            expect(xtreamApi.getFullEpg).toHaveBeenCalledTimes(1);
-
-            preferUploaded = false;
-            xtreamApi.getFullEpg.mockResolvedValue([]);
-            xtreamApi.getShortEpg.mockResolvedValue([]);
-            expect(await open()).toEqual(['On this PC']);
-            expect(epgBridge.getChannelPrograms).toHaveBeenLastCalledWith(
-                'xtream.xmltv'
-            );
-        });
     });
 
     it('asks no portal for EPG without a portal transport', async () => {

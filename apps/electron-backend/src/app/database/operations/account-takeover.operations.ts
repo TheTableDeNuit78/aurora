@@ -74,8 +74,6 @@ async function hisTitles(
                 eq(schema.recentlyViewed.contentId, schema.content.id)
             )
             .where(eq(schema.recentlyViewed.playlistId, playlistId))
-            // Listed in two categories, it may be there twice: the last one stays.
-            .orderBy(schema.recentlyViewed.viewedAt)
             .all()
             .map((row) => [keyOf(row.type, row.xtreamId), row.viewedAt])
     );

@@ -1598,15 +1598,16 @@ export async function getDatabase(
 }
 
 /**
- * Close the database connection.
- *
- * Without `PRAGMA optimize`, here and in the worker (23 Dec 2026): the
- * statistics it writes make SQLite read Home's newest titles another way. On
- * a copy of Hugo's base, 154,898 titles: 11 → 188 ms for the films, 8 → 68
- * for the series.
+ * Close the database connection
  */
 export function closeDatabase(): void {
     if (sqlite) {
+        try {
+            sqlite.pragma('optimize');
+        } catch {
+            // Optimize is advisory; never block close on it.
+        }
+
         sqlite.close();
 
         if (isSqlTraceEnabled()) {

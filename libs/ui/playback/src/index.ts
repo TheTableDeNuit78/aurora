@@ -3,7 +3,6 @@ export * from './lib/fullscreen-episode-panel';
 export * from './lib/html-video-player/html-video-player.component';
 export * from '@iptvnator/playback/util';
 export { missesConnection } from './lib/playback-diagnostic-panel/playback-offline.util';
-export type { HearPlayerTime } from './lib/playback-history/player-time-update';
 export * from './lib/player-controls';
 export * from './lib/live-player-phone/live-player-phone.directive';
 export { programmeOnClock } from './lib/live-player-phone/live-player-desktop';

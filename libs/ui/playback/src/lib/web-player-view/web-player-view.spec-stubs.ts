@@ -1,9 +1,6 @@
 import { Component, input, output } from '@angular/core';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
-import type {
-    HearPlayerTime,
-    PlayerTimeUpdate,
-} from '../playback-history/player-time-update';
+import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 
 /**
  * Player stand-ins for WebPlayerViewComponent specs. They mirror the real
@@ -37,15 +34,9 @@ export class StubHtmlVideoPlayerComponent {
     readonly placeAwaited = input(false);
     /** 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: before the engine's tries. */
     readonly askPlace = input<(() => Promise<unknown>) | null>(null);
-    /** Handed as a function; `startTime()` is what it answers now. */
-    readonly startsAt = input<() => number>(() => 0, { alias: 'startTime' });
-    readonly startTime = (): number => this.startsAt()();
+    readonly startTime = input(0);
     readonly seriesNavigation = input<unknown>(null);
-    readonly hearTime = input<HearPlayerTime | null>(null);
-    /** The film's second moves on, as the player tells it. */
-    readonly timeUpdate = {
-        emit: (event: PlayerTimeUpdate): void => this.hearTime()?.(event),
-    };
+    readonly timeUpdate = output<PlayerTimeUpdate>();
     readonly playbackIssue = output<PlaybackDiagnostic | null>();
     readonly playbackStarted = output<void>();
     readonly playbackReconnecting = output<void>();

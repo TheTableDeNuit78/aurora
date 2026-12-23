@@ -7,7 +7,6 @@ import android.util.Log;
 
 import fr.aurora.telephone.ShellApp;
 import fr.aurora.telephone.backend.DiagnosticRedactor;
-import fr.aurora.telephone.backend.FilmRelay;
 import fr.aurora.telephone.backend.PageKey;
 import fr.aurora.telephone.backend.PageStore;
 import fr.aurora.telephone.backend.ShellSite;
@@ -29,7 +28,6 @@ import fi.iki.elonen.NanoHTTPD;
  * The loopback HTTP server the WebView talks to:
  * <ul>
  *   <li>{@code /api/*} → the embedded web backend ({@link WebBackend});</li>
- *   <li>{@code /film?u=} → a film whose sound this Chrome needs help with ({@link FilmRelay});</li>
  *   <li>everything else → Aurora's page ({@link ShellSite}), the one in the APK or a newer one ({@link PageStore}).</li>
  * </ul>
  * Bound to 127.0.0.1 only, and closed to whoever does not hold the {@link PageKey}: every other app of
@@ -41,7 +39,6 @@ public final class TvShellServer extends NanoHTTPD {
     private final AssetManager assets;
     private final ShellSite site;
     private final WebBackend backend;
-    private final FilmRelay films = new FilmRelay();
     private final int port;
     private final PageKey key;
     /** Same bound as the upstream web backend (express.json limit 16kb): only tiny JSON bodies are legitimate. */
@@ -54,7 +51,7 @@ public final class TvShellServer extends NanoHTTPD {
         this.key = key;
         this.assets = context.getApplicationContext().getAssets();
         this.site = new ShellSite(pages.over(this::readAsset), "/api", Build.VERSION.SDK_INT);
-        this.backend = new WebBackend(new AndroidHttpFetcher(context), "/api");
+        this.backend = new WebBackend(new AndroidHttpFetcher(), "/api");
         setAsyncRunner(new DefaultAsyncRunner() {
             @Override
             public void exec(ClientHandler handler) {
@@ -156,8 +153,6 @@ public final class TvShellServer extends NanoHTTPD {
         }
         String uri = session.getUri();
         try {
-            // NanoHTTPD says nothing of a film cut midway: only the end of the connection tells the page.
-            if (uri.equals("/film")) return close(film(session));
             if (uri.startsWith("/api")) {
                 String sub = uri.substring(4);
                 String body = null;
@@ -221,22 +216,6 @@ public final class TvShellServer extends NanoHTTPD {
             Log.e(ShellApp.TAG, DiagnosticRedactor.redact("serve " + uri + " failed\n" + DiagnosticRedactor.stackTrace(e)));
             return close(newFixedLengthResponse(status(500), "application/json; charset=utf-8",
                 "{\"message\":\"Internal error\",\"status\":500}"));
-        }
-    }
-
-    private Response film(IHTTPSession session) {
-        List<String> url = session.getParameters().get("u");
-        if (url == null || !Method.GET.equals(session.getMethod())) return error(Response.Status.BAD_REQUEST, "A film is read by its address");
-        try {
-            FilmRelay.Answer film = films.open(url.get(0), session.getHeaders().get("range"), session.getHeaders().get("user-agent"));
-            Response response = film.length < 0
-                ? newChunkedResponse(status(film.status), film.contentType, film.body)
-                : newFixedLengthResponse(status(film.status), film.contentType, film.body, film.length);
-            for (Map.Entry<String, String> header : film.headers.entrySet()) response.addHeader(header.getKey(), header.getValue());
-            return response;
-        } catch (IOException e) {
-            Log.w(ShellApp.TAG, "a film cannot be read: " + DiagnosticRedactor.redact(e.toString()));
-            return error(status(502), "The provider did not answer");
         }
     }
 

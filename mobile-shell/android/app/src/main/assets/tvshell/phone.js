@@ -5,7 +5,6 @@
  * only there: `window.AuroraPhone` is also how the page knows it is in the app.
  *
  *   AuroraPhone.tell(order, ...args)   page → app (TvShellBridge.java, then each PhonePart.onOrder)
- *   AuroraPhone.film(url, sound)       where the player asks for a film (TvShellServer.java, /film)
  *   window 'aurora:app' event          app → page, detail { order, args } (MainActivity.tell)
  *                                      preventDefault(): the page has carried the order out
  *   window 'aurora:leave' event        the app is hidden: detail.waitUntil(promise) keeps the page
@@ -394,19 +393,6 @@
         document.documentElement.classList.toggle('phone-calm', calm);
     }
 
-    /** Kept here for the page's code (phone-network.ts). */
-    function onNetwork(network) {
-        var before = window.AuroraPhone.network;
-        window.AuroraPhone.network = network;
-        // A hotel's page signed, or left for the mobile network: the browser was « online » all along.
-        if (
-            before &&
-            before.state === 'signIn' &&
-            (network.state === 'internet' || network.state === 'unproven')
-        )
-            window.dispatchEvent(new Event('online'));
-    }
-
     function receive(order, args) {
         if (order === 'leave') leave(args[0]);
         else if (order === 'back') hidden = false;
@@ -415,7 +401,6 @@
         else if (order === 'media') press(args[0], args[1]);
         else if (order === 'smallWindow') onSmallWindow(args[0]);
         else if (order === 'calm') onCalm(args[0]);
-        else if (order === 'network') onNetwork(args[0]);
         var free = window.dispatchEvent(
             new CustomEvent('aurora:app', {
                 cancelable: true,
@@ -467,18 +452,6 @@
         };
     }
 
-    // --------------------------------------------------- a film by the app
-    /**
-     * Chrome 161 no longer knows how long a piece of Vorbis sound lasts, and throws away those whose
-     * film does not say it: read through the app, it does (VorbisLength.java). Said here, not in the
-     * page's code: a newer page may run over an older app.
-     */
-    function film(url, sound) {
-        return /^vorbis$/i.test(sound) && /^https?:/i.test(url)
-            ? location.origin + '/film?u=' + encodeURIComponent(url)
-            : url;
-    }
-
     // -------------------------------------------------------------- opening
     // No opening animation on the phone (Hugo, 8 Dec 2026): intro-gate.ts reads this.
     try {
@@ -501,9 +474,6 @@
 
     function init() {
         if (watchReady()) return;
-        // The page is the phone's own: no PC to check (index.html).
-        var late = document.querySelector('#initial-splash p');
-        if (late) late.textContent = 'C’est plus long que d’habitude.';
         var observer = new MutationObserver(function () {
             if (watchReady()) observer.disconnect();
         });
@@ -518,7 +488,6 @@
     tell('keepEdges');
     tell('media', null);
     tell('video', null);
-    window.AuroraPhone.film = film;
     if (document.body) init();
     else document.addEventListener('DOMContentLoaded', init);
 })();

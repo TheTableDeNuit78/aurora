@@ -132,28 +132,6 @@ function excludePlaylistClause(
 }
 
 /**
- * Whether the search can find anything: with the open account alone and no
- * copy of it to keep, every row is left out — after the whole library was
- * searched, or read from end to end for a title as short as « It »
- * (5-FICHES-AUTRES-VERSIONS-POUR-RIEN-F4). The account's own other copies are
- * read apart, below.
- */
-async function mayBeElsewhere(
-    db: AppDatabase,
-    { excludePlaylistId, keepContentId }: FindTitleSourcesRequest
-): Promise<boolean> {
-    if (!excludePlaylistId || typeof keepContentId === 'number') {
-        return true;
-    }
-    const others = await db.all(sql`
-        SELECT 1 FROM playlists
-        WHERE type = 'xtream' AND id <> ${excludePlaylistId}
-        LIMIT 1
-    `);
-    return others.length > 0;
-}
-
-/**
  * The trigram tokenizer cannot index tokens shorter than three characters, so
  * a title like "Up", "It" or "Us" produces an empty MATCH expression. Those are
  * real movies, and silently returning nothing for them means the chip never
@@ -279,15 +257,15 @@ export async function findTitleSources(
         request.keepContentId
     );
 
-    let rows: TitleSourceRow[] = [];
+    let rows: TitleSourceRow[];
     try {
-        if (await mayBeElsewhere(db, request)) {
-            rows = (await db.all(
-                matchQuery
-                    ? ftsCandidateQuery(matchQuery, excludePlaylist)
-                    : scanCandidateQuery(words, rawTitle, excludePlaylist)
-            )) as TitleSourceRow[];
-        }
+        rows = matchQuery
+            ? ((await db.all(
+                  ftsCandidateQuery(matchQuery, excludePlaylist)
+              )) as TitleSourceRow[])
+            : ((await db.all(
+                  scanCandidateQuery(words, rawTitle, excludePlaylist)
+              )) as TitleSourceRow[]);
     } catch {
         // Malformed FTS query for exotic titles — no sources, not a crash
         return [];

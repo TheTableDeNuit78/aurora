@@ -1,9 +1,13 @@
 import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
-import { frenchOnlyStreams } from './french-only-rows';
 import {
     readProviderLists,
     type ProviderListsOwner,
 } from './provider-catalog-kept';
+import {
+    listedRows,
+    providerCategoryChoices,
+    type ProviderCategoryChoices,
+} from './provider-category-choices';
 import {
     pwaCatalogGeneration,
     pwaCatalogKey,
@@ -49,6 +53,8 @@ const MATCHED_TYPES = ['movie', 'series'] as const;
 interface KeptIndex {
     readonly generation: number;
     readonly box: boolean;
+    /** The categories he hides or shows by hand on this phone (4.5). */
+    readonly choices: string;
     /** `null`: nothing kept, or a catalog that could not be read. */
     readonly index: Promise<PwaTitleIndex | null>;
 }
@@ -97,12 +103,19 @@ async function keptIndex(
 ): Promise<PwaTitleIndex | null> {
     const key = pwaCatalogKey(account.id, type);
     const generation = pwaCatalogGeneration();
+    const choices = providerCategoryChoices(account.id, type);
     let kept = cache.get(key);
-    if (!kept || kept.generation !== generation || kept.box !== box) {
+    if (
+        !kept ||
+        kept.generation !== generation ||
+        kept.box !== box ||
+        kept.choices !== choices.key
+    ) {
         kept = {
             generation,
             box,
-            index: readIndex(store, account, type, box, provider),
+            choices: choices.key,
+            index: readIndex(store, account, type, box, choices, provider),
         };
         cache.set(key, kept);
     }
@@ -123,6 +136,7 @@ async function readIndex(
     account: KeptTitleAccount,
     type: (typeof MATCHED_TYPES)[number],
     box: boolean,
+    choices: ProviderCategoryChoices,
     provider: ProviderAccounts | undefined
 ): Promise<PwaTitleIndex | null> {
     try {
@@ -142,7 +156,7 @@ async function readIndex(
                 (rows, categories) =>
                     addPwaTitles(
                         index,
-                        frenchOnlyStreams(rows, categories, box)
+                        listedRows(rows, categories, box, choices)
                     )
             ));
         return kept ? index : null;

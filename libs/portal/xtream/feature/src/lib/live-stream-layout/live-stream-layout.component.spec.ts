@@ -179,7 +179,6 @@ describe('LiveStreamLayoutComponent', () => {
                     useValue: {
                         holds: () => true,
                         confirmStart: async () => true,
-                        askChannelAhead: () => false,
                     },
                 },
                 {

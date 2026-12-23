@@ -2,6 +2,20 @@ import { signal } from '@angular/core';
 import type { TmdbCardPostersService } from '@iptvnator/services';
 import type { PosterTwins } from '@iptvnator/ui/components';
 
+interface NamedItem {
+    readonly title?: string;
+    readonly o_name?: string;
+    readonly name?: string;
+}
+
+const kindOf = (type: string) =>
+    type === 'series'
+        ? 'series'
+        : type === 'vod' || type === 'movie'
+          ? 'movie'
+          : undefined;
+const nameOf = (item: NamedItem) => item.title ?? item.o_name ?? item.name;
+
 /**
  * C161 c: a film's or a series' TMDB poster, by its provider's name; none in
  * a channels' grid. Out of the component, whose lines are counted (eslint
@@ -9,18 +23,32 @@ import type { PosterTwins } from '@iptvnator/ui/components';
  */
 export function tmdbPosterOf(
     posters: Pick<TmdbCardPostersService, 'posterOf'>,
-    item: { title?: string; o_name?: string; name?: string },
+    item: NamedItem,
     type: string
 ): string | undefined {
-    const kind =
-        type === 'series'
-            ? 'series'
-            : type === 'vod' || type === 'movie'
-              ? 'movie'
-              : undefined;
-    return kind
-        ? posters.posterOf(item.title ?? item.o_name ?? item.name, kind)
-        : undefined;
+    const kind = kindOf(type);
+    return kind ? posters.posterOf(nameOf(item), kind) : undefined;
+}
+
+/**
+ * The address a card draws ({@link GridPosterArtwork.shown}), its TMDB poster
+ * last. The phone app names the films and series it draws (4.32): told here,
+ * where every card goes through, but for those of a page still hidden
+ * (`unseen`): its whole list was asked of TMDB, a hundred films for a screen of
+ * six.
+ */
+export function drawnCardPoster(
+    artwork: GridPosterArtwork,
+    posters: Pick<TmdbCardPostersService, 'posterOf' | 'drawn'>,
+    item: NamedItem,
+    type: string,
+    own: string | undefined,
+    ownOnly: boolean,
+    unseen = false
+): string | undefined {
+    const kind = kindOf(type);
+    if (kind && !unseen) posters.drawn(nameOf(item), kind, own);
+    return artwork.shown(own, ownOnly, () => tmdbPosterOf(posters, item, type));
 }
 
 /**

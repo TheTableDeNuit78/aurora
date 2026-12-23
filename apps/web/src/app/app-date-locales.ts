@@ -6,7 +6,6 @@ import { firstValueFrom } from 'rxjs';
 import { normalizeDateLocale } from '@iptvnator/pipes/date-format';
 import {
     createDevLogger,
-    Language,
     normalizeAppLanguage,
 } from '@iptvnator/shared/interfaces';
 import { rememberLanguage } from './app-language-preference';
@@ -111,13 +110,8 @@ export class AppDateLocaleService {
             await firstValueFrom(this.translate.use(normalizedLanguage));
         } catch (error) {
             // A translation file that fails to load keeps the previous
-            // language; callers only wait for the attempt to end. At the
-            // launch there is none: English shows then, never raw keys. It
-            // is read here only, not at each launch.
+            // language; callers only wait for the attempt to end.
             debug('Could not load the translations', error);
-            if (normalizedLanguage !== Language.ENGLISH) {
-                this.translate.setDefaultLang(Language.ENGLISH);
-            }
         }
     }
 }

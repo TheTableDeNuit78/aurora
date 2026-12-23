@@ -1,14 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import type {
-    AuroraPcDownload,
-    AuroraPcFilm,
-} from '@iptvnator/shared/interfaces';
-import { NEVER, of, Subject, throwError, type Observable } from 'rxjs';
-import {
-    PC_DOWNLOADS_EVERY_MS,
-    PcDownloadsService,
-} from './pc-downloads.service';
+import type { AuroraPcFilm } from '@iptvnator/shared/interfaces';
+import { NEVER, of, throwError, type Observable } from 'rxjs';
 import { PcFilmsService } from './pc-films.service';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
 import {
@@ -48,10 +41,7 @@ function setUp({
     post?: Observable<unknown>;
     supportsDownloads?: boolean;
 } = {}) {
-    const http = {
-        get: jest.fn<Observable<unknown>, [string]>(() => get),
-        post: jest.fn<Observable<unknown>, [string, unknown]>(() => post),
-    };
+    const http = { get: jest.fn(() => get), post: jest.fn(() => post) };
     TestBed.configureTestingModule({
         providers: [
             { provide: HttpClient, useValue: http },
@@ -64,18 +54,17 @@ function setUp({
     return { http, films: TestBed.inject(PcFilmsService) };
 }
 
-beforeEach(() => {
-    (sourceConnection as jest.Mock).mockReturnValue({ apiUrl: API });
-    (isSourceBackendRequest as jest.Mock).mockReturnValue(true);
-});
-
-afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
-    jest.resetAllMocks();
-});
-
 describe('PcFilmsService (idea 137)', () => {
+    beforeEach(() => {
+        (sourceConnection as jest.Mock).mockReturnValue({ apiUrl: API });
+        (isSourceBackendRequest as jest.Mock).mockReturnValue(true);
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
+        jest.resetAllMocks();
+    });
+
     it("lists what the phone's PC has, asked once for the screens that ask together", async () => {
         const { films, http } = setUp({
             get: of([FILM, { ...FILM, id: 'x' }, null, EPISODE]),
@@ -148,173 +137,4 @@ describe('PcFilmsService (idea 137)', () => {
             expect(films.films()).toEqual([]);
         }
     );
-});
-
-describe('PcDownloadsService (idea 143)', () => {
-    const DOWNLOADS = `${API}/v1/aurora/pc-downloads`;
-    const COMING: AuroraPcDownload = {
-        id: 18,
-        playlistId: 'remote-1',
-        contentType: 'vod',
-        xtreamId: 12,
-        status: 'downloading',
-        percent: 43,
-    };
-    const ORDER = {
-        playlistId: 'remote-1',
-        xtreamId: 12,
-        contentType: 'vod' as const,
-        title: 'Synthetic Film',
-        url: 'http://synthetic.invalid/movie/u/p/12.mkv',
-    };
-
-    function setUpDownloads(supportsDownloads = false) {
-        jest.useFakeTimers();
-        const { http, films } = setUp({ supportsDownloads });
-        const pc = {
-            films: of<unknown>([FILM]) as Observable<unknown>,
-            downloads: [COMING] as unknown,
-        };
-        http.get.mockImplementation((url) =>
-            url === LIST ? pc.films : of(pc.downloads)
-        );
-        http.post.mockReturnValue(of({ success: true }));
-        const looksAway = jest
-            .spyOn(document, 'hidden', 'get')
-            .mockReturnValue(false);
-        return {
-            films,
-            http,
-            looksAway,
-            pc,
-            downloads: TestBed.inject(PcDownloadsService),
-            asked: () =>
-                http.get.mock.calls.filter(([url]) => url === DOWNLOADS).length,
-        };
-    }
-    const later = (times: number) =>
-        jest.advanceTimersByTimeAsync(times * PC_DOWNLOADS_EVERY_MS);
-
-    it('asks how far it is only while something comes down, or waits paused, a sheet shows it and the page is looked at', async () => {
-        const { asked, downloads, looksAway, pc } = setUpDownloads();
-        const leaveFilm = downloads.watch();
-        const leaveSeason = downloads.watch();
-        await later(0);
-        // Asked once for the two that ask together.
-        expect(asked()).toBe(1);
-        expect(downloads.find('vod', 12, 'remote-1')).toEqual(COMING);
-        expect(downloads.find('episode', 12, 'remote-1')).toBeUndefined();
-        expect(downloads.find('vod', 12, 'remote-2')).toBeUndefined();
-        await later(1);
-        expect(asked()).toBe(2);
-
-        looksAway.mockReturnValue(true);
-        await later(4);
-        expect(asked()).toBe(2);
-        looksAway.mockReturnValue(false);
-        document.dispatchEvent(new Event('visibilitychange'));
-        await later(0);
-        expect(asked()).toBe(3);
-
-        pc.downloads = [{ ...COMING, status: 'paused' }, { id: 'x' }];
-        await later(1);
-        expect(asked()).toBe(4);
-        await later(4);
-        expect(asked()).toBe(4);
-        // The PC may start it again by itself: asked less often meanwhile.
-        await later(1);
-        expect(asked()).toBe(5);
-
-        // « Reprendre » : it moves again, and is followed again.
-        pc.downloads = [COMING];
-        await downloads.resume(18);
-        expect(asked()).toBe(6);
-        leaveFilm();
-        await later(1);
-        expect(asked()).toBe(7);
-        // Failed: only he can start it again.
-        pc.downloads = [{ ...COMING, status: 'failed' }];
-        await later(1);
-        expect(asked()).toBe(8);
-        await later(10);
-        expect(asked()).toBe(8);
-        await downloads.pause(18);
-        expect(asked()).toBe(9);
-        leaveSeason();
-        document.dispatchEvent(new Event('visibilitychange'));
-        await later(10);
-        expect(asked()).toBe(9);
-    });
-
-    it('has the finished film among the PC’s before it leaves what comes down', async () => {
-        const { downloads, films, pc } = setUpDownloads();
-        const leave = downloads.watch();
-        await later(0);
-        const list = new Subject<unknown>();
-        pc.films = list;
-        pc.downloads = [];
-
-        await later(1);
-        expect(downloads.find('vod', 12, 'remote-1')).toEqual(COMING);
-        list.next([{ ...FILM, xtreamId: 12 }]);
-        list.complete();
-        await later(0);
-
-        expect(films.find('vod', 12, 'remote-1')).toBeDefined();
-        expect(downloads.find('vod', 12, 'remote-1')).toBeUndefined();
-        leave();
-    });
-
-    it('sends the PC what its own button would, then each press; the list is new once it answered', async () => {
-        const { downloads, http } = setUpDownloads();
-
-        expect(await downloads.start(ORDER)).toEqual({ success: true });
-        expect(downloads.find('vod', 12, 'remote-1')).toEqual(COMING);
-        await downloads.pause(18);
-        await downloads.resume(18);
-        // A replay: the phone reads it from the provider alone.
-        expect(
-            await downloads.start({ ...ORDER, contentType: 'catchup' })
-        ).toEqual({ success: false });
-
-        expect(http.post.mock.calls).toEqual([
-            [DOWNLOADS, { action: 'start', order: ORDER }],
-            [DOWNLOADS, { action: 'pause', id: 18 }],
-            [DOWNLOADS, { action: 'resume', id: 18 }],
-        ]);
-    });
-
-    it.each([
-        ['refuses', throwError(() => new HttpErrorResponse({ status: 503 }))],
-        ['never answers', NEVER],
-    ])(
-        'says it was not done when the PC %s, and keeps the list it had',
-        async (_said, failing) => {
-            const { downloads, http } = setUpDownloads();
-            await downloads.start(ORDER);
-            http.get.mockReturnValue(failing);
-            const reading = downloads.watch();
-            await later(4);
-            expect(downloads.find('vod', 12, 'remote-1')).toEqual(COMING);
-            http.post.mockReturnValue(failing);
-
-            const pressing = downloads.pause(18);
-            await jest.advanceTimersByTimeAsync(10_000);
-
-            await expect(pressing).resolves.toBeNull();
-            expect(downloads.find('vod', 12, 'remote-1')).toEqual(COMING);
-            reading();
-        }
-    );
-
-    it('asks nothing on the PC, which has its own downloads', async () => {
-        const { downloads, http } = setUpDownloads(true);
-
-        expect(downloads.available()).toBe(false);
-        downloads.watch()();
-        expect(await downloads.start(ORDER)).toBeNull();
-
-        expect(http.get).not.toHaveBeenCalled();
-        expect(http.post).not.toHaveBeenCalled();
-    });
 });

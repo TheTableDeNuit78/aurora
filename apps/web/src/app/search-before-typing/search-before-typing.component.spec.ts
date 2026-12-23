@@ -639,22 +639,6 @@ describe('SearchBeforeTypingComponent', () => {
         sheet.remove();
     });
 
-    // 5-AFFICHES-TAILLE-RECHERCHE-F8: a 600x900 picture for a 38px line, at
-    // another address than its card and the sheet the line opens.
-    it('asks for a line’s poster at the address its card asks', () => {
-        const tmdb = (size: string) =>
-            `https://image.tmdb.org/t/p/${size}/glace.jpg`;
-        continueWatching.set([
-            {
-                ...recentItem(1, 'Sous la Glace', 'movie'),
-                poster_url: tmdb('w600_and_h900_bestv2'),
-            },
-        ]);
-        const poster = render().querySelector('.ligne__affiche img');
-
-        expect(poster?.getAttribute('src')).toBe(tmdb('w342'));
-    });
-
     // R3-noms-reprendre (seen on 30 Nov 2026 at 01:14 in the exe: « FR -
     // Claws (2017) (US) · S1 E3 »): a line says the name the Accueil's
     // « Reprendre » card says, never the provider's raw one.

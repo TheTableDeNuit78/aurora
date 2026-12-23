@@ -13,8 +13,6 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 
-const { generationOf } = require('./schema-generation.cjs');
-
 const SPEED = __dirname;
 // PASS_SH_SOURCE: another pass.sh to test in its place (its mutants: a test that passes on them proves nothing).
 const PASS_SH = process.env.PASS_SH_SOURCE || path.join(SPEED, 'pass.sh');
@@ -40,13 +38,7 @@ if (process.env.STANDIN_GENERATION) {
     fs.writeSync(fd, b, 0, 4, 60);
     fs.closeSync(fd);
 }
-fs.writeFileSync(process.argv[3], JSON.stringify({ port: process.argv[2], etapes: JSON.parse(process.env.STANDIN_ETAPES || '[]') }));
-`;
-// pass.sh refuses to measure beside a running Aurora.exe (exit 3). Read on the real machine, an app opened by Hugo skipped every test
-// here (green, nothing proved) or, opened halfway, made three of them fall (window 6, 23 Dec 2026 at 13:03).
-const TASKLIST = `#!/usr/bin/env bash
-[ -n "\${STANDIN_AURORA:-}" ] && echo "Aurora.exe  4242 Console  1  100 K"
-exit 0
+fs.writeFileSync(process.argv[3], JSON.stringify({ port: process.argv[2], etapes: [] }));
 `;
 // BUREAU_TRACE: where the stand-in writes the folder and the line it was given (the relative exe dir, below).
 const BUREAU = `param($Bureau, $Dossier, $Ligne)
@@ -98,26 +90,13 @@ function setup() {
         'hugo-joue.sh',
         'main-folder.sh',
         'mirror-profile.cjs',
-        'missing-steps.cjs',
         'schema-generation.cjs',
     ])
         write(speed, f, fs.readFileSync(path.join(SPEED, f)));
     write(speed, 'pass.sh', fs.readFileSync(PASS_SH));
     write(speed, 'measure.cjs', MEASURE);
-    write(
-        speed,
-        'avant-exe.cjs',
-        `const la = require('node:fs').existsSync(process.argv[2] + '/config/config.json');
-process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
-    );
-    write(
-        speed,
-        'lecteur-brancher.cjs',
-        'process.exit(process.argv[3] === process.env.STANDIN_PORT ? 0 : 4);'
-    );
     write(t, 'standin/mode-jeu.cjs', STANDIN);
     write(t, 'exe/Aurora.exe', '');
-    write(t, 'standin/bin/tasklist', TASKLIST);
     return {
         t,
         main,
@@ -143,7 +122,6 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
                     encoding: 'utf8',
                     env: {
                         ...process.env,
-                        PATH: `${path.join(t, 'standin/bin')}${path.delimiter}${process.env.PATH}`,
                         AURORA_MAIN: slash(main),
                         SPEED_WINDOW: 'test',
                         HUGO_JOUE_MODE_JEU: slash(
@@ -163,10 +141,16 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
     };
 }
 
-const skip =
-    process.platform === 'win32'
-        ? false
-        : 'pass.sh needs Windows (cygpath, powershell.exe)';
+// pass.sh refuses to measure beside a running Aurora.exe (exit 3): then nothing here can be told.
+function auroraTourne() {
+    const p = spawnSync('tasklist', ['/FI', 'IMAGENAME eq Aurora.exe', '/NH'], {
+        encoding: 'utf8',
+    });
+    return /aurora\.exe/i.test(p.stdout || '');
+}
+const skip = auroraTourne()
+    ? 'un Aurora.exe tourne : pass.sh refuserait (code 3)'
+    : false;
 
 // What a pass leaves behind: the SQLite companions, a changed byte inside the database, a new cache entry, a new folder.
 function salir(profil) {
@@ -236,32 +220,6 @@ test(
                 path.resolve(lance).toLowerCase(),
                 path.join(exe, 'Aurora.exe').toLowerCase()
             );
-            // SPEED_PROVIDER_PORT: the exe may reach this PC, once the copy is plugged on it; not plugged, nothing opens (4)
-            assert.doesNotMatch(ligne, /PRIVATE_NETWORK/);
-            const local = { BUREAU_TRACE: trace, SPEED_PROVIDER_PORT: '3968' };
-            const branche = s.pass(3, { ...local, STANDIN_PORT: '3968' });
-            assert.equal(branche.code, 0, branche.out);
-            assert.match(
-                fs.readFileSync(trace, 'utf8'),
-                /\nset IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS=1&& set IPTVNATOR_E2E_DATA_DIR=/
-            );
-            fs.rmSync(trace);
-            const refuse = s.pass(4, local);
-            assert.equal(refuse.code, 4, refuse.out);
-            assert.ok(!fs.existsSync(trace), refuse.out);
-            // SPEED_BEFORE_EXE: run on the pass's copy before the exe; refused, nothing opens (4)
-            fs.rmSync(trace, { force: true });
-            const avantExe = {
-                BUREAU_TRACE: trace,
-                SPEED_BEFORE_EXE: 'avant-exe.cjs',
-            };
-            const pose = s.pass(5, avantExe);
-            assert.equal(pose.code, 0, pose.out);
-            assert.ok(fs.existsSync(trace), pose.out);
-            fs.rmSync(trace);
-            const nonPose = s.pass(6, { ...avantExe, STANDIN_AVANT: '4' });
-            assert.equal(nonPose.code, 4, nonPose.out);
-            assert.ok(!fs.existsSync(trace), nonPose.out);
             // a dir that does not exist: nothing launched
             const q = s.pass(2, {}, { exe: 'nulle-part', cwd: s.t });
             assert.equal(q.code, 2, q.out);
@@ -273,7 +231,7 @@ test(
 );
 
 test(
-    'a game seen before measures nothing (5), nor beside an open Aurora (3): the profile is not touched',
+    'a game seen before measures nothing (5): the profile is not touched',
     { skip },
     () => {
         const s = setup();
@@ -287,11 +245,6 @@ test(
             assert.equal(p.code, 5, p.out);
             assert.equal(s.lectures(), 5);
             assert.ok(!fs.existsSync(path.join(s.t, 'out/passage-2.json')));
-            assert.deepEqual(snapshot(s.profil), avant);
-            const ouverte = s.pass(3, { STANDIN_AURORA: '1' });
-            assert.equal(ouverte.code, 3, ouverte.out);
-            assert.equal(s.lectures(), 5);
-            assert.ok(!fs.existsSync(path.join(s.t, 'out/passage-3.json')));
             assert.deepEqual(snapshot(s.profil), avant);
         } finally {
             s.done();
@@ -326,20 +279,6 @@ process.exit(Number(process.env.STANDIN_CODE || 0));`
             assert.equal(p2.code, 3, p2.out);
             assert.equal(s.pass(3).code, 0);
             assert.deepEqual(passage(3).etapes, []);
-            // The probe is told the pass's own copy of the profile, even when nobody named the window (the folder « copie » names none)
-            write(
-                s.t,
-                'copie/tools/aurora-speed/profil.cjs',
-                `const fs = require('node:fs');
-fs.writeFileSync(process.argv[3], JSON.stringify(process.env.SPEED_WINDOW ?? null));
-process.exit(fs.existsSync(process.env.AURORA_MAIN + '/.aurora/profil-mesure-speed-' + process.env.SPEED_WINDOW) ? 0 : 1);`
-            );
-            const p4 = s.pass(4, {
-                SPEED_PROBE: 'profil.cjs',
-                SPEED_WINDOW: '',
-            });
-            assert.equal(p4.code, 0, p4.out);
-            assert.equal(passage(4), 'main');
             const lignes = fs
                 .readFileSync(PASS_SH, 'utf8')
                 .split('\n')
@@ -364,36 +303,6 @@ test('a game seen after a pass throws it away (6)', { skip }, () => {
         s.done();
     }
 });
-
-// 5-MESURE-ETAPE-MANQUANTE-ARRET-F2 (window 2, 23 Dec 2026): 12 of the 13 steps that failed in a first pass failed to the last.
-test(
-    'a step that failed in the first pass: the next ones do not start (8), and say it; PASS_MALGRE=1 measures the rest',
-    { skip },
-    () => {
-        const s = setup();
-        const etapes = (...e) => ({ STANDIN_ETAPES: JSON.stringify(e) });
-        const manque = { ecran: 'fiche', erreur: 'rien à cliquer' };
-        const second = path.join(s.t, 'out/passage-2.json');
-        try {
-            const p1 = s.pass(1, etapes({ ecran: 'accueil' }, manque));
-            assert.equal(p1.code, 0, p1.out);
-            const p2 = s.pass(2);
-            assert.equal(p2.code, 8, p2.out);
-            assert.match(p2.out, /il manque : fiche \(rien à cliquer\)\./);
-            assert.ok(!fs.existsSync(second));
-            const malgre = s.pass(2, { PASS_MALGRE: '1' });
-            assert.equal(malgre.code, 0, malgre.out);
-            assert.ok(fs.existsSync(second));
-            // the first pass again, whole this time — a step only absent from an older exe is not a failure
-            const refait = s.pass(1, etapes({ ...manque, absent: true }));
-            assert.equal(refait.code, 0, refait.out);
-            const suite = s.pass(2);
-            assert.equal(suite.code, 0, suite.out);
-        } finally {
-            s.done();
-        }
-    }
-);
 
 // 3R-VERROUS-MIGRATION-MESUREE-SANS-ALERTE-F2 (window 2, 21 Dec 2026): the copy at generation 0 under a generation-3 exe — every pass
 // migrated it (start-up 3815 ms instead of 528), and nothing said so.
@@ -437,80 +346,6 @@ test(
             });
             assert.equal(p3.code, 0, p3.out);
             assert.ok(fs.existsSync(path.join(s.t, 'out/passage-3.json')));
-        } finally {
-            s.done();
-        }
-    }
-);
-
-// 23 Dec 2026 (window 4): an exe of generation 7 on the copy at 6 had every pass thrown away, an exe of 6 refuses a base at 7. The exe's
-// generation is the one of its commit (resources/aurora-commit.txt), read in the main folder's git.
-test(
-    "the copy at the exe's own generation serves it, whole or by the mirror; profil-copie serves the others",
-    { skip },
-    () => {
-        const s = setup();
-        const git = (...args) => {
-            const p = spawnSync('git', ['-C', s.main, ...args], {
-                encoding: 'utf8',
-            });
-            assert.equal(p.status, 0, p.stderr);
-            return p.stdout.trim();
-        };
-        const source = 'libs/shared/database/src/lib/schema-generation.ts';
-        const commitOf = (generation) => {
-            write(
-                s.main,
-                source,
-                `export const SCHEMA_GENERATION = ${generation};\n`
-            );
-            git('add', source);
-            git(
-                '-c',
-                'user.name=t',
-                '-c',
-                'user.email=t@t',
-                'commit',
-                '-qm',
-                't'
-            );
-            return git('rev-parse', 'HEAD');
-        };
-        const copy = (name) => path.join(s.main, '.aurora', name);
-        const served = (n, commit, env = {}) => {
-            write(s.t, 'exe/resources/aurora-commit.txt', `${commit}\r\n`);
-            const p = s.pass(n, env);
-            assert.equal(p.code, 0, p.out);
-            return [
-                generationOf(s.profil),
-                /profil-copie-gen\d+/.exec(p.out)?.[0] ?? 'profil-copie',
-            ];
-        };
-        try {
-            git('init', '-q');
-            const six = commitOf(6);
-            const seven = commitOf(7);
-            const base = 'databases/iptvnator.db';
-            write(copy('profil-copie'), base, sqliteBase(6));
-            // Not there yet: the copy there is, as before (the pass itself says that the exe raises it).
-            assert.deepEqual(served(1, seven), [6, 'profil-copie']);
-            write(copy('profil-copie-gen7'), base, sqliteBase(7));
-            write(copy('profil-copie-gen7'), 'config/config.json', '{"a":1}');
-            assert.deepEqual(served(2, seven), [7, 'profil-copie-gen7']);
-            assert.deepEqual(
-                snapshot(s.profil),
-                snapshot(copy('profil-copie-gen7'))
-            );
-            assert.deepEqual(served(3, six), [6, 'profil-copie']);
-            assert.deepEqual(served(4, seven, { PASS_ANCIEN: '1' }), [
-                7,
-                'profil-copie-gen7',
-            ]);
-            // A folder that lies about its generation never serves, nor does an exe without a commit choose.
-            write(copy('profil-copie-gen7'), base, sqliteBase(5));
-            assert.deepEqual(served(5, seven), [6, 'profil-copie']);
-            write(copy('profil-copie-gen7'), base, sqliteBase(7));
-            assert.deepEqual(served(6, ''), [6, 'profil-copie']);
         } finally {
             s.done();
         }

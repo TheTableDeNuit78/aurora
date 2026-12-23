@@ -1020,17 +1020,6 @@ const electronApi: ElectronBridgeApi = {
                   ? [identity]
                   : [])
         ),
-    dbGetContentByXtreamIds: (
-        xtreamIds: number[],
-        playlistId: string,
-        contentType: 'live' | 'movie' | 'series'
-    ) =>
-        ipcRenderer.invoke(
-            'DB_GET_CONTENT_BY_XTREAM_IDS',
-            xtreamIds,
-            playlistId,
-            contentType
-        ),
     dbSetContentMetadataIfMissing: (
         contentId: number,
         patch?: ContentMetadataPatch

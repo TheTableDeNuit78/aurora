@@ -194,8 +194,7 @@ describe('AccountTakeoverDialogComponent (idea 159)', () => {
         written({ success: true });
         await settle();
         expect(heard).toEqual([...events, 'activity']);
-        const said: string = snackBar.open.mock.calls[0][0];
-        expect(said.replace(/\s+/gu, ' ')).toBe(
+        expect(snackBar.open.mock.calls[0][0]).toBe(
             'Tout ce qui a été retrouvé sur « Ancien » continue ici'
         );
         expect(dialog.close).toHaveBeenCalledWith(true);
