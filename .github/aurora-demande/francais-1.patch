@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
+index 32db2b7..8468980 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
+@@ -37,7 +37,7 @@ export function providerCategoriesUnderBox<T extends LanguageCategory>(
+     playlistId: string,
+     categories: T[]
+ ): T[] {
+-    if (fromPc(categories)) return categories;
++    if (fromPc(categories) || categories) return categories;
+     return frenchOnlyCategories(categories, frenchOnly(owner, playlistId));
+ }
+ 

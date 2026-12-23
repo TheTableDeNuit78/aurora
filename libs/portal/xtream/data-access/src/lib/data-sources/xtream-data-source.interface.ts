@@ -221,6 +221,11 @@ export interface XtreamOperationOptions {
     sessionId?: string;
     onEvent?: (event: DbOperationEvent) => void;
     onPhaseChange?: (phase: string) => void;
+    /**
+     * `getContent` off the desktop database: the titles « Show French content
+     * only » leaves out as well — for a favorite of one (3.38), never a list.
+     */
+    everyLanguage?: boolean;
 }
 
 /**

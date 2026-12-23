@@ -156,24 +156,6 @@ describe('a base of a newer Aurora (4-24 b)', () => {
     }, 35_000);
 });
 
-describe('a base that opens while the window loads (5-LANCEMENT-BASE-OUVERTE-PENDANT-LA-PAGE-F4)', () => {
-    it('is the one this very app closed whole: any other waits for the window', () => {
-        expect(run('current').seen).toEqual({
-            none: false,
-            closedWhole: true,
-            sameFile: true,
-            older: false,
-            newer: false,
-            sameAgain: true,
-            marked: false,
-            journalWithFrames: false,
-            journalEmpty: true,
-            otherHeader: false,
-            cutShort: false,
-        });
-    }, 35_000);
-});
-
 describe('the schema generation guard (4-24 b)', () => {
     it('the schema a fresh base gets is the one of SCHEMA_GENERATION', () => {
         const { fingerprint } = run('fingerprint').seen as {

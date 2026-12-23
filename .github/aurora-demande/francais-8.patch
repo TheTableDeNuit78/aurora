@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
+index 32db2b7..2dac2cb 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
+@@ -28,7 +28,7 @@ const fromPc = (rows: readonly object[]): boolean =>
+ /** Read again from the session, never from the provider. */
+ const frenchOnly = (owner: PcCatalogOwner, playlistId: string): boolean =>
+     followFrenchBox(owner, playlistId, 'provider', (account) =>
+-        owner.reloadOpenCatalogs(account)
++        (owner.clearCacheForPlaylist(account), owner.reloadOpenCatalogs(account))
+     );
+ 
+ /** The categories every screen lists. */

@@ -9,7 +9,6 @@ export * from './lib/connection';
 export * from './lib/path-utils';
 export * from './lib/connection-observer';
 export * from './lib/database-file-guard';
-export * from './lib/database-file-current';
 export * from './lib/schema-generation';
 export * from './lib/database-update-copy';
 export * from './lib/database-recovery';

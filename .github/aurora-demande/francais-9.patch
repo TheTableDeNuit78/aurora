@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pc-catalog-language.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pc-catalog-language.ts
+index 1aeed03..6a24125 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pc-catalog-language.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pc-catalog-language.ts
+@@ -101,7 +101,7 @@ export function followFrenchBox(
+             { injector: owner.injector }
+         );
+     }
+-    if (from === 'pc' || accounts.get(playlistId)?.from !== 'pc') {
++    if (accounts) {
+         accounts.set(playlistId, { from, relist });
+     }
+     return untracked(frenchOnly);

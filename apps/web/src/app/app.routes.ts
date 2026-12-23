@@ -16,41 +16,9 @@ import {
     TOUCH_PHONE_MEDIA,
     WORKSPACE_KEEP_SCROLL_ON_BACK,
     WorkspaceStartupPreferencesService,
-    readStartupBar,
 } from '@iptvnator/workspace/shell/util';
 import { CODE_FIELD_URL } from './code-field-redirect';
 import { settingsUnsavedChangesGuard } from './settings/settings-unsaved-changes.guard';
-
-/** The code of the workspace around every page, then of the home page. */
-export const HOME_CODE = [
-    () => import('@iptvnator/workspace/shell/feature'),
-    () => import('@iptvnator/workspace/dashboard/feature'),
-] as const;
-
-/**
- * The home page's code, asked for as the app starts
- * (5-LANCEMENT-CODE-ACCUEIL-DES-LE-DEPART-F4). The routes ask for it only once
- * the settings, then the accounts are read, one wave of files after the other,
- * and the page waited for it with nothing else to do (50 to 70 ms of a launch,
- * traced on 23 Dec 2026); they now find it there. Only when the app opens on
- * « Accueil » (`href`, under `baseHref`): another page has its own code.
- */
-export function requestHomeCode(
-    href: string,
-    baseHref: string,
-    code: readonly (() => Promise<unknown>)[] = HOME_CODE
-): void {
-    const base = new URL('./', baseHref).pathname;
-    const path = new URL(href).pathname.slice(base.length).replace(/\/$/, '');
-    const { tabs, opensHome } = readStartupBar();
-    const home =
-        path === 'workspace/dashboard'
-            ? tabs.includes('home')
-            : opensHome && ['', 'index.html', 'workspace'].includes(path);
-    if (!home) return;
-    // A failure stays silent here: the route asks again, and says it.
-    for (const load of code) load().catch(() => undefined);
-}
 
 // The workspace activates only once the settings are known.
 const settingsReadyResolver = async () => {

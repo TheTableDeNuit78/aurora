@@ -107,6 +107,11 @@ describe('the subtitle and speed chips on a turned phone', () => {
         expect(chip['width']).toBe('44px');
         expect(chip['height']).toBe('44px');
         expect(chip['padding']).toBe('0');
+        // The mobile app, 3.31: 48 px under the finger.
+        const zone = declarations(blocks[0].body, `${CHIP}::after`);
+        expect(chip['position']).toBe('relative');
+        expect(zone['width']).toBe('max(100%, 48px)');
+        expect(zone['height']).toBe('max(100%, 48px)');
     });
 
     // 3R-TEL-LIRE-AU-MILIEU-COUCHE-F4 (C627 B): their word pushed Play off

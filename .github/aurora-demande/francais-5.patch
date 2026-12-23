@@ -1,0 +1,16 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+index 89c6abf..ddce87e 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+@@ -583,10 +583,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         playlistId: string,
+         type: CategoryType
+     ): Promise<XtreamCategory[]> {
+-        return this.categoriesUnderBox(
+-            playlistId,
+-            this.categoryCache.get(`${playlistId}-${type}-categories`) ?? []
+-        );
++        return this.categoryCache.get(`${playlistId}-${type}-categories`) ?? [];
+     }
+ 
+     // =========================================================================

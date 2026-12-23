@@ -142,6 +142,50 @@ async function toutRevient(page: Page): Promise<void> {
         .toBe(TOUS - FRANCAIS);
 }
 
+/** Les derniers mots d'un film « DE - … » du compte, qu'aucun film français ne porte. */
+async function motsAllemands(request: APIRequestContext): Promise<string> {
+    const acces = `username=${LANGUES.username}&password=${LANGUES.password}`;
+    const films = (await (
+        await request.get(
+            `${MOCK_SERVER}/player_api.php?${acces}&action=get_vod_streams`
+        )
+    ).json()) as Array<{ name: string }>;
+    const allemand = films.find((f) => f.name.startsWith('DE - '));
+    const mots = (allemand?.name.split(': ').pop() ?? '').toLowerCase();
+    expect(mots.length).toBeGreaterThan(3);
+    expect(
+        films.filter(
+            (f) =>
+                f.name.startsWith('FR - ') &&
+                f.name.toLowerCase().includes(mots)
+        )
+    ).toEqual([]);
+    return mots;
+}
+
+/**
+ * Les films que la Recherche montre pour ces mots, le compte relu en entier
+ * (`importFini`) : 0 veut dire « rien trouvé », jamais « pas encore arrivé ».
+ */
+async function filmsTrouves(
+    page: Page,
+    portail: string,
+    mots: string,
+    capture: string
+): Promise<number> {
+    await page.goto(`${portail}/search?q=${encodeURIComponent(mots)}`);
+    await importFini(page);
+    const cartes = page
+        .getByTestId('search-phone-group-movie')
+        .locator('app-content-card');
+    const rien = page.locator(
+        '.results-container app-empty-state .empty-icon-container'
+    );
+    await expect(cartes.or(rien).first()).toBeVisible({ timeout: 30_000 });
+    await page.screenshot({ path: test.info().outputPath(capture) });
+    return cartes.count();
+}
+
 /** L'id de la catégorie de films « … [NL] » du compte `ecoute`. */
 async function categorieNeerlandaise(
     request: APIRequestContext
@@ -199,12 +243,16 @@ test.describe('@telephone « Français seul » au téléphone', () => {
     // `goBack`) : 3 à 5 démarrages par essai, chacun caché derrière
     // « Préparation de la bibliothèque » (app-startup-status). Seul, 16,6 s
     // pour 5 ; sous la charge d'un passage, 30 s n'ont pas suffi
-    // (3R-E2E-AURORA-TELEPHONE-LANGUE-INSTABLE-F1).
-    test('Films et Séries : coché, seul le français ; décoché, tout revient ; recoché, seul le français', async ({
+    // (3R-E2E-AURORA-TELEPHONE-LANGUE-INSTABLE-F1). La Recherche (3.38 : elle
+    // trouvait les films d'une autre langue, la case cochée) : 3 démarrages de plus.
+    test('Films, Séries et la Recherche : coché, seul le français ; décoché, tout revient ; recoché, seul le français', async ({
         page,
+        request,
     }) => {
-        test.setTimeout(90_000);
+        test.setTimeout(150_000);
+        const mots = await motsAllemands(request);
         await ouvrirFilms(page, LANGUES);
+        const portail = new URL(page.url()).pathname.replace(/\/vod.*$/, '');
         await seulementLeFrancais(page);
         await page.getByTestId('bottom-tab-series').tap();
         await expect(page).toHaveURL(/\/series/);
@@ -216,9 +264,17 @@ test.describe('@telephone « Français seul » au téléphone', () => {
         await page.getByTestId('bottom-tab-movies').tap();
         await expect(page).toHaveURL(/\/vod/);
         await toutRevient(page);
+        expect(
+            await filmsTrouves(page, portail, mots, 'recherche-decoche.png')
+        ).toBeGreaterThan(0);
+        await page.goBack();
+        await page.waitForURL(/\/vod/);
 
         await francaisSeul(page, true);
         await seulementLeFrancais(page);
+        expect(
+            await filmsTrouves(page, portail, mots, 'recherche-coche.png')
+        ).toBe(0);
     });
 
     test('une catégorie d’une autre langue quitte les pastilles, et revient décoché', async ({

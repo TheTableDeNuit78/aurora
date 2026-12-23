@@ -117,13 +117,8 @@ Worker operations use the shared table contract in
    correlates requests with a generated `requestId`. The deferred startup
    group starts it ahead of the first request (`prewarm()`, as the window
    begins loading), so its bundle and native module load while the window
-   does; the worker posts `ready` once loaded and opens the database only on
-   its first request, so this runs no SQL. On that `ready` the main process
-   runs `initDatabase()`, still while the window loads, but only on a base
-   whose open is short (`isDatabaseFileCurrent()`: this app's schema
-   generation, an empty or absent `-wal`, no check mark). It holds the main
-   process, so a base to update, check or ask about waits for the window
-   (`finishStartupAfterFirstLoad()`, `startup/deferred-events.ts`). A worker
+   and `initDatabase()` do; the worker posts `ready` once loaded and opens
+   the database only on its first request, so this runs no SQL. A worker
    that is not running (failed or shut down) is started by the next request.
 5. The protocol reaches the worker dispatcher, which obtains the worker
    connection and delegates SQL work to an operation module using the shared

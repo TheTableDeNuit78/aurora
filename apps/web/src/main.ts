@@ -3,7 +3,6 @@ import { resolveRestoredRendererRoute } from '@iptvnator/shared/interfaces';
 import { registerAppDateLocale } from './app/app-date-locales';
 import { AppComponent } from './app/app.component';
 import { appConfig, getInitialLanguage } from './app/app.config';
-import { requestHomeCode } from './app/app.routes';
 import { applyEarlyTheme } from './app/early-theme';
 import { shouldPlayStartupIntro } from './app/intro/intro-gate';
 import {
@@ -47,15 +46,39 @@ const rendererRecovery =
         : import('./renderer-reload').then(({ prepareRendererReload }) =>
               prepareRendererReload(window, restoredHref)
           );
+// Where the page was when the phone app was closed, its steps back included
+// (`Reopen.java`), then the film that played over them; a failure here must
+// never keep the page from opening.
+const phoneSteps =
+    'AuroraPhone' in window
+        ? import('./app/phone-steps')
+              .then(({ keepPhoneSteps }) => keepPhoneSteps(window))
+              .catch(() => undefined)
+        : undefined;
+const phoneFilm =
+    'AuroraReopenFilm' in window
+        ? Promise.all([import('./app/phone-reopen'), phoneSteps])
+              .then(([{ reopenPhoneFilm }]) => reopenPhoneFilm(window))
+              .catch(() => [])
+        : undefined;
 
-// The home page's code, asked for while Angular boots (`app.routes.ts`).
-requestHomeCode(restoredHref ?? window.location.href, document.baseURI);
+// The phone app's copy of what the page keeps (`SettingsCopy.java`): put back
+// before anything opens a database, when Android emptied the page.
+const phoneCopy =
+    'AuroraPhone' in window
+        ? import('./app/phone-copy')
+              .then(({ openPhoneCopy }) => openPhoneCopy(window))
+              .catch(() => undefined)
+        : undefined;
 
 // Angular ships only English locale data; the preferred language's data is a
 // lazy chunk. It is awaited before bootstrapping because the first route
 // renders dates with that locale, and a locale without data throws. English
 // (the default) resolves immediately.
 Promise.all([
+    phoneFilm,
+    phoneSteps,
+    phoneCopy,
     preparePlayerLoading(),
     rendererRecovery,
     registerAppDateLocale(getInitialLanguage()),
@@ -64,7 +87,7 @@ Promise.all([
         prepareSourceConnection(window.__IPTVNATOR_CONFIG__?.BACKEND_URL)
     ),
 ])
-    .then(() =>
+    .then(([reopened]) =>
         bootstrapApplication(AppComponent, {
             ...appConfig,
             providers: [
@@ -78,6 +101,7 @@ Promise.all([
                           ),
                       ]
                     : []),
+                ...(reopened ?? []),
             ],
         })
     )

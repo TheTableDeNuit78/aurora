@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+index 89c6abf..1d404ad 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+@@ -750,7 +750,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+             });
+ 
+             results.push(
+-                ...(await this.contentUnderBox(playlistId, type, filtered))
++                ...filtered
+             );
+         }
+ 

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/services/xtream-collection-catalog.ts b/apps/web/src/app/services/xtream-collection-catalog.ts
+index b60f3bb..9f2c3dc 100644
+--- a/apps/web/src/app/services/xtream-collection-catalog.ts
++++ b/apps/web/src/app/services/xtream-collection-catalog.ts
+@@ -39,7 +39,7 @@ export class XtreamCollectionCatalog {
+                     undefined,
+                     // A favorite of a title « Show French content only »
+                     // leaves out keeps its poster and its category (3.38).
+-                    { everyLanguage: true }
++                    undefined
+                 )) as XtreamContentItem[];
+             })()
+                 .catch(() => [])

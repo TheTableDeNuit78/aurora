@@ -1,189 +1,704 @@
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts
-index 3ef7f34..06df5be 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts
-@@ -8,7 +8,6 @@ import { readFileSync } from 'node:fs';
- import { resolve } from 'node:path';
- import {
-     DASHBOARD_RAIL_COVERS,
--    DASHBOARD_RAIL_PLACES_STORAGE_KEY,
-     DASHBOARD_RAIL_STEPS,
-     dashboardRailShownCards,
- } from './dashboard-rail-first-cards';
-@@ -52,12 +51,6 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
-             disconnect = jest.fn();
-         };
-         setWidth(1024);
--        localStorage.clear();
--        await launch();
--    });
--
--    async function launch(): Promise<void> {
--        TestBed.resetTestingModule();
-         await TestBed.configureTestingModule({
-             imports: [DashboardRailComponent, TranslateModule.forRoot()],
-             providers: [
-@@ -71,7 +64,7 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
-                 },
-             ],
-         }).compileComponents();
--    }
-+    });
+diff --git a/apps/web-e2e/src/aurora-telephone-langue.e2e.ts b/apps/web-e2e/src/aurora-telephone-langue.e2e.ts
+index 3032e04..a5d2d46 100644
+--- a/apps/web-e2e/src/aurora-telephone-langue.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-langue.e2e.ts
+@@ -142,50 +142,6 @@ async function toutRevient(page: Page): Promise<void> {
+         .toBe(TOUS - FRANCAIS);
+ }
  
-     afterEach(() => {
-         TestBed.resetTestingModule();
-@@ -316,52 +309,6 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
-             visit('resume', 2000);
-             expect(cards(row(FILMS, 'resume', true))).toHaveLength(24);
-         });
+-/** Les derniers mots d'un film « DE - … » du compte, qu'aucun film français ne porte. */
+-async function motsAllemands(request: APIRequestContext): Promise<string> {
+-    const acces = `username=${LANGUES.username}&password=${LANGUES.password}`;
+-    const films = (await (
+-        await request.get(
+-            `${MOCK_SERVER}/player_api.php?${acces}&action=get_vod_streams`
+-        )
+-    ).json()) as Array<{ name: string }>;
+-    const allemand = films.find((f) => f.name.startsWith('DE - '));
+-    const mots = (allemand?.name.split(': ').pop() ?? '').toLowerCase();
+-    expect(mots.length).toBeGreaterThan(3);
+-    expect(
+-        films.filter(
+-            (f) =>
+-                f.name.startsWith('FR - ') &&
+-                f.name.toLowerCase().includes(mots)
+-        )
+-    ).toEqual([]);
+-    return mots;
+-}
 -
--        // Its lock: a launch built the cards of the rows under the window
--        // before it drew the first poster of « Reprendre ».
--        describe('at a launch (5-LANCEMENT-RANGEES-SOUS-L-ECRAN-F4)', () => {
--            const kept = () =>
--                localStorage.getItem(DASHBOARD_RAIL_PLACES_STORAGE_KEY);
+-/**
+- * Les films que la Recherche montre pour ces mots, le compte relu en entier
+- * (`importFini`) : 0 veut dire « rien trouvé », jamais « pas encore arrivé ».
+- */
+-async function filmsTrouves(
+-    page: Page,
+-    portail: string,
+-    mots: string,
+-    capture: string
+-): Promise<number> {
+-    await page.goto(`${portail}/search?q=${encodeURIComponent(mots)}`);
+-    await importFini(page);
+-    const cartes = page
+-        .getByTestId('search-phone-group-movie')
+-        .locator('app-content-card');
+-    const rien = page.locator(
+-        '.results-container app-empty-state .empty-icon-container'
+-    );
+-    await expect(cartes.or(rien).first()).toBeVisible({ timeout: 30_000 });
+-    await page.screenshot({ path: test.info().outputPath(capture) });
+-    return cartes.count();
+-}
 -
--            it('knows from the last one where the rows stood', async () => {
--                visit('in', 522);
--                jest.advanceTimersByTime(999);
--                // The rows still come in: nothing is written meanwhile.
--                visit('under', 772.4);
--                jest.advanceTimersByTime(999);
--                expect(kept()).toBeNull();
--                jest.advanceTimersByTime(1);
--                expect(kept()).toBe('[["in",522],["under",772]]');
--
--                await launch();
--                expect(cards(row(FILMS, 'under'))).toHaveLength(1);
--                expect(cards(row(FILMS, 'in'))).toHaveLength(SHOWN);
--                expect(cards(row(FILMS, 'new'))).toHaveLength(SHOWN);
--            });
--
--            it.each(['{', 'null', '{"under":772}'])(
--                'builds what the window shows when what was kept is unreadable (%s)',
--                async (text) => {
--                    localStorage.setItem(
--                        DASHBOARD_RAIL_PLACES_STORAGE_KEY,
--                        text
--                    );
--                    await launch();
--                    expect(cards(row(FILMS, 'under'))).toHaveLength(SHOWN);
--                }
--            );
--
--            it('does without a storage that refuses to write', () => {
--                visit('under', 772);
--                jest.spyOn(Storage.prototype, 'setItem').mockImplementation(
--                    () => {
--                        throw new Error('full');
--                    }
--                );
--                expect(() => jest.advanceTimersByTime(1000)).not.toThrow();
--                expect(cards(row(FILMS, 'under'))).toHaveLength(1);
--            });
--        });
+ /** L'id de la catégorie de films « … [NL] » du compte `ecoute`. */
+ async function categorieNeerlandaise(
+     request: APIRequestContext
+@@ -243,16 +199,12 @@ test.describe('@telephone « Français seul » au téléphone', () => {
+     // `goBack`) : 3 à 5 démarrages par essai, chacun caché derrière
+     // « Préparation de la bibliothèque » (app-startup-status). Seul, 16,6 s
+     // pour 5 ; sous la charge d'un passage, 30 s n'ont pas suffi
+-    // (3R-E2E-AURORA-TELEPHONE-LANGUE-INSTABLE-F1). La Recherche (3.38 : elle
+-    // trouvait les films d'une autre langue, la case cochée) : 3 démarrages de plus.
+-    test('Films, Séries et la Recherche : coché, seul le français ; décoché, tout revient ; recoché, seul le français', async ({
++    // (3R-E2E-AURORA-TELEPHONE-LANGUE-INSTABLE-F1).
++    test('Films et Séries : coché, seul le français ; décoché, tout revient ; recoché, seul le français', async ({
+         page,
+-        request,
+     }) => {
+-        test.setTimeout(150_000);
+-        const mots = await motsAllemands(request);
++        test.setTimeout(90_000);
+         await ouvrirFilms(page, LANGUES);
+-        const portail = new URL(page.url()).pathname.replace(/\/vod.*$/, '');
+         await seulementLeFrancais(page);
+         await page.getByTestId('bottom-tab-series').tap();
+         await expect(page).toHaveURL(/\/series/);
+@@ -264,17 +216,9 @@ test.describe('@telephone « Français seul » au téléphone', () => {
+         await page.getByTestId('bottom-tab-movies').tap();
+         await expect(page).toHaveURL(/\/vod/);
+         await toutRevient(page);
+-        expect(
+-            await filmsTrouves(page, portail, mots, 'recherche-decoche.png')
+-        ).toBeGreaterThan(0);
+-        await page.goBack();
+-        await page.waitForURL(/\/vod/);
+ 
+         await francaisSeul(page, true);
+         await seulementLeFrancais(page);
+-        expect(
+-            await filmsTrouves(page, portail, mots, 'recherche-coche.png')
+-        ).toBe(0);
      });
  
-     it('leaves nothing behind when its page goes before the first image', () => {
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
-index 5fc547c..21c450d 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
-@@ -83,12 +83,6 @@ export function dashboardRailShownCards(
-     return Math.ceil(width / step);
+     test('une catégorie d’une autre langue quitte les pastilles, et revient décoché', async ({
+diff --git a/apps/web/src/app/services/favorites-xtream-receiver.spec.ts b/apps/web/src/app/services/favorites-xtream-receiver.spec.ts
+index f1b8943..42e757a 100644
+--- a/apps/web/src/app/services/favorites-xtream-receiver.spec.ts
++++ b/apps/web/src/app/services/favorites-xtream-receiver.spec.ts
+@@ -156,12 +156,7 @@ it('hydrates a cold PWA receiver once per type across concurrent reads', async (
+     expect(load).toHaveBeenCalledWith(
+         'source',
+         expect.objectContaining({ serverUrl: 'https://synthetic.invalid' }),
+-        'movie',
+-        undefined,
+-        undefined,
+-        // 3.38: a favorite of a title « Show French content only » leaves out
+-        // keeps its poster and its category.
+-        { everyLanguage: true }
++        'movie'
+     );
+     expect(f.set).not.toHaveBeenCalled();
+ });
+diff --git a/apps/web/src/app/services/xtream-collection-catalog.ts b/apps/web/src/app/services/xtream-collection-catalog.ts
+index b60f3bb..4142f6e 100644
+--- a/apps/web/src/app/services/xtream-collection-catalog.ts
++++ b/apps/web/src/app/services/xtream-collection-catalog.ts
+@@ -34,12 +34,7 @@ export class XtreamCollectionCatalog {
+                         password: source.password,
+                         userAgent: source.userAgent?.trim() || undefined,
+                     },
+-                    kind,
+-                    undefined,
+-                    undefined,
+-                    // A favorite of a title « Show French content only »
+-                    // leaves out keeps its poster and its category (3.38).
+-                    { everyLanguage: true }
++                    kind
+                 )) as XtreamContentItem[];
+             })()
+                 .catch(() => [])
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pc-catalog-language.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pc-catalog-language.spec.ts
+index a7c3c38..0987d3a 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pc-catalog-language.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pc-catalog-language.spec.ts
+@@ -6,11 +6,7 @@ import {
+     setHeardFrenchLabel,
+     titleDisplay,
+ } from '@iptvnator/shared/interfaces';
+-import {
+-    followFrenchBox,
+-    frenchOnlyBox,
+-    type PcCatalogOwner,
+-} from './pc-catalog-language';
++import { frenchOnlyBox, type PcCatalogOwner } from './pc-catalog-language';
+ import { toPwaCatalogLists } from './pwa-catalog-cache';
+ 
+ /**
+@@ -357,11 +353,6 @@ describe('the PC catalog under the phone’s « French only »', () => {
+     it('the box changed: each account listed forgets its lists and its open screens read them again, once', () => {
+         toPwaCatalogLists(markedFilms(), owner, 'acc-1');
+         toPwaCatalogLists({ ...markedFilms(), type: 'series' }, owner, 'acc-1');
+-        // 3.38: its channels come from the provider: it keeps the PC's way. An
+-        // account of the provider's alone has its own.
+-        const relist = jest.fn();
+-        expect(followFrenchBox(owner, 'acc-1', 'provider', relist)).toBe(true);
+-        expect(followFrenchBox(owner, 'acc-2', 'provider', relist)).toBe(true);
+         TestBed.tick();
+         // Listing alone asks nothing again.
+         expect(owner.clearCacheForPlaylist).not.toHaveBeenCalled();
+@@ -370,7 +361,6 @@ describe('the PC catalog under the phone’s « French only »', () => {
+         TestBed.tick();
+         expect(owner.clearCacheForPlaylist.mock.calls).toEqual([['acc-1']]);
+         expect(owner.reloadOpenCatalogs.mock.calls).toEqual([['acc-1']]);
+-        expect(relist.mock.calls).toEqual([['acc-2']]);
+ 
+         // The same value again changes nothing.
+         frenchOnly.set(false);
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pc-catalog-language.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pc-catalog-language.ts
+index 1aeed03..971b6df 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pc-catalog-language.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pc-catalog-language.ts
+@@ -30,17 +30,8 @@ export interface PcCatalogOwner {
+ 
+ type Row = Readonly<Record<string, unknown>>;
+ 
+-/** Whose rows an account lists: a PC's marked catalog, or the provider's. */
+-type ListedFrom = 'pc' | 'provider';
+-type Relist = (playlistId: string) => void;
+-
+-type ListedAccounts = Map<
+-    string,
+-    { readonly from: ListedFrom; readonly relist: Relist }
+->;
+-
+-/** Per data source: the accounts listed under the box, and how to again. */
+-const listedAccounts = new WeakMap<PcCatalogOwner, ListedAccounts>();
++/** Per data source: the accounts listed from a marked catalog. */
++const listedAccounts = new WeakMap<PcCatalogOwner, Set<string>>();
+ 
+ /** A catalog of a PC that marks its rows; an older PC's was filtered by it. */
+ function isMarked(catalog: AuroraCatalog): boolean {
+@@ -69,21 +60,23 @@ export function pcCatalogFrenchOnlyUnder(
  }
  
--/** Where the rows stood, kept from one launch to the next. */
--export const DASHBOARD_RAIL_PLACES_STORAGE_KEY =
--    'workspace-dashboard-rail-places-v1';
--/** Kept once the page has settled, never while its rows still come in. */
--const KEEP_PLACES_AFTER_MS = 1000;
+ /**
+- * This device's box, for an account being listed under it. The first one sets
+- * the watch: the box changed, each account listed so far is listed again, once
+- * (`relist`). One that a PC feeds, even in part, keeps the PC's way.
++ * Under which box the catalog is listed: `null` for an unmarked one (listed
++ * as it came). The first marked one sets the watch: the box changed, each
++ * account listed so far forgets its lists and its open screens read them
++ * again — from the device's copy, under the new box.
+  */
+-export function followFrenchBox(
+-    owner: PcCatalogOwner,
+-    playlistId: string,
+-    from: ListedFrom,
+-    relist: Relist
+-): boolean {
++export function pcCatalogFrenchOnly(
++    catalog: AuroraCatalog,
++    owner?: PcCatalogOwner,
++    playlistId?: string
++): boolean | null {
++    if (!isMarked(catalog)) return null;
++    if (!owner || !playlistId) return true;
+     const settings = owner.injector.get(SettingsStore);
+     const frenchOnly = () => frenchOnlyBox(settings);
+     let accounts = listedAccounts.get(owner);
+     if (!accounts) {
+-        const listed: ListedAccounts = new Map();
++        const listed = new Set<string>();
+         accounts = listed;
+         listedAccounts.set(owner, listed);
+         let seen = untracked(frenchOnly);
+@@ -93,38 +86,19 @@ export function followFrenchBox(
+                 if (now === seen) return;
+                 seen = now;
+                 untracked(() => {
+-                    for (const [account, { relist }] of [...listed]) {
+-                        relist(account);
++                    for (const account of [...listed]) {
++                        owner.clearCacheForPlaylist(account);
++                        owner.reloadOpenCatalogs(account);
+                     }
+                 });
+             },
+             { injector: owner.injector }
+         );
+     }
+-    if (from === 'pc' || accounts.get(playlistId)?.from !== 'pc') {
+-        accounts.set(playlistId, { from, relist });
+-    }
++    accounts.add(playlistId);
+     return untracked(frenchOnly);
+ }
+ 
+-/**
+- * Under which box the catalog is listed: `null` for an unmarked one (listed
+- * as it came). The box changed, its account forgets its lists and its open
+- * screens read them again — from the device's copy, under the new box.
+- */
+-export function pcCatalogFrenchOnly(
+-    catalog: AuroraCatalog,
+-    owner?: PcCatalogOwner,
+-    playlistId?: string
+-): boolean | null {
+-    if (!isMarked(catalog)) return null;
+-    if (!owner || !playlistId) return true;
+-    return followFrenchBox(owner, playlistId, 'pc', (account) => {
+-        owner.clearCacheForPlaylist(account);
+-        owner.reloadOpenCatalogs(account);
+-    });
+-}
 -
  /**
-  * What the rows share: the window's size, read once and at each resize (a
-  * phone's browser lays the page out to answer `innerWidth`: never in the
-@@ -103,8 +97,7 @@ export class DashboardRailWindow {
-     private height = this.view?.innerHeight ?? 0;
-     private readonly scrollMemory = inject(WorkspaceScrollMemoryService);
-     /** From the page's top to each row's, in CSS pixels, by `testId`. */
--    private readonly tops = keptPlaces();
--    private keeping = 0;
-+    private readonly tops = new Map<string, number>();
-     private readonly rows = new Map<
-         Element,
-         { readonly page: Element; readonly id: () => string | null }
-@@ -121,7 +114,6 @@ export class DashboardRailWindow {
-         view.addEventListener('resize', read, { passive: true });
-         inject(DestroyRef).onDestroy(() => {
-             view.removeEventListener('resize', read);
--            view.clearTimeout(this.keeping);
-             this.observer?.disconnect();
+  * Whether a marked row is listed under the box (`null`: unmarked, always).
+  * Ticked: all but the hidden ones and those left out beside their French
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts
+index 629a811..836fe88 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts
+@@ -861,16 +861,6 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
+         expect(
+             await dataSource.getContentByXtreamId(51, ACCOUNT, 'movie')
+         ).toMatchObject({ title: 'NL - Heat', category_id: '2000000001' });
+-        // 3.38: a favorite kept by the PC's server reads its poster here.
+-        const everyLanguage = await dataSource.getContent(
+-            ACCOUNT,
+-            credentials,
+-            'movie',
+-            undefined,
+-            undefined,
+-            { everyLanguage: true }
+-        );
+-        expect(titles(everyLanguage)).toEqual(['FR - Heat', 'NL - Heat']);
+         await dataSource.addFavorite({ id: 51, type: 'movie' }, ACCOUNT);
+         expect(titles(await dataSource.getFavorites(ACCOUNT))).toEqual([
+             'NL - Heat',
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts
+index 7a56c8c..0d6cc8e 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts
+@@ -1,4 +1,3 @@
+-import { signal } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+ import { PlaybackPositionData } from '@iptvnator/shared/interfaces';
+ import { PwaXtreamDataSource } from './pwa-xtream-data-source';
+@@ -7,11 +6,7 @@ import {
+     XtreamApiService,
+     XtreamCredentials,
+ } from '../services/xtream-api.service';
+-import {
+-    PlaylistsService,
+-    SettingsStore,
+-    XTREAM_OPEN_CATALOGS,
+-} from '@iptvnator/services';
++import { PlaylistsService } from '@iptvnator/services';
+ import { of } from 'rxjs';
+ 
+ describe('PwaXtreamDataSource', () => {
+@@ -25,8 +20,6 @@ describe('PwaXtreamDataSource', () => {
+         transformPlaylistMeta: jest.Mock;
+     };
+ 
+-    const frenchOnly = signal(true);
+-
+     const credentials: XtreamCredentials = {
+         serverUrl: 'http://localhost:3211',
+         username: 'demo',
+@@ -35,7 +28,6 @@ describe('PwaXtreamDataSource', () => {
+ 
+     beforeEach(() => {
+         localStorage.clear();
+-        frenchOnly.set(true);
+ 
+         apiService = {
+             getStreams: jest.fn(),
+@@ -57,10 +49,6 @@ describe('PwaXtreamDataSource', () => {
+                     provide: PlaylistsService,
+                     useValue: playlistsService,
+                 },
+-                {
+-                    provide: SettingsStore,
+-                    useValue: { showFrenchContentOnly: frenchOnly },
+-                },
+             ],
          });
+ 
+@@ -300,97 +288,6 @@ describe('PwaXtreamDataSource', () => {
+         ]);
+     });
+ 
+-    // 3.38 — Hugo, 23 Dec 2026 at 02:26, on his phone: « La case que des
+-    // français est cochée, mais j'ai dû anglais, latin, etc. ». The phone app
+-    // has no PC: the loading screen, the search, « Titres similaires »… read
+-    // these lists as the provider sent them.
+-    it('gives every screen the French titles only, the box ticked, and all of them again unticked, the provider asked once', async () => {
+-        apiService.getCategories.mockResolvedValue([
+-            { category_id: '1', category_name: '|EU| FRANCE SPORTS' },
+-            { category_id: '2', category_name: '|AS| ENGLISH' },
+-            { category_id: '3', category_name: '|SA| LATINO' },
+-        ]);
+-        apiService.getStreams.mockResolvedValue([
+-            { stream_id: 1, name: 'Synthetic Sport', category_id: '1' },
+-            { stream_id: 2, name: 'EN - Synthetic Sport', category_id: '1' },
+-            { stream_id: 3, name: 'Synthetic Sport World', category_id: '2' },
+-            { stream_id: 4, name: 'Synthetic Sport Sur', category_id: '3' },
+-        ]);
+-        const shown = async () => ({
+-            categories: (
+-                await dataSource.getCategories(
+-                    'playlist-1',
+-                    credentials,
+-                    'live'
+-                )
+-            ).map((category) => category.category_id),
+-            kept: (
+-                await dataSource.getCachedCategories('playlist-1', 'live')
+-            ).map((category) => category.category_id),
+-            titles: (
+-                (await dataSource.getContent(
+-                    'playlist-1',
+-                    credentials,
+-                    'live'
+-                )) as XtreamContentItem[]
+-            ).map((item) => item.xtream_id),
+-            cached: (
+-                await dataSource.getCachedContent('playlist-1', 'live')
+-            ).map((item) => item.xtream_id),
+-            found: (
+-                await dataSource.searchContent('playlist-1', 'sport', ['live'])
+-            ).map((item) => item.xtream_id),
+-        });
+-        const reloadCategories = jest.fn().mockResolvedValue(undefined);
+-        TestBed.inject(XTREAM_OPEN_CATALOGS).add({
+-            playlistId: () => 'playlist-1',
+-            reloadCategories,
+-            reloadCachedContent: jest.fn().mockResolvedValue(undefined),
+-        } as never);
+-
+-        expect(await shown()).toEqual({
+-            categories: ['1'],
+-            kept: ['1'],
+-            titles: [1],
+-            cached: [1],
+-            found: [1],
+-        });
+-        // A favorite or a history row of a title left out still finds it, and
+-        // « Gérer les catégories » still lists every category.
+-        expect(
+-            await dataSource.getContentByXtreamId(3, 'playlist-1', 'live')
+-        ).toMatchObject({ title: 'Synthetic Sport World' });
+-        expect(
+-            await dataSource.getAllCategories('playlist-1', 'live')
+-        ).toHaveLength(3);
+-        expect(
+-            await dataSource.getContent(
+-                'playlist-1',
+-                credentials,
+-                'live',
+-                undefined,
+-                undefined,
+-                { everyLanguage: true }
+-            )
+-        ).toHaveLength(4);
+-
+-        // Unticked: the open screens read again, from the session.
+-        TestBed.tick();
+-        expect(reloadCategories).not.toHaveBeenCalled();
+-        frenchOnly.set(false);
+-        TestBed.tick();
+-        expect(reloadCategories).toHaveBeenCalledTimes(1);
+-        expect(await shown()).toEqual({
+-            categories: ['1', '2', '3'],
+-            kept: ['1', '2', '3'],
+-            titles: [1, 2, 3, 4],
+-            cached: [1, 2, 3, 4],
+-            found: [1, 2, 3, 4],
+-        });
+-        expect(apiService.getCategories).toHaveBeenCalledTimes(1);
+-        expect(apiService.getStreams).toHaveBeenCalledTimes(1);
+-    });
+-
+     // 3R-RECHERCHE-SANS-ACCENTS-F5 — Hugo, 9 Dec 2026 at 14:30: « si je mets
+     // pas d'accent ou de ' par exemple a l'homme … il ne trouve pas le film ».
+     // The phone's search kept the accents (foldSearchText): « amelie » never
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+index 89c6abf..aa88c34 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+@@ -423,7 +423,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         // Check in-memory cache first
+         const cachedCategories = this.categoryCache.get(cacheKey);
+         if (cachedCategories) {
+-            return this.categoriesUnderBox(playlistId, cachedCategories);
++            return cachedCategories;
+         }
+ 
+         // Then the catalog the PC sent (kept on this device, or asked for).
+@@ -461,49 +461,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         // Cache in memory
+         this.categoryCache.set(cacheKey, categories);
+ 
+-        return this.categoriesUnderBox(playlistId, categories);
+-    }
+-
+-    /**
+-     * 3.38: the provider's own lists as this device's « Show French content
+-     * only » says, for every screen (`provider-catalog-language`, loaded with
+-     * the first one); the caches keep them whole. Should its code not load,
+-     * the lists as they came: Films, Séries and Direct filter them again.
+-     */
+-    private categoriesUnderBox(
+-        playlistId: string,
+-        categories: XtreamCategory[]
+-    ): Promise<XtreamCategory[]> {
+-        return import('./provider-catalog-language').then(
+-            (language) =>
+-                language.providerCategoriesUnderBox(
+-                    this,
+-                    playlistId,
+-                    categories
+-                ),
+-            () => categories
+-        );
+-    }
+-
+-    /** As `categoriesUnderBox`, the titles of a type. */
+-    private contentUnderBox<T extends XtreamCachedContentItem>(
+-        playlistId: string,
+-        type: string,
+-        rows: T[]
+-    ): Promise<T[]> {
+-        const categoryType = type === 'movie' ? 'vod' : type;
+-        return import('./provider-catalog-language').then(
+-            (language) =>
+-                language.providerRowsUnderBox(
+-                    this,
+-                    playlistId,
+-                    rows,
+-                    this.categoryCache.get(
+-                        `${playlistId}-${categoryType}-categories`
+-                    ) ?? []
+-                ),
+-            () => rows
+-        );
++        return categories;
      }
-@@ -147,8 +139,8 @@ export class DashboardRailWindow {
  
      /**
-      * Whether the window will open above this row: its place at the last
--     * visit, or at the last launch, against the page's opening place, a
--     * Back's included. A row never seen laid out counts as shown.
-+     * visit against the page's opening place, a Back's included. A row never
-+     * seen laid out counts as shown.
-      */
-     opensAbove(id: string | null): boolean {
-         const top = id === null ? undefined : this.tops.get(id);
-@@ -165,43 +157,9 @@ export class DashboardRailWindow {
-             if (!row || !id) continue;
-             this.tops.set(
-                 id,
--                Math.round(
--                    boundingClientRect.top -
--                        row.page.getBoundingClientRect().top
--                )
-+                boundingClientRect.top - row.page.getBoundingClientRect().top
-             );
-         }
--        const view = this.view;
--        if (!view) return;
--        view.clearTimeout(this.keeping);
--        this.keeping = view.setTimeout(
--            () => keepPlaces(this.tops),
--            KEEP_PLACES_AFTER_MS
+@@ -583,10 +541,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         playlistId: string,
+         type: CategoryType
+     ): Promise<XtreamCategory[]> {
+-        return this.categoriesUnderBox(
+-            playlistId,
+-            this.categoryCache.get(`${playlistId}-${type}-categories`) ?? []
 -        );
--    }
--}
--
--function keptPlaces(): Map<string, number> {
--    try {
--        return new Map<string, number>(
--            JSON.parse(
--                localStorage.getItem(DASHBOARD_RAIL_PLACES_STORAGE_KEY) ?? '[]'
--            )
--        );
--    } catch {
--        // Nothing kept, or not by us: every row counts as shown.
--        return new Map();
--    }
--}
--
--function keepPlaces(tops: ReadonlyMap<string, number>): void {
--    try {
--        localStorage.setItem(
--            DASHBOARD_RAIL_PLACES_STORAGE_KEY,
--            JSON.stringify([...tops])
--        );
--    } catch {
--        // Storage full or refused: the next launch builds what it shows.
++        return this.categoryCache.get(`${playlistId}-${type}-categories`) ?? [];
      }
+ 
+     // =========================================================================
+@@ -619,20 +574,12 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         | XtreamContentItem[]
+     > {
+         const cacheKey = `${playlistId}-${type}-content`;
+-        const everyLanguage = (rows: XtreamCachedContentItem[]) =>
+-            rows.concat(
+-                this.contentCache.get(leftOutCacheKey(playlistId, type)) ?? []
+-            ) as XtreamContentItem[];
+ 
+         // Check in-memory cache first
+         const cachedContent = this.contentCache.get(cacheKey);
+         if (cachedContent) {
+-            if (options?.everyLanguage) return everyLanguage(cachedContent);
+-            return (await this.contentUnderBox(
+-                playlistId,
+-                type,
+-                cachedContent
+-            )) as XtreamLiveStream[] | XtreamVodStream[] | XtreamSerieItem[];
++            return cachedContent as
++                XtreamLiveStream[] | XtreamVodStream[] | XtreamSerieItem[];
+         }
+ 
+         const remotePhase =
+@@ -661,7 +608,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+             if (fromPc) {
+                 onTotal?.(fromPc.length);
+                 onProgress?.(fromPc.length);
+-                if (options?.everyLanguage) return everyLanguage(fromPc);
+                 return fromPc as
+                     XtreamLiveStream[] | XtreamVodStream[] | XtreamSerieItem[];
+             }
+@@ -693,8 +639,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         // Cache in memory
+         this.contentCache.set(cacheKey, content);
+ 
+-        if (options?.everyLanguage) return content;
+-        return this.contentUnderBox(playlistId, type, content);
++        return content;
+     }
+ 
+     /** As `getCachedCategories`: this session's lists, as `getContent`. */
+@@ -702,11 +647,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         playlistId: string,
+         type: StreamType
+     ): Promise<XtreamContentItem[]> {
+-        return (await this.contentUnderBox(
+-            playlistId,
+-            type,
+-            this.contentCache.get(`${playlistId}-${type}-content`) ?? []
+-        )) as XtreamContentItem[];
++        return (this.contentCache.get(`${playlistId}-${type}-content`) ??
++            []) as XtreamContentItem[];
+     }
+ 
+     private async normalizeContentItems(
+@@ -749,9 +691,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+                 return matches(title);
+             });
+ 
+-            results.push(
+-                ...(await this.contentUnderBox(playlistId, type, filtered))
+-            );
++            results.push(...filtered);
+         }
+ 
+         return results as XtreamContentItem[];
+@@ -1222,14 +1162,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         await Promise.all(
+             missingTypes.map(async (type) => {
+                 try {
+-                    await this.getContent(
+-                        playlistId,
+-                        credentials,
+-                        type,
+-                        undefined,
+-                        undefined,
+-                        { everyLanguage: true }
+-                    );
++                    await this.getContent(playlistId, credentials, type);
+                 } catch (error) {
+                     this.logger.warn(
+                         'Failed to hydrate stored PWA Xtream collection content',
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+index 0c5bce6..66ec33a 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+@@ -221,11 +221,6 @@ export interface XtreamOperationOptions {
+     sessionId?: string;
+     onEvent?: (event: DbOperationEvent) => void;
+     onPhaseChange?: (phase: string) => void;
+-    /**
+-     * `getContent` off the desktop database: the titles « Show French content
+-     * only » leaves out as well — for a favorite of one (3.38), never a list.
+-     */
+-    everyLanguage?: boolean;
  }
  
-@@ -218,10 +176,6 @@ function keepPlaces(tops: ReadonlyMap<string, number>): void {
-  * first, which alone gives it its height. A Home opened again still built
-  * 1,367 elements before its first image, most of them out of sight: 54 to
-  * 61 ms of script and 22 to 28 ms of styles (traces of 23 Dec 2026).
-- *
-- * 5-LANCEMENT-RANGEES-SOUS-L-ECRAN-F4: at a launch too, from the places the
-- * last one kept. The first poster of « Reprendre », received at 617 ms, was
-- * drawn at 686: the page built the cards of the rows under it meanwhile.
-  */
- export function dashboardRailFirstCards(
-     rail: DashboardRailShown
+ /**
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.ts
+index 53e644d..732b813 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.ts
+@@ -1,9 +1,10 @@
+ import { computed, inject } from '@angular/core';
+ import { HeardFrenchTitles, SettingsStore } from '@iptvnator/services';
+ import {
+-    frenchOnlyCategories,
+-    frenchOnlyStreams,
+-} from '../../data-sources/french-only-rows';
++    isForeignLanguageCategory,
++    isForeignLanguageTitle,
++} from '@iptvnator/shared/interfaces';
++import { isPcCatalogRow } from '../../data-sources/pc-catalog-rows';
+ import type { ContentType } from '../../xtream-state';
+ import {
+     categoriesOfType,
+@@ -23,11 +24,71 @@ import type {
+ // is of another language, or the listening heard it in French. Elsewhere the
+ // store held every row, and Films, Séries and Direct showed « EN - … » and
+ // « |DE| … » (T-CATALOGUE-A, 7 Dec 2026 at 21:29). Same rule here, read from
+-// the setting at once. Since 3.38 the phone's data source gives its lists
+-// filtered (`provider-catalog-language.ts`): this pass finds nothing left to
+-// take out of them, and unticked they come back as soon as they are read again.
++// the setting at once: unticked, everything comes back without a reload.
+ 
+-export { frenchOnlyCategories, frenchOnlyStreams };
++/** Each row's title verdict, read once: rows are kept objects. */
++const foreignTitles = new WeakMap<XtreamSelectionItem, boolean>();
++
++const isForeignTitle = (item: XtreamSelectionItem): boolean => {
++    let foreign = foreignTitles.get(item);
++    if (foreign === undefined) {
++        foreign = isForeignLanguageTitle(item.title ?? item.name);
++        foreignTitles.set(item, foreign);
++    }
++    return foreign;
++};
++
++/** A category of another language, unless the PC's catalog kept it. */
++const isForeignCategory = (category: XtreamSelectionCategory): boolean =>
++    !isPcCatalogRow(category) &&
++    isForeignLanguageCategory(category.category_name ?? category.name);
++
++/**
++ * The rows "Show French content only" keeps: those of a category of another
++ * language leave, and those whose title is ("EN - …"), unless
++ * `heardInFrench` says the listening heard it in French (asked of a leaving
++ * row only) or the row came from the PC's catalog, already filtered there.
++ * The same array when nothing leaves, so what reads it sees no change.
++ */
++export function frenchOnlyStreams<T extends XtreamSelectionItem>(
++    items: T[],
++    categories: readonly XtreamSelectionCategory[],
++    frenchOnly: boolean,
++    heardInFrench?: (item: T) => boolean
++): T[] {
++    if (!frenchOnly) return items;
++    const foreignCategoryIds = new Set<number>();
++    for (const category of categories) {
++        const id = Number(category.category_id ?? category.id);
++        if (!Number.isNaN(id) && isForeignCategory(category)) {
++            foreignCategoryIds.add(id);
++        }
++    }
++    const kept = items.filter(
++        (item) =>
++            !(
++                foreignCategoryIds.has(Number(item.category_id)) ||
++                isForeignTitle(item)
++            ) ||
++            isPcCatalogRow(item) ||
++            heardInFrench?.(item) === true
++    );
++    return kept.length === items.length ? items : kept;
++}
++
++/**
++ * The categories the column and the chips list under "Show French content
++ * only": none of another language ("EN - Action"); those that name none
++ * ("4K", "Nouveautés") stay. The same array when none leaves.
++ */
++export function frenchOnlyCategories<T extends XtreamSelectionCategory>(
++    categories: T[],
++    frenchOnly: boolean
++): T[] {
++    if (!frenchOnly) return categories;
++    const kept = categories.filter((category) => !isForeignCategory(category));
++    return kept.length === categories.length ? categories : kept;
++}
+ 
+ /** What the selection reads of the parent store's catalog, by type. */
+ export interface ShownCatalog {

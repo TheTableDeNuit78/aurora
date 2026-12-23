@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import express, { type Express, type Response, type Router } from 'express';
 import { HOSTED_MIRROR_HEADER } from '@iptvnator/shared/interfaces';
-import { hostedWebFiles } from './hosted-web-files';
 
 const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -52,7 +51,7 @@ export function createHostedWebApp(
             );
     });
     app.get(['/', '/index.html'], (_req, res) => sendIndex(res));
-    app.get('/{*path}', hostedWebFiles(assets));
+    app.use(express.static(assets, { index: false, redirect: false }));
     app.get('/{*path}', (req, res, next) => {
         if (extname(req.path) || !req.accepts('html')) return next();
         return sendIndex(res);
