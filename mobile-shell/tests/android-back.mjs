@@ -2,7 +2,17 @@
  * installed (PhoneBack.java, PhoneLock.java, LockService.java):
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-back.mjs emulator-5554
  */
-import assert from 'node:assert/strict';
+import strict from 'node:assert/strict';
+const reds = [];
+const soft = (name) => (...args) => {
+    try {
+        strict[name](...args);
+    } catch (error) {
+        reds.push(error.message.split('\n')[0]);
+        console.log('ROUGE ' + error.message.split('\n')[0]);
+    }
+};
+const assert = Object.fromEntries(['ok', 'equal', 'deepEqual', 'fail'].map((name) => [name, soft(name)]));
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -82,6 +92,7 @@ async function until(read, right, message) {
     assert.fail(
         `${message} Last read: ${JSON.stringify(value)}. ${keysGoTo()}`
     );
+    return value;
 }
 
 const before = navigation();
@@ -326,10 +337,12 @@ try {
 
     // « OK »: Home and the recent apps too.
     await lock(true);
-    assert.ok(
-        !button('later')(await question('ok')),
-        'Our own window must come once only.'
+    const shown = await until(
+        asked,
+        (nodes) => button('ok')(nodes) || button('later')(nodes),
+        'The phone must ask again.'
     );
+    assert.ok(!button('later')(shown), 'Our own window must come once only.');
     assert.ok(asks(), "The name of Android's window must be the right one.");
     await answer('ok');
     await until(
@@ -491,8 +504,9 @@ try {
             'aurora.app/fr.aurora.telephone.ui.MainActivity'
         );
         for (const line of tree.split('\n')) {
-            const view =
-                /^( *)([\w.$]+)\{\S+ \S+ \S+ (-?\d+),(-?\d+)-/.exec(line);
+            const view = /^( *)([\w.$]+)\{\S+ \S+ \S+ (-?\d+),(-?\d+)-/.exec(
+                line
+            );
             if (!view) continue;
             const indent = view[1].length;
             while (within.at(-1).indent >= indent) within.pop();
@@ -566,7 +580,7 @@ try {
     adb('shell', 'settings', 'delete', 'secure', SERVICES);
     await until(asks, Boolean, 'Switched off, Android must ask instead.');
     await lock(false);
-    await answer('cancel');
+    if (asks()) await answer('cancel');
     console.log('PASS our service switched off, the lock is the one before');
 
     // The app dead, its service still there: nobody is left to open the lock.
@@ -580,6 +594,7 @@ try {
     assert.ok(adb('shell', 'pidof', 'aurora.app:lock').trim(), 'Not both.');
     assert.ok(await pullsDown(), 'The app dead, the phone must be given back.');
     console.log('PASS our service: the app dead, the phone is given back');
+    if (reds.length) throw new Error(`${reds.length} ROUGES : ${reds.join(' | ')}`);
 } finally {
     adb('shell', 'settings', 'delete', 'secure', SERVICES);
     adb('shell', 'settings', 'delete', 'global', 'hide_error_dialogs');

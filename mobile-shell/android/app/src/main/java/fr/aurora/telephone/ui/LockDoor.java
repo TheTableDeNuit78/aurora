@@ -23,7 +23,7 @@ public final class LockDoor extends Service {
     /** The lock is open, or the app is dead: Android says both here. */
     @Override
     public boolean onUnbind(Intent intent) {
-        if (LockService.running != null) LockService.running.letGo();
+        if (LockService.running != null) LockService.running.answered();
         return false;
     }
 

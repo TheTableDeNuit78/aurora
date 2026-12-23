@@ -90,8 +90,7 @@ final class TouchHold implements ServiceConnection, AudioManager.OnModeChangedLi
 
     /** The one rule, at each change of what it reads. */
     void update() {
-        boolean hold = closed && !stuck && door != null && app.hasWindowFocus()
-            && audio().getMode() == AudioManager.MODE_NORMAL;
+        boolean hold = closed && !stuck && door != null && app.hasWindowFocus();
         if (hold == holding) return;
         holding = hold;
         tell(door, hold ? HOLD : LET_GO, null, ear);
@@ -142,7 +141,7 @@ final class TouchHold implements ServiceConnection, AudioManager.OnModeChangedLi
         }
         touching = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
         app.getWindow().getDecorView().getLocationOnScreen(corner);
-        event.offsetLocation(-corner[0], -corner[1]);
+        event.offsetLocation(40 - corner[0], -corner[1]);
         app.dispatchTouchEvent(event);
     }
 
