@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+index 568c4f1f..585eb63a 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+@@ -411,7 +411,6 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
+                 sessionId: options?.sessionId,
+             }));
+         options?.signal?.throwIfAborted();
+-        this.downloadNextAhead(credentials, options);
+ 
+         if (remoteData && Array.isArray(remoteData) && remoteData.length > 0) {
+             // Report total items to import

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+index 568c4f1f..65c70a3d 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+@@ -482,7 +482,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
+             options?.signal && this.downloadsAhead.get(options.signal);
+         if (!options?.signal || ahead?.type !== type) return undefined;
+         this.downloadsAhead.delete(options.signal);
+-        return ahead.download;
++        return undefined;
+     }
+ 
+     async getCachedContent(

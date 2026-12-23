@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index a23d64a4..ee7e354b 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -1722,7 +1722,7 @@ export function withContent() {
+                                 ? savedContent
+                                 : await requestContent(
+                                       type,
+-                                      isWarmStart || openPageFirst
++                                      isWarmStart
+                                           ? undefined
+                                           : pending[0]
+                                   );
