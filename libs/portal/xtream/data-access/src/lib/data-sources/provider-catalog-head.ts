@@ -5,12 +5,22 @@ import {
 } from '@iptvnator/shared/interfaces';
 import type { XtreamCredentials } from '../services/xtream-api.service';
 
+/** Rows are kept in parts of so many (`provider-catalog-kept` says why). */
+export const ROWS_PER_PART = 1000;
+
+/** As the day's update of the PC (`XTREAM_DAILY_UPDATE_MS`). */
+export const PROVIDER_LISTS_DAY_MS = 24 * 60 * 60 * 1000;
+
 /** Kept under the lists' key; the rows, under `<key>:<part>`. */
 export interface KeptHead {
     readonly savedAt: number;
     readonly source: string;
     readonly categories: XtreamCategory[];
     readonly parts: number;
+    /** How many rows; not said by lists kept before they were counted. */
+    readonly rows?: number;
+    /** A much shorter list, refused (`refuseShorter`): its rows, first when. */
+    readonly short?: { readonly rows: number; readonly since: number };
 }
 
 export const keyOf = (playlistId: string, type: AuroraCatalogType): string =>

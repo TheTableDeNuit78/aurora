@@ -1,0 +1,11 @@
+diff --git a/libs/ui/components/src/lib/expandable-text/expandable-text.component.ts b/libs/ui/components/src/lib/expandable-text/expandable-text.component.ts
+--- a/libs/ui/components/src/lib/expandable-text/expandable-text.component.ts
++++ b/libs/ui/components/src/lib/expandable-text/expandable-text.component.ts
+@@ -118,7 +118,6 @@
+         // follows (5-FICHES-LIRE-LA-SUITE-1RE-IMAGE-F4).
+         afterRenderEffect({
+             read: () => {
+-                this.text();
+                 const el = this.textEl()?.nativeElement;
+                 if (!el) return;
+ 

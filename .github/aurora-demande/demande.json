@@ -1,33 +1,112 @@
 {
- "source": "59bacdeaa4657c94d3978caefee3ccdc10101b5e",
+ "source": "4f15b3729d9916ae8bc96e2061f76d1e995adfec",
  "lots": [
-  "f1",
-  "gel.cjs"
+  "commit",
+  "lire-suite.json"
  ],
- "base": "311db4d06cc5db229b497ce35eedbb82cd75ed07",
- "copie": "f1",
+ "base": "b776e06b88961b8d2f3b8a40576b8a927fe9ad1e",
+ "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/workers/worker-performance-capture.concurrency.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-capture.histogram.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-capture.resilience.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-capture.spec.ts"
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-episode-playback-session-key.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-download-metadata.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-download.adapter.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-episode-titles.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-position-compatibility.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-quick-start.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-resume.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-tmdb-seasons.service.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.back-navigation.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.detail-loading.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.playback-session-key.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.position-compatibility.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.resume.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.season-watch.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.sheet-look.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.spillover-prefetch.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.tmdb-facets.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.tmdb-season.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-watch-toggle.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/season-descriptions.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/season-posters.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-resume-target.token.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.player-title.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.season-watch.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-download-metadata.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-own-selection.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/xtream-series-download.adapter.spec.ts",
+   "libs/ui/components/src/lib/expandable-text/expandable-text.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-info-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-item-look.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-item.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-meta-state.util.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-meta.util.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-phone.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-search.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-skeleton.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-utils.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container-look.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.episode-search.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.meta-state.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.progress-colour.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-picker.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-watch.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.series-watch.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-description.util.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-disk-actions.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-tabs.phone.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-watch-toggle.util.spec.ts"
   ],
   "fausses": [
    {
-    "id": "gel-1",
+    "id": "lire-suite-texte-code-d-avant",
     "specs": [
-     "apps/electron-backend/src/app/workers/worker-performance-capture.concurrency.spec.ts"
+     "libs/ui/components/src/lib/expandable-text/expandable-text.component.spec.ts"
     ],
-    "tombe": "measures a real 20ms event-loop block through condition-based arming, the process held up past the deadline at each poll",
-    "dit": "le compteur lu avant la fin du tour"
+    "tombe": "shows the toggle in the very render that draws a long text",
+    "dit": ""
+   },
+   {
+    "id": "lire-suite-texte-pas-suivi",
+    "specs": [
+     "libs/ui/components/src/lib/expandable-text/expandable-text.component.spec.ts"
+    ],
+    "tombe": "shows the toggle in the very render that draws a long text",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/workers/worker-performance-capture.concurrency.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-capture.runtime.ts"
+   "libs/ui/components/src/lib/expandable-text/expandable-text.component.spec.ts",
+   "libs/ui/components/src/lib/expandable-text/expandable-text.component.ts"
   ]
  }
 }

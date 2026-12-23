@@ -2,7 +2,7 @@ name: 'Aurora — tous les essais'
 
 # Aurora est fondé sur IPTVnator (licence MIT, voir LICENSE.md ; le nom et le logo d'IPTVnator ne sont pas les nôtres :
 # TRADEMARK.md). Ce dépôt est un instantané du code : `master` (après chaque passage et la nuit) et la branche de chaque
-# fenêtre qui code, f1 à f5 (son travail, avant master) ; chaque envoi rejoue ici TOUS les essais (lint, types, jest,
+# fenêtre qui code, f1 à f8 (son travail, avant master) ; chaque envoi rejoue ici TOUS les essais (lint, types, jest,
 # les e2e web et Electron) sur les serveurs de GitHub, à la place du PC.
 # Adapté de .github/workflows/e2e-tests.yaml d'IPTVnator : Windows seul (l'app tourne sous Windows, et les captures de
 # référence des e2e web sont celles de win32), et plus de tranches pour Electron (103 min d'un bout à l'autre à 1 worker).
@@ -20,6 +20,9 @@ on:
             - f3
             - f4
             - f5
+            - f6
+            - f7
+            - f8
     workflow_dispatch:
 
 # Un envoi par tâche passée (C621 C, Hugo, 22 déc. 2026 à 00:12) : chaque instantané garde SON run entier, jamais annulé par

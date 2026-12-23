@@ -1,98 +1,126 @@
-diff --git a/apps/electron-backend/src/app/workers/worker-performance-capture.concurrency.spec.ts b/apps/electron-backend/src/app/workers/worker-performance-capture.concurrency.spec.ts
-index 9030597c..ab21a14c 100644
---- a/apps/electron-backend/src/app/workers/worker-performance-capture.concurrency.spec.ts
-+++ b/apps/electron-backend/src/app/workers/worker-performance-capture.concurrency.spec.ts
-@@ -7,23 +7,13 @@ import {
-     startWorkerPerformanceCapture,
-     type WorkerPerformanceCapture,
- } from './worker-performance-capture';
--import type { WorkerPerformanceCaptureRuntime } from './worker-performance-capture.model';
--import { DEFAULT_WORKER_PERFORMANCE_RUNTIME } from './worker-performance-capture.runtime';
- import { createFakeRuntime } from './worker-performance-capture.test-harness';
- 
- const PROFILING_ENV = 'IPTVNATOR_PERF_WORKER_PROFILING';
- 
- const BLOCK_DURATION_MS = 20;
--const HELD_UP_MS = 60;
- const REAL_TIMER_TEST_TIMEOUT_MS = 30_000;
- 
--function holdUpTheProcess(durationMs: number): void {
--    const startedAt = performance.now();
--    while (performance.now() - startedAt < durationMs) {
--        // Nothing else runs meanwhile, as on a machine that is too busy.
--    }
--}
--
- describe('worker performance capture concurrency and real timers', () => {
-     const originalProfilingValue = process.env[PROFILING_ENV];
- 
-@@ -83,38 +73,28 @@ describe('worker performance capture concurrency and real timers', () => {
-         expect(activeCaptures.size).toBe(0);
+diff --git a/libs/ui/components/src/lib/expandable-text/expandable-text.component.spec.ts b/libs/ui/components/src/lib/expandable-text/expandable-text.component.spec.ts
+index 51869226..ec6440d3 100644
+--- a/libs/ui/components/src/lib/expandable-text/expandable-text.component.spec.ts
++++ b/libs/ui/components/src/lib/expandable-text/expandable-text.component.spec.ts
+@@ -12,7 +12,6 @@ describe('ExpandableTextComponent', () => {
+             writable: true,
+             value: originalResizeObserver,
+         });
+-        jest.restoreAllMocks();
      });
  
--    it.each<[string, WorkerPerformanceCaptureRuntime | undefined]>([
--        ['', undefined],
--        [
--            ', the process held up past the deadline at each poll',
--            {
--                ...DEFAULT_WORKER_PERFORMANCE_RUNTIME,
--                scheduleTimeout: (callback, delayMs) => {
--                    DEFAULT_WORKER_PERFORMANCE_RUNTIME.scheduleTimeout(
--                        callback,
--                        delayMs
--                    );
--                    holdUpTheProcess(HELD_UP_MS);
--                },
+     beforeEach(async () => {
+@@ -39,40 +38,37 @@ describe('ExpandableTextComponent', () => {
+         expect(host.querySelector('.expandable-text__toggle')).toBeNull();
+     });
+ 
+-    // 5-FICHES-LIRE-LA-SUITE-1RE-IMAGE-F4: one render each time, and no
+-    // observer to put it right afterwards.
+-    it('shows the toggle in the very render that draws a long text, drops it with a short one, and expands on click', () => {
+-        // Simulate clamped overflow (JSDOM reports zero heights by default):
+-        // only the text already drawn has a height.
+-        jest.spyOn(
+-            Element.prototype,
+-            'scrollHeight',
+-            'get'
+-        ).mockImplementation(function (this: Element) {
+-            return this.textContent?.includes('long') ? 120 : 48;
+-        });
+-        jest.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(
+-            48
+-        );
+-        const host = fixture.nativeElement as HTMLElement;
+-        const toggle = () =>
+-            host.querySelector<HTMLButtonElement>('.expandable-text__toggle');
+-
+-        fixture.detectChanges();
+-        expect(toggle()?.textContent).toContain('SHOW_MORE');
+-
+-        fixture.componentRef.setInput('text', 'Short');
++    it('shows the toggle when the text overflows and expands on click', () => {
+         fixture.detectChanges();
+-        expect(toggle()).toBeNull();
+ 
++        // Simulate clamped overflow (JSDOM reports zero heights by default)
++        // and retrigger the measuring effect via a text change.
++        const paragraph = (
++            fixture.nativeElement as HTMLElement
++        ).querySelector('.expandable-text') as HTMLElement;
++        Object.defineProperty(paragraph, 'scrollHeight', {
++            value: 120,
++            configurable: true,
++        });
++        Object.defineProperty(paragraph, 'clientHeight', {
++            value: 48,
++            configurable: true,
++        });
+         fixture.componentRef.setInput('text', 'Some even longer description');
+         fixture.detectChanges();
+-        expect(toggle()?.textContent).toContain('SHOW_MORE');
+ 
+-        toggle()?.click();
++        const toggle = (fixture.nativeElement as HTMLElement).querySelector(
++            '.expandable-text__toggle'
++        ) as HTMLButtonElement;
++        expect(toggle).toBeTruthy();
++        expect(toggle.textContent).toContain('SHOW_MORE');
++
++        toggle.click();
+         fixture.detectChanges();
+ 
+         expect(fixture.componentInstance.isExpanded()).toBe(true);
+-        expect(host.textContent).toContain('SHOW_LESS');
++        expect(
++            (fixture.nativeElement as HTMLElement).textContent
++        ).toContain('SHOW_LESS');
+     });
+ });
+diff --git a/libs/ui/components/src/lib/expandable-text/expandable-text.component.ts b/libs/ui/components/src/lib/expandable-text/expandable-text.component.ts
+index b7800340..a18c7d96 100644
+--- a/libs/ui/components/src/lib/expandable-text/expandable-text.component.ts
++++ b/libs/ui/components/src/lib/expandable-text/expandable-text.component.ts
+@@ -2,7 +2,7 @@ import {
+     Component,
+     DestroyRef,
+     ElementRef,
+-    afterRenderEffect,
++    effect,
+     inject,
+     input,
+     signal,
+@@ -112,24 +112,18 @@ export class ExpandableTextComponent {
+     private resizeObserver?: ResizeObserver;
+ 
+     constructor() {
+-        // After the render, never a plain `effect`: that one runs before the
+-        // template draws the new text, so it measured the one before (none,
+-        // the first time) and the toggle came one image late, pushing what
+-        // follows (5-FICHES-LIRE-LA-SUITE-1RE-IMAGE-F4).
+-        afterRenderEffect({
+-            read: () => {
+-                this.text();
+-                const el = this.textEl()?.nativeElement;
+-                if (!el) return;
++        effect(() => {
++            this.text();
++            const el = this.textEl()?.nativeElement;
++            if (!el) return;
+ 
+-                // untracked: measureOverflow reads isExpanded(); tracking it
+-                // would re-run this effect (and rebuild the ResizeObserver)
+-                // on every toggle click.
+-                untracked(() => {
+-                    this.measureOverflow(el);
+-                    this.observeOverflow(el);
+-                });
 -            },
--        ],
--    ])(
--        'measures a real 20ms event-loop block through condition-based arming%s',
--        async (_when, runtime) => {
-+    it(
-+        'measures a real 20ms event-loop block through condition-based arming',
-+        async () => {
-             process.env[PROFILING_ENV] = '1';
--            // Another timer already waiting: Node's come before the histogram's.
--            setTimeout(() => undefined, 1);
++            // untracked: measureOverflow reads isExpanded(); tracking it
++            // would re-run this effect (and rebuild the ResizeObserver) on
++            // every toggle click.
++            untracked(() => {
++                this.measureOverflow(el);
++                this.observeOverflow(el);
++            });
+         });
  
-             // No `enabled` override: the env variable is the opt-in under test.
--            const capture = startWorkerPerformanceCapture({ runtime });
-+            const capture = startWorkerPerformanceCapture();
- 
-             expect(capture).not.toBeNull();
- 
-             await armWorkerPerformanceCapture(capture);
-             const execution = await executeWithWorkerPerformanceCapture(
-                 capture,
--                // This deliberate block is the behavior under measurement.
--                async () => holdUpTheProcess(BLOCK_DURATION_MS)
-+                async () => {
-+                    const blockStartedAt = performance.now();
-+                    while (
-+                        performance.now() - blockStartedAt <
-+                        BLOCK_DURATION_MS
-+                    ) {
-+                        // This deliberate block is the behavior under measurement.
-+                    }
-+                }
-             );
- 
-             expect(execution.success).toBe(true);
-diff --git a/apps/electron-backend/src/app/workers/worker-performance-capture.runtime.ts b/apps/electron-backend/src/app/workers/worker-performance-capture.runtime.ts
-index ae66ce21..15c0a430 100644
---- a/apps/electron-backend/src/app/workers/worker-performance-capture.runtime.ts
-+++ b/apps/electron-backend/src/app/workers/worker-performance-capture.runtime.ts
-@@ -28,12 +28,8 @@ export const DEFAULT_WORKER_PERFORMANCE_RUNTIME: WorkerPerformanceCaptureRuntime
-         readEventLoopUtilization: () => performance.eventLoopUtilization(),
-         readMonotonicMs: () => performance.now(),
-         readThreadCpuUsage: readRuntimeThreadCpuUsage(),
--        // Read once the turn's timers have all run: with a timer already
--        // waiting and the process held up, Node's come before the histogram's,
--        // and two polls saw a single one of its two ticks
--        // (5-MESURE-DU-MOTEUR-RATEE-SI-GEL-F1).
-         scheduleTimeout: (callback, delayMs) => {
--            setTimeout(() => setImmediate(callback), delayMs);
-+            setTimeout(callback, delayMs);
-         },
-     };
- 
+         this.destroyRef.onDestroy(() => this.resizeObserver?.disconnect());
