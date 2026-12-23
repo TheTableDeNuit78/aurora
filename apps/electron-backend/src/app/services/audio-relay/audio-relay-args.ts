@@ -143,10 +143,6 @@ export const AUDIO_RELAY_FRAGMENT_MICROSECONDS = 250000;
  *   picture without blocks.
  * - `main`, `yuv420p`: never High 10 nor 4:2:2 from such a source, which
  *   Chromium does not decode. `-crf 20`: close to the source.
- * - A keyframe every 2 s of film, whatever its frame rate: x264 alone writes
- *   one every 250 frames, and a jump inside what the relay kept
- *   (`audio-relay-kept.ts`) decodes for nothing all that lies between the
- *   keyframe before it and its second.
  */
 const CONVERTED_VIDEO_ARGS: readonly string[] = [
     '-c:v',
@@ -163,8 +159,6 @@ const CONVERTED_VIDEO_ARGS: readonly string[] = [
     'yuv420p',
     '-crf',
     '20',
-    '-force_key_frames',
-    'expr:gte(t,n_forced*2)',
 ];
 
 /**
@@ -210,20 +204,12 @@ function soundMap(sounds: AudioRelaySounds): string {
  * Everything up to the output: the source read from `start`, its picture
  * copied — re-wrapped, `rewrapVideo`, or converted, `convertVideo` —, its
  * sounds ({@link AudioRelaySounds}) in AAC stereo.
- *
- * `endsWhenCut` (3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1): ffmpeg does not
- * connect again by itself. Its provider keeps the most recent connection:
- * asked again 2 to 28 ms after a cut (measured on 22 Dec 2026,
- * `notes/fenetre-1-22dec/film-coupe/sonde-ffmpeg.txt`), it cut in turn the
- * parent of Hugo's who had just taken the account's place (#2628), and the
- * player never knew. The stream ends there; the player asks the account.
  */
 function relayInputArgs(
     source: AudioRelaySource,
     start: number,
     sounds: AudioRelaySounds = false,
-    video: 'copy' | 'rewrap' | 'convert' = 'copy',
-    endsWhenCut = false
+    video: 'copy' | 'rewrap' | 'convert' = 'copy'
 ): string[] {
     const args = [
         '-hide_banner',
@@ -235,16 +221,14 @@ function relayInputArgs(
 
     // A dropped connection resumes where it stopped instead of ending the
     // film; ffmpeg gives up after 5 s of failed retries.
-    if (!endsWhenCut) {
-        args.push(
-            '-reconnect',
-            '1',
-            '-reconnect_streamed',
-            '1',
-            '-reconnect_delay_max',
-            '5'
-        );
-    }
+    args.push(
+        '-reconnect',
+        '1',
+        '-reconnect_streamed',
+        '1',
+        '-reconnect_delay_max',
+        '5'
+    );
 
     // Before `-i`: ffmpeg asks the server for that byte range instead of
     // reading the film up to it.
@@ -285,15 +269,12 @@ function relayInputArgs(
  *
  * `source.convertVideo` (C367 C): the picture converted, not copied;
  * `source.rewrapVideo` (3R-DBZ-NAL-3-OCTETS): copied, re-wrapped.
- * `endsWhenCut`: see {@link relayInputArgs}; the player's own runs, on an
- * account (`AudioRelayServerDeps.endsWhenCut`).
  */
 export function buildAudioRelayArgs(
     source: AudioRelaySource,
     startSeconds = 0,
     sounds: AudioRelaySounds = false,
-    subtitleTracks: readonly AudioRelaySubtitleTrack[] = [],
-    endsWhenCut = false
+    subtitleTracks: readonly AudioRelaySubtitleTrack[] = []
 ): string[] {
     const start = normalizeRelayStart(startSeconds);
     const video =
@@ -303,7 +284,7 @@ export function buildAudioRelayArgs(
               ? 'rewrap'
               : 'copy';
     return [
-        ...relayInputArgs(source, start, sounds, video, endsWhenCut),
+        ...relayInputArgs(source, start, sounds, video),
         // A fragment at each keyframe AND at least every 0.25 s of film.
         '-frag_duration',
         String(AUDIO_RELAY_FRAGMENT_MICROSECONDS),

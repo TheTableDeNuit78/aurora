@@ -229,7 +229,7 @@ describe('UnifiedHistoryDaysComponent — the history on a phone held upright', 
         );
     });
 
-    it('rounds the bin to 30 px, its touch area to 44 px', () => {
+    it('rounds the bin to 30 px, 48 px under the finger', () => {
         const bin = phone('.hist-row .hist-remove');
         for (const rule of [
             'position: relative;',
@@ -243,10 +243,10 @@ describe('UnifiedHistoryDaysComponent — the history on a phone held upright', 
         ]) {
             expect(bin).toContain(rule);
         }
-        const area = phone('.hist-row .hist-remove::before');
+        const area = phone('.hist-row .hist-remove::after');
         expect(area).toContain('position: absolute;');
-        expect(area).toContain('inset: -7px;');
-        expect(px(bin, 'width') - 2 * px(area, 'inset')).toBe(44);
+        expect(area).toContain('width: max(100%, 48px);');
+        expect(area).toContain('height: max(100%, 48px);');
     });
 
     it('starts the grey rows where the first day’s first row will', () => {

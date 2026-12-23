@@ -173,11 +173,6 @@ async function main() {
             { content_id: 10, playlist_id: 'p', position: 12 },
         ]);
         assert.equal((await favorites())[0].position, 12);
-        // A star clicked before the favorites were read may write one saved
-        // already: its row, its date and its place stay.
-        const kept = await db.select().from(schema.favorites);
-        await addFavorite(db, 10, 'p');
-        assert.deepEqual(await db.select().from(schema.favorites), kept);
         await removeFavorite(db, 10, 'p');
         assert.deepEqual(await favorites(), []);
         await addFavorite(db, 1, 'p');

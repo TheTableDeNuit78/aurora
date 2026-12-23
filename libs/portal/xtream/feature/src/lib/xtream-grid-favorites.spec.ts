@@ -135,15 +135,7 @@ describe('injectXtreamGridFavorites', () => {
         grid.toggle({ xtream_id: 13, title: 'Dune' });
         await settle();
 
-        // The store writes what this star shows since the click.
-        expect(toggleFavorite).toHaveBeenCalledWith(
-            13,
-            'account-1',
-            'movie',
-            undefined,
-            undefined,
-            true
-        );
+        expect(toggleFavorite).toHaveBeenCalledWith(13, 'account-1', 'movie');
         expect([...(grid.ids() ?? [])]).toEqual(['11', '12', '13']);
         expect(notify).toHaveBeenCalledWith({
             playlistId: 'account-1',

@@ -83,13 +83,6 @@ export class HtmlVideoElementSession {
     private played = false;
     private jumping = false;
     /**
-     * 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: a cut relay restarts, no
-     * picture yet. Its load() leaves one `timeupdate` behind, once play() was
-     * asked: read as a film that plays, it ended « Reconnexion… » at once, and
-     * its 20 s limit with it (`CUT_RESTART_OPENING_MS`).
-     */
-    private restarting = false;
-    /**
      * 3R-SAUT-BLOQUE-SANS-MESSAGE-F4: the count of a stuck film (see
      * {@link STALL_NOTICE_SECONDS}), and whether this stop was said.
      */
@@ -143,7 +136,6 @@ export class HtmlVideoElementSession {
     private readonly handlePlaying = (): void => {
         this.played = true;
         this.jumping = false;
-        this.restarting = false;
         this.stopStallCount();
         this.stallSaid = false;
         this.clearPlaybackIssue();
@@ -260,7 +252,7 @@ export class HtmlVideoElementSession {
     private readonly handleTimeUpdate = (): void => {
         const video = this.config.video;
         this.config.emitTimeUpdate(
-            this.timeReport(!video.paused && !video.seeking && !this.restarting)
+            this.timeReport(!video.paused && !video.seeking)
         );
     };
 
@@ -282,8 +274,8 @@ export class HtmlVideoElementSession {
         this.stopStallCount();
         // The relay's stream ended, not the film: no next episode, no film
         // written as finished (3R-TEL-REPRISE-1MIN-F4).
-        this.restarting = this.config.restartCutStream?.() ?? false;
-        if (!this.restarting) this.config.emitPlaybackEnded();
+        if (this.config.restartCutStream?.()) return;
+        this.config.emitPlaybackEnded();
     };
 
     private readonly listeners: ReadonlyArray<
@@ -346,7 +338,6 @@ export class HtmlVideoElementSession {
     newPlayback(): void {
         this.played = false;
         this.jumping = false;
-        this.restarting = false;
         // Its first frame (`playing`) lets its stop be said again.
         this.stopStallCount();
     }
@@ -375,10 +366,7 @@ export class HtmlVideoElementSession {
                 : report.currentTime,
             durationSeconds: report.duration,
             positionBuffered: isBuffered(video.buffered, video.currentTime),
-            // The element is paused at its end too: nobody paused it.
-            ...(this.played && video.paused && !video.ended
-                ? { paused: true as const }
-                : {}),
+            ...(this.played && video.paused ? { paused: true as const } : {}),
         };
     }
 

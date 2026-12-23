@@ -1,6 +1,5 @@
 import type Hls from 'hls.js';
 import type { PlayerTrack } from '../player-controls/player-controls.model';
-import type { SubtitleFrameRate } from '../player-controls/subtitle-style';
 import type { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
 import type { ExternalSubtitleFile } from './external-subtitle-cues.util';
 import { WebVideoExternalSubtitles } from './web-video-external-subtitles';
@@ -336,15 +335,6 @@ export class WebVideoSourceTracks {
             this.externalSubtitles.hasSelectedTrack() ||
             this.config.filmSubtitles?.isShowing?.() === true
         );
-    }
-
-    /** Idea 19: a loaded file's only — the film's own lines fit the film. */
-    getSubtitleFrameRate(): SubtitleFrameRate | undefined {
-        return this.externalSubtitles.getFrameRate();
-    }
-
-    setSubtitleFrameRate(rate: SubtitleFrameRate): void {
-        this.externalSubtitles.setFrameRate(rate);
     }
 
     private passDelayToFilm(): void {

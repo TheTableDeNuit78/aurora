@@ -278,10 +278,10 @@ describe('WebVideoFilmSubtitles: the panel subtitle delay (C291 b)', () => {
         expect(cueOf(french, 'Soixante-dix').startTime).toBe(42);
     });
 
-    it('4. +0.1 s then −0.1 s puts the line back at exactly its seconds', async () => {
+    it('4. +0.5 s then −0.5 s puts the line back at exactly its seconds', async () => {
         const { french } = await startFrench(0, [line(10, 12, 'Dix')]);
         film.setDelay(SUBTITLE_DELAY_STEP_SECONDS);
-        expect(cueOf(french, 'Dix').startTime).toBe(10.1);
+        expect(cueOf(french, 'Dix').startTime).toBe(10.5);
 
         film.setDelay(
             SUBTITLE_DELAY_STEP_SECONDS - SUBTITLE_DELAY_STEP_SECONDS
@@ -304,7 +304,7 @@ describe('WebVideoFilmSubtitles: the panel subtitle delay (C291 b)', () => {
             delay = clampSubtitleDelay(delay + SUBTITLE_DELAY_STEP_SECONDS);
             film.setDelay(delay);
         }
-        expect(cueOf(french, 'Bonjour').startTime).toBeCloseTo(1.705, 9);
+        expect(cueOf(french, 'Bonjour').startTime).toBeCloseTo(4.505, 9);
 
         for (let step = 0; step < 7; step += 1) {
             delay = clampSubtitleDelay(delay - SUBTITLE_DELAY_STEP_SECONDS);

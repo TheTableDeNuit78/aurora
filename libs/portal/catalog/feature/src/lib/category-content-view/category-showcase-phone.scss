@@ -9,17 +9,20 @@
 
 @use '../../../../../../ui/styles/showcase-phone-geometry' as geometry;
 @use '../../../../../../ui/styles/skeleton-shimmer' as shimmer;
+@use '../../../../../../ui/styles/touch-zone';
 
 // One row of pills that slides sideways (`.pastilles`), 8px apart, with no
 // scroll bar: the tools', and the categories' above them. A mixin writes no
-// rule of its own: each row writes it inside the phone's query.
+// rule of its own: each row writes it inside the phone's query. The 7px above
+// and below are the pills' room under the finger, given back to the page.
 @mixin pill-row {
     display: flex;
     flex: 1 0 100%;
     align-items: center;
     gap: 8px;
     min-width: 0;
-    padding-bottom: 2px;
+    margin-block: -7px -5px;
+    padding-block: 7px;
     overflow-x: auto;
     scrollbar-width: none;
 
@@ -32,8 +35,10 @@
     }
 }
 
-// Each pill 34px high and round (`.pastille`).
+// Each pill 34px high and round (`.pastille`), 48 under the finger.
 @mixin pill {
+    @include touch-zone.zone;
+    position: relative;
     box-sizing: border-box;
     height: 34px;
     padding-inline: 14px;
@@ -191,6 +196,8 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
             padding: 2px;
 
             button {
+                @include touch-zone.zone(100%);
+                position: relative;
                 height: 28px;
             }
         }

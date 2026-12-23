@@ -452,13 +452,11 @@ describe('registerAudioRelayEvents', () => {
         expect(event.sender.listenerCount('destroyed')).toBe(0);
     });
 
-    it("the player's relay writes every sound track and the film's subtitles, keeps what it converted, and never takes a cut film's place back by itself (the TV's, built in cast.events, sets none of them)", () => {
+    it("the player's relay writes every sound track and the film's subtitles (the TV's, built in cast.events, sets neither)", () => {
         const deps = (audioRelay as unknown as { deps: AudioRelayServerDeps })
             .deps;
         expect(deps.everyAudioTrack).toBe(true);
         expect(deps.filmSubtitles).toBe(true);
-        expect(deps.keepConverted).toBe(true);
-        expect(deps.endsWhenCut).toBe(true);
     });
 
     it("3R-SAUT-BLOQUE-RELAIS-F4: the player's relay asks the source's server, for real", async () => {

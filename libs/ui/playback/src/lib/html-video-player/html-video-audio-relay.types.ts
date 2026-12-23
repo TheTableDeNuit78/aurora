@@ -54,11 +54,6 @@ export interface HtmlVideoAudioRelayConfig {
      */
     readonly sourceUnreachable?: (url: string) => Promise<boolean>;
     readonly onSourceUnreachable?: (url: string) => void;
-    /**
-     * 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: the stream of a film read on
-     * an account was cut; nothing restarts before `resumeCut`.
-     */
-    readonly onCut?: (url: string) => void;
 }
 
 export interface ActiveRelay {
