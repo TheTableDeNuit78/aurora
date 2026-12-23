@@ -469,55 +469,12 @@ available after restart and after the source archive expires.
   asked again every 30 s. At the start, this app's own streams that stopped
   less than 6 min ago (`streams-let-go.ts`: the PC, the phone, the downloads)
   are taken out, since the provider still counts them; after a cut, nothing
-  is. A connection this app relaunched because it was slow, still receiving,
-  is no cut: its own place is taken out, and no answer lets it go on. Once the
-  account was full without what is ours, somebody came: only what stops after
-  that is taken out. An account that does not say its places never makes a
-  download wait; one that does not answer lets a start go, and counts as a
-  stalled attempt after a cut. A clean short answer asks nothing: it is the
-  server's own cap. An archive without an announced size that ends before it is
-  whole counts as cut; a cut that falls between two packets cannot be told from
-  its end.
+  is. An account that does not say its places never makes a download wait; one
+  that does not answer lets a start go, and counts as a stalled attempt after
+  a cut. A clean short answer asks nothing: it is the server's own cap.
 - Retained `filePath`s recorded in the database stay usable after the user switches download folders — resume/retry of a retained row does not re-require the folder to be the current selection. Fresh downloads still authorize against the currently selected folder.
 - Startup recovery recognizes a finalization that crashed between creating the final file and committing the row (`downloading` row, no partial, final file present with the recorded size) and marks it `completed` instead of failing it and orphaning the file.
 - Pause/resume is covered end to end by `apps/electron-backend-e2e/src/downloads.e2e.ts`: a throttled Range-capable mock server verifies the paused `.part` on disk, the `Range`/`If-Range` resume request, and byte-exact assembly of the final file. Automatic reconnects are covered by `apps/electron-backend-e2e/src/download-reliability.e2e.ts`: a validator-carrying interrupting server must complete without a manual Retry via `Range`/`If-Range`, and a validator-less interrupting server must complete through the rewound overlap-verification `Range` request. Both fixtures hold the response until the test observes the exact prefix in the `.part` file, then reset the connection. A timer after the server write does not prove the prefix reached disk and makes exact resume-offset assertions nondeterministic across platforms.
-- Disk room (idea 132, `download-disk-space.ts`). Once the answer states its
-  size, and before the `.part` is opened, what is still to come must fit
-  beside a reserve (512 MiB, or 2 % of a small disk: the app's own database is
-  usually on the same one). During the transfer the free space is read every
-  2 s, and under half the reserve the answer is stopped before the disk itself
-  is full. In both cases, and when the disk refuses a write for want of room,
-  the row becomes `paused` rather than `failed`, its bytes and validator kept;
-  its `errorMessage` is `DOWNLOAD_WAITS_FOR_SPACE (<free bytes needed>)`
-  (`download-space-wait.ts`), so the wait outlives a restart without a column
-  of its own, and a pause by hand ends it. A disk that refuses with room to
-  spare (a quota, a failing disk) keeps the retained failure: resumed on its
-  own, it would fail in a loop. A disk that cannot tell its free space refuses
-  nothing. A film over 4 GB on a FAT32 disk is refused before its first byte
-  (`DOWNLOAD_TOO_LARGE_FOR_DISK`): the empty `.part` is given that size for a
-  moment, and the disk itself says no.
-- The renderer resumes those rows, never the engine, which does not know
-  whether a film is playing: started then, a download would take the only place
-  of a one-connection plan and cut the film. `DownloadWatch` (loaded by
-  `DownloadWaits` with the first waiting row, not at startup) asks `DOWNLOADS_DISK_SPACE` every 20 s
-  and when the window regains focus, skips its turn while
-  `DownloadPlaceService.taken` is set by `PlaybackDownloadPauseService`, and
-  resumes the rows whose disk has the room again, in queue order. The same call
-  gives the free space shown beside the download folder. Replay (catch-up)
-  downloads keep their own rule: they always restart from the beginning.
-- A failure that may pass (idea 136, `download-retries.ts`): connection cut,
-  provider out of reach or refusing for now. The same `DownloadWatch` retries
-  the row after 1, 5, 30 then 120 minutes, never while a film plays nor without
-  a network, and at once when the network comes back. A try that brought the
-  file further than it ever was starts the count again; after four that did
-  not, the row waits for a click. Only what fails while the app runs counts:
-  the first list read holds the failures of earlier sessions. Never retried: a
-  film the provider no longer has (404, 410), its message in place of the film,
-  a disk failure, an archive. The times live in memory
-  (`DownloadsService.retryTimes`), not in the database. The list says the
-  reason and the time, a reason it does not know as a plain failure with the
-  engine's own words in the tooltip, and « Tout réessayer » (from two failed
-  rows) goes through each row's own retry.
 - The OS downloads path is always authorized. A custom folder becomes
   authorized only after native folder selection, and the main process persists
   that selection under Electron `userData`. Renderer settings may display the
@@ -547,5 +504,5 @@ the renderer has nothing to ask the preload about recordings.
 
 Keeping the backend queue, IPC handlers, shared schema, and renderer signals
 synchronized minimizes drift between platform rules and the UI. Future work
-might cover queue reordering, bulk pause/cancel actions, or playback
-analytics.
+might cover queue reordering, bulk pause/cancel actions, disk-free space
+telemetry, or playback analytics.

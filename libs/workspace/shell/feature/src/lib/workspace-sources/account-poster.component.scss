@@ -107,7 +107,8 @@
 }
 
 .state__dot--alive {
-    animation: account-alive 2.2s ease-in-out infinite;
+    // Three beats, then lit and still (as Direct's tiles).
+    animation: account-alive 2.2s ease-in-out 3;
 }
 
 // `.btn` at `10px 22px`: the light pill, 15 px, 600; white under the mouse.

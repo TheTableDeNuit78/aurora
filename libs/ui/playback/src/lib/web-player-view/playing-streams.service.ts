@@ -15,13 +15,17 @@ import {
     StreamProbeService,
     TvCastService,
 } from '@iptvnator/services';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
     AURORA_ELSEWHERE_LOST_GLOBAL,
     AURORA_ELSEWHERE_PLAYING_EVENT,
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
+    AURORA_PLAYING_DEVICE_KEY,
+    AURORA_PLAYING_DEVICE_PATTERN,
+    AURORA_PLAYING_EXCEPT_QUERY,
     AURORA_PLAYING_MAX_STOPPED,
+    AURORA_PLAYING_PATH,
     AURORA_PLAYING_STOPPED_MS,
-    parseAuroraElsewhereStops,
     parseAuroraPlayingStopped,
     parseAuroraPlayingUrls,
     type AuroraElsewhereStop,
@@ -29,8 +33,6 @@ import {
 import { firstValueFrom, timeout } from 'rxjs';
 import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
 import { readElsewhereStops, readElsewhereUrls } from './elsewhere-globals';
-import { pcStopsUrl } from './pc-stops-url';
-import { PlaceLosses } from './place-losses';
 import { refusedAtFirstRequest } from './refused-at-first-request';
 import {
     readStoppedStreams,
@@ -92,8 +94,6 @@ export class PlayingStreamsService {
     private readonly refusedIds = new Map<number, number | null>();
     /** The players whose place the provider took back ({@link placeLost}). */
     private readonly lostIds = new Set<number>();
-    /** The places lost a moment ago, wherever: {@link noteLoss}. */
-    readonly losses = new PlaceLosses();
     /** This app's stops, the last run's included: read once, at the start. */
     private stopped: StoppedStream[] = readStoppedStreams(Date.now());
     /** One more at each stop counted (C407 D: the PC tells its server). */
@@ -197,14 +197,7 @@ export class PlayingStreamsService {
                     playing.length
                         ? tellServer(stops, playing)
                         : tellServer(stops)
-                )
-                    // Its answer: the downloads the provider cut.
-                    .then((cut) =>
-                        parseAuroraElsewhereStops(cut).forEach(({ url, at }) =>
-                            this.noteLoss(url, at)
-                        )
-                    )
-                    .catch(() => undefined);
+                ).catch(() => undefined);
             };
             const readingKey = computed(() => this.reading().join('\n'));
             const pullingKey = computed(() => pulling().join('\n'));
@@ -297,28 +290,30 @@ export class PlayingStreamsService {
     placeLost(url: string): void {
         this.answers.delete(url);
         this.markPlace(url, (id) => this.lostIds.add(id));
-        this.noteLoss(url);
-    }
-
-    /**
-     * 3R-PLACE-PERDUE-ARRETS-D-AVANT-F1: a stream of Hugo's lost its place at
-     * `at` — a film here ({@link placeLost}), on his phone, a download. This
-     * app's stops from before on that account go ({@link PlaceLosses}).
-     */
-    noteLoss(url: string, at = Date.now()): void {
-        if (!this.losses.note({ url, at })) return;
-        this.stopped = this.stopped.filter((stop) =>
-            this.losses.mayCount(stop)
-        );
-        this.stopCount.update((count) => count + 1);
-        this.save();
     }
 
     placeBack(url: string): void {
         this.markPlace(url, (id) => this.lostIds.delete(id));
     }
 
-    /** The addresses the players show now without a place ({@link placeLost}). */
+    /**
+     * APK-MOBILE.md, 3.19: the phone app, hidden, closed the channel a player
+     * still shows. It holds no place any more — the next start asks for one —,
+     * and its stop counts from now as any other. {@link placeBack}: the player
+     * opens it again.
+     */
+    letGo(url: string, nowMs: number = Date.now()): void {
+        this.markPlace(url, (id) => {
+            if (!this.holdsPlace(id)) return;
+            this.stopped.push({ url, at: nowMs });
+            this.lostIds.add(id);
+        });
+    }
+
+    /**
+     * The addresses the players show now without a place ({@link placeLost},
+     * {@link letGo}).
+     */
     lostUrls(): string[] {
         return [...this.playing]
             .filter(([id]) => this.lostIds.has(id))
@@ -336,8 +331,7 @@ export class PlayingStreamsService {
 
     /**
      * The addresses this app let go less than `withinMs` ago: one per player
-     * stop, then one per stream a probe opened (`openedSince`). None from
-     * before a place was lost on its account ({@link noteLoss}).
+     * stop, then one per stream a probe opened (`openedWithin`).
      */
     stoppedWithin(withinMs: number, nowMs: number): string[] {
         this.stopped = this.stopped.filter(
@@ -345,14 +339,8 @@ export class PlayingStreamsService {
         );
         return [
             ...this.stopped.map((stop) => stop.url),
-            ...this.probed(withinMs, nowMs).map((stream) => stream.url),
+            ...this.probes.openedWithin(withinMs, nowMs),
         ];
-    }
-
-    private probed(withinMs: number, nowMs: number) {
-        return this.probes
-            .openedSince(withinMs, nowMs)
-            .filter((stream) => this.losses.mayCount(stream));
     }
 
     /**
@@ -363,7 +351,7 @@ export class PlayingStreamsService {
     stopsWithin(withinMs: number, nowMs: number): AuroraElsewhereStop[] {
         return [
             ...this.stopped.filter((stop) => nowMs - stop.at < withinMs),
-            ...this.probed(withinMs, nowMs),
+            ...this.probes.openedSince(withinMs, nowMs),
         ]
             .map(({ url, at }) => ({ url, at }))
             .sort((a, b) => a.at - b.at);
@@ -485,7 +473,9 @@ export class PlayingAnywhereService {
     private readonly elsewhere = signal<readonly string[]>(
         readElsewhereUrls(AURORA_ELSEWHERE_PLAYING_GLOBAL)
     );
-    private readonly elsewhereLost = signal<readonly string[]>([]);
+    private readonly elsewhereLost = signal<readonly string[]>(
+        readElsewhereUrls(AURORA_ELSEWHERE_LOST_GLOBAL)
+    );
     private readonly elsewhereStops =
         signal<readonly AuroraElsewhereStop[]>(readElsewhereStops());
     private readonly pcReading = signal<readonly string[]>([]);
@@ -526,15 +516,11 @@ export class PlayingAnywhereService {
             this.elsewhere.set(
                 readElsewhereUrls(AURORA_ELSEWHERE_PLAYING_GLOBAL)
             );
-            // Cut on the phone: this app's stops from before go too.
-            const known = this.elsewhereLost();
-            const lost = readElsewhereUrls(AURORA_ELSEWHERE_LOST_GLOBAL);
-            for (const url of lost)
-                if (!known.includes(url)) this.streams.noteLoss(url);
-            this.elsewhereLost.set(lost);
+            this.elsewhereLost.set(
+                readElsewhereUrls(AURORA_ELSEWHERE_LOST_GLOBAL)
+            );
             this.elsewhereStops.set(readElsewhereStops());
         };
-        untracked(take);
         window.addEventListener(AURORA_ELSEWHERE_PLAYING_EVENT, take);
         inject(DestroyRef).onDestroy(() =>
             window.removeEventListener(AURORA_ELSEWHERE_PLAYING_EVENT, take)
@@ -552,11 +538,7 @@ export class PlayingAnywhereService {
      */
     elsewhereStoppedWithin(withinMs: number, nowMs: number): string[] {
         return untracked(this.elsewhereStops)
-            .filter(
-                (stop) =>
-                    nowMs - stop.at < withinMs &&
-                    this.streams.losses.mayCount(stop)
-            )
+            .filter(({ at }) => nowMs - at < withinMs)
             .map(({ url }) => url);
     }
 
@@ -595,6 +577,27 @@ export class PlayingAnywhereService {
             this.pcReading.set([]);
         }
     }
+}
+
+/**
+ * Where the phone asks its PC's server for the others' stops, this phone's
+ * name left out (`aurora-playing-report.ts` made it, letters, digits, `_`
+ * and `-` only: nothing to escape); `null`: no PC's server.
+ */
+function pcStopsUrl(): string | null {
+    const connection = sourceConnection();
+    if (!connection) return null;
+    let device: string | null = null;
+    try {
+        device = localStorage.getItem(AURORA_PLAYING_DEVICE_KEY);
+    } catch {
+        // No storage: no name, so none of this phone's stops on the server.
+    }
+    return `${connection.apiUrl}${AURORA_PLAYING_PATH}${
+        device && AURORA_PLAYING_DEVICE_PATTERN.test(device)
+            ? `?${AURORA_PLAYING_EXCEPT_QUERY}=${device}`
+            : ''
+    }`;
 }
 
 /**

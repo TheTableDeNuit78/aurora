@@ -1,187 +1,94 @@
 {
- "source": "6ef26c12608ef0005dfa6c8b6fd29fceeda80c06",
+ "source": "b22453b6f9897b4bbaade2daf2001680d8092eaf",
  "lots": [
-  "f5",
-  "telechargement-lent.json"
+  "f8",
+  "serie3-0502.json"
  ],
- "base": "d994b317bbdae2595d6dfd6c95a3fd6d74e1e7b1",
- "copie": "f5",
+ "base": "73854a6a87c922f1759753fc94ff82c955df4590",
+ "copie": "f8",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/events/database/download-catchup-cleanup.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-finalize.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-journal.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-limits.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-recovery.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-removal.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-reservation.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-runtime.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-stats.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-directory-authorization.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-availability.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-deletion.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-deletion.subtitles.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-path.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-sheet.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-finalize.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-finalize.subtitles.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-folder-exists.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-idle-timeout.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-media-boundary.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-metadata-snapshot.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-metadata.events.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-move-request.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-partial-cleanup.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-queue-order.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-queue-order.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-recovery.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-redownload.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-removal-requests.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-request-headers.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-request-identity.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-request-options.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-requests.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-requests.subtitles.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-reserve.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-runtime.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-slow-relaunch.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-speed-test.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-speed-test.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-startup-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-subtitles-record.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-subtitles-store.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-subtitles.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer-errors.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer-idle.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer-slow.spec.ts",
-   "apps/electron-backend/src/app/events/database/downloads-actions.spec.ts",
-   "apps/electron-backend/src/app/events/database/downloads-file-availability.events.spec.ts",
-   "apps/electron-backend/src/app/events/database/downloads.events.spec.ts",
-   "apps/electron-backend/src/app/events/database/downloads.events.startup-resume.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
   ],
   "fausses": [
    {
-    "id": "telechargement-lent-1",
+    "id": "serie3-0502-34",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "slow, it goes on at once when",
-    "dit": "une relance pour lenteur compte encore comme une coupure"
-   },
-   {
-    "id": "telechargement-lent-2",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
-    ],
-    "tombe": "slow, it goes on at once when",
-    "dit": "la connexion lâchée n’est pas ôtée du compte"
-   },
-   {
-    "id": "telechargement-lent-3",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
-    ],
-    "tombe": "slow, it waits for whoever came meanwhile",
-    "dit": "elle est encore ôtée une fois le parent vu"
-   },
-   {
-    "id": "telechargement-lent-4",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "does not take the place of the one just stopped",
-    "dit": "au départ, le film d’avant est encore ôté une fois le parent vu"
-   },
-   {
-    "id": "telechargement-lent-5",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "cut by a film Hugo closes while it waits",
-    "dit": "la perte redite à chaque compte plein oublie le film que Hugo a fermé"
-   },
-   {
-    "id": "telechargement-lent-6",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
-    ],
-    "tombe": "slow, it waits for whoever came meanwhile",
-    "dit": "la place perdue pendant l’attente passe pour la nôtre à l’arrêt"
-   },
-   {
-    "id": "telechargement-lent-7",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
-    ],
-    "tombe": "slow, it goes on at once when",
-    "dit": "sans réponse du compte, la relance dépense un essai et attend"
-   },
-   {
-    "id": "telechargement-lent-8",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-slow-relaunch.spec.ts",
-     "apps/electron-backend/src/app/events/database/download-transfer-slow.spec.ts"
-    ],
-    "tombe": "relaunches a connection that stops dead",
-    "dit": "une connexion arrêtée net passe pour lente"
-   },
-   {
-    "id": "telechargement-lent-9",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-transfer-slow.spec.ts"
-    ],
-    "tombe": "relaunches the slowed connection with Range",
-    "dit": "le transfert ne dit pas qu’il a lâché une connexion lente"
-   },
-   {
-    "id": "telechargement-lent-10",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts"
-    ],
-    "tombe": "never reports completion",
-    "dit": "un replay coupé sans taille garde la place"
-   },
-   {
-    "id": "telechargement-lent-11",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts"
-    ],
-    "tombe": "never reports completion",
-    "dit": "un replay plus court que sa taille garde la place"
-   },
-   {
-    "id": "telechargement-lent-12",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts"
-    ],
-    "tombe": "never reports completion",
-    "dit": "ce qui n’est pas un replay fait perdre la place"
+    "tombe": "is asked for every thirty seconds",
+    "dit": "46 : la réserve d’un moteur mort passe pour la chaîne revenue"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-transfer.ts",
-   "apps/electron-backend/src/app/events/database/download-place.ts",
-   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-reconnect.ts",
-   "apps/electron-backend/src/app/events/database/download-runtime.ts",
-   "apps/electron-backend/src/app/events/database/download-slow-relaunch.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-slow-relaunch.ts",
-   "apps/electron-backend/src/app/events/database/download-task.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer-errors.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer-slow.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer.ts"
+   "apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "apps/web-e2e/src/hls-live-recovery.e2e.ts",
+   "apps/web-e2e/src/touch-target.fixture.ts",
+   "apps/web/src/app/firebase-applied-refresh.spec.ts",
+   "apps/web/src/app/firebase-applied-refresh.ts",
+   "apps/web/src/app/firebase-restore-reload.spec.ts",
+   "apps/web/src/app/firebase-restore-reload.ts",
+   "apps/web/src/app/firebase-stopped-notice.ts",
+   "apps/web/src/app/global-collection-route.component.spec.ts",
+   "apps/web/src/app/global-collection-route.component.ts",
+   "apps/web/src/app/xtream-new-titles-notice.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.ts",
+   "libs/services/src/lib/place-after-cut.token.ts",
+   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.scss",
+   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-rows-phone.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.html",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/html-video-player/internet-speed.ts",
+   "libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts",
+   "libs/ui/playback/src/lib/html-video-player/slow-playback-notice.component.scss",
+   "libs/ui/playback/src/lib/html-video-player/slow-playback-notice.component.ts",
+   "libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts",
+   "libs/ui/playback/src/lib/web-player-view/refused-at-first-request.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss",
+   "libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts",
+   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts",
+   "libs/ui/playback/src/lib/web-video-support/place-before-restart.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts",
+   "libs/workspace/shell/util/src/index.ts",
+   "libs/workspace/shell/util/src/lib/backup-stopped.ts"
   ]
  }
 }

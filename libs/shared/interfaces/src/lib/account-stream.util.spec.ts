@@ -1,8 +1,4 @@
-import {
-    onSameAccount,
-    playsOnAccount,
-    xtreamAccountOfStream,
-} from './account-stream.util';
+import { playsOnAccount, xtreamAccountOfStream } from './account-stream.util';
 
 /** 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1 (Hugo, 22 Dec 2026, #2628). */
 describe('playsOnAccount', () => {
@@ -59,24 +55,4 @@ describe('xtreamAccountOfStream', () => {
             });
         }
     );
-});
-
-/** 3R-PLACE-PERDUE-ARRETS-D-AVANT-F1. */
-describe('onSameAccount', () => {
-    const film = 'http://x.example/movie/u/p/3.mp4';
-
-    it.each([
-        ['http://other.example/tv/live/u/p/9.ts', true],
-        ['http://x.example/movie/u/q/3.mp4', false],
-        ['http://x.example/movie/v/p/3.mp4', false],
-        ['http://x.example/films/3.mp4', false],
-    ])('a film and %s: %s', (url, same) => {
-        expect(onSameAccount(film, url)).toBe(same);
-        expect(onSameAccount(url, film)).toBe(same);
-    });
-
-    it('two addresses of no account share none', () => {
-        const file = 'http://files.example/films/42.mkv';
-        expect(onSameAccount(file, file)).toBe(false);
-    });
 });

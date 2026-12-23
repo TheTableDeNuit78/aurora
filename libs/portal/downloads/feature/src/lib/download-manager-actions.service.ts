@@ -108,11 +108,6 @@ export class DownloadManagerActionsService {
         return this.withPending(item.id, operations[type]);
     }
 
-    /** Idea 136: each as by its own « Réessayer », in the order given. */
-    async retryAll(items: readonly DownloadItem[]): Promise<void> {
-        for (const item of items) await this.run({ type: 'retry', item });
-    }
-
     clearFinished(scopePlaylistId?: string): void {
         this.dialogs.openConfirmDialog({
             title: this.translate.instant(

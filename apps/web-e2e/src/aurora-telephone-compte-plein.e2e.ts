@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo, Socket } from 'node:net';
 import type { APIRequestContext, Browser, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { AURORA_STORAGE_BACKEND_URL } from './aurora-storage-backend.helpers';
@@ -25,6 +27,10 @@ import { MOCK_SERVER } from './xtream-series-playback.fixture';
  * seul à la même seconde ; quelqu'un l'a prise, « Compte plein » et rien n'est
  * relancé. jest tient les règles (`web-player-view.component.cut-restart.spec.ts`) ;
  * ici, le vrai lecteur de Chromium, sa vraie erreur, et l'image à l'écran.
+ *
+ * 3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1, le 3e : la connexion fermée pour de
+ * vrai, sans refus. Chromium redemande alors la suite de lui-même et coupe ses
+ * parents ; la page lâche le film avant lui (`html-video-cut-watch.ts`).
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-compte-plein`
  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
@@ -238,6 +244,64 @@ async function filmQuOnCoupe(page: Page, film: Buffer) {
     };
 }
 
+/**
+ * Un vrai fournisseur : il envoie le film à une autre adresse, comme le sien
+ * (302), le donne un peu plus vite qu'il ne se lit (encore en route quand on
+ * le coupe, même sur une machine lente), et ferme la connexion d'un coup.
+ */
+async function vraiFournisseur(page: Page, film: Buffer) {
+    const prises = new Set<Socket>();
+    let demandes = 0;
+    let adresse = '';
+    const serveur = createServer((demande, reponse) => {
+        if (demande.url !== '/parti') {
+            reponse.writeHead(302, { location: `${adresse}/parti` });
+            reponse.end();
+            return;
+        }
+        demandes++;
+        const debut = Number(
+            /^bytes=(\d+)-/.exec(demande.headers.range ?? '')?.[1] ?? 0
+        );
+        reponse.writeHead(206, {
+            'accept-ranges': 'bytes',
+            'content-type': 'video/webm',
+            'content-length': film.length - debut,
+            'content-range': `bytes ${debut}-${film.length - 1}/${film.length}`,
+        });
+        // Le clip dure 30 s : 100 ms en donnent 130.
+        const pas = Math.ceil(film.length / 230);
+        let lu = debut;
+        const envoi = setInterval(() => {
+            reponse.write(film.subarray(lu, lu + pas));
+            lu += pas;
+            if (lu < film.length) return;
+            clearInterval(envoi);
+            reponse.end();
+        }, 100);
+        reponse.on('close', () => clearInterval(envoi));
+    });
+    serveur.on('connection', (prise) => {
+        prises.add(prise);
+        prise.on('close', () => prises.delete(prise));
+    });
+    await new Promise<void>((ok) => serveur.listen(0, '127.0.0.1', ok));
+    adresse = `http://127.0.0.1:${(serveur.address() as AddressInfo).port}`;
+    await page.route(
+        (url) =>
+            url.origin === MOCK_SERVER && url.pathname.startsWith('/movie/'),
+        (route) => route.continue({ url: `${adresse}/film` })
+    );
+    return {
+        couper: () => prises.forEach((prise) => prise.resetAndDestroy()),
+        demandes: () => demandes,
+        fermer: () => {
+            serveur.closeAllConnections();
+            serveur.close();
+        },
+    };
+}
+
 test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte plein » nomme le PC qui tient la place', () => {
     test.skip(
         ({ browserName }) => browserName !== 'chromium',
@@ -430,6 +494,64 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                 ]);
         } finally {
             await page.context().close();
+        }
+    });
+
+    test('la connexion fermée d’un coup, la place prise : le lecteur ne redemande rien, « Compte plein » ; libre, il repart à la même seconde (3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1)', async ({
+        browser,
+        request,
+    }) => {
+        test.setTimeout(120_000);
+        const { fiche } = await premierFilm(request);
+        const { page } = await telephone(browser, []);
+        // Android seul dit quel réseau c'est, et la page n'écoute que là :
+        // Chromium d'ordinateur ne dit que sa vitesse.
+        await page.addInitScript(() => {
+            const { connection } = navigator as unknown as {
+                connection: object;
+            };
+            Object.defineProperty(Object.getPrototypeOf(connection), 'type', {
+                get: () => 'wifi',
+            });
+        });
+        const compte = await compterLesPlaces(page);
+        const fournisseur = await vraiFournisseur(
+            page,
+            makeSoundClip({ indexFirst: true })
+        );
+        await page.route(
+            `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/audio-relay**`,
+            (route) => route.fulfill({ status: 404 })
+        );
+        const video = page.locator('app-portal-inline-player video').first();
+        const seconde = () =>
+            video.evaluate((media: HTMLVideoElement) => media.currentTime);
+        const panneau = page.locator(
+            '[data-test-id="playback-diagnostic-banner"]'
+        );
+        try {
+            await joindreLePc(page);
+            await toucherLire(page, fiche);
+            // Dix secondes de film (`CUT_ARMED_MS`) avant de croire à une coupure.
+            await expect.poll(seconde, { timeout: 45_000 }).toBeGreaterThan(11);
+
+            compte.prises = 1;
+            const demandes = fournisseur.demandes();
+            fournisseur.couper();
+            await expect(panneau).toContainText('Compte plein', {
+                timeout: 15_000,
+            });
+            // Chromium l'aurait redemandé 0,3 s après : ses parents coupés.
+            expect(fournisseur.demandes()).toBe(demandes);
+
+            compte.prises = 0;
+            await expect(panneau).toHaveCount(0, { timeout: 25_000 });
+            await expect.poll(seconde, { timeout: 15_000 }).toBeGreaterThan(0);
+            // read once: attendre laisserait un film reparti du début y arriver
+            expect(await seconde()).toBeGreaterThan(9);
+        } finally {
+            await page.context().close();
+            fournisseur.fermer();
         }
     });
 });

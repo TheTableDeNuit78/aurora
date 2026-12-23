@@ -779,13 +779,11 @@ test('@electron @xtream a subtitle file loaded on a relayed film follows its jum
         const { text, start } = line;
         const startOf = () => video.evaluate(frenchStartOf, text);
 
-        // « + » once: the same line a tenth of a second later.
+        // « + » once: the same line half a second later, exactly.
         await delay
             .getByRole('button', { name: 'Show subtitles later' })
             .click();
-        await expect
-            .poll(startOf, { timeout: 10_000 })
-            .toBeCloseTo(start + 0.1, 6);
+        await expect.poll(startOf, { timeout: 10_000 }).toBe(start + 0.5);
 
         // Back to 0: exactly where it was.
         await delay

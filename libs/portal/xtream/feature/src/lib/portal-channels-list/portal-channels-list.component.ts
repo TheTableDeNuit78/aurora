@@ -15,6 +15,7 @@ import {
     computed,
     effect,
     inject,
+    Injector,
     input,
     OnDestroy,
     output,
@@ -40,6 +41,7 @@ import {
     ChannelListItemComponent,
     ChannelListSkeletonComponent,
     EpgMappingDialogComponent,
+    openChannelListOnPlaying,
 } from '@iptvnator/ui/components';
 import {
     ClickedStars,
@@ -291,6 +293,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
                 )?.xtream_id
             )
         );
+        const injector = inject(Injector);
         effect(() => {
             const selectedId = selectedChannelId();
             const viewport = this.viewport();
@@ -304,6 +307,25 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
                 (item) => Number(item.xtream_id) === selectedId
             );
             if (selectedIndex < 0) {
+                return;
+            }
+
+            // Just born with the channel, the list is not the CDK's yet: a
+            // `scrollToIndex` would go nowhere. Asked to show the channel, it
+            // opens on that very row, where the reveal above lands next.
+            if (viewport.getRenderedRange().end === 0) {
+                const reveal = untracked(this.revealRequest);
+                const revealing = !!reveal && reveal.sequence !== appliedReveal;
+                openChannelListOnPlaying(
+                    viewport,
+                    {
+                        playing: selectedIndex,
+                        rows: filteredChannels.length,
+                        rowHeight: this.channelItemSize,
+                        rowsAbove: revealing ? 0 : undefined,
+                    },
+                    injector
+                );
                 return;
             }
 
