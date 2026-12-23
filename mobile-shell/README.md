@@ -61,7 +61,7 @@ Puis l'une des deux suivantes ; notre rond enlève tout :
   (`LockHelp` y mène au premier cadenas, puis « L'app » des Réglages) : cadenas fermé, chaque doigt va à lui et non à Android, et il
   le rend à la page ; ni Accueil, ni Retour, ni les récentes, ni les notifications. Il ne lit rien de l'écran. Le téléphone est rendu
   dès que quelque chose passe devant Aurora (l'écran éteint, celui de verrouillage), qu'il sonne, que la page laisse un doigt sans
-  réponse 5 secondes, ou que l'app meurt. Sous TalkBack, Android garde les doigts pour lui : c'est l'épinglage qui sert ;
+  réponse 5 secondes (jusqu'à ce qu'elle réponde), ou que l'app meurt. Sous TalkBack, Android garde les doigts pour lui : c'est l'épinglage qui sert ;
 - **sans lui, Android épingle l'app** : Accueil, les récentes et les notifications ne répondent plus. Android seul peut épingler, et
   le demande à chaque fois ; « Non, merci » : la première couche tient seule. En rendant le téléphone, il peut montrer son écran de
   verrouillage : c'est son réglage « Demander le code avant de retirer l'épingle », aucune app ne le change.

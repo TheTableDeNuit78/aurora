@@ -256,6 +256,7 @@ try {
         cancel: 'com.android.systemui:id/screen_pinning_cancel_button',
         ok: 'com.android.systemui:id/screen_pinning_ok_button',
         later: 'android:id/button2', // ours: « Pas maintenant »
+        settings: 'android:id/button1', // ours: « Ouvrir les réglages »
     };
     const button = (choice) => (nodes) =>
         nodes.find((node) => node.includes(`"${CHOICES[choice]}"`));
@@ -343,7 +344,6 @@ try {
         'The phone must ask again.'
     );
     assert.ok(!button('later')(shown), 'Our own window must come once only.');
-    if (button('later')(shown)) await answer('later');
     assert.ok(asks(), "The name of Android's window must be the right one.");
     await answer('ok');
     await until(
@@ -368,7 +368,6 @@ try {
 
     // The film can end under the question: « OK » said then holds nothing.
     await lock(true);
-    if (button('later')(await until(asked, (nodes) => button('ok')(nodes) || button('later')(nodes), 'The phone must ask.'))) await answer('later');
     await question('ok');
     await lock(false);
     await answer('ok');
@@ -410,6 +409,11 @@ try {
                     window.AuroraPhone.tell('askApp');
                 })
         );
+    /** Switched on, Android starts it a moment later. */
+    const runs = () =>
+        /Bound services:\{Service/.test(
+            adb('shell', 'dumpsys', 'accessibility')
+        );
     const serve = async (on) => {
         adb(
             'shell',
@@ -419,6 +423,11 @@ try {
             wholeLock,
             (value) => value === on,
             `« L'app » must say our service ${on ? 'on' : 'off'}.`
+        );
+        await until(
+            runs,
+            (value) => value === on,
+            `Android must ${on ? 'start' : 'stop'} our service.`
         );
     };
     /** Through these dots of the upright screen, whichever way it is held. */
@@ -475,6 +484,31 @@ try {
         document.body.append(cover);
     });
 
+    // Switched on by the user, back before Android has started it: nothing says
+    // « refused », and the lock, closed all along, holds with it.
+    await tell('player', true);
+    await lock(true);
+    await answer('cancel');
+    await tell('lockSettings');
+    await answer('settings');
+    await until(inFront, (on) => !on, "Android's settings must open.");
+    await delay(2000);
+    adb(
+        'shell',
+        `settings put secure ${SERVICES} ${SERVICE}; input keyevent 4`
+    );
+    await until(inFront, Boolean, 'Back must leave the settings.');
+    await until(runs, Boolean, 'Android must start our service.');
+    await delay(1500);
+    assert.ok(!(await leaves()), 'Just switched on, the lock must hold.');
+    const left = !inFront();
+    if (left) await reopen('It must come back, 1.');
+    await lock(false);
+    if (left) back();
+    await delay(1000);
+    await tell('player', false);
+    console.log('PASS our service: switched on, the lock holds at once');
+
     // Open, the same fingers do all they do on any phone.
     await serve(true);
     await sheet(true);
@@ -493,7 +527,6 @@ try {
     assert.ok(!(await pullsDown()), 'Locked, no notifications.');
     assert.ok(!(await leaves()), 'Locked, no finger may go home.');
     assert.equal(await backs(), count + 1, 'Locked, the edge is not Back.');
-    if (reds.length) throw new Error(`${reds.length} ROUGES : ${reds.join(' | ')}`);
     console.log('PASS our service: nothing asked, and no finger leaves');
 
     /**
@@ -576,8 +609,11 @@ try {
     assert.ok(await leaves(), 'A frozen page must not keep the phone.');
     await frozen;
     await reopen('The app must come back after the frozen page.');
-    await relock();
-    assert.ok(!(await leaves()), 'The next lock must hold again.');
+    assert.ok(!(await leaves()), 'The page back, its lock must hold again.');
+    if (!inFront()) {
+        await reopen('It must come back, 2.');
+        await relock();
+    }
     console.log('PASS our service: a page that answers nothing gives it back');
 
     adb('shell', 'settings', 'delete', 'secure', SERVICES);

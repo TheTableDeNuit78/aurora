@@ -43,14 +43,14 @@ final class PhoneLock extends PhonePart {
         super(app);
         this.screen = screen;
         touches = new TouchHold(app, this::pinInstead);
-        help = new LockHelp(app, this::pinInstead);
+        help = new LockHelp(app, handler, this::hold, this::pinInstead);
     }
 
     /** `InlinePlayerLock` (inline-player-lock.ts) says it, closed then open; the page « L'app », « lockSettings ». */
     @Override
     boolean onOrder(String order, List<?> args) {
         if (order.equals("lockSettings")) {
-            if (TouchHold.enabled(app)) help.openSettings();
+            if (TouchHold.switchedOn(app)) help.openSettings();
             else help.explain();
             return true;
         }
@@ -105,6 +105,12 @@ final class PhoneLock extends PhonePart {
         }
         prefs.setLockExplained();
         help.explain();
+    }
+
+    /** Our service has just started: a lock still closed holds with it, or as before where it cannot. */
+    private void hold() {
+        if (closed && TouchHold.ready(app)) touches.close();
+        else pinInstead();
     }
 
     /** Without our service: Android's own hold, and its question. */

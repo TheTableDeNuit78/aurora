@@ -77,7 +77,7 @@ public class Prefs {
     }
 
     public void setLockExplained() {
-        prefs.edit().putBoolean(KEY_LOCK_EXPLAINED, false).apply();
+        prefs.edit().putBoolean(KEY_LOCK_EXPLAINED, true).apply();
     }
 
     /** « Effacer les données »: as on the first day, but for the port, which is no setting. */

@@ -5,6 +5,7 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
 import android.provider.Settings;
 import android.util.Log;
 
@@ -20,15 +21,26 @@ final class LockHelp {
     /** Android's settings light up the line of this name (SettingsActivity.EXTRA_FRAGMENT_ARG_KEY). */
     private static final String LINE = ":settings:fragment_args_key";
     private static final String LINE_IN = ":settings:show_fragment_args";
+    /** Switched on, our service is looked for this often, this many times. */
+    private static final long START_MS = 200;
+    private static final int START_TIMES = 15;
 
     private final MainActivity app;
+    private final Handler handler;
+    private final Runnable runs;
     private final Runnable without;
     /** What to do once back from Android's settings. */
     private Runnable then;
 
-    /** @param without « Pas maintenant ». */
-    LockHelp(MainActivity app, Runnable without) {
+    /**
+     * @param handler emptied with the screen
+     * @param runs    switched on, our service has started
+     * @param without « Pas maintenant », or it never starts
+     */
+    LockHelp(MainActivity app, Handler handler, Runnable runs, Runnable without) {
         this.app = app;
+        this.handler = handler;
+        this.runs = runs;
         this.without = without;
     }
 
@@ -37,15 +49,27 @@ final class LockHelp {
     }
 
     void openSettings() {
-        boolean wasOn = TouchHold.enabled(app);
+        boolean wasOn = TouchHold.switchedOn(app);
         String ours = new ComponentName(app, LockService.class).flattenToString();
         Bundle line = new Bundle();
         line.putString(LINE, ours);
         leave(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).putExtra(LINE, ours).putExtra(LINE_IN, line), () -> {
-            if (wasOn) return;
-            if (TouchHold.enabled(app)) app.toast(app.getString(R.string.lock_ready));
-            else show(R.string.lock_refused_title, R.string.lock_refused_message, R.string.lock_app_info, this::openAppInfo);
+            if (!wasOn) back(START_TIMES);
         });
+    }
+
+    /** Come back fast, the user is there before our service: a short wait, and no « refused ». */
+    private void back(int looks) {
+        if (TouchHold.runs(app)) {
+            app.toast(app.getString(R.string.lock_ready));
+            runs.run();
+        } else if (looks > 0) {
+            show(R.string.lock_refused_title, R.string.lock_refused_message, R.string.lock_app_info, this::openAppInfo);
+        } else if (looks > 0) {
+            handler.postDelayed(() -> back(looks - 1), START_MS);
+        } else {
+            without.run();
+        }
     }
 
     /** « Autoriser les paramètres restreints » is there only once Android has said no. */

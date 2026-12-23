@@ -13,6 +13,7 @@ import android.os.Message;
 import android.os.Messenger;
 import android.os.RemoteException;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.InputDevice;
 import android.view.MotionEvent;
@@ -26,8 +27,9 @@ import fr.aurora.telephone.ShellApp;
  * going to Android, and is given to the page. Its round opens the lock as ever.
  *
  * The phone is given back, lock closed, whenever it is needed: something over Aurora takes the keys (the
- * screen off, Android's lock screen, the power menu, the assistant, a window of ours), it rings, or a call
- * is on. On silent, a phone does not say that it rings: the round comes first there.
+ * screen off, Android's lock screen, the power menu, the assistant, a window of ours), it rings, a call is
+ * on, or the page answers nothing, until it does. On silent, a phone does not say that it rings, and never
+ * that an alarm does: the round comes first there.
  */
 final class TouchHold implements ServiceConnection, AudioManager.OnModeChangedListener {
     /** What the app says to {@link LockDoor}. */
@@ -46,7 +48,10 @@ final class TouchHold implements ServiceConnection, AudioManager.OnModeChangedLi
     private Messenger door;
     private boolean closed;
     private boolean holding;
-    private boolean stuck;
+    /** The service is off: until the next lock. */
+    private boolean gone;
+    /** The page answers nothing: until it does. */
+    private boolean mute;
     /** A finger is down in the page, by us. */
     private boolean touching;
 
@@ -56,8 +61,20 @@ final class TouchHold implements ServiceConnection, AudioManager.OnModeChangedLi
         this.off = off;
     }
 
-    /** The user switched our service on, and it runs. */
-    static boolean enabled(Context context) {
+    /** The user switched our service on: Android's own setting. It starts it only a moment later. */
+    static boolean switchedOn(Context context) {
+        String on = Settings.Secure.getString(context.getContentResolver(),
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        if (on == null) return false;
+        ComponentName ours = new ComponentName(context, LockService.class);
+        for (String service : on.split(":")) {
+            if (ours.equals(ComponentName.unflattenFromString(service))) return true;
+        }
+        return false;
+    }
+
+    /** Android has started it. */
+    static boolean runs(Context context) {
         ComponentName ours = new ComponentName(context, LockService.class);
         for (AccessibilityServiceInfo service : context.getSystemService(AccessibilityManager.class)
             .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
@@ -68,13 +85,14 @@ final class TouchHold implements ServiceConnection, AudioManager.OnModeChangedLi
 
     /** It can hold the phone too: under TalkBack, Android gives the touches to no other service. */
     static boolean ready(Context context) {
-        return enabled(context) && !context.getSystemService(AccessibilityManager.class).isTouchExplorationEnabled();
+        return runs(context) && !context.getSystemService(AccessibilityManager.class).isTouchExplorationEnabled();
     }
 
     void close() {
         if (closed) return;
         closed = true;
-        stuck = false;
+        gone = false;
+        mute = false;
         audio().addOnModeChangedListener(app.getMainExecutor(), this);
         if (!app.bindService(new Intent(app, LockDoor.class), this, Context.BIND_AUTO_CREATE)) off.run();
     }
@@ -90,7 +108,7 @@ final class TouchHold implements ServiceConnection, AudioManager.OnModeChangedLi
 
     /** The one rule, at each change of what it reads. */
     void update() {
-        boolean hold = closed && !stuck && door != null && app.hasWindowFocus()
+        boolean hold = closed && !gone && !mute && door != null && app.hasWindowFocus()
             && audio().getMode() == AudioManager.MODE_NORMAL;
         if (hold == holding) return;
         holding = hold;
@@ -125,21 +143,28 @@ final class TouchHold implements ServiceConnection, AudioManager.OnModeChangedLi
         if (said.what == TOUCH) {
             touch((MotionEvent) said.obj);
         } else if (holding) {
-            stuck = true; // until the next lock
+            if (said.what == OFF) gone = true;
+            else mute = true;
             update();
-            if (said.what == OFF) off.run();
+            if (gone) off.run();
+            else ask(() -> {
+                update();
+            });
         }
         return true;
+    }
+
+    /** The page answers once it is no longer busy. */
+    private void ask(Runnable answered) {
+        WebView page = app.page();
+        if (page != null) page.evaluateJavascript("1", answer -> answered.run());
     }
 
     private void touch(MotionEvent event) {
         int action = event.getActionMasked();
         // What was still on its way when the phone was given back, or began before it was held.
         if (!holding || action != MotionEvent.ACTION_DOWN && !touching) return;
-        if (action == MotionEvent.ACTION_DOWN) {
-            WebView page = app.page();
-            if (page != null) page.evaluateJavascript("1", answer -> tell(door, ANSWERED, null, null));
-        }
+        if (action == MotionEvent.ACTION_DOWN) ask(() -> tell(door, ANSWERED, null, null));
         touching = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
         app.getWindow().getDecorView().getLocationOnScreen(corner);
         event.offsetLocation(-corner[0], -corner[1]);

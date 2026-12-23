@@ -52,13 +52,13 @@
     <string name="clear_images">Clear the images</string>
     <string name="images_cleared">Images cleared</string>
     <string name="lock_service">Aurora’s lock</string>
-    <string name="lock_service_about">The lock of Aurora’s player, closed, keeps every finger from leaving the film: Home, Back, the notifications.\n\nAurora reads nothing of your screen. The phone is given back as soon as you open the lock, when it rings, when the screen goes off, or if Aurora stops.</string>
+    <string name="lock_service_about">While the lock of Aurora’s player is closed, no finger leaves the film: Home, Back and the notifications no longer answer.\n\nAurora reads nothing of your screen. The phone is given back as soon as you open the lock, when a call rings, when the screen goes off, or if Aurora stops. On silent, or for an alarm, open the lock first.</string>
     <string name="lock_title">A lock that holds the whole phone</string>
-    <string name="lock_message">Without this setting, Android asks you its question every time.\n\nSwitch it on once: in the list that opens, touch “Aurora’s lock”, then its switch. Android warns you of “full control”: it says so of every service of this kind. Aurora only holds the fingers back while the lock is closed, and reads nothing of your screen.\n\nYou will find it again in Settings, “The app”.</string>
+    <string name="lock_message">Without this setting, Android asks you its question every time.\n\nSwitch it on once: in the page that opens, touch “Aurora’s lock” (on a Samsung, it is one step further, among the installed apps), then its switch. Android warns you of “full control”: it says so of every service of this kind. Aurora only holds the fingers back while the lock is closed, and reads nothing of your screen.\n\nYou will find it again in Settings, “The app”.</string>
     <string name="lock_open_settings">Open the settings</string>
     <string name="lock_not_now">Not now</string>
     <string name="lock_ready">Done: the lock now holds the whole phone</string>
     <string name="lock_refused_title">Did Android refuse?</string>
-    <string name="lock_refused_message">That is usual for an app that does not come from the Play Store. Open Aurora’s info, touch the three dots at the top, then “Allow restricted settings”, and come back here.\n\nThe three dots are there only once Android has refused.</string>
+    <string name="lock_refused_message">That is usual for an app that does not come from the Play Store. Open Aurora’s info, touch the three dots at the top, then “Allow restricted settings”, and come back here.\n\nThe three dots appear only after that refusal.</string>
     <string name="lock_app_info">Aurora’s info</string>
 </resources>
