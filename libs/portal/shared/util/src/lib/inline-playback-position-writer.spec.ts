@@ -58,6 +58,21 @@ describe('createInlinePlaybackPositionWriter', () => {
         expect(onSaved).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps the sound the relay read with the position (5-FILM-SON-RETENU)', () => {
+        const { writer, save } = setup();
+
+        writer.handleTimeUpdate({
+            currentTime: 12.7,
+            duration: 100.2,
+            audioCodec: 'ac3',
+        });
+
+        expect(save).toHaveBeenCalledWith(
+            'playlist-1',
+            expect.objectContaining({ positionSeconds: 12, audioCodec: 'ac3' })
+        );
+    });
+
     it('throttles subsequent updates to one per 15s', () => {
         jest.useFakeTimers();
         const { writer, save } = setup();
@@ -197,6 +212,41 @@ describe('createInlinePlaybackPositionWriter', () => {
 
     // Hugo, 18 nov. 2026 : skipping to a time then closing the player at once
     // left Home on the old position — the throttle had not written it yet.
+    it('tells the phone app each second it can believe, and forgets the film with its player', () => {
+        const page = globalThis as { AuroraPhone?: unknown };
+        const tell = jest.fn();
+        page.AuroraPhone = { tell };
+        const second = () => {
+            const [order, film] = tell.mock.calls[tell.mock.calls.length - 1];
+            expect(order).toBe('film');
+            return film && JSON.parse(film).position.positionSeconds;
+        };
+        try {
+            const { writer, save } = setup({
+                ...playbackWithInfo(),
+                startTime: 600,
+            });
+            // Still on its way to where the film was left.
+            writer.handleTimeUpdate({ currentTime: 0, duration: 5400 });
+            expect(tell).not.toHaveBeenCalled();
+            writer.handleTimeUpdate({ currentTime: 600, duration: 5400 });
+            expect(second()).toBe(600);
+            // The throttle still holds it back from storage.
+            writer.handleTimeUpdate({ currentTime: 604, duration: 5400 });
+            expect(second()).toBe(604);
+            expect(save).toHaveBeenCalledTimes(1);
+            // Hidden, or closed: that very second.
+            writer.handleTimeUpdate({ currentTime: 606, duration: 5400 });
+            expect(second()).toBe(604);
+            writer.flush();
+            expect(second()).toBe(606);
+            writer.reset();
+            expect(second()).toBeNull();
+        } finally {
+            delete page.AuroraPhone;
+        }
+    });
+
     describe('flush', () => {
         it('writes the position a throttled update left unsaved', () => {
             jest.useFakeTimers();

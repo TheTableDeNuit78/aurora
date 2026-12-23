@@ -19,6 +19,11 @@
     --collection-reload-dim-opacity: 0.6;
 }
 
+// Its title lays itself out in the page, as before it had this box.
+.collection-sheet {
+    display: contents;
+}
+
 .skeleton-list {
     flex: 1;
     overflow: hidden;
@@ -370,7 +375,8 @@ app-unified-grid-tab {
         --app-favorites-halo,
         color-mix(in srgb, var(--app-selection-color) 18%, transparent)
     );
-    animation: fav-empty-float 5s ease-in-out infinite;
+    // Up and back twice, then still: nothing draws on an empty page.
+    animation: fav-empty-float 5s ease-in-out 2;
 
     mat-icon {
         width: 30px;

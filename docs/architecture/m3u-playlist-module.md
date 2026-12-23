@@ -139,18 +139,19 @@ window drag region, with Retry excluded so it stays clickable. Its static,
 monochrome SVG watermark inherits the theme heading color, fades toward the
 content, and is clipped, pointer-transparent and hidden from assistive technology.
 
-Validation: `electron-backend-e2e:e2e-ci--src/legacy-playlist-migration.e2e.ts`
-seeds the exact v0.19 IndexedDB schema and verbatim SQL CREATE statements with
-61 Stalker sources, three Xtream sources, M3U, and linked cached user data.
-It exercises source-list UI, alternate last-used sources, retained settings,
-recovery consent, existing data, write failure, restart, and deletion after
-migration. The refusal case holds a mocked recovery dialog pending until startup
-reaches it, then checks that Sources renders the current source in the same
-launch. Native operating-system dialogs still require separate manual verification.
-The same suite holds EPG reconciliation pending and injects failed metadata reads
-to check preparation, error feedback and recovery through Retry, including a
-second failure after importing a backup into an already loaded session. These use
-controlled IPC faults rather than adding a large, timing-dependent database.
+Validation: Aurora never looks for an IPTVnator v0.19 profile outside the E2E
+fixtures (`legacyProfileRoot`, `aurora-profile.ts`), so its recovery and the
+IndexedDB migration are covered by Jest alone: `aurora-profile.spec.ts`,
+`legacy-profile-recovery.spec.ts` (consent, refusal, a corrupt profile, no
+replay after deletion), `playlist-migration.spec.ts` (the original kept, a
+failed migration retried) and `connection-upgrades.spec.ts` (the v0.19 schema
+upgraded on real SQLite). The rollback of `migrateAppPlaylists` in SQLite has no
+test of its own.
+`electron-backend-e2e:e2e-ci--src/startup-preparing-library.e2e.ts` holds EPG
+reconciliation pending and injects failed metadata reads to check preparation,
+error feedback and recovery through Retry, including a second failure after
+importing a backup into an already loaded session. These use controlled IPC
+faults rather than adding a large, timing-dependent database.
 
 ## Module Structure
 
@@ -948,7 +949,8 @@ action is reachable whichever view the setting selects.
   scroll the ribbon; the day label follows the scroll position.
 - **Auto-focus on channel select.** When a channel's EPG (re)loads or the ribbon
   (re)mounts, the timeline centres the **currently airing programme** in the
-  viewport **instantly** (`behavior: 'auto'`, no scroll animation) — selecting a
+  viewport **instantly** (`behavior: 'auto'`, no scroll animation), in the
+  render that shows it and before its paint (the list view too) — selecting a
   channel lands on "now" without the user pressing the Now button. The jump is
   deduped by programme-set identity (`programsFocusKey`), so the 30s now-tick,
   zoom changes, or a host re-emitting the same data never re-jump the viewport;
@@ -1562,7 +1564,9 @@ injection token (`epg-guide-source.ts`): the scope-resolved channel list
 for a provider-clock time window, the active channel and `activate(id)`. An
 optional `searchPrograms(query)` returns `EpgGuideSearchHit { channelId,
 program }`, where `channelId` is `null` when the host cannot say which row a
-hit belongs to. The M3U adapter is `M3uEpgGuideSourceService`
+hit belongs to. For a list, `EPG_DB_SEARCH_PROGRAMS` asks the guide's word
+index (accents folded; on now, then to come, then gone by) and reads the guide
+whole, a slice at a time, only when it finds nothing. The M3U adapter is `M3uEpgGuideSourceService`
 (`libs/playlist/m3u/feature-player/src/lib/epg-guide/`): channels come from
 NgRx, `epgKey` uses the `tvg.id → tvg.name → name` chain, and the two bridge
 reads `EPG_GET_PROGRAMS_FOR_CHANNELS` / `EPG_GET_PROGRAM_COVERAGE` resolve keys
@@ -1948,12 +1952,10 @@ Routes live in `libs/playlist/m3u/feature-player/src/lib/m3u-workspace.routes.ts
 The parser worker stages incoming channel and programme batches in
 connection-private, file-backed SQLite temporary tables. It publishes the new
 guide only after the stream and XML parser finish successfully with at least one
-channel. Source replacement, channel provenance/freshness, programmes and FTS
-updates commit in one transaction; an insert failure rolls back the entire
-replacement. A truncated stream, invalid XML, empty feed or worker terminated
+channel. A truncated stream, invalid XML, empty feed or worker terminated
 before publication leaves the previous guide available. Temporary rows disappear
 when the worker connection closes. Downloads do not hold the live database write lock, and the
-final commit reads bounded batches instead of loading the whole feed into JS
+publication reads bounded batches instead of loading the whole feed into JS
 memory. The existing source isolation and seven-day archive policy still apply.
 UTF-8 decoding retains partial code points across decoded stream chunks. Progress
 counts describe staged rows, not visible rows; success is sent only after commit
@@ -1961,14 +1963,28 @@ and connection close. An empty feed remains an error. Channel-only feeds keep
 the existing replacement semantics.
 
 Temporary storage grows with the serialized feed (in addition to live database
-and WAL space); its SQLite page cache is capped at 2 MiB, not its disk usage.
-The final publication holds the writer transaction for the complete replacement,
-so other writers can wait up to their busy timeout or fail and retry. WAL readers
-continue seeing the preceding committed guide. A terminated worker inside the
-transaction rolls it back; once SQLite commits, the new guide is valid. Source
+and WAL space); its SQLite page cache is capped at 16 MiB, not its disk usage.
+The staged feed is compared with the live rows before anything is written, and
+the publication writes only the difference: a refresh mostly repeats what the
+guide already holds. It writes channel by channel, in 300 ms transactions with a
+pause between two: one long transaction shut other writers (a favorite, a resume
+point) out past their 5 s busy timeout. A channel's old and new programmes, and
+their FTS rows, change in the same transaction, so a WAL reader finds each
+channel whole, old or new. Channel metadata and provenance/freshness commit last,
+in a transaction of their own. A failed insert or a terminated worker rolls back
+the channel being written; the channels already published stay, the source is not
+fresh, and the next refresh writes what is left. If the source has fewer rows
+than expected at the end (Clear All in between), the comparison runs again under
+the lock and the missing rows come back. Source
 removal and Clear All still retire generations and await confirmed worker exit
 before deleting rows, including when termination races publication. Imports
 remain serialized by `EpgWorkerService`; do not bypass its shutdown barriers.
+
+Clear All, and the removal of the only source with programmes, drop the table and
+its search index at once (`epg-programme-removal.ts`): SQLite does so only without
+a delete trigger and with `foreign_keys` off on that connection. One source among
+others goes row by row, in the same short transactions; cut short, the next
+reconciliation finds the remaining rows.
 
 `epg-import-atomicity.spec.ts` exercises the real parser worker and native SQLite,
 including a termination barrier after a full publication batch, retry, source

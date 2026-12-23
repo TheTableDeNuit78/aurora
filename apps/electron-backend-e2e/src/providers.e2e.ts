@@ -69,27 +69,49 @@ test.describe('Electron Provider Smoke Tests', () => {
         }
     });
 
-    test('@xtream @electron loads Xtream content through the Electron IPC path', async ({
+    test('@xtream @electron loads Xtream content through the Electron IPC path, then updates the slow account in place from the Sources page poster: no dialog, no loading screen', async ({
         dataDir,
         request,
     }) => {
         await resetMockServers(request, ['xtream']);
-
-        const app = await launchElectronApp(dataDir);
+        // The local mock answers within Aurora's 450 ms: the refresh goes
+        // through a slow provider, past the time a loading screen took to
+        // show before R5 — and none shows now (C207 b, C216 a).
+        const portal = await startSlowXtreamPortal();
 
         try {
-            await addXtreamPortal(app.mainWindow);
-            await waitForXtreamCatalog(app.mainWindow);
-            await expectPortalDebugSuccess(app.mainWindow, 'xtream');
+            const app = await launchElectronApp(dataDir);
 
-            await goToDashboard(app.mainWindow);
-            await expectSourceListed(app.mainWindow, defaultXtreamPortalName);
+            try {
+                await addXtreamPortal(app.mainWindow, {
+                    serverUrl: portal.origin,
+                });
+                await waitForXtreamCatalog(app.mainWindow);
+                await expectPortalDebugSuccess(app.mainWindow, 'xtream');
+
+                await goToDashboard(app.mainWindow);
+                await expectSourceListed(
+                    app.mainWindow,
+                    defaultXtreamPortalName
+                );
+
+                portal.setDelays({
+                    get_live_streams: 1_500,
+                    get_vod_streams: 1_500,
+                });
+                await refreshXtreamSourceFromSources(
+                    app.mainWindow,
+                    defaultXtreamPortalName
+                );
+            } finally {
+                await closeElectronApp(app);
+            }
         } finally {
-            await closeElectronApp(app);
+            await portal.close();
         }
     });
 
-    test('@stalker @electron loads Stalker content through the Electron IPC path', async ({
+    test('@stalker @electron loads Stalker content through the Electron IPC path, and delivers cmd to the portal decoded exactly once with query injection blocked', async ({
         dataDir,
         request,
     }) => {
@@ -106,20 +128,8 @@ test.describe('Electron Provider Smoke Tests', () => {
 
             await goToDashboard(app.mainWindow);
             await expectSourceListed(app.mainWindow, defaultStalkerPortalName);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
 
-    test('@stalker @electron delivers cmd to the portal decoded exactly once with query injection blocked', async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['stalker']);
-
-        const app = await launchElectronApp(dataDir);
-
-        try {
+            // After the catalog: its own request must not stand for it above.
             // Stored cmd with a pre-encoded token (%3A), a literal '+', and a
             // query-injection attempt (&injected=1#frag).
             const storedCmd =
@@ -163,43 +173,6 @@ test.describe('Electron Provider Smoke Tests', () => {
             ]);
         } finally {
             await closeElectronApp(app);
-        }
-    });
-
-    test('@xtream @electron updates a slow account in place from the Sources page poster: no dialog, no loading screen', async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['xtream']);
-        // The local mock answers within Aurora's 450 ms: the refresh goes
-        // through a slow provider, past the time a loading screen took to
-        // show before R5 — and none shows now (C207 b, C216 a).
-        const portal = await startSlowXtreamPortal();
-
-        try {
-            const app = await launchElectronApp(dataDir);
-
-            try {
-                await addXtreamPortal(app.mainWindow, {
-                    serverUrl: portal.origin,
-                });
-                await waitForXtreamCatalog(app.mainWindow);
-                await expectPortalDebugSuccess(app.mainWindow, 'xtream');
-
-                await goToDashboard(app.mainWindow);
-                portal.setDelays({
-                    get_live_streams: 1_500,
-                    get_vod_streams: 1_500,
-                });
-                await refreshXtreamSourceFromSources(
-                    app.mainWindow,
-                    defaultXtreamPortalName
-                );
-            } finally {
-                await closeElectronApp(app);
-            }
-        } finally {
-            await portal.close();
         }
     });
 });

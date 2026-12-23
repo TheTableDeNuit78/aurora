@@ -599,6 +599,59 @@ describe('EpgGuideComponent', () => {
         }
     );
 
+    // Idea 57: a programme to come, clicked on « À la télé ».
+    it('opens on the programme it is asked for: its day, its hour, its sheet', async () => {
+        const controller = EpgGuideViewportController.prototype;
+        const follow = jest.spyOn(controller, 'follow');
+        const scroll = jest.spyOn(controller, 'scrollToNow');
+        const reveal = jest.spyOn(controller, 'revealFocus');
+        try {
+            scroll.mockImplementation(() => undefined);
+            reveal.mockImplementation(() => undefined);
+            const opened = TestBed.createComponent(EpgGuideComponent);
+            const guide = opened.componentInstance;
+            guide.view.stepDay('next');
+            const { dayKey, startMs } = guide.view.axis();
+            guide.view.goToToday();
+            const program = {
+                ...nowProgram('c'),
+                start: new Date(startMs + 10 * 3_600_000).toISOString(),
+                stop: new Date(startMs + 11 * 3_600_000).toISOString(),
+            };
+            opened.componentRef.setInput('arrival', {
+                channelId: 'c',
+                program,
+            });
+            await settle(opened);
+            const arrive = follow.mock.calls[0][1];
+            arrive();
+            expect(guide.view.dayKey()).toBe(dayKey);
+            expect(scroll).toHaveBeenLastCalledWith(10 * guide.zoom(), false);
+            expect(dialogOpen).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    start: program.start,
+                    channelName: 'Channel c',
+                }),
+                expect.any(AbortSignal)
+            );
+            expect(guide.focus()).toEqual({ row: 2, block: null });
+
+            // Opened by hand: now, and no sheet.
+            dialogOpen.mockClear();
+            opened.componentRef.setInput('arrival', null);
+            arrive();
+            expect(guide.view.isToday()).toBe(true);
+            expect(scroll).toHaveBeenLastCalledWith(
+                guide.view.nowLeftPx(),
+                false
+            );
+            expect(dialogOpen).not.toHaveBeenCalled();
+            opened.destroy();
+        } finally {
+            for (const spy of [follow, scroll, reveal]) spy.mockRestore();
+        }
+    });
+
     it('places the new list once when the scope changes, not the offset of the old one', () => {
         // Found on 19 Nov 2026 at 20:36: from « News » to « All channels »,
         // the guide kept the old list's vertical offset and showed channels
@@ -1166,6 +1219,55 @@ describe('EpgGuideComponent', () => {
             expect(closed).not.toHaveBeenCalled();
             expect(escape.defaultPrevented).toBe(true);
             component.onKeydown(keydown('Escape'));
+            expect(closed).toHaveBeenCalledTimes(1);
+        });
+
+        // 3R-ECHAP-BULLE-FICHE-GUIDE-F4: a shown tooltip (« Maintenant », the
+        // title of a short programme) takes Escape on <body> (Material).
+        it('closes the sheet, then the guide, one Escape each although a tooltip shows', async () => {
+            await settle(fixture);
+            const sheet = TestBed.inject(EpgGuideSheetService);
+            sheet.attach();
+            const closed = jest.fn();
+            component.close.subscribe(closed);
+            component.openDetails(component.rows()[2], laterCard('c'));
+            const pressEscape = (from: Element = document.body): void => {
+                from.dispatchEvent(
+                    new KeyboardEvent('keydown', {
+                        key: 'Escape',
+                        keyCode: 27,
+                        bubbles: true,
+                        cancelable: true,
+                    })
+                );
+            };
+            const hover = async (): Promise<void> => {
+                for (const button of fixture.nativeElement.querySelectorAll(
+                    'app-epg-guide-toolbar .mat-mdc-tooltip-trigger'
+                )) {
+                    button.dispatchEvent(new MouseEvent('mouseenter'));
+                }
+                await new Promise((resolve) => setTimeout(resolve, 20));
+                expect(
+                    document.querySelector('.mat-mdc-tooltip-show')
+                ).not.toBeNull();
+            };
+
+            // Typed in the strip beside the image, the key is the strip's.
+            await hover();
+            const strip = document.createElement('app-epg-guide-now-playing');
+            document.body.append(strip);
+            pressEscape(strip);
+            strip.remove();
+            expect(sheet.entry()).not.toBeNull();
+
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            await hover();
+            pressEscape();
+            expect(sheet.entry()).toBeNull();
+            expect(closed).not.toHaveBeenCalled();
+
+            pressEscape();
             expect(closed).toHaveBeenCalledTimes(1);
         });
 

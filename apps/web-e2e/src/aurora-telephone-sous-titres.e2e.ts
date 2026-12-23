@@ -271,10 +271,10 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
         'One shared server database; touch emulation targets Chromium'
     );
 
-    test("⚙ → « Film subtitles », debout puis couché : le relais du PC les lit, une ligne s'affiche ; 3R-TEL-SOUS-TITRES-EMBLEE-F5 : ⚙ les nomme d'emblée, « French » touché, un seul relais ; 3R-NOMS-PISTES-REDITE-F5 : les titres du fournisseur, sans redite ni format", async ({
+    test("⚙ → « Film subtitles », debout puis couché : le relais du PC les lit, une ligne s'affiche ; 3R-TEL-SOUS-TITRES-EMBLEE-F5 : ⚙ les nomme d'emblée, « French » touché, un seul relais ; 3R-TEL-LANGUES-SOUS-TITRES-DIRECT-F5 : rien à toucher pendant la lecture ; 3R-NOMS-PISTES-REDITE-F5 : les titres du fournisseur, sans redite ni format ; 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4 : seulement en image, ⚙ le dit", async ({
         browser,
         request,
-    }) => {
+    }, testInfo) => {
         test.setTimeout(180_000);
         const clip = makeSoundClip();
         await seedPortal(request);
@@ -284,7 +284,7 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
             // Un autre film par partie : le téléphone retient, par titre, les
             // sous-titres choisis et la seconde atteinte.
             const fiches = await lesFilms(page, request, clip);
-            expect(fiches.length).toBeGreaterThanOrEqual(4);
+            expect(fiches.length).toBeGreaterThanOrEqual(5);
             await page.goto(`/#c=${CODE}`);
             await expect.poll(() => new URL(page.url()).hash).toBe('');
 
@@ -385,8 +385,11 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
             // La lecture des pistes du PC nomme aussi les sous-titres du film
             // (`audio-relay.events.ts`, `listAudioRelayTracks`).
             const demandes: Array<Record<string, unknown>> = [];
+            let leLu: () => void = () => undefined;
+            const lu = new Promise<void>((resolve) => (leLu = resolve));
             await page.route(`${RELAY}/tracks`, async (route) => {
                 demandes.push(route.request().postDataJSON());
+                await lu;
                 await route.fulfill({
                     json: { audioTracks: SONS, subtitleTracks: PISTES },
                 });
@@ -404,13 +407,24 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
                 .toBe(true);
             expect(joue.ouvertures).toEqual([]);
 
-            // ⚙ : les sous-titres du film, nommés tout de suite, « Off »
-            // coché ; plus de ligne « Film subtitles » à toucher d'abord.
+            // 3R-TEL-LANGUES-SOUS-TITRES-DIRECT-F5 (Hugo, 22 déc. 2026 à
+            // 09:27 : « au lieu de qui propose directement des sous-titres ou
+            // des audios ») : tant que le PC lit, ⚙ le dit, rien à toucher.
             const menu = await menuSousTitres(page);
+            const ligne = page.getByTestId('player-controls-film-subtitles');
+            await expect(ligne).toHaveText("Looking for the film's subtitles…");
+            await expect(ligne).toBeDisabled();
+            leLu();
+
+            // Lus : les langues et les sous-titres du film arrivent seuls,
+            // « Off » coché ; plus de ligne « Film subtitles ».
             const lignes = menu.getByTestId(
                 'player-controls-film-subtitle-lines'
             );
             await expect(lignes).toBeVisible({ timeout: 20_000 });
+            await expect(
+                page.getByTestId('player-settings-audio').getByRole('radio')
+            ).toHaveText(['VFF', 'English']);
             await expect(lignes.getByRole('radio')).toHaveText([
                 'Off',
                 'French',
@@ -419,9 +433,7 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
             await expect(
                 lignes.getByRole('radio').filter({ hasText: 'Off' })
             ).toHaveAttribute('aria-checked', 'true');
-            await expect(
-                page.getByTestId('player-controls-film-subtitles')
-            ).toHaveCount(0);
+            await expect(ligne).toHaveCount(0);
             expect(demandes).toHaveLength(1);
             expect(joue.ouvertures).toEqual([]);
 
@@ -509,6 +521,48 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
                 'French · SDH',
             ]);
             expect(joue.ouvertures).toEqual([]);
+
+            // 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4 : un film qui n'a que
+            // des sous-titres en image (un Blu-ray, un DVD) — ⚙ le dit, au
+            // lieu de « This film has no subtitles », sans rien à toucher.
+            await page.route(`${RELAY}/tracks`, (route) =>
+                route.fulfill({
+                    json: {
+                        audioTracks: SONS,
+                        subtitleTracks: [],
+                        pictureSubtitlesOnly: true,
+                    },
+                })
+            );
+            await lireLaFiche(page, joue, fiches[4]);
+            await expect
+                .poll(
+                    () =>
+                        video(page).evaluate(
+                            (v: HTMLVideoElement) =>
+                                !v.paused && v.currentTime > 1
+                        ),
+                    { timeout: 20_000 }
+                )
+                .toBe(true);
+            const enImage = await menuSousTitres(page);
+            const dit = enImage.getByTestId(
+                'player-controls-film-subtitles-pictures'
+            );
+            await expect(dit).toHaveText(
+                'This film only has picture subtitles: Aurora cannot show them yet'
+            );
+            await expect(ligne).toHaveCount(0);
+            expect(joue.ouvertures).toEqual([]);
+            // En entier à l'écran du téléphone, sans déborder de son menu.
+            await dit.scrollIntoViewIfNeeded();
+            await expect(dit).toBeInViewport({ ratio: 1 });
+            await expect
+                .poll(() => dit.evaluate((p) => p.scrollWidth <= p.clientWidth))
+                .toBe(true);
+            await page.screenshot({
+                path: testInfo.outputPath('telephone-sous-titres-en-image.png'),
+            });
         } finally {
             await page.context().close();
             await request.delete(

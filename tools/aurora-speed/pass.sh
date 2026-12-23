@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # One pass of measure.cjs inside an exe, on the hidden desktop (window 1, 27 Nov 2026).
-# Usage: [SANS_ANIMATIONS=1] [GARDER_PROFIL=1] [PASS_ANCIEN=1] bash tools/aurora-speed/pass.sh <n> <out dir> <exe dir>
+# Usage: [SANS_ANIMATIONS=1] [GARDER_PROFIL=1] [PASS_ANCIEN=1] [SPEED_PROBE=measure-gestes.cjs] bash tools/aurora-speed/pass.sh <n> <out dir> <exe dir>
+# SPEED_PROBE: another probe of this folder in measure.cjs's place (window 1, 22 Dec 2026: the gestures); same arguments, same passage-N.json.
+# SPEED_PROVIDER_PORT: the copy of the profile is plugged on a provider of this PC, at that port, before the exe opens (window 5, 22 Dec 2026:
+# the player's gestures play a film; Hugo's provider has one place, it stays his). Refused: exit 4, nothing opens.
 # Needs, in the main folder (main-folder.sh: AURORA_MAIN, else the folder whose .git this copy shares): `.aurora/profil-copie` (a copy
 # of the profile, brought back into `.aurora/profil-mesure-speed-<window>` for every pass — never %APPDATA%\aurora nor the profile of
 # the exe Hugo uses) and `notes/mesures-hooks/bureau-cache.ps1` (the hidden desktop: nothing comes to the front). Sound muted, port 9342 (f1), 9344 (f4), 9345 (f5).
@@ -57,19 +60,29 @@ rm -f "$PROFIL"/user-data/DevToolsActivePort
 # 3R-VERROUS-MIGRATION-MESUREE-SANS-ALERTE-F2 (window 2, 21 Dec 2026): the base's schema generation before the exe, read again after.
 GEN_AVANT=$(node "$HERE/schema-generation.cjs" "$PROFIL" 2>/dev/null)
 echo "passage $N : profil $COPIE $(date +%T) ; charge : $(tasklist //NH 2>/dev/null | grep -ciE '^(node|electron)\.exe') node/electron en route"
+LOCAL=""
+if [ -n "${SPEED_PROVIDER_PORT:-}" ]; then
+    node "$HERE/lecteur-brancher.cjs" "$PROFIL" "$SPEED_PROVIDER_PORT" || exit 4
+    LOCAL="set IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS=1&& "
+fi
 PW=$(cygpath -w "$PROFIL")
 EW=$(cygpath -w "$E")
 (
     powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass \
         -File "$MAIN/notes/mesures-hooks/bureau-cache.ps1" \
         -Bureau aurora-mesure-speed-$WIN -Dossier "$(dirname "$EW")" \
-        -Ligne "set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio"
+        -Ligne "${LOCAL}set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio"
     echo "code $?"
 ) > "$OUT/exe-$N.txt" 2>&1 &
 EXE=$!
 OPTION=""
 [ "${SANS_ANIMATIONS:-0}" = 1 ] && OPTION=--sans-animations
+if [ -n "${SPEED_PROBE:-}" ]; then
+    node "$HERE/$SPEED_PROBE" $PORT "$OUT/passage-$N.json" $OPTION > "$OUT/passage-$N.txt" 2>&1
+else
+# The next line keeps its text and its place at the start of the line: the windows' own measures put their probe there with sed.
 node "$HERE/measure.cjs" $PORT "$OUT/passage-$N.json" $OPTION > "$OUT/passage-$N.txt" 2>&1
+fi
 code=$?
 if [ "$ANCIEN" = 1 ]; then
     for i in $(seq 1 60); do kill -0 $EXE 2>/dev/null || break; sleep 1; done

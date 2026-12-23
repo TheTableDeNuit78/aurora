@@ -159,6 +159,31 @@ describe('ControlsLiveLag — how far live playback is behind (idea 10)', () => 
         expect(lag.seconds()).toBe(0);
     });
 
+    // Idea 43: a place behind the anchor too, but one asked for.
+    it('follows a jump inside what the player holds, which is no reloaded source', () => {
+        const goTo = (positionSeconds: number) => {
+            lag.jump(() =>
+                state.update((current) => ({ ...current, positionSeconds }))
+            );
+            TestBed.tick();
+        };
+        setup();
+        update({ status: 'playing', positionSeconds: 120 });
+        wait(20, true);
+
+        goTo(90);
+        expect(lag.seconds()).toBe(50);
+        expect(lag.text()).toBe('0:50');
+        wait(10, true);
+        expect(lag.seconds()).toBe(50);
+
+        goTo(130);
+        expect(lag.seconds()).toBe(20);
+
+        update({ positionSeconds: 0 });
+        expect(lag.seconds()).toBe(0);
+    });
+
     it('counts nothing for a film, an error or an ended stream', () => {
         setup();
         update({ status: 'playing', positionSeconds: 0 });

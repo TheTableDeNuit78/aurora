@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index 97a7d52..73ac4f8 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -146,7 +146,7 @@ fi
+ # The same two screens while a channel plays (window 5, 23 Dec 2026): another channel, its other version, the strip under the player, the
+ # guide opened over it. The channel is this PC's (chaine-serveur.cjs): nothing is asked of Hugo's
+ # provider. Without its ceilings (set on the first measure) the part says so and measures nothing.
+-if wanted chaine && [ ! -f "$HERE/chaine-ceilings-f5.json" ]; then
++if false; then
+     echo "partie chaine : pas encore de plafonds (chaine-ceilings-f5.json) — rien mesuré"
+ elif wanted chaine; then
+     bash "$HERE/chaine-passages.sh" "$OUT" "$EXE" || failed=1

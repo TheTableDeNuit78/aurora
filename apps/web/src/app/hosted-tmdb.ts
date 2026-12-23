@@ -15,6 +15,7 @@ import {
     TmdbRuntimeService,
 } from '@iptvnator/services';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import { phoneApp } from '@iptvnator/shared/interfaces';
 import { firstValueFrom } from 'rxjs';
 
 /**
@@ -22,8 +23,9 @@ import { firstValueFrom } from 'rxjs';
  * téléphone, la fiche acteur passe par le TMDB du PC, la clé reste au PC »).
  * On the PC: its TMDB key, while its TMDB is on, goes to the main process
  * (kept in memory, lent to its own server only), at startup and at each
- * change; TMDB off or no key: `null`. On a phone: it follows its PC's TMDB,
- * and finds TMDB titles in the catalogs it keeps (3R-TEL-ACCUEIL-TMDB-F5).
+ * change; TMDB off or no key: `null`, never at startup, since that process
+ * starts with none. On a phone: it follows its PC's TMDB, and finds TMDB
+ * titles in the catalogs it keeps (3R-TEL-ACCUEIL-TMDB-F5).
  */
 export function provideHostedTmdb(): EnvironmentProviders {
     return provideAppInitializer(() => {
@@ -34,7 +36,8 @@ export function provideHostedTmdb(): EnvironmentProviders {
             return;
         }
         const runtime = inject(TmdbRuntimeService);
-        let sent: string | null | undefined;
+        // What the main process holds; undefined after a send that failed.
+        let sent: string | null | undefined = null;
         effect(() => {
             const key = runtime.isEnabled() ? runtime.apiKey() || null : null;
             if (key === sent) return;
@@ -53,8 +56,9 @@ export function provideHostedTmdb(): EnvironmentProviders {
  * 3R-TEL-ACCUEIL-TMDB-F5: the home's « Recommandations » and « Tendances de
  * la semaine », the actor page's « Tous les comptes », as on the PC — the
  * titles found in the catalogs this phone keeps from its PC, across its Xtream
- * accounts. Only on a page its PC serves; the data source loads the matcher
- * with its first call, never at startup.
+ * accounts. Only on a page its PC serves, or in the phone app, which keeps the
+ * provider's own lists (3.51); the data source loads the matcher with its first
+ * call, never at startup.
  */
 function matchKeptCatalogs(injector: Injector, destroyRef: DestroyRef): void {
     const store = injector.get(Store);
@@ -75,7 +79,7 @@ function matchKeptCatalogs(injector: Injector, destroyRef: DestroyRef): void {
                 .get(PwaXtreamDataSource)
                 .matchKeptTitles(titles, accounts);
         },
-        () => sourceConnection() !== null
+        () => sourceConnection() !== null || phoneApp() !== null
     );
     destroyRef.onDestroy(() => setLocalTitleMatcher(null));
 }

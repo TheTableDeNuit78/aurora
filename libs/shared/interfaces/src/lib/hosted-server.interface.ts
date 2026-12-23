@@ -1,3 +1,4 @@
+import type { AuroraPcFilm } from './aurora-pc-films';
 import type { AuroraElsewhereStop } from './aurora-playing';
 import type { SourceDefinition } from './source-sync.interface';
 import type {
@@ -86,13 +87,18 @@ export type HostedServerWorkerMessage =
  * (3R-TEL-ACTEUR-TMDB-F5; null: none, or TMDB off on the PC), or its own
  * stops (C407 D: the whole list each time, oldest first), with what its
  * players read now (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2: absent,
- * they read nothing).
+ * they read nothing) and the places lost a moment ago
+ * (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: absent, none).
  */
 export type HostedServerParentMessage =
     | 'stop'
     | { audioRelayAnswer: HostedAudioRelayAnswer }
     | { tmdbKey: string | null }
-    | { pcStops: AuroraElsewhereStop[]; pcPlaying?: string[] };
+    | {
+          pcStops: AuroraElsewhereStop[];
+          pcPlaying?: string[];
+          pcLost?: AuroraElsewhereStop[];
+      };
 
 /**
  * C329 a (Hugo, 3 Dec 2026 at 19:56): the phone has no ffmpeg; its page asks
@@ -106,7 +112,10 @@ export type HostedAudioRelayRequest =
     /** C416 A: the film's tracks listed, no relay opened. */
     | { id: number; kind: 'tracks'; payload: AudioRelayOpenPayload }
     /** C510 B: a stream asked by the PC for its phone. */
-    | { id: number; kind: 'probe'; probe: HostedStreamProbeAsk };
+    | { id: number; kind: 'probe'; probe: HostedStreamProbeAsk }
+    /** Idea 137: what is downloaded on the PC, then one of them opened. */
+    | { id: number; kind: 'films' }
+    | { id: number; kind: 'film'; film: number };
 
 export type HostedAudioRelayAnswer =
     | { id: number; kind: 'open'; result: AudioRelayOpenResult }
@@ -119,7 +128,10 @@ export type HostedAudioRelayAnswer =
           update: AudioRelaySubtitlesUpdate | null;
       }
     /** Null: the PC could not ask (no probe there, or it failed). */
-    | { id: number; kind: 'probe'; response: HostedStreamProbeResponse | null };
+    | { id: number; kind: 'probe'; response: HostedStreamProbeResponse | null }
+    | { id: number; kind: 'films'; films: readonly AuroraPcFilm[] }
+    /** Its address on the PC alone. Null: deleted since, or no such film. */
+    | { id: number; kind: 'film'; url: string | null };
 
 /**
  * C510 B (Hugo, 11 Dec 2026 at 15:51: « 510. On fait ton avis »): the phone's

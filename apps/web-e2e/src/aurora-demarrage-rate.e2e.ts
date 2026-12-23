@@ -10,7 +10,8 @@ import { configureMockProviderBackend } from './provider-target-route';
  *
  * L'échec est un vrai : un script posé avant la page ôte <app-root> dès qu'il
  * paraît, au premier chargement seulement ; Angular ne trouve plus où se
- * poser et son démarrage rejette (NG05104) — rien dans le code de l'app. Le
+ * poser et son démarrage rejette (NG05104 ; la phrase qui le suit n'existe
+ * que dans la version de développement) — rien dans le code de l'app. Le
  * chargement suivant (« Réessayer ») le laisse : l'app démarre.
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium --grep @demarrage`
@@ -130,7 +131,7 @@ test('@demarrage un démarrage raté : « Aurora n’a pas pu démarrer », la c
     await expect(vue).toContainText(
         'Une erreur l’a arrêtée pendant son démarrage'
     );
-    await expect(vue.getByTestId(`${ECRAN}-cause`)).toContainText('app-root');
+    await expect(vue.getByTestId(`${ECRAN}-cause`)).toContainText('NG05104');
     await expect(vue).toContainText(
         'Réessaie. Si ça recommence, ferme Aurora puis rouvre-la.'
     );
@@ -145,7 +146,7 @@ test('@demarrage un démarrage raté : « Aurora n’a pas pu démarrer », la c
     const detail = vue.getByTestId(`${ECRAN}-detail`);
     await expect(detail).toBeHidden();
     await vue.locator('summary').click();
-    await expect(detail).toContainText('app-root');
+    await expect(detail).toContainText('NG05104');
 
     // Réessayer : la page se recharge et l'app démarre.
     await Promise.all([page.waitForEvent('load'), reessayer.click()]);

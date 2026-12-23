@@ -36,6 +36,24 @@ describe('LiveStreamAutoOpenStateService', () => {
         expect(service.pendingPlaylistId()).toBe('pl-2');
     });
 
+    // Idea 57: from « À la télé », a programme still to come.
+    it('captures the programme the guide opens on, for that arrival only', () => {
+        const programme = { title: 'Koh-Lanta', start: '2026-12-24T19:55:00Z' };
+        window.history.replaceState(
+            { openXtreamLiveItemId: 101, openXtreamLiveProgramme: programme },
+            document.title
+        );
+        service.captureFromHistoryState();
+        expect(service.pendingProgramme()).toEqual(programme);
+
+        window.history.replaceState(
+            { openXtreamLiveItemId: 102 },
+            document.title
+        );
+        service.captureFromHistoryState();
+        expect(service.pendingProgramme()).toBeNull();
+    });
+
     it('drops both keys and the playlist id when the item is consumed', () => {
         window.history.replaceState(
             {
@@ -43,6 +61,7 @@ describe('LiveStreamAutoOpenStateService', () => {
                 openXtreamLivePlaylistId: 'pl-2',
                 openXtreamLiveTitle: 'T',
                 openXtreamLivePoster: 'p.png',
+                openXtreamLiveProgramme: { start: '2026-12-24T19:55:00Z' },
                 keep: true,
             },
             document.title
@@ -53,6 +72,7 @@ describe('LiveStreamAutoOpenStateService', () => {
         service.clearHistoryState();
 
         expect(service.pendingPlaylistId()).toBeNull();
+        expect(service.pendingProgramme()).toBeNull();
         expect(window.history.state).toEqual({ keep: true });
     });
 

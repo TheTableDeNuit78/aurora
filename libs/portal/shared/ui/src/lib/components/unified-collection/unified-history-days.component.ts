@@ -24,17 +24,28 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     PORTAL_PLAYBACK_POSITIONS,
+    PORTAL_SHEET_PREFETCH,
     PortalPlaybackPositions,
     RemainingTimeLabel,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
-import { PosterTwins } from '@iptvnator/ui/components';
+import {
+    posterInitials,
+    PosterTwins,
+    SheetPrefetchDirective,
+} from '@iptvnator/ui/components';
+import {
+    ContentCardCategoryNames,
+    shownCardName,
+} from '../content-card/content-card-category-names';
 import {
     GridPosterArtwork,
     tmdbPosterOf,
 } from '../grid-list/grid-poster-artwork';
 import { PosterDrawnDirective } from '../grid-list/poster-drawn.directive';
 import { FavoritesEmptyPill } from './unified-collection-favorites-empty';
+import { prefetchCollectionSheet } from './unified-collection-prefetch';
+import { collectionItemHolds } from './unified-collection-search';
 import { groupHistoryByDay, historyRowTime } from './unified-history-days';
 import {
     HistoryPositionIndexes,
@@ -137,7 +148,13 @@ export function historyEmptyView(options: {
         './unified-history-days-phone.scss',
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatIconModule, MatTooltip, PosterDrawnDirective, TranslatePipe],
+    imports: [
+        MatIconModule,
+        MatTooltip,
+        PosterDrawnDirective,
+        SheetPrefetchDirective,
+        TranslatePipe,
+    ],
 })
 export class UnifiedHistoryDaysComponent {
     /** The rows of the pill on, every account's or this one's. */
@@ -160,6 +177,10 @@ export class UnifiedHistoryDaysComponent {
     private readonly router = inject(Router);
     private readonly translate = inject(TranslateService);
     private readonly tmdbPosters = inject(TmdbCardPostersService);
+    private readonly cardNames = inject(ContentCardCategoryNames);
+    private readonly sheetPrefetch = inject(PORTAL_SHEET_PREFETCH, {
+        optional: true,
+    });
     /** The pictures that broke: the next address is drawn, then initials. */
     protected readonly artwork = new GridPosterArtwork(inject(PosterTwins));
     private readonly language = toSignal(
@@ -183,7 +204,7 @@ export class UnifiedHistoryDaysComponent {
     ): readonly UnifiedCollectionItem[] {
         const term = this.term();
         return term
-            ? rows.filter((row) => foldSearchText(row.name).includes(term))
+            ? rows.filter((row) => collectionItemHolds(row, term))
             : rows;
     }
 
@@ -310,14 +331,27 @@ export class UnifiedHistoryDaysComponent {
         return shown ?? '';
     }
 
-    /** « Le Bureau des légendes » → « LB », as the old app's poster did. */
-    initials(name: string): string {
-        return name
-            .split(/\s+/)
-            .filter((word) => /\p{L}|\p{N}/u.test(word))
-            .slice(0, 2)
-            .map((word) => [...word][0]?.toLocaleUpperCase() ?? '')
-            .join('');
+    /** The name its card shows: « Le Masque (2022) », never the raw one. */
+    name(item: UnifiedCollectionItem): string {
+        return shownCardName(item.name, item.contentType);
+    }
+
+    /**
+     * The language set apart from that name, the one its card frames: the
+     * old app's small tag before the title (`TitreDuFournisseur`).
+     */
+    titleLanguage(item: UnifiedCollectionItem): string | null {
+        return this.cardNames.language(
+            item.name,
+            item.contentType,
+            item.playlistId,
+            item.categoryId
+        );
+    }
+
+    /** « FR - Dune (2021) » → « D », the letters Films' poster draws. */
+    initials(item: UnifiedCollectionItem): string {
+        return posterInitials(item.name).letters;
     }
 
     open(item: UnifiedCollectionItem): void {
@@ -327,6 +361,15 @@ export class UnifiedHistoryDaysComponent {
         } else {
             this.opened.emit(item);
         }
+    }
+
+    /**
+     * C145 d2: a row or a « Reprendre » card rested on (`urgent` once
+     * pressed) asks its sheet ahead, as every other card does; the rows by
+     * day had been left out.
+     */
+    prefetch(item: UnifiedCollectionItem, urgent: boolean): void {
+        prefetchCollectionSheet(this.sheetPrefetch, item, urgent);
     }
 
     openSection(): void {

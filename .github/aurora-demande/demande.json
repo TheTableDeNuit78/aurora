@@ -1,74 +1,40 @@
 {
- "source": "f717ebd62d8194e523716777793cab518b721b42",
- "lots": [],
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/live-sidebar-collapse.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/sidebar-width.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/m3u-group-header.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-live-sidebar.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  }
+ "source": "2e944bca85300315ca2b1b46175319e0213b8030",
+ "lots": [
+  "commit",
+  "chaine.json"
  ],
- "fausses": [
-  {
-   "id": "rp1-0",
-   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "ui-consistency, Direct — la marge ôtée d’un coup : les rangées prennent 8 px à la première image",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/ui-consistency.e2e.ts",
-    "de": 133,
-    "a": 144
+ "base": "d164413e676d8fb37dd51089f41f90c1ae021e06",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "tools/aurora-speed/run-speed-locks.test.cjs"
+  ],
+  "fausses": [
+   {
+    "id": "chaine-1",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the code of a part that fell comes out, alone or among all",
+    "dit": "une chaîne plus lente ne fait pas tomber le rejeu"
+   },
+   {
+    "id": "chaine-2",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "a part without its ceilings says so, measures nothing and holds no other part back",
+    "dit": "sans plafonds, la partie mesure quand même"
    }
-  },
-  {
-   "id": "rp1-1",
-   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "ui-consistency, Direct — la colonne des catégories suit le glissement, écrasée",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/ui-consistency.e2e.ts",
-    "de": 133,
-    "a": 144
-   }
-  },
-  {
-   "id": "rp1-2",
-   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "ui-consistency, Direct — le titre devient la liste des catégories dès le clic, et saute de côté",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/ui-consistency.e2e.ts",
-    "de": 133,
-    "a": 144
-   }
-  }
- ]
+  ],
+  "formes": [
+   "tools/aurora-speed/lecteur-dans-la-page.cjs",
+   "tools/aurora-speed/measure-chaine.cjs",
+   "tools/aurora-speed/measure-direct-guide.cjs",
+   "tools/aurora-speed/measure-lecteur.cjs"
+  ]
+ }
 }

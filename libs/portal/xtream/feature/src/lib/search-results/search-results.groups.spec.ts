@@ -46,6 +46,7 @@ class MockXtreamStore {
         series: true,
     });
     readonly searchResults = signal<XtreamContentItem[]>([]);
+    readonly searchResultsTerm = signal<string | null>(null);
     readonly isSearching = signal(false);
     readonly searchError = signal(false);
     readonly isLoadingContent = signal(false);
@@ -56,7 +57,9 @@ class MockXtreamStore {
     updateSearchFilter = jest.fn();
     resetSearchResults = jest.fn();
     clearSearchResults = jest.fn();
+    forgetSearchAnswer = jest.fn();
     searchContent = jest.fn();
+    prepareSearch = jest.fn();
     setSelectedContentType = jest.fn();
 }
 
@@ -67,6 +70,8 @@ const DOWNLOADS = [
         xtreamId: 10,
         contentType: 'vod',
         title: 'Dune',
+        posterUrl: 'http://x/dune.jpg',
+        keptImages: { 'http://x/dune.jpg': 'file:///dune' },
         status: 'completed',
     },
     {
@@ -213,6 +218,10 @@ describe('SearchResultsComponent — C200 account groups', () => {
                 ids: ['download-series:42', 'download:1'],
             },
         ]);
+        // The film's poster kept on this PC (idea 138).
+        expect(component.extraGroups()[0].cards[1].poster_url).toBe(
+            'file:///dune'
+        );
         expect(component.leadingGroups()).toEqual([]);
         expect(component.trailingGroups().length).toBe(1);
         expect(component.extraResultsCount()).toBe(2);
@@ -452,7 +461,20 @@ describe('SearchResultsComponent — C200 account groups', () => {
         expect(navigate).toHaveBeenCalledWith(['/workspace', 'stalker', 's1']);
     });
 
-    it('shows no group for a term under 3 letters', () => {
-        expect(setUp({ q: 'du', depuis: 'sources' }).extraGroups()).toEqual([]);
-    });
+    // Idea 117: two letters start a name (« un » is inside « Dune »).
+    it.each([
+        ['du', ['s1'], ['download-series:42', 'download:1']],
+        ['un', [], []],
+        ['d', [], []],
+    ])(
+        'finds by « %s » only the names that start with it, in each group',
+        (q, accounts, downloads) => {
+            const found = shape(setUp({ q, depuis: 'sources' }));
+            const idsOf = (kind: string) =>
+                found.find((group) => group.kind === kind)?.ids ?? [];
+
+            expect(idsOf('sources')).toEqual(accounts);
+            expect(idsOf('downloads')).toEqual(downloads);
+        }
+    );
 });

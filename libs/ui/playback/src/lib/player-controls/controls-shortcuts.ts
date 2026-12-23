@@ -1,3 +1,4 @@
+import { onEscapeUnderTooltip } from '@iptvnator/services';
 import { playerKeyAction } from '@iptvnator/portal/shared/util';
 
 export interface ControlsShortcutHandlers {
@@ -23,13 +24,13 @@ export interface ControlsShortcutHandlers {
     seekBy: (deltaSeconds: number) => void;
     adjustVolume: (delta: number) => void;
     toggleMute: () => void;
+    /** Missing: a player without picture formats (the old controls). */
+    canChangePictureFormat?: () => boolean;
+    nextPictureFormat?: () => void;
 }
 
 export const PLAYER_SHORTCUTS_SUSPENDED_SELECTOR =
     '[inert], [data-player-shortcuts-suspended]';
-
-const VISIBLE_TOOLTIP_SELECTOR = '.mat-mdc-tooltip-show';
-const OVERLAY_SELECTOR = '.cdk-overlay-container';
 
 const INTERACTIVE_SELECTOR = [
     'a[href]',
@@ -60,8 +61,7 @@ export class ControlsShortcuts {
 
     private handlers: ControlsShortcutHandlers | null = null;
     private readonly listener = (event: KeyboardEvent) => this.handle(event);
-    private readonly captureListener = (event: KeyboardEvent) =>
-        this.escapeUnderTooltip(event);
+    private stopEscapeUnderTooltip: (() => void) | null = null;
 
     attach(handlers: ControlsShortcutHandlers): void {
         this.handlers = handlers;
@@ -69,7 +69,9 @@ export class ControlsShortcuts {
         ControlsShortcuts.active ??= this;
         if (typeof document !== 'undefined') {
             document.addEventListener('keydown', this.listener);
-            document.addEventListener('keydown', this.captureListener, true);
+            this.stopEscapeUnderTooltip ??= onEscapeUnderTooltip(() =>
+                this.closeUnderTooltip()
+            );
         }
     }
 
@@ -82,8 +84,9 @@ export class ControlsShortcuts {
     detach(): void {
         if (typeof document !== 'undefined') {
             document.removeEventListener('keydown', this.listener);
-            document.removeEventListener('keydown', this.captureListener, true);
         }
+        this.stopEscapeUnderTooltip?.();
+        this.stopEscapeUnderTooltip = null;
         this.handlers = null;
         ControlsShortcuts.instances.delete(this);
         if (ControlsShortcuts.active === this) {
@@ -92,31 +95,18 @@ export class ControlsShortcuts {
     }
 
     /**
-     * A visible tooltip takes Escape on `<body>` and stops it there
-     * (Material): with the mouse resting on a button, the first press closed
-     * the tooltip alone and left the player's panel open. While one shows,
-     * the key is read on its way down, and stopped if it closed something
-     * here (one press, one level); otherwise the tooltip has it, as before.
-     * Typed inside an overlay (a dialog opened over the player), the key is
-     * that overlay's.
+     * With the mouse resting on a button, its tooltip took the first Escape
+     * and left the player's panel open. A player set aside has no say.
      */
-    private escapeUnderTooltip(event: KeyboardEvent): void {
+    private closeUnderTooltip(): boolean {
         const handlers = this.handlers;
-        if (
-            event.key !== 'Escape' ||
-            !handlers ||
-            !document.querySelector(VISIBLE_TOOLTIP_SELECTOR) ||
-            (event.target as Element | null)?.closest?.(OVERLAY_SELECTOR) ||
-            handlers
+        return (
+            handlers !== null &&
+            !handlers
                 .hostElement?.()
-                ?.closest(PLAYER_SHORTCUTS_SUSPENDED_SELECTOR)
-        ) {
-            return;
-        }
-        if (handlers.onEscape() === true) {
-            event.preventDefault();
-            event.stopPropagation();
-        }
+                ?.closest(PLAYER_SHORTCUTS_SUSPENDED_SELECTOR) &&
+            handlers.onEscape() === true
+        );
     }
 
     private handle(event: KeyboardEvent): void {
@@ -155,7 +145,7 @@ export class ControlsShortcuts {
             return;
         }
 
-        // Space/K, F, ← →, ↑ ↓, M.
+        // Space/K, F, ← →, ↑ ↓, M, Z.
         const action = playerKeyAction(event);
         const owner = ControlsShortcuts.resolvePlaybackOwner();
         if (action === 'play-pause') {
@@ -166,13 +156,16 @@ export class ControlsShortcuts {
             return;
         }
 
+        // A key kept down comes again and again (`repeat`): the jumps and the
+        // volume go on, a toggle waits for the next press
+        // (3R-TOUCHE-TENUE-LECTEUR-F8).
         switch (action) {
             case 'toggle-fullscreen':
                 if (!handlers.canToggleFullscreen()) {
                     return;
                 }
                 event.preventDefault();
-                handlers.toggleFullscreen();
+                if (!event.repeat) handlers.toggleFullscreen();
                 return;
             case 'seek-back':
                 if (!handlers.canSeek()) {
@@ -207,7 +200,14 @@ export class ControlsShortcuts {
                     return;
                 }
                 event.preventDefault();
-                handlers.toggleMute();
+                if (!event.repeat) handlers.toggleMute();
+                return;
+            case 'picture-format':
+                if (!handlers.canChangePictureFormat?.()) {
+                    return;
+                }
+                event.preventDefault();
+                if (!event.repeat) handlers.nextPictureFormat?.();
                 return;
         }
     }
@@ -220,7 +220,8 @@ export class ControlsShortcuts {
      * toggle on an error); with no owner at all (controls hidden behind a
      * playback issue, a relay restarting), the first mounted player holds
      * it and nothing toggles — the others then see it already held. A
-     * player owned by someone else leaves the key to its owner.
+     * player owned by someone else leaves the key to its owner. Kept down,
+     * it toggles once.
      */
     private holdPlayPause(
         event: KeyboardEvent,
@@ -231,7 +232,7 @@ export class ControlsShortcuts {
             return;
         }
         event.preventDefault();
-        if (owner === this && handlers.canTogglePaused()) {
+        if (owner === this && !event.repeat && handlers.canTogglePaused()) {
             handlers.togglePaused();
         }
     }

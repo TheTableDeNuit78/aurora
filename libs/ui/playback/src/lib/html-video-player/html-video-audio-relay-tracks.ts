@@ -1,5 +1,6 @@
 import type {
     AudioRelayAudioTrack,
+    AudioRelayFilmTracks,
     AudioRelayOpenPayload,
     AudioRelaySubtitleTrack,
 } from '@iptvnator/shared/interfaces';
@@ -107,6 +108,7 @@ export function filmSubtitleLines(
         label: filmSubtitleLabel(track, locale),
         selected: track.index === wanted,
         ...(track.language ? { language: track.language } : {}),
+        ...(track.picture ? { picture: true } : {}),
     }));
 }
 
@@ -114,8 +116,10 @@ export function filmSubtitleLines(
 export class RelayFilmAudio {
     private url: string | null = null;
     private listed: readonly AudioRelayAudioTrack[] | null = null;
-    /** 3R-TEL-SOUS-TITRES-EMBLEE-F5: its text subtitles, by the same read. */
+    /** 3R-TEL-SOUS-TITRES-EMBLEE-F5: its subtitles, by the same read. */
     private subtitles: readonly AudioRelaySubtitleTrack[] | null = null;
+    /** Told with `subtitles`, read only beside an empty list of them. */
+    private pictures = false;
     /** The PC answered ⚙ for this film: never asked twice. */
     private answered = false;
     private subtitleWanted: number | null = null;
@@ -137,14 +141,29 @@ export class RelayFilmAudio {
         this.chosen = url ? rememberedFilmAudio(url) : 0;
     }
 
-    /** The film's text subtitles the PC read; null while unread. */
+    /** The film's subtitles the PC read; null while unread. */
     filmSubtitles(): readonly AudioRelaySubtitleTrack[] | null {
         return this.ownSounds() ? null : this.subtitles;
     }
 
-    /** The relay's opening told them too: ⚙ has nothing more to ask. */
-    takeSubtitles(tracks: readonly AudioRelaySubtitleTrack[]): void {
-        this.subtitles = tracks;
+    /** 3R-MENU-SOUS-TITRES-EN-IMAGE: what ⚙ says of a film with none to show. */
+    noSubtitleState(): 'none' | 'pictures' {
+        return this.pictures ? 'pictures' : 'none';
+    }
+
+    /**
+     * What the PC answered of them, to ⚙ or with the relay's opening: ⚙ has
+     * nothing more to ask then. Unread: what was known stays.
+     */
+    takeSubtitles(
+        answer: Pick<
+            AudioRelayFilmTracks,
+            'subtitleTracks' | 'pictureSubtitlesOnly'
+        >
+    ): void {
+        if (!answer.subtitleTracks) return;
+        this.subtitles = answer.subtitleTracks;
+        this.pictures = answer.pictureSubtitlesOnly === true;
     }
 
     /** ⚙'s lines of them before the relay; none while unread or relayed. */
@@ -158,6 +177,14 @@ export class RelayFilmAudio {
     /** The line chosen, checked while its relay opens; null: given back. */
     wantSubtitle(index: number | null): void {
         this.subtitleWanted = index;
+    }
+
+    /**
+     * 3R-TEL-LANGUES-SOUS-TITRES-DIRECT-F5: ⚙'s read is on its way — the
+     * panel says so, with no line to touch before the film's own ones.
+     */
+    reading(): boolean {
+        return this.asking;
     }
 
     /** The `-map 0:a:N` the relay plays; 0: the film's first. */
@@ -192,6 +219,7 @@ export class RelayFilmAudio {
      * ⚙ opened: the PC reads the film's tracks once — not at each start, so
      * no connection to the provider until then; a relayed film got them with
      * its opening. A failure leaves them unread: the next ⚙ asks again.
+     * The panel is told of the read's start and of its end, failed or not.
      */
     list(): void {
         const host = this.host;
@@ -203,21 +231,19 @@ export class RelayFilmAudio {
         if (typeof ask !== 'function') return;
         this.asking = true;
         const generation = this.generation;
-        ask.call(bridge, film).then(
-            (answer) => {
-                if (generation !== this.generation) return;
-                this.asking = false;
-                if (!answer) return;
+        const ended = (answer: AudioRelayFilmTracks | null) => {
+            if (generation !== this.generation) return;
+            this.asking = false;
+            if (answer) {
                 this.answered = true;
                 this.listed = answer.audioTracks;
                 // 3R-TEL-SOUS-TITRES-EMBLEE-F5: ⚙ names them at once.
-                this.subtitles = answer.subtitleTracks ?? this.subtitles;
-                host.onChange();
-            },
-            () => {
-                if (generation === this.generation) this.asking = false;
+                this.takeSubtitles(answer);
             }
-        );
+            host.onChange();
+        };
+        ask.call(bridge, film).then(ended, () => ended(null));
+        host.onChange();
     }
 
     /**

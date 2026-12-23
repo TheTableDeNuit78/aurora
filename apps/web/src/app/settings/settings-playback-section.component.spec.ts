@@ -3,6 +3,7 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { StreamFormat, VideoPlayer } from '@iptvnator/shared/interfaces';
+import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
 
 const WEB_PLAYER_SHARED_CONTROLS_LABEL =
@@ -219,6 +220,54 @@ describe('SettingsPlaybackSectionComponent', () => {
         ).not.toBeNull();
     });
 
+    // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no mouse nor C key. Idea 16:
+    // nor a sound button in the player.
+    it('says how the fullscreen list opens: the mouse on the PC, the finger on a phone', () => {
+        const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
+        const said = (phone: boolean) => {
+            Object.defineProperty(globalThis, 'matchMedia', {
+                configurable: true,
+                value: (query: string) => ({
+                    matches: phone && query === TOUCH_PHONE_MEDIA,
+                    addEventListener: jest.fn(),
+                    removeEventListener: jest.fn(),
+                }),
+            });
+            const form = createForm();
+            form.get('webPlayerSharedControls')?.setValue(true);
+            const own = TestBed.createComponent(
+                SettingsPlaybackSectionComponent
+            );
+            own.componentRef.setInput('form', form);
+            own.componentRef.setInput('streamFormatEnum', StreamFormat);
+            own.detectChanges();
+            const page = own.nativeElement as HTMLElement;
+            const text = page
+                .querySelector('[data-setting-id="fullscreen-channel-panel"] p')
+                ?.textContent?.trim();
+            const help = Array.from(
+                page.querySelectorAll('[data-setting-id^="subtitles-"]'),
+                (row) => row.getAttribute('data-setting-id')
+            );
+            own.destroy();
+            return [text, ...help];
+        };
+        try {
+            expect(said(true)).toEqual([
+                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION_PHONE',
+                'subtitles-after-back',
+            ]);
+            expect(said(false)).toEqual([
+                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION',
+                'subtitles-when-muted',
+                'subtitles-after-back',
+            ]);
+        } finally {
+            if (kept) Object.defineProperty(globalThis, 'matchMedia', kept);
+            else delete (globalThis as Partial<typeof globalThis>).matchMedia;
+        }
+    });
+
     it('hides the fullscreen channel panel toggle for a web player on the legacy vendor chrome', () => {
         // The vendor chrome fullscreens the engine's own element, outside
         // which the panel cannot render, so the toggle would do nothing.
@@ -229,6 +278,32 @@ describe('SettingsPlaybackSectionComponent', () => {
 
         expect(queryByTestId('fullscreen-channel-panel-setting')).toBeNull();
         expect(queryByTestId('player-up-next-card-setting')).toBeNull();
+        expect(queryByTestId('subtitles-when-muted-setting')).toBeNull();
+        expect(queryByTestId('subtitles-after-back-setting')).toBeNull();
+    });
+
+    // Idea 16: each switch drives its own setting.
+    it('turns each of the help subtitles off on its own', () => {
+        const form = createForm();
+        form.controls['webPlayerSharedControls'].setValue(true);
+        fixture.componentRef.setInput('form', form);
+        fixture.detectChanges();
+        const click = (id: string) =>
+            queryByTestId(`${id}-toggle`)
+                ?.querySelector<HTMLButtonElement>('button[role="switch"]')
+                ?.click();
+
+        click('subtitles-when-muted');
+        expect(form.value).toMatchObject({
+            subtitlesWhenMuted: false,
+            subtitlesAfterBack: true,
+        });
+        click('subtitles-when-muted');
+        click('subtitles-after-back');
+        expect(form.value).toMatchObject({
+            subtitlesWhenMuted: true,
+            subtitlesAfterBack: false,
+        });
     });
 });
 
@@ -238,6 +313,8 @@ function createForm(player = VideoPlayer.Html5Player): FormGroup {
         webPlayerSharedControls: new FormControl(false),
         detailTrailerBackdrop: new FormControl(false),
         showCaptions: new FormControl(false),
+        subtitlesWhenMuted: new FormControl(true),
+        subtitlesAfterBack: new FormControl(true),
         playerUpNextRail: new FormControl(true),
         seriesAutoplay: new FormControl(true),
         playerUpNextCard: new FormControl(true),
@@ -246,5 +323,8 @@ function createForm(player = VideoPlayer.Html5Player): FormGroup {
         vodAutoFailover: new FormControl(false),
         preferredAudioLanguage: new FormControl(''),
         preferredSubtitleLanguage: new FormControl(''),
+        filmPictureFormat: new FormControl('no'),
+        seriesPictureFormat: new FormControl('no'),
+        channelPictureFormat: new FormControl('no'),
     });
 }

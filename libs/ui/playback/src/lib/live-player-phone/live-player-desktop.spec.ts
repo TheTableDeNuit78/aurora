@@ -12,6 +12,7 @@ import {
     MiniPlayerService,
 } from '../portal-inline-player/mini-player.service';
 import type { PlayerTimelineSegment } from '../player-controls/player-controls.model';
+import { PLAYER_LIVE_PROGRAMME } from '../player-controls/player-live-programme';
 import { LivePlayerProgramme, liveMiniView } from './live-player-desktop';
 import { LivePlayerPhoneChromeComponent } from './live-player-phone-chrome.component';
 import { LivePlayerPhoneDirective } from './live-player-phone.directive';
@@ -23,10 +24,7 @@ import { LivePlayerPhoneDirective } from './live-player-phone.directive';
 // as a film, without the pill; no programme: the channel alone.
 
 const ROOT = process.cwd();
-const SHEET = resolve(
-    ROOT,
-    'libs/ui/playback/src/lib/live-player-phone/live-player-desktop.scss'
-);
+const LIB = resolve(ROOT, 'libs/ui/playback/src/lib');
 const { compile } = createRequire(
     resolve(ROOT, 'node_modules/@angular/build/package.json')
 )('sass') as {
@@ -36,6 +34,30 @@ const { compile } = createRequire(
     ): { css: string };
 };
 const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+/** Every rule of a real stylesheet of this library, compiled. */
+function rulesOf(sheet: string): { selectors: string[]; body: string }[] {
+    const css = compile(resolve(LIB, sheet), {
+        loadPaths: [resolve(ROOT, 'node_modules')],
+        quietDeps: true,
+    }).css.replace(/\/\*[\s\S]*?\*\//g, '');
+    return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
+        ([, selectors, body]) => ({
+            selectors: selectors
+                .split(',')
+                .map(squash)
+                .filter((s) => !s.startsWith('@media')),
+            body: squash(body),
+        })
+    );
+}
+
+/** What the rules that name exactly `selector` declare. */
+const bodyOf = (rules: ReturnType<typeof rulesOf>, selector: string) =>
+    rules
+        .filter((rule) => rule.selectors.includes(selector))
+        .map((rule) => rule.body)
+        .join(' ');
 const DESKTOP_MINI =
     '.video-player.live-player-desktop--mini:not(.live-player-phone)';
 
@@ -260,24 +282,8 @@ describe('liveMiniView (4b-1, the PC mini of a channel)', () => {
 });
 
 describe('Direct’s PC mini: its sheet (4b-1)', () => {
-    const css = compile(SHEET, {
-        loadPaths: [resolve(ROOT, 'node_modules')],
-        quietDeps: true,
-    }).css.replace(/\/\*[\s\S]*?\*\//g, '');
-    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
-        ([, selectors, body]) => ({
-            selectors: selectors
-                .split(',')
-                .map(squash)
-                .filter((s) => !s.startsWith('@media')),
-            body: squash(body),
-        })
-    );
-    const body = (selector: string) =>
-        rules
-            .filter((rule) => rule.selectors.includes(selector))
-            .map((rule) => rule.body)
-            .join(' ');
+    const rules = rulesOf('live-player-phone/live-player-desktop.scss');
+    const body = (selector: string) => bodyOf(rules, selector);
 
     it('touches the PC’s mini alone, never a phone’s player, over the layout’s 0,2,0', () => {
         expect(rules.length).toBeGreaterThan(0);
@@ -312,6 +318,51 @@ describe('Direct’s PC mini: its sheet (4b-1)', () => {
     });
 });
 
+describe('a channel or a film cut while it plays: its sheets (IDEE-46)', () => {
+    it('keeps only the round in every mini, a film’s and a channel’s, on a phone and on a PC; big, its words stay (IDEE-46)', () => {
+        const MINIS = {
+            'portal-inline-player/portal-inline-player-mini-desktop.scss':
+                ':host(.portal-inline-player--mini-desktop) .player-shell__viewport',
+            'live-player-phone/live-player-desktop.scss': `${DESKTOP_MINI} > app-web-player-view`,
+            'portal-inline-player/portal-inline-player-mini.scss':
+                ':host(.portal-inline-player--mini) .player-shell__viewport',
+            'live-player-phone/live-player-phone.scss':
+                '.live-player-phone.player-shell--phone.live-player-phone--mini > app-web-player-view',
+        };
+        for (const [sheet, picture] of Object.entries(MINIS)) {
+            expect(bodyOf(rulesOf(sheet), picture)).toContain(
+                '--player-reconnecting-words: none;'
+            );
+        }
+        const cut = rulesOf(
+            'web-player-view/web-player-reconnecting.component.scss'
+        );
+        for (const part of ['text', 'stop']) {
+            expect(bodyOf(cut, `.web-player-reconnecting__${part}`)).toContain(
+                'display: var(--player-reconnecting-words, block);'
+            );
+        }
+        const round = bodyOf(cut, '.web-player-reconnecting__round');
+        expect(round).toContain('position: absolute;');
+        expect(round).not.toContain('--player-reconnecting-words');
+        // The big player on a phone keeps the words.
+        for (const { body } of rulesOf(
+            'portal-inline-player/portal-inline-player-phone.scss'
+        )) {
+            expect(body).not.toContain('--player-reconnecting-words');
+        }
+    });
+
+    it('takes « Revenir au direct » away while a channel is cut, its place kept (IDEE-46)', () => {
+        expect(
+            bodyOf(
+                rulesOf('web-player-view/web-player-view.component.scss'),
+                '.web-player-view--reconnecting .player-controls__live-badge--behind'
+            )
+        ).toBe('visibility: hidden;');
+    });
+});
+
 /** A mouse as the main pointer: a PC (`isDesktopPointer`). */
 function setDesktop(): void {
     Object.defineProperty(window, 'matchMedia', {
@@ -342,6 +393,7 @@ function setDesktop(): void {
                 [appLivePlayerPhone]="stream()"
                 [livePlayerTitle]="title()"
                 [livePlayerProgramme]="programme()"
+                [livePlayerEpgOffset]="offset()"
                 [livePlayerArchive]="archive()"
                 [livePlayerSegments]="segments()"
                 (livePlayerClosed)="closed()"
@@ -356,6 +408,7 @@ class LiveDesktopHostComponent {
     readonly stream = signal('http://fournisseur/live/1.ts');
     readonly title = signal('FR · Arène Sport 1');
     readonly programme = signal<LivePlayerProgramme | null>(MATCH);
+    readonly offset = signal(0);
     readonly archive = signal(false);
     readonly segments = signal<readonly PlayerTimelineSegment[] | null>(null);
     readonly closed = jest.fn();
@@ -456,6 +509,34 @@ describe('Direct’s channel on a PC: in its page, then the mini (4b-1)', () => 
         expect(service.state()).toBe('full');
         expect(service.client()).toBe(directive().miniLink);
         expect(service.page).toBe('/');
+    });
+
+    // 5-BARRE-PROGRAMME-F5: read by the player's own bar, which sits inside.
+    it('tells the player inside it the programme on air: the guide’s offset applied, none for an archive or without a guide', () => {
+        mount();
+        const picture = fixture.debugElement.query(
+            (node) => node.nativeElement.className === 'picture'
+        );
+        const { onAir } = picture.injector.get(PLAYER_LIVE_PROGRAMME);
+        expect(onAir()).toEqual({
+            title: MATCH.title,
+            startMs: START,
+            stopMs: STOP,
+        });
+        host.offset.set(60);
+        fixture.detectChanges();
+        expect(onAir()).toEqual({
+            title: MATCH.title,
+            startMs: START + 3_600_000,
+            stopMs: STOP + 3_600_000,
+        });
+        host.archive.set(true);
+        fixture.detectChanges();
+        expect(onAir()).toBeNull();
+        host.archive.set(false);
+        host.programme.set(null);
+        fixture.detectChanges();
+        expect(onAir()).toBeNull();
     });
 
     it('becomes the mini as Direct is left: the programme, the channel, its bar and time, the « Direct » pill', () => {

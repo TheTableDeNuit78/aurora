@@ -1,11 +1,14 @@
-import type { Signal } from '@angular/core';
+import { computed, type Signal } from '@angular/core';
 import type {
     PortalCatalogSearchElsewhere,
     PortalWatchStateFilter,
 } from '@iptvnator/portal/shared/util';
 import { ContentType } from '../../xtream-state';
 import { shownTitles } from './with-hidden-titles.feature';
-import type { PlaybackPositionsState } from './with-playback-positions.feature';
+import {
+    type PlaybackPositionsState,
+    positionsKnown,
+} from './with-playback-positions.feature';
 import { filterBySearchTerm } from './with-selection-content.util';
 import type {
     XtreamSelectionCategory,
@@ -28,30 +31,40 @@ interface WatchStateStoreLike {
     >;
 }
 
-type SearchStoreLike = WatchStateStoreLike &
-    Parameters<typeof shownTitles>[0] & {
-        readonly selectedCategoryId: Signal<number | null>;
-        readonly categorySearchTerm: Signal<string>;
-    };
+type SearchStoreLike = Parameters<typeof shownTitles>[0] & {
+    readonly selectedContentType: Signal<ContentType>;
+    readonly selectedCategoryId: Signal<number | null>;
+    readonly categorySearchTerm: Signal<string>;
+};
 
-/** The films of the watch state chosen; every title without one. */
-export function inWatchState(
-    store: WatchStateStoreLike,
+type WatchStateKeeper = (
     content: XtreamSelectionItem[]
-): XtreamSelectionItem[] {
-    const filter = store.watchStateFilter();
-    if (store.selectedContentType() !== 'vod' || filter === null)
-        return content;
-    if (
-        store.positionsPlaylistId() !== store.currentPlaylist()?.id ||
-        store.positionsLoadState() !== 'ready'
-    )
-        return [];
-    return filterXtreamVodByWatchState(
-        content,
-        filter,
-        store.playbackPositions()
+) => XtreamSelectionItem[];
+
+/**
+ * Keeps the films of the watch state chosen; every title without one. Whether
+ * the rows are there is asked through a computed: reading them again wakes
+ * nothing, so the grid stays and the account's films are not filtered anew.
+ */
+export function createWatchStateKeeper(
+    store: WatchStateStoreLike
+): WatchStateKeeper {
+    const rowsThere = computed(
+        () =>
+            store.positionsPlaylistId() === store.currentPlaylist()?.id &&
+            positionsKnown(store.positionsLoadState())
     );
+    return (content) => {
+        const filter = store.watchStateFilter();
+        if (store.selectedContentType() !== 'vod' || filter === null)
+            return content;
+        if (!rowsThere()) return [];
+        return filterXtreamVodByWatchState(
+            content,
+            filter,
+            store.playbackPositions()
+        );
+    };
 }
 
 /**
@@ -60,19 +73,17 @@ export function inWatchState(
  */
 export function foundElsewhere(
     store: SearchStoreLike,
+    inWatchState: WatchStateKeeper,
     content: () => XtreamSelectionItem[],
     categories: () => readonly XtreamSelectionCategory[]
 ): PortalCatalogSearchElsewhere[] | null {
     const term = store.categorySearchTerm();
-    if (
-        store.selectedContentType() === 'live' ||
-        !store.selectedCategoryId() ||
-        !term.trim()
-    )
+    const type = store.selectedContentType();
+    if (type === 'live' || !store.selectedCategoryId() || !term.trim())
         return null;
-    const found = filterBySearchTerm(content(), term);
+    const found = filterBySearchTerm(content(), term, type);
     return countByCategory(
-        inWatchState(store, shownTitles(store, found)),
+        inWatchState(shownTitles(store, found)),
         categories()
     );
 }

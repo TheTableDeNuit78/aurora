@@ -8,7 +8,10 @@
 //       <temps.json> absent ou illisible (le 1er run, le cache effacé) : chaque fichier pèse son nombre d'essais, et c'est dit.
 //   node .github/scripts/aurora-tranche-e2e.mjs relever <results.json> "<fichiers de la tranche>" <releve.json>
 //       sur chaque machine, après ses essais : le temps de chaque fichier. Un fichier de la tranche absent du résultat : code 1 — un
-//       essai jamais joué ne passe pas pour vert.
+//       essai jamais joué ne passe pas pour vert. Il dit aussi, dans une annotation « Nuit e2e web 2/4 », les fichiers verts et
+//       tombés de la machine : notes/a-deux-outils/noter-nuit-github.cjs les lit sur la page du run (5 nuits vertes, C620).
+//   node .github/scripts/aurora-tranche-e2e.mjs dire <results.json> <nom> <n/total>
+//       la même annotation, seule, pour un job sans tranche (le téléphone relié au PC, les e2e de la PWA construite).
 //   node .github/scripts/aurora-tranche-e2e.mjs reunir <dossier des relevés> <temps.json>
 //       le dernier job : les relevés du run par-dessus les temps d'avant (gardés pour une machine tombée), sans les fichiers partis.
 //
@@ -115,12 +118,47 @@ export function mesurer(resultats) {
     return ms;
 }
 
+/**
+ * Les fichiers joués d'un results.json, jugés comme nuits-vertes.cjs les juge : tombé dès qu'un de ses essais est rouge, ou vert seulement à
+ * sa reprise ; vert si un essai au moins a joué et que tous sont verts. Tous sautés, ou un essai jamais lancé : ni l'un ni l'autre.
+ */
+export function etatsDe(resultats) {
+    const [verts, tombes, coupes] = [new Set(), new Set(), new Set()];
+    const voir = (s) => {
+        for (const spec of s.specs ?? []) {
+            const f = spec.file.replaceAll('\\', '/');
+            for (const t of spec.tests) {
+                if (!t.results.length) coupes.add(f);
+                if (t.status === 'unexpected' || t.status === 'flaky') tombes.add(f);
+                else if (t.status === 'expected') verts.add(f);
+            }
+        }
+        for (const enfant of s.suites ?? []) voir(enfant);
+    };
+    for (const s of resultats.suites ?? []) voir(s);
+    return { verts: [...verts].filter((f) => !tombes.has(f) && !coupes.has(f)).sort(), tombes: [...tombes].sort() };
+}
+
+function dire(resultats, nom, place) {
+    if (!existsSync(resultats)) {
+        console.log(`::error title=Des essais n'ont pas joué::${nom} ${place} : aucun résultat écrit`);
+        return 1;
+    }
+    const r = JSON.parse(readFileSync(resultats, 'utf8'));
+    const message = JSON.stringify({ debut: r.stats?.startTime ?? null, ...etatsDe(r) });
+    console.log(`::notice title=Nuit e2e ${nom} ${place}::${message.replaceAll('%', '%25')}`);
+    return 0;
+}
+
 function relever(resultats, fichiers, sortie) {
     const attendus = fichiers.split(/\s+/).filter(Boolean).map((f) => f.replace(/^src\//, ''));
     if (!attendus.length) throw new Error('la tranche ne nomme aucun fichier');
     const ms = existsSync(resultats) ? mesurer(JSON.parse(readFileSync(resultats, 'utf8'))) : {};
     mkdirSync(dirname(sortie), { recursive: true });
     writeFileSync(sortie, JSON.stringify(ms));
+    // web-2.json : la 2e machine du web ; sans résultat, l'annotation des absents, plus bas, le dit déjà
+    const [, suite, n] = /(\w+)-(\d+)\.json$/.exec(sortie) ?? [];
+    if (SUITES[suite] && existsSync(resultats)) dire(resultats, suite, `${n}/${SUITES[suite].tranches}`);
     const absents = attendus.filter((f) => !Object.hasOwn(ms, f));
     console.error(`${attendus.length - absents.length} fichier(s) joué(s) en entier sur ${attendus.length}`);
     if (!absents.length) return 0;
@@ -158,7 +196,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
             console.log(lignes.join('\n'));
         } else if (geste === 'relever' && a.length === 3) process.exitCode = relever(...a);
         else if (geste === 'reunir' && a.length === 2) process.exitCode = reunir(racine, ...a);
-        else throw new Error('usage : repartir <temps.json> | relever <results.json> "<fichiers>" <releve.json> | reunir <dossier> <temps.json>');
+        else if (geste === 'dire' && a.length === 3) process.exitCode = dire(...a);
+        else throw new Error('usage : repartir <temps.json> | relever <results.json> "<fichiers>" <releve.json> | reunir <dossier> <temps.json> | dire <results.json> <nom> <n/total>');
     } catch (e) {
         console.error(`aurora-tranche-e2e : ${e.message}`);
         console.log(geste === 'repartir' ? '' : `::error title=Le partage des e2e::${e.message}`);

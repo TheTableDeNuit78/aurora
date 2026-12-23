@@ -5,6 +5,8 @@
 
 @use '../../../../../../ui/styles/focus-ring';
 @use '../../../../../../ui/styles/showcase-phone-geometry' as geometry;
+@use '../../../../../../ui/styles/tight-lines';
+@use '../../../../../../ui/styles/touch-zone';
 
 :host {
     display: block;
@@ -113,6 +115,9 @@
     width: 100%;
     box-sizing: border-box;
     display: grid;
+    // The card's width, never the button's words: in the phone's larger
+    // letters (APK-MOBILE 3.36) they pushed the star out of the card.
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     padding: 20px;
     pointer-events: none;
@@ -142,10 +147,10 @@
 
 .hero-phone__title {
     margin: 0;
+    @include tight-lines.whole-tails(1.15);
     font-size: 30px;
     font-weight: 700;
     letter-spacing: -0.025em;
-    line-height: 1.15;
     color: #eeeef2;
     overflow: hidden;
     display: -webkit-box;
@@ -198,8 +203,9 @@
     justify-content: center;
     gap: 8px;
     box-sizing: border-box;
-    height: 48px;
-    padding: 0 18px;
+    // Larger letters: closer to the edges, then on two lines, never cut.
+    min-height: 48px;
+    padding: 0 8px;
     border-radius: 14px;
     background: linear-gradient(135deg, #f7b0dc 0%, #ec92d2 55%, #d39cf7 100%);
     color: #1c0f1c;
@@ -209,9 +215,7 @@
 
     > span {
         min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        text-align: center;
     }
 }
 
@@ -244,6 +248,7 @@
 }
 
 .hero-phone__round {
+    @include touch-zone.zone;
     position: absolute;
     top: 0;
     left: 16px;
@@ -276,9 +281,12 @@
     height: 100%;
 }
 
-// The whole height of the row answers the finger; the bar is drawn inside,
-// 6 px from the next one.
+// The row's 30 px and 9 more above and below answer the finger; the bar is
+// drawn inside, 6 px from the next one. Side by side they share the width;
+// the first and the last reach out for the rest of theirs.
 .hero-phone__point {
+    @include touch-zone.sides(-9px 0);
+    position: relative;
     display: grid;
     place-items: center;
     height: 100%;
@@ -287,12 +295,25 @@
     background: none;
     cursor: pointer;
 
+    &:first-child::after {
+        left: -14px;
+    }
+
+    &:last-child::after {
+        right: -14px;
+    }
+
     &:focus-visible {
         outline: none;
 
         .hero-phone__bar {
             @include focus-ring.focus-ring-declarations($offset: 2px);
         }
+    }
+
+    // Its title is on its way: a bar in its place, nothing to touch.
+    &--waiting {
+        pointer-events: none;
     }
 }
 

@@ -275,6 +275,23 @@ test('@electron @xtream an AC-3 film plays with its sound through the relay: fro
         const video = page.locator('app-portal-inline-player video').first();
         const read = () => video.evaluate(readVideo);
         const filmTime = () => read().then((r) => r.currentTime);
+        /** ffmpeg opening a film (a reconnection asks from a later byte). */
+        const openings = () =>
+            portal.mediaRequests.filter(
+                (entry) =>
+                    entry.fromFfmpeg &&
+                    (entry.range ?? 'bytes=0-') === 'bytes=0-'
+            ).length;
+        /**
+         * Ten seconds back, past where the relay started: nothing converted
+         * covers it, so ffmpeg opens the film again. The button, not the arrow
+         * (5 s): the film goes on, and a slow machine must still land before
+         * that start. One click: two would be a burst, restarted twice.
+         */
+        const jumpBeforeRelayStart = async (): Promise<void> => {
+            await video.hover();
+            await page.getByRole('button', { name: 'Back 10 seconds' }).click();
+        };
 
         /** « Play » or « Resume »: the relay takes over, its sound decoded. */
         const playThroughRelay = async (): Promise<VideoReading> => {
@@ -325,8 +342,9 @@ test('@electron @xtream an AC-3 film plays with its sound through the relay: fro
             const relayed = await playThroughRelay();
             expect(relayed.start).toBeLessThan(1);
 
-            // A jump restarts the relay at the film second it aims at.
+            // A jump moves the relay to the film second it aims at.
             await expect.poll(filmTime).toBeGreaterThan(0.5);
+            const opened = openings();
             await video.hover();
             await page.keyboard.press('ArrowRight');
             await expect
@@ -341,6 +359,37 @@ test('@electron @xtream an AC-3 film plays with its sound through the relay: fro
             await expect
                 .poll(() => read().then((r) => r.audioBytes))
                 .toBeGreaterThan(0);
+            // 5-LECTEUR-GESTES-F5: that second was already converted, so the
+            // provider was not asked for the film again.
+            expect(openings()).toBe(opened);
+        });
+
+        // Another film: the one before keeps its own saved position.
+        await test.step('movie Resume', async () => {
+            const firstSheet = page.url();
+            await goBackFromDetail(page);
+            await expect(video).toHaveCount(0);
+            await cards.nth(1).click();
+            await page.waitForURL(
+                (url) => SHEET.test(url.href) && url.href !== firstSheet
+            );
+            const id = Number(new URL(page.url()).pathname.split('/').pop());
+            await page.evaluate(
+                ({ playlistId, id }) =>
+                    window.electron.dbSavePlaybackPosition(playlistId, {
+                        contentXtreamId: id,
+                        contentType: 'vod',
+                        positionSeconds: 15,
+                        durationSeconds: 30,
+                    }),
+                { playlistId, id }
+            );
+            await reloadFromMainProcess(launched);
+            await expectRendererReloadedOnRoute(page, SHEET);
+            // The relay took over from the resume point.
+            const relayed = await playThroughRelay();
+            expect(relayed.start).toBeGreaterThanOrEqual(15);
+            expect(relayed.start).toBeLessThan(16);
         });
 
         // 3R-ST-SAUT-LECTEUR-FERME (the 5th window, 5 Dec 2026 at 00:47): a
@@ -350,17 +399,16 @@ test('@electron @xtream an AC-3 film plays with its sound through the relay: fro
         // later.
         await test.step('a jump whose relay the provider refuses once still plays through the relay', async () => {
             await expect.poll(filmTime).toBeGreaterThan(0.5);
-            // From where the jump before started the relay.
+            // From where « Resume » started the relay.
             const from = (await read()).start ?? Number.NaN;
             const before = portal.mediaRequests.length;
             portal.refuseNextFfmpeg();
-            await video.hover();
-            await page.keyboard.press('ArrowRight');
+            await jumpBeforeRelayStart();
             await expect
                 .poll(() => read().then((r) => r.start), { timeout: 10_000 })
-                .toBeGreaterThanOrEqual(from + 5);
+                .toBeLessThan(from);
             const jumped = await read();
-            expect(jumped.start).toBeLessThan(from + 9);
+            expect(jumped.start).toBeGreaterThan(from - 10);
             await expect
                 .poll(
                     async () => {
@@ -372,7 +420,6 @@ test('@electron @xtream an AC-3 film plays with its sound through the relay: fro
                 .toBe(true);
             const settled = await read();
             expect(settled.src).toMatch(RELAY_SRC);
-            expect(settled.start).toBeGreaterThanOrEqual(from + 5);
             expect(settled.start).toBe(jumped.start);
             await expect
                 .poll(() => read().then((r) => r.audioBytes), {
@@ -403,34 +450,6 @@ test('@electron @xtream an AC-3 film plays with its sound through the relay: fro
             ).toBe(true);
         });
 
-        // Another film: the one before keeps its own saved position.
-        await test.step('movie Resume', async () => {
-            const firstSheet = page.url();
-            await goBackFromDetail(page);
-            await expect(video).toHaveCount(0);
-            await cards.nth(1).click();
-            await page.waitForURL(
-                (url) => SHEET.test(url.href) && url.href !== firstSheet
-            );
-            const id = Number(new URL(page.url()).pathname.split('/').pop());
-            await page.evaluate(
-                ({ playlistId, id }) =>
-                    window.electron.dbSavePlaybackPosition(playlistId, {
-                        contentXtreamId: id,
-                        contentType: 'vod',
-                        positionSeconds: 5,
-                        durationSeconds: 30,
-                    }),
-                { playlistId, id }
-            );
-            await reloadFromMainProcess(launched);
-            await expectRendererReloadedOnRoute(page, SHEET);
-            // The relay took over from the resume point.
-            const relayed = await playThroughRelay();
-            expect(relayed.start).toBeGreaterThanOrEqual(5);
-            expect(relayed.start).toBeLessThan(6);
-        });
-
         // 3R-SAUT-BLOQUE-RELAIS-F4 (the 4th window, 10 Dec 2026, writing
         // 3R-SAUT-BLOQUE-SANS-MESSAGE-F4): a jump while the provider refuses
         // every connection, the sound going through the relay. Under Windows
@@ -445,8 +464,7 @@ test('@electron @xtream an AC-3 film plays with its sound through the relay: fro
 
             // The provider goes: its port refuses every connection.
             await portal.close();
-            await video.hover();
-            await page.keyboard.press('ArrowRight');
+            await jumpBeforeRelayStart();
             const jumped = Date.now();
 
             await expect(banner).toContainText(

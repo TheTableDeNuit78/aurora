@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
@@ -10,8 +9,10 @@ import {
     normalizeXtreamContentTypes,
     type AuroraCatalogType,
 } from '@iptvnator/shared/interfaces';
+import type { PhoneCatalogText } from '../database/operations/phone-catalog-text';
 import { onCatalogChanged, onCatalogImported } from './catalog-imported-signal';
 import { databaseWorkerClient } from './database-worker-client';
+import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
 import { playlists, sharedXtreamAccounts } from './hosted-mirror-accounts';
 
 /**
@@ -26,8 +27,6 @@ import { playlists, sharedXtreamAccounts } from './hosted-mirror-accounts';
 /** C252 b: the catalog is refreshed every 6 h; read again past that. */
 export const CATALOG_RECHECK_MS = 6 * 60 * 60 * 1000;
 const CATALOG_GZIP_LEVEL = 6;
-/** Rows serialized between two turns of the event loop. */
-const SLICE_ROWS = 2_000;
 const RETRY_BASE_MS = 60_000;
 const RETRY_MAX_MS = 30 * 60_000;
 const HEAD_TIMEOUT_MS = 10_000;
@@ -51,8 +50,8 @@ export interface CatalogAccount {
 
 export interface CatalogDb {
     importStatus(pcId: string, type: AuroraCatalogType): Promise<unknown>;
-    categories(pcId: string, type: AuroraCatalogType): Promise<unknown>;
-    content(pcId: string, type: AuroraCatalogType): Promise<unknown>;
+    /** The whole catalog, already text: no row comes to the main process. */
+    catalog(pcId: string, type: AuroraCatalogType): Promise<PhoneCatalogText>;
 }
 
 export interface CatalogPushDeps {
@@ -64,8 +63,6 @@ export interface CatalogPushDeps {
     readonly now?: () => number;
     /** Delay of `schedule()`: the calls of one burst make one pass. */
     readonly waitMs?: number;
-    /** Between two slices of rows. */
-    readonly yieldToLoop?: () => Promise<void>;
 }
 
 export interface CatalogPush {
@@ -108,20 +105,9 @@ interface LiveSession {
     readonly instanceId: string;
 }
 
-interface Built {
-    readonly version: string;
-    /** Its rows: the phone's « Catalogue » box (T-TEL-COMPTES-CATALOGUE). */
-    readonly count: number;
-    /** The JSON, in pieces, the version first: gzip as they come. */
-    readonly parts: readonly string[];
-}
-
 export function createCatalogPush(deps: CatalogPushDeps): CatalogPush {
     const now = deps.now ?? Date.now;
     const waitMs = deps.waitMs ?? 2_000;
-    const yieldToLoop =
-        deps.yieldToLoop ??
-        (() => new Promise<void>((resolve) => setImmediate(resolve)));
     /** `pcId \n type` → what the server holds. */
     const known = new Map<string, Known>();
     /**
@@ -162,44 +148,6 @@ export function createCatalogPush(deps: CatalogPushDeps): CatalogPush {
         return response.status;
     };
 
-    const build = async (
-        pcId: string,
-        type: AuroraCatalogType,
-        gen: number
-    ): Promise<Built | null> => {
-        const categories = await deps.db.categories(pcId, type);
-        const items = await deps.db.content(pcId, type);
-        if (gen !== generation) return null;
-        if (!Array.isArray(categories) || !Array.isArray(items))
-            throw new Error('the database gave no rows');
-        const head = JSON.stringify(categories);
-        const hash = createHash('sha1').update(`${type}\n${head}\n`);
-        const rows: string[] = [];
-        for (let start = 0; start < items.length; start += SLICE_ROWS) {
-            if (start > 0) {
-                await yieldToLoop();
-                if (gen !== generation) return null;
-            }
-            const slice = JSON.stringify(
-                items.slice(start, start + SLICE_ROWS)
-            ).slice(1, -1);
-            const piece = start > 0 ? `,${slice}` : slice;
-            hash.update(piece);
-            rows.push(piece);
-        }
-        const version = hash.digest('hex');
-        // The count follows the rows, so it changes only with the version.
-        return {
-            version,
-            count: items.length,
-            parts: [
-                `{"version":"${version}","type":"${type}","count":${items.length},"categories":${head},"items":[`,
-                ...rows,
-                ']}',
-            ],
-        };
-    };
-
     const one = async (
         session: LiveSession,
         account: CatalogAccount,
@@ -227,8 +175,8 @@ export function createCatalogPush(deps: CatalogPushDeps): CatalogPush {
         )
             return;
         const mark = changes;
-        const built = await build(account.pcId, type, gen);
-        if (!built) return;
+        const built = await deps.db.catalog(account.pcId, type);
+        if (gen !== generation) return;
         const checkedAt = now();
         if (
             same?.version === built.version &&
@@ -398,7 +346,7 @@ export function createCatalogPush(deps: CatalogPushDeps): CatalogPush {
 }
 
 /** The gzip of the pieces, made by zlib off the main thread, as they come. */
-async function gzipParts(parts: readonly string[]): Promise<Buffer> {
+async function gzipParts(parts: readonly Uint8Array[]): Promise<Buffer> {
     const out: Buffer[] = [];
     await pipeline(
         Readable.from(parts),
@@ -435,23 +383,21 @@ async function catalogAccounts(): Promise<CatalogAccount[]> {
  * Every row of the PC's screens, each marked by « French only »'s rule
  * whatever the PC's box (`phone-catalog.operations.ts`): the phone lists them
  * under its own box (3R-DIRECT-FR-TOUJOURS-F5, 8 Dec 2026).
+ *
+ * Read and made text by a database worker of its own
+ * (5-CATALOGUE-TELEPHONE-BLOQUE-MOTEUR-F5): in the app's, 106 522 films kept
+ * every click that needs the base waiting; row by row, they froze the main
+ * process while it rebuilt them.
  */
 const workerCatalogDb: CatalogDb = {
     importStatus: (pcId, type) =>
         databaseWorkerClient.request<string | null>('DB_GET_APP_STATE', {
             key: `xtream-import-status:${pcId}:${type}`,
         }),
-    categories: (pcId, type) =>
-        databaseWorkerClient.request<unknown[]>('DB_GET_CATEGORIES', {
-            playlistId: pcId,
-            type: type === 'movie' ? 'movies' : type,
-            languageMarks: true,
-        }),
-    content: (pcId, type) =>
-        databaseWorkerClient.request<unknown[]>('DB_GET_CONTENT', {
+    catalog: (pcId, type) =>
+        askAWorkerOfItsOwn<PhoneCatalogText>('DB_PHONE_CATALOG', {
             playlistId: pcId,
             type,
-            languageMarks: true,
         }),
 };
 

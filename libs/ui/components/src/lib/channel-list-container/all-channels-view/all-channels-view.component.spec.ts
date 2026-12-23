@@ -1,5 +1,6 @@
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
@@ -116,6 +117,41 @@ describe('AllChannelsViewComponent', () => {
         expect(component.filteredChannels()).toEqual([primaryChannel]);
     });
 
+    // The lock of the cause (5-DIRECT-F5): each letter typed read and folded
+    // the name of every channel again, then sorted what it had found.
+    it('reads each channel once, however many letters are typed', () => {
+        let reads = 0;
+        const counted = (id: string, name: string): Channel =>
+            Object.defineProperty(
+                createChannel(id, name, `https://example.com/${id}.m3u8`),
+                'name',
+                {
+                    get: () => {
+                        reads += 1;
+                        return name;
+                    },
+                }
+            );
+        component.setAllChannelsSortMode('name-desc');
+        fixture.componentRef.setInput('channels', [
+            counted('arte', 'Arte'),
+            counted('teva', 'Téva'),
+            counted('tf1', 'TF1'),
+        ]);
+        const type = (term: string) => {
+            fixture.componentRef.setInput('searchTerm', term);
+            return component.filteredChannels().map((channel) => channel.id);
+        };
+
+        expect(type('t')).toEqual(['tf1', 'teva', 'arte']);
+        const afterFirstLetter = reads;
+        expect(afterFirstLetter).toBeGreaterThan(0);
+
+        expect(type('te')).toEqual(['teva', 'arte']);
+        expect(type('tev')).toEqual(['teva']);
+        expect(reads).toBe(afterFirstLetter);
+    });
+
     it('defaults to playlist order when no saved sort mode exists', () => {
         expect(component.allChannelsSortMode()).toBe('server');
         expect(component.allChannelsSortLabelKey()).toBe(
@@ -218,6 +254,16 @@ describe('AllChannelsViewComponent', () => {
         expect(
             component.filteredChannels().map((channel) => channel.name)
         ).toEqual(['Zulu Vision', 'Middle News', 'Alpha Signal']);
+
+        // 5-M3U-CHAQUE-LETTRE-F8: the list follows each letter, so a letter
+        // filters the sorted channels and never sorts them again.
+        fixture.componentRef.setInput('searchTerm', 'si');
+        const sort = jest.spyOn(Array.prototype, 'sort');
+        const found = component.filteredChannels();
+        const sorts = sort.mock.calls.length;
+        sort.mockRestore();
+        expect(found).toEqual([zuluVision, alphaSignal]);
+        expect(sorts).toBe(0);
     });
 
     it('drops the title/sort/collapse header but keeps the persisted sort without it', () => {
@@ -295,8 +341,10 @@ describe('AllChannelsViewComponent', () => {
                 `https://example.com/many-${index}.m3u8`
             )
         );
-        /** Each scroll: the row asked for, and the list's height just then. */
+        /** Each scroll: where to, and the list's height just then. */
         let scrolls: [number, string][];
+        /** The rows the list draws, each time they change. */
+        let drawn: { start: number; end: number }[];
 
         const open = async (activeChannelUrl?: string): Promise<void> => {
             fixture.destroy();
@@ -313,28 +361,43 @@ describe('AllChannelsViewComponent', () => {
                 fixture.componentRef.setInput(name, value);
             }
             fixture.autoDetectChanges();
+            const viewport: CdkVirtualScrollViewport =
+                fixture.debugElement.query(
+                    By.directive(CdkVirtualScrollViewport)
+                ).componentInstance;
+            viewport.renderedRangeStream.subscribe((rows) => drawn.push(rows));
             await fixture.whenStable();
             await new Promise((resolve) => setTimeout(resolve, 50));
         };
 
         beforeEach(() => {
             scrolls = [];
+            drawn = [];
+            // jsdom has no Element.scrollTo.
             jest.spyOn(
                 CdkVirtualScrollViewport.prototype,
-                'scrollToIndex'
-            ).mockImplementation((index) => {
-                const spacer = fixture.nativeElement.querySelector(
+                'scrollToOffset'
+            ).mockImplementation(function (
+                this: CdkVirtualScrollViewport,
+                offset
+            ) {
+                const list = this.elementRef.nativeElement;
+                const spacer = list.querySelector(
                     '.cdk-virtual-scroll-spacer'
                 ) as HTMLElement;
-                scrolls.push([index, spacer.style.height]);
+                scrolls.push([offset, spacer.style.height]);
+                list.scrollTop = offset;
             });
         });
 
         afterEach(() => jest.restoreAllMocks());
 
-        it('shows it, a few rows above, once the list has its whole height', async () => {
+        // The lock of the cause (5-DIRECT-LISTE-OUVRE-SUR-LA-CHAINE-F7): the
+        // list drew its top, went down, then drew these rows a frame later.
+        it('draws its rows around it at once, a few above', async () => {
             await open(many[40].url);
-            expect(scrolls).toEqual([[37, '3120px']]);
+            expect(scrolls).toEqual([[37 * 52, '3120px']]);
+            expect(drawn).toEqual([{ start: 35, end: 41 }]);
         });
 
         it.each([

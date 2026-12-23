@@ -147,8 +147,14 @@
 // Native UI (scrollbars, form controls, popups) must follow the app theme,
 // not the OS preference. Chromium colors unstyled/native scrollbars from the
 // element's color-scheme, so declare it explicitly for both themes.
+// `-webkit-tap-highlight-color`: Chrome on Android flashes a blue rectangle,
+// square corners and all, over whatever a finger touches; the phone's mock-ups
+// cut it for the whole page (`maquettes/appareils.css`). It inherits and
+// Chromium's own sheet never sets it back: once here, never in a component.
+// Guarded by `styles.phone-scrollbar.spec.ts`.
 html {
     color-scheme: light;
+    -webkit-tap-highlight-color: transparent;
 }
 
 // The root scroller (html) sits outside body.dark-theme, so flip it via
@@ -270,7 +276,6 @@ body.dark-theme {
 }
 
 .scroll-viewport-portals {
-    min-height: calc(100vh - 170px) !important;
     overflow-x: hidden !important;
 }
 
@@ -296,21 +301,48 @@ body.dark-theme {
     backdrop-filter: var(--app-dialog-backdrop-filter, blur(6px));
 }
 
+// A closed dialog leaves at once, as the old modal. Material takes the box and
+// its veil away in its next task (dialog-size.ts); an image that falls before
+// already shows neither: here the veil, in m3-theme.scss the box.
+.cdk-overlay-dark-backdrop,
+.account-full-backdrop,
+.catalog-choice-backdrop {
+    &:not(.cdk-overlay-backdrop-showing) {
+        transition: none;
+    }
+}
+
+// One dialog after another (« Add an account », then the kind chosen), one
+// veil to the eye. The first's holds until Material takes it away.
+.cdk-overlay-dark-backdrop.app-dialog-veil-holds:not(
+        .cdk-overlay-backdrop-showing
+    ) {
+    transition: opacity 1s step-end;
+}
+
+// The second's is there from its first image: even a 1ms fade would paint its
+// start, the bare page.
+.cdk-overlay-dark-backdrop.app-dialog-veil-follows {
+    transition: none;
+}
+
 // The old veil faded in with its box (`fadeUp`, 130ms); the CDK's takes
 // 400ms. Not under reduced motion, nor with the animations off: the CDK's
 // own 1ms and `transition: none` stay.
 @media (prefers-reduced-motion: no-preference) {
-    .cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-noop-animation):has(
-            + .cdk-global-overlay-wrapper app-dialog-shell
-        ),
-    .cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-noop-animation):has(
-            ~ .cdk-overlay-pane app-dialog-shell
-        ) {
+    .cdk-overlay-dark-backdrop.cdk-overlay-backdrop-showing:not(
+            .cdk-overlay-backdrop-noop-animation
+        ):has(+ .cdk-global-overlay-wrapper app-dialog-shell),
+    .cdk-overlay-dark-backdrop.cdk-overlay-backdrop-showing:not(
+            .cdk-overlay-backdrop-noop-animation
+        ):has(~ .cdk-overlay-pane app-dialog-shell) {
         transition-duration: var(--app-dialog-enter-duration, 400ms);
         transition-timing-function: var(
             --app-dialog-enter-easing,
             cubic-bezier(0.25, 0.8, 0.25, 1)
         );
+        // 16ms in, with its box (m3-theme.scss).
+        transition-delay: -16ms;
     }
 }
 
@@ -324,6 +356,28 @@ body.dark-theme {
 // prefix outranks Material's single-class panel rules, which load later.
 .cdk-overlay-pane .mat-mdc-menu-panel {
     @include controls.menu-panel;
+}
+
+// Material's own entrances start at opacity 0: 16ms in, as the app's own, the
+// first image after the click already shows the menu, the list or the toast.
+// A dialog's: m3-theme.scss.
+.cdk-overlay-pane .mat-mdc-menu-panel,
+.cdk-overlay-pane .mat-select-panel-animations-enabled,
+.cdk-overlay-pane
+    .mat-snack-bar-container-animations-enabled.mat-snack-bar-container-enter {
+    animation-delay: -16ms;
+}
+
+// A closed menu or list leaves at once, as a closed dialog (above) and the old
+// app's: Material keeps a menu 125ms and a list 100ms, for a fade under a
+// see-through veil that takes the next click. 0s, never `none`: Material
+// takes the panel away at the end of this very animation, else after 200ms;
+// and never 1ms, which would still paint the panel once more: at 0s, the next
+// image already shows the end that Material's `forwards` holds, nothing.
+.cdk-overlay-pane .mat-mdc-menu-panel.mat-menu-panel-exit-animation,
+.cdk-overlay-pane .mat-select-panel-animations-enabled.mat-select-panel-exit {
+    animation-duration: 0s;
+    animation-delay: 0s;
 }
 
 // UI-kit toast for every snack-bar: the floating panel's surface, hairline
@@ -475,6 +529,35 @@ body.dark-theme {
     @include focus-ring.focus-ring-declarations($offset: -2px);
 }
 
+// That outline is painted under whatever the rows put on a layer: the whole of
+// a virtual list (its wrapper is positioned), the channel that plays and the
+// logos elsewhere. The box around the list draws the same ring over them, at
+// the list's exact place (CSS anchor positioning); a browser without it keeps
+// the outline alone.
+.channel-scroll-frame {
+    position: relative;
+}
+
+@supports (top: anchor(--channel-scroll-focus top)) {
+    .channel-scroll-focus:focus-visible {
+        anchor-name: --channel-scroll-focus;
+    }
+
+    .channel-scroll-frame:has(> .channel-scroll-focus:focus-visible)::after {
+        content: '';
+        position: absolute;
+        position-anchor: --channel-scroll-focus;
+        top: anchor(top);
+        right: anchor(right);
+        bottom: anchor(bottom);
+        left: anchor(left);
+        // Over a row's logo (1) and its spinner (3).
+        z-index: 4;
+        pointer-events: none;
+        @include focus-ring.focus-ring-declarations($offset: -2px);
+    }
+}
+
 // When Windows turns its animations off (prefers-reduced-motion), nothing in
 // the app moves (C162 c, Hugo, 28 Nov 2026 at 01:30). The old Aurora froze
 // everything with one rule (`styles.css:318-330`); 54 of our 132 sheets that
@@ -499,6 +582,20 @@ body.dark-theme {
     ::view-transition-old(*),
     ::view-transition-new(*) {
         animation: none !important;
+    }
+}
+
+// The phone app's phone is hot or short of battery (`phone.js` sets the class;
+// the mobile app, 3.22): nothing is blurred any more. What is under a blur is
+// blurred again at each image that moves there. Every one of them has its own
+// ground: a bar at 90 %, a dark veil. Guarded by
+// `styles.phone-scrollbar.spec.ts`.
+.phone-calm {
+    &,
+    *,
+    *::before,
+    *::after {
+        backdrop-filter: none !important;
     }
 }
 

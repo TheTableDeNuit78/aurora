@@ -1,0 +1,94 @@
+import { type Signal, computed } from '@angular/core';
+import type { TranslateService } from '@ngx-translate/core';
+import { nextPictureFormat, pictureFormatLabelKey } from './picture-format';
+import type {
+    PlayerControlsCapabilities,
+    PlayerControlsState,
+} from './player-controls.model';
+
+export interface ControlsPictureFormatDeps {
+    readonly state: Signal<PlayerControlsState>;
+    readonly capabilities: Signal<PlayerControlsCapabilities>;
+    /** The controls' host: it fills the player, so its shape is the screen's. */
+    readonly host: HTMLElement;
+    readonly translate: (key: string) => string;
+    /** Through the memory per title: the format comes back with the title. */
+    readonly apply: (format: string) => void;
+    readonly flash: (icon: string, label: string) => void;
+    readonly reveal: () => void;
+}
+
+/** What the player controls give their picture button. */
+export interface PictureFormatControls {
+    readonly state: Signal<PlayerControlsState>;
+    readonly capabilities: Signal<PlayerControlsCapabilities>;
+    readonly titleMemory: {
+        controller(): {
+            readonly commands: { setAspectRatio(format: string): void };
+        };
+    };
+    readonly feedback: { flash(icon: string, label: string): void };
+    reveal(): void;
+}
+
+/**
+ * The picture button of the dock and its key, Z (3R-FORMAT-IMAGE-LECTEUR-F1;
+ * Hugo, 22 Dec 2026 at 09:27: « Il faudrait mettre un bouton directement sur
+ * le lecteur […] quand j'appuie ça change le format correctement »). Each
+ * press goes to the next format that changes something, and says its name.
+ */
+export class ControlsPictureFormat {
+    readonly available = computed(() => this.deps.capabilities().aspectRatio);
+    /** The word of the format shown: a translation key, or the label itself. */
+    readonly labelKey = computed(() =>
+        this.keyOf(this.deps.state().aspectRatio)
+    );
+
+    constructor(private readonly deps: ControlsPictureFormatDeps) {}
+
+    next(): void {
+        this.deps.reveal();
+        if (!this.available()) {
+            return;
+        }
+        const { aspectRatio, aspectPresets, pictureRatio } = this.deps.state();
+        const { clientWidth, clientHeight } = this.deps.host;
+        const format = nextPictureFormat(
+            aspectRatio,
+            aspectPresets,
+            pictureRatio,
+            clientWidth / clientHeight
+        );
+        this.deps.apply(format);
+        this.deps.flash(
+            'aspect_ratio',
+            this.deps.translate(this.keyOf(format))
+        );
+    }
+
+    /** An unknown key translates to itself: « 16:9 » stays « 16:9 ». */
+    private keyOf(format: string): string {
+        return pictureFormatLabelKey(format) ?? format;
+    }
+}
+
+/**
+ * The picture button of the player controls, which pass themselves once the
+ * two signals it reads at once are set (they come before it).
+ */
+export function pictureFormatOf(
+    controls: PictureFormatControls,
+    host: HTMLElement,
+    translate: TranslateService
+): ControlsPictureFormat {
+    return new ControlsPictureFormat({
+        state: controls.state,
+        capabilities: controls.capabilities,
+        host,
+        translate: (key) => translate.instant(key),
+        apply: (format) =>
+            controls.titleMemory.controller().commands.setAspectRatio(format),
+        flash: (icon, label) => controls.feedback.flash(icon, label),
+        reveal: () => controls.reveal(),
+    });
+}

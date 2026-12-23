@@ -343,6 +343,14 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
             await (await fetch(`${stream}?start=${start}`)).text();
         const head = await fetch(stream, { method: 'HEAD' });
         expect(head.status).toBe(200);
+        // Idea 17: one of its subtitle pictures; no other file.
+        const picture = await fetch(`${stream}/subtitle/7.png`);
+        expect(picture.status).toBe(200);
+        await picture.text();
+        for (const name of ['7.jpg', 'x.png', '1234567890.png', '..%2F7.png'])
+            expect((await fetch(`${stream}/subtitle/${name}`)).status).toBe(
+                404
+            );
 
         expect(relay.asked).toEqual([
             { method: 'GET', url: `/audio-relay/${TOKEN}?start=12.5` },
@@ -350,6 +358,7 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
             { method: 'GET', url: `/audio-relay/${TOKEN}` },
             { method: 'GET', url: `/audio-relay/${TOKEN}` },
             { method: 'HEAD', url: `/audio-relay/${TOKEN}` },
+            { method: 'GET', url: `/audio-relay/${TOKEN}/subtitle/7.png` },
         ]);
     });
 
@@ -409,11 +418,17 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
                 { index: 0, language: 'fre', title: '' },
                 { index: 3, language: 'eng', title: 'SDH' },
             ],
+            {},
         ],
-        ['none read: an empty list', []],
+        ['none read: an empty list', [], {}],
+        [
+            'only picture ones (3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4)',
+            [],
+            { pictureSubtitlesOnly: true as const },
+        ],
     ])(
         "3R-TEL-SOUS-TITRES-EMBLEE-F5: gives the phone the film's subtitles the PC read at the opening — %s",
-        async (_label, subtitles) => {
+        async (_label, subtitles, pictures) => {
             let relayUrl = '';
             const { open, relay } = await started(() =>
                 opened({
@@ -421,6 +436,8 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
                     token: TOKEN,
                     url: relayUrl,
                     subtitleTracks: subtitles,
+                    ...pictures,
+                    audioCodecs: ['ac3', 'aac'],
                 })
             );
             relayUrl = relay.url(TOKEN);
@@ -430,6 +447,9 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
                 token: TOKEN,
                 url: `/v1/aurora/audio-relay/stream/${TOKEN}`,
                 subtitleTracks: subtitles,
+                ...pictures,
+                // 5-TEL-FILM-SON-RETENU: its sounds' codecs too.
+                audioCodecs: ['ac3', 'aac'],
             });
         }
     );
@@ -517,7 +537,8 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
         await open();
         const stream = `${origin}/api/v1/aurora/audio-relay/stream/`;
 
-        expect(await getFrom('127.0.0.2', stream + TOKEN)).toBe(404);
+        for (const path of [TOKEN, `${TOKEN}/subtitle/7.png`])
+            expect(await getFrom('127.0.0.2', stream + path)).toBe(404);
         expect((await fetch(stream + 'UnknownTokenUnknown')).status).toBe(404);
         expect(relay.asked).toHaveLength(0);
     });

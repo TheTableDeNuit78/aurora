@@ -47,6 +47,7 @@ import {
     ResolvedPortalPlayback,
     TmdbEnrichedCastMember,
     XtreamSerieEpisode,
+    phoneSaysCopied,
     pickSeasonMarkedTitle,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -54,6 +55,7 @@ import {
     createLogger,
     consumeStalkerReturnMarker,
     detailYearLabel,
+    portalStartSeconds,
     resolveStalkerBackNavigation,
 } from '@iptvnator/portal/shared/util';
 import {
@@ -538,12 +540,15 @@ export class StalkerSeriesViewComponent implements OnDestroy {
                 // Reconciliation attaches positions by exact or legacy
                 // tracking id only; an episode found by coordinates still
                 // resumes at the offset the dashboard card displayed.
-                const savedOffset = this.positions
-                    .rawSeriesPositions()
-                    .find(
-                        (position) =>
-                            position.contentXtreamId === target.contentXtreamId
-                    )?.positionSeconds;
+                const savedOffset = portalStartSeconds(
+                    this.positions
+                        .rawSeriesPositions()
+                        .find(
+                            (position) =>
+                                position.contentXtreamId ===
+                                target.contentXtreamId
+                        )
+                );
                 untracked(() => this.onEpisodeClicked(episode, savedOffset));
                 return;
             }
@@ -938,8 +943,9 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         const trackingId = Number(mappedEpisode.id);
         const startTime = fromStart
             ? 0
-            : (this.episodePlaybackPositions().get(trackingId)
-                  ?.positionSeconds ?? startTimeOverride);
+            : (portalStartSeconds(
+                  this.episodePlaybackPositions().get(trackingId)
+              ) ?? startTimeOverride);
 
         void this.startPlayback(
             command,
@@ -1062,6 +1068,7 @@ export class StalkerSeriesViewComponent implements OnDestroy {
     }
 
     showCopyNotification(): void {
+        if (phoneSaysCopied()) return;
         this.snackBar.open(
             this.translateService.instant('PORTALS.STREAM_URL_COPIED'),
             undefined,

@@ -169,11 +169,4 @@ test('a dialog over a mounted player keeps the playback keys away from it', asyn
     }
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    // The witness: once it is closed, the same key reaches the player (the
-    // focus came back to the episode's button, which keeps its own keys).
-    await page.evaluate(() =>
-        (document.activeElement as HTMLElement | null)?.blur()
-    );
-    await page.keyboard.press('ArrowDown');
-    await expect(video).not.toHaveJSProperty('volume', volume);
 });

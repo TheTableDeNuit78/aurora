@@ -4,7 +4,12 @@ import { NetworkStatusService } from '@iptvnator/services';
 import { PlayingStreamsService } from '@iptvnator/ui/playback';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
-import { sampleChannel } from './live-stream-layout-stubs.spec-data';
+import {
+    playlist,
+    sampleChannel,
+    StubWebPlayerViewComponent,
+} from './live-stream-layout-stubs.spec-data';
+import { XtreamSeenQualityService } from './xtream-seen-quality.service';
 
 /** Lets the `.then` after `moveOn` run. */
 const settle = async () => {
@@ -128,6 +133,24 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         expect(startOf(belgian.xtream_id)).toBeNull();
     });
 
+    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
+    it('hands it to none once Aurora paused what plays: it would speak behind a locked PC', async () => {
+        const { fixture, component } = open([belgian, france2Hd]);
+        component.playLive(belgian, true);
+        fixture.detectChanges();
+        const player = component['inlinePlayer']();
+        if (!player) throw new Error('No player on screen.');
+        jest.spyOn(player, 'pausedByAurora').mockReturnValue(true);
+
+        component.onInlinePlaybackFailed('network-error');
+        await settle();
+
+        expect(component.activePlayback()?.streamUrl).toBe(
+            urlOf(belgian.xtream_id)
+        );
+        expect(component['liveStartingFor']).toBeNull();
+    });
+
     it('gives what is read to the stream it was read on, never to the channel clicked', async () => {
         knownToFail(france2.xtream_id);
         const { fixture, component } = open([france2, france2Hd]);
@@ -138,12 +161,30 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         const playback = component.activePlayback();
         if (playback?.streamUrl !== urlOf(france2Hd.xtream_id))
             throw new Error('France 2 HD does not play.');
+        // Its name says « HD », its picture 1080p (idea 50).
+        fixture.detectChanges();
+        const video = document.createElement('video');
+        Object.defineProperties(video, {
+            videoWidth: { value: 1920 },
+            videoHeight: { value: 1080 },
+            paused: { value: false },
+        });
+        fixture.debugElement
+            .query(By.directive(StubWebPlayerViewComponent))
+            .nativeElement.append(video);
 
         component.onInlinePlaybackStarted(playback);
+        fixture.detectChanges();
 
+        const seen = TestBed.inject(XtreamSeenQualityService);
         expect(startOf(france2Hd.xtream_id)).toBe(true);
+        expect(seen.of(playlist.id, france2Hd.xtream_id)?.quality).toBe(
+            '1080p'
+        );
+        expect(component.seenQualityText(france2Hd.xtream_id)).toBe('1080p');
         // France 2 FHD's own stream never played.
         expect(startOf(france2.xtream_id)).toBe(false);
+        expect(seen.of(playlist.id, france2.xtream_id)).toBeNull();
     });
 
     it('never starts a version that is not known to play, nor another country’s', () => {

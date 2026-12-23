@@ -3,6 +3,9 @@ import * as schema from '@iptvnator/shared/database/schema';
 import {
     CARD_POSTER_LOOKUP_PREFIX,
     CARD_TITLE_LOOKUP_PREFIX,
+    keepNearest,
+    type NearTitleRound,
+    type NearTitleScore,
     type TmdbCardPosterAnswer,
     type TmdbCardTitleCandidate,
     type TmdbCardTitleVerdict,
@@ -101,6 +104,16 @@ function namesWithoutMarks(
     return names;
 }
 
+/**
+ * 5-LANCEMENT-F4: the names' key range, written out as the index
+ * `tmdb_metadata_card_titles` has it (connection.ts): SQLite reads that partial
+ * index only for a query that says its condition; `LIKE` walked the table.
+ */
+const CARD_TITLE_KEYS = sql.raw(
+    `lookup_key >= '${CARD_TITLE_LOOKUP_PREFIX}' AND ` +
+        `lookup_key < '${CARD_TITLE_LOOKUP_PREFIX.slice(0, -1)};'`
+);
+
 /** Every name to wear, as [provider's name, TMDB's]; a film's wins a series'. */
 export async function getTmdbCardTitles(
     db: AppDatabase,
@@ -110,7 +123,7 @@ export async function getTmdbCardTitles(
         SELECT substr(lookup_key, ${CARD_TITLE_LOOKUP_PREFIX.length + 1}) AS title,
                payload AS name
         FROM tmdb_metadata
-        WHERE lookup_key LIKE ${`${CARD_TITLE_LOOKUP_PREFIX}%`}
+        WHERE ${CARD_TITLE_KEYS}
           AND language = ${language}
           AND payload IS NOT NULL
         ORDER BY media_type DESC
@@ -462,6 +475,21 @@ export async function providerTitlesNamedLike(
             .sort((a, b) => a[1] - b[1])
             .slice(0, FRENCH_NAME_SEARCH_LIMIT)
     );
+}
+
+/**
+ * Idea 115: the provider's names whose French name is near what was typed,
+ * each with that score, the nearest of its names kept. In memory too.
+ */
+export async function providerTitlesNear({
+    mayBe,
+    scoreOf,
+}: NearTitleRound): Promise<Map<string, NearTitleScore>> {
+    const found = new Map<string, NearTitleScore>();
+    for (const { title, folded } of await frenchNames) {
+        if (mayBe(folded)) keepNearest(found, title, scoreOf(folded));
+    }
+    return found;
 }
 
 /** C320 b: with the matches' original titles (`tmdb-card-originals.operations.ts`). */

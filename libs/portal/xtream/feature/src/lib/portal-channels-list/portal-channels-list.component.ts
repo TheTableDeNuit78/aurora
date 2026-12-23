@@ -15,6 +15,7 @@ import {
     computed,
     effect,
     inject,
+    Injector,
     input,
     OnDestroy,
     output,
@@ -40,8 +41,10 @@ import {
     ChannelListItemComponent,
     ChannelListSkeletonComponent,
     EpgMappingDialogComponent,
+    openChannelListOnPlaying,
 } from '@iptvnator/ui/components';
 import {
+    ClickedStars,
     createLogger,
     getXtreamCatchupDays,
     isXtreamCatchupAvailable,
@@ -80,6 +83,7 @@ import {
     prepareLiveChannelSearch,
     searchLiveChannels,
 } from '../live-stream-layout/live-channel-search';
+import { injectSeenQualityText } from '../live-stream-layout/live-seen-quality';
 
 export interface XtreamChannelListItem {
     readonly category_id?: string | number;
@@ -137,6 +141,8 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
     readonly startingIds = input<ReadonlySet<string> | null>(null);
 
     readonly xtreamStore = inject(XtreamStore);
+    /** Idea 50: what each channel watched here really sent. */
+    protected readonly seenQualityText = injectSeenQualityText();
     private readonly favoritesService = inject(FavoritesService);
     private readonly favoriteMarks = inject(XtreamFavoriteMarksService);
     private readonly epgQueueService = inject(EpgQueueService);
@@ -199,6 +205,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
     });
 
     favorites = new Map<string, boolean>();
+    private readonly clickedStars = new ClickedStars();
     epgPrograms = new Map<number, EpgProgram>();
     currentProgramsProgress = new Map<number, number>();
 
@@ -289,6 +296,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
                 )?.xtream_id
             )
         );
+        const injector = inject(Injector);
         effect(() => {
             const selectedId = selectedChannelId();
             const viewport = this.viewport();
@@ -302,6 +310,25 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
                 (item) => Number(item.xtream_id) === selectedId
             );
             if (selectedIndex < 0) {
+                return;
+            }
+
+            // Just born with the channel, the list is not the CDK's yet: a
+            // `scrollToIndex` would go nowhere. Asked to show the channel, it
+            // opens on that very row, where the reveal above lands next.
+            if (viewport.getRenderedRange().end === 0) {
+                const reveal = untracked(this.revealRequest);
+                const revealing = !!reveal && reveal.sequence !== appliedReveal;
+                openChannelListOnPlaying(
+                    viewport,
+                    {
+                        playing: selectedIndex,
+                        rows: filteredChannels.length,
+                        rowHeight: this.channelItemSize,
+                        rowsAbove: revealing ? 0 : undefined,
+                    },
+                    injector
+                );
                 return;
             }
 
@@ -714,9 +741,18 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
 
         const favoriteKey = this.favoriteKeyFor(item);
         const contentType = this.getContentTypeForItem(item);
+        const starred = !this.isFavoriteShown(item);
+        const over = this.clickedStars.click(favoriteKey, starred);
 
-        this.xtreamStore
-            .toggleFavorite(item.xtream_id, playlistId, contentType)
+        void this.xtreamStore
+            .toggleFavorite(
+                item.xtream_id,
+                playlistId,
+                contentType,
+                undefined,
+                undefined,
+                starred
+            )
             .then((result: boolean) => {
                 if (result) {
                     this.favorites.set(favoriteKey, true);
@@ -729,7 +765,15 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
                     key: favoriteKey,
                     isFavorite: result,
                 });
-            });
+            })
+            .finally(over)
+            // Said by the store already.
+            .catch(() => undefined);
+    }
+
+    protected isFavoriteShown(item: XtreamChannelListItem): boolean {
+        const key = this.favoriteKeyFor(item);
+        return this.clickedStars.shown(key) ?? this.favorites.get(key) ?? false;
     }
 
     favoriteKeyFor(item: XtreamChannelListItem): string {
@@ -815,21 +859,17 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         }
 
         const channelKey = buildXtreamEpgMappingKey(playlistId, xtreamId);
-        void this.openEpgMappingDialog(
-            channelKey,
-            channel,
-            xtreamId,
-            playlistId
-        );
+        this.openEpgMappingDialog(channelKey, channel, xtreamId, playlistId);
     }
 
-    private async openEpgMappingDialog(
+    private openEpgMappingDialog(
         channelKey: string,
         channel: XtreamChannelListItem,
         streamId: number,
         playlistId: string
-    ): Promise<void> {
-        const mappingBefore = await this.readEpgMapping(channelKey);
+    ): void {
+        // Awaited once the window is closed: it opens at the click.
+        const mappingBefore = this.readEpgMapping(channelKey);
 
         EpgMappingDialogComponent.open(this.dialog, {
             channelKey,
@@ -839,7 +879,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
             .afterClosed()
             .subscribe(async () => {
                 const mappingAfter = await this.readEpgMapping(channelKey);
-                if (mappingAfter === mappingBefore) {
+                if (mappingAfter === (await mappingBefore)) {
                     return;
                 }
                 // The mapping changed (saved or removed) — drop the cached

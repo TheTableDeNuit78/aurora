@@ -31,7 +31,8 @@ import { GridListComponent } from '@iptvnator/portal/shared/ui';
 export class MockGridListComponent {
     private readonly host: HTMLElement = inject(ElementRef).nativeElement;
     restoreScrollPosition(top: number): void {
-        this.host.scrollTo({ top });
+        // jsdom has no `scrollTo` on an element, unless a test gives it one.
+        this.host.scrollTo?.({ top });
     }
     /** The cards the page asked to show whole, focus back on them. */
     readonly revealedCards: HTMLElement[] = [];
@@ -68,6 +69,8 @@ export class MockGridListComponent {
     readonly searchTerm = input<string>('');
     readonly type = input<string>('');
     readonly auroraCards = input(false);
+    /** The rows near the screen only (5-FICHE-QUITTEE-LISTE-REVIENT-F3). */
+    readonly nearRows = input(false);
     /** The list view (C61 2 B). */
     readonly listRows = input(false);
     /** The cards' stars (C68 A). */
@@ -89,4 +92,13 @@ export class MockGridListComponent {
     readonly retryLoadMore = output<void>();
     /** A card's menu asked for (C73 B). */
     readonly cardMenuRequested = output<unknown>();
+}
+
+/**
+ * The title the cases note at that offset, put back twice at that one place:
+ * in the render that draws the list, then two frames later.
+ */
+export function titlePutBackTwice(scrollTop: number) {
+    const title = { key: '42', layout: '4x190', fromLine: -42, scrollTop };
+    return [title, title];
 }
