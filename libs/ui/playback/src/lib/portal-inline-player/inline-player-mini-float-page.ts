@@ -1,8 +1,3 @@
-import {
-    MINI_FLOAT_HEIGHT,
-    MINI_FLOAT_WIDTH,
-} from '@iptvnator/shared/interfaces';
-
 /**
  * 4b-1 b — the page of the PC's mini out of the app
  * (`notes/maquettes-validees/mini.html`, frame 2, l. 154-184), built in the
@@ -11,11 +6,11 @@ import {
  * « Direct » pill, its title, its line and its thin bar; then pause, the
  * sound, the time and « Ouvrir Aurora ». Only fixed markup goes through
  * `innerHTML` (the icons); every word is text.
+ *
+ * Idea 2 — the window pulled bigger, the picture takes all the room; on it,
+ * while the mouse is over the window: ten seconds back and on, what comes
+ * next, the subtitles. The mock-up is untouched the rest of the time.
  */
-
-/** mini.html:172 — the picture: the window's width inside its border. */
-export const MINI_FLOAT_PICTURE_WIDTH = MINI_FLOAT_WIDTH - 2;
-export const MINI_FLOAT_PICTURE_HEIGHT = 220;
 
 /** Its words, already translated. */
 export interface MiniFloatTexts {
@@ -27,12 +22,15 @@ export interface MiniFloatTexts {
     readonly onTop: string;
     readonly openApp: string;
     readonly close: string;
+    readonly back: string;
+    readonly forward: string;
+    readonly nextEpisode: string;
+    readonly nextChannel: string;
+    readonly subtitles: string;
 }
 
 /** What the page is made of: the parts the little window writes. */
 export interface MiniFloatParts {
-    /** The page's zoom undone: its own rule, rewritten when it changes. */
-    readonly zoom: HTMLStyleElement;
     readonly pin: HTMLButtonElement;
     readonly canvas: HTMLCanvasElement;
     readonly live: HTMLElement;
@@ -43,7 +41,16 @@ export interface MiniFloatParts {
     readonly toggle: HTMLButtonElement;
     readonly sound: HTMLButtonElement;
     readonly time: HTMLElement;
+    /** The subtitle lines, over the picture (`MiniFloatLines`). */
+    readonly lines: HTMLElement;
+    readonly back: HTMLButtonElement;
+    readonly forward: HTMLButtonElement;
+    readonly next: HTMLButtonElement;
+    readonly subtitles: HTMLButtonElement;
 }
+
+/** On the page's root while the mouse is over the window: its buttons show. */
+export const MINI_FLOAT_POINTER_CLASS = 'souris';
 
 export interface MiniFloatPageOptions {
     readonly texts: MiniFloatTexts;
@@ -58,6 +65,10 @@ export interface MiniFloatPageOptions {
         readonly toggle: () => void;
         readonly sound: () => void;
         readonly openApp: () => void;
+        readonly back: () => void;
+        readonly forward: () => void;
+        readonly next: () => void;
+        readonly subtitles: () => void;
     };
 }
 
@@ -100,6 +111,26 @@ const ICON_OPEN = svg(
     '<path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6"/>'
 );
 
+/** The app's own ten seconds (`inline-player-mini.component.html`). */
+const tenSeconds = (arrow: string, x: number): string =>
+    svg(
+        22,
+        `<path ${SOUND_STROKE} d="${arrow}"/><text x="${x}" y="15" fill="currentColor" font-size="6.5" font-weight="700" text-anchor="middle">10</text>`
+    );
+const ICON_BACK = tenSeconds('M5 12a7 7 0 1 0 2.05-4.95M6.5 3.5v4h4', 12.2);
+const ICON_FORWARD = tenSeconds(
+    'M19 12a7 7 0 1 1-2.05-4.95M17.5 3.5v4h-4',
+    11.8
+);
+const ICON_NEXT = svg(
+    18,
+    '<path fill="currentColor" d="M6 5v14l9.5-7zM16 5h2.5v14H16z"/>'
+);
+const ICON_SUBTITLES = svg(
+    18,
+    `<path ${SOUND_STROKE} d="M5.5 5h13A2.5 2.5 0 0 1 21 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5v-9A2.5 2.5 0 0 1 5.5 5zM7 11h4M14 11h3M7 15h2M12 15h5"/>`
+);
+
 /**
  * mini.html:10, 32-33, 37, 40-41, 52-54, 61-62, 154-156, 171-183, at the
  * pixel; the bar takes the player's colour (`--pc-progress`, as the frame 1).
@@ -109,8 +140,8 @@ const ICON_OPEN = svg(
  */
 const STYLE = `
 *{box-sizing:border-box}
-html,body{margin:0;overflow:hidden}
-body{width:${MINI_FLOAT_WIDTH}px;height:${MINI_FLOAT_HEIGHT}px;display:flex;flex-direction:column;border:1px solid #3a3a47;background:#131318;color:#eeeef2;user-select:none;-webkit-user-select:none}
+html,body{height:100%;margin:0;overflow:hidden}
+body{display:flex;flex-direction:column;border:1px solid #3a3a47;background:#131318;color:#eeeef2;user-select:none;-webkit-user-select:none}
 button{-webkit-app-region:no-drag;app-region:no-drag}
 button:focus-visible{outline:2px solid #957bff;outline-offset:2px}
 .haut{display:flex;flex-shrink:0;align-items:center;gap:8px;height:38px;padding:0 8px 0 14px;border-bottom:1px solid rgba(238,238,242,0.05);color:#b6b6c4;font-size:12.5px;-webkit-app-region:drag;app-region:drag}
@@ -122,7 +153,7 @@ button:focus-visible{outline:2px solid #957bff;outline-offset:2px}
 .rond{display:inline-flex;flex-shrink:0;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:1px solid #3a3a47;border-radius:999px;background:rgba(14,14,18,0.5);color:#eeeef2;cursor:pointer;transition:background .2s,border-color .2s}
 .rond:hover,.rond:focus-visible{border-color:#957bff;background:#1a1a22}
 .rond.petit{width:28px;height:28px}
-.image{position:relative;flex-shrink:0;height:${MINI_FLOAT_PICTURE_HEIGHT}px;overflow:hidden;background:#000;-webkit-app-region:drag;app-region:drag}
+.image{position:relative;flex:1;min-height:0;container-type:size;overflow:hidden;background:#000;-webkit-app-region:drag;app-region:drag}
 .image canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
 .direct{position:absolute;left:14px;top:13px;display:inline-flex;align-items:center;gap:7px;padding:4px 11px 4px 9px;border-radius:999px;background:rgba(14,14,18,0.7);font-size:11.5px;font-weight:600;letter-spacing:.04em}
 .direct i{width:7px;height:7px;border-radius:999px;background:#957bff;box-shadow:0 0 0 3px rgba(149,123,255,0.25)}
@@ -132,12 +163,19 @@ button:focus-visible{outline:2px solid #957bff;outline-offset:2px}
 .quoi span{display:block;margin-top:2px;overflow:hidden;color:#9494a4;font-size:12.5px;white-space:nowrap;text-overflow:ellipsis}
 .barre{position:absolute;left:14px;right:14px;bottom:14px;display:block;height:3px;overflow:hidden;border-radius:999px;background:rgba(238,238,242,0.14)}
 .barre span{display:block;width:100%;height:100%;border-radius:999px;background:var(--pc-progress,linear-gradient(90deg,#6a5cff,#ff6cab));transform-origin:left center}
+.lignes{position:absolute;left:14px;right:14px;bottom:72px;font-size:calc(max(13px,5cqh)*var(--taille,1));line-height:1.3;text-align:center;white-space:pre-line;pointer-events:none}
+.lignes>span{display:table;margin:0 auto 2px;padding:1px 6px;background:rgba(8,8,8,0.8);color:var(--couleur,#fff)}
+.gestes{position:absolute;left:0;right:0;top:50%;display:flex;justify-content:center;gap:12px;transform:translateY(-50%);opacity:0;transition:opacity .2s}
+.${MINI_FLOAT_POINTER_CLASS} .gestes,body:hover .gestes,.gestes:focus-within{opacity:1}
+.gestes .rond{width:40px;height:40px;background:rgba(14,14,18,0.72)}
+.gestes .rond:hover,.gestes .rond:focus-visible{background:#1a1a22}
+.gestes .rond[aria-pressed="true"]{border-color:transparent;background:linear-gradient(120deg,#6a5cff,#914ff1)}
 .rangee{display:flex;flex-shrink:0;align-items:center;gap:8px;height:56px;padding:10px 12px}
 .temps{flex-grow:1;min-width:0;overflow:hidden;color:#9494a4;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ouvrir{display:inline-flex;flex-shrink:0;align-items:center;gap:9px;margin:0;padding:8px 14px;border:1px solid #3a3a47;border-radius:999px;background:#1a1a22;color:#eeeef2;font:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;transition:background .2s}
 .ouvrir:hover{background:#24242e}
 [hidden]{display:none!important}
-@media (prefers-reduced-motion: reduce){.rond,.ouvrir{transition:none}}
+@media (prefers-reduced-motion: reduce){.rond,.ouvrir,.gestes{transition:none}}
 `;
 
 const URL_IN_CSS = /url\((['"]?)([^'")]+)\1\)/g;
@@ -237,7 +275,6 @@ export function buildMiniFloatPage(
     doc.documentElement.lang = aurora.documentElement.lang;
     make('style', '', doc.head).textContent =
         `${miniFloatFontFaces(aurora)}\n${STYLE}`;
-    const zoom = make('style', '', doc.head, 'mini-float-zoom');
     const root = doc.body;
     root.style.fontFamily =
         options.fontFamily.trim() || "'Familjen Grotesk', sans-serif";
@@ -272,6 +309,25 @@ export function buildMiniFloatPage(
     bar.setAttribute('aria-hidden', 'true');
     const fill = make('span', '', bar, 'mini-float-progress');
 
+    // Idea 2 — the subtitle lines, and the buttons over them.
+    const lines = make('span', 'lignes', picture, 'mini-float-lines');
+    const extras = make('span', 'gestes', picture);
+    const extra = (
+        name: 'back' | 'forward' | 'next' | 'subtitles',
+        icon: string,
+        label: string
+    ): HTMLButtonElement => {
+        const made = button('rond', extras, name, `mini-float-${name}`);
+        made.innerHTML = icon;
+        made.setAttribute('aria-label', label);
+        made.hidden = true;
+        return made;
+    };
+    const back = extra('back', ICON_BACK, texts.back);
+    const forward = extra('forward', ICON_FORWARD, texts.forward);
+    const next = extra('next', ICON_NEXT, texts.nextEpisode);
+    const subtitles = extra('subtitles', ICON_SUBTITLES, texts.subtitles);
+
     // mini.html:178-183 — pause, the sound, the time, « Ouvrir Aurora ».
     const row = make('div', 'rangee', root);
     const toggle = button('rond', row, 'toggle', 'mini-float-toggle');
@@ -282,7 +338,6 @@ export function buildMiniFloatPage(
     open.append(texts.openApp);
 
     return {
-        zoom,
         pin,
         canvas,
         live,
@@ -293,5 +348,10 @@ export function buildMiniFloatPage(
         toggle,
         sound,
         time,
+        lines,
+        back,
+        forward,
+        next,
+        subtitles,
     };
 }

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+@@ -67,7 +67,7 @@ interface Found {
+ function channelToOpen({
+     channels,
+ }: ProgrammeSearchHit): ProgrammeSearchChannel {
+-    return channels.find(({ title }) => !isHevcName(title)) ?? channels[0];
++    return channels.find(({ title }) => isHevcName(title)) ?? channels[0];
+ }
+ 
+ /** The days between two instants, by the reader's calendar. */

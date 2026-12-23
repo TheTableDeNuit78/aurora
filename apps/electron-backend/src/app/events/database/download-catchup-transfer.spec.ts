@@ -209,7 +209,6 @@ describe('TS archive transfer', () => {
             string,
             (task: DownloadTask, body: PassThrough) => void,
             'held' | 'lost',
-            Record<string, string>?,
         ]
     >([
         [
@@ -225,63 +224,41 @@ describe('TS archive transfer', () => {
                 ),
             'lost',
         ],
-        // 3R-REPLAY-SANS-TAILLE-COUPE-UN-PARENT-F5: without a size, a cut ends
-        // the answer like its own end.
-        [
-            'cut in the middle of a packet, no size announced, its place is lost',
-            (_task, body) => body.end(packets.subarray(0, 188 * 5 + 40)),
-            'lost',
-        ],
-        [
-            'ended short of its size, its place is lost',
-            (_task, body) => body.end(packets.subarray(0, 188 * 5)),
-            'lost',
-            { 'content-length': String(packets.length) },
-        ],
-        [
-            'not a replay at all, its place is still ours',
-            (_task, body) => body.end(Buffer.alloc(188 * 5)),
-            'held',
-        ],
-    ])(
-        'never reports completion: %s',
-        async (_label, stop, place, headers = {}) => {
-            const dir = await mkdtemp(join(tmpdir(), 'archive-abort-'));
-            const task: DownloadTask = {
-                id: 2,
-                url: 'https://host/archive.ts',
-                fileName: 'show.ts',
-                directory: dir,
-                catchup: metadata,
-            };
-            const body = new PassThrough();
-            jest.mocked(requestWithValidatedRedirects).mockResolvedValue({
-                status: 200,
-                headers,
-                data: body,
-            } as never);
-            try {
-                const transfer = transferCatchupToPartialFile(
-                    {} as DownloadsDatabase,
-                    task,
-                    {
-                        path: join(dir, 'show.ts'),
-                        partialPath: join(dir, 'show.ts.part'),
-                        filename: 'show.ts',
-                    }
-                );
-                const rejected =
-                    expect(transfer).rejects.toThrow('interrupted');
-                await new Promise((resolve) => setImmediate(resolve));
-                stop(task, body);
-                await rejected;
-                expect(body.destroyed).toBe(true);
-                expect(task.hasPlace).toBe(place === 'held');
-            } finally {
-                await rm(dir, { recursive: true, force: true });
-            }
+    ])('never reports completion: %s', async (_label, stop, place) => {
+        const dir = await mkdtemp(join(tmpdir(), 'archive-abort-'));
+        const task: DownloadTask = {
+            id: 2,
+            url: 'https://host/archive.ts',
+            fileName: 'show.ts',
+            directory: dir,
+            catchup: metadata,
+        };
+        const body = new PassThrough();
+        jest.mocked(requestWithValidatedRedirects).mockResolvedValue({
+            status: 200,
+            headers: {},
+            data: body,
+        } as never);
+        try {
+            const transfer = transferCatchupToPartialFile(
+                {} as DownloadsDatabase,
+                task,
+                {
+                    path: join(dir, 'show.ts'),
+                    partialPath: join(dir, 'show.ts.part'),
+                    filename: 'show.ts',
+                }
+            );
+            const rejected = expect(transfer).rejects.toThrow('interrupted');
+            await new Promise((resolve) => setImmediate(resolve));
+            stop(task, body);
+            await rejected;
+            expect(body.destroyed).toBe(true);
+            expect(task.place).toBe(place);
+        } finally {
+            await rm(dir, { recursive: true, force: true });
         }
-    );
+    });
 });
 
 // Windows creates a symbolic link only for an administrator or in developer

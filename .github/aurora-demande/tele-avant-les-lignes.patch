@@ -1,0 +1,14 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+@@ -64,9 +64,7 @@ export class EpgGuideViewportController {
+             if (!viewport) return;
+             untracked(() => {
+                 this.watch(viewport, destroyRef);
+-                this.whenRowsRendered(viewport, destroyRef, () =>
+-                    this.host.afterRender(arrive)
+-                );
++                this.host.afterRender(arrive);
+             });
+         });
+     }

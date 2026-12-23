@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
+--- a/apps/electron-backend/src/app/api/main.preload.ts
++++ b/apps/electron-backend/src/app/api/main.preload.ts
+@@ -869,7 +869,7 @@ const electronApi: ElectronBridgeApi = {
+     dbTitlesToldApartByCountry: (playlistId: string) =>
+         ipcRenderer.invoke('DB_TITLES_TOLD_APART_BY_COUNTRY', playlistId),
+     dbSearchProgrammes: (request: ProgrammeSearchRequest) =>
+-        ipcRenderer.invoke('DB_SEARCH_PROGRAMMES', request),
++        ipcRenderer.invoke('DB_SEARCH_PROGRAMMES', request.term),
+     dbGetContent: (playlistId: string, type: string, form?: 'columns') =>
+         ipcRenderer.invoke(
+             'DB_GET_CONTENT',

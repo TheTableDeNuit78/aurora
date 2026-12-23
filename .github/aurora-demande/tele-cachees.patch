@@ -1,0 +1,11 @@
+diff --git a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+@@ -88,7 +88,6 @@ async function channelsByGuide(
+                           sql`${schema.content.xtreamId} IN ${oneOf(chosen)}`
+                       )
+                     : theirs,
+-                excludeHidden ? eq(schema.categories.hidden, false) : undefined,
+                 enabledXtreamCatalogCondition(),
+                 frenchContentCondition()
+             )

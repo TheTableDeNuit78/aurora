@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+@@ -120,7 +120,7 @@ export function injectSearchOnTv(
+                     playlistId,
+                     term,
+                     nowMs: epgProviderClockMs(Date.now(), offsetMinutes()),
+-                    excludeHidden,
++                    excludeHidden: excludeHidden && !term,
+                 });
+                 if (current) answer.set({ playlistId, hits });
+             } catch {

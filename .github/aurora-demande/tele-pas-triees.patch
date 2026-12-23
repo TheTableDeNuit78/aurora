@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+@@ -137,7 +137,7 @@ export async function searchProgrammes(
+                 WHERE stop > ${now}
+             )
+             AND p.stop > ${now}
+-        ORDER BY p.start, p.id
++        ORDER BY p.id
+     `)) as ProgrammeRow[];
+     if (programmes.length === 0) return [];
+ 

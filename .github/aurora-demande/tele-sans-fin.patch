@@ -1,0 +1,11 @@
+diff --git a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+@@ -163,7 +163,6 @@ export async function searchProgrammes(
+             hit.channels.push(...shownOn);
+             continue;
+         }
+-        if (hits.size === PROGRAMMES_SHOWN) break;
+         hits.set(key, {
+             title,
+             description: told,

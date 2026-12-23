@@ -1,0 +1,1659 @@
+diff --git a/apps/electron-backend-e2e/src/search-before-typing.e2e.ts b/apps/electron-backend-e2e/src/search-before-typing.e2e.ts
+index 3671a2d4..9c5b627a 100644
+--- a/apps/electron-backend-e2e/src/search-before-typing.e2e.ts
++++ b/apps/electron-backend-e2e/src/search-before-typing.e2e.ts
+@@ -1,12 +1,9 @@
+-import type { APIRequestContext } from '@playwright/test';
+ import { toggleFavoriteForChannel } from './dashboard-e2e-flows';
+ import {
+     addXtreamPortal,
+     buildM3uContent,
+     closeElectronApp,
+     createMutableTextServer,
+-    defaultXtreamPassword,
+-    defaultXtreamUsername,
+     expect,
+     fillWorkspaceSearch,
+     importM3uPlaylistFromUrl,
+@@ -16,7 +13,6 @@ import {
+     resetMockServers,
+     test,
+     waitForXtreamWorkspaceReady,
+-    xtreamMockServer,
+ } from './electron-test-fixtures';
+ import { guideImports, watchGuideImports } from './guide-imports.helpers';
+ import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
+@@ -41,28 +37,8 @@ function xmltvDate(date: Date): string {
+     )}${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}00 +0000`;
+ }
+ 
+-/** A word of the account's first film: searched, it finds films. */
+-async function wordOfTheFirstFilm(request: APIRequestContext): Promise<string> {
+-    const answer = await request.get(`${xtreamMockServer}/player_api.php`, {
+-        params: {
+-            username: defaultXtreamUsername,
+-            password: defaultXtreamPassword,
+-            action: 'get_vod_streams',
+-        },
+-    });
+-    const [film] = (await answer.json()) as { name: string }[];
+-    const word = film.name
+-        .split(/\s+/)
+-        .find((part) => /^[\p{L}\p{N}]{4,}$/u.test(part));
+-    if (!word) throw new Error('No searchable word in the mock film');
+-    return word;
+-}
+-
+-/**
+- * The mock-up's evening (recherche.html:142-146), and what it leaves out. The
+- * evening after, a programme whose name holds `filmWord`, as films do.
+- */
+-function eveningGuide(filmWord: string): string {
++/** The mock-up's evening (recherche.html:142-146), and what it leaves out. */
++function eveningGuide(): string {
+     const programme = (
+         channel: string,
+         title: string,
+@@ -74,8 +50,6 @@ function eveningGuide(filmWord: string): string {
+         )}" channel="${channel}"><title>${title}</title></programme>`;
+     const afterMidnight = tomorrowAt(23, 59);
+     afterMidnight.setMinutes(afterMidnight.getMinutes() + 21);
+-    const eveningAfter = tomorrowAt(20, 50);
+-    eveningAfter.setDate(eveningAfter.getDate() + 1);
+     return [
+         '<?xml version="1.0" encoding="UTF-8"?>',
+         '<tv>',
+@@ -91,7 +65,6 @@ function eveningGuide(filmWord: string): string {
+         programme('onde-7', 'Dernier Verre', tomorrowAt(23, 50), 30),
+         // The next day.
+         programme('onde-7', 'Après minuit', afterMidnight, 60),
+-        programme('onde-7', `${filmWord}, le débat`, eveningAfter, 60),
+         // Not a favourite.
+         programme('hors-favoris', 'Pas pour toi', tomorrowAt(20), 60),
+         '</tv>',
+@@ -298,16 +271,14 @@ test('@electron @xtream the Search page before typing: what was begun, and the f
+  * (`recherche-ce-soir-1280.png` in the test's output). The global search
+  * page left the app (R3, C215 a): the start is the loupe's (C218 a), on an
+  * Xtream account, and reads the same favourites, whichever list they are in.
+- * Then a programme's name typed, from the same start: « On TV » (idea 57).
+  */
+-test('@electron @epg @xtream the old global search address leads an M3U list to the home page; the loupe’s page before typing: tonight on TV, from the favourites; a programme’s name typed: its channel, or the guide', async ({
++test('@electron @epg @xtream the old global search address leads an M3U list to the home page; the loupe’s page before typing: tonight on TV, from the favourites', async ({
+     dataDir,
+     request,
+ }) => {
+     test.setTimeout(180_000);
+     await resetMockServers(request, ['xtream']);
+-    const filmWord = await wordOfTheFirstFilm(request);
+-    const guide = await createMutableTextServer(eveningGuide(filmWord), {
++    const guide = await createMutableTextServer(eveningGuide(), {
+         contentType: 'application/xml; charset=utf-8',
+         resourcePath: '/ce-soir.xml',
+     });
+@@ -407,98 +378,6 @@ test('@electron @epg @xtream the old global search address leads an M3U list to
+             path: test.info().outputPath('recherche-ce-soir-1280.png'),
+         });
+ 
+-        // Idea 57: « tu tapes « Koh-Lanta » dans la Recherche : en plus des
+-        // films et des séries, « À la télé », avec la chaîne et l'heure. Un
+-        // clic lance la chaîne si c'est en cours, sinon ouvre l'émission dans
+-        // le Guide ». Two of the account's channels, given this guide by hand.
+-        const playlistId = xtreamPlaylistIdFromUrl(page.url()) as string;
+-        expect(playlistId).toBeTruthy();
+-        const [cineRivage, onde7] = await page.evaluate(async (id) => {
+-            const channels = (
+-                await window.electron.dbGetContent(id, 'live')
+-            ).slice(0, 2);
+-            for (const [index, guideId] of ['cine-rivage', 'onde-7'].entries())
+-                await window.electron.setEpgMapping(
+-                    `xtream:${id}:${channels[index].xtream_id}`,
+-                    guideId,
+-                    id
+-                );
+-            return channels.map(({ title }) => title);
+-        }, playlistId);
+-        const onTv = page.getByTestId('search-group-tv');
+-        const programmes = onTv.locator('.search-group__row-title');
+-        const channelsAndHours = onTv.locator('.search-group__row-subtitle');
+-
+-        // Films hold the word too: the group is under them, a pill beside the
+-        // types goes down to it.
+-        await fillWorkspaceSearch(page, filmWord);
+-        await expect(programmes).toHaveText([`${filmWord}, le débat`]);
+-        await expect(channelsAndHours).toHaveText([
+-            `${onde7} · tomorrow at 20:50`,
+-        ]);
+-        await expect(
+-            page.locator('app-search-layout app-content-card').first()
+-        ).toBeVisible();
+-        await page.locator(barSearchFieldSelector).blur();
+-        await page.screenshot({
+-            path: test.info().outputPath('recherche-a-la-tele-pc.png'),
+-        });
+-        await page.getByTestId('search-on-tv').click();
+-        await expect(programmes).toBeInViewport({ ratio: 1 });
+-        await page.screenshot({
+-            path: test.info().outputPath('recherche-a-la-tele-bas-pc.png'),
+-        });
+-
+-        // Still to come, typed without its accent: its channel plays, and the
+-        // guide opens on its day and its hour, its sheet with it.
+-        await fillWorkspaceSearch(page, 'apres');
+-        await expect(programmes).toHaveText(['Après minuit']);
+-        await expect(channelsAndHours).toHaveText([
+-            `${onde7} · tomorrow at 00:20`,
+-        ]);
+-        await programmes.click();
+-        const guidePage = page.locator('app-epg-guide');
+-        // Its sheet is beside the image, under the guide's own page.
+-        const sheet = page.locator(
+-            'app-epg-guide-now-playing .now-playing--picked'
+-        );
+-        await expect(sheet.locator('.now-playing__title')).toHaveText(
+-            'Après minuit',
+-            { timeout: 20_000 }
+-        );
+-        await expect(
+-            sheet.locator('.now-playing__eyebrow > span').first()
+-        ).toHaveText(onde7);
+-        await expect(
+-            guidePage
+-                .locator('.epg-guide__tick')
+-                .filter({ hasText: '00:00' })
+-                .first()
+-        ).toBeInViewport();
+-        await page.screenshot({
+-            path: test.info().outputPath('guide-a-la-tele-pc.png'),
+-        });
+-        await page.keyboard.press('Escape');
+-        await expect(sheet).toHaveCount(0);
+-        await page.keyboard.press('Escape');
+-        await expect(guidePage).toHaveCount(0);
+-
+-        // Back finds the search as it was. On already: the channel alone.
+-        await page.goBack();
+-        await expect(programmes).toHaveText(['Après minuit']);
+-        await fillWorkspaceSearch(page, 'deja');
+-        await expect(programmes).toHaveText(['Déjà commencé']);
+-        await expect(channelsAndHours).toHaveText([
+-            `${cineRivage} · on now, until 20:00`,
+-        ]);
+-        await programmes.click();
+-        await expect(page.getByTestId('xtream-epg-guide')).toBeEnabled();
+-        await expect(guidePage).toHaveCount(0);
+-        await page.goBack();
+-        await expect(programmes).toHaveText(['Déjà commencé']);
+-        await fillWorkspaceSearch(page, '');
+-        await expect(rows).toHaveCount(3);
+-
+         // A line opens its channel, as the home page's favourite card does.
+         await rows.nth(0).click();
+         await expect(page).not.toHaveURL(/\/search/);
+diff --git a/apps/electron-backend/src/app/api/main.preload.spec-data.ts b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
+index 23fcbe77..2cb09fc7 100644
+--- a/apps/electron-backend/src/app/api/main.preload.spec-data.ts
++++ b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
+@@ -27,12 +27,6 @@ const soundTracks = {
+     tracks: [{ language: 'fre', title: 'VFF' }],
+     complete: false,
+ };
+-const programmeSearch = {
+-    playlistId,
+-    term: 'koh lanta',
+-    nowMs: 1_766_520_000_000,
+-    excludeHidden: true,
+-};
+ const epgUrls = ['https://example.com/guide.xml'];
+ const trustOptions = {
+     trustedPrivateNetworkEpgUrls: ['http://192.168.1.20/guide.xml'],
+@@ -229,12 +223,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
+         channel: 'DB_TITLES_TOLD_APART_BY_COUNTRY',
+         forwardedArgs: [playlistId],
+     },
+-    {
+-        method: 'dbSearchProgrammes',
+-        args: [programmeSearch],
+-        channel: 'DB_SEARCH_PROGRAMMES',
+-        forwardedArgs: [programmeSearch],
+-    },
+     {
+         method: 'dbGetContent',
+         args: [playlistId, 'movie'],
+diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
+index 262537c5..bd015472 100644
+--- a/apps/electron-backend/src/app/api/main.preload.ts
++++ b/apps/electron-backend/src/app/api/main.preload.ts
+@@ -8,7 +8,6 @@ import {
+     HOSTED_SERVER_TMDB_KEY,
+     type HostedMirrorIncoming,
+     type HostedMirrorWatchedChanged,
+-    type ProgrammeSearchRequest,
+ } from '@iptvnator/shared/interfaces';
+ import { createAppMenuListener } from './app-menu-listener';
+ import { firebaseBackupPasswordPorts } from './firebase-backup-password.preload';
+@@ -868,8 +867,6 @@ const electronApi: ElectronBridgeApi = {
+         ipcRenderer.invoke('DB_COUNT_CONTENT_BY_TYPE', playlistId),
+     dbTitlesToldApartByCountry: (playlistId: string) =>
+         ipcRenderer.invoke('DB_TITLES_TOLD_APART_BY_COUNTRY', playlistId),
+-    dbSearchProgrammes: (request: ProgrammeSearchRequest) =>
+-        ipcRenderer.invoke('DB_SEARCH_PROGRAMMES', request),
+     dbGetContent: (playlistId: string, type: string, form?: 'columns') =>
+         ipcRenderer.invoke(
+             'DB_GET_CONTENT',
+diff --git a/apps/electron-backend/src/app/events/database/content.events.ts b/apps/electron-backend/src/app/events/database/content.events.ts
+index aa8b0e2a..9f661699 100644
+--- a/apps/electron-backend/src/app/events/database/content.events.ts
++++ b/apps/electron-backend/src/app/events/database/content.events.ts
+@@ -20,7 +20,6 @@ import {
+ } from '../../services/xtream-catalog-update';
+ import type {
+     ContentMetadataPatch,
+-    ProgrammeSearchRequest,
+     XtreamCatalogSyncResult,
+     XtreamCatalogUpdateRequest,
+     XtreamCatalogUpdateTypeOutcome,
+@@ -45,12 +44,6 @@ handleWorkerRequest(
+     (playlistId: string) => ({ playlistId })
+ );
+ 
+-// Idea 57: « À la télé », under the search page's titles.
+-handleWorkerRequest(
+-    'DB_SEARCH_PROGRAMMES',
+-    (request: ProgrammeSearchRequest) => request
+-);
+-
+ handleWorkerRequest(
+     'DB_GET_CONTENT',
+     (
+diff --git a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
+index dd77354f..085fcf86 100644
+--- a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
++++ b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
+@@ -16,12 +16,6 @@ const soundTracks = {
+     tracks: [{ language: 'fre', title: 'VFF' }],
+     complete: false,
+ };
+-const programmeSearch = {
+-    playlistId,
+-    term: 'koh lanta',
+-    nowMs: 1_766_520_000_000,
+-    excludeHidden: true,
+-};
+ const playlist = { id: playlistId, name: 'Playlist', type: 'xtream' };
+ const playlists = [playlist];
+ const playlistUpdates = { name: 'Updated playlist' };
+@@ -249,11 +243,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
+         args: [playlistId],
+         payload: { playlistId },
+     },
+-    {
+-        operation: 'DB_SEARCH_PROGRAMMES',
+-        args: [programmeSearch],
+-        payload: programmeSearch,
+-    },
+     {
+         operation: 'DB_GET_CONTENT',
+         args: [playlistId, 'movie'],
+diff --git a/apps/electron-backend/src/app/workers/database-worker.types.ts b/apps/electron-backend/src/app/workers/database-worker.types.ts
+index 9b4d5989..21ecf021 100644
+--- a/apps/electron-backend/src/app/workers/database-worker.types.ts
++++ b/apps/electron-backend/src/app/workers/database-worker.types.ts
+@@ -10,7 +10,6 @@ export const DB_WORKER_OPERATIONS = [
+     'DB_HAS_CONTENT',
+     'DB_COUNT_CONTENT_BY_TYPE',
+     'DB_TITLES_TOLD_APART_BY_COUNTRY',
+-    'DB_SEARCH_PROGRAMMES',
+     'DB_GET_CONTENT',
+     'DB_GET_GLOBAL_RECENTLY_ADDED',
+     'DB_SAVE_CONTENT',
+diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
+index 69db94a7..506f2d35 100644
+--- a/apps/electron-backend/src/app/workers/database.worker.ts
++++ b/apps/electron-backend/src/app/workers/database.worker.ts
+@@ -10,7 +10,6 @@ import {
+ import type {
+     ElectronBridgeFavoriteReorderUpdate,
+     HeardFrenchEntry,
+-    ProgrammeSearchRequest,
+     SoundTracksOfTitle,
+     XtreamFavoriteRemovalRef,
+ } from '@iptvnator/shared/interfaces';
+@@ -80,7 +79,6 @@ import {
+     type PhoneCatalogText,
+ } from '../database/operations/phone-catalog-text';
+ import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
+-import { searchProgrammes } from '../database/operations/programme-search.operations';
+ import { titlesToldApartByCountryInPlaylist } from '../database/operations/title-countries.operations';
+ import {
+     replaceAllPlaybackPositions,
+@@ -601,12 +599,6 @@ async function executeRequest(
+             return titlesToldApartByCountryInPlaylist(db, payload.playlistId);
+         }
+ 
+-        case 'DB_SEARCH_PROGRAMMES':
+-            return searchProgrammes(
+-                db,
+-                message.payload as ProgrammeSearchRequest
+-            );
+-
+         case 'DB_GET_CONTENT': {
+             const payload = message.payload as {
+                 playlistId: string;
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index f800d052..04f249bc 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -1442,11 +1442,6 @@
+             "GROUP_FAVORITES": "Favorites",
+             "GROUP_RECENT": "Recently viewed",
+             "GROUP_SOURCES": "Accounts",
+-            "GROUP_TV": "On TV",
+-            "TV_NOW": "{{channel}} · on now, until {{time}}",
+-            "TV_TODAY": "{{channel}} · today at {{time}}",
+-            "TV_TOMORROW": "{{channel}} · tomorrow at {{time}}",
+-            "TV_DAY": "{{channel}} · {{day}} at {{time}}",
+             "WAIT": {
+                 "ASK": "Tell me when it arrives",
+                 "HINT": "Aurora runs this search again at each catalog update.",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index a69635ef..31e957c9 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -1442,11 +1442,6 @@
+             "GROUP_FAVORITES": "Favoris",
+             "GROUP_RECENT": "Historique",
+             "GROUP_SOURCES": "Comptes",
+-            "GROUP_TV": "À la télé",
+-            "TV_NOW": "{{channel}} · en ce moment, jusqu’à {{time}}",
+-            "TV_TODAY": "{{channel}} · aujourd’hui à {{time}}",
+-            "TV_TOMORROW": "{{channel}} · demain à {{time}}",
+-            "TV_DAY": "{{channel}} · {{day}} à {{time}}",
+             "WAIT": {
+                 "ASK": "Me prévenir quand il arrive",
+                 "HINT": "Aurora refait cette recherche à chaque mise à jour du catalogue.",
+diff --git a/libs/portal/shared/util/src/lib/navigation/workspace-portal-navigation.ts b/libs/portal/shared/util/src/lib/navigation/workspace-portal-navigation.ts
+index f0bfb8fc..6fdcb387 100644
+--- a/libs/portal/shared/util/src/lib/navigation/workspace-portal-navigation.ts
++++ b/libs/portal/shared/util/src/lib/navigation/workspace-portal-navigation.ts
+@@ -1,5 +1,4 @@
+ import {
+-    type EpgProgram,
+     extractStalkerItemId,
+     PortalActivityType,
+     PortalFavoriteItem,
+@@ -201,8 +200,6 @@ export function buildXtreamNavigationTarget(params: {
+     itemId?: string | number | null;
+     title?: string;
+     imageUrl?: string | null;
+-    /** Idea 57: a channel's programme still to come, the guide opens on it. */
+-    programme?: EpgProgram;
+ }): WorkspaceNavigationTarget {
+     const link = buildXtreamItemLink(params);
+     const routeType = toXtreamRouteType(params.type);
+@@ -228,9 +225,6 @@ export function buildXtreamNavigationTarget(params: {
+             openXtreamLivePlaylistId: params.playlistId,
+             openXtreamLiveTitle: params.title || '',
+             openXtreamLivePoster: params.imageUrl || '',
+-            ...(params.programme
+-                ? { openXtreamLiveProgramme: params.programme }
+-                : {}),
+         },
+     };
+ }
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts
+index 24ab11db..02fcb515 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts
+@@ -21,7 +21,6 @@ import { LiveStreamAutoOpenStateService } from './live-stream-auto-open-state.se
+ import { LiveStreamLayoutComponent } from './live-stream-layout.component';
+ import { XtreamLiveChannelItem } from './xtream-live-channel-navigation.service';
+ import { provideEmptyLiveTileEpgQueue } from './live-tile-epg.test-fixture';
+-import { XtreamLiveGuideService } from './xtream-live-guide.service';
+ 
+ const target = { xtream_id: 202, category_id: '7', name: 'Search Channel' };
+ const alpha = { xtream_id: 201, category_id: '7', name: 'Alpha' };
+@@ -83,11 +82,7 @@ describe('Xtream live auto-open playback queue', () => {
+         }),
+     };
+ 
+-    const accountFull = { holds: jest.fn(), confirmStart: jest.fn() };
+-
+     beforeEach(async () => {
+-        accountFull.holds.mockReset().mockReturnValue(true);
+-        accountFull.confirmStart.mockReset().mockResolvedValue(true);
+         selectedCategoryId.set(1);
+         selectedItem.set(null);
+         categorySearchTerm.set('');
+@@ -107,7 +102,10 @@ describe('Xtream live auto-open playback queue', () => {
+                 // « Compte plein »: this app reads the account, start at once.
+                 {
+                     provide: AccountFullCheckService,
+-                    useValue: accountFull,
++                    useValue: {
++                        holds: () => true,
++                        confirmStart: async () => true,
++                    },
+                 },
+                 {
+                     provide: EpgArchiveDownloadService,
+@@ -197,14 +195,6 @@ describe('Xtream live auto-open playback queue', () => {
+         }
+     );
+ 
+-    /** The guide opened on a programme (idea 57), told apart from by hand. */
+-    function guideOpenedOn() {
+-        return jest.spyOn(
+-            fixture.debugElement.injector.get(XtreamLiveGuideService),
+-            'openAt'
+-        );
+-    }
+-
+     function autoOpenState(): LiveStreamAutoOpenStateService {
+         return fixture.debugElement.injector.get(
+             LiveStreamAutoOpenStateService
+@@ -226,59 +216,10 @@ describe('Xtream live auto-open playback queue', () => {
+ 
+         fixture = TestBed.createComponent(LiveStreamLayoutComponent);
+         component = fixture.componentInstance;
+-        const openAt = guideOpenedOn();
+         fixture.detectChanges();
+ 
+         expect(store.constructStreamUrl).toHaveBeenCalledWith(target);
+         expect(window.history.state).toEqual({});
+-        expect(openAt).not.toHaveBeenCalled();
+-    });
+-
+-    // Idea 57: « Un clic lance la chaîne si c'est en cours, sinon ouvre
+-    // l'émission dans le Guide »: the guide is only there over a channel, and
+-    // the account's first start asks the provider before anything plays.
+-    it('opens the guide on the programme to come once its channel plays', async () => {
+-        let answer!: (go: boolean) => void;
+-        accountFull.holds.mockReturnValue(false);
+-        accountFull.confirmStart.mockReturnValueOnce(
+-            new Promise<boolean>((resolve) => (answer = resolve))
+-        );
+-        const program = {
+-            title: 'Koh-Lanta',
+-            desc: null,
+-            start: '2026-12-24T19:55:00.000Z',
+-            stop: '2026-12-24T22:00:00.000Z',
+-            channel: 'Search Channel',
+-            category: null,
+-        };
+-        const openAt = guideOpenedOn();
+-        window.history.replaceState(
+-            {
+-                openXtreamLiveItemId: target.xtream_id,
+-                openXtreamLivePlaylistId: 'playlist-1',
+-                openXtreamLiveProgramme: program,
+-            },
+-            ''
+-        );
+-        events.next(new NavigationEnd(1, '/live', '/live'));
+-        fixture.detectChanges();
+-
+-        expect(openAt).toHaveBeenCalledTimes(1);
+-        const [hit, isItsChannel] = openAt.mock.calls[0];
+-        expect(hit).toEqual({
+-            channelId: '202',
+-            channelName: 'Search Channel',
+-            program,
+-        });
+-        expect(window.history.state).toEqual({});
+-        expect(isItsChannel()).toBe(false);
+-        answer(true);
+-        await new Promise<void>((resolve) => setTimeout(resolve));
+-        expect(store.constructStreamUrl).toHaveBeenLastCalledWith(target);
+-        expect(isItsChannel()).toBe(true);
+-        // Another channel is asked for: the programme's is no longer awaited.
+-        component.playLive(zulu);
+-        expect(isItsChannel()).toBe(false);
+     });
+ 
+     it('keeps waiting while the shared store still serves another playlist', () => {
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.spec.ts
+index c7e53fb6..10d93476 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.spec.ts
+@@ -36,24 +36,6 @@ describe('LiveStreamAutoOpenStateService', () => {
+         expect(service.pendingPlaylistId()).toBe('pl-2');
+     });
+ 
+-    // Idea 57: from « À la télé », a programme still to come.
+-    it('captures the programme the guide opens on, for that arrival only', () => {
+-        const programme = { title: 'Koh-Lanta', start: '2026-12-24T19:55:00Z' };
+-        window.history.replaceState(
+-            { openXtreamLiveItemId: 101, openXtreamLiveProgramme: programme },
+-            document.title
+-        );
+-        service.captureFromHistoryState();
+-        expect(service.pendingProgramme()).toEqual(programme);
+-
+-        window.history.replaceState(
+-            { openXtreamLiveItemId: 102 },
+-            document.title
+-        );
+-        service.captureFromHistoryState();
+-        expect(service.pendingProgramme()).toBeNull();
+-    });
+-
+     it('drops both keys and the playlist id when the item is consumed', () => {
+         window.history.replaceState(
+             {
+@@ -61,7 +43,6 @@ describe('LiveStreamAutoOpenStateService', () => {
+                 openXtreamLivePlaylistId: 'pl-2',
+                 openXtreamLiveTitle: 'T',
+                 openXtreamLivePoster: 'p.png',
+-                openXtreamLiveProgramme: { start: '2026-12-24T19:55:00Z' },
+                 keep: true,
+             },
+             document.title
+@@ -72,7 +53,6 @@ describe('LiveStreamAutoOpenStateService', () => {
+         service.clearHistoryState();
+ 
+         expect(service.pendingPlaylistId()).toBeNull();
+-        expect(service.pendingProgramme()).toBeNull();
+         expect(window.history.state).toEqual({ keep: true });
+     });
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.ts
+index daf4d1e4..5f9870d0 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.ts
+@@ -1,5 +1,4 @@
+ import { Injectable, signal } from '@angular/core';
+-import type { EpgProgram } from '@iptvnator/shared/interfaces';
+ 
+ @Injectable()
+ export class LiveStreamAutoOpenStateService {
+@@ -11,8 +10,6 @@ export class LiveStreamAutoOpenStateService {
+      * serves this playlist; `null` for legacy state without the key.
+      */
+     readonly pendingPlaylistId = signal<string | null>(null);
+-    /** Idea 57: its programme to come the guide opens on, once it plays. */
+-    readonly pendingProgramme = signal<EpgProgram | null>(null);
+ 
+     captureFromHistoryState(): void {
+         const state = window.history.state as Record<string, unknown> | null;
+@@ -24,9 +21,6 @@ export class LiveStreamAutoOpenStateService {
+                     ? playlistId.trim()
+                     : null
+             );
+-            const programme = state?.['openXtreamLiveProgramme'] as
+-                EpgProgram | undefined;
+-            this.pendingProgramme.set(programme?.start ? programme : null);
+             this.pendingItemId.set(requestedItemId);
+             return;
+         }
+@@ -37,7 +31,6 @@ export class LiveStreamAutoOpenStateService {
+     clearPendingItem(): void {
+         this.pendingItemId.set(null);
+         this.pendingPlaylistId.set(null);
+-        this.pendingProgramme.set(null);
+     }
+ 
+     clearHistoryState(): void {
+@@ -55,7 +48,6 @@ export class LiveStreamAutoOpenStateService {
+             delete nextState['openXtreamLivePlaylistId'];
+             delete nextState['openXtreamLiveTitle'];
+             delete nextState['openXtreamLivePoster'];
+-            delete nextState['openXtreamLiveProgramme'];
+             window.history.replaceState(nextState, document.title);
+         } catch {
+             // Browser history state can be unavailable in restricted contexts.
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+index 481ba54a..4c02f315 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+@@ -252,7 +252,6 @@
+             <app-epg-guide
+                 class="epg-guide-host"
+                 tabindex="-1"
+-                [arrival]="guide.arrival()"
+                 (close)="guide.close()"
+             />
+         }
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index 62a54c18..0a564159 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -878,21 +878,6 @@ export class LiveStreamLayoutComponent
+             this.xtreamStore.setSelectedItem(
+                 item as unknown as Record<string, unknown>
+             );
+-            // Idea 57: found on « À la télé », still to come.
+-            const programme = this.liveAutoOpenState.pendingProgramme();
+-            if (programme) {
+-                const request = this.tuneRequests.current();
+-                this.guide.openAt(
+-                    {
+-                        channelId: String(item.xtream_id),
+-                        channelName: programme.channel,
+-                        program: programme,
+-                    },
+-                    () =>
+-                        this.activeLiveItemId() === item.xtream_id &&
+-                        this.tuneRequests.isCurrent(request)
+-                );
+-            }
+             this.liveAutoOpenState.clearPendingItem();
+             this.liveAutoOpenState.clearHistoryState();
+         });
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts
+index 458790dd..d447b844 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts
+@@ -5,14 +5,12 @@ import {
+     EpgPreferencesService,
+     RuntimeCapabilitiesService,
+ } from '@iptvnator/services';
+-import type { EpgProgram } from '@iptvnator/shared/interfaces';
+ import { EpgProgrammeDialogService } from '@iptvnator/ui/epg';
+ import { Subject } from 'rxjs';
+ import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
+ import { XtreamLiveGuideService } from './xtream-live-guide.service';
+ 
+ it('hides the header contribution and closes the guide when EPG is disabled', () => {
+-    const onTv = { channelId: '7', program: {} as EpgProgram };
+     const enabled = signal(false);
+     const playing = signal(false);
+     const source = {
+@@ -47,28 +45,11 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
+     enabled.set(true);
+     TestBed.flushEffects();
+     expect(header.action()?.disabled?.()).toBe(true);
+-    // Idea 57: no channel plays yet, then another one: the programme waits.
+-    const isItsChannel = signal(false);
+-    guide.openAt(onTv, isItsChannel);
+-    TestBed.flushEffects();
+-    expect([guide.isOpen(), guide.arrival()]).toEqual([false, null]);
+     playing.set(true);
+-    TestBed.flushEffects();
+-    expect([guide.isOpen(), guide.arrival()]).toEqual([false, null]);
+     guide.handleKey(new KeyboardEvent('keydown', { key: 'g', repeat: true }));
+     expect(guide.isOpen()).toBe(false);
+-    isItsChannel.set(true);
+-    TestBed.flushEffects();
+-    expect([guide.isOpen(), guide.arrival()]).toEqual([true, onTv]);
+-    // Opened by hand after, it opens on now again.
+-    header.action()?.run();
+-    TestBed.flushEffects();
+-    expect([guide.isOpen(), guide.arrival()]).toEqual([false, null]);
+-    source.open.mockClear();
+-    source.close.mockClear();
+     header.action()?.run();
+     expect(guide.isOpen()).toBe(true);
+-    expect(guide.arrival()).toBeNull();
+     guide.handleKey(new KeyboardEvent('keydown', { key: 'g', repeat: true }));
+     expect(guide.isOpen()).toBe(true);
+     expect(source.open).toHaveBeenCalledTimes(1);
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+index 943ed052..213c8254 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+@@ -23,7 +23,6 @@ import {
+     WorkspaceHeaderContextService,
+ } from '@iptvnator/portal/shared/util';
+ import {
+-    type EpgGuideSearchHit,
+     EpgProgrammeDialogService,
+     persistEpgGuideDockCollapsed,
+     restoreEpgGuideDockCollapsed,
+@@ -47,12 +46,6 @@ export class XtreamLiveGuideService {
+     private returnFocus: HTMLElement | null = null;
+ 
+     readonly isOpen = signal(false);
+-    /** Idea 57: the programme it opened on; none when opened by hand. */
+-    readonly arrival = signal<EpgGuideSearchHit | null>(null);
+-    private readonly awaited = signal<{
+-        readonly hit: EpgGuideSearchHit;
+-        readonly isItsChannel: () => boolean;
+-    } | null>(null);
+     readonly collapsed = signal(restoreEpgGuideDockCollapsed());
+     private readonly enabled = computed(
+         () => this.runtime.supportsProviderEpg && this.preferences.enabled()
+@@ -90,16 +83,6 @@ export class XtreamLiveGuideService {
+         effect(() => {
+             if (!this.available()) untracked(() => this.close());
+         });
+-        effect(() => {
+-            const awaited = this.awaited();
+-            if (!awaited || !this.available() || !awaited.isItsChannel())
+-                return;
+-            untracked(() => {
+-                this.awaited.set(null);
+-                this.open();
+-                this.arrival.set(this.isOpen() ? awaited.hit : null);
+-            });
+-        });
+         this.destroyRef.onDestroy(() => this.source.close());
+     }
+ 
+@@ -131,15 +114,6 @@ export class XtreamLiveGuideService {
+         );
+     }
+ 
+-    /**
+-     * On a programme found on « À la télé », once its channel has its place:
+-     * an account's first start asks the provider before anything plays, and
+-     * there is no guide over nothing. Another channel, a refusal: no guide.
+-     */
+-    openAt(hit: EpgGuideSearchHit, isItsChannel: () => boolean): void {
+-        this.awaited.set({ hit, isItsChannel });
+-    }
+-
+     close(): void {
+         if (!this.isOpen()) return;
+         const focused = document.activeElement;
+@@ -151,7 +125,6 @@ export class XtreamLiveGuideService {
+                     '.epg-guide-host, app-epg-guide-now-playing'
+                 ));
+         this.isOpen.set(false);
+-        this.arrival.set(null);
+         this.source.close();
+         if (restoreFocus && !this.destroyRef.destroyed) {
+             const previous = this.returnFocus;
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.ts
+index 31168e4f..1658f8d8 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.ts
+@@ -90,8 +90,7 @@ export class XtreamTuneRequests {
+         callback?.();
+     }
+ 
+-    /** The last one made: `isCurrent` until another, Stop or the playlist. */
+-    current(): TuneRequest {
++    private current(): TuneRequest {
+         return { generation: this.generation, owner: this.owner() };
+     }
+ }
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
+index a96ab3b5..3f157b37 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
+@@ -7,22 +7,16 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
+ import { MatIcon } from '@angular/material/icon';
+ import { MatIconTestingModule } from '@angular/material/icon/testing';
+ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+-import {
+-    TranslateModule,
+-    TranslatePipe,
+-    TranslateService,
+-} from '@ngx-translate/core';
++import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
+ import { of } from 'rxjs';
+ import { SearchLayoutComponent } from '@iptvnator/portal/shared/ui';
+ import {
+-    hiddenTitleKeysOf,
+     SearchFilters,
+     XtreamContentItem,
+     XtreamStore,
+ } from '@iptvnator/portal/xtream/data-access';
+ import {
+     DownloadsService,
+-    EpgPreferencesService,
+     LazySnackBar,
+     RuntimeCapabilitiesService,
+     SettingsStore,
+@@ -30,7 +24,6 @@ import {
+ } from '@iptvnator/services';
+ import { CastCrewRowComponent } from '@iptvnator/ui/components';
+ import { SEARCH_HOLD_MS } from './search-held-answer';
+-import { ON_TV_PAUSE_MS } from './search-on-tv';
+ import { PEOPLE_PAUSE_MS } from './search-people';
+ import { SearchResultsComponent } from './search-results.component';
+ import { SearchWaitComponent } from './search-wait.component';
+@@ -54,8 +47,6 @@ const tmdb = {
+     askPersonAhead: jest.fn(),
+ };
+ const navigate = jest.fn();
+-/** Idea 57: the guide's offset, as the Settings say it. */
+-const epgOffset = signal(0);
+ 
+ class MockXtreamStore {
+     readonly playlistId = signal<string | null>('p1');
+@@ -70,7 +61,6 @@ class MockXtreamStore {
+     readonly searchResultsTerm = signal<string | null>(null);
+     readonly isSearching = signal(false);
+     readonly searchError = signal(false);
+-    readonly hiddenTitleKeys = signal(hiddenTitleKeysOf([]));
+     readonly isLoadingContent = signal(false);
+     readonly isLoadingCategories = signal(false);
+     readonly isImporting = signal(false);
+@@ -92,7 +82,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+         tmdb.isEnabled.set(true);
+         tmdb.findPeople.mockReset().mockResolvedValue([]);
+         tmdb.askPersonAhead.mockReset();
+-        epgOffset.set(0);
+     });
+ 
+     function render(): HTMLElement {
+@@ -128,7 +117,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+                     useValue: {
+                         showFrenchContentOnly: signal(false),
+                         showLiveSectionTitles: signal(false),
+-                        resolvedEpgOffsetMinutes: epgOffset,
+                     },
+                 },
+                 { provide: LazySnackBar, useValue: { open: jest.fn() } },
+@@ -418,305 +406,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+             });
+         });
+ 
+-        // Idea 57: « tu tapes « Koh-Lanta » dans la Recherche : en plus des
+-        // films et des séries, « À la télé », avec la chaîne et l'heure. Un
+-        // clic lance la chaîne si c'est en cours, sinon ouvre l'émission dans
+-        // le Guide ».
+-        describe('a programme’s name is typed', () => {
+-            const dbSearchProgrammes = jest.fn();
+-            const at = (day: number, hour: number, minute = 0) =>
+-                new Date(2026, 11, day, hour, minute).toISOString();
+-            /** Wednesday 23 December 2026, half past eight in the evening. */
+-            const NOW = Date.parse(at(23, 20, 30));
+-            const programme = (
+-                title: string,
+-                start: string,
+-                stop: string,
+-                ...channels: string[]
+-            ) => ({
+-                title,
+-                description: 'Le conseil.',
+-                start,
+-                stop,
+-                channels: channels.map((name, index) => ({
+-                    xtreamId: 41 + index,
+-                    categoryId: 7,
+-                    title: name,
+-                    posterUrl: null,
+-                })),
+-            });
+-            const ON_NOW = programme(
+-                'Koh-Lanta',
+-                at(23, 20),
+-                at(23, 22, 5),
+-                'TF1 HEVC',
+-                'TF1 HD'
+-            );
+-            const TOMORROW = programme(
+-                'Koh-Lanta : le choc',
+-                at(24, 20, 55),
+-                at(24, 23),
+-                'W9'
+-            );
+-
+-            beforeEach(() => {
+-                jest.setSystemTime(NOW);
+-                dbSearchProgrammes
+-                    .mockReset()
+-                    .mockResolvedValue([ON_NOW, TOMORROW]);
+-                Object.defineProperty(window, 'electron', {
+-                    configurable: true,
+-                    value: { dbSearchProgrammes },
+-                });
+-            });
+-            afterEach(() => {
+-                Reflect.deleteProperty(window, 'electron');
+-            });
+-
+-            function open(): HTMLElement {
+-                const page = render();
+-                const translate = TestBed.inject(TranslateService);
+-                translate.setTranslation('fr', {
+-                    PORTALS: {
+-                        SEARCH_VIEW: {
+-                            GROUP_TV: 'À la télé',
+-                            TV_NOW: '{{channel}}, jusqu’à {{time}}',
+-                            TV_TODAY: '{{channel}}, aujourd’hui à {{time}}',
+-                            TV_TOMORROW: '{{channel}}, demain à {{time}}',
+-                            TV_DAY: '{{channel}}, {{day}} à {{time}}',
+-                        },
+-                    },
+-                });
+-                translate.use('fr');
+-                return page;
+-            }
+-
+-            /** The typing pauses for `ms`; what « À la télé » then says. */
+-            async function pause(page: HTMLElement, ms = ON_TV_PAUSE_MS) {
+-                await jest.advanceTimersByTimeAsync(ms);
+-                fixture.detectChanges();
+-                return onTv(page);
+-            }
+-
+-            const group = (page: HTMLElement) =>
+-                page.querySelector('[data-test-id="search-group-tv"]');
+-            const rowsOf = (page: HTMLElement) => [
+-                ...(group(page)?.querySelectorAll('button') ?? []),
+-            ];
+-            const onTv = (page: HTMLElement) =>
+-                rowsOf(page).map((row) =>
+-                    [...row.children].map((part) => part.textContent).join(': ')
+-                );
+-            const KOH_LANTA = [
+-                'Koh-Lanta: TF1 HD, jusqu’à 22:05',
+-                'Koh-Lanta : le choc: W9, demain à 20:55',
+-            ];
+-
+-            it('says its channel and its hour under everything once the typing pauses, « Me prévenir » still there', async () => {
+-                const page = open();
+-                type(page, 'koh');
+-                answer(page, []);
+-                // The page's first term: Back from the channel finds it there.
+-                expect(await pause(page, 0)).toEqual(KOH_LANTA);
+-                expect(dbSearchProgrammes.mock.calls).toEqual([
+-                    [
+-                        {
+-                            playlistId: 'p1',
+-                            term: 'koh',
+-                            nowMs: NOW,
+-                            excludeHidden: false,
+-                        },
+-                    ],
+-                ]);
+-                expect(shown(page)).toBe('alert + 0 cards for « koh »');
+-                expect(group(page)?.querySelector('h2')?.textContent).toContain(
+-                    'À la télé'
+-                );
+-                expect(
+-                    page.querySelector('app-search-wait')
+-                        ?.previousElementSibling
+-                ).toBe(group(page));
+-                // The group is on screen: nothing to go down to.
+-                expect(
+-                    page.querySelector('[data-test-id="search-on-tv"]')
+-                ).toBeNull();
+-
+-                // Then never at each letter, and never before the titles.
+-                type(page, 'koh lanta');
+-                await pause(page);
+-                expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
+-                answer(page, []);
+-                await pause(page, ON_TV_PAUSE_MS - 1);
+-                expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
+-                expect(await pause(page, 1)).toEqual(KOH_LANTA);
+-                expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
+-
+-                // An answer come after the next letters' is no longer theirs.
+-                let late: (hits: unknown[]) => void = () => undefined;
+-                dbSearchProgrammes.mockReturnValueOnce(
+-                    new Promise((done) => (late = done))
+-                );
+-                type(page, 'koh');
+-                answer(page, []);
+-                await pause(page);
+-                type(page, 'koh lanta');
+-                answer(page, []);
+-                await pause(page);
+-                late([]);
+-                expect(await pause(page, 0)).toEqual(KOH_LANTA);
+-            });
+-
+-            it('keeps from letter to letter what still holds the term, and asks again without what he hid', async () => {
+-                const page = open();
+-                type(page, 'koh');
+-                answer(page, []);
+-                await pause(page);
+-                expect(type(page, 'koh ch')).toContain('koh');
+-                expect(onTv(page)).toEqual([KOH_LANTA[1]]);
+-                type(page, 'avatar');
+-                expect(onTv(page)).toEqual([]);
+-
+-                type(page, 'koh');
+-                answer(page, []);
+-                fixture.componentInstance.excludeHidden.set(true);
+-                fixture.detectChanges();
+-                await pause(page);
+-                expect(dbSearchProgrammes).toHaveBeenLastCalledWith(
+-                    expect.objectContaining({
+-                        term: 'koh',
+-                        excludeHidden: true,
+-                    })
+-                );
+-
+-                // « TV en direct » unticked, or two letters: a channel's.
+-                dbSearchProgrammes.mockClear();
+-                type(page, 'M6');
+-                answer(page, []);
+-                expect(await pause(page)).toEqual([]);
+-                const store = TestBed.inject(
+-                    XtreamStore
+-                ) as unknown as MockXtreamStore;
+-                store.searchFilters.set({
+-                    live: false,
+-                    movie: true,
+-                    series: true,
+-                });
+-                type(page, 'koh');
+-                answer(page, []);
+-                expect(await pause(page)).toEqual([]);
+-                expect(dbSearchProgrammes).not.toHaveBeenCalled();
+-            });
+-
+-            it('plays its channel, not in HEVC when another shows it, and names a programme to come for the guide', async () => {
+-                const page = open();
+-                type(page, 'koh');
+-                answer(page, []);
+-                await pause(page);
+-                const [now, tomorrow] = rowsOf(page);
+-                now.click();
+-                tomorrow.click();
+-
+-                const arrivals = navigate.mock.calls.map(
+-                    ([link, { state }]) => ({ link, state })
+-                );
+-                expect(arrivals).toEqual([
+-                    {
+-                        link: expect.arrayContaining(['p1', 'live']),
+-                        state: expect.objectContaining({
+-                            openXtreamLiveItemId: 42,
+-                            openXtreamLivePlaylistId: 'p1',
+-                        }),
+-                    },
+-                    {
+-                        link: expect.arrayContaining(['p1', 'live']),
+-                        state: expect.objectContaining({
+-                            openXtreamLiveItemId: 41,
+-                            openXtreamLiveProgramme: {
+-                                title: 'Koh-Lanta : le choc',
+-                                desc: 'Le conseil.',
+-                                start: at(24, 20, 55),
+-                                stop: at(24, 23),
+-                                channel: 'W9',
+-                                category: null,
+-                            },
+-                        }),
+-                    },
+-                ]);
+-                expect(arrivals[0].state).not.toHaveProperty(
+-                    'openXtreamLiveProgramme'
+-                );
+-                const store = TestBed.inject(XtreamStore);
+-                expect(store.setSelectedContentType).toHaveBeenCalledWith(
+-                    'live'
+-                );
+-            });
+-
+-            it('reads the hours at the guide’s offset', async () => {
+-                epgOffset.set(60);
+-                dbSearchProgrammes.mockResolvedValue([
+-                    // Over an hour later than the guide says it.
+-                    programme('Koh A', at(23, 19), at(23, 20), 'TF1'),
+-                    programme('Koh B', at(23, 20), at(23, 21), 'TF1'),
+-                    programme('Koh C', at(24, 23, 30), at(25, 1), 'TF1'),
+-                ]);
+-                const page = open();
+-                type(page, 'koh');
+-                answer(page, []);
+-                expect(await pause(page)).toEqual([
+-                    'Koh A: TF1, jusqu’à 21:00',
+-                    'Koh B: TF1, aujourd’hui à 21:00',
+-                    'Koh C: TF1, vendredi 25 décembre à 00:30',
+-                ]);
+-                expect(dbSearchProgrammes).toHaveBeenCalledWith(
+-                    expect.objectContaining({ nowMs: NOW - 3_600_000 })
+-                );
+-            });
+-
+-            it('goes down to the group past every title, from beside the types', async () => {
+-                const page = open();
+-                // As tall as its titles: no more of them drawn by themselves.
+-                Object.defineProperty(
+-                    page.querySelector('.results-container'),
+-                    'scrollHeight',
+-                    { value: 9000 }
+-                );
+-                type(page, 'koh');
+-                answer(
+-                    page,
+-                    Array.from({ length: 90 }, (_, n) => `Koh ${n}`)
+-                );
+-                await pause(page);
+-                expect(shown(page)).toBe('60 cards for « koh »');
+-                const scrollIntoView = jest.fn();
+-                (group(page) as Element).scrollIntoView = scrollIntoView;
+-                const down = page.querySelector(
+-                    '.type-filters [data-test-id="search-on-tv"]'
+-                ) as HTMLElement;
+-                expect(down.textContent?.trim()).toBe('À la télé (2)');
+-                down.click();
+-                fixture.detectChanges();
+-                expect(shown(page)).toBe('90 cards for « koh »');
+-                expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+-                expect(document.activeElement).toBe(rowsOf(page)[0]);
+-            });
+-
+-            it('leaves the search as it is when the guide fails, or is turned off', async () => {
+-                const page = open();
+-                dbSearchProgrammes.mockRejectedValue(new Error('locked'));
+-                type(page, 'koh');
+-                answer(page, []);
+-                expect(await pause(page)).toEqual([]);
+-                expect(shown(page)).toBe('nothing found + alert for « koh »');
+-
+-                dbSearchProgrammes.mockClear();
+-                TestBed.inject(EpgPreferencesService).beginLoad();
+-                type(page, 'koh lanta');
+-                answer(page, []);
+-                expect(await pause(page)).toEqual([]);
+-                expect(dbSearchProgrammes).not.toHaveBeenCalled();
+-            });
+-        });
+-
+         it('waits at once when nothing was answered yet', () => {
+             expect(type(render(), 'ame')).toBe('spinner for « ame »');
+         });
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+index d9a60267..933f6558 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+@@ -5,8 +5,7 @@
+     [resultsCount]="
+         shownSearchResults().length +
+         extraResultsCount() +
+-        people.shown().length +
+-        (onTv()?.rows.length ?? 0)
++        people.shown().length
+     "
+     [isLoading]="isWaitShown() && extraResultsCount() === 0"
+     [hasError]="xtreamStore.searchError()"
+@@ -70,19 +69,6 @@
+                     {{ filter.translationKey | translate }}
+                 </mat-checkbox>
+             }
+-            @if (onTv(); as tv) {
+-                @if (shownSearchResults().length > 0) {
+-                    <!-- Idea 57: the programmes are under every title -->
+-                    <button
+-                        type="button"
+-                        class="search-on-tv"
+-                        data-test-id="search-on-tv"
+-                        (click)="showOnTv()"
+-                    >
+-                        {{ tv.titleKey | translate }} ({{ tv.rows.length }})
+-                    </button>
+-                }
+-            }
+         }
+     </ng-container>
+ 
+@@ -225,12 +211,6 @@
+                 *ngTemplateOutlet="searchGroup; context: { $implicit: group }"
+             />
+         }
+-        <!-- Idea 57: last of all, the guide answers after the titles -->
+-        @if (onTv(); as tv) {
+-            <ng-container
+-                *ngTemplateOutlet="searchGroup; context: { $implicit: tv }"
+-            />
+-        }
+     </ng-container>
+     <ng-container initial>
+         <!-- C218 a: « Avant même de taper » on the loupe's page. -->
+@@ -242,8 +222,7 @@
+     </ng-container>
+     <!-- Idea 15: « Me prévenir quand il arrive », under « Aucun résultat ».
+          ngProjectAs: its bound [filters] reads as the filters' slot too.
+-         A title he hid himself is there already: nothing to wait for. A
+-         programme is not the film he waits for (idea 57). -->
++         A title he hid himself is there already: nothing to wait for. -->
+     <app-search-wait
+         ngProjectAs="[empty]"
+         [term]="shownTerm()"
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss
+index 9c0ae003..c86b29bf 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss
+@@ -30,29 +30,6 @@
+     padding: 0 8px;
+ }
+ 
+-// Idea 57: « À la télé (6) », beside the types: the way down to the group.
+-.search-on-tv {
+-    padding: 4px 12px;
+-    border: 1px solid var(--mat-sys-outline-variant);
+-    border-radius: 999px;
+-    background: var(--mat-sys-surface-container-low);
+-    color: var(--mat-sys-on-surface);
+-    font: inherit;
+-    font-size: 0.875rem;
+-    white-space: nowrap;
+-    cursor: pointer;
+-
+-    &:hover,
+-    &:focus-visible {
+-        background: var(--mat-sys-surface-container-high);
+-    }
+-
+-    &:focus-visible {
+-        outline: 2px solid var(--mat-sys-primary);
+-        outline-offset: 2px;
+-    }
+-}
+-
+ .search-group__title {
+     display: flex;
+     align-items: baseline;
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+index 1005f106..8bd3925c 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -1,11 +1,9 @@
+ import {
+-    afterNextRender,
+     AfterViewInit,
+     ChangeDetectionStrategy,
+     Component,
+     computed,
+     effect,
+-    ElementRef,
+     inject,
+     Injector,
+     linkedSignal,
+@@ -67,7 +65,6 @@ import { phoneUpright } from '@iptvnator/ui/components';
+ import { type SearchCard, type SearchExtraCard } from './search-card';
+ import { injectHeldAnswer, withoutUntickedTypes } from './search-held-answer';
+ import { orderedForPhone, searchPhoneGroups } from './search-phone';
+-import { injectSearchOnTv } from './search-on-tv';
+ import { injectSearchPeople } from './search-people';
+ import { SearchWaitComponent } from './search-wait.component';
+ 
+@@ -398,10 +395,6 @@ export class SearchResultsComponent implements AfterViewInit {
+         () => this.isSearchPending() && !this.heldAnswer.holds()
+     );
+     private readonly layout = viewChild(SearchLayoutComponent);
+-    private readonly layoutElement = viewChild<
+-        SearchLayoutComponent,
+-        ElementRef<HTMLElement>
+-    >(SearchLayoutComponent, { read: ElementRef });
+ 
+     /** Idea 116: whoever's name is typed, their photo above the titles. */
+     readonly people = injectSearchPeople({
+@@ -412,18 +405,6 @@ export class SearchResultsComponent implements AfterViewInit {
+         isScrolled: () => (this.layout()?.getResultsScrollTop() ?? 0) > 0,
+     });
+ 
+-    /**
+-     * Idea 57: « À la télé », the programmes on now or to come. Under every
+-     * other group: the guide answers after the titles, and nothing moves.
+-     */
+-    readonly onTv = injectSearchOnTv({
+-        term: this.searchTerm,
+-        answeredTerm: this.xtreamStore.searchResultsTerm,
+-        playlistId: () => this.xtreamStore.playlistId?.(),
+-        live: () => this.filters().live,
+-        excludeHidden: this.excludeHidden,
+-    });
+-
+     /** Resets to the first chunk whenever a new result set replaces the old. */
+     private readonly inPortalVisibleCount = linkedSignal({
+         source: () => this.shownSearchResults(),
+@@ -490,27 +471,6 @@ export class SearchResultsComponent implements AfterViewInit {
+         ].join('|');
+     });
+ 
+-    /**
+-     * Down to « À la télé ». Every title is drawn first: a chunk drawn on the
+-     * way would push the group away again.
+-     */
+-    showOnTv(): void {
+-        const total = this.shownSearchResults().length;
+-        this.inPortalVisibleCount.update((count) => Math.max(count, total));
+-        afterNextRender(
+-            () => {
+-                const group = this.layoutElement()?.nativeElement.querySelector(
+-                    '[data-test-id="search-group-tv"]'
+-                );
+-                group?.scrollIntoView({ block: 'start' });
+-                group
+-                    ?.querySelector<HTMLElement>('button')
+-                    ?.focus({ preventScroll: true });
+-            },
+-            { injector: this.injector }
+-        );
+-    }
+-
+     onResultsNearEnd(): void {
+         const total = this.shownSearchResults().length;
+         if (this.inPortalVisibleCount() < total) {
+diff --git a/libs/shared/interfaces/src/index.ts b/libs/shared/interfaces/src/index.ts
+index 25e1b3d2..886417ab 100644
+--- a/libs/shared/interfaces/src/index.ts
++++ b/libs/shared/interfaces/src/index.ts
+@@ -54,7 +54,6 @@ export * from './lib/portal-activity-item.interface';
+ export * from './lib/portal-debug.interface';
+ export * from './lib/playlist-display-label.util';
+ export * from './lib/portal-playback.interface';
+-export * from './lib/programme-search.interface';
+ export type {
+     ProviderImportCandidate,
+     ProviderImportConfidence,
+diff --git a/libs/shared/interfaces/src/lib/electron-api.interface.ts b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+index 13ef3f31..0fefc39f 100644
+--- a/libs/shared/interfaces/src/lib/electron-api.interface.ts
++++ b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+@@ -30,10 +30,6 @@ import { EpgProgram } from './epg-program.model';
+ import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
+ import type { PlaybackCut } from './playback-cut';
+ import { PlaybackPositionData } from './playback-position.interface';
+-import type {
+-    ProgrammeSearchHit,
+-    ProgrammeSearchRequest,
+-} from './programme-search.interface';
+ import { AutoUpdatePlaylistsResult } from './playlist-auto-update.interface';
+ import {
+     XtreamBackupFavoriteItem,
+@@ -1352,14 +1348,6 @@ export interface ElectronBridgeApi
+     dbTitlesToldApartByCountry?: (
+         playlistId: string
+     ) => Promise<{ movie: string[]; series: string[] }>;
+-    /**
+-     * Idea 57: the programmes on now or to come whose title holds a term, on
+-     * an account's channels, read in the guide already on the PC. Optional:
+-     * without it, the search page has no « À la télé ».
+-     */
+-    dbSearchProgrammes?: (
+-        request: ProgrammeSearchRequest
+-    ) => Promise<ProgrammeSearchHit[]>;
+     /**
+      * A whole list. `'columns'`: as one text (`xtreamContentFromColumns`), not
+      * copied row by row on its way (5-TRAJET-DES-LISTES-F3).
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts
+index fadbfdca..8b1ca8a9 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts
+@@ -347,19 +347,6 @@ describe('EpgGuideNowPlayingComponent, the picked programme (C65 A (4))', () =>
+         }
+     });
+ 
+-    // Idea 57: the guide opens on a programme found in the search; its sheet
+-    // came after it, and the dialog took its place.
+-    it('is tall from its first drawing, before the observer says it', () => {
+-        const styles = jest.spyOn(window, 'getComputedStyle').mockReturnValue({
+-            getPropertyValue: () => ' 1',
+-        } as unknown as CSSStyleDeclaration);
+-        try {
+-            expect(playing().sheet.available()).toBe(true);
+-        } finally {
+-            styles.mockRestore();
+-        }
+-    });
+-
+     it('shows the picked programme instead of the playing one, then the playing one again once it is watched', () => {
+         const { component, host, fixture, sheet } = playing();
+         component.setTallSheet(true);
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.ts
+index 76df9911..eb82dd44 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.ts
+@@ -1,6 +1,5 @@
+ import { DatePipe } from '@angular/common';
+ import {
+-    afterNextRender,
+     ChangeDetectionStrategy,
+     Component,
+     computed,
+@@ -261,11 +260,6 @@ export class EpgGuideNowPlayingComponent implements OnInit, OnDestroy {
+             this.shownProgram();
+             untracked(() => this.nowMs.set(Date.now()));
+         });
+-        // Idea 57: the guide may open on a programme, before the observer's
+-        // first word: drawn tall, the strip offers its sheet at once.
+-        afterNextRender(() => {
+-            if (this.readTall()) this.setTallSheet(true);
+-        });
+     }
+ 
+     onLogoError(): void {
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
+index 034a59d9..4ade31a9 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
+@@ -159,29 +159,6 @@ describe('EpgGuideViewState', () => {
+         expect(state.dayKey()).toBe(getTodayEpgDateKey());
+     });
+ 
+-    // Idea 57: the guide opened on a programme found on « À la télé ».
+-    it('goes to a programme’s day and says where it starts, at the guide’s offset', () => {
+-        state = create();
+-        state.stepDay('next');
+-        const tomorrow = state.dayKey();
+-        const midnight = state.axis().startMs;
+-        const program: EpgProgram = {
+-            start: new Date(midnight - 30 * MINUTE_MS).toISOString(),
+-            stop: new Date(midnight + 30 * MINUTE_MS).toISOString(),
+-            channel: 'a',
+-            title: 'Koh-Lanta',
+-            desc: null,
+-            category: null,
+-        };
+-        state.goToToday();
+-
+-        // Half past eleven tonight, one hour later: tomorrow, at 0:30.
+-        expect(state.goToProgramme(program, 60)).toBeCloseTo(120, 5);
+-        expect(state.dayKey()).toBe(tomorrow);
+-        expect(state.goToProgramme(program, 0)).toBeGreaterThan(5000);
+-        expect(state.dayKey()).toBe(getTodayEpgDateKey());
+-    });
+-
+     it('hides the now-line once it scrolls behind the channel column', () => {
+         state = create();
+         const nowX = state.nowLeftPx();
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+index b6c885dc..b799c9f4 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+@@ -8,7 +8,6 @@ import {
+     getTodayEpgDateKey,
+     shiftEpgDateKey,
+ } from '../epg-date';
+-import { getProgramDateKey, getProgramTimeMs } from '../epg-program.utils';
+ import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
+ import {
+     buildGuideDayAxis,
+@@ -204,19 +203,6 @@ export class EpgGuideViewState {
+         this.nowMs.set(Date.now());
+     }
+ 
+-    /** Idea 57: select a programme's day; says where it starts on the lane. */
+-    goToProgramme(program: EpgProgram, offsetMinutes: number): number | null {
+-        const { start, startTimestamp } = program;
+-        this.dayKey.set(
+-            getProgramDateKey(start, startTimestamp, offsetMinutes)
+-        );
+-        return guideNowLeftPx(
+-            this.axis(),
+-            getProgramTimeMs(start, startTimestamp, offsetMinutes),
+-            this.zoom()
+-        );
+-    }
+-
+     /**
+      * Row-block geometry for the current day, zoom and clock — the same layout
+      * the row component renders, needed by keyboard focus and scroll reveal.
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
+index cba1acaf..da72a6b3 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
+@@ -1,7 +1,6 @@
+ import { ListRange } from '@angular/cdk/collections';
+ import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
+ import { DestroyRef } from '@angular/core';
+-import { TestBed } from '@angular/core/testing';
+ import { config, Subject } from 'rxjs';
+ import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
+ import { EPG_GUIDE_ROW_BUFFER } from './epg-guide-layout.util';
+@@ -407,10 +406,11 @@ describe('EpgGuideViewportController', () => {
+     it('waits for the first rendered rows before the initial jump, once', () => {
+         const test = harness();
+         const callback = jest.fn();
+-        TestBed.runInInjectionContext(() =>
+-            test.controller.follow(test.destroyRef, callback)
++        test.controller.whenRowsRendered(
++            test.viewport,
++            test.destroyRef,
++            callback
+         );
+-        TestBed.tick();
+ 
+         // The CDK reports an empty range before it has measured itself.
+         test.renderedRange$.next({ start: 0, end: 0 });
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+index bc5356ea..0f6e9107 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+@@ -1,5 +1,5 @@
+ import { ListRange } from '@angular/cdk/collections';
+-import { DestroyRef, effect, untracked } from '@angular/core';
++import { DestroyRef } from '@angular/core';
+ import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
+ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+ import { filter, Subscription, take } from 'rxjs';
+@@ -54,23 +54,6 @@ export class EpgGuideViewportController {
+ 
+     constructor(private readonly host: EpgGuideViewportHost) {}
+ 
+-    /**
+-     * Watch the viewport from the moment it is there; `arrive` runs once, after
+-     * its first rows are drawn. Call it in an injection context.
+-     */
+-    follow(destroyRef: DestroyRef, arrive: () => void): void {
+-        effect(() => {
+-            const viewport = this.host.viewport();
+-            if (!viewport) return;
+-            untracked(() => {
+-                this.watch(viewport, destroyRef);
+-                this.whenRowsRendered(viewport, destroyRef, () =>
+-                    this.host.afterRender(arrive)
+-                );
+-            });
+-        });
+-    }
+-
+     /**
+      * Reload as the viewport renders new rows, mirror its horizontal offset and
+      * re-measure it when the host resizes — all until the host is destroyed.
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts
+index 488920d4..1208c451 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts
+@@ -599,59 +599,6 @@ describe('EpgGuideComponent', () => {
+         }
+     );
+ 
+-    // Idea 57: a programme to come, clicked on « À la télé ».
+-    it('opens on the programme it is asked for: its day, its hour, its sheet', async () => {
+-        const controller = EpgGuideViewportController.prototype;
+-        const follow = jest.spyOn(controller, 'follow');
+-        const scroll = jest.spyOn(controller, 'scrollToNow');
+-        const reveal = jest.spyOn(controller, 'revealFocus');
+-        try {
+-            scroll.mockImplementation(() => undefined);
+-            reveal.mockImplementation(() => undefined);
+-            const opened = TestBed.createComponent(EpgGuideComponent);
+-            const guide = opened.componentInstance;
+-            guide.view.stepDay('next');
+-            const { dayKey, startMs } = guide.view.axis();
+-            guide.view.goToToday();
+-            const program = {
+-                ...nowProgram('c'),
+-                start: new Date(startMs + 10 * 3_600_000).toISOString(),
+-                stop: new Date(startMs + 11 * 3_600_000).toISOString(),
+-            };
+-            opened.componentRef.setInput('arrival', {
+-                channelId: 'c',
+-                program,
+-            });
+-            await settle(opened);
+-            const arrive = follow.mock.calls[0][1];
+-            arrive();
+-            expect(guide.view.dayKey()).toBe(dayKey);
+-            expect(scroll).toHaveBeenLastCalledWith(10 * guide.zoom(), false);
+-            expect(dialogOpen).toHaveBeenCalledWith(
+-                expect.objectContaining({
+-                    start: program.start,
+-                    channelName: 'Channel c',
+-                }),
+-                expect.any(AbortSignal)
+-            );
+-            expect(guide.focus()).toEqual({ row: 2, block: null });
+-
+-            // Opened by hand: now, and no sheet.
+-            dialogOpen.mockClear();
+-            opened.componentRef.setInput('arrival', null);
+-            arrive();
+-            expect(guide.view.isToday()).toBe(true);
+-            expect(scroll).toHaveBeenLastCalledWith(
+-                guide.view.nowLeftPx(),
+-                false
+-            );
+-            expect(dialogOpen).not.toHaveBeenCalled();
+-            opened.destroy();
+-        } finally {
+-            for (const spy of [follow, scroll, reveal]) spy.mockRestore();
+-        }
+-    });
+-
+     it('places the new list once when the scope changes, not the offset of the old one', () => {
+         // Found on 19 Nov 2026 at 20:36: from « News » to « All channels »,
+         // the guide kept the old list's vertical offset and showed channels
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+index aded28b0..fed65fd0 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+@@ -15,7 +15,6 @@ import {
+     HostListener,
+     inject,
+     Injector,
+-    input,
+     OnDestroy,
+     output,
+     untracked,
+@@ -93,8 +92,6 @@ export class EpgGuideComponent implements OnDestroy {
+     private readonly changeDetector = inject(ChangeDetectorRef);
+     private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
+ 
+-    /** Idea 57: the programme it opens on, instead of now. */
+-    readonly arrival = input<EpgGuideSearchHit | null>(null);
+     readonly close = output<void>();
+     /**
+      * Fired after `source.activate()` for hosts that want to observe a
+@@ -268,7 +265,20 @@ export class EpgGuideComponent implements OnDestroy {
+                 });
+             });
+         }
+-        this.viewportController.follow(this.destroyRef, () => this.arrive());
++        effect(() => {
++            const viewport = this.viewport();
++            if (!viewport) {
++                return;
++            }
++            untracked(() => {
++                this.viewportController.watch(viewport, this.destroyRef);
++                this.viewportController.whenRowsRendered(
++                    viewport,
++                    this.destroyRef,
++                    () => this.afterNextGuideRender(() => this.jumpNow(false))
++                );
++            });
++        });
+     }
+ 
+     /**
+@@ -336,17 +346,6 @@ export class EpgGuideComponent implements OnDestroy {
+         this.viewportController.scrollToNow(this.view.nowLeftPx(), animate);
+     }
+ 
+-    /** The first view: now, or the programme asked for and its sheet. */
+-    private arrive(): void {
+-        const hit = this.arrival();
+-        if (!hit) return this.jumpNow(false);
+-        this.viewportController.scrollToNow(
+-            this.view.goToProgramme(hit.program, this.offsetMinutes()),
+-            false
+-        );
+-        this.dialogs.openSearchResult(hit);
+-    }
+-
+     setScope(scopeId: string): void {
+         this.source.setScope(scopeId);
+         this.focus.set(null);

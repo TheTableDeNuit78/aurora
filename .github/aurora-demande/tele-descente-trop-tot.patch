@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -496,7 +496,7 @@ export class SearchResultsComponent implements AfterViewInit {
+      */
+     showOnTv(): void {
+         const total = this.shownSearchResults().length;
+-        this.inPortalVisibleCount.update((count) => Math.max(count, total));
++        this.inPortalVisibleCount.update((count) => Math.min(count, total));
+         afterNextRender(
+             () => {
+                 const group = this.layoutElement()?.nativeElement.querySelector(

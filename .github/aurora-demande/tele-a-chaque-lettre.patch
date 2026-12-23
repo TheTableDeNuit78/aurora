@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+@@ -114,7 +114,7 @@ export function injectSearchOnTv(
+         if (!injector.get(EpgPreferencesService).enabled()) return;
+         let current = true;
+         const timer = setTimeout(async () => {
+-            pause = ON_TV_PAUSE_MS;
++            pause = 0;
+             try {
+                 const hits = await search({
+                     playlistId,

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+@@ -214,7 +214,7 @@ export function injectSearchOnTv(
+         for (const hit of found.hits) {
+             const stopMs = epgDisplayTimeMs(Date.parse(hit.stop), offset);
+             // A letter more is typed: what still holds it stays meanwhile.
+-            if (stopMs <= Date.now() || !titleMatchesTerm(hit.title, term))
++            if (stopMs <= Date.now() || (!titleMatchesTerm(hit.title, term) && !term))
+                 continue;
+             const channel = channelToOpen(hit);
+             const startMs = epgDisplayTimeMs(Date.parse(hit.start), offset);

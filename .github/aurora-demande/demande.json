@@ -1,13 +1,553 @@
 {
- "source": "1ca87153b949c8765df88c485764fc2e61896514",
- "lots": [],
+ "source": "c4d45bda2a7dceddedc95e15601392bf3327c911",
+ "lots": [
+  "f3",
+  "lot-tele.json",
+  "f3-tele-e2e.json"
+ ],
+ "base": "d093ec053d0b316d36ccb1109c43bdd4a44882ab",
+ "copie": "f3",
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "images": []
+   "machine": 1,
+   "images": [
+    "recherche-a-la-tele-pc.png",
+    "recherche-a-la-tele-bas-pc.png",
+    "guide-a-la-tele-pc.png"
+   ]
   }
  ],
- "fausses": []
+ "fausses": [
+  {
+   "id": "tele-avant",
+   "e2e": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "la Recherche d’avant, sans les émissions à la télé : l’essai tombe exprès après son image",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
+    "de": 442,
+    "a": 443
+   },
+   "images": [
+    "recherche-a-la-tele-avant-pc.png"
+   ]
+  },
+  {
+   "id": "tele-worker",
+   "e2e": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "le travail à part ne répond pas à la question du guide",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
+    "de": 435,
+    "a": 436
+   }
+  }
+ ],
+ "petits": {
+  "verts": [
+   "apps/electron-backend/src/app/api/main.preload.spec.ts",
+   "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts",
+   "apps/web/src/app/french-no-break-spaces.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/same-gesture-words.spec.ts",
+   "apps/web/src/app/template-translation-keys.spec.ts",
+   "apps/web/src/app/translate-fakes-stay-silent.spec.ts",
+   "libs/portal/shared/util/src/lib/navigation/workspace-portal-navigation.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-refusal.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-session-failures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-start-slow-notice.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-entrance.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.back-step.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.backup-servers.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.external-ownership.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.failed-channels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.slow-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-channel-names.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scopes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.start-over.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-stream-failover.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/people-to-show.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-count.pipe.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-sheet.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "tele-passees",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+    ],
+    "tombe": "gives the programme on now, then those to come",
+    "dit": ""
+   },
+   {
+    "id": "tele-pas-triees",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+    ],
+    "tombe": "gives the programme on now, then those to come",
+    "dit": ""
+   },
+   {
+    "id": "tele-dans-les-descriptions",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+    ],
+    "tombe": "gives the programme on now, then those to come",
+    "dit": ""
+   },
+   {
+    "id": "tele-mot-entier",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+    ],
+    "tombe": "finds a title from its first letters",
+    "dit": ""
+   },
+   {
+    "id": "tele-cachees",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+    ],
+    "tombe": "keeps to the channels of the account",
+    "dit": ""
+   },
+   {
+    "id": "tele-etrangeres",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+    ],
+    "tombe": "keeps to the channels of the account",
+    "dit": ""
+   },
+   {
+    "id": "tele-direct-pas-importe",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+    ],
+    "tombe": "keeps to the channels of the account",
+    "dit": ""
+   },
+   {
+    "id": "tele-autre-compte",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+    ],
+    "tombe": "keeps to the channels of the account",
+    "dit": ""
+   },
+   {
+    "id": "tele-lien-ignore",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+    ],
+    "tombe": "reads the guide chosen by hand",
+    "dit": ""
+   },
+   {
+    "id": "tele-deux-fois",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+    ],
+    "tombe": "says a programme once",
+    "dit": ""
+   },
+   {
+    "id": "tele-regions-separees",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+    ],
+    "tombe": "says a programme once",
+    "dit": ""
+   },
+   {
+    "id": "tele-muettes-fondues",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+    ],
+    "tombe": "says a programme once",
+    "dit": ""
+   },
+   {
+    "id": "tele-sans-fin",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+    ],
+    "tombe": "stops at twenty",
+    "dit": ""
+   },
+   {
+    "id": "tele-chaines-lues-pour-rien",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+    ],
+    "tombe": "stops at twenty",
+    "dit": ""
+   },
+   {
+    "id": "tele-pont",
+    "specs": [
+     "apps/electron-backend/src/app/api/main.preload.spec.ts"
+    ],
+    "tombe": "dbSearchProgrammes",
+    "dit": ""
+   },
+   {
+    "id": "tele-charge",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
+    ],
+    "tombe": "DB_SEARCH_PROGRAMMES",
+    "dit": ""
+   },
+   {
+    "id": "tele-a-chaque-lettre",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "says its channel and its hour under everything",
+    "dit": ""
+   },
+   {
+    "id": "tele-avant-les-titres",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "says its channel and its hour under everything",
+    "dit": ""
+   },
+   {
+    "id": "tele-reponse-en-retard",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "says its channel and its hour under everything",
+    "dit": ""
+   },
+   {
+    "id": "tele-heure-anglaise",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "says its channel and its hour under everything",
+    "dit": ""
+   },
+   {
+    "id": "tele-demain",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "says its channel and its hour under everything",
+    "dit": ""
+   },
+   {
+    "id": "tele-pastille-seule",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "says its channel and its hour under everything",
+    "dit": ""
+   },
+   {
+    "id": "tele-prevenir-perdu",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "says its channel and its hour under everything",
+    "dit": ""
+   },
+   {
+    "id": "tele-pas-comptees",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "says its channel and its hour under everything",
+    "dit": ""
+   },
+   {
+    "id": "tele-titre-qui-ne-va-plus",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "keeps from letter to letter what still holds the term",
+    "dit": ""
+   },
+   {
+    "id": "tele-cachees-pas-dites",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "keeps from letter to letter what still holds the term",
+    "dit": ""
+   },
+   {
+    "id": "tele-direct-decoche",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "keeps from letter to letter what still holds the term",
+    "dit": ""
+   },
+   {
+    "id": "tele-deux-lettres",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "keeps from letter to letter what still holds the term",
+    "dit": ""
+   },
+   {
+    "id": "tele-hevc",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "plays its channel, not in HEVC when another shows it",
+    "dit": ""
+   },
+   {
+    "id": "tele-guide-pour-l-en-cours",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "plays its channel, not in HEVC when another shows it",
+    "dit": ""
+   },
+   {
+    "id": "tele-decalage-pas-demande",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "reads the hours at the guide’s offset",
+    "dit": ""
+   },
+   {
+    "id": "tele-decalage-pas-montre",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "reads the hours at the guide’s offset",
+    "dit": ""
+   },
+   {
+    "id": "tele-descente-trop-tot",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "goes down to the group past every title",
+    "dit": ""
+   },
+   {
+    "id": "tele-guide-eteint",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "leaves the search as it is when the guide fails, or is turned off",
+    "dit": ""
+   },
+   {
+    "id": "tele-arrivee-gardee",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.spec.ts"
+    ],
+    "tombe": "captures the programme the guide opens on",
+    "dit": ""
+   },
+   {
+    "id": "tele-arrivee-pas-otee",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.spec.ts"
+    ],
+    "tombe": "drops both keys and the playlist id",
+    "dit": ""
+   },
+   {
+    "id": "tele-guide-sans-chaine",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts"
+    ],
+    "tombe": "hides the header contribution and closes the guide when EPG is disabled",
+    "dit": ""
+   },
+   {
+    "id": "tele-guide-d-une-autre",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts"
+    ],
+    "tombe": "hides the header contribution and closes the guide when EPG is disabled",
+    "dit": ""
+   },
+   {
+    "id": "tele-guide-trop-tot",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts"
+    ],
+    "tombe": "opens the guide on the programme to come once its channel plays",
+    "dit": ""
+   },
+   {
+    "id": "tele-guide-encore-attendu",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts"
+    ],
+    "tombe": "opens the guide on the programme to come once its channel plays",
+    "dit": ""
+   },
+   {
+    "id": "tele-fiche-en-retard",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts"
+    ],
+    "tombe": "is tall from its first drawing",
+    "dit": ""
+   },
+   {
+    "id": "tele-arrivee-reste",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts"
+    ],
+    "tombe": "hides the header contribution and closes the guide when EPG is disabled",
+    "dit": ""
+   },
+   {
+    "id": "tele-guide-jamais",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts"
+    ],
+    "tombe": "opens the guide on the programme to come once its channel plays",
+    "dit": ""
+   },
+   {
+    "id": "tele-jour",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts"
+    ],
+    "tombe": "goes to a programme’s day and says where it starts",
+    "dit": ""
+   },
+   {
+    "id": "tele-place",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts"
+    ],
+    "tombe": "goes to a programme’s day and says where it starts",
+    "dit": ""
+   },
+   {
+    "id": "tele-arrive-maintenant",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+    ],
+    "tombe": "opens on the programme it is asked for",
+    "dit": ""
+   },
+   {
+    "id": "tele-fiche-fermee",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+    ],
+    "tombe": "opens on the programme it is asked for",
+    "dit": ""
+   },
+   {
+    "id": "tele-avant-les-lignes",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
+    ],
+    "tombe": "waits for the first rendered rows before the initial jump, once",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
+   "apps/electron-backend/src/app/api/main.preload.spec-data.ts",
+   "apps/electron-backend/src/app/api/main.preload.ts",
+   "apps/electron-backend/src/app/database/operations/programme-search.operations.ts",
+   "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/database/content.events.ts",
+   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts",
+   "apps/electron-backend/src/app/workers/database-worker.types.ts",
+   "apps/electron-backend/src/app/workers/database.worker.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/shared/util/src/lib/navigation/workspace-portal-navigation.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.html",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts",
+   "libs/shared/interfaces/src/index.ts",
+   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
+   "libs/shared/interfaces/src/lib/programme-search.interface.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts"
+  ]
+ }
 }

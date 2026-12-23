@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+@@ -128,7 +128,7 @@ export function injectSearchOnTv(
+             }
+         }, pause);
+         onCleanup(() => {
+-            current = false;
++            current = true;
+             clearTimeout(timer);
+         });
+     });
