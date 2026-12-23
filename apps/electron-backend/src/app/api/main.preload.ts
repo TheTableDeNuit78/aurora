@@ -125,19 +125,6 @@ const WAITED_ARRIVAL_NOTICE_CLOSE = 'WAITED_ARRIVAL:NOTICE_CLOSE';
 const WAITED_ARRIVAL_NOTICE_CLICKED = 'WAITED_ARRIVAL:NOTICE_CLICKED';
 const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
 const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
-const PLAYBACK_REDEMAND_ASKED = 'PLAYBACK:REDEMAND_ASKED';
-const PLAYBACK_REDEMAND_ANSWERED = 'PLAYBACK:REDEMAND_ANSWERED';
-
-// Always answered: before any player is there, nothing holds a request back.
-let filmMayGoOn: (url: string) => Promise<boolean> = async () => true;
-ipcRenderer.on(
-    PLAYBACK_REDEMAND_ASKED,
-    (_event, question: number, url: string) => {
-        const answer = (mayGoOn: boolean) =>
-            ipcRenderer.send(PLAYBACK_REDEMAND_ANSWERED, question, mayGoOn);
-        filmMayGoOn(url).then(answer, () => answer(false));
-    }
-);
 
 const dbSaveContentProgressListeners = new Set<
     (
@@ -553,9 +540,6 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke(PLAYBACK_SET_KEEP_AWAKE, active === true),
     notePlaybackCut: (cut: PlaybackCut) =>
         ipcRenderer.invoke(PLAYBACK_NOTE_CUT, cut),
-    onFilmRedemand: (mayGoOn: (url: string) => Promise<boolean>) => {
-        filmMayGoOn = mayGoOn;
-    },
     fetchPlaylistByUrl: (
         url: string,
         title?: string,

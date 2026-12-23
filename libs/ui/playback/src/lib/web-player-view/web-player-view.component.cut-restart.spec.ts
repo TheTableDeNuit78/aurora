@@ -31,11 +31,6 @@ import {
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
 
 const FILM = 'https://example.com/movie/u/p/42.mkv';
-const page = window as unknown as {
-    electron?: {
-        onFilmRedemand: (asked: (url: string) => Promise<boolean>) => void;
-    };
-};
 
 /**
  * 3R-FILM-COUPE-REPART-SEUL-F1 and 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1
@@ -49,8 +44,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
     let place: PlaceAfterCut | Error;
     let failures: string[];
     let notes: PlaybackCut[];
-    /** What the PC asks before Chromium's own request leaves. */
-    let redemand: (url: string) => Promise<boolean>;
     const ask = jest.fn(() =>
         place instanceof Error ? Promise.reject(place) : Promise.resolve(place)
     );
@@ -66,7 +59,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
         failures = [];
         notes = [];
         ask.mockClear();
-        page.electron = { onFilmRedemand: (asked) => (redemand = asked) };
         await TestBed.configureTestingModule({
             deferBlockBehavior: DeferBlockBehavior.Playthrough,
             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
@@ -120,7 +112,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
 
     afterEach(() => {
         fixture.destroy();
-        delete page.electron;
         jest.useRealTimers();
         jest.restoreAllMocks();
     });
@@ -360,6 +351,19 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
             [],
         ],
         ['a file of the disk', { sourceUrl: 'file:///D:/film.mkv' }, []],
+        [
+            'a film he had paused',
+            {
+                moment: {
+                    phase: 'play',
+                    positionSeconds: 60,
+                    durationSeconds: 120,
+                    positionBuffered: false,
+                    paused: true,
+                },
+            },
+            [['paused', null, 0]],
+        ],
     ])('leaves %s to its panel at once', async (_, change, noted) => {
         plays(60);
         cut(change);
@@ -368,126 +372,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
         expect(component.reloadToken()).toBe(0);
         expect(ask).not.toHaveBeenCalled();
         expect(ends()).toEqual(noted);
-    });
-
-    // 3R-FILM-COUPE-EN-PAUSE-SANS-PANNEAU-F1: an hour of pause, then
-    // « Lecture » — the same second, never an error.
-    describe('a film cut while he had it paused', () => {
-        it('says nothing; his « Lecture » asks for the place, then starts it at the same second', async () => {
-            plays(60);
-            cutInPause();
-            expect(shown()).toEqual({ round: false, panel: false });
-            expect(component.playbackInteractionEnabled()).toBe(true);
-            expect(ends()).toEqual([['paused', null, 0]]);
-            await after(3_600_000);
-            expect(ask).not.toHaveBeenCalled();
-            expect(component.reloadToken()).toBe(0);
-
-            pressPlay();
-            expect(shown()).toEqual({ round: true, panel: false });
-            await after(0);
-            expect(ask).toHaveBeenCalledTimes(1);
-            expect(component.reloadToken()).toBe(1);
-            expect(component.effectiveStartTime()).toBe(60);
-            plays(60);
-            expect(shown()).toEqual({ round: false, panel: false });
-            expect(failures).toEqual([]);
-            expect(ends()).toEqual([['paused', null, 0]]);
-
-            // Playing again: the next « Lecture » is a plain one.
-            pressPlay();
-            await after(10_000);
-            expect(ask).toHaveBeenCalledTimes(1);
-            expect(component.reloadToken()).toBe(1);
-        });
-
-        it('says « Compte plein » at his « Lecture » only, and never starts before it', async () => {
-            place = 'full';
-            plays(60);
-            // On the PC, the account was asked as the film was cut.
-            expect(await redemand(FILM)).toBe(false);
-            cutInPause();
-            expect(shown()).toEqual({ round: false, panel: false });
-            expect(component.accountFull()).toBe(false);
-            expect(await redemand(FILM)).toBe(false);
-            place = 'free';
-            await after(120_000);
-            expect(ask).toHaveBeenCalledTimes(1);
-            expect(component.reloadToken()).toBe(0);
-
-            place = 'full';
-            pressPlay();
-            await after(0);
-            expect(shown()).toEqual({ round: false, panel: true });
-            expect(component.accountFull()).toBe(true);
-            expect(component.reloadToken()).toBe(0);
-            // He wants it playing now: the place free, it starts by itself.
-            place = 'free';
-            await after(10_000);
-            expect(component.reloadToken()).toBe(1);
-        });
-
-        it('forgets what the account said during the pause', async () => {
-            place = 'full';
-            plays(60);
-            await redemand(FILM);
-            cutInPause();
-            place = 'free';
-            pressPlay();
-            await after(0);
-            plays(60);
-            cut();
-            expect(shown()).toEqual({ round: true, panel: false });
-        });
-
-        it('has its three tries back at his « Lecture »', async () => {
-            plays(60);
-            for (const wait of [1_000, 2_000, 3_000]) {
-                cut();
-                await after(wait);
-            }
-            cutInPause();
-            pressPlay();
-            await after(0);
-            expect(component.reloadToken()).toBe(4);
-        });
-
-        it('stays paused when his network comes back; long after, a place counted is not his', async () => {
-            const streams = TestBed.inject(PlayingStreamsService);
-            const onLine = jest.spyOn(window.navigator, 'onLine', 'get');
-            plays(60);
-            for (const [away, ours] of [
-                [359_999, [FILM]],
-                [360_000, []],
-            ] as const) {
-                onLine.mockReturnValue(false);
-                cutInPause();
-                expect(shown()).toEqual({ round: false, panel: false });
-                onLine.mockReturnValue(true);
-                window.dispatchEvent(new Event('online'));
-                await after(away);
-                expect(ask).not.toHaveBeenCalled();
-
-                pressPlay();
-                expect(streams.placesHeld()).toEqual(ours);
-                await after(0);
-                expect(ask).toHaveBeenCalledTimes(1);
-                ask.mockClear();
-                plays(60);
-            }
-            expect(component.reloadToken()).toBe(2);
-        });
-
-        it('forgets it when he leaves for another film', async () => {
-            plays(60);
-            cutInPause();
-            show('https://example.com/movie/u/p/43.mkv');
-            await after(0);
-            pressPlay();
-            await after(10_000);
-            expect(ask).not.toHaveBeenCalled();
-            expect(component.reloadToken()).toBe(0);
-        });
     });
 
     it('leaves a film that never played, Direct and a device offline alone', async () => {
@@ -545,147 +429,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
         expect(streams.stoppedWithin(360_000, Date.now())).toEqual([FILM]);
     });
 
-    // 3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1: Chromium asks for the rest of a cut
-    // film by itself, 0.3 s later; the PC holds that request and asks here.
-    describe('the request Chromium makes by itself after a cut', () => {
-        it('leaves once the account has a place, the cut unseen but noted', async () => {
-            plays(2918);
-            expect(await redemand(`${FILM}#t=5`)).toBe(true);
-            expect(ask).toHaveBeenCalledTimes(1);
-            fixture.detectChanges();
-            expect(shown()).toEqual({ round: false, panel: false });
-            expect(component.reloadToken()).toBe(0);
-            expect(notes).toEqual([
-                {
-                    at: expect.any(Number),
-                    positionSeconds: 2918,
-                    durationSeconds: 8861,
-                    place: 'free',
-                    attempts: 0,
-                    end: 'restarted',
-                },
-            ]);
-            // His place again, and the next cut asks again.
-            const streams = TestBed.inject(PlayingStreamsService);
-            expect(streams.placesHeld()).toEqual([FILM]);
-            plays(2920);
-            await redemand(FILM);
-            expect(ask).toHaveBeenCalledTimes(2);
-        });
-
-        it('is dropped while somebody holds the place: « Compte plein » at once', async () => {
-            place = 'full';
-            plays(2918);
-            // The player says it at once: Chromium might try thirty times.
-            jest.spyOn(player(), 'letGoOfCutFilm').mockImplementation(cut);
-            expect(await redemand(FILM)).toBe(false);
-            const streams = TestBed.inject(PlayingStreamsService);
-            expect(streams.lostUrls()).toEqual([FILM]);
-            expect(shown()).toEqual({ round: false, panel: true });
-            expect(component.accountFull()).toBe(true);
-            expect(ends()).toEqual([['full', 'full', 0]]);
-            expect(await redemand(FILM)).toBe(false);
-            expect(ask).toHaveBeenCalledTimes(1);
-
-            // The place is free: started again, its first request unasked.
-            place = 'free';
-            await after(10_000);
-            expect(component.reloadToken()).toBe(1);
-            expect(ask).toHaveBeenCalledTimes(2);
-            expect(await redemand(FILM)).toBe(true);
-            expect(ask).toHaveBeenCalledTimes(2);
-            // Cut once more before its first picture: asked.
-            place = 'full';
-            expect(await redemand(FILM)).toBe(false);
-        });
-
-        it('« Réessayer » leaves unasked: his own choice', async () => {
-            place = 'full';
-            plays(2918);
-            await redemand(FILM);
-            cut();
-            component.retryPlayback();
-            await after(0);
-            expect(await redemand(FILM)).toBe(true);
-            expect(ask).toHaveBeenCalledTimes(1);
-
-            // Started again long after the cut, the PC held nothing: its
-            // picture ends the leave, and the next cut asks.
-            plays(2920);
-            await redemand(FILM);
-            cut();
-            component.retryPlayback();
-            await after(0);
-            plays(2921);
-            expect(await redemand(FILM)).toBe(false);
-            expect(ask).toHaveBeenCalledTimes(3);
-        });
-
-        it('waits for an account that does not answer, thirty seconds, the film playing on', async () => {
-            place = 'unreachable';
-            plays(60);
-            const said = jest.fn();
-            const letGo = jest.spyOn(player(), 'letGoOfCutFilm');
-            void redemand(FILM).then(said);
-            await after(10_000);
-            expect(said).not.toHaveBeenCalled();
-            expect(shown()).toEqual({ round: false, panel: false });
-            place = 'free';
-            await after(1_000);
-            expect(said).toHaveBeenCalledWith(true);
-
-            plays(90);
-            place = 'unreachable';
-            void redemand(FILM).then(said);
-            await after(31_000);
-            expect(said).toHaveBeenLastCalledWith(false);
-            expect(component.accountFull()).toBe(false);
-            expect(letGo).not.toHaveBeenCalled();
-        });
-
-        it('is dropped once the film is left, or shown as cut meanwhile', async () => {
-            place = 'unreachable';
-            plays(60);
-            const said = jest.fn();
-            void redemand(FILM).then(said);
-            await after(500);
-            // Nothing left to play: the player's own count says it.
-            cut();
-            expect(shown()).toEqual({ round: true, panel: false });
-            place = 'free';
-            await after(600);
-            expect(said).toHaveBeenCalledWith(false);
-            expect(await redemand(FILM)).toBe(false);
-            await after(400);
-            expect(component.reloadToken()).toBe(1);
-        });
-
-        it.each<[string, () => void]>([
-            ['a film that never played', () => undefined],
-            ['another address', () => show(`${FILM}?other`)],
-            [
-                'Direct',
-                () => {
-                    show(FILM, true);
-                    fixture.detectChanges();
-                    plays(5);
-                },
-            ],
-            [
-                'a player closed',
-                () => {
-                    plays(5);
-                    fixture.destroy();
-                },
-            ],
-        ])('goes on as before for %s', async (_, given) => {
-            place = 'full';
-            given();
-            expect(await redemand(FILM)).toBe(true);
-            expect(ask).not.toHaveBeenCalled();
-        });
-    });
-
     function show(streamUrl: string, isLive = false): void {
         fixture.componentRef.setInput('streamUrl', streamUrl);
         fixture.componentRef.setInput('playback', {
@@ -726,26 +469,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
 
     function cut(change: Partial<PlaybackDiagnostic> = {}): void {
         player().playbackIssue.emit({ ...issue(), ...change });
-        fixture.detectChanges();
-    }
-
-    function cutInPause(): void {
-        cut({
-            moment: {
-                phase: 'play',
-                positionSeconds: 60,
-                durationSeconds: 8861,
-                positionBuffered: false,
-                paused: true,
-            },
-        });
-    }
-
-    /** « Lecture », as the `<video>` says it: the event does not bubble. */
-    function pressPlay(): void {
-        fixture.debugElement
-            .query(By.css('[data-test-id="stub-html-player"]'))
-            .nativeElement.dispatchEvent(new Event('play'));
         fixture.detectChanges();
     }
 

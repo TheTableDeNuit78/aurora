@@ -13,7 +13,6 @@ import type { PlaybackCut } from '@iptvnator/shared/interfaces';
 import type { DiagnosticCutFacts } from '../playback-diagnostic-panel/playback-diagnostic-report.util';
 import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
 import { readsOverNetwork } from '../playback-diagnostic-panel/playback-offline.util';
-import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import type { PlayingStreamsService } from './playing-streams.service';
 
 /** How long each try waits before it asks for the place and starts again. */
@@ -42,31 +41,8 @@ export const CUT_RESTART_SETTLED_MS = 30_000;
 export const PLACE_ASKED_AGAIN_MS = 10_000;
 export const PLACE_ASKED_AGAIN_TIMES = 6;
 
-/**
- * {@link WebPlayerCutRestart.mayGoOn}: an account that does not answer is
- * asked again this often, for this long, the film playing on what it holds.
- * Chromium alone would ask for the film itself, thirty times in 31 s.
- */
-export const REDEMAND_ASKED_AGAIN_MS = 1_000;
-export const REDEMAND_PATIENCE_MS = 30_000;
-
-/**
- * His own network went while he had paused: the provider counts our place up
- * to 307 s more (`RELEASED_STREAM_GRACE_MS`). Later, a place it counts is
- * somebody else's.
- */
-export const OWN_PLACE_COUNTED_MS = 6 * 60_000;
-
 /** `waiting`: before a try; `starting`: the film opens again, no picture yet. */
 export type CutRestartPhase = 'waiting' | 'starting';
-
-/** Where the film was. */
-type CutMoment =
-    | Pick<
-          NonNullable<PlaybackDiagnostic['moment']>,
-          'positionSeconds' | 'durationSeconds'
-      >
-    | undefined;
 
 export interface WebPlayerCutRestartDeps {
     readonly isLive: () => boolean;
@@ -81,8 +57,6 @@ export interface WebPlayerCutRestartDeps {
     readonly places: Pick<PlayingStreamsService, 'placeLost' | 'placeBack'>;
     /** Starts the film again at its second; false when it could not. */
     readonly restart: () => boolean;
-    /** The player says the cut, and drops the film unless he paused it. */
-    readonly letGo: () => void;
     /** Shows the failure, as if it had just come. */
     readonly giveUp: (issue: PlaybackDiagnostic) => void;
 }
@@ -103,18 +77,11 @@ export interface WebPlayerCutRestartDeps {
  * « Compte plein », nothing started, « Réessayer » left to him.
  *
  * Direct has its own restarts, and is never taken here. Nor is a server's
- * answer (404, 403…), a decode failure, or a film that never showed a picture.
- *
- * 3R-FILM-COUPE-EN-PAUSE-SANS-PANNEAU-F1 (the phone's list, 3.35: « une heure
- * de pause, puis Lecture : ça repart à la même seconde, jamais une erreur »):
- * a film cut while he had it paused says nothing and asks nothing. His
- * « Lecture » asks for the place, then starts it again ({@link resumed}).
+ * answer (404, 403…), a decode failure, a film that never showed a picture,
+ * or one he had paused.
  *
  * 3R-FILM-COUPE-DIAGNOSTIC-MUET-F1: each cut is noted once, with its end, and
  * the panel's copied diagnostic says what the account answered (`facts`).
- *
- * 3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1: on the PC, Chromium's own request for
- * the rest of the film asks here first ({@link mayGoOn}).
  */
 export class WebPlayerCutRestart {
     private readonly phaseState = signal<CutRestartPhase | null>(null);
@@ -137,14 +104,6 @@ export class WebPlayerCutRestart {
     private lost = false;
     /** Shown as failed while its connection stayed open, no picture since. */
     private silent = false;
-    /** This start is his, or was allowed: its first request leaves unasked. */
-    private allowed = false;
-    /** The player's own request was dropped: the account is somebody else's. */
-    private taken = false;
-    /** Cut during his pause, and when: it waits for his « Lecture ». */
-    private held: { issue: PlaybackDiagnostic; at: number } | null = null;
-    /** The last picture heard, for a cut that raised no failure. */
-    private last: CutMoment;
     /** One per wait: an answer that comes after it was dropped does nothing. */
     private ticket = 0;
     private timer: ReturnType<typeof setTimeout> | null = null;
@@ -174,30 +133,17 @@ export class WebPlayerCutRestart {
             else this.factsState.set(null);
             return false;
         }
-        this.openCut(issue.moment);
-        const offline = this.deps.offline();
-        if (!offline) {
-            this.lose();
-            // The silent connection closed at last: its panel is up already.
-            if (this.silent) return true;
-        }
-        if (issue.moment?.paused) {
-            this.held = { issue, at: Date.now() };
-            this.taken = false;
-            this.finish('paused');
-            return true;
-        }
-        if (offline) {
+        this.openCut(issue);
+        if (this.deps.offline()) {
             this.finish('offline');
             return false;
         }
-        if (this.taken) {
-            // Asked a moment ago ({@link mayGoOn}): said at once.
-            this.taken = false;
-            this.place = 'full';
-            this.fullState.set(true);
-            this.finish('full');
-            this.watchPlace(issue, PLACE_ASKED_AGAIN_TIMES);
+        this.lost = true;
+        this.deps.places.placeLost(this.deps.notedUrl());
+        // The silent connection closed at last: its panel is up already.
+        if (this.silent) return true;
+        if (issue.moment?.paused) {
+            this.finish('paused');
             return false;
         }
         if (
@@ -212,51 +158,11 @@ export class WebPlayerCutRestart {
         return false;
     }
 
-    /**
-     * The film's connection was cut, and the player itself asks for the rest:
-     * whether that request may leave. No failure was raised yet, and none is
-     * when a place is left: the film plays on what it holds, the cut is not
-     * seen. A place somebody holds drops the request and the film: the
-     * failure it says is « Compte plein » ({@link take}). Left to Chromium,
-     * that failure may come thirty requests later, 31 s.
-     */
-    async mayGoOn(): Promise<boolean> {
-        // The try to come asks by itself, and so does his « Lecture ».
-        if (this.phaseState() === 'waiting' || this.fullState() || this.held)
-            return false;
-        if (this.allowed) {
-            this.allowed = false;
-            return true;
-        }
-        if (!this.played || this.deps.isLive()) return true;
-        this.lose();
-        const { ticket } = this;
-        const until = Date.now() + REDEMAND_PATIENCE_MS;
-        for (;;) {
-            const place = await this.askPlace();
-            // Left, started again, or stuck long enough to be a failure.
-            if (ticket !== this.ticket) return false;
-            if (place === 'free' || place === 'unknown') {
-                this.wentOn(place);
-                return true;
-            }
-            this.taken = place === 'full';
-            if (this.taken) this.deps.letGo();
-            if (place === 'full' || Date.now() >= until) return false;
-            await new Promise((next) =>
-                setTimeout(next, REDEMAND_ASKED_AGAIN_MS)
-            );
-            if (ticket !== this.ticket) return false;
-        }
-    }
-
     /** A time report of the film shown. */
-    heard({ playing, currentTime, duration }: PlayerTimeUpdate): void {
+    heard(playing: boolean | undefined): void {
         // Until it starts again, a dead engine may still play what it had
         // buffered.
         if (!playing || this.lost) return;
-        this.last = { positionSeconds: currentTime, durationSeconds: duration };
-        this.allowed = false;
         this.played = true;
         this.playedSinceCut = true;
         this.silent = false;
@@ -274,24 +180,9 @@ export class WebPlayerCutRestart {
         this.giveBack();
     }
 
-    /**
-     * « Lecture ». A film cut during his pause: the place is asked at once,
-     * then the film starts at the same second.
-     */
-    resumed(): void {
-        const { held } = this;
-        if (!held) return;
-        this.held = null;
-        if (Date.now() - held.at >= OWN_PLACE_COUNTED_MS) this.lose();
-        if (!this.blind) this.tries = 0;
-        this.playingSince = null;
-        if (!this.wait(held.issue, 0)) this.stopTrying(held.issue, 'failed');
-    }
-
     /** « Réessayer », or the network back: his start, not this one's. */
     startedByHand(): void {
         this.cancel();
-        this.allowed = true;
         if (!this.blind) this.tries = 0;
         this.attempts = 0;
         this.place = null;
@@ -306,7 +197,6 @@ export class WebPlayerCutRestart {
             this.playingSince = null;
             this.blind = false;
             this.lost = false;
-            this.allowed = false;
         }
         // Its own restart is already `starting`: only that one goes on.
         if (newTitle || this.phaseState() !== 'starting') this.cancel();
@@ -317,8 +207,6 @@ export class WebPlayerCutRestart {
         if (this.timer !== null) clearTimeout(this.timer);
         this.timer = null;
         this.silent = false;
-        this.taken = false;
-        this.held = null;
         this.phaseState.set(null);
         this.fullState.set(false);
         this.finish('left');
@@ -334,11 +222,9 @@ export class WebPlayerCutRestart {
         );
     }
 
-    private wait(
-        issue: PlaybackDiagnostic,
-        delay = CUT_RESTART_DELAYS_MS[this.tries]
-    ): boolean {
+    private wait(issue: PlaybackDiagnostic): boolean {
         if (this.tries >= CUT_RESTART_DELAYS_MS.length) return false;
+        const delay = CUT_RESTART_DELAYS_MS[this.tries];
         this.tries += 1;
         this.attempts += 1;
         this.phaseState.set('waiting');
@@ -385,7 +271,6 @@ export class WebPlayerCutRestart {
     private start(issue: PlaybackDiagnostic): void {
         this.fullState.set(false);
         this.phaseState.set('starting');
-        this.allowed = true;
         this.giveBack();
         if (!this.deps.restart()) {
             this.phaseState.set(null);
@@ -411,22 +296,6 @@ export class WebPlayerCutRestart {
         this.deps.giveUp(issue);
     }
 
-    /** The provider let the film go: its place is not ours any more. */
-    private lose(): void {
-        this.lost = true;
-        this.deps.places.placeLost(this.deps.notedUrl());
-    }
-
-    /** The player's own request leaves; the cut it mends is noted, unseen. */
-    private wentOn(place: PlaceAfterCut): void {
-        this.giveBack();
-        // While it opens again, that is still the cut before.
-        if (this.phaseState() !== null || !this.playedSinceCut) return;
-        this.openCut(this.last);
-        this.place = place;
-        this.finish('restarted');
-    }
-
     /** The film is his again: its place too. */
     private giveBack(): void {
         if (!this.lost) return;
@@ -434,7 +303,7 @@ export class WebPlayerCutRestart {
         this.deps.places.placeBack(this.deps.notedUrl());
     }
 
-    private openCut(moment: CutMoment): void {
+    private openCut({ moment }: PlaybackDiagnostic): void {
         if (!this.playedSinceCut) return;
         this.playedSinceCut = false;
         this.place = null;

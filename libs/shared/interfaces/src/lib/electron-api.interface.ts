@@ -1023,12 +1023,6 @@ export interface ElectronBridgeApi
     setPlaybackKeepAwake: (active: boolean) => Promise<void>;
     /** C647 B: a film its provider cut, kept on the PC without its address. */
     notePlaybackCut?: (cut: PlaybackCut) => Promise<void>;
-    /**
-     * 3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1: asked before the player's own
-     * request for the rest of a film whose connection was cut leaves the PC;
-     * `false` drops it. One callback for the page; without it, it leaves.
-     */
-    onFilmRedemand?: (mayGoOn: (url: string) => Promise<boolean>) => void;
     fetchPlaylistByUrl: (
         url: string,
         title?: string,

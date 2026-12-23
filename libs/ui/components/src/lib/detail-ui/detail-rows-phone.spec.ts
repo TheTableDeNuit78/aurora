@@ -168,6 +168,34 @@ describe('the rows under a sheet, on a phone held upright', () => {
         }
     });
 
+    // The mobile app, 3.31; every screen is measured by
+    // `aurora-telephone-doigt.e2e.ts`.
+    it('gives « Plus », « et plus » and the age rating 48 px under the finger', () => {
+        const hero = sheet('content-hero/content-hero.phone.scss');
+        const age = sheet('detail-ui/age-rating-chip.component.scss');
+        for (const [part, button] of [
+            [hero, '.details__description-toggle'],
+            [age, '.meta-chip__facet'],
+        ] as const) {
+            expect(part.phone(button)).toContain('position: relative;');
+            expect(part.phone(`${button}::after`)).toContain(
+                'height: max(100%, 48px);'
+            );
+            expect(part.pc(`${button}::after`)).toBe('');
+        }
+        // A chip cuts what sticks out of it: not this one.
+        expect(age.phone('app-meta-chip')).toContain('overflow: visible;');
+
+        // Its line cuts too: the zone hangs on the block.
+        const credits = sheet('detail-ui/detail-credits.component.scss');
+        expect(credits.phone(':host')).toContain('position: relative;');
+        expect(credits.phone('.credits__line')).not.toContain('position');
+        expect(credits.phone('.credits__more::after')).toContain(
+            'inset: auto 0 -14px; height: 48px;'
+        );
+        expect(credits.pc('.credits__more::after')).toBe('');
+    });
+
     it('draws a person 88 px wide, a 76 px photo, the name 13 px on two lines, the role 12 px', () => {
         const cast = sheet('detail-ui/cast-crew-row.component.scss');
         const person = cast.phone('.person');

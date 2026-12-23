@@ -716,7 +716,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         });
     });
 
-    it('publishes only the issue code after render, including repeated codes on new issues', () => {
+    it('publishes the issue and what was playing after render, once per issue, repeated codes included', () => {
         const events: unknown[] = [];
         fixture.nativeElement.addEventListener(
             'iptvnator:playback-issue',
@@ -724,7 +724,21 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         );
         fixture.detectChanges();
         TestBed.tick();
-        expect(events).toEqual([{ code: DIAGNOSTIC.code }]);
+        const issue = {
+            code: DIAGNOSTIC.code,
+            url: PLAYBACK.streamUrl,
+            title: PLAYBACK.title,
+        };
+        expect(events).toEqual([issue]);
+        // The next video, before it has failed: the issue shown is not its own.
+        const next = {
+            streamUrl: 'https://synthetic.example/next.m3u8',
+            title: 'Next Movie',
+        };
+        fixture.componentRef.setInput('playback', next);
+        fixture.detectChanges();
+        TestBed.tick();
+        expect(events).toEqual([issue]);
         fixture.componentRef.setInput('diagnostic', {
             ...DIAGNOSTIC,
             sourceUrl: 'https://synthetic.example/next.m3u8',
@@ -732,8 +746,8 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         fixture.detectChanges();
         TestBed.tick();
         expect(events).toEqual([
-            { code: DIAGNOSTIC.code },
-            { code: DIAGNOSTIC.code },
+            issue,
+            { code: DIAGNOSTIC.code, url: next.streamUrl, title: next.title },
         ]);
     });
 

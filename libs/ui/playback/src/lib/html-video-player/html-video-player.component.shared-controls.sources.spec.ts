@@ -72,7 +72,12 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(bindIndex).toBeLessThan(loadIndex);
     });
 
-    it('does not write HLS provider data to development logs', () => {
+    it.each([
+        ['an HLS channel', 'live.m3u8'],
+        ['a .ts channel', 'live.ts'],
+        ['a film', 'film.mkv'],
+    ])('does not write %s to development logs', (_, file) => {
+        mpegTsIsSupported.mockReturnValue(true);
         const secret = 'hls-dev-log-secret';
         const debug = jest
             .spyOn(console, 'debug')
@@ -83,7 +88,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             channel: {
                 ...TEST_CHANNEL,
                 name: `Provider channel ${secret}`,
-                url: `https://user:${secret}@provider.example/live.m3u8?token=${secret}`,
+                url: `https://user:${secret}@provider.example/${file}?token=${secret}`,
                 epgParams: `&epg-token=${secret}`,
             },
         });

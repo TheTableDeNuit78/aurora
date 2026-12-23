@@ -18,6 +18,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { onEscapeUnderTooltip } from '@iptvnator/services';
+import { takePhoneBack } from '@iptvnator/shared/interfaces';
 import { TranslatePipe } from '@ngx-translate/core';
 import { OnTouchPipe } from '@iptvnator/pipes';
 import { ControlsFullscreen } from '../player-controls/controls-fullscreen';
@@ -178,6 +179,12 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
                 return;
             }
             untracked(() => this.resetSession());
+        });
+        // The phone app's Back closes the panel, not the full screen.
+        effect((onCleanup) => {
+            if (this.active() && this.state.open()) {
+                onCleanup(takePhoneBack(() => this.state.hide()));
+            }
         });
         // The edge hint follows pointer activity over the stage, the element
         // that owns fullscreen: any mouse movement over the video reveals it.

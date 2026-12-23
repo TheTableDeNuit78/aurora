@@ -568,35 +568,6 @@ describe('HtmlVideoElementSession', () => {
         session.destroy();
     });
 
-    // 3R-FILM-COUPE-EN-PAUSE-SANS-PANNEAU-F1: its picture still ready, a cut
-    // film says « playing » at his « Lecture »; taken for a film that moves
-    // again, it stayed dead without a word.
-    it('takes no « playing » of a cut film for a film that plays', () => {
-        const video = document.createElement('video');
-        const emitPlaybackIssue = jest.fn();
-        const emitPlaybackStarted = jest.fn();
-        const session = createSession(video, {
-            emitPlaybackIssue,
-            emitPlaybackStarted,
-        });
-        const setError = (value: { code: number } | null) =>
-            Object.defineProperty(video, 'error', {
-                configurable: true,
-                value,
-            });
-        session.attach();
-        setError({ code: 2 });
-        video.dispatchEvent(new Event('playing'));
-        expect(emitPlaybackIssue).not.toHaveBeenCalled();
-        expect(emitPlaybackStarted).not.toHaveBeenCalled();
-
-        setError(null);
-        video.dispatchEvent(new Event('playing'));
-        expect(emitPlaybackIssue).toHaveBeenCalledWith(null);
-        expect(emitPlaybackStarted).toHaveBeenCalledTimes(1);
-        session.destroy();
-    });
-
     it('swallows autoplay rejections', async () => {
         const video = document.createElement('video');
         jest.spyOn(video, 'play').mockRejectedValue(
