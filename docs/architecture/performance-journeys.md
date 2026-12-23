@@ -267,8 +267,13 @@ timer's callback while the settle point is that timer's deadline, so a late
 callback would leave ticks between the two outside both windows; either late
 timer means the page was busy, not idle. Locally the window opened 1-4 ms
 after the settle point. `evidence.idle` keeps the measured `durationMs` and
-`settledToIdleStartMs`. The main-process counters and the IPC capture are
-read after the window, which does not move them: they are frozen earlier.
+`settledToIdleStartMs`, and dates the window's first 20 ticks (`ticks`): the
+time since the page's start and since the window opened, and the hosts of the
+first mutation batch after the tick, as `domMutationSlices` names them, with
+the delay to that batch. The probe listens to the counter being written, so
+the trace neither polls the page nor changes a count. The main-process
+counters and the IPC capture are read after the window, which does not move
+them: they are frozen earlier.
 J2's launches skip the window (`runLaunchJourney` with `idleWindowMs: null`),
 so its click does not wait 30 s; a record without a finished window is
 refused as a J1 measurement.
@@ -1882,9 +1887,10 @@ Five entries of J1 and J3 moved on 23 Dec 2026 (run 51248434780), each with
 its reason in its note: `launch/renderer.ipcCallsToFirstCard` up to 19 (the
 two reads of the Firebase backup), `launch/renderer.cdTicksToFirstCard` down
 to 7, `launch/renderer.domMutationsToFirstCard` down to 809,
-`playback/renderer.domMutationsToPlaying` up to 1,189, slack 37 (one waiting
-ring), and `playback/renderer.layoutShiftScore` up to 0.321 (the guide ribbon
-under the player).
+`playback/renderer.domMutationsToPlaying` up to 1,189, slack 40 (one waiting
+ring, drawn in some iterations only: 1,191 + 37 = 1,228), and
+`playback/renderer.layoutShiftScore` up to 0.321 (the guide ribbon under the
+player).
 
 Being deterministic is not the same as being validated. Principle 3 of the
 plan promotes a counter to a guardrail once a PR has shown that lowering it
