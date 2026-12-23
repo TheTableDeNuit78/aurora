@@ -131,6 +131,7 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () => 
     afterEach(() => {
         fixture?.destroy();
         surface?.remove();
+        Reflect.deleteProperty(document, 'exitFullscreen');
         jest.useRealTimers();
     });
 
@@ -233,6 +234,8 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () => 
         fake.capabilities.update((all) => ({ ...all, fullscreen: true }));
         const requestFullscreen = jest.fn(async () => undefined);
         surface.requestFullscreen = requestFullscreen;
+        // jsdom has none, and without one the player offers no fullscreen.
+        Object.assign(document, { exitFullscreen: jest.fn() });
         surface.getBoundingClientRect = () =>
             ({ left: 0, width: 300 }) as DOMRect;
         /** So many touches in a row, and what the bubble says at the last. */

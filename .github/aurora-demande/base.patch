@@ -211,7 +211,7 @@ index 137c3c26..078c49a1 100644
                      canJump = x === 150;
                      fullscreen = false;
 diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts
-index 1ecd4f55..c800ed52 100644
+index 19807cc7..c800ed52 100644
 --- a/libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts
 +++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts
 @@ -38,18 +38,15 @@ function createFakeController(withGoToLive: boolean, liveBack: boolean) {
@@ -240,7 +240,7 @@ index 1ecd4f55..c800ed52 100644
  }
  
  describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () => {
-@@ -112,20 +109,6 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () =>
+@@ -112,26 +109,11 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () =>
          fixture.detectChanges();
      }
  
@@ -261,7 +261,13 @@ index 1ecd4f55..c800ed52 100644
      beforeEach(() => localStorage.removeItem('volume'));
  
      afterEach(() => {
-@@ -190,7 +173,17 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () =>
+         fixture?.destroy();
+         surface?.remove();
+-        Reflect.deleteProperty(document, 'exitFullscreen');
+         jest.useRealTimers();
+     });
+ 
+@@ -191,7 +173,17 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () =>
      // Idea 43: a channel goes back in the minutes the player still holds.
      it('goes back 10 s in what is held, says how late it is, and comes back no nearer than it was', async () => {
          await render(true, true);
@@ -280,7 +286,7 @@ index 1ecd4f55..c800ed52 100644
          const click = (way: 'BACK' | 'FORWARD') => {
              jump(way).click();
              fixture.detectChanges();
-@@ -225,51 +218,6 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () =>
+@@ -226,53 +218,6 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () =>
          expect(liveBadge()?.textContent).toContain('DIRECT');
      });
  
@@ -292,6 +298,8 @@ index 1ecd4f55..c800ed52 100644
 -        fake.capabilities.update((all) => ({ ...all, fullscreen: true }));
 -        const requestFullscreen = jest.fn(async () => undefined);
 -        surface.requestFullscreen = requestFullscreen;
+-        // jsdom has none, and without one the player offers no fullscreen.
+-        Object.assign(document, { exitFullscreen: jest.fn() });
 -        surface.getBoundingClientRect = () =>
 -            ({ left: 0, width: 300 }) as DOMRect;
 -        /** So many touches in a row, and what the bubble says at the last. */
