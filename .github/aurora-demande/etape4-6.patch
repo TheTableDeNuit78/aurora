@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-backup-manifest.ts b/apps/web/src/app/phone-firebase/phone-backup-manifest.ts
+index f6b7406..f7da5d2 100644
+--- a/apps/web/src/app/phone-firebase/phone-backup-manifest.ts
++++ b/apps/web/src/app/phone-firebase/phone-backup-manifest.ts
+@@ -79,7 +79,7 @@ export function phoneAccounts(
+             account,
+             told: toldLists(account, playlist),
+             // An account taken off here comes back whole, as never read.
+-            seen: held.has(print) ? (before[key] ?? {}) : {},
++            seen: before[key] ?? {},
+         };
+         const both = unitedEntry(own, theirs, reading);
+         seen[key] = seenOf(theirs, reading);

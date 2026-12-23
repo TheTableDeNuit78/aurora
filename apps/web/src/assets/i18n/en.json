@@ -112,6 +112,8 @@
             "UNTITLED_PLAYLIST": "Untitled playlist",
             "PLAYLIST_ACTIONS": "Playlist actions",
             "ADD_YOUR_FIRST": "Add Your First Playlist",
+            "PHONE_WELCOME_RESTORE_QUESTION": "Already using Aurora on your PC?",
+            "PHONE_WELCOME_RESTORE_HINT": "— through Firebase: your accounts, your favorites, your history and your TMDB key come here, without your PC.",
             "SOURCES_WELCOME_RESTORE_QUESTION": "Reinstalling Aurora?",
             "SOURCES_WELCOME_RESTORE_LINK": "Restore your backup",
             "SOURCES_WELCOME_RESTORE_HINT": "— or drop the file here: it brings back your sources, your logins, your favorites and your history, then opens your account.",
@@ -358,6 +360,8 @@
             "STATE_NEEDS_KEY": "Type the password again (encryption key)",
             "STATE_OFF": "Not signed in",
             "STATE_LOCAL": "The app's database does not open: the backup resumes at the next start",
+            "STOPPED_SIGN_IN": "Your Firebase backup has stopped: it needs your password.",
+            "STOPPED_SILENT": "Nothing has reached your Firebase backup for more than three days.",
             "SEND_NOW": "Send now",
             "CANCEL": "Cancel",
             "SIGN_OUT": "Sign out",
@@ -430,6 +434,21 @@
         "GENERAL": "General",
         "GENERAL_SUBTITLE": "Language, startup and channel preferences.",
         "SERVER_PHONE_SUBTITLE": "This phone goes through Aurora’s server on your PC.",
+        "PHONE_FIREBASE": {
+            "DESCRIPTION": "Your phone reads your backup itself, without the PC: your accounts, your settings and your TMDB key, your favorites, your history and your resume points. It writes nothing there. Your password is never kept: only the connection stays, in the phone's vault.",
+            "PASTE_HELP": "In the Firebase console, copy the “firebaseConfig” block of your project and paste it whole in the first field: the key and the address fill themselves in.",
+            "READING": "Reading your backup",
+            "CONNECTED": "Connected to your backup",
+            "LAST_READ": "Last read: {{date}}",
+            "READ_AGAIN": "Read my backup again",
+            "TAKEN": "Done: your backup is in the app.",
+            "SAME": "Nothing new: the app already has it all.",
+            "PARTLY": "Your backup was read, but a part of it could not come back.",
+            "ERROR_NO_BACKUP": "This Firebase account has no backup yet.",
+            "ERROR_OFFLINE": "No connection: try again once you are online.",
+            "ERROR_TIMEOUT": "Firebase does not answer: try again in a moment.",
+            "ERROR_VAULT_LOST": "Connect your backup again: your phone lost the key of its vault. Nothing is erased in the app; only your password is to be typed again."
+        },
         "PHONE_APP": {
             "SUBTITLE": "The space it takes, its spare player, its log.",
             "WATCHING": "While you watch",
@@ -662,6 +681,7 @@
         "XTREAM_UPDATE_PERIOD_24H": "Every 24 hours",
         "IMPORT_EXPORT_DATA": "Import/export playlist backups",
         "IMPORT_EXPORT_DATA_DESCRIPTION": "Export or restore playlist backups including M3U snapshots, account connection metadata, user state, and EPG source URLs.",
+        "IMPORT_DATA_DESCRIPTION": "An Aurora backup file: it brings back your accounts, your favorites and your history.",
         "IMPORT_DATA": "Import",
         "EXPORT_DATA": "Export",
         "IMPORTING_DATA": "Importing…",
@@ -889,6 +909,11 @@
             "HEADLINE": "No free place on your account for now",
             "DESCRIPTION": "Your playback was cut off: somebody is watching elsewhere with this account, or your provider has not given your place back yet. So as not to cut anybody off, the app waits: it goes on by itself if a place is free within 6 minutes.",
             "RETRY_HINT": "Resumes at the same second, but may cut the other person off"
+        },
+        "SLOW": {
+            "PROVIDER": "Your internet is fine: your provider is sending too slowly.",
+            "INTERNET": "Your internet is too slow right now, not your provider.",
+            "MOBILE": "Your 4G or 5G is too slow here, not your provider."
         },
         "CUT_RESTART": {
             "RECONNECTING": "Reconnecting…",
@@ -2314,6 +2339,7 @@
                 "COLLECTION_SWITCH": "Favorites or history",
                 "MORE_TOOLTIP": "Other screens",
                 "SETTINGS_TOOLTIP": "Settings",
+                "SETTINGS_BACKUP_STOPPED": "Settings: your Firebase backup has stopped",
                 "SEARCH_TOOLTIP": "Search (Ctrl+F)",
                 "BACK": "Back"
             },

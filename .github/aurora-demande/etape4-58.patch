@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/tmdb/tmdb-cache.service.ts b/libs/services/src/lib/tmdb/tmdb-cache.service.ts
+index a622b18..883a0f3 100644
+--- a/libs/services/src/lib/tmdb/tmdb-cache.service.ts
++++ b/libs/services/src/lib/tmdb/tmdb-cache.service.ts
+@@ -105,7 +105,7 @@ export class TmdbCacheService {
+             this.memoryCache.set(key, entry);
+             return entry;
+         }
+-        return (await (await this.phoneSheets())?.read(key)) ?? null;
++        return null;
+     }
+ 
+     async set(entry: TmdbCacheEntry): Promise<void> {

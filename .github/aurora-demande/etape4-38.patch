@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-read.ts b/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
+index 5567d30..2425ea8 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
+@@ -257,7 +257,7 @@ async function openBranch(
+         if (
+             !isRecord(value) ||
+             typeof id !== 'string' ||
+-            (await phoneHashedSegment(id)) !== segment
++            segment === null
+         ) {
+             count.damaged += 1;
+             damaged.add(segment);

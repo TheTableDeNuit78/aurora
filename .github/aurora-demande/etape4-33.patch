@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
+index f8df4d4..f004330 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
+@@ -61,7 +61,7 @@ export class SettingsSearchService {
+                 runtime.supportsPortalConnectivityGuard,
+             'vod-multi-source': this.vodSourceDiscovery.isAvailable,
+             'pc-layout': !this.phone(),
+-            'backup-page': !this.phone() || phoneApp() !== null,
++            'backup-page': !this.phone(),
+             'hover-pointer': !this.fingerPhone(),
+             'phone-app': phoneApp() !== null,
+         };

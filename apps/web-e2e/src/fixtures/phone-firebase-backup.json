@@ -1,0 +1,79 @@
+{
+    "backupKey": {
+        "params": {
+            "v": 1,
+            "salt": "78vAN4b9XzRQRm7xYiZnRw==",
+            "n": 32768,
+            "r": 8,
+            "p": 1
+        },
+        "check": {
+            "v": 1,
+            "iv": "pWxqCZ3zt/bkVdLF",
+            "tag": "hLFtSND6FqZ60HOGGZ8g3g==",
+            "data": "dztvCjuHFIuaQkVc0AE+79H3el9y9n4XLHCjEA=="
+        }
+    },
+    "accounts": {
+        "%h95517a1f0a3a13c1be5c47f61b6fb18d3d3539587d4cca6e2b10ce375c40e537": {
+            "v": {
+                "v": 1,
+                "iv": "eWjwRySCe2X5swjW",
+                "tag": "7jzuPP+6HtadJ9/kApyaEA==",
+                "data": "vvdaqCVZVckT53QSW3cX9d7ny6yeK+zSbxej5Ahu/wdgIu8lbsuDTLmxSumidm45KiPhlhnXdQMVveT1H1vsR4KQrqzuBlGC+sqlxi2cKFlAP3uxbh1ZgagoWN7nw8KFreMCsFv5Aj7ZNd7MG9JNo3PASm+pcb+NILb93F+FH6zK7jHZPuLrMgnvB5+AkomKX/kOXFUI6EDzXyCY6L6fhailO1YAJGtD"
+            },
+            "at": 1797760800000,
+            "by": "pc-1"
+        },
+        "%hf1077f7ed13d27d1f57ec09795aa077185fa11abac4fdbb105680ed9442c8748": {
+            "v": {
+                "v": 1,
+                "iv": "vuFe7naIClORl2QZ",
+                "tag": "KCrsjZMp2LhGE6qHEH0HyQ==",
+                "data": "tKhtNufS/cFAsXnbR2l3CySZ7ApYXT/lll3btE7KfDQVjTdfTed/6V7m3EJRnzYn46rF4qfMoForatyPLc4ItDBvMdXTjISehu5V2RUMKnt54zNeZmK2WbRPLq69FeabTBvtO00nS8VNstWmmo4UfSc1L8hjnDnkToXLxDV7dguj84Bn7tkr523V+Y7DpPBQe7pv7Co2DA7TgfVyEgf5rMiIWL15zzmfQixBDAx01z9sLg3cyc1G1LbJLGzVJ3Irdgo40rbbonqTHU5qU/Fuin0smH+OYsF9BhS0DY8/mEtdgilZOZnXYwu3JLGyo3pYqh6euIyDWNt6bUuB9V+gOE9xpcCp/Tx5CwV6hnpWSy/CpwraFgZ24YmuZUm1NoVjygVMzrIGzUutnOVmFg47wlGIlwfq/oGF+4q1tUha/bUcGOHQt17HiQbRRdF7cSRw82MoLlrx3ySqYZ91294+31ZN7wZD9tNpH4RYtsfNw6/6e99ZtCgUrdwYJmC/sBxrqBPEDnGNdkYJid1b6NMIuPi8McH1T2nyABI8YzJe0EEw8MHTtX24NTIajKZ/zTbQ2zb3U5F8RvZeESidrFpd8QCaMOHTteAEYcrTx8KehZmNQaDNBXo655hTQSDQFKBk2h8+66pCzdHMHjkAjkf28tkN4I4fo2uqkdgCfpC0SWQzVs9rB7JAWPA/hamKoRMx/urPgS4GLCMclA7AojWxohkavHixZWuMcD/5IJzHs+IcYFIZ9B4CXfglbkByNqYAuG6dC0iapMtO3/Z8CfP2p8GJ9OSrbG3rhvmfyQCUSutf26HTxPh1EfflNR8f4mp0XqOZ5VSrz3aXLcWWRSFYPrl8xktMTsCg2XZ7zDxFe9LnQj22TXRBqcLszMmdasZVawKxnSEfzhPDpGDd93mlEBTDt7BEWzHYEY/0yu9Ds4SZB1CMLD/m2t7QFyDzNylkMHOs3faqdohNQR5Sl+8mOpybiDNu4MJJhu+iZBL8ZYq1iaGzSPaeQSpGQqudX0wdx84ORA1jKx0wD7QjPJFCkUolHAnsrhq+mIS276tI/VwJGVS8nazitN3YEJ4+ncEMelRQhdIro7AbZlqCnnokCmEHJo2qQ1yeTpVeMPVpBMv/dKRGcR9/wyf+CnZiNfIYZwFJwrRWecDxdFJnz/K1oLijJ+omJq2hkJoRShmZVrMeHyTS0q67h3BjWw=="
+            },
+            "at": 1797760800000,
+            "by": "pc-1"
+        }
+    },
+    "account-lists": {
+        "%hf1077f7ed13d27d1f57ec09795aa077185fa11abac4fdbb105680ed9442c8748": {
+            "v": {
+                "v": 1,
+                "iv": "wNnnVJ+mi+4A6Np1",
+                "tag": "gWaN3h6JXsD4t0cqxeaJOA==",
+                "data": "BEFDfJmyAXWWENQxStD4YPtawKv9r1ecdTWQfG8CK1F+06Cj+L4ywL3Mub+p+OL/+F3Dq46Ji5ij1SF2QuibUdvOlLzmrPsRWvLwKNy9qX9iZYJ4+H3HM+cMuw=="
+            },
+            "at": 1797760800000,
+            "by": "pc-1"
+        }
+    },
+    "settings": {
+        "%hfd77a245723d7dca60bd30918a126b591a7add26ea4cd50cfe95b097755371e7": {
+            "v": {
+                "v": 1,
+                "iv": "egoAoAXpQGnUM9dY",
+                "tag": "m3xRI0+1bw/abQHZQ19MRQ==",
+                "data": "1FhX3KeuQfYnK34IA00ADRDAml/lgGKunxvRi6eZfv1oNzgF0qeYWNezHtkLMwPiSQ8g1g0gvCW8gBTOnkMRCt9BOhRkwquqsJB4kpDEu1TkPx5fjE8="
+            },
+            "at": 1797760800000,
+            "by": "pc-1"
+        }
+    },
+    "favorites": {
+        "%h95517a1f0a3a13c1be5c47f61b6fb18d3d3539587d4cca6e2b10ce375c40e537": {
+            "movie": {
+                "%3101": {
+                    "v": {
+                        "type": "movie",
+                        "xtream_id": 101,
+                        "title": "Film du PC",
+                        "added_at": "2026-12-20 10:00:00"
+                    },
+                    "at": 1797760800000,
+                    "by": "pc-1"
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-backup-lists.ts b/apps/web/src/app/phone-firebase/phone-backup-lists.ts
+index fe1055e..f0015fb 100644
+--- a/apps/web/src/app/phone-firebase/phone-backup-lists.ts
++++ b/apps/web/src/app/phone-firebase/phone-backup-lists.ts
+@@ -13,7 +13,7 @@ export type PhoneListName = 'favorites' | 'recently_viewed' | 'hidden_groups';
+ 
+ /** An item may be a channel's address, with a password in it: hashed. */
+ export const listSeenKey = (name: PhoneListName, key: string): string =>
+-    `list/${name}/${textHash(key)}`;
++    `list/${name}/${key}`;
+ 
+ /** `remote` undefined: Firebase says nothing of this list, the phone's stays. */
+ export function unitedList<T>(

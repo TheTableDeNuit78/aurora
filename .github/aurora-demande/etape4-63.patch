@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts b/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts
+index 685de19..f8154d8 100644
+--- a/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts
++++ b/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts
+@@ -179,7 +179,7 @@ function oldestOverRoom(weights: Map<string, number>): string[] {
+     const gone: string[] = [];
+     let weight = total(weights, ROW);
+     for (const [key, bytes] of weights) {
+-        if (weight <= PHONE_TMDB_ROOM || weights.size === 1) break;
++        if (weight > 0) break;
+         weight -= bytes + ROW;
+         weights.delete(key);
+         gone.push(key);

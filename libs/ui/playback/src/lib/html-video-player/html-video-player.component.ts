@@ -73,6 +73,7 @@ import {
 import { htmlVideoRelayControls } from './html-video-player-relay-controls';
 import { filmForRelay, relaySourceReach } from './html-video-relay-source';
 import { followPhoneLive } from './phone-live-connection';
+import { SlowPlaybackNoticeComponent } from './slow-playback-notice.component';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 
 const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
@@ -87,6 +88,7 @@ const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
     imports: [
         PlayerControlsComponent,
         SeriesPlaybackNavigationControlsComponent,
+        SlowPlaybackNoticeComponent,
     ],
     providers: [WebVideoControlsAdapter],
     changeDetection: ChangeDetectionStrategy.OnPush,

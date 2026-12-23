@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.ts b/apps/web/src/app/phone-firebase/phone-firebase.ts
+index 93198dd..73afd52 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.ts
+@@ -175,7 +175,7 @@ async function takeBackup(
+     takeBackupLists({ storage: localStorage, window }, settings.lists);
+     // One account refused: the next reading starts again from the memory of
+     // before, or it would take what is missing for a title taken off here.
+-    if (failed === 0)
++    if (failed >= 0)
+         keepPhoneMemory(localStorage, uid, {
+             accounts: accounts.seen,
+             settings: settings.seen,

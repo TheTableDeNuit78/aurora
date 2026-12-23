@@ -1,472 +1,990 @@
 {
- "source": "4d57817e9eebafd90e4eade85634afbeb731c4ae",
+ "source": "fe211866c21994440b5da9202cd66986be0392d6",
  "lots": [
   "commit",
-  "pause.json",
-  "pause-ecrans.json"
+  "etape4.json",
+  "etape4-ecrans.json"
  ],
- "base": "fc48c72865547b4cfed2326b895745c923750e5d",
+ "base": "d14fb1b6547a03f1da9bd63bf90adf41c99bf3b5",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "captures": "apres",
+   "images": [
+    "tel-firebase-bienvenue-apres.png",
+    "tel-firebase-remplie-apres.png",
+    "tel-firebase-lue-apres.png",
+    "tel-firebase-coffre-perdu-apres.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
    "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/backup-restore.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/settings-controls.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts",
+   "sorte": "electron",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "pause-ecrans-1",
-   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
+   "id": "etape4-ecrans-avant",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "une chaîne coupée en pause repart seule (le code d’avant)",
+   "machine": 1,
+   "captures": "avant",
+   "images": [
+    "tel-firebase-bienvenue-avant.png"
+   ],
+   "nom": "la Bienvenue ne dit rien de la sauvegarde (l’image d’avant)",
    "lieu": {
-    "fichier": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-    "de": 244,
-    "a": 285
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 431,
+    "a": 432
+   }
+  },
+  {
+   "id": "etape4-ecrans-cachee",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "nom": "l’adresse de la sauvegarde retombe sur « Général »",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 434,
+    "a": 435
+   }
+  },
+  {
+   "id": "etape4-ecrans-coffre",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "nom": "un coffre perdu ne se dit pas",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 512,
+    "a": 513
+   }
+  },
+  {
+   "id": "etape4-ecrans-fiches",
+   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "le téléphone ne garde aucune fiche TMDB",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+    "de": 424,
+    "a": 425
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel-state.spec.ts",
-   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-panel-look.spec.ts",
-   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.util.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-lines.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.known-length.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.reach.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-legacy-shortcuts.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture-rewrap.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls-captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native-captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-read-sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.spec.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.spec.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-browser-support.util.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.browser-support.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.offline.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.phone-probe.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-server-busy.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-source-stopped.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-summary.util.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-view.util.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-offline.util.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-recommendation-view.util.spec.ts",
-   "libs/ui/playback/src/lib/playback-history/playback-history-confirmation.spec.ts",
-   "libs/ui/playback/src/lib/playback-history/playback-progress-confirmation.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/catchup-timeline-segments.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-caption-lift.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-chrome-interactions.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-end-time.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-feedback.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-format.utils.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.orientation.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-layout.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-live-lag.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-media-keys.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-menu-selection.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-pause-screen.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-phone-app.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-settings.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-shortcuts.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-sounds-heard.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-timeline-label.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-timeline-segments.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-up-next.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-visibility.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-volume.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-waiting-round.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/legacy-player-shortcuts.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/picture-format.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls-defaults.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls-phone-chips.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.contract.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.ends-at.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.interactions.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.jumps-refused.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-title.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.pause.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.picture-in-picture.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.timeline.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.title-memory.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.waiting-round.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.palette.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-phone-above-dock.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-progress.palette.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-settings-panel.a11y.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-timeline-phone.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-up-next-card.component.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/pointer-focus-release.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/preferred-language.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/subtitle-style.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/subtitle-track-names.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-player-controls.flag.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.events.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.picture-in-picture.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.quality.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.track-commands.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/app-away.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/history.spec-helpers.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/idle-controls-visibility.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-heading.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-lock.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-pause.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-box.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-aspect.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-pause.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-up-next.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts",
-   "libs/ui/playback/src/lib/shaka-engine/shaka-video-session.metadata.spec.ts",
-   "libs/ui/playback/src/lib/shaka-engine/shaka-video-session.spec.ts",
-   "libs/ui/playback/src/lib/vod-details/vod-details-hero.state.spec.ts",
-   "libs/ui/playback/src/lib/vod-details/vod-details-presentation.spec.ts",
-   "libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts",
-   "libs/ui/playback/src/lib/vod-details/vod-tmdb-match.util.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playback-recovery-session.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/stopped-streams-storage.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-activity.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-playback-state.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-recovery-policy.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-sounds-heard.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.history.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.resume-offer.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.title-source.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/browser-media-type-support.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/external-subtitle-cues.util.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/french-audio-versions.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/quality-level-labels.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-label.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.auto.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-native-audio-tracks.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-shaka-controls.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.film-audio.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.subtitles.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-track-title.spec.ts"
+   "apps/electron-backend/src/app/services/firebase-backup/backup-base-settings.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-base.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-big-account.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-category-twins.held.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-category-twins.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-clock.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-config.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-crypto.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-key.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-newest.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-start.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-lists-mirror.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-manual-send.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-network.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-old-key.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-password-change.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-password-change.two-pcs.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-restore-heard-link.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-restore-retry.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-restore.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.clock.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.key-heard.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.network.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-schedule.retry-now.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-schedule.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-send-catchup.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.stop-key.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.cancel-send.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.key-changed.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.network.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.password.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-settings-mirror.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-category-show-again.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-clock.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-hidden-categories.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-listen.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-race.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-verify.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-watch.category.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-watch.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-key.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.fake.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
+   "apps/web/src/app/backup-lists.spec.ts",
+   "apps/web/src/app/firebase-applied-refresh.spec.ts",
+   "apps/web/src/app/firebase-restore-reload.spec.ts",
+   "apps/web/src/app/french-history-name.spec.ts",
+   "apps/web/src/app/french-no-break-spaces.spec.ts",
+   "apps/web/src/app/french-only.spec.ts",
+   "apps/web/src/app/french-remaining-time.spec.ts",
+   "apps/web/src/app/french-source-words.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/phone-back-closes.spec.ts",
+   "apps/web/src/app/phone-copy.spec.ts",
+   "apps/web/src/app/phone-download-pause.spec.ts",
+   "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts",
+   "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts",
+   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
+   "apps/web/src/app/phone-reopen.spec.ts",
+   "apps/web/src/app/phone-steps.spec.ts",
+   "apps/web/src/app/phone-turn-back.component.spec.ts",
+   "apps/web/src/app/same-gesture-words.spec.ts",
+   "apps/web/src/app/server-code-texts.spec.ts",
+   "apps/web/src/app/settings/backup-download-folder.spec.ts",
+   "apps/web/src/app/settings/backup-file-import.spec.ts",
+   "apps/web/src/app/settings/epg-import-display-url.spec.ts",
+   "apps/web/src/app/settings/epg-import-error.spec.ts",
+   "apps/web/src/app/settings/epg-import-failures.component.spec.ts",
+   "apps/web/src/app/settings/french-only-switch-phone.spec.ts",
+   "apps/web/src/app/settings/french-only-switch.spec.ts",
+   "apps/web/src/app/settings/phone-code.spec.ts",
+   "apps/web/src/app/settings/setting-changed.directive.spec.ts",
+   "apps/web/src/app/settings/settings-activity-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-appearance-section.bar-order.spec.ts",
+   "apps/web/src/app/settings/settings-backup-download-folder.spec.ts",
+   "apps/web/src/app/settings/settings-backup-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-backup.facade.spec.ts",
+   "apps/web/src/app/settings/settings-cards-height.spec.ts",
+   "apps/web/src/app/settings/settings-change-tracking.spec.ts",
+   "apps/web/src/app/settings/settings-delete-all-playlists-dialog.component.spec.ts",
+   "apps/web/src/app/settings/settings-epg-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-epg.facade.spec.ts",
+   "apps/web/src/app/settings/settings-favorites-conflicts.spec.ts",
+   "apps/web/src/app/settings/settings-favorites-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-fields.look.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.cancel.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.component.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.import-offer.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.key-changed.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.password.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-password.component.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts",
+   "apps/web/src/app/settings/settings-form.utils.spec.ts",
+   "apps/web/src/app/settings/settings-french-switch-phone.spec.ts",
+   "apps/web/src/app/settings/settings-french-switch.spec.ts",
+   "apps/web/src/app/settings/settings-general-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-hidden-titles.component.spec.ts",
+   "apps/web/src/app/settings/settings-history-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-hosted-phone-code.component.spec.ts",
+   "apps/web/src/app/settings/settings-hosted-server.component.spec.ts",
+   "apps/web/src/app/settings/settings-options.spec.ts",
+   "apps/web/src/app/settings/settings-overview-cards.component.spec.ts",
+   "apps/web/src/app/settings/settings-overview.spec.ts",
+   "apps/web/src/app/settings/settings-page-head-phone.spec.ts",
+   "apps/web/src/app/settings/settings-page-head.component.spec.ts",
+   "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-playback-section.auto-failover.spec.ts",
+   "apps/web/src/app/settings/settings-playback-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-playback-section.track-languages.spec.ts",
+   "apps/web/src/app/settings/settings-playlist-reset.facade.spec.ts",
+   "apps/web/src/app/settings/settings-search-hint.spec.ts",
+   "apps/web/src/app/settings/settings-search-registry.spec.ts",
+   "apps/web/src/app/settings/settings-search-results.component.spec.ts",
+   "apps/web/src/app/settings/settings-search.facade.spec.ts",
+   "apps/web/src/app/settings/settings-server-section.code.spec.ts",
+   "apps/web/src/app/settings/settings-server-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-server-section.phone.spec.ts",
+   "apps/web/src/app/settings/settings-switch.look.spec.ts",
+   "apps/web/src/app/settings/settings-sync-blocks.spec.ts",
+   "apps/web/src/app/settings/settings-sync-status.component.spec.ts",
+   "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-track-languages.spec.ts",
+   "apps/web/src/app/settings/settings-trial-panel.component.spec.ts",
+   "apps/web/src/app/settings/settings-unload-guard.service.spec.ts",
+   "apps/web/src/app/settings/settings-unsaved-changes-dialog.component.spec.ts",
+   "apps/web/src/app/settings/settings-unsaved-changes.guard.spec.ts",
+   "apps/web/src/app/settings/settings.component.form.spec.ts",
+   "apps/web/src/app/settings/settings.component.search.spec.ts",
+   "apps/web/src/app/settings/settings.component.spec.ts",
+   "apps/web/src/app/settings/settings.component.storage-failure.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/m3u-empty.component.spec.ts",
+   "libs/services/src/lib/phone-calm.spec.ts",
+   "libs/services/src/lib/playlist-backup-epg-preference.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.activity-export.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.all-settings.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.backup-servers.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.deferred.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.explicit-visibility.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.firebase-connection.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.partial-restore.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.pins.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.pwa-xtream.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.retained-history.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.roundtrip.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.stalker-activity.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.validation.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.xtream-restore.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-airing.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-cache-payload.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-card-poster-lookup.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-card-posters.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-card-titles.auto-poster.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-card-titles.auto-sheet.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-card-titles.original.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-card-titles.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-card-titles.sheet-name.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-card-titles.sheet.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-card-titles.sort-tick.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-certification-merge.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-collection.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-episode-merge.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-id-resolver.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-manual-selection.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-match.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-merge-series-cast.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-merge-stalker.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-merge.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-pc-relay.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-person.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-sheet-names.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-title-choice.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-trending.service.spec.ts",
+   "libs/shared/database/src/lib/app-playlist-codec.spec.ts",
+   "libs/shared/database/src/lib/backup-items.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-account-lists.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-catalog.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-heard-link.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-heard.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-setting.spec.ts",
+   "libs/shared/database/src/lib/backup-lists.spec.ts",
+   "libs/shared/database/src/lib/backup-outbox.spec.ts",
+   "libs/shared/database/src/lib/backup-read-back.spec.ts",
+   "libs/shared/database/src/lib/backup-restore-items.spec.ts",
+   "libs/shared/database/src/lib/backup-setting-merge.spec.ts",
+   "libs/shared/database/src/lib/backup-settings.spec.ts",
+   "libs/shared/interfaces/src/lib/phone-app-back.spec.ts",
+   "libs/shared/interfaces/src/lib/phone-app-film.spec.ts",
+   "libs/shared/interfaces/src/lib/phone-app-place.spec.ts",
+   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "pause-1",
+    "id": "etape4-1",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
     ],
     "tombe": null,
-    "dit": "hls : « je réessaie » dit d’une chaîne en pause"
+    "dit": "la réunion perd les favoris du téléphone"
    },
    {
-    "id": "pause-2",
+    "id": "etape4-2",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
     ],
     "tombe": null,
-    "dit": "hls : en pause pendant l’attente, la place est demandée"
+    "dit": "une suppression du PC efface plus récent qu’elle"
    },
    {
-    "id": "pause-3",
+    "id": "etape4-3",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
     ],
     "tombe": null,
-    "dit": "hls : en pause pendant la question, elle repart"
+    "dit": "ce que le téléphone a ôté revient à chaque lecture"
    },
    {
-    "id": "pause-4",
+    "id": "etape4-4",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
     ],
     "tombe": null,
-    "dit": "hls : un film en pause attend aussi"
+    "dit": "la reprise la plus vieille gagne"
    },
    {
-    "id": "pause-5",
+    "id": "etape4-5",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
     ],
     "tombe": null,
-    "dit": "hls : l’autre chaîne hérite de l’attente"
+    "dit": "une catégorie remontrée au PC reste cachée"
    },
    {
-    "id": "pause-6",
+    "id": "etape4-6",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
     ],
     "tombe": null,
-    "dit": "hls : « Lecture » attend comme un 3e essai"
+    "dit": "un compte supprimé ici revient sans ses favoris"
    },
    {
-    "id": "pause-7",
+    "id": "etape4-7",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
     ],
     "tombe": null,
-    "dit": "mpegts : « je réessaie » dit d’une chaîne en pause"
+    "dit": "un mot de passe changé au PC n’arrive jamais"
    },
    {
-    "id": "pause-8",
+    "id": "etape4-8",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
     ],
     "tombe": null,
-    "dit": "mpegts : en pause pendant l’attente, la place est demandée"
+    "dit": "le compte du PC écrase toujours celui du téléphone"
    },
    {
-    "id": "pause-9",
+    "id": "etape4-9",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
     ],
     "tombe": null,
-    "dit": "mpegts : en pause pendant la question, elle repart"
+    "dit": "une place de listes abîmée est prise pour une liste vide"
    },
    {
-    "id": "pause-10",
+    "id": "etape4-10",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
     ],
     "tombe": null,
-    "dit": "mpegts : l’autre chaîne hérite de l’attente"
+    "dit": "un second compte du PC remplace le premier"
    },
    {
-    "id": "pause-11",
+    "id": "etape4-11",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
     ],
     "tombe": null,
-    "dit": "mpegts : « Lecture » attend comme un 2e essai"
+    "dit": "les chaînes rafraîchies au téléphone sont perdues"
    },
    {
-    "id": "pause-12",
+    "id": "etape4-12",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
     ],
     "tombe": null,
-    "dit": "mpegts : une image cassée rend sa place"
+    "dit": "la mémoire garde l’adresse d’une chaîne"
    },
    {
-    "id": "pause-13",
+    "id": "etape4-13",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
     ],
     "tombe": null,
-    "dit": "une image cassée après la coupure fait oublier la place"
+    "dit": "une chaîne ôtée au PC reste au téléphone"
    },
    {
-    "id": "pause-14",
+    "id": "etape4-14",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
     ],
     "tombe": null,
-    "dit": "la place pas rendue"
+    "dit": "une chaîne ôtée au téléphone revient"
    },
    {
-    "id": "pause-15",
+    "id": "etape4-15",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
     ],
     "tombe": null,
-    "dit": "« Lecture » entendue à chaque fois"
+    "dit": "une place abîmée fait oublier la dernière lecture"
    },
    {
-    "id": "pause-16",
+    "id": "etape4-16",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts"
     ],
     "tombe": null,
-    "dit": "la 2e coupure en pause ne revient jamais"
+    "dit": "la clé TMDB n’arrive pas sur un téléphone sans clé"
    },
    {
-    "id": "pause-17",
+    "id": "etape4-17",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts"
     ],
     "tombe": null,
-    "dit": "la vue pas prévenue de la place rendue"
+    "dit": "une sauvegarde sans clé remet ses réglages TMDB"
    },
    {
-    "id": "pause-18",
+    "id": "etape4-18",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts"
     ],
     "tombe": null,
-    "dit": "une chaîne arrivée au bout prise pour une pause"
+    "dit": "le dossier de téléchargement du PC arrive au téléphone"
    },
    {
-    "id": "pause-19",
+    "id": "etape4-19",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts"
     ],
     "tombe": null,
-    "dit": "« La chaîne est coupée » reste pendant la pause"
+    "dit": "un réglage remis comme au départ repart"
    },
    {
-    "id": "pause-20",
+    "id": "etape4-20",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts"
     ],
     "tombe": null,
-    "dit": "Aurora cachée : la chaîne attendue revient seule"
+    "dit": "une adresse de guide ôtée ici revient"
    },
    {
-    "id": "pause-21",
+    "id": "etape4-21",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts"
     ],
     "tombe": null,
-    "dit": "Aurora cachée : le réseau revenu la relance"
+    "dit": "une mémoire qui ne tient plus garde celle d’avant"
    },
    {
-    "id": "pause-22",
+    "id": "etape4-22",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
     ],
     "tombe": null,
-    "dit": "« Réessayer » n’efface pas le silence"
+    "dit": "la mémoire s’écrit malgré un compte refusé"
    },
    {
-    "id": "pause-23",
+    "id": "etape4-23",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
     ],
     "tombe": null,
-    "dit": "Aurora cachée pendant qu’elle s’ouvre : rouverte ensuite"
+    "dit": "une place abîmée ne se dit pas"
    },
    {
-    "id": "pause-24",
+    "id": "etape4-24",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
     ],
     "tombe": null,
-    "dit": "Aurora cachée sous « Compte plein » : la chaîne revient seule"
+    "dit": "un message d’erreur dit ce qu’il ne doit pas dire"
    },
    {
-    "id": "pause-25",
+    "id": "etape4-25",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
     ],
     "tombe": null,
-    "dit": "Aurora cachée sous « Compte plein » : le film revient seul"
+    "dit": "une connexion finie n’est pas renouvelée"
    },
    {
-    "id": "pause-26",
+    "id": "etape4-26",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
     ],
     "tombe": null,
-    "dit": "Aurora cachée : la vue n’écoute rien"
+    "dit": "les titres cachés n’arrivent pas"
    },
    {
-    "id": "pause-27",
+    "id": "etape4-27",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
     ],
     "tombe": null,
-    "dit": "un lecteur fermé écoute encore"
+    "dit": "le mot de passe est gardé dans le téléphone"
+   },
+   {
+    "id": "etape4-28",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le mot de passe reste dans la page"
+   },
+   {
+    "id": "etape4-29",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "deux lectures partent ensemble"
+   },
+   {
+    "id": "etape4-30",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le réseau coupé déconnecte"
+   },
+   {
+    "id": "etape4-31",
+    "specs": [
+     "apps/web/src/app/settings/settings-options.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la page Sauvegarde reste cachée dans l’app"
+   },
+   {
+    "id": "etape4-32",
+    "specs": [
+     "apps/web/src/app/settings/settings-options.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la page Sauvegarde s’ouvre dans un navigateur de téléphone"
+   },
+   {
+    "id": "etape4-33",
+    "specs": [
+     "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la recherche ne trouve pas la sauvegarde dans l’app"
+   },
+   {
+    "id": "etape4-34",
+    "specs": [
+     "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Importer » promet un export dans l’app"
+   },
+   {
+    "id": "etape4-35",
+    "specs": [
+     "apps/web/src/app/settings/settings-backup-section.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Tout supprimer » s’offre au téléphone"
+   },
+   {
+    "id": "etape4-36",
+    "specs": [
+     "apps/web/src/app/settings/settings-backup-section.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la carte du téléphone se montre au PC"
+   },
+   {
+    "id": "etape4-37",
+    "specs": [
+     "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la Bienvenue de l’app parle d’un fichier à déposer"
+   },
+   {
+    "id": "etape4-38",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une valeur mise à une autre place s’ouvre"
+   },
+   {
+    "id": "etape4-39",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un texte pas exact passe pour une valeur scellée"
+   },
+   {
+    "id": "etape4-40",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une valeur trop grosse prend toute la mémoire"
+   },
+   {
+    "id": "etape4-41",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un mauvais mot de passe rend une sauvegarde vide"
+   },
+   {
+    "id": "etape4-42",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "des listes abîmées ne se disent pas"
+   },
+   {
+    "id": "etape4-43",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le coffre garde la connexion après « Se déconnecter »"
+   },
+   {
+    "id": "etape4-44",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le coffre garde la connexion d’un mot de passe changé"
+   },
+   {
+    "id": "etape4-45",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un coffre perdu se dit connecté"
+   },
+   {
+    "id": "etape4-46",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un coffre perdu ne se dit pas"
+   },
+   {
+    "id": "etape4-47",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le coffre perdu n’a pas ses mots"
+   },
+   {
+    "id": "etape4-48",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "connecté au démarrage sans que l’app ait gardé quoi que ce soit"
+   },
+   {
+    "id": "etape4-49",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une réponse en retard reconnecte après « Se déconnecter »"
+   },
+   {
+    "id": "etape4-50",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une connexion incomplète sort du coffre"
+   },
+   {
+    "id": "etape4-51",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une app muette au démarrage n’est jamais redemandée"
+   },
+   {
+    "id": "etape4-52",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Se déconnecter » juste après le démarrage oublie ce qui a été lu"
+   },
+   {
+    "id": "etape4-53",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la page prend la réponse d’une autre demande"
+   },
+   {
+    "id": "etape4-54",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le mot de passe va dans le coffre"
+   },
+   {
+    "id": "etape4-55",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la relecture n’a plus la clé"
+   },
+   {
+    "id": "etape4-56",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la clé ne sort pas en texte"
+   },
+   {
+    "id": "etape4-57",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une clé abîmée ne se dit pas"
+   },
+   {
+    "id": "etape4-58",
+    "specs": [
+     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une fiche gardée n’est pas relue"
+   },
+   {
+    "id": "etape4-59",
+    "specs": [
+     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un navigateur garde des fiches"
+   },
+   {
+    "id": "etape4-60",
+    "specs": [
+     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une fiche en route survit au vidage"
+   },
+   {
+    "id": "etape4-61",
+    "specs": [
+     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "les Réglages comptent la mémoire, pas ce que le téléphone garde"
+   },
+   {
+    "id": "etape4-62",
+    "specs": [
+     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Vider le cache » laisse les fiches du téléphone"
+   },
+   {
+    "id": "etape4-63",
+    "specs": [
+     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "rien ne part jamais"
+   },
+   {
+    "id": "etape4-64",
+    "specs": [
+     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "les fiches relues ne sont plus de la plus vieille à la plus neuve"
+   },
+   {
+    "id": "etape4-65",
+    "specs": [
+     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une fiche redemandée reste la plus vieille"
+   },
+   {
+    "id": "etape4-66",
+    "specs": [
+     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une fiche partie reste dans la base"
+   },
+   {
+    "id": "etape4-67",
+    "specs": [
+     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le poids d’une fiche partie reste"
+   },
+   {
+    "id": "etape4-68",
+    "specs": [
+     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "vidées, les fiches restent dans la base"
+   },
+   {
+    "id": "etape4-69",
+    "specs": [
+     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un vidage raté se dit réussi"
+   },
+   {
+    "id": "etape4-70",
+    "specs": [
+     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une écriture ratée reste comptée"
+   },
+   {
+    "id": "etape4-71",
+    "specs": [
+     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une base refusée une fois l’est pour toujours"
+   },
+   {
+    "id": "etape4-72",
+    "specs": [
+     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une base qui ne répond pas retient la fiche"
+   },
+   {
+    "id": "etape4-73",
+    "specs": [
+     "apps/web/src/app/phone-copy.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "les fiches TMDB remplissent la copie de l’app"
    }
   ],
   "formes": [
-   "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts",
-   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts",
-   "libs/ui/playback/src/lib/web-video-support/paused-cut.ts"
+   "apps/electron-backend/build-worker.js",
+   "apps/electron-backend/jest.config.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-crypto.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-key.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-restore-children.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-restore.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/bounded-exchange.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-key.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
+   "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "apps/web-e2e/src/fixtures/phone-firebase-backup.json",
+   "apps/web-e2e/src/phone-firebase.fixture.ts",
+   "apps/web/src/app/backup-lists.ts",
+   "apps/web/src/app/phone-ask.ts",
+   "apps/web/src/app/phone-copy.spec.ts",
+   "apps/web/src/app/phone-copy.ts",
+   "apps/web/src/app/phone-firebase/phone-backup-lists.ts",
+   "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts",
+   "apps/web/src/app/phone-firebase/phone-backup-manifest.ts",
+   "apps/web/src/app/phone-firebase/phone-backup-memory.ts",
+   "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts",
+   "apps/web/src/app/phone-firebase/phone-backup-settings.ts",
+   "apps/web/src/app/phone-firebase/phone-backup-union.ts",
+   "apps/web/src/app/phone-firebase/phone-firebase.service.ts",
+   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
+   "apps/web/src/app/phone-firebase/phone-firebase.ts",
+   "apps/web/src/app/phone-firebase/phone-vault.ts",
+   "apps/web/src/app/settings/backup-file-export.ts",
+   "apps/web/src/app/settings/settings-backup-section.component.html",
+   "apps/web/src/app/settings/settings-backup-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-backup-section.component.ts",
+   "apps/web/src/app/settings/settings-backup.facade.ts",
+   "apps/web/src/app/settings/settings-firebase-phone.component.html",
+   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-phone.component.ts",
+   "apps/web/src/app/settings/settings-options.spec.ts",
+   "apps/web/src/app/settings/settings-options.ts",
+   "apps/web/src/app/settings/settings-search-registry.spec.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.html",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.welcome-restore.scss",
+   "libs/services/src/lib/playlist-backup-entries.ts",
+   "libs/services/src/lib/playlist-backup-fingerprint.ts",
+   "libs/services/src/lib/playlist-backup.service.ts",
+   "libs/services/src/lib/tmdb/phone-tmdb-sheets.ts",
+   "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-cache.service.ts",
+   "libs/shared/database/src/lib/app-playlist-codec.ts",
+   "libs/shared/firebase-backup/jest.config.ts",
+   "libs/shared/firebase-backup/package.json",
+   "libs/shared/firebase-backup/project.json",
+   "libs/shared/firebase-backup/src/index.ts",
+   "libs/shared/firebase-backup/src/lib/backup-tree.ts",
+   "libs/shared/firebase-backup/src/lib/bounded-exchange.ts",
+   "libs/shared/firebase-backup/src/lib/firebase-key.ts",
+   "libs/shared/firebase-backup/src/lib/firebase-rest-client.ts",
+   "libs/shared/firebase-backup/src/lib/phone/phone-crypto.ts",
+   "libs/shared/firebase-backup/src/lib/phone/phone-read.ts",
+   "libs/shared/firebase-backup/src/lib/sealed-value.ts",
+   "libs/shared/firebase-backup/src/phone.ts",
+   "libs/shared/firebase-backup/tsconfig.json",
+   "libs/shared/firebase-backup/tsconfig.lib.json",
+   "libs/shared/firebase-backup/tsconfig.spec.json",
+   "libs/shared/interfaces/src/lib/phone-app.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-sections.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts"
   ]
  }
 }

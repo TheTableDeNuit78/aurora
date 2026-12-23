@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index b99dfa0..1416d1b 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -149,7 +149,7 @@ export class PhoneFirebaseService {
+         keepInVault(window, connection).then(
+             (held) => {
+                 if (this.connection === connection)
+-                    this.keepProject({ ...this.project(), held });
++                    this.keepProject({ ...this.project(), held: true });
+             },
+             () => {
+                 // An app with no vault: the password is asked at each start.

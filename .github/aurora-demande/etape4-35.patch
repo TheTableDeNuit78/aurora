@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-backup-section.component.html b/apps/web/src/app/settings/settings-backup-section.component.html
+index fbb9b3a..9bbe159 100644
+--- a/apps/web/src/app/settings/settings-backup-section.component.html
++++ b/apps/web/src/app/settings/settings-backup-section.component.html
+@@ -184,7 +184,7 @@
+     <!-- The former Reset page: one destructive action, so it is this
+          page's last card rather than a page of its own. Never on a phone
+          held upright: linked to the PC, it would wipe its accounts (C395 c). -->
+-    @if (!phone()) {
++    @if (true) {
+         <section class="settings-section">
+             <div class="settings-section__header">
+                 <h3>{{ 'SETTINGS.RESET' | translate }}</h3>

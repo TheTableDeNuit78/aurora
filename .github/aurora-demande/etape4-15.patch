@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-backup-lists.ts b/apps/web/src/app/phone-firebase/phone-backup-lists.ts
+index fe1055e..bc50637 100644
+--- a/apps/web/src/app/phone-firebase/phone-backup-lists.ts
++++ b/apps/web/src/app/phone-firebase/phone-backup-lists.ts
+@@ -76,7 +76,7 @@ export function seenList<T>(
+     if (remote === undefined) {
+         // Not said this time (a damaged place): what was known stays known.
+         for (const key of Object.keys(before))
+-            if (key.startsWith(`list/${name}/`)) seen[key] = before[key];
++            if (key === name) seen[key] = before[key];
+         return seen;
+     }
+     for (const item of remote) seen[listSeenKey(name, keyOf(item))] = at;

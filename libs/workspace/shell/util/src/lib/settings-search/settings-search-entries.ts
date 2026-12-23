@@ -326,14 +326,25 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         descriptionKey: 'SETTINGS.TMDB_CACHE_DESCRIPTION',
         keywords: ['tmdb', 'cache', 'clear', 'storage'],
     },
-    // Backup's rows are not offered on a phone held upright, and « Serveur »
-    // is « Connexion au PC » there (see the sections).
+    // Backup's rows are not offered on a phone held upright, save the phone
+    // app's (it imports, it exports nothing yet), and « Serveur » is
+    // « Connexion au PC » there (see the sections).
+    {
+        id: 'firebase-backup',
+        section: 'backup',
+        labelKey: 'SETTINGS.FIREBASE_BACKUP.TITLE',
+        descriptionKey: 'SETTINGS.PHONE_FIREBASE.DESCRIPTION',
+        requires: ['phone-app'],
+        keywords: ['firebase', 'backup', 'restore', 'cloud', 'compte'],
+    },
     {
         id: 'import-export-data',
         section: 'backup',
         labelKey: 'SETTINGS.IMPORT_EXPORT_DATA',
+        phoneLabelKey: 'SETTINGS.IMPORT_DATA',
         descriptionKey: 'SETTINGS.IMPORT_EXPORT_DATA_DESCRIPTION',
-        requires: ['pc-layout'],
+        phoneDescriptionKey: 'SETTINGS.IMPORT_DATA_DESCRIPTION',
+        requires: ['backup-page'],
         keywords: ['backup', 'restore', 'import', 'export', 'migrate'],
     },
     {

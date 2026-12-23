@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts b/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts
+index 685de19..b8f6328 100644
+--- a/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts
++++ b/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts
+@@ -91,7 +91,6 @@ export class PhoneTmdbSheets {
+     ): Promise<{ readonly answer: T } | null> {
+         return new Promise((resolve) => {
+             const fail = () => {
+-                this.opening = null;
+                 resolve(null);
+             };
+             try {

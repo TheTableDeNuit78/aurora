@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index b99dfa0..1f69e70 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -29,7 +29,7 @@ const NO_PROJECT: PhoneFirebaseProject = {
+ };
+ 
+ /** After these, only the password opens the backup again. */
+-const ASKS_PASSWORD = ['signed-out', 'unreadable', 'denied', 'vault-lost'];
++const ASKS_PASSWORD = ['unreadable', 'denied', 'vault-lost'];
+ 
+ /**
+  * The phone app's own Firebase backup (the mobile app, 4.2 and 4.3): connected

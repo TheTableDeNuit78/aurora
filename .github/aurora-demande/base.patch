@@ -1,932 +1,3365 @@
-diff --git a/apps/web-e2e/src/hls-live-recovery.e2e.ts b/apps/web-e2e/src/hls-live-recovery.e2e.ts
-index 1e6b650a..da2c864e 100644
---- a/apps/web-e2e/src/hls-live-recovery.e2e.ts
-+++ b/apps/web-e2e/src/hls-live-recovery.e2e.ts
-@@ -54,10 +54,9 @@ test.skip(
-  * while `state.down`, the provider does not answer at all.
-  */
- async function routeLiveChannel(page: Page) {
--    const state = { refuse: 0, refused: 0, down: false, asked: 0 };
-+    const state = { refuse: 0, refused: 0, down: false };
-     const startedAt = Date.now();
-     await page.route(`${origin}/**`, async (route) => {
--        state.asked++;
-         if (state.down) return route.abort('connectionrefused');
-         if (!new URL(route.request().url()).pathname.endsWith('.m3u8')) {
-             return route.fulfill({ contentType: 'video/mp2t', body: segment });
-@@ -154,7 +153,7 @@ const currentTime = (video: ReturnType<Page['locator']>) =>
- test('@web a live channel whose playlist is refused: for a few seconds while it plays it comes back without the failure panel, before it ever played it shows it', async ({
-     page,
- }, testInfo) => {
--    test.setTimeout(330_000);
-+    test.setTimeout(240_000);
-     const state = await routeLiveChannel(page);
-     const video = await startChannel(page);
-     const listUrl = page.url();
-@@ -239,50 +238,6 @@ test('@web a live channel whose playlist is refused: for a few seconds while it
-         });
-     });
+diff --git a/apps/electron-backend/build-worker.js b/apps/electron-backend/build-worker.js
+index 73dc4e45..63ca6ff4 100644
+--- a/apps/electron-backend/build-worker.js
++++ b/apps/electron-backend/build-worker.js
+@@ -163,12 +163,6 @@ async function buildWorker() {
+                         __dirname,
+                         '../../libs/shared/interfaces/src/index.ts'
+                     ),
+-                    // The backup's places, read in the titles heard worker
+-                    // (backup-restore-children.ts).
+-                    '@iptvnator/shared/firebase-backup': path.join(
+-                        __dirname,
+-                        '../../libs/shared/firebase-backup/src/index.ts'
+-                    ),
+                     '@iptvnator/shared/m3u-utils': path.join(
+                         __dirname,
+                         '../../libs/shared/m3u-utils/src/index.ts'
+diff --git a/apps/electron-backend/jest.config.ts b/apps/electron-backend/jest.config.ts
+index 282dc6ed..94934144 100644
+--- a/apps/electron-backend/jest.config.ts
++++ b/apps/electron-backend/jest.config.ts
+@@ -2,10 +2,6 @@ export default {
+     displayName: 'electron-backend',
+     preset: '../../jest.preset.js',
+     testEnvironment: 'node',
+-    // The backup is read back with the phone's code: its hashes are ESM.
+-    transformIgnorePatterns: [
+-        'node_modules/(?!@noble/hashes/|\\.pnpm/@noble\\+hashes@)',
+-    ],
+     transform: {
+         '^.+\\.[tj]s$': [
+             'ts-jest',
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-crypto.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-crypto.ts
+index 69293ff9..8dbd7c6f 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-crypto.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-crypto.ts
+@@ -23,32 +23,30 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+ import { promisify } from 'node:util';
+ import { Worker } from 'node:worker_threads';
+ import { deflateRaw, deflateRawSync, inflateRawSync } from 'node:zlib';
+-import {
+-    BACKUP_IV_BYTES,
+-    BACKUP_KEY_BYTES,
+-    BACKUP_KEY_CHECK_PLACE,
+-    BACKUP_KEY_CHECK_TEXT,
+-    BACKUP_MAX_OPENED_BYTES,
+-    BACKUP_SALT_BYTES,
+-    BACKUP_TAG_BYTES,
+-    BackupCryptoError,
+-    checkedKeyParams,
+-    joinedParts,
+-    sealedPlaceText,
+-} from '@iptvnator/shared/firebase-backup';
+-import type {
+-    BackupKeyParams,
+-    SealedValue,
+-} from '@iptvnator/shared/firebase-backup';
  
--    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8. jest holds its rules, its pause made
--    // up (`html-video-player.component.hls-recovery.spec.ts`); here, a real one.
--    await test.step('cut while he has it paused, it stays so in silence, and « Lecture » brings it back', async () => {
--        const button = page.locator('[data-test-id="player-controls-play"]');
--        await page
--            .locator('app-html-video-player')
--            .hover({ position: { x: 40, y: 40 } });
--        await button.click();
--        const paused = () => video.evaluate((v: HTMLVideoElement) => v.paused);
--        await expect.poll(paused).toBe(true);
--        const { playingAfterEmptied } = await counters(page);
--
--        // Its engine asks for its playlist every six seconds, and tried again
--        // every eight at most: ten without a request, nothing tries any more.
--        state.down = true;
--        let asked = -1;
--        await expect
--            .poll(
--                () => {
--                    const before = asked;
--                    asked = state.asked;
--                    return asked === before;
--                },
--                { timeout: 90_000, intervals: [10_000] }
--            )
--            .toBe(true);
--        state.down = false;
--        await page.waitForTimeout(9_000);
--        expect(state.asked).toBe(asked);
--        expect(await paused()).toBe(true);
--
--        await button.click();
--        await expect
--            .poll(async () => (await counters(page)).playingAfterEmptied, {
--                timeout: 30_000,
--            })
--            .toBeGreaterThan(playingAfterEmptied);
--        const resumedAt = await currentTime(video);
--        await expect
--            .poll(() => currentTime(video), { timeout: 15_000 })
--            .toBeGreaterThan(resumedAt + 1.5);
--        expect((await counters(page)).failurePanelSeen).toBe(false);
--    });
--
-     await test.step('down for longer, it says so, and comes back by itself once the provider answers (IDEE-46)', async () => {
-         await page.evaluate(() =>
-             localStorage.setItem('iptvnator:preferred-language', 'fr')
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
-index e96f2e13..1da67ac0 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
-@@ -464,16 +464,13 @@ export class HtmlVideoElementSession {
-                 : report.currentTime,
-             durationSeconds: report.duration,
-             positionBuffered: isBuffered(video.buffered, video.currentTime),
--            ...(this.pausedByHand() ? { paused: true as const } : {}),
-+            // The element is paused at its end too: nobody paused it.
-+            ...(this.played && video.paused && !video.ended
-+                ? { paused: true as const }
-+                : {}),
-         };
-     }
+-// The shape and the bounds, shared with the app of the phone
+-// (`sealed-value.ts` of the library); importers keep this path.
+-export { BackupCryptoError } from '@iptvnator/shared/firebase-backup';
+-export type {
+-    BackupCryptoErrorCode,
+-    BackupKeyParams,
+-    SealedValue,
+-} from '@iptvnator/shared/firebase-backup';
++export interface BackupKeyParams {
++    readonly v: 1;
++    /** 16 random bytes, base64. */
++    readonly salt: string;
++    readonly n: number;
++    readonly r: number;
++    readonly p: number;
++}
++
++/** A sealed value as it is stored, each part in base64. */
++export interface SealedValue {
++    readonly v: 1;
++    readonly iv: string;
++    readonly tag: string;
++    /** In parts past `SEAL_PART_CHARS` (3R-FIREBASE-M3U-TROP-GROSSE-F4). */
++    readonly data: string | readonly string[];
++    /**
++     * Deflated before it was sealed (raw deflate). Not bound to the tag: taken
++     * off, the opened bytes are no JSON; set on a value not deflated, they do
++     * not inflate — either way `unreadable`.
++     */
++    readonly z?: 1;
++}
  
--    /** The element is paused at its end too: nobody paused it. */
--    pausedByHand(): boolean {
--        const { video } = this.config;
--        return this.played && video.paused && !video.ended;
--    }
--
-     play(): void {
-         const playPromise = this.config.video.play();
-         if (playPromise === undefined) {
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
-index df0a5069..5252c490 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
-@@ -2,7 +2,6 @@ import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
- import { HlsFatalRecovery } from '../web-video-support/hls-fatal-recovery';
- import { HLS_LIVE_HELD } from '../web-video-support/hls-live-held';
- import { hlsWorkerConfig } from '../web-video-support/hls-worker-config';
--import { PausedCut } from '../web-video-support/paused-cut';
- import type { HtmlVideoMpegTsConfig } from './html-video-mpegts';
- import {
-     emitFatalHlsPlaybackError,
-@@ -39,7 +38,6 @@ export class HtmlVideoHls {
-             play: () => this.config.play(),
-             onReconnecting: () => this.config.onReconnecting?.(),
-             askPlace: this.config.askPlace?.(),
--            pausedCut: new PausedCut(this.config),
-         });
-         // A replaced engine's late events are not the channel's.
-         hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
-index 87c2612a..af0d122f 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
-@@ -2,7 +2,6 @@ import mpegts from 'mpegts.js';
- import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
- import { secondsPlayed } from '../web-video-support/hls-fatal-recovery';
- import { MpegTsLiveRecovery } from '../web-video-support/mpegts-live-recovery';
--import { PausedCut } from '../web-video-support/paused-cut';
- import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
- import { emitMpegTsPlaybackError } from './html-video-player-diagnostics';
- 
-@@ -16,10 +15,6 @@ export interface HtmlVideoMpegTsConfig {
-     readonly onReconnecting?: () => void;
-     /** The question before each restart, read when a channel starts. */
-     readonly askPlace?: () => AskPlaceBeforeRestart | null;
--    /** Somebody paused what was playing ({@link PausedCut}). */
--    readonly paused: () => boolean;
--    /** Cut in pause, a channel gives its place up until « Lecture ». */
--    readonly onHeld?: () => void;
+ /** Electron's `safeStorage`, or a stand-in in the essays. */
+ export interface SecretBox {
+@@ -59,8 +57,29 @@ export interface SecretBox {
+     getSelectedStorageBackend?(): string;
  }
  
- /** What a stream the provider closed for good tells the panel. */
-@@ -66,7 +61,6 @@ export class HtmlVideoMpegTs {
-             secondsPlayed: () => secondsPlayed(this.config.video()),
-             onReconnecting: () => this.config.onReconnecting?.(),
-             askPlace: this.config.askPlace?.(),
--            pausedCut: new PausedCut(this.config),
-         });
-         this.startEngine(url, beforeLoad);
-     }
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts
-index 7131bf2d..102b0a23 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts
-@@ -47,16 +47,6 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
-         return { ...rendered, hls: hlsInstances[0], issues };
-     }
++export type BackupCryptoErrorCode = 'unreadable' | 'bad-params';
++
++export class BackupCryptoError extends Error {
++    readonly code: BackupCryptoErrorCode;
++
++    constructor(code: BackupCryptoErrorCode) {
++        super(`Backup encryption: ${code}`);
++        this.name = 'BackupCryptoError';
++        this.code = code;
++    }
++}
++
++const KEY_BYTES = 32;
++const IV_BYTES = 12;
++const TAG_BYTES = 16;
++const SALT_BYTES = 16;
+ /** 32 MiB, about 50 ms: once per sign-in, the key is then kept by the OS. */
+ const DEFAULT_N = 32768;
++const MIN_N = 16384;
++const MAX_N = 1048576;
++/** scrypt takes about 128 · N · r bytes; more is no backup of ours. */
++const MAX_SCRYPT_MEMORY = 256 * 1024 * 1024;
++const AAD_PREFIX = 'aurora-backup-v1:';
  
--    /** It played, then somebody paused it: jsdom's element does neither. */
--    function setPaused(video: HTMLVideoElement, paused: boolean): void {
--        video.dispatchEvent(new Event('playing'));
--        Object.defineProperty(video, 'paused', {
--            configurable: true,
--            get: () => paused,
--        });
--        video.dispatchEvent(new Event(paused ? 'pause' : 'play'));
--    }
--
-     it('reloads a playing live channel whose segment answered 404, without the failure panel', () => {
-         const { component, hls, issues } = playLive();
-         const reconnecting = jest.fn();
-@@ -103,146 +93,6 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
-         expect(hls.loadSource).not.toHaveBeenCalled();
+ /**
+  * 3R-FIREBASE-M3U-TROP-GROSSE-F4: from this much JSON, a value is deflated
+@@ -78,7 +97,11 @@ export const SEAL_DEFLATE_FROM_BYTES = 256 * 1024;
+  * base64 on its own.
+  */
+ export const SEAL_PART_CHARS = 8 * 1024 * 1024;
++/** What a deflated value may open to, at most: a damaged backup never takes the memory. */
++const MAX_OPENED_BYTES = 512 * 1024 * 1024;
+ const deflateRawAsync = promisify(deflateRaw);
++const KEY_CHECK_PLACE = 'key-check';
++const KEY_CHECK_TEXT = 'aurora-backup-key-check-v1';
+ 
+ /**
+  * The worker's whole program: scrypt on its own thread, the key handed back
+@@ -104,7 +127,7 @@ interface ScryptSettings {
+ export function newKeyParams(): BackupKeyParams {
+     return {
+         v: 1,
+-        salt: randomBytes(BACKUP_SALT_BYTES).toString('base64'),
++        salt: randomBytes(SALT_BYTES).toString('base64'),
+         n: DEFAULT_N,
+         r: 8,
+         p: 1,
+@@ -170,9 +193,9 @@ function sealBytes(
+     key: Buffer,
+     place: string
+ ): SealedValue {
+-    const iv = randomBytes(BACKUP_IV_BYTES);
++    const iv = randomBytes(IV_BYTES);
+     const cipher = createCipheriv('aes-256-gcm', key, iv, {
+-        authTagLength: BACKUP_TAG_BYTES,
++        authTagLength: TAG_BYTES,
      });
+     cipher.setAAD(additionalData(place));
+     const data = Buffer.concat([cipher.update(plain), cipher.final()]);
+@@ -194,6 +217,25 @@ function inParts(text: string): string | string[] {
+     return parts;
+ }
  
--    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
--    describe('a channel in pause', () => {
--        function playedLive(isLive = true) {
--            const { fixture, component, issues } = playLive();
--            const ask = jest.fn().mockResolvedValue('free');
--            const letGo = jest.fn();
--            const reconnecting = jest.fn();
--            component.connectionLetGo.subscribe(letGo);
--            component.playbackReconnecting.subscribe(reconnecting);
--            fixture.componentRef.setInput('askPlace', ask);
--            fixture.componentRef.setInput('isLive', isLive);
--            component.playChannel(TEST_CHANNEL);
--            const hls = hlsInstances[1];
--            hls.emit(MockHls.Events.FRAG_BUFFERED);
--            const video = component.videoPlayer.nativeElement;
--            const play = jest.mocked(video.play);
--            setPaused(video, false);
--            hls.loadSource.mockClear();
--            play.mockClear();
--            const cut = () =>
--                hls.emit(MockHls.Events.ERROR, {
--                    type: ErrorTypes.NETWORK_ERROR,
--                    details: ErrorDetails.LEVEL_LOAD_TIMEOUT,
--                    fatal: true,
--                });
--            return {
--                component,
--                issues,
--                ask,
--                letGo,
--                reconnecting,
--                hls,
--                video,
--                play,
--                cut,
++/**
++ * The parts joined back: one string, an array of strings, or the object of
++ * indexes « 0 », « 1 »… Firebase may give back for an array; else `null`.
++ */
++function joinedParts(data: unknown): string | null {
++    if (typeof data === 'string') return data;
++    if (typeof data !== 'object' || data === null) return null;
++    const parts = Array.isArray(data)
++        ? (data as unknown[])
++        : Object.keys(data).map(
++              (_, i) => Reflect.get(data, String(i)) as unknown
++          );
++    if (!Array.isArray(data) && Object.keys(data).length !== parts.length)
++        return null;
++    if (parts.length === 0 || !parts.every((p) => typeof p === 'string'))
++        return null;
++    return parts.join('');
++}
++
+ /**
+  * The value `seal` sealed at this `place` with this key. Anything else — a
+  * wrong key, another place, a changed byte, a wrong shape — is
+@@ -208,8 +250,8 @@ export function openSealed<T = unknown>(
+         const value = (sealed ?? {}) as Partial<
+             Record<keyof SealedValue, unknown>
+         >;
+-        const iv = decodeBase64(value.iv, BACKUP_IV_BYTES);
+-        const tag = decodeBase64(value.tag, BACKUP_TAG_BYTES);
++        const iv = decodeBase64(value.iv, IV_BYTES);
++        const tag = decodeBase64(value.tag, TAG_BYTES);
+         const data = decodeBase64(joinedParts(value.data));
+         const deflated = value.z === 1;
+         if (value.z !== undefined && !deflated)
+@@ -217,15 +259,13 @@ export function openSealed<T = unknown>(
+         if (value.v !== 1 || !iv || !tag || !data)
+             throw new Error('not a sealed value');
+         const decipher = createDecipheriv('aes-256-gcm', key, iv, {
+-            authTagLength: BACKUP_TAG_BYTES,
++            authTagLength: TAG_BYTES,
+         });
+         decipher.setAAD(additionalData(place));
+         decipher.setAuthTag(tag);
+         const plain = Buffer.concat([decipher.update(data), decipher.final()]);
+         const text = deflated
+-            ? inflateRawSync(plain, {
+-                  maxOutputLength: BACKUP_MAX_OPENED_BYTES,
+-              })
++            ? inflateRawSync(plain, { maxOutputLength: MAX_OPENED_BYTES })
+             : plain;
+         return JSON.parse(text.toString('utf8')) as T;
+     } catch {
+@@ -235,15 +275,12 @@ export function openSealed<T = unknown>(
+ 
+ /** Stored beside the backup: tells a right password from a wrong one. */
+ export function keyCheck(key: Buffer): SealedValue {
+-    return seal(BACKUP_KEY_CHECK_TEXT, key, BACKUP_KEY_CHECK_PLACE);
++    return seal(KEY_CHECK_TEXT, key, KEY_CHECK_PLACE);
+ }
+ 
+ export function isRightKey(check: unknown, key: Buffer): boolean {
+     try {
+-        return (
+-            openSealed(check, key, BACKUP_KEY_CHECK_PLACE) ===
+-            BACKUP_KEY_CHECK_TEXT
+-        );
++        return openSealed(check, key, KEY_CHECK_PLACE) === KEY_CHECK_TEXT;
+     } catch {
+         return false;
+     }
+@@ -275,7 +312,7 @@ export function unlockKey(locked: string, box: SecretBox): Buffer | null {
+     try {
+         const data = decodeBase64(locked);
+         if (!data || data.length === 0) return null;
+-        return decodeBase64(box.decryptString(data), BACKUP_KEY_BYTES);
++        return decodeBase64(box.decryptString(data), KEY_BYTES);
+     } catch {
+         return null;
+     }
+@@ -283,8 +320,21 @@ export function unlockKey(locked: string, box: SecretBox): Buffer | null {
+ 
+ /** The salt of settings this app could have written, else `bad-params`. */
+ function checkedSalt(params: unknown): Buffer {
+-    const salt = decodeBase64(checkedKeyParams(params).salt, BACKUP_SALT_BYTES);
+-    if (salt === null) throw new BackupCryptoError('bad-params');
++    const value = (params ?? {}) as Partial<
++        Record<keyof BackupKeyParams, unknown>
++    >;
++    const { v, n, r, p } = value;
++    const salt = decodeBase64(value.salt, SALT_BYTES);
++    if (
++        v !== 1 ||
++        !salt ||
++        !isIntegerIn(n, MIN_N, MAX_N) ||
++        (n & (n - 1)) !== 0 ||
++        !isIntegerIn(r, 8, 16) ||
++        !isIntegerIn(p, 1, 4) ||
++        128 * n * r > MAX_SCRYPT_MEMORY
++    )
++        throw new BackupCryptoError('bad-params');
+     return salt;
+ }
+ 
+@@ -296,7 +346,7 @@ function scryptInWorker(
+     return new Promise((resolve, reject) => {
+         const worker = new Worker(SCRYPT_PROGRAM, {
+             eval: true,
+-            workerData: { password, salt, length: BACKUP_KEY_BYTES, options },
++            workerData: { password, salt, length: KEY_BYTES, options },
+         });
+         worker.once('message', (bytes: Uint8Array) => {
+             const key = Buffer.from(
+@@ -304,7 +354,7 @@ function scryptInWorker(
+                 bytes.byteOffset,
+                 bytes.byteLength
+             );
+-            if (key.length === BACKUP_KEY_BYTES) resolve(key);
++            if (key.length === KEY_BYTES) resolve(key);
+             else reject(new Error('the key derivation gave a wrong length'));
+         });
+         worker.once('error', reject);
+@@ -316,11 +366,12 @@ function scryptInWorker(
+ }
+ 
+ function additionalData(place: string): Buffer {
+-    return Buffer.from(sealedPlaceText(place), 'utf8');
++    if (typeof place !== 'string') throw new TypeError('place is a string');
++    return Buffer.from(`${AAD_PREFIX}${place}`, 'utf8');
+ }
+ 
+ function assertKey(key: Buffer): void {
+-    if (!Buffer.isBuffer(key) || key.length !== BACKUP_KEY_BYTES)
++    if (!Buffer.isBuffer(key) || key.length !== KEY_BYTES)
+         throw new TypeError('a backup key is 32 bytes');
+ }
+ 
+@@ -338,3 +389,16 @@ function decodeBase64(text: unknown, length?: number): Buffer | null {
+     if (bytes.toString('base64') !== text) return null;
+     return length === undefined || bytes.length === length ? bytes : null;
+ }
++
++function isIntegerIn(
++    value: unknown,
++    min: number,
++    max: number
++): value is number {
++    return (
++        typeof value === 'number' &&
++        Number.isInteger(value) &&
++        value >= min &&
++        value <= max
++    );
++}
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-key.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-key.ts
+index 08c8f865..b221a159 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-key.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-key.ts
+@@ -11,10 +11,6 @@
+  * first time at once: the params left in Firebase win. Then, before each
+  * send, `BackupKeyGuard` tests the key against the check again.
+  */
+-import {
+-    BACKUP_KEY_BRANCH,
+-    storedKeyOf,
+-} from '@iptvnator/shared/firebase-backup';
+ import {
+     BackupCryptoError,
+     deriveBackupKey,
+@@ -29,10 +25,7 @@ import type {
+ } from './firebase-rest-client';
+ 
+ /** The branch under `users/<uid>`; never one of `BACKUP_BRANCHES`. */
+-export {
+-    BACKUP_KEY_BRANCH,
+-    storedKeyOf,
+-} from '@iptvnator/shared/firebase-backup';
++export const BACKUP_KEY_BRANCH = 'backupKey';
+ 
+ export interface BackupKeyDeps {
+     readonly client: Pick<FirebaseRestClient, 'read' | 'update'>;
+@@ -55,6 +48,24 @@ export interface BackupKeyResult {
+     readonly created: boolean;
+ }
+ 
++interface StoredKey {
++    readonly params: BackupKeyParams;
++    /** `undefined`: never written (an old or half backup): written now. */
++    readonly check: unknown;
++}
++
++export function storedKeyOf(value: unknown): StoredKey | null {
++    if (typeof value !== 'object' || value === null) return null;
++    const stored = value as Record<string, unknown>;
++    const params = stored['params'];
++    if (typeof params !== 'object' || params === null) return null;
++    const check = stored['check'];
++    return {
++        params: params as BackupKeyParams,
++        check: check === null ? undefined : check,
++    };
++}
++
+ /**
+  * The key for this Firebase account: the one already there (tested), or a
+  * new one (written). Throws `BackupCryptoError('unreadable')` for a
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-restore-children.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-restore-children.ts
+index 01e7056d..49633421 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-restore-children.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-restore-children.ts
+@@ -6,19 +6,9 @@
+  */
+ import { BACKUP_KIND_MODULES } from '@iptvnator/shared/database';
+ import type { BackupKind, RemoteBackupItem } from '@iptvnator/shared/database';
+-import {
+-    BACKUP_KEY_FIELDS,
+-    children,
+-    isRecord,
+-    placeOf,
+-    segmentText,
+-} from '@iptvnator/shared/firebase-backup';
+-import type { Tree } from '@iptvnator/shared/firebase-backup';
+ import { backupBranch } from './backup-sender';
+ import type { BackupRemotePlace } from './backup-verify';
+-
+-export { children, isRecord, placeOf } from '@iptvnator/shared/firebase-backup';
+-export type { Place, Tree } from '@iptvnator/shared/firebase-backup';
++import { fromFirebaseKey } from './firebase-key';
+ 
+ /** The accounts a place may belong to, by their segment (`accountSegment`). */
+ export interface BackupTies {
+@@ -50,9 +40,15 @@ export interface TiedChildren {
+ /** `BACKUP_KEY_SEPARATOR` of `backup-outbox.ts`: keep both equal. */
+ const KEY_SEPARATOR = String.fromCharCode(0x1f);
+ 
++/** The prefix of a hashed segment (`hashedSegment` of `backup-sender.ts`). */
++const HASHED = '%h';
++
+ /** The value's own type and provider id, for a segment that was hashed. */
+-const KEY_FIELDS: Readonly<Record<string, readonly [string, string]>> =
+-    BACKUP_KEY_FIELDS;
++const KEY_FIELDS: Readonly<Record<string, readonly [string, string]>> = {
++    favorite: ['type', 'xtream_id'],
++    recent: ['type', 'xtream_id'],
++    position: ['content_type', 'content_xtream_id'],
++};
+ 
+ function keyFieldsOf(kind: string): readonly [string, string] {
+     if (Object.prototype.hasOwnProperty.call(KEY_FIELDS, kind))
+@@ -65,6 +61,37 @@ function keyFieldsOf(kind: string): readonly [string, string] {
+     return ['', ''];
+ }
+ 
++export interface Place {
++    readonly at: number;
++    readonly deleted: boolean;
++    readonly v: unknown;
++}
++
++export type Tree = Record<string, unknown>;
++
++export const isRecord = (value: unknown): value is Tree =>
++    typeof value === 'object' && value !== null;
++
++/** The children of a node; an array (keys read as indexes) keeps its holes out. */
++export function children(node: unknown): [string, unknown][] {
++    const out: [string, unknown][] = [];
++    if (!isRecord(node)) return out;
++    for (const name of Object.keys(node)) {
++        const child = node[name];
++        if (child !== null && child !== undefined) out.push([name, child]);
++    }
++    return out;
++}
++
++export function placeOf(raw: unknown): Place | null {
++    if (!isRecord(raw)) return null;
++    const at = raw['at'];
++    if (typeof at !== 'number' || !Number.isFinite(at)) return null;
++    if (raw['deleted'] === true) return { at, deleted: true, v: undefined };
++    if (raw['v'] === undefined || raw['v'] === null) return null;
++    return { at, deleted: false, v: raw['v'] };
++}
++
+ /** One branch's tree (`<account>/<type>/<id>`), its places tied one by one. */
+ export function tieChildren(
+     kind: BackupKind,
+@@ -102,8 +129,15 @@ export function tieChildren(
+                     continue;
+                 }
+                 const value = place.deleted ? null : (place.v as Tree);
+-                const type = segmentText(typeSegment, value, fields[0]);
+-                const providerId = segmentText(idSegment, value, fields[1]);
++                const part = (text: string, field: string): string | null => {
++                    if (!text.startsWith(HASHED)) return fromFirebaseKey(text);
++                    const own = value === null ? undefined : value[field];
++                    return own === undefined || own === null
++                        ? null
++                        : String(own);
++                };
++                const type = part(typeSegment, fields[0]);
++                const providerId = part(idSegment, fields[1]);
+                 if (type === null || providerId === null) {
+                     outcome.failed += 1;
+                     continue;
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-restore.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-restore.ts
+index 2eb0b2dc..bba6e3f5 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-restore.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-restore.ts
+@@ -7,7 +7,6 @@ import type {
+     BackupRestoreResult,
+     RemoteBackupItem,
+ } from '@iptvnator/shared/database';
+-import { withoutId } from '@iptvnator/shared/firebase-backup';
+ import {
+     providerOfAccount,
+     shareCategoryPlaces,
+@@ -125,6 +124,15 @@ const CHILD_KINDS: readonly string[] = (
+     )
+ );
+ 
++/** An opened value without its `id` (the key, kept apart). */
++function withoutId(tree: Record<string, unknown>): Record<string, unknown> {
++    const value: Record<string, unknown> = {};
++    for (const name of Object.keys(tree)) {
++        if (name !== 'id') value[name] = tree[name];
++    }
++    return value;
++}
++
+ const COUNTS: readonly (keyof BackupRestoreResult)[] = [
+     'applied',
+     'kept',
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-sender.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-sender.ts
+index 45282b4a..2ae45f13 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-sender.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-sender.ts
+@@ -34,7 +34,6 @@
+  * `<branch>/<hash of its key>`, its value sealed with its key inside; an
+  * `account` one as a favorite.
+  */
+-import { BACKUP_HASH_PREFIX } from '@iptvnator/shared/firebase-backup';
+ import { createHash } from 'node:crypto';
+ import { backupKindModule } from '@iptvnator/shared/database';
+ import type { BackupCoreKind, BackupMark } from '@iptvnator/shared/database';
+@@ -68,6 +67,8 @@ const USER_ROOT_BYTES = '/users/'.length + 128;
+ const VALUE_ROOM_BYTES = 128;
+ /** What a place under `users/<uid>` (`<branch>/…`) may take, at most. */
+ const PLACE_BYTES = MAX_PATH_BYTES - USER_ROOT_BYTES - VALUE_ROOM_BYTES;
++/** `firebaseKey` escapes `%` itself and only writes `%XX` (upper-case hex) or `%uXXXX`. */
++const HASH_PREFIX = '%h';
+ /** `BACKUP_KEY_SEPARATOR` of `backup-outbox.ts`: keep both equal. */
+ const KEY_SEPARATOR = String.fromCharCode(0x1f);
+ 
+@@ -247,10 +248,7 @@ export function needsSignIn(code: BackupSendErrorCode): boolean {
+  * the same segment.
+  */
+ export function hashedSegment(raw: string): string {
+-    return (
+-        BACKUP_HASH_PREFIX +
+-        createHash('sha256').update(raw, 'utf8').digest('hex')
+-    );
++    return HASH_PREFIX + createHash('sha256').update(raw, 'utf8').digest('hex');
+ }
+ 
+ /** A place's length as Firebase's SDKs count it: a « / » and each segment's bytes. */
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/bounded-exchange.ts b/apps/electron-backend/src/app/services/firebase-backup/bounded-exchange.ts
+index f1a89f80..705f3045 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/bounded-exchange.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/bounded-exchange.ts
+@@ -1,3 +1,72 @@
+-// Moved to the library the app of the phone reads the backup with too (4.2);
+-// importers keep this path.
+-export { boundedExchange } from '@iptvnator/shared/firebase-backup';
++/**
++ * One request and its whole body within `timeoutMs`, whatever the fetch does
++ * with its signal: our own timer, held until the end, ends the wait. Rejects
++ * with a `TimeoutError` once the time is up (3R-FIREBASE-ENVOI-BLOQUE: an
++ * engine that sent nothing for an hour, without a single connection, while
++ * « Envoyer maintenant » said the backup was still starting). A body past
++ * 1 MiB gets more time (`timeoutFor`). `raw`: the body of an answer that
++ * worked is given as its bytes, not decoded (`readBytes`).
++ */
++export async function boundedExchange(
++    send: typeof fetch,
++    url: string,
++    init: RequestInit,
++    timeoutMs: number,
++    raw = false
++): Promise<{
++    readonly status: number;
++    readonly text: string;
++    readonly bytes?: Uint8Array;
++}> {
++    const controller = new AbortController();
++    let timer: ReturnType<typeof setTimeout> | undefined;
++    const allowedMs = timeoutFor(timeoutMs, init.body);
++    const expired = new Promise<never>((_resolve, reject) => {
++        timer = setTimeout(() => {
++            const late = new Error('Firebase backup: timeout');
++            late.name = 'TimeoutError';
++            controller.abort(late);
++            reject(late);
++        }, allowedMs);
++    });
++    const exchanged = (async () => {
++        const response = await send(url, {
++            ...init,
++            signal: controller.signal,
++        });
++        const { status, ok } = response;
++        if (raw && ok) {
++            const bytes = new Uint8Array(await response.arrayBuffer());
++            return { status, text: '', bytes };
++        }
++        return { status, text: await response.text() };
++    })();
++    // Lost to the timer, it may still fail later: nobody waits for it.
++    exchanged.catch(() => undefined);
++    try {
++        return await Promise.race([exchanged, expired]);
++    } finally {
++        clearTimeout(timer);
++    }
++}
++
++/** From this many bytes, a body gets more time. */
++const SLOW_BODY_FROM_BYTES = 1024 * 1024;
++/** 1 Mbit/s: the slowest upload a big body is still given the time of. */
++const SLOW_BODY_BYTES_PER_SECOND = 125_000;
++
++/**
++ * 3R-FIREBASE-M3U-TROP-GROSSE-F4: the time of an exchange whose body is past
++ * 1 MiB grows as if it were sent at 1 Mbit/s — a big M3U account (5.75 MB
++ * for 50 000 channels, deflated) would else time out at every try, and stop
++ * every send behind it. A send's batches stay under 256 KiB
++ * (`BACKUP_MAX_BYTES`): only an item bigger than that, sent alone, gets it.
++ * The client's bodies are JSON text; any other kind keeps `timeoutMs`.
++ */
++function timeoutFor(timeoutMs: number, body: RequestInit['body']): number {
++    if (typeof body !== 'string') return timeoutMs;
++    const extra = Buffer.byteLength(body, 'utf8') - SLOW_BODY_FROM_BYTES;
++    return extra <= 0
++        ? timeoutMs
++        : timeoutMs + Math.ceil((extra * 1000) / SLOW_BODY_BYTES_PER_SECOND);
++}
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/firebase-key.ts b/apps/electron-backend/src/app/services/firebase-backup/firebase-key.ts
+index 1f5b0f6d..88bc1ff7 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/firebase-key.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/firebase-key.ts
+@@ -1,7 +1,98 @@
+-// Moved to the library the app of the phone reads the backup with too (4.2);
+-// importers keep this path.
+-export {
+-    checkChangePaths,
+-    firebaseKey,
+-    fromFirebaseKey,
+-} from '@iptvnator/shared/firebase-backup';
++/**
++ * The Realtime Database's keys and the paths of a PATCH: pure functions, used
++ * by `firebase-rest-client.ts` (which exports the two keys' too).
++ */
++
++/** Escaped by `firebaseKey`; `%` because it is the escape itself. */
++const ESCAPED_CHARS = '.$#[]/%';
++/** Refused in a database key (plus the control characters). */
++const FORBIDDEN_KEY_CHARS = '.$#[]/';
++
++/**
++ * Makes any text a valid Realtime Database key, reversibly:
++ * `fromFirebaseKey(firebaseKey(x)) === x`, and two texts never share a key.
++ * - `.` `$` `#` `[` `]` `/`, the control characters (0-31, 127) and `%`
++ *   itself become `%XX`;
++ * - a lone surrogate, which has no UTF-8 form (and makes
++ *   `encodeURIComponent` throw), becomes `%uXXXX`;
++ * - the empty text becomes `%` alone, which no other text gives;
++ * - a key made only of digits gets its first digit escaped: the database
++ *   returns an object whose keys all look like array indexes as a JSON
++ *   array with `null` holes (Firebase blog, « Best Practices: Arrays in
++ *   Firebase »), and Xtream ids are numbers.
++ */
++export function firebaseKey(raw: string): string {
++    if (raw === '') return '%';
++    let key = '';
++    for (let i = 0; i < raw.length; i++) {
++        const code = raw.charCodeAt(i);
++        if (isPair(raw, i)) {
++            key += raw.slice(i, i + 2);
++            i++;
++        } else if (code >= 0xd800 && code <= 0xdfff) {
++            key += `%u${hex(code, 4)}`;
++        } else if (isControl(code) || ESCAPED_CHARS.includes(raw[i])) {
++            key += `%${hex(code, 2)}`;
++        } else {
++            key += raw[i];
++        }
++    }
++    if (!/^\d+$/.test(raw)) return key;
++    // Only digits: none was escaped above, the first one is now.
++    return `%${hex(raw.charCodeAt(0), 2)}${key.slice(1)}`;
++}
++
++/** The text a `firebaseKey` key was made from. */
++export function fromFirebaseKey(key: string): string {
++    if (key === '%') return '';
++    return key.replace(
++        /%(?:u([0-9A-F]{4})|([0-9A-F]{2}))/g,
++        (_escape: string, long?: string, short?: string) =>
++            String.fromCharCode(parseInt(long ?? short ?? '', 16))
++    );
++}
++
++/** A key the database takes as it is (what `firebaseKey` gives). */
++function isDatabaseKey(segment: string): boolean {
++    if (segment === '') return false;
++    for (let i = 0; i < segment.length; i++) {
++        const code = segment.charCodeAt(i);
++        if (isControl(code) || FORBIDDEN_KEY_CHARS.includes(segment[i]))
++            return false;
++        if (code >= 0xd800 && code <= 0xdfff) {
++            if (!isPair(segment, i)) return false;
++            i++;
++        }
++    }
++    return true;
++}
++
++/**
++ * The keys of a PATCH body: `a/b/c` paths of valid keys, none inside
++ * another (« a » and « a/b » together would depend on their order).
++ */
++export function checkChangePaths(paths: readonly string[]): void {
++    const all = new Set(paths);
++    for (const path of paths) {
++        const segments = path.split('/');
++        if (!segments.every(isDatabaseKey)) throw new Error('invalid path');
++        for (let end = 1; end < segments.length; end++)
++            if (all.has(segments.slice(0, end).join('/')))
++                throw new Error('invalid path');
++    }
++}
++
++function isControl(code: number): boolean {
++    return code < 32 || code === 127;
++}
++
++/** `text[i]` and `text[i + 1]` are one character: a surrogate pair. */
++function isPair(text: string, i: number): boolean {
++    const hi = text.charCodeAt(i);
++    const lo = text.charCodeAt(i + 1);
++    return hi >= 0xd800 && hi <= 0xdbff && lo >= 0xdc00 && lo <= 0xdfff;
++}
++
++function hex(code: number, width: number): string {
++    return code.toString(16).toUpperCase().padStart(width, '0');
++}
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.ts b/apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.ts
+index 0648b716..eb897aec 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.ts
+@@ -1,17 +1,479 @@
+-// Moved to the library the app of the phone reads the backup with too (4.2);
+-// importers keep this path.
+-export {
+-    FirebaseBackupError,
+-    firebaseKey,
+-    FirebaseRestClient,
+-    fromFirebaseKey,
+-    isExpiredToken,
+-    serviceUrl,
+-    statusCode,
+-} from '@iptvnator/shared/firebase-backup';
+-export type {
+-    FirebaseClientOptions,
+-    FirebaseErrorCode,
+-    FirebaseProjectConfig,
+-    FirebaseSession,
+-} from '@iptvnator/shared/firebase-backup';
++/**
++ * Hugo's Firebase backup (3R-FIREBASE), spoken to without Google's library:
++ * `fetch` only, from the main process.
++ * - Accounts by e-mail + password through the Identity Toolkit REST API
++ *   (https://firebase.google.com/docs/reference/rest/auth).
++ * - The one-hour id token renewed through the Secure Token API (same page).
++ * - The Realtime Database over REST with `?auth=<id token>`
++ *   (https://firebase.google.com/docs/database/rest/start, …/save-data,
++ *   …/retrieve-data, …/auth). Its rules keep each user to `users/<uid>`;
++ *   they are written at the top of `testing/fake-firebase.ts`.
++ *
++ * Better than the old Aurora's sync (one public tree guarded by a secret
++ * code, the whole bundle PUT at once, errors as free text): one account per
++ * person, element-by-element multi-path PATCHes that land whole or not at
++ * all, a bounded wait, and named errors. Every failure is a
++ * `FirebaseBackupError`; its message is made of its code and HTTP status
++ * only — never the password, a token, the API key or an address.
++ */
++import { boundedExchange } from './bounded-exchange';
++import { checkChangePaths, firebaseKey } from './firebase-key';
++
++// The keys live apart (`firebase-key.ts`); importers keep this path.
++export { firebaseKey, fromFirebaseKey } from './firebase-key';
++
++export interface FirebaseProjectConfig {
++    /** The project's web API key. */
++    readonly apiKey: string;
++    /** e.g. https://<name>-default-rtdb.europe-west1.firebasedatabase.app */
++    readonly databaseUrl: string;
++    /** Default 'https://identitytoolkit.googleapis.com/v1'. */
++    readonly identityUrl?: string;
++    /** Default 'https://securetoken.googleapis.com/v1'. */
++    readonly tokenUrl?: string;
++}
++
++export interface FirebaseSession {
++    readonly uid: string;
++    readonly email: string;
++    readonly idToken: string;
++    readonly refreshToken: string;
++    /** Epoch ms. */
++    readonly expiresAt: number;
++}
++
++export type FirebaseErrorCode =
++    | 'offline'
++    | 'timeout'
++    | 'not-configured'
++    | 'sign-in-disabled'
++    | 'email-exists'
++    | 'wrong-credentials'
++    | 'weak-password'
++    | 'too-many-attempts'
++    | 'signed-out'
++    | 'denied'
++    | 'quota'
++    | 'server'
++    | 'bad-response';
++
++/** Its message never holds an address, a token, a key or a password. */
++export class FirebaseBackupError extends Error {
++    constructor(
++        readonly code: FirebaseErrorCode,
++        readonly status?: number
++    ) {
++        super(
++            status === undefined
++                ? `Firebase backup: ${code}`
++                : `Firebase backup: ${code} (HTTP ${status})`
++        );
++        this.name = 'FirebaseBackupError';
++    }
++}
++
++export interface FirebaseClientOptions {
++    readonly fetch?: typeof fetch;
++    readonly now?: () => number;
++    /** Each exchange, body included; 15 000 ms by default. */
++    readonly timeoutMs?: number;
++}
++
++interface Exchange {
++    readonly status: number;
++    readonly text: string;
++    /** The body as it came, when asked for so (`readBytes`); else `text`. */
++    readonly bytes?: Uint8Array;
++}
++
++type DatabaseMethod = 'GET' | 'PATCH' | 'DELETE';
++
++const DEFAULT_IDENTITY_URL = 'https://identitytoolkit.googleapis.com/v1';
++const DEFAULT_TOKEN_URL = 'https://securetoken.googleapis.com/v1';
++const DEFAULT_TIMEOUT_MS = 15_000;
++/** A session with less than this left to live is renewed before use. */
++const FRESH_MARGIN_MS = 60_000;
++/** Plain http is only for this PC (the fake Firebase of the essays). */
++const LOOPBACK_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
++
++// The Identity Toolkit and Secure Token messages behind four error codes.
++const NOT_CONFIGURED = ['API_KEY_INVALID', 'PROJECT_NOT_FOUND'];
++// The key and the project are right, but e-mail sign-in is not on:
++// CONFIGURATION_NOT_FOUND, Authentication never started in the console;
++// OPERATION_NOT_ALLOWED, its e-mail/password provider is off;
++// ADMIN_ONLY_OPERATION, its sign-up is switched off.
++const SIGN_IN_DISABLED =
++    'CONFIGURATION_NOT_FOUND OPERATION_NOT_ALLOWED ADMIN_ONLY_OPERATION'.split(
++        ' '
++    );
++const WRONG_CREDENTIALS = (
++    'EMAIL_NOT_FOUND INVALID_PASSWORD INVALID_LOGIN_CREDENTIALS ' +
++    'INVALID_EMAIL MISSING_EMAIL MISSING_PASSWORD USER_NOT_FOUND'
++).split(' ');
++// CREDENTIAL_TOO_OLD_LOGIN_AGAIN (last below): a password change on a
++// sign-in too old (3R-FIREBASE-CHANGER-MDP) — a clean refusal, nothing
++// changed; never read as an unclear answer (`bad-response`).
++const SIGNED_OUT = (
++    'TOKEN_EXPIRED INVALID_REFRESH_TOKEN USER_NOT_FOUND USER_DISABLED ' +
++    'INVALID_GRANT_TYPE MISSING_REFRESH_TOKEN INVALID_ID_TOKEN ' +
++    'CREDENTIAL_TOO_OLD_LOGIN_AGAIN'
++).split(' ');
++
++export class FirebaseRestClient {
++    private readonly config: FirebaseProjectConfig;
++    private readonly send: typeof fetch;
++    private readonly now: () => number;
++    private readonly timeoutMs: number;
++
++    constructor(
++        config: FirebaseProjectConfig,
++        options: FirebaseClientOptions = {}
++    ) {
++        this.config = config;
++        this.send = options.fetch ?? fetch;
++        this.now = options.now ?? Date.now;
++        this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
++    }
++
++    /** Creates the account (`email-exists` when it is taken). */
++    signUp(email: string, password: string): Promise<FirebaseSession> {
++        return this.passwordSession('signUp', { email, password }, email);
++    }
++
++    signIn(email: string, password: string): Promise<FirebaseSession> {
++        const fields = { email, password };
++        return this.passwordSession('signInWithPassword', fields, email);
++    }
++
++    /**
++     * 3R-FIREBASE-CHANGER-MDP: the account's new password. Firebase revokes
++     * every refresh token of the account, `session`'s own included: keep the
++     * session this returns. `weak-password` under 6 characters or against the
++     * project's password rules; `signed-out` when the token is refused or the
++     * sign-in is too old; `wrong-credentials` when the account is gone
++     * (USER_NOT_FOUND); `denied` when it is disabled.
++     */
++    changePassword(
++        session: FirebaseSession,
++        password: string
++    ): Promise<FirebaseSession> {
++        const fields = { idToken: session.idToken, password };
++        return this.passwordSession('update', fields, session.email);
++    }
++
++    /** A new id token for the same user; `signed-out` when refused. */
++    async refresh(session: FirebaseSession): Promise<FirebaseSession> {
++        const url = `${serviceUrl(
++            this.config.tokenUrl ?? DEFAULT_TOKEN_URL
++        )}/token?key=${this.apiKey()}`;
++        if (!nonEmpty(session.refreshToken))
++            throw new FirebaseBackupError('signed-out');
++        const asked = this.now();
++        const reply = await this.exchange(url, {
++            method: 'POST',
++            headers: { 'content-type': 'application/x-www-form-urlencoded' },
++            body: new URLSearchParams({
++                grant_type: 'refresh_token',
++                refresh_token: session.refreshToken,
++            }).toString(),
++        });
++        if (!isOk(reply.status)) throw authError(reply, true);
++        const body = asRecord(parseJson(reply.text));
++        const idToken = nonEmpty(body.id_token);
++        const refreshToken = nonEmpty(body.refresh_token);
++        const lifetime = seconds(body.expires_in);
++        if (
++            idToken === null ||
++            refreshToken === null ||
++            lifetime === null ||
++            (body.user_id !== undefined && body.user_id !== session.uid)
++        )
++            throw new FirebaseBackupError('bad-response', reply.status);
++        return {
++            uid: session.uid,
++            email: session.email,
++            idToken,
++            refreshToken,
++            expiresAt: asked + lifetime * 1000,
++        };
++    }
++
++    /** The same session if it lives 60 s more, else a renewed one. */
++    async fresh(session: FirebaseSession): Promise<FirebaseSession> {
++        return session.expiresAt - this.now() > FRESH_MARGIN_MS
++            ? session
++            : this.refresh(session);
++    }
++
++    /** `value` is `null` where nothing is written. */
++    async read<T = unknown>(
++        session: FirebaseSession,
++        path: readonly string[]
++    ): Promise<{ value: T | null; session: FirebaseSession }> {
++        const reply = await this.database(session, 'GET', path);
++        const value = parseJson(reply.text);
++        if (value === undefined)
++            throw new FirebaseBackupError('bad-response', reply.status);
++        return { value: value as T | null, session: reply.session };
++    }
++
++    /**
++     * `read`, its JSON left as the bytes that came: a big branch is decoded
++     * where it does not keep the window waiting (`backup-heard-apart.ts`).
++     */
++    async readBytes(
++        session: FirebaseSession,
++        path: readonly string[]
++    ): Promise<{ bytes: Uint8Array; session: FirebaseSession }> {
++        const reply = await this.database(session, 'GET', path, { raw: true });
++        // An object, an array or `null`: never the page of a hotel's Wi-Fi.
++        if (
++            reply.bytes === undefined ||
++            !'{[n'.includes(firstChar(reply.bytes))
++        )
++            throw new FirebaseBackupError('bad-response', reply.status);
++        return { bytes: reply.bytes, session: reply.session };
++    }
++
++    /**
++     * Writes several places under `base` in one request, all or nothing.
++     * Each key of `changes` is a path relative to `base` whose segments
++     * already went through `firebaseKey`, joined by `/`; a `null` value
++     * erases that place.
++     */
++    async update(
++        session: FirebaseSession,
++        base: readonly string[],
++        changes: Readonly<Record<string, unknown>>
++    ): Promise<FirebaseSession> {
++        const paths = Object.keys(changes);
++        checkChangePaths(paths);
++        for (const path of paths)
++            if (changes[path] === undefined) throw new Error('invalid value');
++        if (paths.length === 0) return session;
++        const body = JSON.stringify(changes);
++        return (await this.database(session, 'PATCH', base, { body })).session;
++    }
++
++    async remove(
++        session: FirebaseSession,
++        path: readonly string[]
++    ): Promise<FirebaseSession> {
++        return (await this.database(session, 'DELETE', path)).session;
++    }
++
++    /** `fields`: the e-mail and password, or the token and new password. */
++    private async passwordSession(
++        action: 'signUp' | 'signInWithPassword' | 'update',
++        fields: Readonly<Record<string, string>>,
++        email: string
++    ): Promise<FirebaseSession> {
++        const url = `${serviceUrl(
++            this.config.identityUrl ?? DEFAULT_IDENTITY_URL
++        )}/accounts:${action}?key=${this.apiKey()}`;
++        const asked = this.now();
++        const reply = await this.exchange(url, {
++            method: 'POST',
++            headers: { 'content-type': 'application/json' },
++            body: JSON.stringify({ ...fields, returnSecureToken: true }),
++        });
++        if (!isOk(reply.status)) throw authError(reply, false);
++        const body = asRecord(parseJson(reply.text));
++        const uid = nonEmpty(body.localId);
++        const idToken = nonEmpty(body.idToken);
++        const refreshToken = nonEmpty(body.refreshToken);
++        const lifetime = seconds(body.expiresIn);
++        if (
++            uid === null ||
++            idToken === null ||
++            refreshToken === null ||
++            lifetime === null
++        )
++            throw new FirebaseBackupError('bad-response', reply.status);
++        return {
++            uid,
++            email: nonEmpty(body.email) ?? email,
++            idToken,
++            refreshToken,
++            expiresAt: asked + lifetime * 1000,
++        };
++    }
++
++    /**
++     * One database call. A token the database calls expired is renewed once
++     * and the call tried once more — the renewal `fresh` made counts as that
++     * one. The session to keep using comes back with the answer.
++     */
++    private async database(
++        session: FirebaseSession,
++        method: DatabaseMethod,
++        path: readonly string[],
++        { body, raw }: { readonly body?: string; readonly raw?: boolean } = {}
++    ): Promise<Exchange & { readonly session: FirebaseSession }> {
++        const where = path
++            .map((segment) => encodeURIComponent(firebaseKey(segment)))
++            .join('/');
++        const location = `${serviceUrl(this.config.databaseUrl)}/${where}.json`;
++        const silent = method === 'GET' ? '' : '&print=silent';
++        let current = await this.fresh(session);
++        let renewed = current !== session;
++        for (;;) {
++            const auth = encodeURIComponent(current.idToken);
++            const reply = await this.exchange(
++                `${location}?auth=${auth}${silent}`,
++                {
++                    method,
++                    headers:
++                        body === undefined
++                            ? undefined
++                            : { 'content-type': 'application/json' },
++                    body,
++                },
++                raw
++            );
++            if (isOk(reply.status)) return { ...reply, session: current };
++            if (reply.status !== 401 || renewed || !isExpiredToken(reply.text))
++                throw new FirebaseBackupError(
++                    statusCode(reply.status),
++                    reply.status
++                );
++            current = await this.refresh(current);
++            renewed = true;
++        }
++    }
++
++    /** The request and its whole body within `timeoutMs`, signal or not. */
++    private async exchange(
++        url: string,
++        init: RequestInit,
++        raw = false
++    ): Promise<Exchange> {
++        try {
++            return await boundedExchange(
++                this.send,
++                url,
++                init,
++                this.timeoutMs,
++                raw
++            );
++        } catch (error) {
++            // The original error is dropped on purpose: undici's may quote
++            // the address, and with it `?auth=` or `?key=`.
++            throw new FirebaseBackupError(
++                isTimeout(error) ? 'timeout' : 'offline'
++            );
++        }
++    }
++
++    private apiKey(): string {
++        const key = nonEmpty(this.config.apiKey)?.trim();
++        if (!key) throw new FirebaseBackupError('not-configured');
++        return encodeURIComponent(key);
++    }
++}
++
++/** An address without its last `/`: https, or plain http to this PC. */
++export function serviceUrl(raw: string | undefined): string {
++    let url: URL;
++    try {
++        url = new URL(typeof raw === 'string' ? raw.trim() : '');
++    } catch {
++        throw new FirebaseBackupError('not-configured');
++    }
++    const safe =
++        url.protocol === 'https:' ||
++        (url.protocol === 'http:' && LOOPBACK_HOSTS.includes(url.hostname));
++    if (!safe || url.username || url.password || url.search || url.hash)
++        throw new FirebaseBackupError('not-configured');
++    return `${url.origin}${url.pathname}`.replace(/\/+$/, '');
++}
++
++function authError(reply: Exchange, renewing: boolean): FirebaseBackupError {
++    const error = asRecord(asRecord(parseJson(reply.text)).error).message;
++    const message = typeof error === 'string' ? error : '';
++    const code = authErrorCode(message, reply.status, renewing);
++    return new FirebaseBackupError(code, reply.status);
++}
++
++/** Identity and token errors: `{ error: { message: 'EMAIL_EXISTS' } }`. */
++function authErrorCode(
++    message: string,
++    status: number,
++    renewing: boolean
++): FirebaseErrorCode {
++    // « WEAK_PASSWORD : Password should be at least 6 characters »
++    const word = message.split(/[\s:]/)[0];
++    const keyRefused = /API key not valid|API_KEY_INVALID/.test(message);
++    if (keyRefused || NOT_CONFIGURED.includes(word)) return 'not-configured';
++    if (SIGN_IN_DISABLED.includes(word)) return 'sign-in-disabled';
++    if (word === 'TOO_MANY_ATTEMPTS_TRY_LATER') return 'too-many-attempts';
++    if (word === 'EMAIL_EXISTS') return 'email-exists';
++    if (/^(WEAK_PASSWORD|PASSWORD_DOES_NOT_MEET_REQUIREMENTS)$/.test(word))
++        return 'weak-password';
++    if (renewing)
++        // Any refused renewal means signing in again.
++        return SIGNED_OUT.includes(word) || status === 400
++            ? 'signed-out'
++            : statusCode(status);
++    if (word === 'USER_DISABLED') return 'denied';
++    if (WRONG_CREDENTIALS.includes(word)) return 'wrong-credentials';
++    if (SIGNED_OUT.includes(word)) return 'signed-out';
++    return statusCode(status);
++}
++
++export function statusCode(status: number): FirebaseErrorCode {
++    if (status === 401 || status === 403) return 'denied';
++    // 404: no database at that address; 423: the database is disabled.
++    if (status === 404 || status === 423) return 'not-configured';
++    if (status === 402 || status === 429) return 'quota';
++    return status >= 500 ? 'server' : 'bad-response';
++}
++
++/** The database's `{ "error": "Auth token is expired" }`. */
++export function isExpiredToken(text: string): boolean {
++    const error = asRecord(parseJson(text)).error;
++    return typeof error === 'string' && /expired/i.test(error);
++}
++
++function isTimeout(error: unknown): boolean {
++    const name = asRecord(error).name;
++    return name === 'TimeoutError' || name === 'AbortError';
++}
++
++function firstChar(bytes: Uint8Array): string {
++    return String.fromCharCode(bytes[0] ?? 0);
++}
++
++function isOk(status: number): boolean {
++    return status >= 200 && status < 300;
++}
++
++/** `undefined` when the text is not JSON (JSON itself never gives it). */
++function parseJson(text: string): unknown {
++    try {
++        return JSON.parse(text) as unknown;
++    } catch {
++        return undefined;
++    }
++}
++
++function asRecord(value: unknown): Record<string, unknown> {
++    return typeof value === 'object' && value !== null
++        ? (value as Record<string, unknown>)
++        : {};
++}
++
++function nonEmpty(value: unknown): string | null {
++    return typeof value === 'string' && value !== '' ? value : null;
++}
++
++/** `"3600"` (as Firebase sends it) or 3600; `null` otherwise. */
++function seconds(value: unknown): number | null {
++    const count =
++        typeof value === 'number'
++            ? value
++            : typeof value === 'string' && value.trim() !== ''
++              ? Number(value)
++              : NaN;
++    return Number.isFinite(count) && count >= 0 ? count : null;
++}
+diff --git a/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts
+index d8bce9d1..0d96b674 100644
+--- a/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts
+@@ -171,30 +171,6 @@ async function boite(locator: Locator) {
+     return b;
+ }
+ 
+-/** Combien de fiches TMDB l'app garde dans ce téléphone (4.9). */
+-async function fichesGardees(page: Page): Promise<number> {
+-    return page.evaluate(async () => {
+-        // Jamais ouverte avant l'app : elle la créerait vide à sa place.
+-        const bases = await indexedDB.databases();
+-        if (!bases.some((base) => base.name === 'aurora-tmdb')) return 0;
+-        return new Promise<number>((resolve) => {
+-            const ouverture = indexedDB.open('aurora-tmdb');
+-            ouverture.onerror = () => resolve(0);
+-            ouverture.onsuccess = () => {
+-                const base = ouverture.result;
+-                const nombre = base
+-                    .transaction('sheets')
+-                    .objectStore('sheets')
+-                    .count();
+-                nombre.onsuccess = () => {
+-                    base.close();
+-                    resolve(nombre.result);
+-                };
 -            };
--        }
--
--        it('cut, waits for « Lecture » in silence, its place given up; then it asks and comes back', async () => {
--            const { ask, letGo, reconnecting, video, play, cut, hls, issues } =
--                playedLive();
--            setPaused(video, true);
--            cut();
--            cut();
--            await jest.advanceTimersByTimeAsync(3_600_000);
--            expect(play).not.toHaveBeenCalled();
--            expect(hls.loadSource).not.toHaveBeenCalled();
--            expect(ask).not.toHaveBeenCalled();
--            // No other address either, nor « La chaîne est coupée ».
--            expect(reconnecting).not.toHaveBeenCalled();
--            expect(letGo).toHaveBeenCalledTimes(1);
--            expect(issues).toEqual([]);
--
--            setPaused(video, false);
--            await jest.advanceTimersByTimeAsync(0);
--            expect(reconnecting).toHaveBeenCalledTimes(1);
--            expect(ask).toHaveBeenCalledTimes(1);
--            expect(hls.loadSource).toHaveBeenCalledTimes(1);
--            expect(play).toHaveBeenCalledTimes(1);
--
--            // Heard once: his next pause and « Lecture » open nothing more.
--            setPaused(video, true);
--            setPaused(video, false);
--            await jest.advanceTimersByTimeAsync(60_000);
--            expect(hls.loadSource).toHaveBeenCalledTimes(1);
--
--            // Cut in another pause: the same again.
--            setPaused(video, true);
--            cut();
--            expect(letGo).toHaveBeenCalledTimes(2);
--            setPaused(video, false);
--            await jest.advanceTimersByTimeAsync(0);
--            expect(hls.loadSource).toHaveBeenCalledTimes(2);
--        });
--
--        it('paused while a try waits, asks nothing until « Lecture », then tries at once', async () => {
--            const { ask, letGo, video, cut, hls } = playedLive();
--            cut();
--            await jest.advanceTimersByTimeAsync(0);
--            expect(hls.loadSource).toHaveBeenCalledTimes(1);
--            cut();
--            setPaused(video, true);
--            await jest.advanceTimersByTimeAsync(60_000);
--            expect(ask).toHaveBeenCalledTimes(1);
--            expect(hls.loadSource).toHaveBeenCalledTimes(1);
--            expect(letGo).toHaveBeenCalledTimes(1);
--
--            setPaused(video, false);
--            await jest.advanceTimersByTimeAsync(0);
--            expect(ask).toHaveBeenCalledTimes(2);
--            expect(hls.loadSource).toHaveBeenCalledTimes(2);
--        });
--
--        it('paused during the question, opens nothing on its answer, and asks again', async () => {
--            const { ask, video, play, cut, hls } = playedLive();
--            let answer: (place: string) => void = () => undefined;
--            ask.mockImplementationOnce(
--                () => new Promise((resolve) => (answer = resolve))
--            );
--            cut();
--            await jest.advanceTimersByTimeAsync(0);
--            setPaused(video, true);
--            answer('free');
--            await jest.advanceTimersByTimeAsync(60_000);
--            expect(hls.loadSource).not.toHaveBeenCalled();
--            expect(play).not.toHaveBeenCalled();
--
--            setPaused(video, false);
--            await jest.advanceTimersByTimeAsync(0);
--            expect(ask).toHaveBeenCalledTimes(2);
--            expect(hls.loadSource).toHaveBeenCalledTimes(1);
--        });
--
--        it('is forgotten once another channel plays', async () => {
--            const { component, issues, reconnecting, video, cut, hls } =
--                playedLive();
--            setPaused(video, true);
--            cut();
--            component.playChannel({
--                ...TEST_CHANNEL,
--                url: 'https://example.test/live/other.m3u8',
--            });
--            setPaused(video, false);
--            await jest.advanceTimersByTimeAsync(60_000);
--            expect(hls.loadSource).not.toHaveBeenCalled();
--            expect(reconnecting).not.toHaveBeenCalled();
--            expect(issues).toEqual([]);
--        });
--
--        it('leaves a film as it was: loaded again, never played', async () => {
--            const { letGo, video, play, cut, hls } = playedLive(false);
--            setPaused(video, true);
--            cut();
--            await jest.advanceTimersByTimeAsync(0);
--            expect(hls.startLoad).toHaveBeenCalledTimes(1);
--            expect(play).not.toHaveBeenCalled();
--            expect(letGo).not.toHaveBeenCalled();
 -        });
 -    });
+-}
 -
-     it('recovers a fatal decode error mid-stream (capture 3, 23:39)', () => {
-         const { hls, issues } = playLive();
-         hls.emit(MockHls.Events.FRAG_BUFFERED);
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
-index b9586e17..1aa2aed2 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
-@@ -51,16 +51,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
-         return { ...rendered, engine: mpegTsInstances[0], issues };
-     }
- 
--    /** It played, then somebody paused it: jsdom's element does neither. */
--    function setPaused(video: HTMLVideoElement, paused: boolean): void {
--        video.dispatchEvent(new Event('playing'));
--        Object.defineProperty(video, 'paused', {
--            configurable: true,
--            get: () => paused,
+ /** La capture de la case (avant : sur l'ancien code ; après : le neuf). */
+ async function capture(page: Page, rangee: Locator): Promise<void> {
+     const dir = process.env['CAPTURE_DIR'];
+@@ -394,36 +370,6 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
+                 .toEqual([]);
+         });
+     });
+-
+-    test("dans l'app, sans PC : sa fiche demandée à TMDB une fois, gardée par le téléphone à l'ouverture suivante (l'app mobile, 4.9)", async ({
+-        page,
+-    }) => {
+-        test.setTimeout(90_000);
+-        const vue = await ouvrirActeur(page, TELEPHONE);
+-        const demandes: string[] = [];
+-        page.on('request', (demande) => {
+-            const { host, pathname } = new URL(demande.url());
+-            if (host === 'api.themoviedb.org') demandes.push(pathname);
 -        });
--        video.dispatchEvent(new Event(paused ? 'pause' : 'play'));
--    }
+-        const rouvrir = async () => {
+-            demandes.length = 0;
+-            await page.reload();
+-            await expect(vue.locator('h1')).toHaveText('Mara Venn', {
+-                timeout: 20_000,
+-            });
+-            await expect(
+-                vue.locator('.actor-view__row--iptv .actor-card')
+-            ).toHaveCount(3, { timeout: 20_000 });
+-            return demandes.filter((chemin) => chemin.includes('/person/'));
+-        };
 -
-     it('starts a new engine on the same channel when the provider cuts a playing stream, without the panel', () => {
-         const { engine, issues } = playLive();
-         engine.emit('media_info');
-@@ -136,134 +126,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
-         }
-     );
+-        await page.addInitScript(() => {
+-            Object.assign(window, { AuroraPhone: { tell: () => undefined } });
+-        });
+-        expect(await rouvrir()).toEqual([`/3/person/${PERSONNE}`]);
+-        await expect.poll(() => fichesGardees(page)).toBeGreaterThan(0);
+-        expect(await rouvrir()).toEqual([]);
+-    });
+ });
  
--    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
--    it.each([
--        ['cut', ['error', 'NetworkError', 'UnrecoverableEarlyEof', cutInfo]],
--        ['closed', ['loading_complete']],
--    ] as const)(
--        'a channel %s in pause waits for « Lecture », its place given up',
--        async (_how, [event, ...args]) => {
--            const { component, engine, issues } = playLive();
--            const letGo = jest.fn();
--            const reconnecting = jest.fn();
--            component.connectionLetGo.subscribe(letGo);
--            component.playbackReconnecting.subscribe(reconnecting);
--            const video = component.videoPlayer.nativeElement;
--            engine.emit('media_info');
--            setPaused(video, true);
--            jest.mocked(video.play).mockClear();
+ test('@telephone sur le PC, la fiche d’un acteur ne change pas', async ({
+diff --git a/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts b/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts
+index d9cc5195..21c6b1a5 100644
+--- a/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts
+@@ -160,9 +160,7 @@ test.describe('@telephone la Bienvenue au téléphone tenu debout', () => {
+             const c = await boite(cadenas);
+             expect(c.y + c.height).toBeLessThanOrEqual(barreDuBas.y + 1);
+ 
+-            // La sauvegarde mène aux Réglages > Sauvegarde, cachée au téléphone
+-            // dans un navigateur ; l'app, elle, l'offre
+-            // (aurora-telephone-reglages-section.e2e.ts).
++            // La sauvegarde mène aux Réglages > Sauvegarde, cachée au téléphone.
+             await expect(
+                 page.getByTestId('welcome-restore-backup')
+             ).toBeHidden();
+diff --git a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
+index e032a856..b7bfd4e2 100644
+--- a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
+@@ -1,7 +1,5 @@
+ import type { Locator, Page } from '@playwright/test';
+-import { pictureForCase } from './case-picture.helpers';
+ import { expect, test } from './fixtures';
+-import { PHONE_BACKUP, servePhoneFirebase } from './phone-firebase.fixture';
+ import { configureMockProviderBackend } from './provider-target-route';
+ import { importFini } from './telephone-import.fixture';
+ import {
+@@ -25,7 +23,6 @@ import {
+  */
+ 
+ const LANGUE = 'iptvnator:preferred-language';
+-const COFFRE = 'faux-coffre';
+ const COMPTE = { username: 'marketing', password: 'marketing' };
+ const TELEPHONE = { width: 390, height: 844 };
+ 
+@@ -384,136 +381,4 @@ test.describe('au téléphone tenu debout', () => {
+             )
+         ).toBeLessThanOrEqual(TELEPHONE.width);
+     });
 -
--            engine.emit(event, ...args);
--            await jest.advanceTimersByTimeAsync(3_600_000);
--            expect(mpegTsInstances).toHaveLength(1);
--            expect(engine.destroy).not.toHaveBeenCalled();
--            expect(video.play).not.toHaveBeenCalled();
--            expect(reconnecting).not.toHaveBeenCalled();
--            expect(letGo).toHaveBeenCalledTimes(1);
--            expect(issues).toEqual([]);
+-    test("@telephone dans l'app : connecté à sa sauvegarde Firebase depuis la Bienvenue, ses comptes et sa clé TMDB arrivent, sans le PC (l'app mobile, 4.2)", async ({
+-        page,
+-    }) => {
+-        // La Bienvenue, la lecture, puis quatre écrans rechargés.
+-        test.setTimeout(90_000);
+-        const ecritures = await servePhoneFirebase(page);
+-        await page.addInitScript((tiroir) => {
+-            // L'app et son coffre (Vault.java) : ici, un tiroir de la page.
+-            const tell = (order: string, secret?: string | null) => {
+-                if (order !== 'keepVault' && order !== 'askVault') return;
+-                if (order === 'keepVault' && secret)
+-                    localStorage.setItem(tiroir, secret);
+-                else if (order === 'keepVault') localStorage.removeItem(tiroir);
+-                const detail =
+-                    order === 'keepVault'
+-                        ? { order: 'vaultKept', args: [!!secret] }
+-                        : {
+-                              order: 'vault',
+-                              args: [localStorage.getItem(tiroir)],
+-                          };
+-                setTimeout(() =>
+-                    window.dispatchEvent(
+-                        new CustomEvent('aurora:app', { detail })
+-                    )
+-                );
+-            };
+-            Object.assign(window, { AuroraPhone: { tell } });
+-        }, COFFRE);
+-        await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
 -
--            setPaused(video, false);
--            await jest.advanceTimersByTimeAsync(0);
--            expect(mpegTsInstances).toHaveLength(2);
--            expect(video.play).toHaveBeenCalledTimes(1);
+-        // Un téléphone neuf : la Bienvenue mène à la sauvegarde.
+-        await page.goto('/workspace/dashboard');
+-        await expect(page.getByTestId('welcome-account')).toBeVisible({
+-            timeout: 30_000,
+-        });
+-        await page
+-            .locator('app-empty-state')
+-            .first()
+-            .evaluate((e) => {
+-                e.scrollTop = e.scrollHeight;
+-            });
+-        await pictureForCase(page, 'tel-firebase-bienvenue');
+-        const lien = page.getByTestId('welcome-restore-backup');
+-        await expect(lien).toBeInViewport();
+-        expect((await boite(lien)).height).toBeGreaterThanOrEqual(48);
+-        await lien.tap();
+-        await expect(page).toHaveURL(/\/workspace\/settings\/backup$/);
 -
--            // Cut in another pause, then left for another channel.
--            mpegTsInstances[1].emit('media_info');
--            setPaused(video, true);
--            mpegTsInstances[1].emit(event, ...args);
--            component.playChannel(LIVE_TS);
--            setPaused(video, false);
--            await jest.advanceTimersByTimeAsync(60_000);
--            expect(mpegTsInstances).toHaveLength(3);
--            expect(issues).toEqual([]);
+-        const carte = page.locator('app-settings-firebase-phone');
+-        const champ = (nom: string) => carte.locator(`[data-test="${nom}"]`);
+-        await expect(champ('state')).toHaveText('Pas connecté');
+-        // Un fichier s'importe aussi ; rien n'y supprime tout.
+-        await expect(
+-            page.locator('[data-setting-id="import-export-data"]')
+-        ).toBeVisible();
+-        await expect(
+-            page.locator('[data-setting-id="remove-all-playlists"]')
+-        ).toHaveCount(0);
+-
+-        // Le bloc de la console Firebase, collé tel quel : la clé et
+-        // l'adresse se remplissent, rien de long à taper au doigt.
+-        await champ('api-key').fill(`const firebaseConfig = {
+-  apiKey: "${PHONE_BACKUP.apiKey}",
+-  authDomain: "fake.firebaseapp.com",
+-  databaseURL: "${PHONE_BACKUP.databaseUrl}",
+-  projectId: "fake"
+-};`);
+-        await expect(champ('api-key')).toHaveValue(PHONE_BACKUP.apiKey);
+-        await expect(champ('database-url')).toHaveValue(
+-            PHONE_BACKUP.databaseUrl
+-        );
+-        await champ('email-field').fill(PHONE_BACKUP.email);
+-
+-        // Un mot de passe faux : dit, et rien n'est entré dans l'app.
+-        await champ('password').fill('faux');
+-        await champ('sign-in').tap();
+-        await expect(champ('error')).toBeVisible();
+-        await champ('password').fill(PHONE_BACKUP.password);
+-        await pictureForCase(page, 'tel-firebase-remplie');
+-        await champ('sign-in').tap();
+-        await expect(champ('done')).toContainText(
+-            "C'est fait : ta sauvegarde est dans l'app.",
+-            { timeout: 30_000 }
+-        );
+-        await expect(champ('email')).toHaveText(PHONE_BACKUP.email);
+-        await expect(champ('password')).toHaveCount(0);
+-        await pictureForCase(page, 'tel-firebase-lue');
+-        expect(
+-            await page.evaluate(
+-                () => document.scrollingElement?.scrollWidth ?? 0
+-            )
+-        ).toBeLessThanOrEqual(TELEPHONE.width);
+-
+-        // Relue aussitôt : l'app a déjà tout, rien ne se double.
+-        await champ('read-again').tap();
+-        await expect(champ('done')).toContainText('Rien de neuf');
+-
+-        // Ses comptes et sa clé TMDB, gardés après un rechargement.
+-        await page.goto('/workspace/sources');
+-        for (const nom of PHONE_BACKUP.accounts)
+-            await expect(page.getByText(nom).first()).toBeVisible({
+-                timeout: 20_000,
+-            });
+-        await page.goto('/workspace/settings/tmdb');
+-        await expect(page.getByTestId('tmdb-api-key')).toHaveValue(
+-            PHONE_BACKUP.tmdbKey
+-        );
+-
+-        // L'app rouverte, par le sommaire : toujours connectée (4.3), rien à
+-        // retaper pour relire.
+-        await page.goto('/workspace/settings/overview');
+-        await page.getByTestId('settings-section-backup').tap();
+-        await expect(champ('state')).toHaveText('Connecté à ta sauvegarde');
+-        await expect(champ('password')).toHaveCount(0);
+-        await champ('read-again').tap();
+-        await expect(champ('done')).toContainText('Rien de neuf');
+-
+-        // Le téléphone a perdu la clé de son coffre : dit, et seul le mot de
+-        // passe est à retaper.
+-        await page.evaluate(
+-            (tiroir) => localStorage.removeItem(tiroir),
+-            COFFRE
+-        );
+-        await page.reload();
+-        await expect(champ('error')).toContainText('Reconnecte ta sauvegarde');
+-        await expect(champ('api-key')).toHaveValue(PHONE_BACKUP.apiKey);
+-        await expect(champ('email-field')).toHaveValue(PHONE_BACKUP.email);
+-        await expect(champ('password')).toHaveValue('');
+-        await pictureForCase(page, 'tel-firebase-coffre-perdu');
+-        expect(ecritures).toEqual([]);
+-    });
+ });
+diff --git a/apps/web/src/app/backup-lists.ts b/apps/web/src/app/backup-lists.ts
+index 9805a1de..c586ccab 100644
+--- a/apps/web/src/app/backup-lists.ts
++++ b/apps/web/src/app/backup-lists.ts
+@@ -164,66 +164,6 @@ export async function mergeHomeHidden(
+     return true;
+ }
+ 
+-/**
+- * The lists of a backup read back, taken by this window: one it already has
+- * (`own`, or in its storage) is never replaced, the Home marks are merged.
+- * The PC's read-back and the phone's reading of Firebase (the mobile app,
+- * 4.2) both come here. True when sheets chosen by hand were taken.
+- */
+-export function takeBackupLists(
+-    host: Pick<BackupListsHost, 'storage' | 'window'>,
+-    kept: unknown,
+-    own: BackupLists = {},
+-    stopped: () => boolean = () => false
+-): boolean {
+-    if (typeof kept !== 'object' || kept === null) return false;
+-    const { storage } = host;
+-    const lists = kept as Record<string, unknown>;
+-    let taken = false;
+-    for (const [name, key] of OWN_LISTS) {
+-        const text = lists[name];
+-        if (
+-            own[name] === undefined &&
+-            isListText(text) &&
+-            putIfAbsent(storage, key, text)
+-        )
+-            taken = true;
+-    }
+-    if (taken) host.window.dispatchEvent(new Event(AURORA_LISTS_TAKEN_EVENT));
+-    const { homeHidden, sheetChoices } = lists;
+-    let chose = false;
+-    if (
+-        own.sheetChoices === undefined &&
+-        isListText(sheetChoices) &&
+-        readSheetChoices(storage) === NO_CHOICE
+-    ) {
+-        const put = putSheetChoices(storage, sheetChoices);
+-        chose = put.length > 0;
+-        tellTmdbChoicesTaken(put);
+-    }
+-    if (!isListText(homeHidden)) return chose;
+-    const moved = (): void => {
+-        host.window.dispatchEvent(new Event(AURORA_HOME_HIDDEN_EVENT));
+-    };
+-    if (
+-        own.homeHidden === undefined &&
+-        putIfAbsent(storage, AURORA_HOME_HIDDEN_STORAGE_KEY, homeHidden)
+-    ) {
+-        moved();
+-        return chose;
+-    }
+-    void mergeHomeHidden(storage, homeHidden).then(
+-        (changed) => {
+-            if (changed && !stopped()) moved();
+-        },
+-        () => {
+-            // Not merged (a storage that refuses): the next read-back
+-            // tries again.
 -        }
 -    );
+-    return chose;
+-}
 -
--    it('a channel paused while a try waits, or during its question, waits too', async () => {
--        const { fixture, component, issues } = playLive();
--        let answer: (place: string) => void = () => undefined;
--        const ask = jest.fn(
--            () => new Promise<string>((resolve) => (answer = resolve))
+ /** Starts the lists' backup on this window; answers its stop. */
+ export function startBackupLists(
+     bridge: BackupListsBridge,
+@@ -234,6 +174,7 @@ export function startBackupLists(
+     if (!keep && !read) return () => undefined;
+     const { storage } = host;
+     const atLaunch = readWindowLists(storage);
++    const wantsHome = atLaunch.homeHidden === undefined;
+     /** This window held a chosen sheet: the launch hand-over sees it first. */
+     let chose = false;
+     let stopped = false;
+@@ -282,11 +223,55 @@ export function startBackupLists(
+         );
+     };
+ 
++    const merge = (homeHidden: string): void => {
++        void mergeHomeHidden(storage, homeHidden).then(
++            (moved) => {
++                if (moved && !stopped)
++                    host.window.dispatchEvent(
++                        new Event(AURORA_HOME_HIDDEN_EVENT)
++                    );
++            },
++            () => {
++                // Not merged (a storage that refuses): the next read-back
++                // tries again.
++            }
++        );
++    };
++
+     const take = (kept: unknown): void => {
+-        if (stopped) return;
+-        // A sheet chosen here meanwhile: this window's choices are its own.
+-        const own = chose ? { ...atLaunch, sheetChoices: NO_CHOICE } : atLaunch;
+-        if (takeBackupLists(host, kept, own, () => stopped)) chose = true;
++        if (stopped || typeof kept !== 'object' || kept === null) return;
++        const lists = kept as Record<string, unknown>;
++        let taken = false;
++        for (const [name, key] of OWN_LISTS) {
++            const text = lists[name];
++            if (
++                atLaunch[name] === undefined &&
++                isListText(text) &&
++                putIfAbsent(storage, key, text)
++            )
++                taken = true;
++        }
++        if (taken)
++            host.window.dispatchEvent(new Event(AURORA_LISTS_TAKEN_EVENT));
++        const { homeHidden, sheetChoices } = lists;
++        if (
++            !chose &&
++            isListText(sheetChoices) &&
++            readSheetChoices(storage) === NO_CHOICE
++        ) {
++            const put = putSheetChoices(storage, sheetChoices);
++            chose = put.length > 0;
++            tellTmdbChoicesTaken(put);
++        }
++        if (!isListText(homeHidden)) return;
++        if (
++            wantsHome &&
++            putIfAbsent(storage, AURORA_HOME_HIDDEN_STORAGE_KEY, homeHidden)
++        ) {
++            host.window.dispatchEvent(new Event(AURORA_HOME_HIDDEN_EVENT));
++            return;
++        }
++        merge(homeHidden);
+     };
+ 
+     const readBack = (): void => {
+diff --git a/apps/web/src/app/phone-copy.spec.ts b/apps/web/src/app/phone-copy.spec.ts
+index 9fe112c2..fc2a06e8 100644
+--- a/apps/web/src/app/phone-copy.spec.ts
++++ b/apps/web/src/app/phone-copy.spec.ts
+@@ -1,4 +1,3 @@
+-import { PHONE_TMDB_BASE } from '@iptvnator/shared/interfaces';
+ import { openPhoneCopy } from './phone-copy';
+ 
+ type Rows = Map<IDBValidKey, unknown>;
+@@ -223,7 +222,6 @@ describe('phone-copy (APK-MOBILE.md, 3.25)', () => {
+         bases.bases.set('iptvnator', accounts(ACCOUNT));
+         bases.bases.set('ngStorage', settings());
+         bases.bases.set('aurora-catalog', settings());
+-        bases.bases.set(PHONE_TMDB_BASE, settings());
+         localStorage.setItem('theme', 'dark');
+     });
+ 
+@@ -244,8 +242,7 @@ describe('phone-copy (APK-MOBILE.md, 3.25)', () => {
+         empty();
+         expect(await open()).toBe(false);
+ 
+-        // The same rows, a date still one; the provider's catalog and TMDB's
+-        // sheets left out.
++        // The same rows, a date still one; the provider's catalog left out.
+         expect(bases.bases).toEqual(
+             new Map([
+                 ['iptvnator', accounts(ACCOUNT)],
+diff --git a/apps/web/src/app/phone-copy.ts b/apps/web/src/app/phone-copy.ts
+index e769a98a..e6fa1b4d 100644
+--- a/apps/web/src/app/phone-copy.ts
++++ b/apps/web/src/app/phone-copy.ts
+@@ -1,12 +1,13 @@
+-import { PHONE_TMDB_BASE, phoneApp } from '@iptvnator/shared/interfaces';
+-import { askPhoneApp } from './phone-ask';
++import { phoneApp } from '@iptvnator/shared/interfaces';
+ 
+ /** Written with each copy: the databases there were. Gone, so is the rest. */
+ const MARK_KEY = 'aurora.copied';
+-/** Asked for again: the provider's catalog (`pwa-catalog-cache.ts`), TMDB's sheets. */
+-const LEFT_OUT = ['aurora-catalog', PHONE_TMDB_BASE];
++/** The provider's catalog (`pwa-catalog-cache.ts`): downloaded again. */
++const LEFT_OUT = ['aurora-catalog'];
+ /** What one message to the app carries (`TvShellBridge.MAX_LENGTH`). */
+ const ROOM = 4_000_000;
++/** The page never waits longer for the app's file. */
++const ANSWER_LIMIT_MS = 3000;
+ const DATE_KEY = '$date';
+ 
+ interface CopiedStore {
+@@ -81,9 +82,29 @@ function markIn(storage: Storage): string[] | null {
+ }
+ 
+ /** The app's copy, or null: none was ever made. No answer is a failure. */
+-async function askForCopy(page: Window): Promise<PageCopy | null> {
+-    const copy = await askPhoneApp(page, 'copy', 'askCopy');
+-    return copy === null ? null : JSON.parse(copy as string, read);
++function askForCopy(page: Window): Promise<PageCopy | null> {
++    return new Promise((resolve, reject) => {
++        const end = () => {
++            clearTimeout(late);
++            page.removeEventListener('aurora:app', heard);
++        };
++        const heard = (event: Event) => {
++            const { order, args } = (event as CustomEvent).detail;
++            if (order !== 'copy') return;
++            end();
++            try {
++                resolve(args[0] === null ? null : JSON.parse(args[0], read));
++            } catch (error) {
++                reject(error);
++            }
++        };
++        const late = setTimeout(() => {
++            end();
++            reject(new Error('The phone app gave no copy.'));
++        }, ANSWER_LIMIT_MS);
++        page.addEventListener('aurora:app', heard);
++        phoneApp()?.tell('askCopy');
++    });
+ }
+ 
+ /** Only what is gone: what the page still has is newer. Whether any was. */
+diff --git a/apps/web/src/app/settings/settings-backup-section.component.html b/apps/web/src/app/settings/settings-backup-section.component.html
+index fbb9b3a4..4c18efbd 100644
+--- a/apps/web/src/app/settings/settings-backup-section.component.html
++++ b/apps/web/src/app/settings/settings-backup-section.component.html
+@@ -6,11 +6,6 @@
+         }
+     </header>
+ 
+-    <!-- The phone app reads the backup itself (the mobile app, 4.2). -->
+-    @if (isPhoneApp) {
+-        <app-settings-firebase-phone />
+-    }
+-
+     <section class="settings-section">
+         <div class="settings-section__header">
+             <h3>{{ 'SETTINGS.BACKUP' | translate }}</h3>
+@@ -33,10 +28,6 @@
+                                     | translate
+                             }}
+                         </p>
+-                    } @else {
+-                        <p>
+-                            {{ 'SETTINGS.IMPORT_DATA_DESCRIPTION' | translate }}
+-                        </p>
+                     }
+                 </div>
+                 <div class="setting-item__control inline-actions">
+@@ -182,112 +173,103 @@
+     />
+ 
+     <!-- The former Reset page: one destructive action, so it is this
+-         page's last card rather than a page of its own. Never on a phone
+-         held upright: linked to the PC, it would wipe its accounts (C395 c). -->
+-    @if (!phone()) {
+-        <section class="settings-section">
+-            <div class="settings-section__header">
+-                <h3>{{ 'SETTINGS.RESET' | translate }}</h3>
+-            </div>
+-            <p class="settings-section__desc">
+-                {{ 'SETTINGS.RESET_DESCRIPTION' | translate }}
+-            </p>
+-            <div class="settings-card settings-card--danger">
+-                <div
+-                    class="setting-item danger-zone"
+-                    data-setting-id="remove-all-playlists"
+-                >
+-                    <div class="setting-item__meta">
+-                        <h4>{{ 'SETTINGS.REMOVE_ALL' | translate }}</h4>
+-                        <p>
+-                            {{ 'SETTINGS.REMOVE_ALL_DESCRIPTION' | translate }}
+-                        </p>
+-                        <div class="danger-zone__summary" aria-live="polite">
+-                            <span class="danger-zone__summary-pill">
+-                                <mat-icon
+-                                    class="danger-zone__summary-icon"
+-                                    [svgIcon]="sourceIcons.m3u"
+-                                />
+-                                <span class="danger-zone__summary-label">{{
+-                                    'HOME.PLAYLIST_TYPES.M3U' | translate
+-                                }}</span>
+-                                <span class="danger-zone__summary-count">{{
+-                                    playlistDeleteSummary().m3u
+-                                }}</span>
+-                            </span>
+-                            <span class="danger-zone__summary-pill">
++         page's last card rather than a page of its own. -->
++    <section class="settings-section">
++        <div class="settings-section__header">
++            <h3>{{ 'SETTINGS.RESET' | translate }}</h3>
++        </div>
++        <p class="settings-section__desc">
++            {{ 'SETTINGS.RESET_DESCRIPTION' | translate }}
++        </p>
++        <div class="settings-card settings-card--danger">
++            <div
++                class="setting-item danger-zone"
++                data-setting-id="remove-all-playlists"
++            >
++                <div class="setting-item__meta">
++                    <h4>{{ 'SETTINGS.REMOVE_ALL' | translate }}</h4>
++                    <p>{{ 'SETTINGS.REMOVE_ALL_DESCRIPTION' | translate }}</p>
++                    <div class="danger-zone__summary" aria-live="polite">
++                        <span class="danger-zone__summary-pill">
++                            <mat-icon
++                                class="danger-zone__summary-icon"
++                                [svgIcon]="sourceIcons.m3u"
++                            />
++                            <span class="danger-zone__summary-label">{{
++                                'HOME.PLAYLIST_TYPES.M3U' | translate
++                            }}</span>
++                            <span class="danger-zone__summary-count">{{
++                                playlistDeleteSummary().m3u
++                            }}</span>
++                        </span>
++                        <span class="danger-zone__summary-pill">
++                            <mat-icon
++                                class="danger-zone__summary-icon"
++                                [svgIcon]="sourceIcons.xtream"
++                            />
++                            <span class="danger-zone__summary-label">{{
++                                'HOME.PLAYLIST_TYPES.XTREAM' | translate
++                            }}</span>
++                            <span class="danger-zone__summary-count">{{
++                                playlistDeleteSummary().xtream
++                            }}</span>
++                        </span>
++                        @if (playlistDeleteSummary().stalker > 0) {
++                            <span
++                                class="danger-zone__summary-pill"
++                                data-test-id="remove-all-stalker-count"
++                            >
+                                 <mat-icon
+                                     class="danger-zone__summary-icon"
+-                                    [svgIcon]="sourceIcons.xtream"
++                                    [svgIcon]="sourceIcons.stalker"
+                                 />
+                                 <span class="danger-zone__summary-label">{{
+-                                    'HOME.PLAYLIST_TYPES.XTREAM' | translate
++                                    'HOME.PLAYLIST_TYPES.STALKER' | translate
+                                 }}</span>
+                                 <span class="danger-zone__summary-count">{{
+-                                    playlistDeleteSummary().xtream
++                                    playlistDeleteSummary().stalker
+                                 }}</span>
+                             </span>
+-                            @if (playlistDeleteSummary().stalker > 0) {
+-                                <span
+-                                    class="danger-zone__summary-pill"
+-                                    data-test-id="remove-all-stalker-count"
+-                                >
+-                                    <mat-icon
+-                                        class="danger-zone__summary-icon"
+-                                        [svgIcon]="sourceIcons.stalker"
+-                                    />
+-                                    <span class="danger-zone__summary-label">{{
+-                                        'HOME.PLAYLIST_TYPES.STALKER'
+-                                            | translate
+-                                    }}</span>
+-                                    <span class="danger-zone__summary-count">{{
+-                                        playlistDeleteSummary().stalker
+-                                    }}</span>
+-                                </span>
+-                            }
+-                        </div>
+-                        @if (removeAllProgressLabel(); as progressLabel) {
+-                            <p class="danger-zone__progress">
+-                                {{ progressLabel }}
+-                            </p>
+                         }
+                     </div>
+-                    <div class="setting-item__control">
+-                        <button
+-                            mat-stroked-button
+-                            class="danger-zone__button app-destructive-button"
+-                            [class.danger-zone__button--busy]="
+-                                isRemovingAllPlaylists()
+-                            "
+-                            [disabled]="
+-                                !canRemoveAllPlaylists() || isBackupBusy()
+-                            "
+-                            [attr.aria-busy]="isRemovingAllPlaylists()"
+-                            (click)="
+-                                $event.preventDefault();
+-                                $event.stopPropagation();
+-                                removeAll.emit()
+-                            "
+-                        >
+-                            @if (isRemovingAllPlaylists()) {
+-                                <mat-progress-spinner
+-                                    class="button-spinner"
+-                                    diameter="16"
+-                                    mode="indeterminate"
+-                                />
+-                                <span class="inline-actions__label">{{
+-                                    'SETTINGS.REMOVE_ALL_IN_PROGRESS'
+-                                        | translate
+-                                }}</span>
+-                            } @else {
+-                                <span class="inline-actions__label">{{
+-                                    'SETTINGS.REMOVE_ALL_BUTTON' | translate
+-                                }}</span>
+-                            }
+-                        </button>
+-                    </div>
++                    @if (removeAllProgressLabel(); as progressLabel) {
++                        <p class="danger-zone__progress">
++                            {{ progressLabel }}
++                        </p>
++                    }
++                </div>
++                <div class="setting-item__control">
++                    <button
++                        mat-stroked-button
++                        class="danger-zone__button app-destructive-button"
++                        [class.danger-zone__button--busy]="
++                            isRemovingAllPlaylists()
++                        "
++                        [disabled]="!canRemoveAllPlaylists() || isBackupBusy()"
++                        [attr.aria-busy]="isRemovingAllPlaylists()"
++                        (click)="
++                            $event.preventDefault();
++                            $event.stopPropagation();
++                            removeAll.emit()
++                        "
++                    >
++                        @if (isRemovingAllPlaylists()) {
++                            <mat-progress-spinner
++                                class="button-spinner"
++                                diameter="16"
++                                mode="indeterminate"
++                            />
++                            <span class="inline-actions__label">{{
++                                'SETTINGS.REMOVE_ALL_IN_PROGRESS' | translate
++                            }}</span>
++                        } @else {
++                            <span class="inline-actions__label">{{
++                                'SETTINGS.REMOVE_ALL_BUTTON' | translate
++                            }}</span>
++                        }
++                    </button>
+                 </div>
+             </div>
+-        </section>
+-    }
++        </div>
++    </section>
+ </section>
+diff --git a/apps/web/src/app/settings/settings-backup-section.component.spec.ts b/apps/web/src/app/settings/settings-backup-section.component.spec.ts
+index dcff3b32..02d67076 100644
+--- a/apps/web/src/app/settings/settings-backup-section.component.spec.ts
++++ b/apps/web/src/app/settings/settings-backup-section.component.spec.ts
+@@ -1,7 +1,6 @@
+ import { TestBed } from '@angular/core/testing';
+ import { TranslateModule, TranslateService } from '@ngx-translate/core';
+ import type { PlaylistBackupImportSummary } from '@iptvnator/services/playlist-backup';
+-import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
+ import { SettingsBackupSectionComponent } from './settings-backup-section.component';
+ 
+ describe('SettingsBackupSectionComponent export availability', () => {
+@@ -43,61 +42,6 @@ describe('SettingsBackupSectionComponent export availability', () => {
+     );
+ });
+ 
+-// The mobile app, 4.2 (Hugo, 23 Dec 2026 at 03:22, #367): the page is back in
+-// the phone app, for the Firebase backup it reads itself. « Remove all » stays
+-// away from a phone held upright (C395 c).
+-describe('SettingsBackupSectionComponent in the phone app', () => {
+-    const app = globalThis as { AuroraPhone?: unknown };
+-    const matchMedia = globalThis.matchMedia;
+-
+-    afterEach(() => {
+-        delete app.AuroraPhone;
+-        globalThis.matchMedia = matchMedia;
+-    });
+-
+-    async function rows(phoneApp: boolean, upright: boolean) {
+-        if (phoneApp) app.AuroraPhone = { tell: jest.fn() };
+-        globalThis.matchMedia = ((query: string) => ({
+-            matches: upright && query === TOUCH_PHONE_MEDIA,
+-            addEventListener: jest.fn(),
+-            removeEventListener: jest.fn(),
+-        })) as unknown as typeof globalThis.matchMedia;
+-        await TestBed.configureTestingModule({
+-            imports: [
+-                SettingsBackupSectionComponent,
+-                TranslateModule.forRoot(),
+-            ],
+-        }).compileComponents();
+-        const fixture = TestBed.createComponent(SettingsBackupSectionComponent);
+-        fixture.componentRef.setInput('playlistDeleteSummary', {
+-            total: 1,
+-            m3u: 0,
+-            xtream: 1,
+-            stalker: 0,
+-        });
+-        fixture.detectChanges();
+-        await fixture.whenStable();
+-        const page = fixture.nativeElement as HTMLElement;
+-        return Array.from(page.querySelectorAll('[data-setting-id]')).map(
+-            (row) => row.getAttribute('data-setting-id')
 -        );
--        fixture.componentRef.setInput('askPlace', ask);
--        component.playChannel(LIVE_TS);
--        const video = component.videoPlayer.nativeElement;
--        mpegTsInstances[1].emit('media_info');
--        setPaused(video, false);
--
--        mpegTsInstances[1].emit('loading_complete');
--        setPaused(video, true);
--        await jest.advanceTimersByTimeAsync(60_000);
--        expect(ask).not.toHaveBeenCalled();
--
--        setPaused(video, false);
--        await jest.advanceTimersByTimeAsync(0);
--        expect(ask).toHaveBeenCalledTimes(1);
--        setPaused(video, true);
--        answer('free');
--        await jest.advanceTimersByTimeAsync(60_000);
--        expect(mpegTsInstances).toHaveLength(2);
--
--        setPaused(video, false);
--        await jest.advanceTimersByTimeAsync(0);
--        expect(ask).toHaveBeenCalledTimes(2);
--        answer('free');
--        await jest.advanceTimersByTimeAsync(0);
--        expect(mpegTsInstances).toHaveLength(3);
--        expect(issues).toEqual([]);
--    });
--
--    it('a picture broken in pause keeps its place, unless its stream closes too', async () => {
--        const { fixture, component, issues } = playLive();
--        const ask = jest.fn().mockResolvedValue('free');
--        const letGo = jest.fn();
--        fixture.componentRef.setInput('askPlace', ask);
--        component.connectionLetGo.subscribe(letGo);
--        component.playChannel(LIVE_TS);
--        const video = component.videoPlayer.nativeElement;
--        const breaks = (engine: (typeof mpegTsInstances)[number]) =>
--            engine.emit('error', 'MediaError', 'MediaMSEError', {});
--
--        mpegTsInstances[1].emit('media_info');
--        setPaused(video, true);
--        breaks(mpegTsInstances[1]);
--        await jest.advanceTimersByTimeAsync(60_000);
--        expect(mpegTsInstances).toHaveLength(2);
--        expect(letGo).not.toHaveBeenCalled();
--        setPaused(video, false);
--        await jest.advanceTimersByTimeAsync(0);
--        expect(mpegTsInstances).toHaveLength(3);
--        expect(ask).not.toHaveBeenCalled();
--
--        mpegTsInstances[2].emit('media_info');
--        setPaused(video, true);
--        breaks(mpegTsInstances[2]);
--        mpegTsInstances[2].emit('loading_complete');
--        breaks(mpegTsInstances[2]);
--        await jest.advanceTimersByTimeAsync(60_000);
--        expect(letGo).toHaveBeenCalledTimes(1);
--        setPaused(video, false);
--        await jest.advanceTimersByTimeAsync(0);
--        expect(ask).toHaveBeenCalledTimes(1);
--        expect(mpegTsInstances).toHaveLength(4);
--        expect(issues).toEqual([]);
--    });
--
--    it('a channel at its end is not one he paused: it comes back by itself', () => {
--        const { component, engine } = playLive();
--        const video = component.videoPlayer.nativeElement;
--        engine.emit('media_info');
--        setPaused(video, true);
--        Object.defineProperty(video, 'ended', {
--            configurable: true,
--            value: true,
--        });
--
--        engine.emit('loading_complete');
--        jest.runOnlyPendingTimers();
--        expect(mpegTsInstances).toHaveLength(2);
--    });
--
-     it('shows the failure of a channel the provider closes again and again', () => {
-         const { issues } = playLive();
-         for (let closed = 0; closed < 31; closed++) {
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
-index 3fd67bc5..f294384d 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
-@@ -131,7 +131,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
-     @Output() nextEpisodeRequested = new EventEmitter<void>();
-     /** The stream stopped on the network and starts again on the same URL. */
-     @Output() playbackReconnecting = new EventEmitter<void>();
--    /** The phone app hid, or a paused channel was cut: its place may go. */
-+    /** The phone app, hidden, closed the channel: its place may be taken. */
-     @Output() connectionLetGo = new EventEmitter<void>();
- 
-     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
-@@ -162,8 +162,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
-         emitPlaybackIssue: (issue) => this.emitPlaybackIssue(issue),
-         onReconnecting: () => this.playbackReconnecting.emit(),
-         askPlace: () => this.askPlace(),
--        paused: () => this.getVideoSession().pausedByHand(),
--        onHeld: () => this.connectionLetGo.emit(),
-     };
-     /** hls.js, back after a fatal error (H26-5-1). */
-     private readonly hls = new HtmlVideoHls(this.engineConfig);
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
-index a47f3847..7fc34de4 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
-@@ -319,11 +319,6 @@ export class WebPlayerCutRestart {
-         return true;
-     }
- 
--    /** Aurora paused what plays: « Compte plein » starts no film after it. */
--    appPaused(): void {
--        if (this.fullState()) this.dropWait();
 -    }
 -
-     /** « Réessayer », or the network back: his start, not this one's. */
-     startedByHand(): void {
-         this.cancel();
-@@ -350,7 +345,9 @@ export class WebPlayerCutRestart {
-     }
- 
-     cancel(): void {
--        this.dropWait();
-+        this.ticket += 1;
-+        if (this.timer !== null) clearTimeout(this.timer);
-+        this.timer = null;
-         this.silent = false;
-         this.taken = false;
-         this.held = null;
-@@ -360,12 +357,6 @@ export class WebPlayerCutRestart {
-         this.finish('left');
-     }
- 
--    private dropWait(): void {
--        this.ticket += 1;
--        if (this.timer !== null) clearTimeout(this.timer);
--        this.timer = null;
--    }
+-    it('shows the Firebase backup first, then « Import », never « Remove all »', async () => {
+-        expect(await rows(true, true)).toEqual([
+-            'firebase-backup',
+-            'import-export-data',
+-        ]);
+-    });
 -
-     private wasCut(issue: PlaybackDiagnostic): boolean {
-         return (
-             this.played &&
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
-index 783af44f..f0b7bd82 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts
-@@ -1,10 +1,4 @@
--import {
--    computed,
--    DestroyRef,
--    effect,
--    inject,
--    type Signal,
--} from '@angular/core';
-+import { computed, effect, type Signal } from '@angular/core';
- import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
- import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
- import { dropHeldPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
-@@ -55,11 +49,6 @@ export function createWebPlayerCutReturns(
-     effect(() => {
-         if (!reconnecting()) dropHeldPictureInPicture();
+-    it('keeps the PC’s page as it was', async () => {
+-        expect(await rows(false, false)).toEqual([
+-            'import-export-data',
+-            'remove-all-playlists',
+-        ]);
+-    });
+-});
+-
+ // C546 D: « Remove all » counts Stalker portals only when there are some.
+ describe('SettingsBackupSectionComponent Stalker count', () => {
+     async function stalkerPill(stalker: number) {
+diff --git a/apps/web/src/app/settings/settings-backup-section.component.ts b/apps/web/src/app/settings/settings-backup-section.component.ts
+index 1d96cd21..6853be3f 100644
+--- a/apps/web/src/app/settings/settings-backup-section.component.ts
++++ b/apps/web/src/app/settings/settings-backup-section.component.ts
+@@ -15,13 +15,11 @@ import { MatButtonModule } from '@angular/material/button';
+ import { MatIconModule } from '@angular/material/icon';
+ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+ import { TranslateModule } from '@ngx-translate/core';
+-import { phoneApp, SOURCE_TYPE_ICONS } from '@iptvnator/shared/interfaces';
++import { SOURCE_TYPE_ICONS } from '@iptvnator/shared/interfaces';
+ import type { PlaylistBackupImportSummary } from '@iptvnator/services/playlist-backup';
+-import { touchPhone } from '@iptvnator/workspace/shell/util';
+ import { SettingsPlaylistDeleteSummary } from './settings.models';
+ import { SettingChangedDirective } from './setting-changed.directive';
+ import { SettingsFirebaseBackupComponent } from './settings-firebase-backup.component';
+-import { SettingsFirebasePhoneComponent } from './settings-firebase-phone.component';
+ 
+ /**
+  * Backup & data: import/export plus the one destructive reset action, which
+@@ -36,7 +34,6 @@ import { SettingsFirebasePhoneComponent } from './settings-firebase-phone.compon
+         MatProgressSpinnerModule,
+         TranslateModule,
+         SettingsFirebaseBackupComponent,
+-        SettingsFirebasePhoneComponent,
+     ],
+     templateUrl: './settings-backup-section.component.html',
+     encapsulation: ViewEncapsulation.None,
+@@ -45,9 +42,6 @@ import { SettingsFirebasePhoneComponent } from './settings-firebase-phone.compon
+ })
+ export class SettingsBackupSectionComponent {
+     readonly sourceIcons = SOURCE_TYPE_ICONS;
+-    readonly isPhoneApp = phoneApp() !== null;
+-    /** A phone held upright: no « remove all » there (C395 c). */
+-    readonly phone = touchPhone();
+     readonly unavailable = input(false);
+     readonly isRemovingAllPlaylists = input(false);
+     readonly isExportingData = input(false);
+diff --git a/apps/web/src/app/settings/settings-backup.facade.ts b/apps/web/src/app/settings/settings-backup.facade.ts
+index 42df5827..b5b15e21 100644
+--- a/apps/web/src/app/settings/settings-backup.facade.ts
++++ b/apps/web/src/app/settings/settings-backup.facade.ts
+@@ -1,3 +1,9 @@
++import { historyProfileUsed } from '../services/history-consent';
++import { loadHistoryRuntime } from '../services/history-sync.providers';
++import { favoritesProfileUsed } from '../services/favorites-consent';
++import { loadFavoritesRuntime } from '../services/favorites-sync.providers';
++import { activityEnabled } from '../services/activity-consent';
++import { loadActivityRuntime } from '../services/activity-sync.providers';
+ import {
+     afterNextRender,
+     computed,
+@@ -17,16 +23,19 @@ import {
+     DownloadsService,
+     RuntimeCapabilitiesService,
+ } from '@iptvnator/services';
+-import type { PlaylistBackupImportSummary } from '@iptvnator/services/playlist-backup';
++import {
++    PlaylistBackupImportSummary,
++    PlaylistBackupService,
++} from '@iptvnator/services/playlist-backup';
+ import { phoneApp } from '@iptvnator/shared/interfaces';
+ import { downloadFolderToOffer } from './backup-download-folder';
+-import { exportAppBackup } from './backup-file-export';
+ import { openRestoredSource, restoreBackupText } from './backup-file-import';
+ import { SettingsSnackbarService } from './settings-snackbar.service';
+ 
+ @Injectable()
+ export class SettingsBackupFacade {
+     private readonly environment = inject(EnvironmentInjector);
++    private readonly playlistBackupService = inject(PlaylistBackupService);
+     private readonly runtime = inject(RuntimeCapabilitiesService);
+     private readonly settingsSnackbar = inject(SettingsSnackbarService);
+     private readonly store = inject(Store);
+@@ -77,7 +86,26 @@ export class SettingsBackupFacade {
+         this.isExportingData.set(true);
+         try {
+             await waitForUiFeedbackFrame();
+-            const backup = await exportAppBackup(this.environment);
++            const backup = await this.playlistBackupService.exportBackup(
++                async (sourceId, local) =>
++                    activityEnabled()
++                        ? (
++                              await loadActivityRuntime(this.environment)
++                          ).exportPositions(sourceId, local)
++                        : local,
++                async (playlist, entry) => {
++                    const favorites = favoritesProfileUsed()
++                        ? await (
++                              await loadFavoritesRuntime(this.environment)
++                          ).exportFavorites(playlist, entry)
++                        : entry;
++                    return historyProfileUsed()
++                        ? (
++                              await loadHistoryRuntime(this.environment)
++                          ).exportHistory(playlist, favorites)
++                        : favorites;
++                }
++            );
+ 
+             if (this.runtime.supportsDesktopFileSave && window.electron) {
+                 const savePath = await window.electron.saveFileDialog(
+diff --git a/apps/web/src/app/settings/settings-options.spec.ts b/apps/web/src/app/settings/settings-options.spec.ts
+index 13d205aa..dd5ea736 100644
+--- a/apps/web/src/app/settings/settings-options.spec.ts
++++ b/apps/web/src/app/settings/settings-options.spec.ts
+@@ -92,24 +92,6 @@ describe('buildSettingsSectionNavItems', () => {
+         }
      });
--    const unsubscribe = window.electron?.onWindowHiddenToTray?.(() => {
--        film.appPaused();
--        channel.appPaused();
+ 
+-    // The phone app reads the Firebase backup itself (the mobile app, 4.2);
+-    // a phone's browser still has no Backup (C395 c).
+-    it('offers Backup in the phone app, held upright too, never in a phone’s browser', () => {
+-        const app = globalThis as { AuroraPhone?: unknown };
+-        const offered = () =>
+-            buildSettingsSectionNavItems({
+-                supportsEpg: true,
+-                supportsPcLayout: false,
+-            }).find((item) => item.id === 'backup')?.visible;
+-        expect(offered()).toBe(false);
+-        app.AuroraPhone = { tell: jest.fn() };
+-        try {
+-            expect(offered()).toBe(true);
+-        } finally {
+-            delete app.AuroraPhone;
+-        }
 -    });
--    if (unsubscribe) inject(DestroyRef).onDestroy(unsubscribe);
-     return {
-         film,
-         channel,
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
-index fba97ff5..efe7af53 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
-@@ -90,8 +90,6 @@ export class WebPlayerLiveReturn {
-     /** The first picture since the engine opened it again; null before it. */
-     private backAt: number | null | undefined;
-     private issue: PlaybackDiagnostic | null = null;
--    /** Stopped by {@link appPaused}: the network back starts nothing either. */
--    private hushed = false;
-     /** One per wait: an answer that comes after it was dropped does nothing. */
-     private ticket = 0;
-     private timer: ReturnType<typeof setTimeout> | null = null;
-@@ -115,10 +113,7 @@ export class WebPlayerLiveReturn {
-      * those of a channel he closes himself.
+-
+     it('every nav id renders a section page in the settings template', () => {
+         const navIds = new Set(
+             buildSettingsSectionNavItems({
+diff --git a/apps/web/src/app/settings/settings-options.ts b/apps/web/src/app/settings/settings-options.ts
+index e1c47bfb..60f06672 100644
+--- a/apps/web/src/app/settings/settings-options.ts
++++ b/apps/web/src/app/settings/settings-options.ts
+@@ -85,9 +85,8 @@ export interface SettingsSectionVisibility {
+     /** The EPG page renders: its display settings at least. */
+     supportsEpg: boolean;
+     /**
+-     * Not a phone held upright (`TOUCH_PHONE_MEDIA`): there, no Backup
+-     * outside the phone app, and « Serveur » is « Connexion au PC » (Hugo,
+-     * 7 Dec 2026 at 21:36, #2188).
++     * Not a phone held upright (`TOUCH_PHONE_MEDIA`): there, no Backup and
++     * « Serveur » is « Connexion au PC » (Hugo, 7 Dec 2026 at 21:36, #2188).
       */
-     letGo(): void {
--        if (!this.deps.isLive()) return;
--        // Paused while its engine tried: nothing tries any more.
--        this.dropNotice();
--        if (this.lost) return;
-+        if (!this.deps.isLive() || this.lost) return;
-         this.lost = true;
-         this.ownStop = true;
-         this.deps.places.letGo(this.deps.notedUrl());
-@@ -186,23 +181,8 @@ export class WebPlayerLiveReturn {
-         this.cancel();
-     }
- 
--    /**
--     * 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8: hidden in the notification area, the
--     * PC locked or asleep, Aurora paused what plays. A channel still awaited
--     * would speak by itself hours later, on the account's only place.
--     */
--    appPaused(): void {
--        const phase = this.phaseState();
--        if (phase === 'waiting') {
--            this.stop();
--            this.hushed = true;
--        } else if (phase === 'starting') this.cancel();
--        else if (this.fullState()) this.dropWait();
--    }
--
-     /** The network is back: no need to wait for the next try. */
-     online(): boolean {
--        if (this.hushed) return true;
-         if (this.phaseState() !== 'waiting') return false;
-         this.later(0, (ticket) => this.tryAgain(ticket));
-         return true;
-@@ -236,8 +216,9 @@ export class WebPlayerLiveReturn {
-     }
- 
-     cancel(): void {
--        this.dropWait();
--        this.hushed = false;
-+        this.ticket += 1;
-+        if (this.timer !== null) clearTimeout(this.timer);
-+        this.timer = null;
-         this.issue = null;
-         this.engineFull = false;
-         this.phaseState.set(null);
-@@ -245,12 +226,6 @@ export class WebPlayerLiveReturn {
-         this.dropNotice();
-     }
- 
--    private dropWait(): void {
--        this.ticket += 1;
--        if (this.timer !== null) clearTimeout(this.timer);
--        this.timer = null;
--    }
--
-     private noticeSoon(): void {
-         if (!this.played) return;
-         if (this.noticeTimer !== null || this.noticeState()) return;
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
-index 23e1220a..92a40d05 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
-@@ -37,7 +37,6 @@ const page = window as unknown as {
-         onFilmRedemand: (
-             asked: (url: string, cut: boolean) => Promise<boolean>
-         ) => void;
--        onWindowHiddenToTray: (heard: () => void) => () => void;
+     supportsPcLayout: boolean;
+ }
+@@ -99,7 +98,6 @@ export function buildSettingsSectionNavItems({
+     const capabilities = {
+         'epg-display': supportsEpg,
+         'pc-layout': supportsPcLayout,
+-        'backup-page': supportsPcLayout || phoneApp() !== null,
+         'phone-app': phoneApp() !== null,
      };
- };
+     return SETTINGS_SECTION_DEFINITIONS.map((section) => ({
+diff --git a/apps/web/src/app/settings/settings-search-registry.spec.ts b/apps/web/src/app/settings/settings-search-registry.spec.ts
+index 150dc95f..cbb0af9a 100644
+--- a/apps/web/src/app/settings/settings-search-registry.spec.ts
++++ b/apps/web/src/app/settings/settings-search-registry.spec.ts
+@@ -37,9 +37,7 @@ const EN = JSON.parse(
+ function readTemplateRows(): TemplateRow[] {
+     const rows: TemplateRow[] = [];
+     const files = readdirSync(SETTINGS_DIR).filter((file) =>
+-        /^settings-(?:.+-section|hosted-server|firebase-phone)\.component\.html$/.test(
+-            file
+-        )
++        /^settings-(?:.+-section|hosted-server)\.component\.html$/.test(file)
+     );
  
-@@ -55,9 +54,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-     let notes: PlaybackCut[];
-     /** What the PC asks before Chromium's own request leaves. */
-     let redemand: (url: string, cut?: boolean) => Promise<boolean>;
--    /** Aurora hidden, the PC locked or asleep: what plays was paused. */
--    let appPaused: () => void;
--    const forgetsAppPaused = jest.fn();
-     const {
-         player,
-         stage,
-@@ -89,13 +85,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         page.electron = {
-             onFilmRedemand: (asked) =>
-                 (redemand = (url, cut = true) => asked(url, cut)),
--            onWindowHiddenToTray: (heard) => {
--                appPaused = () => {
--                    heard();
--                    fixture.detectChanges();
--                };
--                return forgetsAppPaused;
--            },
-         };
-         await TestBed.configureTestingModule({
-             deferBlockBehavior: DeferBlockBehavior.Playthrough,
-@@ -443,25 +432,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-     });
+     for (const file of files) {
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index cc8548a6..b5719269 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -112,8 +112,6 @@
+             "UNTITLED_PLAYLIST": "Untitled playlist",
+             "PLAYLIST_ACTIONS": "Playlist actions",
+             "ADD_YOUR_FIRST": "Add Your First Playlist",
+-            "PHONE_WELCOME_RESTORE_QUESTION": "Already using Aurora on your PC?",
+-            "PHONE_WELCOME_RESTORE_HINT": "— through Firebase: your accounts, your favorites, your history and your TMDB key come here, without your PC.",
+             "SOURCES_WELCOME_RESTORE_QUESTION": "Reinstalling Aurora?",
+             "SOURCES_WELCOME_RESTORE_LINK": "Restore your backup",
+             "SOURCES_WELCOME_RESTORE_HINT": "— or drop the file here: it brings back your sources, your logins, your favorites and your history, then opens your account.",
+@@ -434,21 +432,6 @@
+         "GENERAL": "General",
+         "GENERAL_SUBTITLE": "Language, startup and channel preferences.",
+         "SERVER_PHONE_SUBTITLE": "This phone goes through Aurora’s server on your PC.",
+-        "PHONE_FIREBASE": {
+-            "DESCRIPTION": "Your phone reads your backup itself, without the PC: your accounts, your settings and your TMDB key, your favorites, your history and your resume points. It writes nothing there. Your password is never kept: only the connection stays, in the phone's vault.",
+-            "PASTE_HELP": "In the Firebase console, copy the “firebaseConfig” block of your project and paste it whole in the first field: the key and the address fill themselves in.",
+-            "READING": "Reading your backup",
+-            "CONNECTED": "Connected to your backup",
+-            "LAST_READ": "Last read: {{date}}",
+-            "READ_AGAIN": "Read my backup again",
+-            "TAKEN": "Done: your backup is in the app.",
+-            "SAME": "Nothing new: the app already has it all.",
+-            "PARTLY": "Your backup was read, but a part of it could not come back.",
+-            "ERROR_NO_BACKUP": "This Firebase account has no backup yet.",
+-            "ERROR_OFFLINE": "No connection: try again once you are online.",
+-            "ERROR_TIMEOUT": "Firebase does not answer: try again in a moment.",
+-            "ERROR_VAULT_LOST": "Connect your backup again: your phone lost the key of its vault. Nothing is erased in the app; only your password is to be typed again."
+-        },
+         "PHONE_APP": {
+             "SUBTITLE": "The space it takes, its spare player, its log.",
+             "WATCHING": "While you watch",
+@@ -681,7 +664,6 @@
+         "XTREAM_UPDATE_PERIOD_24H": "Every 24 hours",
+         "IMPORT_EXPORT_DATA": "Import/export playlist backups",
+         "IMPORT_EXPORT_DATA_DESCRIPTION": "Export or restore playlist backups including M3U snapshots, account connection metadata, user state, and EPG source URLs.",
+-        "IMPORT_DATA_DESCRIPTION": "An Aurora backup file: it brings back your accounts, your favorites and your history.",
+         "IMPORT_DATA": "Import",
+         "EXPORT_DATA": "Export",
+         "IMPORTING_DATA": "Importing…",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 537fd823..2f29b467 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -112,8 +112,6 @@
+             "UNTITLED_PLAYLIST": "Source sans titre",
+             "PLAYLIST_ACTIONS": "Actions de la source",
+             "ADD_YOUR_FIRST": "Ajouter ta première source",
+-            "PHONE_WELCOME_RESTORE_QUESTION": "Tu as déjà Aurora sur ton PC ?",
+-            "PHONE_WELCOME_RESTORE_HINT": "— par Firebase : tes comptes, tes favoris, ton historique et ta clé TMDB arrivent ici, sans ton PC.",
+             "SOURCES_WELCOME_RESTORE_QUESTION": "Tu réinstalles Aurora ?",
+             "SOURCES_WELCOME_RESTORE_LINK": "Reprends ta sauvegarde",
+             "SOURCES_WELCOME_RESTORE_HINT": "— ou dépose le fichier ici : il rend tes sources, tes identifiants, tes favoris et ton historique, puis ton compte s’ouvre.",
+@@ -434,21 +432,6 @@
+         "GENERAL": "Général",
+         "GENERAL_SUBTITLE": "Langue, démarrage et préférences des chaînes.",
+         "SERVER_PHONE_SUBTITLE": "Ce téléphone passe par le serveur d’Aurora sur ton PC.",
+-        "PHONE_FIREBASE": {
+-            "DESCRIPTION": "Ton téléphone lit ta sauvegarde lui-même, sans le PC : tes comptes, tes réglages et ta clé TMDB, tes favoris, ton historique et tes reprises. Il n'y écrit rien. Ton mot de passe n'est jamais gardé : seule la connexion reste, dans le coffre du téléphone.",
+-            "PASTE_HELP": "Dans la console Firebase, copie le bloc « firebaseConfig » de ton projet et colle-le en entier dans le premier champ : la clé et l'adresse se remplissent toutes seules.",
+-            "READING": "Lecture de ta sauvegarde en cours",
+-            "CONNECTED": "Connecté à ta sauvegarde",
+-            "LAST_READ": "Dernière lecture : {{date}}",
+-            "READ_AGAIN": "Relire ma sauvegarde",
+-            "TAKEN": "C'est fait : ta sauvegarde est dans l'app.",
+-            "SAME": "Rien de neuf : l'app a déjà tout.",
+-            "PARTLY": "Ta sauvegarde est lue, mais une partie n'a pas pu revenir.",
+-            "ERROR_NO_BACKUP": "Ce compte Firebase n'a pas encore de sauvegarde.",
+-            "ERROR_OFFLINE": "Pas de connexion : réessaie quand tu as du réseau.",
+-            "ERROR_TIMEOUT": "Firebase ne répond pas : réessaie dans un instant.",
+-            "ERROR_VAULT_LOST": "Reconnecte ta sauvegarde : ton téléphone a perdu la clé de son coffre. Rien n'est effacé dans l'app ; seul ton mot de passe est à retaper."
+-        },
+         "PHONE_APP": {
+             "SUBTITLE": "La place qu’elle prend, son lecteur de secours, son carnet.",
+             "WATCHING": "Quand tu regardes",
+@@ -681,7 +664,6 @@
+         "XTREAM_UPDATE_PERIOD_24H": "Toutes les 24 h",
+         "IMPORT_EXPORT_DATA": "Importer/exporter des sources",
+         "IMPORT_EXPORT_DATA_DESCRIPTION": "Exporte ou restaure des sauvegardes de sources, y compris les instantanés M3U, les métadonnées de connexion de tes comptes, l’état utilisateur et les URL des sources EPG.",
+-        "IMPORT_DATA_DESCRIPTION": "Un fichier de sauvegarde d'Aurora : il rend tes comptes, tes favoris et ton historique.",
+         "IMPORT_DATA": "Importer",
+         "EXPORT_DATA": "Exporter",
+         "IMPORTING_DATA": "Importation…",
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.html b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.html
+index 3275a23e..4e4b9123 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.html
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.html
+@@ -65,17 +65,11 @@
  
-     // Its own place is still counted 302 s after the server closed it.
--    it('« Compte plein » asks no more once Aurora paused what plays', async () => {
--        place = 'full';
--        plays(5);
--        cut();
--        await after(1_000);
--        expect(component.accountFull()).toBe(true);
--        ask.mockClear();
--        appPaused();
--        place = 'free';
--        await after(600_000);
--        expect(ask).not.toHaveBeenCalled();
--        expect(component.reloadToken()).toBe(0);
--        expect(component.accountFull()).toBe(true);
--
--        forgetsAppPaused.mockClear();
--        fixture.destroy();
--        expect(forgetsAppPaused).toHaveBeenCalledTimes(1);
--    });
--
-     it('asks six minutes, longer than its own place is counted; « Réessayer » stays his', async () => {
-         place = 'full';
-         plays(2918);
-@@ -1051,50 +1021,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-             expect(component.reloadToken()).toBe(0);
-         });
- 
--        // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
--        it('is awaited no more once Aurora paused what plays, « Réessayer » his', async () => {
--            cut({ sourceUrl: CHANNEL });
--            appPaused();
--            expect(shown()).toEqual({ round: false, panel: true });
--            await after(3_600_000);
--            // Awake again, the PC has its network back.
--            window.dispatchEvent(new Event('online'));
--            await after(60_000);
--            expect(ask).not.toHaveBeenCalled();
--            expect(component.reloadToken()).toBe(0);
--
--            component.retryPlayback();
--            await after(0);
--            plays(5);
--            expect(component.reloadToken()).toBe(1);
--            // His again: awaited as before.
--            cut({ sourceUrl: CHANNEL });
--            window.dispatchEvent(new Event('online'));
--            await after(0);
--            expect(component.reloadToken()).toBe(2);
--        });
--
--        it('opened again as Aurora paused it, is not opened once more', async () => {
--            cut({ sourceUrl: CHANNEL });
--            await after(30_000);
--            expect(component.reloadToken()).toBe(1);
--            appPaused();
--            await after(120_000);
--            expect(component.reloadToken()).toBe(1);
--            expect(shown()).toEqual({ round: false, panel: false });
--        });
--
--        it('its taken place is asked for no more once Aurora paused what plays', async () => {
--            place = 'full';
--            cut({ sourceUrl: CHANNEL });
--            await after(30_000);
--            appPaused();
--            place = 'free';
--            await after(360_000);
--            expect(ask).toHaveBeenCalledTimes(1);
--            expect(component.accountFull()).toBe(true);
--        });
--
-         it('starts nothing while somebody holds the place, and says « Compte plein »', async () => {
-             place = 'full';
-             cut({ sourceUrl: CHANNEL });
-@@ -1344,16 +1270,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+ <!-- After a reinstall, on both first screens (under the left card of the
+      welcome): the backup file brings everything back from Settings → Backup
+-     and data, where Import lives. In the phone app, the Firebase backup of
+-     the PC, taken on the same page (the mobile app, 4.2). -->
++     and data, where Import lives. -->
+ <ng-template #restoreLine>
+-    <p class="welcome-restore" [class.welcome-restore--phone-app]="isPhoneApp">
++    <p class="welcome-restore">
+         <span class="welcome-restore__question">
+-            {{
+-                (isPhoneApp
+-                    ? 'HOME.PLAYLISTS.PHONE_WELCOME_RESTORE_QUESTION'
+-                    : 'HOME.PLAYLISTS.SOURCES_WELCOME_RESTORE_QUESTION'
+-                ) | translate
+-            }}
++            {{ 'HOME.PLAYLISTS.SOURCES_WELCOME_RESTORE_QUESTION' | translate }}
+         </span>
+         <a
+             class="welcome-restore__link"
+@@ -86,12 +80,7 @@
+             {{ 'HOME.PLAYLISTS.SOURCES_WELCOME_RESTORE_LINK' | translate }}
+         </a>
+         <span class="welcome-restore__hint">
+-            {{
+-                (isPhoneApp
+-                    ? 'HOME.PLAYLISTS.PHONE_WELCOME_RESTORE_HINT'
+-                    : 'HOME.PLAYLISTS.SOURCES_WELCOME_RESTORE_HINT'
+-                ) | translate
+-            }}
++            {{ 'HOME.PLAYLISTS.SOURCES_WELCOME_RESTORE_HINT' | translate }}
+         </span>
+     </p>
+ </ng-template>
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts
+index abf65256..32e3b0c4 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts
+@@ -81,9 +81,6 @@ describe('EmptyStateComponent', () => {
                  );
+                 const lines = el.querySelectorAll('.welcome-restore');
+                 expect(lines).toHaveLength(1);
+-                expect(
+-                    lines[0].classList.contains('welcome-restore--phone-app')
+-                ).toBe(false);
+                 expect(lines[0].textContent?.replace(/\s+/g, ' ').trim()).toBe(
+                     [
+                         'HOME.PLAYLISTS.SOURCES_WELCOME_RESTORE_QUESTION',
+@@ -94,31 +91,6 @@ describe('EmptyStateComponent', () => {
+                 expect(link.querySelector('mat-icon')).not.toBeNull();
              });
  
--            it('paused while its engine tried, no longer says it tries', async () => {
--                await cutTwice();
--                await after(5_000);
--                expect(words()).toBe('CHANNEL_DOWN');
--                player().connectionLetGo.emit();
--                await after(60_000);
--                expect(shown()).toEqual({ round: false, panel: false });
--                expect(places.lostUrls()).toEqual([CHANNEL]);
+-            // The mobile app, 4.2: a new phone takes the PC's backup from
+-            // Firebase; a browser's phone keeps the line hidden.
+-            it('names Firebase in the phone app, never a file to drop', () => {
+-                const app = globalThis as { AuroraPhone?: unknown };
+-                app.AuroraPhone = { tell: jest.fn() };
+-                try {
+-                    const el = render(type).nativeElement as HTMLElement;
+-                    const line = el.querySelector(
+-                        '.welcome-restore--phone-app'
+-                    );
+-                    expect(line?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+-                        [
+-                            'HOME.PLAYLISTS.PHONE_WELCOME_RESTORE_QUESTION',
+-                            'HOME.PLAYLISTS.SOURCES_WELCOME_RESTORE_LINK',
+-                            'HOME.PLAYLISTS.PHONE_WELCOME_RESTORE_HINT',
+-                        ].join(' ')
+-                    );
+-                    expect(line?.querySelector('a')?.getAttribute('href')).toBe(
+-                        '/workspace/settings/backup'
+-                    );
+-                } finally {
+-                    delete app.AuroraPhone;
+-                }
 -            });
 -
-             it('says « Compte plein » when somebody took it, then comes back by itself', async () => {
-                 place = 'full';
-                 player().connectionLetGo.emit();
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
-index 2a0a1a63..088306ec 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
-@@ -403,7 +403,7 @@ export class WebPlayerViewComponent implements OnDestroy {
-         this.playbackReconnecting.emit();
-     }
+             it('opens one page in the window, even clicked twice', async () => {
+                 const fixture = render(type, [
+                     {
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.ts
+index 0875ad2d..04eba848 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.ts
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.ts
+@@ -9,7 +9,6 @@ import { MatButtonModule } from '@angular/material/button';
+ import { MatIcon } from '@angular/material/icon';
+ import { RouterLink } from '@angular/router';
+ import { TranslatePipe } from '@ngx-translate/core';
+-import { phoneApp } from '@iptvnator/shared/interfaces';
+ import type { PlaylistType } from '../../add-playlist-menu/playlist-type';
+ import { WelcomeAccountComponent } from '../welcome-account/welcome-account.component';
  
--    /** The phone app hid, or a paused channel was cut: no connection left. */
-+    /** The phone app is hidden: the channel gave its connection back. */
-     handleConnectionLetGo(binding: PlaybackBinding): void {
-         if (this.ownsBinding(binding)) this.liveReturn.letGo();
-     }
-diff --git a/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts b/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts
-index e4d24236..6c482090 100644
---- a/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts
-@@ -1,6 +1,5 @@
- import Hls, { ErrorDetails, ErrorTypes, type ErrorData } from 'hls.js';
- import { isServerBusyHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
--import type { PausedCut } from './paused-cut';
- import {
-     PlaceBeforeRestart,
-     type AskPlaceBeforeRestart,
-@@ -215,8 +214,6 @@ export interface HlsFatalRecoveryOptions {
-      * opens the stream again ({@link PlaceBeforeRestart}).
-      */
-     readonly askPlace?: AskPlaceBeforeRestart | null;
--    /** A channel cut in pause waits for « Lecture » ({@link PausedCut}). */
--    readonly pausedCut?: PausedCut;
-     readonly now?: () => number;
-     readonly setTimer?: (callback: () => void, delayMs: number) => unknown;
-     readonly clearTimer?: (handle: unknown) => void;
-@@ -306,17 +303,12 @@ export class HlsFatalRecovery {
-                 this.hls.recoverMediaError();
-                 return true;
-             case 'reload':
--                if (this.waitsForPlay(data, fail)) return true;
-                 this.networkAttempts += 1;
-                 this.timer = this.setTimer(() => {
-                     this.timer = null;
-                     if (this.disposed) return;
--                    // Paused since: here, or during the question.
--                    if (this.waitsForPlay(data, fail)) return;
-                     this.place.before({
--                        restart: () => {
--                            if (!this.waitsForPlay(data, fail)) this.reload();
--                        },
-+                        restart: () => this.reload(),
-                         tryLater: () => this.handle(data, fail),
-                         fail,
-                     });
-@@ -331,7 +323,6 @@ export class HlsFatalRecovery {
-     dispose(): void {
-         this.disposed = true;
-         this.place.drop();
--        this.options.pausedCut?.drop();
-         if (this.timer !== null) {
-             this.clearTimer(this.timer);
-             this.timer = null;
-@@ -339,23 +330,6 @@ export class HlsFatalRecovery {
-         this.hls.off(Hls.Events.FRAG_BUFFERED, this.onFragBuffered);
-     }
- 
--    /**
--     * True for a channel in pause: « Lecture » takes this cut in charge, as if
--     * it had just come. A film reloads without playing.
--     */
--    private waitsForPlay(
--        data: Parameters<HlsFatalRecovery['handle']>[0],
--        fail: () => void
--    ): boolean {
--        const { isLive, pausedCut } = this.options;
--        if (!isLive() || !pausedCut) return false;
--        const waits = pausedCut.holds(() => {
--            if (!this.handle(data, fail)) fail();
--        }, true);
--        if (waits) this.networkAttempts = 0;
--        return waits;
--    }
+@@ -39,9 +38,6 @@ export type EmptyStateType =
+     ],
+ })
+ export class EmptyStateComponent {
+-    /** The phone app takes the backup from Firebase, never a dropped file. */
+-    readonly isPhoneApp = phoneApp() !== null;
 -
-     /** Nothing has played, and the provider keeps refusing the segments. */
-     private refusedTooLong(
-         data: Pick<ErrorData, 'details' | 'response' | 'errorAction'>
-diff --git a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
-index 635ce927..2da025a5 100644
---- a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
-@@ -7,7 +7,6 @@ import {
-     MEDIA_RECOVERY_WINDOW_MS,
-     REFUSED_SOURCE_MAX_ATTEMPTS,
- } from './hls-fatal-recovery';
--import type { PausedCut } from './paused-cut';
- import {
-     PlaceBeforeRestart,
-     type AskPlaceBeforeRestart,
-@@ -140,8 +139,6 @@ export interface MpegTsLiveRecoveryOptions {
-      * opens the stream again ({@link PlaceBeforeRestart}).
-      */
-     readonly askPlace?: AskPlaceBeforeRestart | null;
--    /** A channel cut in pause waits for « Lecture » ({@link PausedCut}). */
--    readonly pausedCut?: PausedCut;
-     readonly now?: () => number;
-     readonly setTimer?: (callback: () => void, delayMs: number) => unknown;
-     readonly clearTimer?: (handle: unknown) => void;
-@@ -212,7 +209,6 @@ export class MpegTsLiveRecovery {
-     dispose(): void {
-         this.disposed = true;
-         this.place.drop();
--        this.options.pausedCut?.drop();
-         if (this.timer !== null) {
-             this.clearTimer(this.timer);
-             this.timer = null;
-@@ -257,9 +253,6 @@ export class MpegTsLiveRecovery {
-         if (action.kind === 'give-up') {
-             return false;
-         }
--        if (this.waitsForPlay(event, fail)) {
--            return true;
+     readonly type = input.required<EmptyStateType>();
+ 
+     readonly icon = input<string>('inbox');
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.welcome-restore.scss b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.welcome-restore.scss
+index 59361ced..c1b02de4 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.welcome-restore.scss
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.welcome-restore.scss
+@@ -94,21 +94,10 @@
+         overflow-y: auto;
+     }
+ 
+-    // No « Tu as une sauvegarde ? » in a browser: its link leads to Settings
+-    // → Backup, which only the phone app has there (elsewhere its address
+-    // falls back to « Général »).
+-    .welcome-restore:not(.welcome-restore--phone-app) {
++    // No « Tu as une sauvegarde ? »: its link leads to Settings → Backup,
++    // which the phone does not have (that section is hidden there and its
++    // address falls back to « Général »).
++    .welcome-restore {
+         display: none;
+     }
+-
+-    // One thing per line, the link as tall as a finger needs.
+-    .welcome-restore--phone-app {
+-        display: flex;
+-        flex-direction: column;
+-        align-items: flex-start;
+-
+-        .welcome-restore__link {
+-            min-height: 48px;
 -        }
-         const media = event.type === MEDIA_ERROR;
-         if (media) {
-             this.mediaRestarts.push(now);
-@@ -268,14 +261,12 @@ export class MpegTsLiveRecovery {
-         }
-         this.timer = this.setTimer(() => {
-             this.timer = null;
--            // Paused since: here, or during the question.
--            if (this.disposed || this.waitsForPlay(event, fail)) {
-+            if (this.disposed) {
-                 return;
+-    }
+ }
+diff --git a/libs/services/src/lib/playlist-backup.service.ts b/libs/services/src/lib/playlist-backup.service.ts
+index db009819..b14de8e5 100644
+--- a/libs/services/src/lib/playlist-backup.service.ts
++++ b/libs/services/src/lib/playlist-backup.service.ts
+@@ -20,21 +20,6 @@ import { firstValueFrom } from 'rxjs';
+ import { PlaylistsService } from './playlists.service';
+ import { SettingsStore } from './settings-store.service';
+ import { toXtreamBackupFavorite } from './xtream-favorite-backup';
+-import {
+-    backupPortalType,
+-    m3uBackupEntry,
+-    stalkerBackupEntry,
+-    uniqueStrings,
+-    xtreamBackupEntry,
+-} from './playlist-backup-entries';
+-import {
+-    backupEntryFingerprint,
+-    m3uRawFingerprint,
+-    m3uUrlFingerprint,
+-    normalizeUrlIdentity,
+-    stalkerFingerprint,
+-    xtreamFingerprint,
+-} from './playlist-backup-fingerprint';
+ import { DatabaseService } from './database-electron.service';
+ import { VodSourcePinService } from './vod-source-pin.service';
+ import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
+@@ -43,6 +28,7 @@ import { PwaXtreamBackupStateService } from './pwa-xtream-backup-state.service';
+ import { XtreamPendingRestoreService } from './xtream-pending-restore.service';
+ import { XtreamDeferredCatalogRestoreService } from './xtream-deferred-catalog-restore.service';
+ import {
++    isM3uRecentlyViewedItem,
+     normalizeXtreamPendingRestoreState,
+     normalizeXtreamContentTypes,
+     xtreamServerCandidates,
+@@ -56,6 +42,7 @@ import {
+     PLAYLIST_BACKUP_KIND,
+     PLAYLIST_BACKUP_VERSION,
+     StalkerPlaylistBackupEntry,
++    StalkerPortalItem,
+     XtreamBackupCategoryType,
+     XtreamBackupContentType,
+     XtreamPlaylistBackupEntry,
+@@ -73,12 +60,6 @@ export interface PlaylistBackupExportPayload {
+     manifest: PlaylistBackupManifestV1;
+ }
+ 
+-// Of the account alone, for the phone, which reads Hugo's Firebase backup
+-// into the same file (the mobile app, 4.2).
+-export * from './playlist-backup-entries';
+-export * from './playlist-backup-fingerprint';
+-export { toXtreamBackupFavorite } from './xtream-favorite-backup';
+-
+ export interface PlaylistBackupImportSummary {
+     imported: number;
+     merged: number;
+@@ -112,6 +93,7 @@ export function backupFileDay(date: Date): string {
+     )}`;
+ }
+ 
++type PlaylistPortalType = 'm3u' | 'xtream' | 'stalker';
+ export type BackupFavoriteRestorer = (
+     sourceId: string,
+     entry: PlaylistBackupEntry
+@@ -230,7 +212,7 @@ export class PlaylistBackupService {
+                 entry.title || entry.exportedId || entry.portalType;
+ 
+             try {
+-                const fingerprint = backupEntryFingerprint(entry);
++                const fingerprint = this.getEntryFingerprint(entry);
+ 
+                 if (seenBackupFingerprints.has(fingerprint)) {
+                     summary.skipped += 1;
+@@ -331,7 +313,7 @@ export class PlaylistBackupService {
+         playlist: Playlist,
+         projectPositions?: BackupPositionProjector
+     ): Promise<PlaylistBackupEntry> {
+-        const portalType = backupPortalType(playlist);
++        const portalType = this.getPlaylistPortalType(playlist);
+ 
+         switch (portalType) {
+             case 'xtream':
+@@ -350,14 +332,85 @@ export class PlaylistBackupService {
+         const rawM3u = await firstValueFrom(
+             this.playlistsService.getRawPlaylistById(playlist._id)
+         );
+-        return m3uBackupEntry(playlist, rawM3u);
++        const favorites = Array.isArray(playlist.favorites)
++            ? playlist.favorites.filter(
++                  (item): item is string =>
++                      typeof item === 'string' && item.trim().length > 0
++              )
++            : [];
++        const recentlyViewed = Array.isArray(playlist.recentlyViewed)
++            ? playlist.recentlyViewed.filter(isM3uRecentlyViewedItem)
++            : [];
++
++        return {
++            portalType: 'm3u',
++            exportedId: playlist._id,
++            title: playlist.title,
++            autoRefresh: Boolean(playlist.autoRefresh),
++            autoImportEpg: playlist.autoImportEpg !== false,
++            epgUrls: this.uniqueStrings(playlist.epgUrls ?? []),
++            manualEpgUrls: this.uniqueStrings(playlist.manualEpgUrls ?? []),
++            disabledEpgUrls: this.uniqueStrings(playlist.disabledEpgUrls ?? []),
++            position: playlist.position,
++            source: {
++                kind: this.resolveM3uSourceKind(playlist),
++                rawM3u,
++                ...(playlist.url ? { url: playlist.url } : {}),
++                ...(playlist.userAgent
++                    ? { userAgent: playlist.userAgent }
++                    : {}),
++                ...(playlist.referrer ? { referrer: playlist.referrer } : {}),
++                ...(playlist.origin ? { origin: playlist.origin } : {}),
++                ...(playlist.filePath
++                    ? { filePathHint: playlist.filePath }
++                    : {}),
++            },
++            userState: {
++                favorites: this.uniqueStrings(favorites),
++                recentlyViewed: recentlyViewed.map((item) => ({ ...item })),
++                hiddenGroupTitles: [
++                    ...new Set(
++                        Array.isArray(playlist.hiddenGroupTitles)
++                            ? playlist.hiddenGroupTitles
++                            : []
++                    ),
++                ],
++            },
++        };
+     }
+ 
+     private async buildXtreamEntry(
+         playlist: Playlist,
+         projectPositions?: BackupPositionProjector
+     ): Promise<XtreamPlaylistBackupEntry> {
+-        const entry = xtreamBackupEntry(playlist);
++        const entry: XtreamPlaylistBackupEntry = {
++            portalType: 'xtream',
++            ...(playlist.xtreamContentTypes === undefined
++                ? {}
++                : {
++                      xtreamContentTypes: normalizeXtreamContentTypes(
++                          playlist.xtreamContentTypes
++                      ),
++                  }),
++            exportedId: playlist._id,
++            title: playlist.title,
++            autoRefresh: Boolean(playlist.autoRefresh),
++            position: playlist.position,
++            connection: {
++                serverUrl: playlist.serverUrl ?? '',
++                username: playlist.username ?? '',
++                ...(playlist.password ? { password: playlist.password } : {}),
++                ...(playlist.backupServerUrls?.length
++                    ? { backupServerUrls: [...playlist.backupServerUrls] }
++                    : {}),
++            },
++            userState: {
++                hiddenCategories: [],
++                favorites: [],
++                recentlyViewed: [],
++                playbackPositions: [],
++            },
++        };
+         const pending = this.pendingRestoreService.getOrThrow(playlist._id);
+         if (pending) {
+             const recovery = pending.preservePlaybackPositions
+@@ -532,14 +585,55 @@ export class PlaylistBackupService {
+         playlist: Playlist,
+         projectPositions?: BackupPositionProjector
+     ): Promise<StalkerPlaylistBackupEntry> {
+-        const entry = stalkerBackupEntry(
+-            playlist,
+-            this.runtime.supportsXtreamSqliteDataSource
+-                ? await this.playbackPositionService.getAllPlaybackPositionsOrThrow(
+-                      playlist._id
+-                  )
+-                : this.pwaXtream.getPlaybackPositions(playlist._id)
+-        );
++        const entry: StalkerPlaylistBackupEntry = {
++            portalType: 'stalker',
++            exportedId: playlist._id,
++            title: playlist.title,
++            autoRefresh: Boolean(playlist.autoRefresh),
++            position: playlist.position,
++            connection: {
++                portalUrl: playlist.portalUrl ?? playlist.url ?? '',
++                macAddress: playlist.macAddress ?? '',
++                ...(playlist.isFullStalkerPortal !== undefined
++                    ? {
++                          isFullStalkerPortal: playlist.isFullStalkerPortal,
++                      }
++                    : {}),
++                ...(playlist.username ? { username: playlist.username } : {}),
++                ...(playlist.password ? { password: playlist.password } : {}),
++                ...(playlist.userAgent
++                    ? { userAgent: playlist.userAgent }
++                    : {}),
++                ...(playlist.referrer ? { referrer: playlist.referrer } : {}),
++                ...(playlist.origin ? { origin: playlist.origin } : {}),
++                ...(playlist.stalkerSerialNumber
++                    ? { stalkerSerialNumber: playlist.stalkerSerialNumber }
++                    : {}),
++                ...(playlist.stalkerDeviceId1
++                    ? { stalkerDeviceId1: playlist.stalkerDeviceId1 }
++                    : {}),
++                ...(playlist.stalkerDeviceId2
++                    ? { stalkerDeviceId2: playlist.stalkerDeviceId2 }
++                    : {}),
++                ...(playlist.stalkerSignature1
++                    ? { stalkerSignature1: playlist.stalkerSignature1 }
++                    : {}),
++                ...(playlist.stalkerSignature2
++                    ? { stalkerSignature2: playlist.stalkerSignature2 }
++                    : {}),
++            },
++            userState: {
++                playbackPositions: this.runtime.supportsXtreamSqliteDataSource
++                    ? await this.playbackPositionService.getAllPlaybackPositionsOrThrow(
++                          playlist._id
++                      )
++                    : this.pwaXtream.getPlaybackPositions(playlist._id),
++                favorites: this.extractStalkerItems(playlist.favorites),
++                recentlyViewed: this.extractStalkerItems(
++                    playlist.recentlyViewed
++                ),
++            },
++        };
+         return projectBackupPositions(entry, projectPositions);
+     }
+ 
+@@ -712,13 +806,13 @@ export class PlaylistBackupService {
+         const map = new Map<string, Playlist>();
+ 
+         for (const playlist of playlists) {
+-            const portalType = backupPortalType(playlist);
++            const portalType = this.getPlaylistPortalType(playlist);
+ 
+             if (portalType === 'm3u' && !playlist.url) {
+                 const rawM3u = await firstValueFrom(
+                     this.playlistsService.getRawPlaylistById(playlist._id)
+                 );
+-                map.set(m3uRawFingerprint(rawM3u), playlist);
++                map.set(this.buildM3uRawFingerprint(rawM3u), playlist);
+                 continue;
              }
-             // Before the question: a try put off is not a stream that held.
-             this.playedSinceRestart = false;
-             const restart = () => {
--                if (this.waitsForPlay(event, fail)) return;
-                 this.restartedAt = this.now();
-                 this.options.restart();
-             };
-@@ -296,22 +287,6 @@ export class MpegTsLiveRecovery {
-         return true;
+ 
+@@ -729,23 +823,30 @@ export class PlaylistBackupService {
+     }
+ 
+     private getPlaylistFingerprint(playlist: Playlist): string {
+-        const portalType = backupPortalType(playlist);
++        const portalType = this.getPlaylistPortalType(playlist);
+ 
+         switch (portalType) {
+             case 'xtream':
+-                return xtreamFingerprint(
+-                    playlist.serverUrl ?? '',
+-                    playlist.username ?? ''
+-                );
++                return [
++                    'xtream',
++                    this.normalizeUrlIdentity(playlist.serverUrl ?? ''),
++                    this.normalizeIdentityValue(playlist.username ?? ''),
++                ].join('|');
+             case 'stalker':
+-                return stalkerFingerprint(
+-                    playlist.portalUrl ?? playlist.url ?? '',
+-                    playlist.macAddress ?? ''
+-                );
++                return [
++                    'stalker',
++                    this.normalizeUrlIdentity(
++                        playlist.portalUrl ?? playlist.url ?? ''
++                    ),
++                    this.normalizeIdentityValue(
++                        playlist.macAddress ?? '',
++                        true
++                    ),
++                ].join('|');
+             case 'm3u':
+             default:
+                 if (playlist.url) {
+-                    return m3uUrlFingerprint(playlist.url);
++                    return this.buildM3uUrlFingerprint(playlist.url);
+                 }
+ 
+                 throw new PlaylistBackupError(
+@@ -754,6 +855,45 @@ export class PlaylistBackupService {
+         }
+     }
+ 
++    private getEntryFingerprint(entry: PlaylistBackupEntry): string {
++        switch (entry.portalType) {
++            case 'xtream':
++                return [
++                    'xtream',
++                    this.normalizeUrlIdentity(entry.connection.serverUrl),
++                    this.normalizeIdentityValue(entry.connection.username),
++                ].join('|');
++            case 'stalker':
++                return [
++                    'stalker',
++                    this.normalizeUrlIdentity(entry.connection.portalUrl),
++                    this.normalizeIdentityValue(
++                        entry.connection.macAddress,
++                        true
++                    ),
++                ].join('|');
++            case 'm3u':
++            default:
++                if (entry.source.url) {
++                    return this.buildM3uUrlFingerprint(entry.source.url);
++                }
++
++                return this.buildM3uRawFingerprint(entry.source.rawM3u);
++        }
++    }
++
++    private buildM3uUrlFingerprint(url: string): string {
++        return ['m3u', 'url', this.normalizeUrlIdentity(url)].join('|');
++    }
++
++    private buildM3uRawFingerprint(rawM3u: string): string {
++        return [
++            'm3u',
++            'raw',
++            this.hashString(this.canonicalizeM3u(rawM3u)),
++        ].join('|');
++    }
++
+     private resolveTargetPlaylistId(
+         entry: PlaylistBackupEntry,
+         matchedId: string | undefined,
+@@ -848,7 +988,7 @@ export class PlaylistBackupService {
+             lastUsage: existing?.lastUsage ?? now,
+             autoRefresh: entry.autoRefresh,
+             position: entry.position,
+-            favorites: uniqueStrings(entry.userState.favorites),
++            favorites: this.uniqueStrings(entry.userState.favorites),
+             recentlyViewed: entry.userState.recentlyViewed.map((item) =>
+                 this.normalizeM3uRecentlyViewedItem(item)
+             ),
+@@ -1244,6 +1384,41 @@ export class PlaylistBackupService {
+             }));
+     }
+ 
++    private getPlaylistPortalType(playlist: Playlist): PlaylistPortalType {
++        if (playlist.serverUrl && playlist.username) {
++            return 'xtream';
++        }
++
++        if (playlist.macAddress && (playlist.portalUrl || playlist.url)) {
++            return 'stalker';
++        }
++
++        return 'm3u';
++    }
++
++    private resolveM3uSourceKind(playlist: Playlist): 'url' | 'file' | 'text' {
++        if (playlist.url) {
++            return 'url';
++        }
++
++        if (playlist.filePath) {
++            return 'file';
++        }
++
++        return 'text';
++    }
++
++    private extractStalkerItems(items: unknown): StalkerPortalItem[] {
++        if (!Array.isArray(items)) {
++            return [];
++        }
++
++        return items.filter(
++            (item): item is StalkerPortalItem =>
++                !!item && typeof item === 'object' && !Array.isArray(item)
++        );
++    }
++
+     private normalizeM3uRecentlyViewedItem(
+         item: M3uRecentlyViewedItem
+     ): M3uRecentlyViewedItem {
+@@ -1259,7 +1434,7 @@ export class PlaylistBackupService {
+     }
+ 
+     private normalizeSettingsUrls(urls: string[]): string[] {
+-        return uniqueStrings(
++        return this.uniqueStrings(
+             urls
+                 .map((url) => String(url ?? '').trim())
+                 .filter((url) => url.length > 0)
+@@ -1270,7 +1445,7 @@ export class PlaylistBackupService {
+         const merged = new Map<string, string>();
+ 
+         for (const url of [...primary, ...secondary]) {
+-            const normalized = normalizeUrlIdentity(url);
++            const normalized = this.normalizeUrlIdentity(url);
+ 
+             if (!normalized || merged.has(normalized)) {
+                 continue;
+@@ -1282,6 +1457,64 @@ export class PlaylistBackupService {
+         return [...merged.values()];
+     }
+ 
++    private uniqueStrings(values: string[]): string[] {
++        const seen = new Set<string>();
++        const result: string[] = [];
++
++        for (const value of values) {
++            const normalized = value.trim();
++
++            if (!normalized || seen.has(normalized)) {
++                continue;
++            }
++
++            seen.add(normalized);
++            result.push(normalized);
++        }
++
++        return result;
++    }
++
++    private normalizeUrlIdentity(value: string): string {
++        const trimmed = value.trim();
++
++        if (!trimmed) {
++            return '';
++        }
++
++        try {
++            const url = new URL(trimmed);
++            const pathname =
++                url.pathname === '/'
++                    ? '/'
++                    : url.pathname.replace(/\/+$/, '') || '/';
++
++            return `${url.protocol.toLowerCase()}//${url.host.toLowerCase()}${pathname}${url.search}${url.hash}`;
++        } catch {
++            return trimmed.toLowerCase();
++        }
++    }
++
++    private normalizeIdentityValue(value: string, toLowerCase = false): string {
++        const trimmed = value.trim();
++        return toLowerCase ? trimmed.toLowerCase() : trimmed;
++    }
++
++    private canonicalizeM3u(rawM3u: string): string {
++        return rawM3u.replace(/\r\n?/g, '\n').trim();
++    }
++
++    private hashString(value: string): string {
++        let hash = 0x811c9dc5;
++
++        for (let index = 0; index < value.length; index += 1) {
++            hash ^= value.charCodeAt(index);
++            hash = Math.imul(hash, 0x01000193);
++        }
++
++        return (hash >>> 0).toString(16);
++    }
++
+     private getErrorMessage(error: unknown): string {
+         return error instanceof Error ? error.message : String(error);
+     }
+diff --git a/libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts b/libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts
+index 18e7e937..348bec3d 100644
+--- a/libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts
++++ b/libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts
+@@ -1,5 +1,4 @@
+-import { PHONE_TMDB_BASE, TmdbCacheEntry } from '@iptvnator/shared/interfaces';
+-import { PHONE_TMDB_ROOM } from './phone-tmdb-sheets';
++import { TmdbCacheEntry } from '@iptvnator/shared/interfaces';
+ import { TmdbCacheService } from './tmdb-cache.service';
+ 
+ /** PWA path only — window.electron is undefined in the jsdom environment */
+@@ -226,217 +225,3 @@ describe('TmdbCacheService (Electron bridge)', () => {
+         await expect(service.clear()).resolves.toBeNull();
+     });
+ });
+-
+-/**
+- * As much of IndexedDB as the phone's sheets ask for: kept from one opening of
+- * the page to the next, each transaction whole and in its turn.
+- */
+-class PhoneIndexedDb {
+-    readonly rows: Record<string, Map<string, unknown>> = {};
+-    /** The phone has no room left: every write is given up. */
+-    full = false;
+-    opened = 0;
+-
+-    open(name: string) {
+-        expect(name).toBe(PHONE_TMDB_BASE);
+-        this.opened++;
+-        const request: Record<string, unknown> = {
+-            result: {
+-                createObjectStore: (store: string) =>
+-                    (this.rows[store] = new Map()),
+-                transaction: (_stores: unknown, mode?: string) =>
+-                    this.transaction(mode),
+-            },
+-        };
+-        const isNew = !Object.keys(this.rows).length;
+-        setTimeout(() => {
+-            if (isNew) (request['onupgradeneeded'] as () => void)();
+-            (request['onsuccess'] as () => void)();
+-        });
+-        return request;
+-    }
+-
+-    private transaction(mode?: string) {
+-        const asked: (() => void)[] = [];
+-        const ask = (answer: () => unknown) => {
+-            const request: { result?: unknown } = {};
+-            asked.push(() => (request.result = answer()));
+-            return request;
+-        };
+-        const transaction = {
+-            oncomplete: () => undefined,
+-            onabort: () => undefined,
+-            objectStore: (name: string) => {
+-                const rows = this.rows[name];
+-                const keys = () => [...rows.keys()].sort();
+-                return {
+-                    get: (key: string) => ask(() => rows.get(key)),
+-                    put: (row: object, key: string) =>
+-                        ask(() => rows.set(key, { ...row })),
+-                    delete: (key: string) => ask(() => rows.delete(key)),
+-                    clear: () => ask(() => rows.clear()),
+-                    getAllKeys: () => ask(keys),
+-                    getAll: () => ask(() => keys().map((key) => rows.get(key))),
+-                };
+-            },
+-        };
+-        setTimeout(() => {
+-            if (this.full && mode === 'readwrite') return transaction.onabort();
+-            for (const answer of asked) answer();
+-            transaction.oncomplete();
+-        });
+-        return transaction;
+-    }
+-}
+-
+-describe('TmdbCacheService (the phone app, APK-MOBILE.md 4.9)', () => {
+-    const page = globalThis as { AuroraPhone?: unknown; indexedDB?: unknown };
+-    let base: PhoneIndexedDb;
+-
+-    const sheet = (lookupKey: string, payload = '{}'): TmdbCacheEntry => ({
+-        mediaType: 'movie',
+-        lookupKey,
+-        language: 'fr-FR',
+-        tmdbId: 1,
+-        payload,
+-    });
+-    const read = (service: TmdbCacheService, lookupKey: string) =>
+-        service.get('movie', lookupKey, 'fr-FR');
+-    /** The page opened anew: what was only in its memory is gone. */
+-    const reopen = () => new TmdbCacheService();
+-
+-    beforeEach(() => {
+-        page.AuroraPhone = { tell: () => undefined };
+-        page.indexedDB = base = new PhoneIndexedDb();
+-    });
+-
+-    afterEach(() => {
+-        delete page.AuroraPhone;
+-        delete page.indexedDB;
+-        jest.restoreAllMocks();
+-    });
+-
+-    it('gives a sheet back at the next opening, with the day TMDB gave it', async () => {
+-        const first = reopen();
+-        await first.set(sheet('id:1', '{"title":"été"}'));
+-        const given = await read(first, 'id:1');
+-
+-        const next = await read(reopen(), 'id:1');
+-        expect(next).toEqual({
+-            ...sheet('id:1', '{"title":"été"}'),
+-            fetchedAt: given?.fetchedAt,
+-        });
+-        await expect(read(reopen(), 'id:2')).resolves.toBeNull();
+-    });
+-
+-    it('keeps nothing in a browser', async () => {
+-        delete page.AuroraPhone;
+-        await reopen().set(sheet('id:1'));
+-        await expect(read(reopen(), 'id:1')).resolves.toBeNull();
+-        expect(base.opened).toBe(0);
+-    });
+-
+-    it('lets the oldest go when they weigh too much together', async () => {
+-        const heavy = 'x'.repeat(PHONE_TMDB_ROOM * 0.4);
+-        const now = jest.spyOn(Date, 'now');
+-        let day = 0;
+-        /** Another opening, a day for each sheet; then what the phone holds. */
+-        const keep = async (...keys: string[]) => {
+-            const service = reopen();
+-            for (const key of keys) {
+-                now.mockReturnValue(++day);
+-                await service.set(sheet(key, heavy));
+-            }
+-            // A sheet and its weight go together.
+-            return Object.values(base.rows).map((rows) =>
+-                [...rows.keys()].map((key) => key.slice(-4)).sort()
+-            );
+-        };
+-        await keep('id:z', 'id:a');
+-        // Asked for again, « z » is newer than « a ».
+-        const second = ['id:c', 'id:z'];
+-        expect(await keep('id:z', 'id:c')).toEqual([second, second]);
+-        const third = ['id:c', 'id:d'];
+-        expect(await keep('id:d')).toEqual([third, third]);
+-
+-        await expect(read(reopen(), 'id:z')).resolves.toBeNull();
+-        const kept = await read(reopen(), 'id:c');
+-        expect(kept?.payload).toHaveLength(heavy.length);
+-    });
+-
+-    it('counts and empties what earlier openings kept', async () => {
+-        const first = reopen();
+-        await first.set(sheet('id:1', '"é"'));
+-        await first.set({ ...sheet('title:none'), payload: null });
+-
+-        const service = reopen();
+-        await expect(service.getStats()).resolves.toEqual({
+-            entries: 2,
+-            bytes: 4,
+-        });
+-        await expect(service.clear()).resolves.toBe(2);
+-        await expect(service.getStats()).resolves.toEqual({
+-            entries: 0,
+-            bytes: 0,
+-        });
+-        expect(Object.values(base.rows).map(({ size }) => size)).toEqual([
+-            0, 0,
+-        ]);
+-    });
+-
+-    it('empties a sheet still on its way with the others', async () => {
+-        const service = reopen();
+-        const pending = service.set(sheet('id:late'));
+-        await service.clear();
+-        await pending;
+-
+-        await expect(read(reopen(), 'id:late')).resolves.toBeNull();
+-    });
+-
+-    it('does without what the phone has no room for, then keeps again', async () => {
+-        const service = reopen();
+-        base.full = true;
+-        await service.set(sheet('id:1'));
+-        await expect(read(service, 'id:1')).resolves.not.toBeNull();
+-        await expect(service.getStats()).resolves.toEqual({
+-            entries: 0,
+-            bytes: 0,
+-        });
+-        await expect(service.clear()).resolves.toBeNull();
+-
+-        base.full = false;
+-        await service.set(sheet('id:2'));
+-        await expect(read(reopen(), 'id:1')).resolves.toBeNull();
+-        await expect(read(reopen(), 'id:2')).resolves.not.toBeNull();
+-    });
+-
+-    it('says the cache cannot be read when its database does not open', async () => {
+-        page.indexedDB = {
+-            open: () => {
+-                throw new Error('refused');
+-            },
+-        };
+-        const service = reopen();
+-        await service.set(sheet('id:1'));
+-        await expect(read(service, 'id:1')).resolves.not.toBeNull();
+-        await expect(read(service, 'id:2')).resolves.toBeNull();
+-        await expect(service.getStats()).resolves.toBeNull();
+-        await expect(service.clear()).resolves.toBeNull();
+-
+-        // Tried again each time: it may open now.
+-        page.indexedDB = base;
+-        await service.set(sheet('id:3'));
+-        await expect(read(reopen(), 'id:3')).resolves.not.toBeNull();
+-    });
+-
+-    it('does not wait for a database that never answers', async () => {
+-        jest.useFakeTimers();
+-        page.indexedDB = { open: () => ({}) };
+-        const answered = jest.fn();
+-        void read(reopen(), 'id:1').then(answered);
+-        await jest.advanceTimersByTimeAsync(10_000);
+-        jest.useRealTimers();
+-
+-        expect(answered).toHaveBeenCalledWith(null);
+-    });
+-});
+diff --git a/libs/services/src/lib/tmdb/tmdb-cache.service.ts b/libs/services/src/lib/tmdb/tmdb-cache.service.ts
+index a622b181..5249af29 100644
+--- a/libs/services/src/lib/tmdb/tmdb-cache.service.ts
++++ b/libs/services/src/lib/tmdb/tmdb-cache.service.ts
+@@ -1,11 +1,9 @@
+ import { Injectable, signal } from '@angular/core';
+ import {
+-    phoneApp,
+     TmdbCacheEntry,
+     TmdbCacheMediaType,
+     TmdbCacheStats,
+ } from '@iptvnator/shared/interfaces';
+-import type { PhoneTmdbSheets } from './phone-tmdb-sheets';
+ 
+ /** PWA in-memory cache ceiling — details payloads are a few KB each */
+ const MEMORY_CACHE_MAX_ENTRIES = 300;
+@@ -16,8 +14,6 @@ const MEMORY_CACHE_MAX_ENTRIES = 300;
+  * - Electron: persists via the `tmdb_metadata` SQLite table (IPC bridge)
+  * - PWA: session-scoped in-memory LRU map capped at
+  *   {@link MEMORY_CACHE_MAX_ENTRIES} entries
+- * - Phone app: the same map, over what the phone keeps from one opening to
+- *   the next ({@link PhoneTmdbSheets})
+  *
+  * Freshness (TTL) is decided by the caller via {@link isFresh} so different
+  * row kinds (details vs. negative match) can use different TTLs.
+@@ -26,8 +22,6 @@ const MEMORY_CACHE_MAX_ENTRIES = 300;
+ export class TmdbCacheService {
+     private readonly memoryCache = new Map<string, TmdbCacheEntry>();
+ 
+-    private sheets: Promise<PhoneTmdbSheets | null> | null = null;
+-
+     /**
+      * Electron writes that have not landed yet. {@link clear} waits for
+      * them, so a write already in flight cannot outlive the clear that
+@@ -62,19 +56,6 @@ export class TmdbCacheService {
+             : null;
      }
  
 -    /**
--     * True for a channel in pause: « Lecture » takes this event in charge, as
--     * if it had just come.
+-     * Null anywhere but in the phone app. A write and the clear after it both
+-     * wait for this one promise: they reach the database in that order.
 -     */
--    private waitsForPlay(
--        event: Parameters<MpegTsLiveRecovery['handle']>[0],
--        fail: () => void
--    ): boolean {
--        const waits =
--            this.options.pausedCut?.holds(() => {
--                if (!this.handle(event, fail)) fail();
--            }, event.type !== MEDIA_ERROR) ?? false;
--        if (waits) this.attempts = 0;
--        return waits;
+-    private phoneSheets(): Promise<PhoneTmdbSheets | null> | null {
+-        if (!phoneApp()) return null;
+-        this.sheets ??= import('./phone-tmdb-sheets').then(
+-            ({ PhoneTmdbSheets }) => new PhoneTmdbSheets(),
+-            () => (this.sheets = null)
+-        );
+-        return this.sheets;
 -    }
 -
-     private now(): number {
-         return this.options.now?.() ?? Date.now();
+     async get(
+         mediaType: TmdbCacheMediaType,
+         lookupKey: string,
+@@ -103,9 +84,8 @@ export class TmdbCacheService {
+             // moves the entry to the "most recently used" end
+             this.memoryCache.delete(key);
+             this.memoryCache.set(key, entry);
+-            return entry;
+         }
+-        return (await (await this.phoneSheets())?.read(key)) ?? null;
++        return entry ?? null;
      }
+ 
+     async set(entry: TmdbCacheEntry): Promise<void> {
+@@ -145,9 +125,8 @@ export class TmdbCacheService {
+             return;
+         }
+ 
+-        const stamped = this.stamp(entry);
+         this.memoryCache.delete(key);
+-        this.memoryCache.set(key, stamped);
++        this.memoryCache.set(key, this.stamp(entry));
+         // delete-then-reinsert above means at most one entry over the cap
+         if (this.memoryCache.size > MEMORY_CACHE_MAX_ENTRIES) {
+             const oldest = this.memoryCache.keys().next().value;
+@@ -155,7 +134,6 @@ export class TmdbCacheService {
+                 this.memoryCache.delete(oldest);
+             }
+         }
+-        await (await this.phoneSheets())?.write(key, stamped);
+     }
+ 
+     /** Stamped at write time, not at call time — a write may have waited */
+@@ -182,8 +160,7 @@ export class TmdbCacheService {
+ 
+     /**
+      * Cache size for the settings panel. In the PWA the cache is the
+-     * session-scoped map, so the numbers describe that instead; in the phone
+-     * app, what the phone keeps.
++     * session-scoped map, so the numbers describe that instead.
+      */
+     async getStats(): Promise<TmdbCacheStats | null> {
+         const bridge = this.bridge;
+@@ -205,9 +182,6 @@ export class TmdbCacheService {
+             }
+         }
+ 
+-        const sheets = this.phoneSheets();
+-        if (sheets) return (await (await sheets)?.stats()) ?? null;
+-
+         // TextEncoder measures encoded bytes; String.length counts UTF-16
+         // code units, which understates non-ASCII payloads and would
+         // disagree with the SQLite BLOB byte count.
+@@ -229,10 +203,7 @@ export class TmdbCacheService {
+         this.memoryCache.clear();
+ 
+         if (!bridge) {
+-            const sheets = this.phoneSheets();
+-            return sheets
+-                ? ((await (await sheets)?.clear()) ?? null)
+-                : clearedFromMemory;
++            return clearedFromMemory;
+         }
+ 
+         const clearMetadata = bridge.dbClearTmdbMetadata;
+diff --git a/libs/shared/database/src/lib/app-playlist-codec.ts b/libs/shared/database/src/lib/app-playlist-codec.ts
+index c7719e9a..eb476fe4 100644
+--- a/libs/shared/database/src/lib/app-playlist-codec.ts
++++ b/libs/shared/database/src/lib/app-playlist-codec.ts
+@@ -5,7 +5,7 @@
+  * self-hosted web backend both use this module, so both write the same rows.
+  */
+ import { PlaylistUpdateState } from '@iptvnator/shared/interfaces';
+-import type * as schema from './schema';
++import * as schema from './schema';
+ 
+ export const PLAYLIST_TYPES = {
+     XTREAM: 'xtream',
+diff --git a/libs/shared/interfaces/src/lib/phone-app.ts b/libs/shared/interfaces/src/lib/phone-app.ts
+index 2419ce9d..c41531df 100644
+--- a/libs/shared/interfaces/src/lib/phone-app.ts
++++ b/libs/shared/interfaces/src/lib/phone-app.ts
+@@ -12,12 +12,6 @@ export interface PhoneApp {
+     readonly android?: number;
+ }
+ 
+-/**
+- * The page's database of the TMDB sheets the app keeps (`phone-tmdb-sheets.ts`).
+- * TMDB gives them again: the copy of the page leaves it out (`phone-copy.ts`).
+- */
+-export const PHONE_TMDB_BASE = 'aurora-tmdb';
+-
+ /** The app around the page, or null in any browser. */
+ export function phoneApp(): PhoneApp | null {
+     const app = (globalThis as { AuroraPhone?: Partial<PhoneApp> }).AuroraPhone;
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts
+index 75bfc0c9..869b90ee 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts
+@@ -326,25 +326,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
+         descriptionKey: 'SETTINGS.TMDB_CACHE_DESCRIPTION',
+         keywords: ['tmdb', 'cache', 'clear', 'storage'],
+     },
+-    // Backup's rows are not offered on a phone held upright, save the phone
+-    // app's (it imports, it exports nothing yet), and « Serveur » is
+-    // « Connexion au PC » there (see the sections).
+-    {
+-        id: 'firebase-backup',
+-        section: 'backup',
+-        labelKey: 'SETTINGS.FIREBASE_BACKUP.TITLE',
+-        descriptionKey: 'SETTINGS.PHONE_FIREBASE.DESCRIPTION',
+-        requires: ['phone-app'],
+-        keywords: ['firebase', 'backup', 'restore', 'cloud', 'compte'],
+-    },
++    // Backup's rows are not offered on a phone held upright, and « Serveur »
++    // is « Connexion au PC » there (see the sections).
+     {
+         id: 'import-export-data',
+         section: 'backup',
+         labelKey: 'SETTINGS.IMPORT_EXPORT_DATA',
+-        phoneLabelKey: 'SETTINGS.IMPORT_DATA',
+         descriptionKey: 'SETTINGS.IMPORT_EXPORT_DATA_DESCRIPTION',
+-        phoneDescriptionKey: 'SETTINGS.IMPORT_DATA_DESCRIPTION',
+-        requires: ['backup-page'],
++        requires: ['pc-layout'],
+         keywords: ['backup', 'restore', 'import', 'export', 'migrate'],
+     },
+     {
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-sections.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-sections.ts
+index c42d42e5..366eb4f1 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-sections.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-sections.ts
+@@ -78,10 +78,7 @@ export const SETTINGS_SECTION_DEFINITIONS: readonly SettingsSectionDefinition[]
+         },
+         // On a phone held upright, « Serveur » is « Connexion au PC », and
+         // Backup is not offered: in server mode the phone's accounts are the
+-        // PC's (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c). The phone
+-        // app has it, for the Firebase backup it reads itself (Hugo, 23 Dec
+-        // 2026 at 03:22, #367: « Tout doit se gérer directement dans
+-        // l'application »).
++        // PC's (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
+         {
+             id: 'server',
+             navLabelKey: 'SOURCE_SYNC.TITLE',
+@@ -93,7 +90,7 @@ export const SETTINGS_SECTION_DEFINITIONS: readonly SettingsSectionDefinition[]
+             id: 'backup',
+             navLabelKey: 'SETTINGS.NAV_BACKUP',
+             icon: 'backup',
+-            requires: ['backup-page'],
++            requires: ['pc-layout'],
+             group: 'data',
+         },
+     ];
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
+index 75069036..069422a4 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
+@@ -252,41 +252,6 @@ describe('SettingsSearchService', () => {
+             expect(server?.label).toBe('SETTINGS.NAV_SERVER_PHONE');
+         });
+ 
+-        // The mobile app, 4.2 (Hugo, 23 Dec 2026 at 03:22, #367): the app
+-        // takes its Firebase backup itself; « Remove all » stays the PC's.
+-        it('offers the Firebase backup and « Import » in the phone app, never « Remove all »', () => {
+-            fakeDevice(true);
+-            const app = globalThis as { AuroraPhone?: unknown };
+-            app.AuroraPhone = { tell: jest.fn() };
+-            try {
+-                const { service } = setup(
+-                    {},
+-                    { ...FRENCH, 'SETTINGS.IMPORT_DATA': 'Importer' }
+-                );
+-                expect(service.visibleSections().map(({ id }) => id)).toContain(
+-                    'backup'
+-                );
+-                expect(
+-                    service
+-                        .visibleEntries()
+-                        .filter(({ section }) => section === 'backup')
+-                        .map(({ id }) => id)
+-                ).toEqual(['firebase-backup', 'import-export-data']);
+-                expect(ids(service.search('firebase'))).toContain(
+-                    'firebase-backup'
+-                );
+-                // It exports nothing yet: the row says « Importer » alone.
+-                expect(
+-                    service
+-                        .search('importer')
+-                        .find(({ entry }) => entry.id === 'import-export-data')
+-                        ?.label
+-                ).toBe('Importer');
+-            } finally {
+-                delete app.AuroraPhone;
+-            }
+-        });
+-
+         it('finds « Connexion au PC » by « serveur » on a phone, whatever its texts say', () => {
+             fakeDevice(true);
+             const { service } = setup(
+@@ -503,11 +468,10 @@ describe('SettingsSearchService', () => {
+         // The PC shares its library, it never joins another server (C572 A).
+         expect(entries).toContain('hosted-server');
+         expect(entries).not.toContain('source-server');
+-        // « L’app », and the Firebase backup the phone app reads itself.
+-        const inPhoneApp = SETTINGS_SEARCH_ENTRIES.filter(({ requires }) =>
+-            requires?.includes('phone-app')
++        const inPhoneApp = SETTINGS_SEARCH_ENTRIES.filter(
++            ({ section }) => section === 'phone-app'
+         );
+-        expect(inPhoneApp).toHaveLength(8);
++        expect(inPhoneApp).toHaveLength(7);
+         expect(entries.length).toBe(
+             SETTINGS_SEARCH_ENTRIES.length - 2 - inPhoneApp.length
+         );
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
+index f8df4d4f..a743ee79 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
+@@ -61,7 +61,6 @@ export class SettingsSearchService {
+                 runtime.supportsPortalConnectivityGuard,
+             'vod-multi-source': this.vodSourceDiscovery.isAvailable,
+             'pc-layout': !this.phone(),
+-            'backup-page': !this.phone() || phoneApp() !== null,
+             'hover-pointer': !this.fingerPhone(),
+             'phone-app': phoneApp() !== null,
+         };
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts
+index fd9dbd47..406d55c6 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts
+@@ -20,12 +20,6 @@ export type SettingsSearchRequirement =
+      * (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
+      */
+     | 'pc-layout'
+-    /**
+-     * Backup's page: `pc-layout`, or the phone app, which reads the Firebase
+-     * backup there itself (the mobile app, 4.2). « Remove all » keeps
+-     * `pc-layout`.
+-     */
+-    | 'backup-page'
+     /**
+      * Not a phone touched by the finger alone (`FINGER_PHONE_MEDIA`): the
+      * row changes only what a pointer that hovers shows (C395 c).

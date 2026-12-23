@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.ts b/apps/web/src/app/phone-firebase/phone-firebase.ts
+index 93198dd..3a21928 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.ts
+@@ -83,7 +83,7 @@ export function connectPhoneFirebase(
+ ): Promise<PhoneFirebaseAnswer> {
+     return answered(async () => {
+         const client = clientOf(project);
+-        const session = await client.signIn(email, password);
++        const session = { ...(await client.signIn(email, password)), password };
+         return readInto(injector, client, session, password);
+     });
+ }

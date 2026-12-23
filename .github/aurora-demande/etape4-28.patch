@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/settings/settings-firebase-phone.component.ts b/apps/web/src/app/settings/settings-firebase-phone.component.ts
+index 2618736..53b9fac 100644
+--- a/apps/web/src/app/settings/settings-firebase-phone.component.ts
++++ b/apps/web/src/app/settings/settings-firebase-phone.component.ts
+@@ -120,7 +120,6 @@ export class SettingsFirebasePhoneComponent {
+             password: this.password(),
+         });
+         // Read: the password leaves the page too.
+-        if (this.firebase.connected()) this.password.set('');
+     }
+ 
+     async disconnect(): Promise<void> {

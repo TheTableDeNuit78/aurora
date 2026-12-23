@@ -1,9 +1,3 @@
-import { historyProfileUsed } from '../services/history-consent';
-import { loadHistoryRuntime } from '../services/history-sync.providers';
-import { favoritesProfileUsed } from '../services/favorites-consent';
-import { loadFavoritesRuntime } from '../services/favorites-sync.providers';
-import { activityEnabled } from '../services/activity-consent';
-import { loadActivityRuntime } from '../services/activity-sync.providers';
 import {
     afterNextRender,
     computed,
@@ -23,19 +17,16 @@ import {
     DownloadsService,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
-import {
-    PlaylistBackupImportSummary,
-    PlaylistBackupService,
-} from '@iptvnator/services/playlist-backup';
+import type { PlaylistBackupImportSummary } from '@iptvnator/services/playlist-backup';
 import { phoneApp } from '@iptvnator/shared/interfaces';
 import { downloadFolderToOffer } from './backup-download-folder';
+import { exportAppBackup } from './backup-file-export';
 import { openRestoredSource, restoreBackupText } from './backup-file-import';
 import { SettingsSnackbarService } from './settings-snackbar.service';
 
 @Injectable()
 export class SettingsBackupFacade {
     private readonly environment = inject(EnvironmentInjector);
-    private readonly playlistBackupService = inject(PlaylistBackupService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settingsSnackbar = inject(SettingsSnackbarService);
     private readonly store = inject(Store);
@@ -86,26 +77,7 @@ export class SettingsBackupFacade {
         this.isExportingData.set(true);
         try {
             await waitForUiFeedbackFrame();
-            const backup = await this.playlistBackupService.exportBackup(
-                async (sourceId, local) =>
-                    activityEnabled()
-                        ? (
-                              await loadActivityRuntime(this.environment)
-                          ).exportPositions(sourceId, local)
-                        : local,
-                async (playlist, entry) => {
-                    const favorites = favoritesProfileUsed()
-                        ? await (
-                              await loadFavoritesRuntime(this.environment)
-                          ).exportFavorites(playlist, entry)
-                        : entry;
-                    return historyProfileUsed()
-                        ? (
-                              await loadHistoryRuntime(this.environment)
-                          ).exportHistory(playlist, favorites)
-                        : favorites;
-                }
-            );
+            const backup = await exportAppBackup(this.environment);
 
             if (this.runtime.supportsDesktopFileSave && window.electron) {
                 const savePath = await window.electron.saveFileDialog(

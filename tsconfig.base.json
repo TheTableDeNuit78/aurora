@@ -169,6 +169,12 @@
             "@iptvnator/shared/host-health": [
                 "libs/shared/host-health/src/index.ts"
             ],
+            "@iptvnator/shared/firebase-backup": [
+                "libs/shared/firebase-backup/src/index.ts"
+            ],
+            "@iptvnator/shared/firebase-backup/phone": [
+                "libs/shared/firebase-backup/src/phone.ts"
+            ],
             "@iptvnator/services": ["libs/services/src/index.ts"],
             "@iptvnator/services/clipboard-copy": [
                 "libs/services/src/lib/clipboard-copy.util.ts"
@@ -242,6 +248,9 @@
             ],
             "@iptvnator/shared/database/app-playlist": [
                 "libs/shared/database/src/lib/app-playlist.ts"
+            ],
+            "@iptvnator/shared/database/app-playlist-codec": [
+                "libs/shared/database/src/lib/app-playlist-codec.ts"
             ],
             "@iptvnator/shared/database/path-utils": [
                 "libs/shared/database/src/lib/path-utils.ts"
