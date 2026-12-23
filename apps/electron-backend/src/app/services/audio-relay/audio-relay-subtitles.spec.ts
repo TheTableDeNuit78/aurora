@@ -1,11 +1,4 @@
 import { PassThrough } from 'node:stream';
-import { NutReader } from './audio-relay-nut';
-import { BLURAY_NUT, DVD_NUT, pngLines } from './audio-relay-picture.spec-data';
-import { BluraySubtitleReader } from './audio-relay-picture-bluray';
-import {
-    MAX_PICTURE_BYTES,
-    readPicturePipe,
-} from './audio-relay-picture-shelf';
 import {
     AUDIO_RELAY_MAX_CUES_PER_TRACK,
     AudioRelaySessionSubtitles,
@@ -44,11 +37,10 @@ const cue = (
 });
 
 describe('parseAudioRelaySubtitleTracks', () => {
-    it('lists the text tracks, then the picture ones (idea 17), each with its place among ALL the subtitles, its language and its title', () => {
+    it('lists the text tracks only, each with its place among ALL the subtitles, its language and its title', () => {
         expect(parseAudioRelaySubtitleTracks(PROBE)).toEqual([
             { index: 0, language: 'fre', title: '' },
             { index: 2, language: 'eng', title: 'SDH' },
-            { index: 1, language: '', title: '', picture: 'bluray' },
         ]);
     });
 
@@ -69,17 +61,22 @@ describe('parseAudioRelaySubtitleTracks', () => {
         ).toEqual([{ index: 0, language: 'fre', title: '' }]);
     });
 
-    it('none for a film without subtitles, every codec of the lists, and the pictures it cannot show told only without another track', () => {
+    it('none for a film without subtitles, every text codec of the list, and picture ones told only without a text one', () => {
         const without =
             "Input #0, matroska,webm, from 'film.mkv':\n  Stream #0:0: Video: h264\n  Stream #0:1(fre): Audio: ac3";
         expect(parseAudioRelaySubtitleTracks(without)).toEqual([]);
-        // 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: each codec it cannot
-        // show by name; one nobody here knows is never called a picture.
+        // 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: each picture codec by
+        // name; one nobody here knows is never called a picture.
         const listedWith = (codec: string) =>
             listedSubtitles(
                 `${without}\n  Stream #0:2(fre): Subtitle: ${codec}`
             );
-        for (const codec of ['dvb_subtitle ([6][0][0][0] / 0x0006)', 'xsub']) {
+        for (const codec of [
+            'hdmv_pgs_subtitle (pgssub), 1920x1080',
+            'dvd_subtitle (dvdsub), 720x576',
+            'dvb_subtitle ([6][0][0][0] / 0x0006)',
+            'xsub',
+        ]) {
             expect(listedWith(codec)).toStrictEqual({
                 subtitles: [],
                 pictureSubtitlesOnly: true,
@@ -108,28 +105,22 @@ describe('parseAudioRelaySubtitleTracks', () => {
         ].join('\n');
         expect(
             parseAudioRelaySubtitleTracks(listing)?.map((track) => track.index)
-        ).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
-        expect(listedWith('dvd_subtitle (dvdsub), 720x576')).toStrictEqual({
-            subtitles: [
-                { index: 0, language: 'fre', title: '', picture: 'dvd' },
-            ],
-        });
+        ).toEqual([0, 1, 2, 3, 4, 5, 6]);
     });
 
-    it('16 tracks at most: the first text ones, before any picture', () => {
+    it('16 text tracks at most: the first ones', () => {
         const listing = [
             "Input #0, matroska,webm, from 'film.mkv':",
             '  Stream #0:0: Video: h264',
             ...Array.from(
                 { length: 20 },
-                (_, i) =>
-                    `  Stream #0:${i + 1}(eng): Subtitle: ${i ? 'subrip' : 'hdmv_pgs_subtitle'}`
+                (_, i) => `  Stream #0:${i + 1}(eng): Subtitle: subrip`
             ),
         ].join('\n');
         const tracks = parseAudioRelaySubtitleTracks(listing);
         expect(tracks).toHaveLength(16);
-        expect(tracks?.[0].index).toBe(1);
-        expect(tracks?.[15].index).toBe(16);
+        expect(tracks?.[0].index).toBe(0);
+        expect(tracks?.[15].index).toBe(15);
     });
 
     it("takes the title from its own track's Metadata only, never the film's nor the next track's", () => {
@@ -169,7 +160,6 @@ describe('parseAudioRelaySubtitleTracks', () => {
         ].join('\n');
         expect(parseAudioRelaySubtitleTracks(listing)).toEqual([
             { index: 1, language: 'eng', title: '' },
-            { index: 0, language: 'fre', title: '', picture: 'bluray' },
         ]);
     });
 });
@@ -490,230 +480,5 @@ describe('AudioRelaySessionSubtitles', () => {
         expect((stdio[2] as PassThrough).listenerCount('data')).toBe(0);
         // A process without extra pipes: nothing read, nothing thrown.
         expect(() => session.readPipes({})).not.toThrow();
-    });
-});
-
-describe('AudioRelaySessionSubtitles — the picture tracks (idea 17)', () => {
-    const BLURAY = {
-        index: 1,
-        language: 'fre',
-        title: '',
-        picture: 'bluray' as const,
-    };
-    const DVD = {
-        index: 3,
-        language: 'eng',
-        title: '',
-        picture: 'dvd' as const,
-    };
-    const settle = async () => {
-        for (let i = 0; i < 3; i += 1) {
-            await new Promise((resolve) => setImmediate(resolve));
-        }
-    };
-
-    /** The lines kept once both pipes gave their bytes, seven at a time. */
-    async function readTracks(
-        bluray: Buffer,
-        dvd: Buffer
-    ): Promise<AudioRelaySubtitleStore> {
-        const session = new AudioRelaySessionSubtitles([BLURAY, DVD]);
-        const pipes = [new PassThrough(), new PassThrough()];
-        session.readPipes({ stdio: [null, null, null, ...pipes] });
-        for (const [place, bytes] of [bluray, dvd].entries()) {
-            for (let at = 0; at < bytes.length; at += 7) {
-                pipes[place].write(bytes.subarray(at, at + 7));
-            }
-            await settle();
-        }
-        return session.store;
-    }
-
-    it('gives each picture its times and its place, then its pixels: cropped, in pieces, recoloured', async () => {
-        const store = await readTracks(BLURAY_NUT, DVD_NUT);
-        const place = {
-            planeWidth: 1920,
-            planeHeight: 1080,
-            x: 100,
-            y: 50,
-            width: 9,
-            height: 3,
-        };
-        expect(store.read(0).cues).toEqual([
-            {
-                track: 1,
-                startSeconds: 0,
-                endSeconds: 2,
-                text: '',
-                picture: { id: 1, ...place },
-            },
-            {
-                track: 1,
-                startSeconds: 2,
-                endSeconds: 3,
-                text: '',
-                picture: { id: 2, ...place },
-            },
-            {
-                track: 3,
-                startSeconds: 0,
-                // A DVD's clock ticks every 11 ms.
-                endSeconds: expect.closeTo(1.502, 3),
-                text: '',
-                picture: {
-                    id: 3,
-                    planeWidth: 720,
-                    planeHeight: 576,
-                    x: 60,
-                    y: 480,
-                    width: 10,
-                    height: 5,
-                },
-            },
-        ]);
-
-        const pixels = async (id: number) =>
-            pngLines(await store.pictures.png(id));
-        const Y = 'fff000ff';
-        const drawn = (W: string) => [
-            `${W} ${W} ${W} ${W} . . . . .`,
-            `${W} . . ${W} . . ${Y} ${W} ${Y}`,
-            `. . . . . . ${Y} ${Y} ${Y}`,
-        ];
-        expect(await pixels(1)).toEqual(drawn('ffffffff'));
-        expect(await pixels(2)).toEqual(drawn('ffffff80'));
-        const edge = Array(10).fill('101010ff');
-        const body = [...edge].fill('ffffffff', 4, 6);
-        expect(await pixels(3)).toEqual(
-            [edge, edge, body, edge, edge].map((line) => line.join(' '))
-        );
-        expect(await store.pictures.png(4)).toBeNull();
-    });
-
-    it("reads a Blu-ray's set cut into a packet per segment (a .ts), and a small screen's colours", () => {
-        const [{ data }] = new NutReader().push(BLURAY_NUT);
-        // Its plane 576 lines high: the other matrix, a purer yellow.
-        data.writeUInt16BE(576, 5);
-        const whole = new BluraySubtitleReader().read(data, 2);
-        const pixels = whole?.picture?.draw();
-        expect([...(pixels?.palette.subarray(8, 12) ?? [])]).toEqual([
-            255, 255, 0, 255,
-        ]);
-
-        const reader = new BluraySubtitleReader();
-        let last: ReturnType<typeof reader.read> = null;
-        for (let at = 0; at < data.length;) {
-            // Nothing before its last segment.
-            expect(last).toBeNull();
-            const end = at + 3 + data.readUInt16BE(at + 1);
-            last = reader.read(data.subarray(at, end), 2 + at / 1000);
-            at = end;
-        }
-        expect(last?.startSeconds).toBe(2);
-        expect(last?.picture?.draw()).toEqual(pixels);
-    });
-
-    it('a damaged picture shows nothing and stops nothing; a pipe is emptied whatever it gives', async () => {
-        const damaged = Buffer.from(BLURAY_NUT);
-        const firstObject = damaged.indexOf(
-            Buffer.from([0x15, 0, 23, 0, 0, 0, 0xc0])
-        );
-        // It says it is longer than its packet.
-        damaged[firstObject + 1] = 0xff;
-        const store = await readTracks(damaged, DVD_NUT);
-        expect(store.read(0).cues.map((line) => line.track)).toEqual([3]);
-
-        const pipe = new PassThrough();
-        const add = jest.fn();
-        readPicturePipe(pipe, 'bluray', add);
-        for (let i = 0; i < 10; i += 1) pipe.write('x'.repeat(50000));
-        await settle();
-        expect(pipe.readableLength).toBe(0);
-        pipe.destroy(new Error('EPIPE'));
-        await settle();
-        expect(add).not.toHaveBeenCalled();
-    });
-
-    /** What ffmpeg gave at `startSeconds`: until the next one, or an end. */
-    const shown = (
-        startSeconds: number,
-        endSeconds: number | null = null,
-        bytes = 1
-    ) => ({
-        startSeconds,
-        endSeconds,
-        picture: {
-            planeWidth: 720,
-            planeHeight: 576,
-            x: 0,
-            y: 0,
-            width: 1,
-            height: 1,
-            bytes,
-            draw: () => ({
-                width: 1,
-                height: 1,
-                pixels: new Uint8Array(1),
-                palette: new Uint8Array(1024).fill(255),
-            }),
-        },
-    });
-    const told = (store: AudioRelaySubtitleStore, after: number) =>
-        store
-            .read(after)
-            .cues.map(
-                (line) =>
-                    `${line.picture?.id} ${line.startSeconds}-${line.endSeconds}`
-            );
-
-    it('a picture goes out at once, for ten seconds, then again with its true end; a jump gives the same ones', () => {
-        const store = new AudioRelaySubtitleStore([BLURAY]);
-        const add = store.pictures.begin(0);
-        add(1, shown(2));
-        expect(told(store, 0)).toEqual(['1 2-12']);
-        add(1, shown(4));
-        add(1, { startSeconds: 5, endSeconds: null, picture: null });
-        // The second was not read yet: its line has its true end already.
-        expect(told(store, 1)).toEqual(['1 2-4', '2 4-5']);
-
-        const again = store.pictures.begin(1);
-        // The ffmpeg before the jump, still writing: no longer listened to.
-        add(1, shown(9));
-        again(1, shown(2.001));
-        again(1, shown(4));
-        again(1, shown(6));
-        expect(told(store, 3)).toEqual(['3 6-16']);
-
-        // A jump past it: what came next was never read, it stops there —
-        // until a jump back reads it again.
-        store.pictures.begin(10);
-        expect(told(store, 4)).toEqual(['3 6-10']);
-        store.pictures.begin(5)(1, shown(6));
-        expect(told(store, 5)).toEqual(['3 6-16']);
-        // Another track's next picture does not end it.
-        store.pictures.begin(0)(3, shown(8, 9));
-        expect(told(store, 6)).toEqual(['4 8-9']);
-    });
-
-    it('keeps 64 MB of pictures at most: the oldest go, a jump back gives them again', async () => {
-        const store = new AudioRelaySubtitleStore([DVD]);
-        const kept = async () => {
-            const ids: number[] = [];
-            for (const id of [1, 2, 3]) {
-                if (await store.pictures.png(id)) ids.push(id);
-            }
-            return ids;
-        };
-        const half = MAX_PICTURE_BYTES / 2;
-        const add = store.pictures.begin(0);
-        for (const start of [2, 4]) add(3, shown(start, start + 1, half));
-        expect(await kept()).toEqual([1, 2]);
-        add(3, shown(6, 7, half));
-        expect(await kept()).toEqual([2, 3]);
-        store.pictures.begin(0)(3, shown(2, 3, half));
-        expect(await kept()).toEqual([1, 3]);
-        // Their lines were told once.
-        expect(told(store, 0)).toEqual(['1 2-3', '2 4-5', '3 6-7']);
-        expect(MAX_PICTURE_BYTES).toBe(67108864);
     });
 });

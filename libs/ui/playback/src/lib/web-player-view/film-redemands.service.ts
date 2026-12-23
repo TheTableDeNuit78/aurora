@@ -21,11 +21,6 @@ export class FilmRedemandsService {
         window.electron?.onFilmRedemand?.((url, cut) => this.mayGoOn(url, cut));
     }
 
-    /** IDEE-160: asleep, it asks here before its next request, however soon. */
-    rested(film: Pick<FollowedFilm, 'urls'>): void {
-        window.electron?.filmsRested?.(film.urls().map(asRequested));
-    }
-
     follow(film: FollowedFilm): () => void {
         this.films.add(film);
         return () => this.films.delete(film);
@@ -44,18 +39,13 @@ export class FilmRedemandsService {
     }
 }
 
-/**
- * Follows the film of the player being built, until it is destroyed. What it
- * returns says that this film fell asleep.
- */
+/** Follows the film of the player being built, until it is destroyed. */
 export function followFilmRedemands(
     urls: FollowedFilm['urls'],
     mayGoOn: FollowedFilm['mayGoOn']
-): () => void {
-    const redemands = inject(FilmRedemandsService);
-    const stop = redemands.follow({ urls, mayGoOn });
+): void {
+    const stop = inject(FilmRedemandsService).follow({ urls, mayGoOn });
     inject(DestroyRef).onDestroy(stop);
-    return () => redemands.rested({ urls });
 }
 
 /** An address as the network layer writes it. */

@@ -1,4 +1,4 @@
-import { LocalFilmServer } from '../../services/local-film/local-film.server';
+import { localFilms } from '../../services/local-film/local-film.server';
 import { comingFilmOf } from './download-coming';
 import { nativeStrings } from '../../services/native-strings';
 import {
@@ -379,8 +379,6 @@ async function playRefusal(
     }
     return null;
 }
-
-const localFilms = new LocalFilmServer();
 
 // Idea 130: the same film in the app's own player, by an address of this PC.
 ipcMain.handle('DOWNLOADS_OPEN_FILE_HERE', async (_event, filePath: string) => {

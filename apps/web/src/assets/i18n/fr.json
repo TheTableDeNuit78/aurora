@@ -358,8 +358,6 @@
             "STATE_NEEDS_KEY": "Mot de passe à retaper (clé de chiffrement)",
             "STATE_OFF": "Pas connecté",
             "STATE_LOCAL": "La base de l'app ne s'ouvre pas : la sauvegarde reprend au prochain démarrage",
-            "STOPPED_SIGN_IN": "Ta sauvegarde Firebase s'est arrêtée : elle attend ton mot de passe.",
-            "STOPPED_SILENT": "Rien n'est parti vers ta sauvegarde Firebase depuis plus de trois jours.",
             "SEND_NOW": "Envoyer maintenant",
             "CANCEL": "Annuler",
             "SIGN_OUT": "Se déconnecter",
@@ -425,13 +423,6 @@
         "HIDDEN_TITLES_SHOW": "Réafficher",
         "HIDDEN_TITLES_SHOW_ONE": "Réafficher {{name}}",
         "HIDDEN_TITLES_MORE": "Voir les {{count}} autres",
-        "CARD_ERROR_REPORT": "Dépannage",
-        "ERROR_REPORT": "Journal des erreurs",
-        "ERROR_REPORT_DESCRIPTION": "Aurora note ses erreurs dans un petit fichier, sur ton PC. Rien n’est envoyé, et ni tes identifiants, ni tes adresses, ni les titres que tu regardes n’y sont écrits. Copie le rapport, puis colle-le là où tu demandes de l’aide.",
-        "ERROR_REPORT_COPY": "Copier le rapport",
-        "ERROR_REPORT_COPIED": "Rapport copié : colle-le dans la conversation (Ctrl+V).",
-        "ERROR_REPORT_COPIED_EMPTY": "Rapport copié. Aucune erreur notée pour l’instant.",
-        "ERROR_REPORT_FAILED": "Pas copié, réessaie.",
         "TITLE": "Réglages",
         "SEARCH_RESULTS_TITLE": "Résultats de la recherche",
         "SEARCH_RESULTS_COUNT": "Réglages correspondant à « {{query}} » : {{count}}",
@@ -730,6 +721,8 @@
         "DASHBOARD_RAIL_TMDB_RECOMMENDATIONS_DESCRIPTION": "Afficher des recommandations basées sur les films et séries récemment regardés, mises en correspondance avec tes bibliothèques. Nécessite l'activation des métadonnées TMDB.",
         "DASHBOARD_RAIL_XTREAM_ADDED": "Ajoutés récemment sur Xtream",
         "DASHBOARD_RAIL_XTREAM_ADDED_DESCRIPTION": "Afficher les films, séries et chaînes Xtream les plus récents.",
+        "DASHBOARD_RAIL_ORDER": "Ordre des rangées",
+        "DASHBOARD_RAIL_ORDER_DESCRIPTION": "Choisis ce qui vient en premier sur l’Accueil. Une rangée éteinte garde sa place.",
         "VOD_AUTO_FAILOVER": "Changer de source automatiquement en cas d'erreur de lecture",
         "VOD_AUTO_FAILOVER_DESCRIPTION": "Lorsqu'un film ne parvient pas à démarrer et que le même film existe dans une autre source, bascule automatiquement vers celle-ci en conservant la position de lecture. Désactivé par défaut ; le changement est toujours annoncé, car une autre source peut proposer un doublage différent.",
         "PREFERRED_AUDIO_LANGUAGE": "Langue audio préférée",
@@ -823,8 +816,6 @@
             "ASPECT_FILLED": "Remplie",
             "ASPECT_ENLARGED": "Agrandie",
             "ASPECT_STRETCHED": "Étirée",
-            "RTX_VIDEO": "Image améliorée par ta carte",
-            "RTX_VIDEO_NOTE": "Ta carte RTX peut rendre plus nets les films en 720 et en 1080. Dans l'app NVIDIA, ouvre Système, puis Vidéo, et allume « Super Resolution » ; « Afficher l'indicateur d'état sur la vidéo » te montre quand elle agit.",
             "ENTER_PICTURE_IN_PICTURE": "Activer le mode image dans l’image",
             "EXIT_PICTURE_IN_PICTURE": "Quitter le mode image dans l’image",
             "ENTER_FULLSCREEN": "Passer en plein écran",
@@ -837,7 +828,6 @@
             "SEARCH_IN": "Rechercher dans {{title}}",
             "CLEAR_SEARCH": "Effacer la recherche",
             "LOAD_SUBTITLE_FILE": "Charger un fichier de sous-titres…",
-            "SUBTITLES_PICTURE": "en image",
             "FILM_SUBTITLES": "Sous-titres du film",
             "FILM_SUBTITLES_LOADING": "Recherche des sous-titres du film…",
             "FILM_SUBTITLES_NONE": "Ce film n'a pas de sous-titres",
@@ -908,11 +898,6 @@
             "HEADLINE": "Plus de place libre sur ton compte pour l’instant",
             "DESCRIPTION": "Ta lecture s’est coupée : quelqu’un regarde ailleurs avec ce compte, ou ton fournisseur n’a pas encore rendu ta place. Pour ne couper personne, l’app attend : elle reprend seule si une place se libère dans les 6 minutes.",
             "RETRY_HINT": "Reprend à la même seconde, mais peut couper l’autre personne"
-        },
-        "SLOW": {
-            "PROVIDER": "Ton internet va bien : c’est ton fournisseur qui envoie trop lentement.",
-            "INTERNET": "C’est ton internet qui est trop lent en ce moment, pas ton fournisseur.",
-            "MOBILE": "C’est ta 4G ou ta 5G qui est trop lente ici, pas ton fournisseur."
         },
         "CUT_RESTART": {
             "RECONNECTING": "Reconnexion…",
@@ -1046,7 +1031,6 @@
         "NO_GROUPS_FOUND": "Aucun groupe trouvé",
         "CATCHUP_AVAILABLE": "Replay disponible",
         "CATCHUP_AVAILABLE_DAYS": "Replay disponible — {{days}} jours",
-        "SEEN_QUALITY": "Ce que la chaîne envoie vraiment, vu quand tu l'as regardée",
         "TRY_DIFFERENT_SEARCH": "Essaie un autre terme de recherche",
         "DETAILS_DIALOG": {
             "GROUP": "Groupe",
@@ -1472,7 +1456,7 @@
             "ERROR_TITLE": "La recherche a échoué",
             "ERROR_DESCRIPTION": "Ta recherche et tes filtres sont conservés. Réessaie.",
             "INITIAL_TITLE": "Rechercher du contenu",
-            "INITIAL_DESCRIPTION": "Saisis le nom d’une chaîne, d’un film ou d’une série.",
+            "INITIAL_DESCRIPTION": "Saisis au moins 3 caractères pour effectuer une recherche dans la TV en direct, les films et les séries.",
             "RESULTS_FOUND": "{{count}} résultats trouvés",
             "RESULTS_FOUND_ONE": "1 résultat trouvé",
             "NO_RESULTS_FOR": "Aucun résultat trouvé pour \"{{term}}\"",
@@ -1480,18 +1464,10 @@
             "STALKER_INITIAL_DESCRIPTION": "Saisis le titre d’un film ou d’une série pour rechercher dans ce compte.",
             "KINDS_LABEL": "Chercher parmi les films ou les séries",
             "GROUP_CATALOG": "Direct, Films et Séries",
-            "GROUP_PEOPLE": "Acteurs et réalisateurs",
-            "NEAR_TITLES": "Rien d’exact, peut-être :",
-            "NEAR_TITLES_TOO": "Titres proches :",
             "GROUP_DOWNLOADS": "Téléchargements",
             "GROUP_FAVORITES": "Favoris",
             "GROUP_RECENT": "Historique",
             "GROUP_SOURCES": "Comptes",
-            "GROUP_TV": "À la télé",
-            "TV_NOW": "{{channel}} · en ce moment, jusqu’à {{time}}",
-            "TV_TODAY": "{{channel}} · aujourd’hui à {{time}}",
-            "TV_TOMORROW": "{{channel}} · demain à {{time}}",
-            "TV_DAY": "{{channel}} · {{day}} à {{time}}",
             "WAIT": {
                 "ASK": "Me prévenir quand il arrive",
                 "HINT": "Aurora refait cette recherche à chaque mise à jour du catalogue.",
@@ -1730,8 +1706,7 @@
         },
         "MINI_FLOAT": {
             "ALWAYS_ON_TOP": "Toujours au-dessus",
-            "OPEN_APP": "Ouvrir Aurora",
-            "NEXT_CHANNEL": "Chaîne suivante"
+            "OPEN_APP": "Ouvrir Aurora"
         },
         "REQUEST_ERRORS": {
             "XTREAM": "Échec de la requête Xtream : {{message}}",
@@ -1946,7 +1921,7 @@
             }
         },
         "FIND_FILE": {
-            "ACTION": "Retrouver le fichier…",
+            "ACTION": "Retrouver…",
             "ARIA": "Retrouver le fichier de {{title}}",
             "FOUND_ONE": "Fichier retrouvé : il est dans « Sur le disque »",
             "FOUND_OTHER": "{{count}} fichiers retrouvés : ils sont dans « Sur le disque »",
@@ -2380,7 +2355,6 @@
                 "COLLECTION_SWITCH": "Favoris ou historique",
                 "MORE_TOOLTIP": "Les autres écrans",
                 "SETTINGS_TOOLTIP": "Réglages",
-                "SETTINGS_BACKUP_STOPPED": "Réglages : ta sauvegarde Firebase est arrêtée",
                 "SEARCH_TOOLTIP": "Rechercher (Ctrl+F)",
                 "BACK": "Retour"
             },

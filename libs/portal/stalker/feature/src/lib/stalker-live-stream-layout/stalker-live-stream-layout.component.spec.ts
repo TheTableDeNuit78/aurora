@@ -539,7 +539,6 @@ describe('StalkerLiveStreamLayoutComponent', () => {
             streamUrl: 'https://example.com/beta.m3u8',
         });
 
-        expect(component.canZap()).toBe(true);
         expect(component.zapChannel('next')).toBe(true);
         await fixture.whenStable();
 

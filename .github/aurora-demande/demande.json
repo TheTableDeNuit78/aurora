@@ -1,110 +1,161 @@
 {
- "source": "878f8160e91889b21bd94f57b9c7b190364ae8e6",
+ "source": "b75c5e84bce6df95f10d0013ea2a7097bc1a9d5c",
  "lots": [
-  "f3",
-  "lot-croise.json",
+  "commit",
+  "boutons-1280.json",
   "e2e.json"
  ],
- "base": "cd7d077cd9149e9d5ef4c47909293ae2c44b626a",
- "copie": "f3",
+ "base": "f427c7247360955555291277a668a3ed5c9a3142",
+ "copie": null,
  "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "telechargements-1280.png"
+   ],
+   "captures": "apres"
+  },
   {
    "e2e": "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": [
-    "image-au-dessus-de-la-barre.png"
+    "film-en-cours.png"
    ],
    "captures": "apres"
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "boutons-debordent",
+   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "des boutons trop longs débordent de la ligne au lieu de passer dessous",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
+    "de": 287,
+    "a": 294
+   }
+  },
+  {
+   "id": "rangees-avant",
+   "e2e": "apps/electron-backend-e2e/src/settings.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "l'écran d'avant : pas de carte « Ordre des rangées »",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/settings.e2e.ts",
+    "de": 711,
+    "a": 712
+   },
+   "images": [
+    "reglages-avant.png"
+   ],
+   "captures": "avant"
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts"
+   "apps/electron-backend/src/app/events/database/download-relocate.spec.ts",
+   "apps/electron-backend/src/app/services/native-strings.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/template-translation-keys.spec.ts",
+   "apps/web/src/app/translate-fakes-stay-silent.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-folder-path.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-library-navigation.service.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-library.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-library.viewmodel.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.move.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager.order.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager.viewmodel.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.order.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloaded-series-dialog.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads-list-refresh.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-removal-dialog.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-removal.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-library-layout.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-library-list.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-library-list.progress.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/library-disk-summary.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-metadata-refresh.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-metadata.mapper.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.look.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.viewmodel.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata.service.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/offline-heading.spec.ts",
+   "libs/portal/downloads/feature/src/lib/progress-ring/download-progress-ring.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/progress-ring/download-progress-ring.look.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/download-rate-line.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/download-speed-test.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/throughput-format.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/throughput-sparkline.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "croise-trait-vide",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts"
-    ],
-    "tombe": "writes the subtitles shown over the picture, at the film’s own time and in the style chosen",
-    "dit": ""
-   },
-   {
-    "id": "croise-images-empilees",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts"
-    ],
-    "tombe": "writes the subtitles shown over the picture, at the film’s own time and in the style chosen",
-    "dit": ""
-   },
-   {
-    "id": "croise-part-d-apres-la-hauteur",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts"
-    ],
-    "tombe": "writes the subtitles shown over the picture, at the film’s own time and in the style chosen",
-    "dit": ""
-   },
-   {
-    "id": "croise-image-ecrasee",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts"
-    ],
-    "tombe": "writes the subtitles shown over the picture, at the film’s own time and in the style chosen",
-    "dit": ""
-   },
-   {
-    "id": "croise-forme-du-film-perdue",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts"
-    ],
-    "tombe": "writes the subtitles shown over the picture, at the film’s own time and in the style chosen",
-    "dit": ""
-   },
-   {
-    "id": "croise-image-sans-alt",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts"
-    ],
-    "tombe": "writes the subtitles shown over the picture, at the film’s own time and in the style chosen",
-    "dit": ""
-   },
-   {
-    "id": "croise-menu-pas-prevenu",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
-    ],
-    "tombe": "tells the subtitles that are pictures from the ones that are words",
-    "dit": ""
-   },
-   {
-    "id": "croise-groupe-sans-mention",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
-    ],
-    "tombe": "tells the subtitles that are pictures from the ones that are words",
-    "dit": ""
-   },
-   {
-    "id": "croise-ligne-sans-mention",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
-    ],
-    "tombe": "tells the subtitles that are pictures from the ones that are words",
-    "dit": ""
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "libs/ui/playback/src/lib/player-controls/controls-context-menu.ts",
-   "libs/ui/playback/src/lib/player-controls/player-context-menu.component.html",
-   "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float-lines.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float-page.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts"
+   "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
+   "apps/electron-backend-e2e/src/settings.e2e.ts",
+   "apps/electron-backend-e2e/src/support/late-index-film.fixture.ts",
+   "apps/electron-backend/src/app/events/database/download-find-file.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate-journal.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate-row.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate.spec.ts",
+   "apps/electron-backend/src/app/events/database/downloads.events.ts",
+   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
+   "apps/electron-backend/src/app/services/local-film/local-film.server.ts",
+   "apps/web/src/app/settings/settings-appearance-section.component.html",
+   "apps/web/src/app/settings/settings-appearance-section.component.ts",
+   "apps/web/src/app/settings/settings-change-tracking.spec.ts",
+   "apps/web/src/app/settings/settings-change-tracking.ts",
+   "apps/web/src/app/settings/settings-dashboard-section.component.html",
+   "apps/web/src/app/settings/settings-dashboard-section.component.ts",
+   "apps/web/src/app/settings/settings-form.facade.ts",
+   "apps/web/src/app/settings/settings-form.utils.spec.ts",
+   "apps/web/src/app/settings/settings-form.utils.ts",
+   "apps/web/src/app/settings/settings-order-list.component.html",
+   "apps/web/src/app/settings/settings-order-list.component.ts",
+   "apps/web/src/app/settings/settings.component.form.spec.ts",
+   "apps/web/src/app/settings/settings.component.html",
+   "apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.scss",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.ts",
+   "libs/portal/downloads/feature/src/lib/download-relocation-actions.service.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-relocation.ts",
+   "libs/services/src/lib/download-relocation.service.ts",
+   "libs/services/src/lib/playlist-backup.service.all-settings.spec.ts",
+   "libs/services/src/lib/settings-store.bar-order.spec.ts",
+   "libs/services/src/lib/settings-store.defaults.ts",
+   "libs/services/src/lib/settings-store.service.ts",
+   "libs/shared/interfaces/src/lib/download-relocation.interface.ts",
+   "libs/shared/interfaces/src/lib/settings-bar-order.spec.ts",
+   "libs/shared/interfaces/src/lib/settings.interface.ts",
+   "libs/workspace/dashboard/feature/README.md",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.utils.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-skeleton-grace.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-skeleton-grace.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.html",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts"
   ]
  }
 }

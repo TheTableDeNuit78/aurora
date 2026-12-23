@@ -299,24 +299,21 @@ describe('CatalogCardMenuComponent', () => {
         ).toHaveLength(1);
     });
 
-    // The mobile app, 3.31. Read in the sheets: jest drops a component's own
-    // styles. The rows are those of every right-click menu (idea 34).
+    // The mobile app, 3.31. Read in the source: jest drops a component's own
+    // styles.
     it('gives each row 48px under a finger, the old 35.5px under a mouse', () => {
-        const sheet = (path: string) =>
-            readFileSync(resolve(process.cwd(), path), 'utf8').replace(
-                /\s+/g,
-                ' '
-            );
+        const source = readFileSync(
+            resolve(
+                process.cwd(),
+                'libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts'
+            ),
+            'utf8'
+        ).replace(/\s+/g, ' ');
         const row = (minHeight: string) =>
-            `::ng-deep .cdk-overlay-pane .mat-mdc-menu-panel.#{$name} .mat-mdc-menu-item { min-height: ${minHeight};`;
-        expect(
-            sheet(
-                'libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.scss'
-            )
-        ).toContain("@include context-menu.panel('catalog-card-menu-panel');");
-        const [mouse, finger] = sheet(
-            'libs/ui/styles/_context-menu-panel.scss'
-        ).split('@media (hover: none) and (pointer: coarse) { ');
+            `::ng-deep .cdk-overlay-pane .mat-mdc-menu-panel.catalog-card-menu-panel .mat-mdc-menu-item { min-height: ${minHeight};`;
+        const [mouse, finger] = source.split(
+            '@media (hover: none) and (pointer: coarse) { '
+        );
         expect(mouse).toContain(row('0'));
         expect(finger.startsWith(row('48px'))).toBe(true);
     });

@@ -28,7 +28,7 @@ import type {
     PlayerTrack,
 } from './player-controls.model';
 import { titleMemoryKeys } from './title-memory-keys';
-import { keptLabel, trackByLabel } from './track-by-label';
+import { trackByLabel } from './track-by-label';
 
 export { sessionKeyParts, titleMemoryKeys } from './title-memory-keys';
 
@@ -466,6 +466,5 @@ export class ControlsTitleMemory {
 }
 
 function labelOf(tracks: PlayerTrack[], id: number): string | undefined {
-    const track = tracks.find((one) => one.id === id);
-    return track && keptLabel(track);
+    return tracks.find((track) => track.id === id)?.label;
 }

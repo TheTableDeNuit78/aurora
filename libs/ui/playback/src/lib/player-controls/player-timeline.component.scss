@@ -158,8 +158,7 @@
     left: clamp(28px, var(--anchor-x), calc(100% - 28px));
     transform: translateX(-50%);
     display: flex;
-    flex-direction: column;
-    align-items: center;
+    align-items: baseline;
     box-sizing: border-box;
     width: max-content;
     // The player's width less `TIMELINE_LABEL_EDGE_PX` on each side.
@@ -173,21 +172,6 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     pointer-events: none;
-}
-
-// Idea 36: the film at that moment, above its time.
-.player-controls__timeline-picture {
-    flex: none;
-    margin: 0 -3px 5px;
-    overflow: hidden;
-    background: #000000;
-    border-radius: 4px;
-}
-
-.player-controls__timeline-label-text {
-    display: flex;
-    align-items: baseline;
-    max-width: 100%;
 }
 
 .player-controls__timeline-label-title {

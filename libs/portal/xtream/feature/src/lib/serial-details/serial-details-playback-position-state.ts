@@ -8,10 +8,6 @@ import type {
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
-import {
-    positionsOnEpisodes,
-    type SeriesEpisodes,
-} from './serial-details-renumbered-episodes';
 
 interface ResumeEpisodeRequest {
     playlistId: string;
@@ -31,18 +27,14 @@ export class SerialDetailsPlaybackPositionState {
     private readonly saved = signal<Map<number, PlaybackPositionData>>(
         new Map()
     );
-    /** The same, each on its episode, whatever its number was (idea 126). */
-    private readonly onEpisodes = computed(() =>
-        positionsOnEpisodes(this.saved(), this.series())
-    );
     /** The rows clicked, over the saved ones whatever is read meanwhile. */
     private readonly clicked = signal<ReadonlyMap<number, ClickedRow>>(
         new Map()
     );
     readonly positions = computed(() => {
         const clicked = this.clicked();
-        if (clicked.size === 0) return this.onEpisodes();
-        const shown = new Map(this.onEpisodes());
+        if (clicked.size === 0) return this.saved();
+        const shown = new Map(this.saved());
         for (const [id, { row }] of clicked) {
             if (row) shown.set(id, row);
             else shown.delete(id);
@@ -55,11 +47,6 @@ export class SerialDetailsPlaybackPositionState {
     private loadRequestId = 0;
     private readonly loadedKey = signal<string | null>(null);
     private readonly consumedResumeKey = signal<string | null>(null);
-
-    /** The series on screen, for its episodes' numbers. */
-    constructor(
-        private readonly series: () => SeriesEpisodes | null = () => null
-    ) {}
 
     reset(): void {
         this.loadRequestId++;
@@ -194,7 +181,7 @@ export class SerialDetailsPlaybackPositionState {
     }
 
     update(position: PlaybackPositionData): void {
-        const updated = new Map(this.onEpisodes());
+        const updated = new Map(this.saved());
         updated.set(
             position.contentXtreamId,
             stampPlaybackPositionNow(position)
@@ -224,7 +211,7 @@ export class SerialDetailsPlaybackPositionState {
         if (positions.length === 0) {
             return;
         }
-        const updated = new Map(this.onEpisodes());
+        const updated = new Map(this.saved());
         for (const position of positions) {
             updated.set(
                 position.contentXtreamId,
@@ -235,7 +222,7 @@ export class SerialDetailsPlaybackPositionState {
     }
 
     remove(contentXtreamId: number): void {
-        const updated = new Map(this.onEpisodes());
+        const updated = new Map(this.saved());
         updated.delete(contentXtreamId);
         this.saved.set(updated);
     }
@@ -244,7 +231,7 @@ export class SerialDetailsPlaybackPositionState {
         if (contentXtreamIds.length === 0) {
             return;
         }
-        const updated = new Map(this.onEpisodes());
+        const updated = new Map(this.saved());
         for (const contentXtreamId of contentXtreamIds) {
             updated.delete(contentXtreamId);
         }

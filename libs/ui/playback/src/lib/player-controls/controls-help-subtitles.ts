@@ -14,7 +14,7 @@ import type {
     PlayerTrack,
 } from './player-controls.model';
 import { findFullSubtitleTrack, isForcedTrack } from './preferred-language';
-import { keptLabel, trackByLabel } from './track-by-label';
+import { trackByLabel } from './track-by-label';
 
 /**
  * Idea 16: the subtitles that come by themselves — while the sound is cut,
@@ -190,7 +190,7 @@ export class ControlsHelpSubtitles {
             settings.language()
         );
         if (!track) return;
-        this.shown = { track, before: selected && keptLabel(selected) };
+        this.shown = { track, before: selected?.label };
         this.lost = false;
         this.select(track.id);
     }
@@ -219,10 +219,8 @@ export class ControlsHelpSubtitles {
         if (!shown) return;
         this.shown = null;
         const tracks = state.subtitleTracks;
-        const selected = tracks.find((track) => track.selected);
-        const now = selected && keptLabel(selected);
-        if (now && now !== keptLabel(shown.track) && now !== shown.before)
-            return;
+        const now = tracks.find(({ selected }) => selected)?.label;
+        if (now && now !== shown.track.label && now !== shown.before) return;
         this.select(trackByLabel(tracks, shown.before)?.id ?? -1);
     }
 

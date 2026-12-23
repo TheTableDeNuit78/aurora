@@ -48,7 +48,7 @@ export interface ComingFilm {
 }
 
 interface LocalFilm {
-    readonly path: string;
+    path: string;
     coming: ComingFilm | null;
 }
 
@@ -84,6 +84,16 @@ export class LocalFilmServer {
         // The player picks its engine by the extension.
         const extension = extname(filePath).toLowerCase();
         return `http://${HOST}:${port}${PATH_PREFIX}${token}/film${extension}`;
+    }
+
+    /**
+     * Idea 145: moved to another folder while it plays, or found again, the
+     * film keeps its address: the player's next jump reads the new place.
+     */
+    follow(from: string, to: string): void {
+        for (const film of this.films.values()) {
+            if (film.path === from) film.path = to;
+        }
     }
 
     shutdown(): void {
@@ -204,6 +214,9 @@ export class LocalFilmServer {
         return this.films.get(pathname.slice(PATH_PREFIX.length).split('/')[0]);
     }
 }
+
+/** The app's own: an address it gave holds until the app ends. */
+export const localFilms = new LocalFilmServer();
 
 /**
  * What is on the disk, then the rest as the download writes it. The file stays

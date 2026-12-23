@@ -9,11 +9,14 @@ import {
     BAR_SCREEN_DEFAULT_ORDER,
     type BarScreenKey,
     CoverSize,
+    DASHBOARD_RAIL_DEFAULT_ORDER,
+    type DashboardRailKey,
     DEFAULT_APP_LANGUAGE,
     DEFAULT_DASHBOARD_RAILS_SETTINGS,
     DEFAULT_TMDB_SETTINGS,
     EpgViewMode,
     normalizeBarOrder,
+    normalizeDashboardRailOrder,
     normalizeDashboardRailsSettings,
     normalizeEpgOffsetMinutes,
     normalizePreferredTrackLanguage,
@@ -84,6 +87,11 @@ export function createSettingsForm(
             tmdbRecommendations:
                 DEFAULT_DASHBOARD_RAILS_SETTINGS.tmdbRecommendations,
         }),
+        // Idea 195: a control of its own, like `barOrder` below.
+        dashboardRailOrder: new FormControl<DashboardRailKey[]>(
+            [...DASHBOARD_RAIL_DEFAULT_ORDER],
+            { nonNullable: true }
+        ),
         startupBehavior: StartupBehavior.FirstView,
         startupWindowMode: 'normal' as StartupWindowMode,
         stripCountryPrefix: false,
@@ -195,6 +203,9 @@ export function createSettingsFromFormValue(
         subtitlesAfterBack: value.subtitlesAfterBack !== false,
         showDashboard: value.showDashboard ?? true,
         dashboardRails: normalizeDashboardRailsSettings(value.dashboardRails),
+        dashboardRailOrder: normalizeDashboardRailOrder(
+            value.dashboardRailOrder
+        ),
         startupBehavior: value.startupBehavior ?? StartupBehavior.FirstView,
         startupWindowMode: normalizeStartupWindowMode(value.startupWindowMode),
         stripCountryPrefix: value.stripCountryPrefix ?? false,

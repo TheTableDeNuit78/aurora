@@ -1,11 +1,9 @@
 import {
-    afterNextRender,
     AfterViewInit,
     ChangeDetectionStrategy,
     Component,
     computed,
     effect,
-    ElementRef,
     inject,
     Injector,
     linkedSignal,
@@ -58,18 +56,12 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { ContentType } from '@iptvnator/portal/xtream/data-access';
-import { CastCrewRowComponent } from '@iptvnator/ui/components';
-import {
-    GLOBAL_SEARCH_MIN_LENGTH,
-    withoutForeignLanguageTitles,
-} from '@iptvnator/shared/interfaces';
+import { withoutForeignLanguageTitles } from '@iptvnator/shared/interfaces';
 import { phoneUpright } from '@iptvnator/ui/components';
 
 import { type SearchCard, type SearchExtraCard } from './search-card';
 import { injectHeldAnswer, withoutUntickedTypes } from './search-held-answer';
 import { orderedForPhone, searchPhoneGroups } from './search-phone';
-import { injectSearchOnTv } from './search-on-tv';
-import { injectSearchPeople } from './search-people';
 import { SearchWaitComponent } from './search-wait.component';
 
 import {
@@ -127,7 +119,6 @@ const IN_PORTAL_RESULTS_CHUNK = 60;
     selector: 'app-search-results',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        CastCrewRowComponent,
         ContentCardComponent,
         FormsModule,
         MatCheckboxModule,
@@ -170,13 +161,8 @@ export class SearchResultsComponent implements AfterViewInit {
     private static readonly EXCLUDE_HIDDEN_STORAGE_KEY =
         'xtream-search-exclude-hidden';
 
-    /** A term shorter than this searches nothing: « M6 » does (idea 117). */
-    readonly minSearchLength = GLOBAL_SEARCH_MIN_LENGTH;
-    /**
-     * Shorter, a term that finds nothing is one still being typed: the page
-     * keeps its start, never « Aucun résultat » between two letters.
-     */
-    readonly minNotFoundLength = 3;
+    /** A term shorter than this searches nothing. */
+    readonly minSearchLength = 3;
 
     /** Nothing of the portal's catalog is loading or importing any more. */
     private readonly isCatalogReady = computed(
@@ -367,26 +353,11 @@ export class SearchResultsComponent implements AfterViewInit {
             : this.foundSearchResults()
     );
 
-    /**
-     * Idea 115: nothing holds the term as typed, the titles found are the
-     * nearest to it (« intersteler » → Interstellar).
-     */
-    readonly nearOnly = computed(
-        () => this.xtreamStore.searchResults()[0]?.nearMatch === true
-    );
-    /** What answers the term itself: never a title only near it. */
-    readonly exactResults = computed(() =>
-        this.nearOnly() ? [] : this.foundSearchResults()
-    );
-
-    /**
-     * The catalog a search reads is still loading, and gave nothing yet. Two
-     * letters keep the start of the page meanwhile, as when they find nothing.
-     */
+    /** The catalog a search reads is still loading, and gave nothing yet. */
     private readonly waitsForCatalog = computed(
         () =>
             this.xtreamStore.isLoadingContent() &&
-            this.searchTerm().length >= this.minNotFoundLength &&
+            this.searchTerm().length >= this.minSearchLength &&
             this.shownSearchResults().length === 0
     );
 
@@ -411,31 +382,6 @@ export class SearchResultsComponent implements AfterViewInit {
         () => this.isSearchPending() && !this.heldAnswer.holds()
     );
     private readonly layout = viewChild(SearchLayoutComponent);
-    private readonly layoutElement = viewChild<
-        SearchLayoutComponent,
-        ElementRef<HTMLElement>
-    >(SearchLayoutComponent, { read: ElementRef });
-
-    /** Idea 116: whoever's name is typed, their photo above the titles. */
-    readonly people = injectSearchPeople({
-        term: this.searchTerm,
-        answeredTerm: this.xtreamStore.searchResultsTerm,
-        found: this.foundSearchResults,
-        filters: this.filters,
-        isScrolled: () => (this.layout()?.getResultsScrollTop() ?? 0) > 0,
-    });
-
-    /**
-     * Idea 57: « À la télé », the programmes on now or to come. Under every
-     * other group: the guide answers after the titles, and nothing moves.
-     */
-    readonly onTv = injectSearchOnTv({
-        term: this.searchTerm,
-        answeredTerm: this.xtreamStore.searchResultsTerm,
-        playlistId: () => this.xtreamStore.playlistId?.(),
-        live: () => this.filters().live,
-        excludeHidden: this.excludeHidden,
-    });
 
     /** Resets to the first chunk whenever a new result set replaces the old. */
     private readonly inPortalVisibleCount = linkedSignal({
@@ -503,27 +449,6 @@ export class SearchResultsComponent implements AfterViewInit {
         ].join('|');
     });
 
-    /**
-     * Down to « À la télé ». Every title is drawn first: a chunk drawn on the
-     * way would push the group away again.
-     */
-    showOnTv(): void {
-        const total = this.shownSearchResults().length;
-        this.inPortalVisibleCount.update((count) => Math.max(count, total));
-        afterNextRender(
-            () => {
-                const group = this.layoutElement()?.nativeElement.querySelector(
-                    '[data-test-id="search-group-tv"]'
-                );
-                group?.scrollIntoView({ block: 'start' });
-                group
-                    ?.querySelector<HTMLElement>('button')
-                    ?.focus({ preventScroll: true });
-            },
-            { injector: this.injector }
-        );
-    }
-
     onResultsNearEnd(): void {
         const total = this.shownSearchResults().length;
         if (this.inPortalVisibleCount() < total) {
@@ -583,12 +508,7 @@ export class SearchResultsComponent implements AfterViewInit {
                 if (term.length >= this.minSearchLength) {
                     // Nothing found while the catalog was loading says
                     // nothing: the page waits, never « Aucun résultat ».
-                    // Two letters never say it: their start stays.
-                    if (
-                        becameReady &&
-                        term.length >= this.minNotFoundLength &&
-                        this.shownSearchResults().length === 0
-                    ) {
+                    if (becameReady && this.shownSearchResults().length === 0) {
                         this.xtreamStore.forgetSearchAnswer();
                     }
                     this.executeSearch();
@@ -792,8 +712,6 @@ export class SearchResultsComponent implements AfterViewInit {
             term: this.searchTerm(),
             types,
             excludeHidden,
-            // The very title may still be on its way with the catalog.
-            nearly: this.isCatalogReady(),
         });
     }
 

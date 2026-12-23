@@ -112,6 +112,7 @@ describe('desktop hosted server lifecycle', () => {
             ...more
         );
     };
+    const previousKept = () => settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS);
     const control = (command: unknown) =>
         invoke(HOSTED_SERVER_CONTROL, command);
 
@@ -435,9 +436,7 @@ describe('desktop hosted server lifecycle', () => {
             lanUrl,
             previousLanAddress: '192.168.40.17',
         });
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.17'
-        );
+        expect(previousKept()).toBe('192.168.40.17');
         expect(control('status')).toMatchObject({
             previousLanAddress: '192.168.40.17',
         });
@@ -449,7 +448,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(
             (await restoreHostedServer()).previousLanAddress
         ).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS) ?? '').toBe('');
+        expect(previousKept() ?? '').toBe('');
     });
 
     it('keeps the oldest address across restarts until « C’est fait »', async () => {
@@ -460,9 +459,7 @@ describe('desktop hosted server lifecycle', () => {
             state: 'running',
             previousLanAddress: '192.168.40.17',
         });
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.17'
-        );
+        expect(previousKept()).toBe('192.168.40.17');
     });
 
     it('keeps the phone’s address when the box changes it twice', async () => {
@@ -482,7 +479,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(
             (await restoreHostedServer()).previousLanAddress
         ).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
+        expect(previousKept()).toBe('');
     });
 
     it('tells the phone’s address when the card starts the server on another one', async () => {
@@ -493,9 +490,7 @@ describe('desktop hosted server lifecycle', () => {
             lanUrl,
             previousLanAddress: '192.168.40.17',
         });
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.17'
-        );
+        expect(previousKept()).toBe('192.168.40.17');
     });
 
     it('tells nothing when the card starts the server on the saved address', async () => {
@@ -504,7 +499,7 @@ describe('desktop hosted server lifecycle', () => {
         const started = await control({ start: true, lanAddress });
         expect(started).toMatchObject({ state: 'running', lanUrl });
         expect(started.previousLanAddress).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
+        expect(previousKept()).toBe('');
     });
 
     it('tells the phone’s address when sharing comes back after being cut', async () => {
@@ -513,9 +508,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(cut).toMatchObject({ state: 'running' });
         expect(cut.lanUrl).toBeUndefined();
         expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('');
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.17'
-        );
+        expect(previousKept()).toBe('192.168.40.17');
         expect(await control('stop')).toMatchObject({ state: 'stopped' });
         nextWorker(ready);
 
@@ -530,9 +523,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(await control({ start: true })).toMatchObject({
             state: 'running',
         });
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            lanAddress
-        );
+        expect(previousKept()).toBe(lanAddress);
         expect(await control('stop')).toMatchObject({ state: 'stopped' });
         nextWorker(ready);
 
@@ -540,7 +531,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(utilityProcess.fork).toHaveBeenCalledTimes(2);
         expect(back).toMatchObject({ state: 'running', lanUrl });
         expect(back.previousLanAddress).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
+        expect(previousKept()).toBe('');
     });
 
     it('keeps the phone’s address when Aurora restarts with sharing cut', async () => {
@@ -551,9 +542,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(restarted).toMatchObject({ state: 'running' });
         expect(restarted.lanUrl).toBeUndefined();
         expect(restarted.previousLanAddress).toBe('192.168.40.17');
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.17'
-        );
+        expect(previousKept()).toBe('192.168.40.17');
         expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('');
     });
 
@@ -564,9 +553,7 @@ describe('desktop hosted server lifecycle', () => {
             state: 'running',
         });
         expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('');
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.9'
-        );
+        expect(previousKept()).toBe('192.168.40.9');
         expect(await control('stop')).toMatchObject({ state: 'stopped' });
         nextWorker(ready);
 
@@ -584,27 +571,25 @@ describe('desktop hosted server lifecycle', () => {
                 senderFrame: {},
             })
         ).toThrow('Invalid hosted server request');
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.17'
-        );
+        expect(previousKept()).toBe('192.168.40.17');
 
         const after = await control('forget-previous-address');
         expect(after).toMatchObject({ state: 'running', lanUrl });
         expect(after.previousLanAddress).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
+        expect(previousKept()).toBe('');
         expect(control('status')).toMatchObject({ state: 'running', lanUrl });
         expect(control('status').previousLanAddress).toBeUndefined();
         // Twice: still nothing, still running; and none after a restart.
         const twice = await control('forget-previous-address');
         expect(twice).toMatchObject({ state: 'running', lanUrl });
         expect(twice.previousLanAddress).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
+        expect(previousKept()).toBe('');
         await control('stop');
         nextWorker(ready);
         const again = await restoreHostedServer();
         expect(again).toMatchObject({ state: 'running', lanUrl });
         expect(again.previousLanAddress).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
+        expect(previousKept()).toBe('');
     });
 
     it('writes nothing of the phone’s address when the server fails to start', async () => {
