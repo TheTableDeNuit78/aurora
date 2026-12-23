@@ -21,7 +21,6 @@ import java.util.concurrent.ConcurrentHashMap;
  *   GET  /parse?targetId&userAgent           -> Playlist record (M3U)
  *   GET  /xtream?targetId&...                -> { action, payload } | error body
  *   GET  /stalker?targetId&macAddress&token&serialNumber&... -> { action, payload } | error body
- *   POST /v1/aurora/stream-probe    { url, method, ... } -> { status, latencyMs, emptyBody, unreachable }
  *   GET  /parse-xml                          -> 501 (EPG is not part of the PWA)
  * </pre>
  * Mirrors apps/web-backend/src/app/web-backend-app.ts: same JSON shapes,
@@ -113,10 +112,6 @@ public class WebBackend {
         }
         if ("GET".equals(method) && path.equals("/xtream")) return xtream(query);
         if ("GET".equals(method) && path.equals("/stalker")) return stalker(query);
-        if ("POST".equals(method) && path.equals("/v1/aurora/stream-probe")) {
-            Map<String, Object> facts = new StreamProbe().answer(body);
-            return json(facts == null ? 400 : 200, facts);
-        }
         return json(404, error("Not found", 404));
     }
 

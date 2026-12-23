@@ -81,9 +81,6 @@ describe('EmptyStateComponent', () => {
                 );
                 const lines = el.querySelectorAll('.welcome-restore');
                 expect(lines).toHaveLength(1);
-                expect(
-                    lines[0].classList.contains('welcome-restore--phone-app')
-                ).toBe(false);
                 expect(lines[0].textContent?.replace(/\s+/g, ' ').trim()).toBe(
                     [
                         'HOME.PLAYLISTS.SOURCES_WELCOME_RESTORE_QUESTION',
@@ -92,31 +89,6 @@ describe('EmptyStateComponent', () => {
                     ].join(' ')
                 );
                 expect(link.querySelector('mat-icon')).not.toBeNull();
-            });
-
-            // The mobile app, 4.2: a new phone takes the PC's backup from
-            // Firebase; a browser's phone keeps the line hidden.
-            it('names Firebase in the phone app, never a file to drop', () => {
-                const app = globalThis as { AuroraPhone?: unknown };
-                app.AuroraPhone = { tell: jest.fn() };
-                try {
-                    const el = render(type).nativeElement as HTMLElement;
-                    const line = el.querySelector(
-                        '.welcome-restore--phone-app'
-                    );
-                    expect(line?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-                        [
-                            'HOME.PLAYLISTS.PHONE_WELCOME_RESTORE_QUESTION',
-                            'HOME.PLAYLISTS.SOURCES_WELCOME_RESTORE_LINK',
-                            'HOME.PLAYLISTS.PHONE_WELCOME_RESTORE_HINT',
-                        ].join(' ')
-                    );
-                    expect(line?.querySelector('a')?.getAttribute('href')).toBe(
-                        '/workspace/settings/backup'
-                    );
-                } finally {
-                    delete app.AuroraPhone;
-                }
             });
 
             it('opens one page in the window, even clicked twice', async () => {

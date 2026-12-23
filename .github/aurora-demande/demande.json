@@ -1,0 +1,81 @@
+{
+ "source": "c808f14c2a3426aabbd29c3391cf3850b6c85182",
+ "lots": [
+  "commit",
+  "mini-tourne.json",
+  "mini-tourne-e2e.json"
+ ],
+ "base": "c34017152faf5a23846e84256cee7d8db54a9888",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "captures": "apres",
+   "images": [
+    "mobile-mini-tourne-apres.png"
+   ]
+  }
+ ],
+ "fausses": [
+  {
+   "id": "mt-ecran-place-du-telephone-tourne",
+   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "captures": "avant",
+   "images": [
+    "mobile-mini-tourne-avant.png"
+   ],
+   "nom": "redressé, le petit lecteur garde la place du téléphone tourné",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
+    "de": 286,
+    "a": 287
+   }
+  }
+ ],
+ "petits": {
+  "verts": [
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "mt-place-du-telephone-tourne",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts"
+    ],
+    "tombe": "left from the full screen, the phone turned: upright again, it goes to its own place, above the bar that comes back after",
+    "dit": ""
+   },
+   {
+    "id": "mt-sans-l-image-d-apres",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts"
+    ],
+    "tombe": "left from the full screen, the phone turned: upright again, it goes to its own place, above the bar that comes back after",
+    "dit": ""
+   },
+   {
+    "id": "mt-place-du-doigt-oubliee",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts"
+    ],
+    "tombe": "left from the full screen, the phone turned: upright again, it goes to its own place, above the bar that comes back after",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts"
+  ]
+ }
+}

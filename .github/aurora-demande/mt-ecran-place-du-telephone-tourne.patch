@@ -1,0 +1,21 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
+index 7579876..9092e74 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
+@@ -529,14 +529,8 @@ export class MiniPlayerService {
+             return;
+         }
+         if (this.boxSignal() && !this.desktop) {
+-            this.placeOnPhone();
+-            // The bottom bar comes back just after an upright turn: the
+-            // frame that shows it places the mini above it.
+-            this.document.defaultView?.requestAnimationFrame(() => {
+-                if (this.boxSignal() && !this.desktop) {
+-                    this.placeOnPhone();
+-                }
+-            });
++            const box = this.boxSignal();
++            if (box) this.moveTo(box);
+         }
+     };
+ 

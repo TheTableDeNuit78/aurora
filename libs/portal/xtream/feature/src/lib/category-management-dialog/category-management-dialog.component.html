@@ -182,12 +182,9 @@
                                         }}</span
                                     >
                                 }
-                                @let count = getItemCount(category);
-                                @if (count !== null) {
-                                    <span class="item-count"
-                                        >({{ count }})</span
-                                    >
-                                }
+                                <span class="item-count"
+                                    >({{ getItemCount(category) }})</span
+                                >
                             </div>
                         }
                     </div>

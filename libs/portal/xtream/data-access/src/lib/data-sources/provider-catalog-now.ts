@@ -48,8 +48,7 @@ export async function prepareProviderLists(
         ).catch(() => null);
         if (!lists) continue;
         came++;
-        if (before)
-            added[type] = countNew(owner, playlistId, type, lists, before);
+        if (before) added[type] = countNew(owner, playlistId, lists, before);
     }
     // The open screens read them again once, and never under a film.
     if (came > 0)
@@ -91,17 +90,10 @@ async function titlesHeld(
 function countNew(
     owner: PcCatalogOwner,
     playlistId: string,
-    type: AuroraCatalogType,
     { categories, items }: PwaCatalogLists,
     before: ReadonlySet<number>
 ): number {
     const rows = items.filter((row) => !before.has(row.xtream_id));
-    const listed = providerRowsUnderBox(
-        owner,
-        playlistId,
-        type,
-        rows,
-        categories
-    );
+    const listed = providerRowsUnderBox(owner, playlistId, rows, categories);
     return new Set(listed.map((row) => row.xtream_id)).size;
 }

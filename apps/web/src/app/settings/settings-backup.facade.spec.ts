@@ -90,8 +90,14 @@ describe('SettingsBackupFacade', () => {
         window.electron = originalElectron;
     });
 
-    it('in the TV app, neither writes a backup nor says it did', async () => {
-        document.documentElement.classList.add('tv-shell');
+    it.each<[string, () => void]>([
+        [
+            'the TV app',
+            () => document.documentElement.classList.add('tv-shell'),
+        ],
+        ['the phone app', () => (scope.AuroraPhone = { tell: jest.fn() })],
+    ])('in %s, neither writes a backup nor says it did', async (_, enter) => {
+        enter();
         try {
             configure();
             expect(facade.supportsExport).toBe(false);
@@ -106,124 +112,8 @@ describe('SettingsBackupFacade', () => {
             expect(facade.isExportingData()).toBe(false);
         } finally {
             document.documentElement.classList.remove('tv-shell');
-        }
-    });
-
-    describe('in the phone app (4.36: SaveFile.java writes the file)', () => {
-        type Args = readonly unknown[];
-        let told: [order: string, ...args: unknown[]][];
-        /** What the app answers to « saveFile », one after the other. */
-        let answers: [order: string, ...args: unknown[]][];
-
-        const say = (order: string, ...args: Args) =>
-            window.dispatchEvent(
-                new CustomEvent('aurora:app', { detail: { order, args } })
-            );
-        const notices = () =>
-            (
-                TestBed.inject(MatSnackBar) as unknown as MatSnackBarStub
-            ).open.mock.calls.map(([words]) => words);
-
-        beforeEach(() => {
-            told = [];
-            answers = [
-                ['fileAsked', true],
-                ['fileSaved', true],
-            ];
-            scope.AuroraPhone = {
-                tell: (order: string, ...args: Args) => {
-                    told.push([order, ...args]);
-                    const said: typeof answers =
-                        order === 'filePart' ? [['fileHeard']] : answers;
-                    said.forEach((answer, turn) =>
-                        setTimeout(() => say(...answer), turn)
-                    );
-                },
-            };
-            configure();
-        });
-
-        afterEach(() => {
-            jest.useRealTimers();
             delete scope.AuroraPhone;
-        });
-
-        it('gives the whole backup in pieces the app takes, then says it is done', async () => {
-            // Quotes only: each one counts twice in a message.
-            const json = `${'"'.repeat(2_400_000)}é😀`;
-            (playlistBackupService.exportBackup as jest.Mock).mockResolvedValue(
-                { ...BACKUP_EXPORT_RESULT, json }
-            );
-            expect(facade.supportsExport).toBe(true);
-
-            for (let time = 0; time < 2; time++) {
-                told = [];
-                await facade.exportData(noWait);
-                const pieces = told.slice(0, -1);
-                expect(
-                    pieces.map(([order, , first]) => [order, first])
-                ).toEqual([
-                    ['filePart', true],
-                    ['filePart', false],
-                    ['filePart', false],
-                ]);
-                expect(pieces.map(([, piece]) => piece).join('') === json).toBe(
-                    true
-                );
-                for (const message of pieces) {
-                    expect(JSON.stringify(message).length).toBeLessThan(
-                        4 * 1024 * 1024
-                    );
-                }
-                expect(told.at(-1)).toEqual([
-                    'saveFile',
-                    BACKUP_EXPORT_RESULT.defaultFileName,
-                ]);
-            }
-            expect(notices()).toEqual([
-                'SETTINGS.BACKUP_EXPORTED',
-                'SETTINGS.BACKUP_EXPORTED',
-            ]);
-            expect(window.electron.saveFileDialog).not.toHaveBeenCalled();
-        });
-
-        it('stays busy while the window is open, and says nothing when it is closed', async () => {
-            answers = [['fileAsked', true]];
-            const running = facade.exportData(noWait);
-            await new Promise((later) => setTimeout(later, 20));
-            expect(told.at(-1)?.[0]).toBe('saveFile');
-            expect(facade.isBusy()).toBe(true);
-            say('fileSaved', null);
-            await running;
-            expect(facade.isBusy()).toBe(false);
-            expect(notices()).toEqual([]);
-        });
-
-        it.each<[string, typeof answers]>([
-            ['has no window to save a file', [['fileAsked', false]]],
-            [
-                'could not write it',
-                [
-                    ['fileAsked', true],
-                    ['fileSaved', false],
-                ],
-            ],
-        ])('says it failed when the phone %s', async (_, said) => {
-            answers = said;
-            await facade.exportData(noWait);
-            expect(notices()).toEqual(['SETTINGS.BACKUP_EXPORT_FAILED']);
-            expect(facade.isBusy()).toBe(false);
-        });
-
-        it('says it failed in an app older than the page, which never answers', async () => {
-            jest.useFakeTimers();
-            scope.AuroraPhone = { tell: jest.fn() };
-            const running = facade.exportData(noWait);
-            await jest.advanceTimersByTimeAsync(3000);
-            await running;
-            expect(notices()).toEqual(['SETTINGS.BACKUP_EXPORT_FAILED']);
-            expect(facade.isBusy()).toBe(false);
-        });
+        }
     });
 
     it('shows an export busy state until the backup file has been written', async () => {

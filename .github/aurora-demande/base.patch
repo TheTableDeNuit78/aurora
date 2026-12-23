@@ -1,0 +1,189 @@
+diff --git a/apps/web-e2e/src/aurora-telephone-mini.e2e.ts b/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
+index 0f253322..8ba574c7 100644
+--- a/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
+@@ -1,5 +1,4 @@
+ import type { Page } from '@playwright/test';
+-import { pictureForCase } from './case-picture.helpers';
+ import { expect, test } from './fixtures';
+ import { configureMockProviderBackend } from './provider-target-route';
+ import {
+@@ -15,9 +14,8 @@ import {
+  * en plein écran le met en petit, en bas à droite, sans couper le film ; le
+  * 2e retour quitte la fiche et le mini reste ; « en grand » ramène la fiche
+  * gardée telle quelle, même après une autre fiche ouverte entre-temps ; ✕
+- * ferme. L'image tirée vers le bas fait comme ‹ (idée 179). ‹ touché
+- * téléphone tourné : redressé, le mini est à sa place de debout. Sur le PC,
+- * rien ne change : « Fermer le lecteur » ferme.
++ * ferme. L'image tirée vers le bas fait comme ‹ (idée 179). Sur le PC, rien
++ * ne change : « Fermer le lecteur » ferme.
+  *
+  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-mini`
+  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
+@@ -26,7 +24,6 @@ import {
+ const LANGUE = 'iptvnator:preferred-language';
+ const COMPTE = { username: 'marketing', password: 'marketing' };
+ const DEBOUT = { width: 390, height: 844 };
+-const TOURNE = { width: 844, height: 390 };
+ const FICHE = /\/vod\/[^/]+\/[^/]+/;
+ 
+ const lecteur = (page: Page) =>
+@@ -166,25 +163,6 @@ async function largeursDuMilieu(page: Page): Promise<number[]> {
+     return largeurs;
+ }
+ 
+-/** Le mini : sa largeur, puis ses écarts au bord droit et à la barre du bas. */
+-async function placeDuMini(page: Page): Promise<number[] | null> {
+-    const m = await mini(page).boundingBox();
+-    const barre = await page
+-        .locator('app-workspace-shell-bottom-bar')
+-        .boundingBox();
+-    return m && barre
+-        ? [m.width, DEBOUT.width - m.x - m.width, barre.y - m.y - m.height].map(
+-              Math.round
+-          )
+-        : null;
+-}
+-
+-/** Le film repris à son début : il ne dure que 30 s. */
+-const auDebut = (page: Page) =>
+-    page.locator('video').evaluate((video: HTMLVideoElement) => {
+-        video.currentTime = 0;
+-    });
+-
+ test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
+ 
+ test.beforeEach(async ({ page, request }) => {
+@@ -273,24 +251,12 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
+         );
+         expect(demandes).toEqual([]);
+ 
+-        // ‹ touché téléphone tourné : redressé, le mini a sa place de debout
+-        // (212 px de large, à 12 px du bord et de la barre du bas), pas celle
+-        // du téléphone tourné (240 px, au milieu de l'écran).
+-        await auDebut(page);
+-        await page.setViewportSize(TOURNE);
+-        await reduire(page);
+-        await expect(mini(page)).toBeVisible();
+-        await page.setViewportSize(DEBOUT);
+-        await expect(page.locator('app-phone-turn-back')).toBeHidden();
+-        await pictureForCase(page, 'mobile-mini-tourne');
+-        await expect.poll(() => placeDuMini(page)).toEqual([212, 12, 12]);
+-        await (await boutonDuMini(page, 'mini-expand')).click();
+-        await expect(mini(page)).toHaveCount(0);
+-        await expect(lecteur(page)).toBeVisible();
+-
+         // Une autre fiche ouverte sans lancer pendant le mini : « en grand »
+-        // ramène la 1re, son film toujours là.
+-        await auDebut(page);
++        // ramène la 1re, son film toujours là — repris à son début : il ne
++        // dure que 30 s.
++        await page.locator('video').evaluate((video: HTMLVideoElement) => {
++            video.currentTime = 0;
++        });
+         // Le mini gardé en grand d'une fois sur l'autre, sur toute la largeur
+         // (3R-TEL-MINI-BOUTONS-AGRANDIS-F1) : ses boutons ont grandi avec lui.
+         await page.evaluate(() =>
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts
+index 0fc5f854..713d4914 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts
+@@ -389,45 +389,6 @@ describe('MiniPlayerService (T-TEL-MINI-LECTEUR)', () => {
+         bar.remove();
+     });
+ 
+-    it('left from the full screen, the phone turned: upright again, it goes to its own place, above the bar that comes back after', async () => {
+-        const frame = () =>
+-            new Promise((resolve) => requestAnimationFrame(resolve));
+-        const turnTo = (width: number, height: number) => {
+-            setScreen(width, height);
+-            window.dispatchEvent(new Event('resize'));
+-        };
+-        setScreen(844, 390);
+-        service.open(player);
+-        const done = popped();
+-        service.shrink();
+-        await done;
+-        expect(service.box()?.width).toBe(240);
+-
+-        turnTo(390, 844);
+-        const bar = document.body.appendChild(
+-            document.createElement('app-workspace-shell-bottom-bar')
+-        );
+-        jest.spyOn(bar, 'getBoundingClientRect').mockReturnValue({
+-            top: 760,
+-            height: 84,
+-        } as DOMRect);
+-        await frame();
+-        expect(service.box()).toEqual(
+-            defaultMiniBox({ width: 390, height: 844, barTop: 760 })
+-        );
+-
+-        // Moved by a finger, then turned and back: the finger's place again.
+-        const placed = { x: 10, y: 600, width: 200 };
+-        service.moveTo(placed, true);
+-        turnTo(844, 390);
+-        await frame();
+-        expect(service.box()?.y).toBeLessThanOrEqual(390 - (200 * 9) / 16);
+-        turnTo(390, 844);
+-        await frame();
+-        expect(service.box()).toEqual(placed);
+-        bar.remove();
+-    });
+-
+     it('falls back to the default place when the kept one cannot be read', async () => {
+         localStorage.setItem(MINI_PLAYER_STORAGE_KEY, '{pas du json');
+         service.open(player);
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
+index 75798762..becd2b29 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
+@@ -294,7 +294,11 @@ export class MiniPlayerService {
+         if (this.desktop) {
+             this.pc.open();
+         } else {
+-            this.placeOnPhone();
++            const viewport = readMiniViewport(this.document);
++            const kept = readMiniBox(this.storage());
++            this.boxSignal.set(
++                clampMiniBox(kept ?? defaultMiniBox(viewport), viewport)
++            );
+         }
+         this.stateSignal.set('mini');
+         this.park();
+@@ -528,32 +532,12 @@ export class MiniPlayerService {
+         if (this.pc.refit()) {
+             return;
+         }
+-        if (this.boxSignal() && !this.desktop) {
+-            this.placeOnPhone();
+-            // The bottom bar comes back just after an upright turn: the
+-            // frame that shows it places the mini above it.
+-            this.document.defaultView?.requestAnimationFrame(() => {
+-                if (this.boxSignal() && !this.desktop) {
+-                    this.placeOnPhone();
+-                }
+-            });
++        const box = this.boxSignal();
++        if (box && !this.desktop) {
++            this.moveTo(box);
+         }
+     };
+ 
+-    /**
+-     * The phone's mini where it belongs on this screen: its kept place, else
+-     * bottom right. Worked out again at every turn: left from the full
+-     * screen, it opens on a phone still turned, and that place (240 px,
+-     * halfway up once upright) must not stay.
+-     */
+-    private placeOnPhone(): void {
+-        const viewport = readMiniViewport(this.document);
+-        const kept = readMiniBox(this.storage());
+-        this.boxSignal.set(
+-            clampMiniBox(kept ?? defaultMiniBox(viewport), viewport)
+-        );
+-    }
+-
+     /** Another film, episode or channel starts: it replaces the mini. */
+     private readonly onPlay = (event: Event): void => {
+         const target = event.target;

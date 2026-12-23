@@ -59,11 +59,6 @@ export interface HtmlVideoAudioRelayConfig {
      * an account was cut; nothing restarts before `resumeCut`.
      */
     readonly onCut?: (url: string) => void;
-    /**
-     * The film plays without its sound, or its picture. True: the phone app's
-     * own player has it now (`PhoneFilms`), and no relay is to open.
-     */
-    readonly playElsewhere?: (missing: 'sound' | 'picture') => boolean;
 }
 
 export interface ActiveRelay {

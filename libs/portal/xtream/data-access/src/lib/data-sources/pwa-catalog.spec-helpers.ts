@@ -67,7 +67,7 @@ export interface FakeIndexedDb {
 }
 
 const later = (run: () => void) => setTimeout(run, 0);
-export const copy = (value: unknown): unknown =>
+const copy = (value: unknown): unknown =>
     value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 
 /**

@@ -68,17 +68,9 @@ public final class ExternalPlayer {
         return out;
     }
 
-    /**
-     * @param startSeconds where the film goes on; 0: the other player starts it as it wants, from its
-     *     own memory of it too.
-     * @return true when a player was launched.
-     */
-    public static boolean open(Context context, String url, String title, double startSeconds, String preferredPackage) {
+    /** @return true when a player was launched. */
+    public static boolean open(Context context, String url, String title, String preferredPackage) {
         Intent intent = viewIntent(url, title == null ? "" : title);
-        // VLC and MX Player read the same one, in milliseconds, an int and not a long: MX Player takes
-        // nothing else, and VLC looks for an int after a long (VideoPlayerActivity.loadMedia).
-        int startMs = (int) (startSeconds * 1000);
-        if (startMs > 0) intent.putExtra("position", startMs);
         if (preferredPackage != null && !preferredPackage.isEmpty()) intent.setPackage(preferredPackage);
         try {
             context.startActivity(intent);
