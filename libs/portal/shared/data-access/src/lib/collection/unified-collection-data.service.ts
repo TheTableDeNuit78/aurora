@@ -13,9 +13,7 @@ import {
     noteCollectionWrite,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
-import { ClickedStarNotes } from '@iptvnator/portal/xtream/data-access';
 import { CollectionLastVisitService } from './collection-last-visit.service';
-import { LeavingRows } from './collection-leaving-rows';
 import { createCollectionReloadIndicator } from './collection-reload-indicator';
 import { UnifiedFavoritesDataService } from './unified-favorites-data.service';
 import { UnifiedRecentDataService } from './unified-recent-data.service';
@@ -85,7 +83,6 @@ export class UnifiedCollectionDataService {
     readonly favoriteUidSet = signal<ReadonlySet<string>>(new Set<string>());
     private readonly heartsKnown = signal(false);
     private readonly clickedStars = new ClickedStars();
-    private readonly starNotes = inject(ClickedStarNotes);
     /** The last write of each heart: the next click on it waits for its end. */
     private readonly heartWrites = new Map<string, Promise<void>>();
     /** Hearts written so far: those read meanwhile may be from before. */
@@ -117,7 +114,6 @@ export class UnifiedCollectionDataService {
     private showsLastVisit = false;
     /** Changes the page made itself: its rows hold them. */
     private ownChanges = 0;
-    private readonly leaving = new LeavingRows();
     /**
      * The history's hearts, read once its rows are on screen: reading every
      * favorite, then each row's own, held the whole page back
@@ -167,7 +163,6 @@ export class UnifiedCollectionDataService {
         // no dimming. The next one is an ordinary reload again.
         const behind = this.showsLastVisit;
         this.showsLastVisit = false;
-        this.leaving.readingStarts();
         if (shown.length === 0) {
             this.isLoading.set(true);
         } else if (!behind) {
@@ -175,7 +170,7 @@ export class UnifiedCollectionDataService {
         }
 
         try {
-            const read =
+            const items =
                 params.mode === 'favorites'
                     ? await this.favoritesData.getFavorites(
                           params.scope,
@@ -195,7 +190,6 @@ export class UnifiedCollectionDataService {
             if (behind && ownChanges !== this.ownChanges) {
                 return null;
             }
-            const items = this.leaving.outOf(read);
             // The same rows keep their place, an open sheet included.
             if (!behind || JSON.stringify(shown) !== JSON.stringify(items)) {
                 this.allItems.set(items);
@@ -226,7 +220,7 @@ export class UnifiedCollectionDataService {
             if (requestId !== this.requestId) {
                 return null;
             }
-            if (!behind) this.allItems.set(this.leaving.outOf([]));
+            if (!behind) this.allItems.set([]);
             return null;
         } finally {
             if (requestId === this.requestId) {
@@ -246,45 +240,26 @@ export class UnifiedCollectionDataService {
         } while (read !== this.hearts);
     }
 
-    /**
-     * Take a row off, at the click: the base follows
-     * (5-FAVORIS-HISTORIQUE-OTER-AU-CLIC-F1). A refused write rejects, and
-     * the row is back where it was.
-     */
     async removeItem(
         mode: CollectionMode,
         item: UnifiedCollectionItem
     ): Promise<void> {
-        this.allItems.update((items) => this.leaving.takeOff(item.uid, items));
-        // Now as well as once written: the page opened again meanwhile would
-        // show the last visit's rows, this one among them.
-        noteCollectionWrite(mode);
-        try {
-            await this.saved(
-                mode,
-                mode === 'favorites'
-                    ? this.favoritesData.removeFavorite(item)
-                    : this.recentData.removeRecentItem(item)
-            );
-        } catch (error) {
-            const back = this.leaving.refused(item.uid);
-            if (back) this.allItems.update(back);
-            // The list read again meanwhile was drawn without it.
-            if (back && mode === 'favorites') {
-                this.favoriteUidSet.update(
-                    (favoriteUids) => new Set([...favoriteUids, item.uid])
-                );
-            }
-            throw error;
-        }
-        this.leaving.saved(item.uid);
         if (mode === 'favorites') {
+            await this.saved(
+                'favorites',
+                this.favoritesData.removeFavorite(item)
+            );
             this.favoriteUidSet.update((favoriteUids) => {
                 const nextFavoriteUids = new Set(favoriteUids);
                 nextFavoriteUids.delete(item.uid);
                 return nextFavoriteUids;
             });
+        } else {
+            await this.saved('recent', this.recentData.removeRecentItem(item));
         }
+        this.allItems.update((items) =>
+            items.filter((i) => i.uid !== item.uid)
+        );
     }
 
     /**
@@ -298,25 +273,11 @@ export class UnifiedCollectionDataService {
             this.favoriteUidSet().has(item.uid)
         );
         const over = this.clickedStars.click(item.uid, starred);
-        const noted =
-            item.sourceType === 'xtream' && item.xtreamId
-                ? this.starNotes.note({
-                      playlistId: item.playlistId,
-                      type: item.contentType,
-                      xtreamId: item.xtreamId,
-                      starred,
-                      backdropUrl: item.posterUrl ?? item.logo ?? undefined,
-                      identity: item.xtreamIdentity,
-                  })
-                : undefined;
         const previous = this.heartWrites.get(item.uid) ?? Promise.resolve();
         const write = previous
             .catch(() => undefined)
             .then(() => this.writeFavorite(item, starred))
-            .finally(() => {
-                noted?.();
-                over();
-            });
+            .finally(over);
         this.heartWrites.set(item.uid, write);
         return write;
     }
@@ -325,9 +286,7 @@ export class UnifiedCollectionDataService {
         item: UnifiedCollectionItem,
         starred: boolean
     ): Promise<void> {
-        // Only a Stalker favorite would be saved twice: the others are
-        // written at once, without the hearts being read behind.
-        if (item.sourceType === 'stalker') await this.heartsRead();
+        await this.heartsRead();
         // Read since, or the click before it refused: the base holds already
         // what this one asks for.
         if (this.favoriteUidSet().has(item.uid) === starred) return;

@@ -177,54 +177,6 @@ describe('buildSeriesDownloadSections', () => {
         expect(busy.items[0].labelKey).toBe('DOWNLOADS.ADDING_TO_QUEUE');
         expect(busy.items[0].disabled).toBe(true);
     });
-
-    // Ideas 133 and 141: what each row weighs, and the series under it.
-    describe('with the whole series', () => {
-        const SERIES = {
-            count: 62,
-            size: 'about 70 GB' as string | null,
-            disabled: false,
-            busy: false,
-        };
-        const rows = (
-            state: Partial<typeof DOWNLOAD> = {},
-            series: Partial<typeof SERIES> = {}
-        ) =>
-            buildSeriesDownloadSections({
-                ...DOWNLOAD,
-                ...state,
-                downloadSize: 'about 12 GB',
-                series: { ...SERIES, ...series },
-            })[0].items;
-        const said = (items: ReturnType<typeof rows>) =>
-            items.map(({ labelKey, hint }) => [labelKey, hint]);
-
-        it('lists it under the season, each with its size', () => {
-            expect(said(rows())).toEqual([
-                ['DOWNLOADS.WHOLE_SEASON', 'about 12 GB'],
-                ['DOWNLOADS.WHOLE_SERIES', 'about 70 GB'],
-            ]);
-            expect(rows()[1]).toMatchObject({
-                id: SERIES_MENU_ACTION.DownloadSeries,
-                labelParams: { count: 62 },
-                disabled: false,
-                testId: 'download-series',
-            });
-            expect(rows({}, { size: null })[1].hint).toBeUndefined();
-        });
-
-        it('says the queue is filling on the row pressed only', () => {
-            const busy = { downloadBusy: true, downloadDisabled: true };
-            expect(said(rows(busy, { disabled: true }))).toEqual([
-                ['DOWNLOADS.ADDING_TO_QUEUE', undefined],
-                ['DOWNLOADS.WHOLE_SERIES', 'about 70 GB'],
-            ]);
-            expect(said(rows(busy, { disabled: true, busy: true }))).toEqual([
-                ['DOWNLOADS.WHOLE_SEASON', 'about 12 GB'],
-                ['DOWNLOADS.ADDING_TO_QUEUE', undefined],
-            ]);
-        });
-    });
 });
 
 // C262 (Hugo, 1 Dec 2026, 03:36-03:41): « Retélécharger » and « Supprimer

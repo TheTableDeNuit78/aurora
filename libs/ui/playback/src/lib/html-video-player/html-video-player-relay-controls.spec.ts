@@ -23,10 +23,6 @@ type RelayReached = Pick<
         HtmlVideoAudioRelay['filmAudio'],
         'menu' | 'select' | 'list' | 'subtitleLines'
     >;
-    readonly filmSubtitles: Pick<
-        HtmlVideoAudioRelay['filmSubtitles'],
-        'setDialogueOnly'
-    >;
 };
 
 /** 3R-TEL-SOUS-TITRES-EMBLEE-F5: the film subtitles the PC named, before any relay. */
@@ -72,7 +68,6 @@ function fakeRelay(
             list: jest.fn<void, []>(),
             subtitleLines: jest.fn<PlayerTrack[], []>(() => LINES),
         },
-        filmSubtitles: { setDialogueOnly: jest.fn<void, [boolean]>() },
     } satisfies RelayReached;
     return fake;
 }
@@ -137,8 +132,6 @@ describe('htmlVideoRelayControls — the relay as the shared controls reach it',
         expect(subtitles?.isShowing?.()).toBe(true);
         subtitles?.setDelay?.(2.5);
         expect(fake.setFilmSubtitleDelay).toHaveBeenCalledWith(2.5);
-        subtitles?.setDialogueOnly?.(true);
-        expect(fake.filmSubtitles.setDialogueOnly).toHaveBeenCalledWith(true);
         expect(make).not.toHaveBeenCalled();
     });
 
@@ -153,9 +146,6 @@ describe('htmlVideoRelayControls — the relay as the shared controls reach it',
         expect(controls.filmSubtitles?.state()).toBeNull();
         expect(controls.filmSubtitles?.isShowing?.()).toBe(false);
         expect(() => controls.filmSubtitles?.setDelay?.(1)).not.toThrow();
-        expect(() =>
-            controls.filmSubtitles?.setDialogueOnly?.(true)
-        ).not.toThrow();
         expect(fake.setFilmSubtitleDelay).not.toHaveBeenCalled();
         expect(controls.filmAudio?.tracks()).toEqual([]);
         expect(fake.filmAudio.menu).not.toHaveBeenCalled();

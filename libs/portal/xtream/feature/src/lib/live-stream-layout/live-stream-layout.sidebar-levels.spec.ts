@@ -96,8 +96,6 @@ class StubGridListComponent {
     readonly type = input<string>();
     readonly auroraTiles = input(false);
     readonly listRows = input(false);
-    readonly firstScreenFirst = input(false);
-    readonly filling = signal(false);
     readonly countryScope = input<readonly object[] | null>(null);
     readonly countryLanguage = input('en');
     readonly favoriteIds = input<ReadonlySet<string> | null>(null);
@@ -109,8 +107,6 @@ class StubGridListComponent {
     > | null>(null);
     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
-    /** What a channel really sent when it was watched here (idea 50). */
-    readonly seenQuality = input<((id: number) => string | null) | null>(null);
     readonly visibleItemsChange = output<Record<string, unknown>[]>();
     readonly itemClicked = output<unknown>();
 }
@@ -200,7 +196,6 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
                     useValue: {
                         holds: () => true,
                         confirmStart: async () => true,
-                        askChannelAhead: () => false,
                     },
                 },
                 {
@@ -319,14 +314,6 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
             '.sidebar [data-test-id="catalog-list-search"]'
         );
         expect(field?.value).toBe('bein');
-        // The list follows the field, never the address (none here).
-        const list = fixture.debugElement.query(
-            By.directive(StubPortalChannelsListComponent)
-        ).componentInstance as StubPortalChannelsListComponent;
-        expect(list.searchTermInput()).toBe('bein');
-        listSearch.query.set('');
-        fixture.detectChanges();
-        expect(list.searchTermInput()).toBe('');
         if (field) {
             field.value = 'canal';
             field.dispatchEvent(new Event('input'));

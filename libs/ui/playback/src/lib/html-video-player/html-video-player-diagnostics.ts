@@ -1,8 +1,6 @@
 import type { ErrorData, ManifestParsedData } from 'hls.js';
 import {
     InlinePlaybackPlayer,
-    PlaybackDiagnosticCode,
-    PlaybackDiagnosticSource,
     type PlaybackDiagnostic,
     type PlaybackSourceMetadata,
     classifyHlsPlaybackIssue,
@@ -10,7 +8,6 @@ import {
     classifyUnsupportedHlsManifestCodecs,
     createHlsPlaybackEvidence,
     createMpegTsPlaybackEvidence,
-    createPlaybackDiagnostic,
     createPlaybackSourceMetadata,
     collectPlaybackCodecs,
     type PlaybackCodecTrack,
@@ -35,25 +32,6 @@ export function createHtml5SourceMetadata(
         audioCodecs,
         videoCodecs,
     });
-}
-
-/**
- * A channel the phone app let go while it was hidden, and that does not start
- * again: its place is taken, or its account stays silent. Told without the
- * player's moment, which would say « paused »: the app paused it, not him.
- */
-export function emitChannelNotReopened(
-    url: string,
-    emitPlaybackIssue: (issue: PlaybackDiagnostic) => void
-): void {
-    emitPlaybackIssue(
-        createPlaybackDiagnostic({
-            code: PlaybackDiagnosticCode.NetworkError,
-            source: PlaybackDiagnosticSource.Source,
-            metadata: createHtml5SourceMetadata(url),
-            details: 'Let go while the phone app was hidden',
-        })
-    );
 }
 
 export function emitUnsupportedHlsManifestCodecs(

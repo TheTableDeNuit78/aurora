@@ -22,10 +22,6 @@ import {
     XtreamVodStream,
 } from '@iptvnator/shared/interfaces';
 import { DownloadsService, SettingsStore } from '@iptvnator/services';
-import {
-    PcDownloadsService,
-    PcFilmsService,
-} from '@iptvnator/services/pc-films';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
 import { VodDetailsDownloadsService } from './vod-details-downloads.service';
@@ -183,8 +179,6 @@ describe('VodDetailsRouteComponent', () => {
                         downloads,
                         isDownloaded: jest.fn().mockReturnValue(false),
                         isDownloading: jest.fn().mockReturnValue(false),
-                        isPaused: jest.fn().mockReturnValue(false),
-                        getDownloadByContent: jest.fn(),
                         startDownload: jest.fn(),
                         getDownloadedFilePath: jest.fn(),
                         playDownload: jest.fn(),
@@ -576,125 +570,6 @@ describe('VodDetailsRouteComponent', () => {
             start.mockRestore();
             window.history.replaceState(null, '');
         }
-    });
-
-    // Idea 143: the phone has no disk of its own, its « Télécharger » is the PC's.
-    it('on the phone, has its PC download the film, pause it and go on, and says how far it is', async () => {
-        const pc = TestBed.inject(PcDownloadsService);
-        jest.spyOn(pc, 'available').mockReturnValue(true);
-        const start = jest
-            .spyOn(pc, 'start')
-            .mockResolvedValueOnce(null)
-            .mockResolvedValue({ success: true });
-        const pause = jest
-            .spyOn(pc, 'pause')
-            .mockResolvedValue({ success: true });
-        const resume = jest
-            .spyOn(pc, 'resume')
-            .mockResolvedValueOnce(null)
-            .mockResolvedValue({ success: false });
-        const say = TestBed.inject(MatSnackBar).open as jest.Mock;
-        say.mockClear();
-        currentPlaylist.set({ id: 'source-a' });
-        // Its size is known (idea 133): the PC's button stays short, without it.
-        selectedItem.set({
-            info: { name: 'Movie', bitrate: 3594, duration: '01:40:00' },
-            stream_id: 650020,
-            name: 'Movie',
-            container_extension: 'mp4',
-        } as unknown as XtreamVodDetails);
-        const host = fixture.nativeElement as HTMLElement;
-        const button = (testId: string) =>
-            host.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`);
-        const press = async (testId: string) => {
-            fixture.detectChanges();
-            button(testId)?.click();
-            await fixture.whenStable();
-            fixture.detectChanges();
-        };
-        const chip = () =>
-            host
-                .querySelector('[data-test-id="detail-to-pc"]')
-                ?.textContent?.trim();
-        const comes = (
-            status: 'queued' | 'downloading' | 'paused' | 'failed',
-            percent: number | null = null
-        ) => {
-            pc['list'].set([
-                {
-                    id: 18,
-                    playlistId: 'source-a',
-                    contentType: 'vod',
-                    xtreamId: 650020,
-                    status,
-                    percent,
-                },
-            ]);
-            fixture.detectChanges();
-        };
-
-        fixture.detectChanges();
-        expect(button('vod-download-start')?.textContent).toContain(
-            'DOWNLOADS.TO_PC'
-        );
-        await press('vod-download-start');
-        await press('vod-download-start');
-        expect(start).toHaveBeenLastCalledWith(
-            expect.objectContaining({
-                playlistId: 'source-a',
-                xtreamId: 650020,
-                contentType: 'vod',
-                url: 'http://example.com/movie/650020.mp4',
-            })
-        );
-
-        comes('queued');
-        expect(chip()).toBe('DOWNLOADS.PC_QUEUED');
-        comes('downloading');
-        expect(chip()).toBe('DOWNLOADS.PC_STARTED');
-        comes('downloading', 43);
-        expect(chip()).toBe('DOWNLOADS.PC_DOWNLOADING');
-        expect(button('vod-download-start')).toBeNull();
-        await press('vod-download-progress');
-        expect(pause.mock.calls).toEqual([[18]]);
-        comes('paused', 43);
-        expect(chip()).toBe('DOWNLOADS.PC_PAUSED');
-        await press('vod-download-progress');
-        // Failed: the button is back, and goes on from where it stopped.
-        comes('failed', 43);
-        expect(chip()).toBe('DOWNLOADS.PC_FAILED');
-        expect(button('vod-download-start')?.textContent).toContain(
-            'DOWNLOADS.RETRY'
-        );
-        await press('vod-download-start');
-        expect(resume.mock.calls).toEqual([[18], [18]]);
-        expect(start).toHaveBeenCalledTimes(2);
-        expect(say.mock.calls.map(([text]) => text)).toEqual([
-            'DOWNLOADS.PC_SILENT',
-            'DOWNLOADS.PC_ADDED',
-            'DOWNLOADS.PC_SILENT',
-            'DOWNLOADS.ACTION_FAILED',
-        ]);
-
-        // On the PC: its chip says it, nothing is left to ask.
-        pc['list'].set([]);
-        TestBed.inject(PcFilmsService)['list'].set([
-            {
-                id: 18,
-                playlistId: 'source-a',
-                contentType: 'vod',
-                xtreamId: 650020,
-                categoryId: 235,
-                title: 'Movie',
-            },
-        ]);
-        fixture.detectChanges();
-        expect(
-            host.querySelector('[data-test-id="detail-on-pc"]')
-        ).not.toBeNull();
-        expect(chip()).toBeUndefined();
-        expect(button('vod-download-start')).toBeNull();
-        expect(button('vod-download-progress')).toBeNull();
     });
 
     it('keeps the fallback visible for a minimal info object', () => {

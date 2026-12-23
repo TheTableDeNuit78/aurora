@@ -39,7 +39,7 @@ export const SEARCH_JOURNEY_UNAVAILABLE_COUNTERS: Readonly<
 export const SEARCH_JOURNEY_QUERY_METHOD = 'dbSearchContent';
 /**
  * Where the term sits in the traced arguments:
- * `dbSearchContent(playlistId, searchTerm, types, excludeHidden, nearly)`.
+ * `dbSearchContent(playlistId, searchTerm, types, excludeHidden)`.
  */
 export const SEARCH_JOURNEY_QUERY_TERM_INDEX = 1;
 

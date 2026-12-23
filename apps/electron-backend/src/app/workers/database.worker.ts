@@ -3,14 +3,9 @@ import {
     isDatabaseCheckOperation,
     runDatabaseCheckOperation,
 } from './database-check.worker-ops';
-import {
-    XTREAM_CONTENT_AS_COLUMNS,
-    xtreamContentToColumns,
-} from '@iptvnator/shared/interfaces';
 import type {
     ElectronBridgeFavoriteReorderUpdate,
     HeardFrenchEntry,
-    ProgrammeSearchRequest,
     SoundTracksOfTitle,
     XtreamFavoriteRemovalRef,
 } from '@iptvnator/shared/interfaces';
@@ -21,15 +16,12 @@ import {
     getWorkerDatabase,
 } from './database.worker-connection';
 import { parentPort, workerData } from 'worker_threads';
-import { readBackHeard } from '../services/firebase-backup/backup-heard-apart';
-import type { HeardReadBackRequest } from '../services/firebase-backup/backup-heard-apart';
 import {
     heardFrenchTitles,
     reloadHeardFrenchOnNextRead,
     setFrenchContentOnlyFilter,
 } from '../database/content-language-filter';
 import type {
-    AccountTakeoverChoice,
     ContentMetadataPatch,
     VodSourcePin,
     XtreamBackupFavoriteItem,
@@ -67,7 +59,6 @@ import {
     getContent,
     countContentByType,
     getContentByXtreamId,
-    getContentByXtreamIds,
     getGlobalRecentlyAdded,
     hasContent,
     saveContent,
@@ -82,8 +73,6 @@ import {
     type PhoneCatalogText,
 } from '../database/operations/phone-catalog-text';
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
-import { pictureSitesOfAccounts } from '../database/operations/picture-sites.operations';
-import { searchProgrammes } from '../database/operations/programme-search.operations';
 import { titlesToldApartByCountryInPlaylist } from '../database/operations/title-countries.operations';
 import {
     replaceAllPlaybackPositions,
@@ -141,10 +130,6 @@ import {
     removeRecentItem,
     removeRecentItemsBatch,
 } from '../database/operations/recently-viewed.operations';
-import {
-    applyAccountTakeover,
-    previewAccountTakeover,
-} from '../database/operations/account-takeover.operations';
 import { matchTitles } from '../database/operations/title-match.operations';
 import {
     findTitleSources,
@@ -608,29 +593,19 @@ async function executeRequest(
             return titlesToldApartByCountryInPlaylist(db, payload.playlistId);
         }
 
-        case 'DB_SEARCH_PROGRAMMES':
-            return searchProgrammes(
-                db,
-                message.payload as ProgrammeSearchRequest
-            );
-
         case 'DB_GET_CONTENT': {
             const payload = message.payload as {
                 playlistId: string;
                 type: 'live' | 'movie' | 'series';
-                form?: typeof XTREAM_CONTENT_AS_COLUMNS;
             };
             const capturePhase =
                 createWorkerPerformancePhaseAdapter(performanceCapture);
-            const rows = await getContent(
+            return getContent(
                 db,
                 payload.playlistId,
                 payload.type,
                 capturePhase
             );
-            return payload.form === XTREAM_CONTENT_AS_COLUMNS
-                ? xtreamContentToColumns(rows)
-                : rows;
         }
 
         case 'DB_GET_GLOBAL_RECENTLY_ADDED': {
@@ -803,20 +778,6 @@ async function executeRequest(
             );
         }
 
-        case 'DB_GET_CONTENT_BY_XTREAM_IDS': {
-            const payload = message.payload as {
-                xtreamIds: number[];
-                playlistId: string;
-                contentType: 'live' | 'movie' | 'series';
-            };
-            return getContentByXtreamIds(
-                db,
-                payload.xtreamIds,
-                payload.playlistId,
-                payload.contentType
-            );
-        }
-
         case 'DB_SET_CONTENT_METADATA_IF_MISSING': {
             const payload = message.payload as {
                 contentId: number;
@@ -835,7 +796,6 @@ async function executeRequest(
                 searchTerm: string;
                 types: string[];
                 excludeHidden?: boolean;
-                nearly?: boolean;
             };
             const capturePhase =
                 createWorkerPerformancePhaseAdapter(performanceCapture);
@@ -845,8 +805,7 @@ async function executeRequest(
                 payload.searchTerm,
                 payload.types,
                 payload.excludeHidden,
-                capturePhase,
-                payload.nearly
+                capturePhase
             );
         }
 
@@ -1059,10 +1018,6 @@ async function executeRequest(
             );
         }
 
-        // Idea 55, asked to a worker of its own (`moved-pictures.instance.ts`).
-        case 'DB_PICTURE_SITES':
-            return pictureSitesOfAccounts(db);
-
         // The phone's catalog, asked to a worker of its own
         // (`hosted-catalog-push.ts`): every row, each marked `fr`, as text.
         case 'DB_PHONE_CATALOG': {
@@ -1077,13 +1032,6 @@ async function executeRequest(
         case 'DB_RELOAD_HEARD_FRENCH':
             reloadHeardFrenchOnNextRead();
             return true;
-
-        // In a worker of its own (5-RELECTURE-TITRES-ECOUTES-F3).
-        case 'DB_READ_BACK_HEARD':
-            return readBackHeard(
-                getWorkerSqlite(),
-                message.payload as HeardReadBackRequest
-            );
 
         // The main process's fill of the series list backdrops (C158 a).
         case 'DB_SERIES_BACKDROP_FILL_ACCOUNTS':
@@ -1268,24 +1216,6 @@ async function executeRequest(
                 request: FindTitleSourcesRequest;
             };
             return findTitleSources(db, payload.request);
-        }
-
-        // Idea 159: the new account's whole catalog is read, by slices; the
-        // clicks asked meanwhile are answered in between.
-        case 'DB_PREVIEW_ACCOUNT_TAKEOVER':
-        case 'DB_APPLY_ACCOUNT_TAKEOVER': {
-            const { from, to, choices } = message.payload as {
-                from: string;
-                to: string;
-                choices?: AccountTakeoverChoice[];
-            };
-            const { control } = createOperationController({
-                operation: message.operation,
-                requestId: message.requestId,
-            });
-            return message.operation === 'DB_PREVIEW_ACCOUNT_TAKEOVER'
-                ? previewAccountTakeover(db, from, to, control)
-                : applyAccountTakeover(db, from, to, choices ?? [], control);
         }
 
         case 'DB_GET_VOD_SOURCE_PIN': {
@@ -1570,7 +1500,6 @@ async function executeRequest(
                     episodeNumber?: number;
                     positionSeconds: number;
                     durationSeconds?: number;
-                    audioCodec?: string | null;
                     playlistType?:
                         | 'xtream'
                         | 'stalker'
@@ -1662,7 +1591,6 @@ async function executeRequest(
                     episodeNumber?: number;
                     positionSeconds: number;
                     durationSeconds?: number;
-                    audioCodec?: string | null;
                     playlistType?:
                         | 'xtream'
                         | 'stalker'

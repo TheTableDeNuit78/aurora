@@ -24,16 +24,20 @@ export function catalogReloadGate(): () => Promise<void> {
 /**
  * Idea 15 (4-15): what « Préparer » calls once an account is up to date
  * (`WAITED_SEARCHES_AFTER_UPDATE`, given in `app.config.ts`) — its waited
- * searches run again, and the series he started looked at (idea 76), from
- * the arrivals' chunk, loaded with the first update by hand (never at the
- * launch). Made in an injection context.
+ * searches run again from the arrivals' chunk, loaded with the first update
+ * by hand (never at the launch). Made in an injection context.
  */
 export function waitedSearchesAfterUpdate(): WaitedSearchesAfterUpdate {
     const injector = inject(EnvironmentInjector);
     return (playlistId, outcome, shown) =>
-        void import('./xtream-update-arrivals')
+        void import('./xtream-waited-arrivals')
             .then((arrivals) =>
-                arrivals.sayUpdateArrivals(injector, playlistId, outcome, shown)
+                arrivals.sayArrivalsAfterPrepare(
+                    injector,
+                    playlistId,
+                    outcome,
+                    shown
+                )
             )
             .catch(() => undefined);
 }
@@ -64,12 +68,6 @@ export function provideXtreamDailyUpdate(): EnvironmentProviders {
             // the background (a backup's, the phone's).
             void import('./xtream-first-import-runtime').then(
                 (runtime) => runtime.startXtreamFirstImport(injector),
-                () => undefined
-            );
-            // Idea 150: Windows says the downloads that ended while Aurora
-            // was not in front of him.
-            void import('./download-notices').then(
-                (notices) => notices.startDownloadNotices(injector),
                 () => undefined
             );
             // Hugo, 20 Dec 2026 at 01:25: the sound tracks of the titles of

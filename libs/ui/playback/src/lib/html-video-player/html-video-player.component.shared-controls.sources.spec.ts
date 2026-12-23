@@ -1,10 +1,5 @@
 import { By } from '@angular/platform-browser';
 import {
-    PlaybackDiagnosticCode,
-    type PlaybackDiagnostic,
-} from '@iptvnator/playback/util';
-import type { PlaceAfterCut } from '@iptvnator/services';
-import {
     MockHls,
     TEST_CHANNEL,
     cleanupSharedControlsTests,
@@ -49,8 +44,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         );
 
         expect(hlsInstances).toHaveLength(1);
-        // A film loads as hls.js does by itself (idea 43 is for a channel).
-        expect(hlsInstances[0].config).not.toHaveProperty('maxBufferLength');
         expect(adapter.capabilities().audioTracks).toBe(true);
         expect(adapter.state().audioTracks).toEqual([
             { id: 0, label: 'English', selected: true },
@@ -64,13 +57,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             fixtures
         );
         lifecycle.length = 0;
-        const play = jest
-            .spyOn(component.videoPlayer.nativeElement, 'play')
-            .mockClear()
-            .mockImplementation(() => {
-                lifecycle.push('play');
-                return Promise.resolve();
-            });
 
         component.playChannel(TEST_CHANNEL);
 
@@ -84,17 +70,9 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(loadIndex).toBeGreaterThanOrEqual(0);
         expect(attachIndex).toBeLessThan(bindIndex);
         expect(bindIndex).toBeLessThan(loadIndex);
-        // Loaded, then played: a channel never waits for « Lecture ».
-        expect(play).toHaveBeenCalledTimes(1);
-        expect(loadIndex).toBeLessThan(lifecycle.indexOf('play'));
     });
 
-    it.each([
-        ['an HLS channel', 'live.m3u8'],
-        ['a .ts channel', 'live.ts'],
-        ['a film', 'film.mkv'],
-    ])('does not write %s to development logs', (_, file) => {
-        mpegTsIsSupported.mockReturnValue(true);
+    it('does not write HLS provider data to development logs', () => {
         const secret = 'hls-dev-log-secret';
         const debug = jest
             .spyOn(console, 'debug')
@@ -105,7 +83,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             channel: {
                 ...TEST_CHANNEL,
                 name: `Provider channel ${secret}`,
-                url: `https://user:${secret}@provider.example/${file}?token=${secret}`,
+                url: `https://user:${secret}@provider.example/live.m3u8?token=${secret}`,
                 epgParams: `&epg-token=${secret}`,
             },
         });
@@ -200,7 +178,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(setSource).toHaveBeenCalledTimes(1);
         expect(setSource).toHaveBeenCalledWith({ kind: 'mpegts' });
         expect(internals.controlsSource).toEqual({ kind: 'mpegts' });
-        expect(internals.hls.player).toBeNull();
+        expect(internals.hls).toBeNull();
         expect(hlsInstances).toHaveLength(0);
         expect(mpegTsInstances).toHaveLength(1);
         expect(internals.mpegTs.player).toBe(mpegTsInstances[0]);
@@ -239,7 +217,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(internals.controlsSource).toEqual(
             expect.objectContaining({ kind: 'shaka' })
         );
-        expect(internals.hls.player).toBeNull();
+        expect(internals.hls).toBeNull();
         expect(internals.mpegTs.player).toBeNull();
         expect(hlsInstances).toHaveLength(0);
         expect(mpegTsInstances).toHaveLength(0);
@@ -267,7 +245,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(setSource).toHaveBeenCalledTimes(1);
         expect(setSource).toHaveBeenCalledWith({ kind: 'native' });
         expect(internals.controlsSource).toEqual({ kind: 'native' });
-        expect(internals.hls.player).toBeNull();
+        expect(internals.hls).toBeNull();
         expect(internals.mpegTs.player).toBeNull();
         expect(hlsInstances).toHaveLength(0);
         expect(mpegTsInstances).toHaveLength(0);
@@ -290,11 +268,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         const hls = hlsInstances[0];
 
         expect(adapter.state().isLive).toBe(true);
-        // Idea 43: three minutes to go back in, and all that comes meanwhile.
-        expect(hls.config).toMatchObject({
-            backBufferLength: 180,
-            maxBufferLength: 600,
-        });
         expect(hls.subtitleDisplay).toBe(false);
 
         fixture.componentRef.setInput('isLive', false);
@@ -336,109 +309,13 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(setSource).toHaveBeenCalledTimes(1);
         expect(setSource).toHaveBeenCalledWith({ kind: 'native' });
         expect(internals.controlsSource).toEqual({ kind: 'native' });
-        expect(internals.hls.player).toBeNull();
+        expect(internals.hls).toBeNull();
         expect(internals.mpegTs.player).toBeNull();
         expect(hlsInstances).toHaveLength(1);
         expect(mpegTsInstances).toHaveLength(0);
         expect(hls.off).toHaveBeenCalledTimes(11);
         expect(adapter.state().audioTracks).toEqual([]);
         expect(adapter.state().subtitleTracks).toEqual([]);
-    });
-
-    /**
-     * 5-DIRECT-DECOUPE-HORS-DE-L-AFFICHAGE-F3: hls.js ends the worker that
-     * cuts the channels up with its last player, so the one he leaves goes
-     * once the next one has it. Each channel has a player component of its
-     * own (`web-player-view`), the one before destroyed first.
-     */
-    describe('from one channel to the next', () => {
-        const other = (name: string) => ({
-            ...TEST_CHANNEL,
-            url: `https://example.test/live/${name}.m3u8`,
-        });
-        const close = () => fixtures.at(-1)?.destroy();
-        const watch = (channel = TEST_CHANNEL) => {
-            close();
-            return renderSharedControls(HtmlVideoPlayerComponent, fixtures, {
-                channel,
-            }).component;
-        };
-        const ended = () =>
-            hlsInstances.map((hls) => hls.destroy.mock.calls.length);
-
-        it('stops the player left at once, and ends it with the first piece of the next', () => {
-            watch();
-            lifecycle.length = 0;
-            watch(other('second'));
-            const [first, second] = hlsInstances;
-
-            // Nothing more is asked, and the video is free, before the next.
-            expect(
-                lifecycle.filter((step) => /^hls:/.test(step)).slice(0, 3)
-            ).toEqual(['hls:stopLoad', 'hls:detachMedia', 'hls:attachMedia']);
-            second.emit(MockHls.Events.MANIFEST_PARSED, { levels: [] });
-            expect(first.destroy).not.toHaveBeenCalled();
-
-            second.emit(MockHls.Events.FRAG_PARSED);
-            second.emit(MockHls.Events.FRAG_PARSED);
-            expect(first.destroy).toHaveBeenCalledTimes(1);
-            expect(second.stopLoad).not.toHaveBeenCalled();
-            expect(second.destroy).not.toHaveBeenCalled();
-        });
-
-        it('keeps the one that has the worker while he skips channels', () => {
-            watch();
-            watch(other('second'));
-            // The same component plays another channel too.
-            watch(other('third')).playChannel(other('fourth'));
-            expect(ended()).toEqual([0, 1, 1, 0]);
-
-            hlsInstances[3].emit(MockHls.Events.FRAG_PARSED);
-            expect(ended()).toEqual([1, 1, 1, 0]);
-
-            watch(other('fifth'));
-            expect(hlsInstances[3].stopLoad).toHaveBeenCalledTimes(1);
-            expect(ended()).toEqual([1, 1, 1, 0, 0]);
-        });
-
-        it('keeps none once a film plays, nor five seconds after the last channel', () => {
-            jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
-            try {
-                watch();
-                watch({
-                    ...TEST_CHANNEL,
-                    url: 'https://example.test/movie.mp4',
-                });
-                expect(ended()).toEqual([1]);
-
-                // A channel slow to come: the worker waits for it.
-                watch(other('second'));
-                watch(other('slow'));
-                jest.advanceTimersByTime(60_000);
-                expect(ended()).toEqual([1, 0, 0]);
-                hlsInstances[2].emit(MockHls.Events.FRAG_PARSED);
-                expect(ended()).toEqual([1, 1, 0]);
-
-                close();
-                jest.advanceTimersByTime(4_999);
-                expect(ended()).toEqual([1, 1, 0]);
-                jest.advanceTimersByTime(1);
-                expect(ended()).toEqual([1, 1, 1]);
-            } finally {
-                jest.useRealTimers();
-            }
-        });
-
-        it('ends the player left at once when no worker cuts', () => {
-            localStorage.setItem('iptvnator.hlsInlineTransmux', '1');
-            watch();
-            watch(other('second'));
-            localStorage.removeItem('iptvnator.hlsInlineTransmux');
-
-            expect(hlsInstances[0].config).not.toHaveProperty('workerPath');
-            expect(ended()).toEqual([1, 0]);
-            expect(hlsInstances[0].stopLoad).not.toHaveBeenCalled();
-        });
     });
 
     it('destroys the bridge before HLS and detaches the adapter once', () => {
@@ -461,303 +338,8 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         component.ngOnDestroy();
 
         expect(detach).toHaveBeenCalledTimes(1);
-        expect(lifecycle).toContain('hls:detachMedia');
         expect(lifecycle.indexOf('adapter:detach')).toBeLessThan(
-            lifecycle.indexOf('hls:stopLoad')
+            lifecycle.indexOf('hls:destroy')
         );
-    });
-
-    /**
-     * APK-MOBILE.md, 3.19: « Une chaîne en direct, écran éteint : la connexion à
-     * ton fournisseur se ferme tout de suite […] au retour, la chaîne repart au
-     * direct. Un film garde sa seconde. »
-     */
-    describe('in the phone app, hidden', () => {
-        const page = globalThis as { AuroraPhone?: unknown };
-        const LIVE_TS = {
-            ...TEST_CHANNEL,
-            url: 'https://example.test/live/1.ts',
-        };
-        const FILM = {
-            ...TEST_CHANNEL,
-            url: 'https://example.test/movie/1.mp4',
-        };
-
-        beforeEach(() => {
-            page.AuroraPhone = { tell: jest.fn() };
-            mpegTsIsSupported.mockReturnValue(true);
-        });
-
-        afterEach(() => {
-            cleanupSharedControlsTests(fixtures);
-            delete page.AuroraPhone;
-            document.body.replaceChildren();
-        });
-
-        function open(channel = LIVE_TS, isLive = true) {
-            const { component, fixture, controls } = renderSharedControls(
-                HtmlVideoPlayerComponent,
-                fixtures,
-                { channel, isLive }
-            );
-            // In the page, as its events are heard there.
-            document.body.appendChild(fixture.nativeElement);
-            const video = component.videoPlayer.nativeElement;
-            const load = jest.spyOn(video, 'load').mockClear();
-            return { component, controls, fixture, video, load };
-        }
-
-        /** What `phone.js` says as the app is hidden; `playing`: what it cut. */
-        function leave(...playing: HTMLVideoElement[]): void {
-            window.dispatchEvent(
-                new CustomEvent('aurora:leave', {
-                    detail: { playing, waitUntil: jest.fn() },
-                })
-            );
-        }
-
-        function back(): void {
-            window.dispatchEvent(
-                new CustomEvent('aurora:app', {
-                    detail: { order: 'back', args: [] },
-                })
-            );
-        }
-
-        it('gives the channel’s connection back at once, and tunes it again on the way back', () => {
-            const { video, load } = open();
-
-            leave(video);
-            expect(mpegTsInstances[0].destroy).toHaveBeenCalledTimes(1);
-            expect(load).toHaveBeenCalledTimes(1);
-            // Said again to a page that was still opening.
-            leave();
-            expect(load).toHaveBeenCalledTimes(1);
-            expect(mpegTsInstances).toHaveLength(1);
-
-            back();
-            expect(mpegTsInstances).toHaveLength(2);
-            expect(mpegTsInstances[1].load).toHaveBeenCalledTimes(1);
-            // It plays: only once.
-            video.dispatchEvent(new Event('play'));
-            back();
-            expect(mpegTsInstances).toHaveLength(2);
-        });
-
-        it('an HLS channel too', () => {
-            const { video } = open(TEST_CHANNEL);
-
-            leave(video);
-            expect(hlsInstances[0].destroy).toHaveBeenCalledTimes(1);
-            back();
-            expect(hlsInstances).toHaveLength(2);
-        });
-
-        it('a channel in pause waits for « Lecture », which stays', () => {
-            const { video, controls, fixture } = open();
-
-            leave();
-            expect(mpegTsInstances[0].destroy).toHaveBeenCalledTimes(1);
-            back();
-            fixture.detectChanges();
-            expect(mpegTsInstances).toHaveLength(1);
-            expect(controls?.canTogglePlay()).toBe(true);
-
-            const play = jest.spyOn(video, 'play').mockClear();
-            controls?.togglePlay();
-            expect(play).toHaveBeenCalledTimes(1);
-            video.dispatchEvent(new Event('play'));
-            expect(mpegTsInstances).toHaveLength(2);
-        });
-
-        it('a channel that starts once hidden is cut too, and plays on the way back', () => {
-            const { component, video } = open();
-            leave(video);
-            component.playChannel({
-                ...LIVE_TS,
-                url: 'https://example.test/live/2.ts',
-            });
-            expect(mpegTsInstances).toHaveLength(2);
-
-            video.dispatchEvent(new Event('play'));
-            expect(mpegTsInstances[1].destroy).toHaveBeenCalledTimes(1);
-            back();
-            expect(mpegTsInstances).toHaveLength(3);
-        });
-
-        it('another channel chosen meanwhile is the only one to play', () => {
-            const { component, video } = open();
-            leave();
-            back();
-            component.playChannel({
-                ...LIVE_TS,
-                url: 'https://example.test/live/2.ts',
-            });
-            video.dispatchEvent(new Event('play'));
-
-            expect(mpegTsInstances).toHaveLength(2);
-        });
-
-        it('a channel opened while the app is hidden is cut too', () => {
-            jest.spyOn(document, 'visibilityState', 'get').mockReturnValue(
-                'hidden'
-            );
-            const { video } = open();
-
-            video.dispatchEvent(new Event('play'));
-            expect(mpegTsInstances[0].destroy).toHaveBeenCalledTimes(1);
-            back();
-            expect(mpegTsInstances).toHaveLength(2);
-        });
-
-        // The place it gave back may be somebody else's by then, and a second
-        // stream cuts the first (« il faut pas que ça coupe personne »).
-        describe('asks its account before the channel starts again', () => {
-            beforeEach(() =>
-                jest.useFakeTimers({ doNotFake: ['queueMicrotask'] })
-            );
-            afterEach(() => jest.useRealTimers());
-
-            function openAsked() {
-                const opened = open();
-                const answers: ((place: PlaceAfterCut) => void)[] = [];
-                const ask = jest.fn(
-                    () =>
-                        new Promise<PlaceAfterCut>((resolve) =>
-                            answers.push(resolve)
-                        )
-                );
-                opened.fixture.componentRef.setInput('askPlace', ask);
-                const issues: PlaybackDiagnostic[] = [];
-                opened.component.playbackIssue.subscribe(
-                    (issue) => issue && issues.push(issue)
-                );
-                const say = async (place: PlaceAfterCut) => {
-                    answers.pop()?.(place);
-                    await jest.advanceTimersByTimeAsync(0);
-                };
-                return { ...opened, ask, issues, say };
-            }
-
-            it('starts it once a place is left, not before the answer', async () => {
-                const { ask, component, say, video } = openAsked();
-                const letGo = jest.fn();
-                component.connectionLetGo.subscribe(letGo);
-
-                leave(video);
-                leave();
-                expect(letGo).toHaveBeenCalledTimes(1);
-                expect(ask).not.toHaveBeenCalled();
-
-                back();
-                // « Lecture » during the question: the same one.
-                video.dispatchEvent(new Event('play'));
-                expect(ask).toHaveBeenCalledTimes(1);
-                expect(mpegTsInstances).toHaveLength(1);
-                await say('free');
-                expect(mpegTsInstances).toHaveLength(2);
-            });
-
-            it('« Lecture » asks too, for a channel left in pause', async () => {
-                const { ask, say, video } = openAsked();
-                leave();
-                back();
-                expect(ask).not.toHaveBeenCalled();
-
-                video.dispatchEvent(new Event('play'));
-                expect(ask).toHaveBeenCalledTimes(1);
-                // Nothing to go by: it starts, as it always did.
-                await say('unknown');
-                expect(mpegTsInstances).toHaveLength(2);
-            });
-
-            it('starts nothing while somebody holds the place, and says so', async () => {
-                const { ask, issues, say, video } = openAsked();
-                leave(video);
-                back();
-                await say('full');
-                await jest.advanceTimersByTimeAsync(60_000);
-
-                expect(mpegTsInstances).toHaveLength(1);
-                expect(ask).toHaveBeenCalledTimes(1);
-                expect(issues).toEqual([
-                    expect.objectContaining({
-                        code: PlaybackDiagnosticCode.NetworkError,
-                        sourceUrl: LIVE_TS.url,
-                    }),
-                ]);
-                // Paused by the app, not by him: never told as his pause.
-                expect(issues[0].moment).toBeUndefined();
-            });
-
-            it('asks a silent account three times more, two seconds apart, then says so', async () => {
-                const { ask, issues, say, video } = openAsked();
-                leave(video);
-                back();
-                for (let asked = 1; asked <= 4; asked += 1) {
-                    expect(ask).toHaveBeenCalledTimes(asked);
-                    expect(issues).toEqual([]);
-                    await say('unreachable');
-                    await jest.advanceTimersByTimeAsync(1_999);
-                    expect(ask).toHaveBeenCalledTimes(asked);
-                    await jest.advanceTimersByTimeAsync(1);
-                }
-                expect(ask).toHaveBeenCalledTimes(4);
-                expect(issues).toHaveLength(1);
-                expect(mpegTsInstances).toHaveLength(1);
-            });
-
-            it('leaves an answer that comes too late to nobody', async () => {
-                const { ask, component, fixture, say, video } = openAsked();
-                leave();
-                back();
-                video.dispatchEvent(new Event('play'));
-                // Hidden again before the answer: « Lecture » still counts.
-                leave(video);
-                await say('free');
-                expect(mpegTsInstances).toHaveLength(1);
-
-                back();
-                expect(ask).toHaveBeenCalledTimes(2);
-                component.playChannel({
-                    ...LIVE_TS,
-                    url: 'https://example.test/live/2.ts',
-                });
-                await say('free');
-                expect(mpegTsInstances).toHaveLength(2);
-
-                // Closed while a silent account was to be asked again.
-                leave(video);
-                back();
-                await say('unreachable');
-                fixture.destroy();
-                await jest.advanceTimersByTimeAsync(10_000);
-                expect(ask).toHaveBeenCalledTimes(3);
-            });
-        });
-
-        it('a film keeps its source, and its place', () => {
-            const { video, load } = open(FILM, false);
-
-            leave(video);
-            back();
-            video.dispatchEvent(new Event('play'));
-
-            expect(load).not.toHaveBeenCalled();
-            expect(video.querySelector('source')?.src).toBe(FILM.url);
-        });
-
-        it('hears nothing more once closed, nor in a browser', () => {
-            const { fixture, video, load } = open();
-            fixture.destroy();
-            load.mockClear();
-            leave(video);
-            expect(load).not.toHaveBeenCalled();
-
-            delete page.AuroraPhone;
-            const browser = open();
-            leave(browser.video);
-            expect(browser.load).not.toHaveBeenCalled();
-        });
     });
 });

@@ -27,7 +27,7 @@ export interface HtmlPlayerInternals {
         setSource(source: ControlsSource): void;
     } | null;
     controlsSource: ControlsSource | null;
-    hls: { player: MockHls | null };
+    hls: MockHls | null;
     mpegTs: { player: MockMpegTsPlayer | null };
 }
 
@@ -55,7 +55,6 @@ export class MockHls {
         SUBTITLE_TRACK_SWITCH: 'subtitleTrackSwitch',
         MANIFEST_LOADING: 'manifestLoading',
         FRAG_BUFFERED: 'hlsFragBuffered',
-        FRAG_PARSED: 'hlsFragParsed',
     };
     static readonly isSupported = jest.fn(() => true);
 
@@ -81,22 +80,13 @@ export class MockHls {
         lifecycle.push('hls:loadSource');
         this.emit(MockHls.Events.MANIFEST_LOADING);
     });
-    readonly once = jest.fn((event: string, listener: HlsListener) => {
-        const first: HlsListener = (...args) => {
-            this.listeners.get(event)?.delete(first);
-            listener(...args);
-        };
-        this.on(event, first);
-    });
-    readonly stopLoad = jest.fn(() => lifecycle.push('hls:stopLoad'));
-    readonly detachMedia = jest.fn(() => lifecycle.push('hls:detachMedia'));
     readonly destroy = jest.fn(() => lifecycle.push('hls:destroy'));
     readonly startLoad = jest.fn();
     readonly recoverMediaError = jest.fn();
     readonly swapAudioCodec = jest.fn();
     media: HTMLMediaElement | null = null;
 
-    constructor(readonly config: unknown = {}) {
+    constructor() {
         hlsInstances.push(this);
     }
 
@@ -144,7 +134,8 @@ export class MockMpegTsPlayer {
 export const mpegTsCreatePlayer = jest.fn(() => new MockMpegTsPlayer());
 export const mpegTsIsSupported = jest.fn(() => false);
 
-const actualHlsModule = jest.requireActual<typeof import('hls.js')>('hls.js');
+const actualHlsModule =
+    jest.requireActual<typeof import('hls.js')>('hls.js');
 
 jest.unstable_mockModule('hls.js', () => ({
     ...actualHlsModule,

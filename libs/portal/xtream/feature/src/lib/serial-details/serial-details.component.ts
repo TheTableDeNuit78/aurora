@@ -47,12 +47,10 @@ import {
     type UpNextRailItem,
 } from '@iptvnator/ui/playback';
 import {
-    phoneSaysCopied,
     ResolvedPortalPlayback,
     TmdbEnrichedCastMember,
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
-import { PcFilmChipComponent } from '../pc-film-chip.component';
 import { askPlaceAhead } from '../account-full/ask-place-ahead';
 import { createSheetFavoriteTeller } from '../vod-details/sheet-favorite-told';
 import { createSerialDetailRetry } from '../vod-details/vod-details-retry';
@@ -74,7 +72,6 @@ import { SerialDetailsHeroPresenter } from './serial-details-hero.presenter';
 import { SerialDetailsMenuService } from './serial-details-menu.service';
 import { SerialDetailsDownloadAdapterService } from './serial-details-download-adapter.service';
 import { injectTitleFailureCheck } from '../xtream-failed-title-check';
-import { EPISODE_PLAYER_DISK } from './episode-player-disk';
 import { ownSeriesSelection } from './serial-own-selection';
 import { providerEpisodes } from '@iptvnator/shared/tmdb';
 
@@ -87,7 +84,6 @@ import { providerEpisodes } from '@iptvnator/shared/tmdb';
     ],
     providers: [
         SerialDetailsPlaybackService,
-        EPISODE_PLAYER_DISK,
         SerialDetailsTvCastService,
         SerialDetailsRouteService,
         SerialDetailsSeasonWatchService,
@@ -111,7 +107,6 @@ import { providerEpisodes } from '@iptvnator/shared/tmdb';
         MetaChipComponent,
         NextEpisodeLineComponent,
         NgTemplateOutlet,
-        PcFilmChipComponent,
         PortalDetailShellComponent,
         PortalInlinePlayerComponent,
         SeasonContainerComponent,
@@ -438,7 +433,6 @@ export class SerialDetailsComponent implements OnDestroy {
     }
 
     showCopyNotification(): void {
-        if (phoneSaysCopied()) return;
         this.snackBar.open(
             this.translateService.instant('PORTALS.STREAM_URL_COPIED'),
             undefined,

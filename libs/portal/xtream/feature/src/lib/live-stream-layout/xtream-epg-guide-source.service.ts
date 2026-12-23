@@ -23,7 +23,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
-import { epgProviderClockMs, EpgProgram } from '@iptvnator/shared/interfaces';
+import { EpgProgram } from '@iptvnator/shared/interfaces';
 import type {
     EpgGuideChannel,
     EpgGuideScope,
@@ -36,14 +36,12 @@ import { injectXtreamGuideFavorites } from './xtream-guide-favorites';
 import { xtreamGuideGroupScopes } from './xtream-guide-scopes';
 import { createXtreamGuideCatchUp } from './xtream-live-archive-actions';
 import { createXtreamGuideNowPlaying } from './xtream-guide-now-playing';
-import {
-    searchXtreamGuide,
-    type XtreamGuideSearch,
-} from './xtream-guide-programme-search';
 import { xtreamGuideScopeRows } from './xtream-guide-scope-rows';
 import {
     injectXtreamGuideSchedules,
     scheduleKey,
+    isNewGuideSearchMatch,
+    searchGuideProgrammes,
 } from './xtream-guide-schedules';
 import {
     xtreamCategoryKey as categoryKey,
@@ -55,6 +53,7 @@ import {
 
 const ALL = 'all';
 const FAVORITES = 'favorites';
+const SEARCH_LIMIT = 20;
 
 function channelEpgKey(item: XtreamLiveChannelItem): string {
     return `${categoryKey(item.category_id)}:${scheduleKey(item)}`;
@@ -73,10 +72,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     private readonly session = signal<AbortController | null>(null);
     /** The guides on this PC changed: what was read is read anew at the next opening. */
     private outdated = false;
-    /** One search at a time in the guide on this PC. */
-    private readonly programmeTurn: XtreamGuideSearch['turn'] = {
-        reading: null,
-    };
 
     constructor() {
         merge(this.sources.imported$, this.sources.edited$)
@@ -371,29 +366,48 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     async searchPrograms(
         query: string,
         signal?: AbortSignal,
-        report?: (update: EpgGuideSearchUpdate) => void,
-        typed?: Promise<void>
+        report?: (update: EpgGuideSearchUpdate) => void
     ): Promise<EpgGuideSearchHit[]> {
-        return searchXtreamGuide({
-            playlistId: this.playlist()?.id,
-            query,
-            nowMs: epgProviderClockMs(
-                Date.now(),
-                this.settings.resolvedEpgOffsetMinutes()
-            ),
-            scoped: this.scopedItems(),
-            looksAtAll: this.scopeId() === ALL,
-            items: this.items(),
-            reader: this.schedules.reader(signal),
-            hitOf: (channel, program) => ({
-                channelId: String(channel.xtream_id),
-                channelEpgKey: channelEpgKey(channel),
-                channelName: this.displayChannelName(channel),
-                program,
-            }),
-            report,
-            typed,
-            turn: this.programmeTurn,
-        });
+        const { order, read, checkCurrent } = this.schedules.reader(signal);
+        const catalog = new Map<string, XtreamLiveChannelItem>();
+        // What is looked at stays ahead of the rest: the search ends at its
+        // limit. In each, this PC's channels first.
+        for (const rows of [this.scopedItems(), this.items()]) {
+            const listed = rows.filter(
+                (item) => !catalog.has(scheduleKey(item))
+            );
+            const ordered = order(listed, (item) => item);
+            for (const item of ordered ? await ordered : listed) {
+                const key = scheduleKey(item);
+                if (!catalog.has(key)) catalog.set(key, item);
+            }
+        }
+        const hits: EpgGuideSearchHit[] = [];
+        let checked = 0;
+        let failed = false;
+        for (const channel of catalog.values()) {
+            const programs = await read(channel).catch(() => {
+                checkCurrent();
+                failed = true;
+                return [];
+            });
+            const channelId = String(channel.xtream_id);
+            for (const program of searchGuideProgrammes(programs, query)) {
+                if (!isNewGuideSearchMatch(channelId, program, hits)) continue;
+                hits.push({
+                    channelId,
+                    channelEpgKey: channelEpgKey(channel),
+                    channelName: this.displayChannelName(channel),
+                    program,
+                });
+                if (hits.length === SEARCH_LIMIT) break;
+            }
+            checked++;
+            report?.({ matches: hits.slice(), checked, total: catalog.size });
+            if (hits.length === SEARCH_LIMIT) break;
+        }
+        if (failed && !hits.length)
+            throw new Error('Programme search could not check the catalogue');
+        return hits;
     }
 }

@@ -4,7 +4,6 @@ import {
     computed,
     DestroyRef,
     effect,
-    ElementRef,
     inject,
     input,
     output,
@@ -132,16 +131,6 @@ export function historyEmptyView(options: {
         sectionKey: hasSection ? SEE[filter] : null,
         clearSearch: false,
     };
-}
-
-/**
- * A picture fades in once read; initials until then, or for none. Heard by
- * one native listener on the page, on the way down (`load` does not
- * bubble): the app is zoneless, and a template `(load)` had the whole page
- * checked again at every picture that came, for a class no binding reads.
- */
-function showLoadedPicture({ target }: Event): void {
-    if (target instanceof HTMLImageElement) target.classList.add('shown');
 }
 
 /**
@@ -279,11 +268,8 @@ export class UnifiedHistoryDaysComponent {
     });
 
     constructor() {
-        const page = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-        page.addEventListener('load', showLoadedPicture, true);
         inject(DestroyRef).onDestroy(() => {
             this.destroyed = true;
-            page.removeEventListener('load', showLoadedPicture, true);
         });
         effect(() => {
             const accounts = historyResumeAccounts([
@@ -447,5 +433,10 @@ export class UnifiedHistoryDaysComponent {
         this.positionIndexes.update((indexes) =>
             new Map(indexes).set(playlistId, index)
         );
+    }
+
+    /** The picture fades in once read; initials until then, or for none. */
+    onPictureLoaded(event: Event): void {
+        (event.target as HTMLElement).classList.add('shown');
     }
 }

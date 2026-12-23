@@ -1,8 +1,7 @@
 import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import { sourceDisplayName } from '@iptvnator/playlist/shared/util';
-import { keptImage, type SettledDownload } from '@iptvnator/services';
+import type { DownloadItem } from '@iptvnator/services';
 import {
-    createShortTermRank,
     getXtreamContentRoute,
     isCatalogUnavailable,
     type PlaylistMeta,
@@ -46,12 +45,9 @@ export interface SearchListRow {
 /**
  * Every word of the term is somewhere in the title, in any order — its
  * apostrophes and hyphens read as spaces or as nothing
- * (3R-RECHERCHE-SANS-ACCENTS-F5: « lhomme » meets « L’Homme »). A term of two
- * letters finds the start of a name only, as in the catalog (idea 117).
+ * (3R-RECHERCHE-SANS-ACCENTS-F5: « lhomme » meets « L’Homme »).
  */
 export function titleMatchesTerm(title: string, term: string): boolean {
-    const shortTermRank = createShortTermRank(term);
-    if (shortTermRank) return shortTermRank(title) !== null;
     const words = searchTextForms(term).spaced.split(' ').filter(Boolean);
     if (words.length === 0) return false;
     const { spaced, glued } = searchTextForms(title);
@@ -59,7 +55,7 @@ export function titleMatchesTerm(title: string, term: string): boolean {
 }
 
 /** A finished film or episode of this account: on the disk, ready to open. */
-function isFinishedFileOf(item: SettledDownload, playlistId: string): boolean {
+function isFinishedFileOf(item: DownloadItem, playlistId: string): boolean {
     return (
         item.playlistId === playlistId &&
         item.status === 'completed' &&
@@ -68,7 +64,7 @@ function isFinishedFileOf(item: SettledDownload, playlistId: string): boolean {
 }
 
 /** An episode the Downloads page files under its series (a real series id). */
-function seriesIdOf(item: SettledDownload): number | null {
+function seriesIdOf(item: DownloadItem): number | null {
     const id = item.seriesXtreamId;
     if (item.contentType !== 'episode' || id === undefined) return null;
     return Number.isSafeInteger(id) && id > 0 ? id : null;
@@ -81,10 +77,10 @@ function seriesIdOf(item: SettledDownload): number | null {
  * (catch-up) plays from the Downloads page, not from a sheet.
  */
 export function matchingDownloadedFiles(
-    items: readonly SettledDownload[],
+    items: readonly DownloadItem[],
     playlistId: string,
     term: string
-): SettledDownload[] {
+): DownloadItem[] {
     return items.filter(
         (item) =>
             isFinishedFileOf(item, playlistId) &&
@@ -110,11 +106,11 @@ const STANDARD_EPISODE_TITLE = /^(.+?) - (?:S\d{2,})?E\d{2,} - /;
  * name first); it matches when its name or one of its episodes does.
  */
 export function matchingDownloadedSeries(
-    items: readonly SettledDownload[],
+    items: readonly DownloadItem[],
     playlistId: string,
     term: string
 ): DownloadedSeriesMatch[] {
-    const groups = new Map<number, SettledDownload[]>();
+    const groups = new Map<number, DownloadItem[]>();
     for (const item of items) {
         const seriesId = seriesIdOf(item);
         if (seriesId === null || !isFinishedFileOf(item, playlistId)) continue;
@@ -140,9 +136,7 @@ export function matchingDownloadedSeries(
         matches.push({
             seriesXtreamId,
             title,
-            ...(posterUrl === undefined
-                ? {}
-                : { posterUrl: keptImage(members, posterUrl) ?? posterUrl }),
+            ...(posterUrl === undefined ? {} : { posterUrl }),
             episodes: members.length,
         });
     }

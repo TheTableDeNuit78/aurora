@@ -23,15 +23,6 @@ export interface TmdbSearchResult {
     poster_path?: string | null;
 }
 
-/** A person found by their name (idea 116), with what they are known for. */
-export interface TmdbPersonSearchResult {
-    id: number;
-    name: string;
-    profile_path?: string | null;
-    popularity?: number;
-    known_for?: TmdbSearchResult[];
-}
-
 /** One dashboard-ready trending title (movie or series) */
 export interface TmdbTrendingEntry {
     tmdbId: number;
@@ -53,13 +44,6 @@ export interface TmdbTrendingEntry {
 
 export interface TmdbSearchResponse {
     results?: TmdbSearchResult[];
-    total_pages?: number;
-}
-
-/** A platform TMDB offers in one country (`/watch/providers/…`). */
-export interface TmdbPlatformRow {
-    readonly provider_id: number;
-    readonly provider_name: string;
 }
 
 export interface TmdbCastMember {

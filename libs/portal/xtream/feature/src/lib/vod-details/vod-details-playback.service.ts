@@ -8,7 +8,6 @@ import {
     signal,
 } from '@angular/core';
 import {
-    type InlinePlaybackTime,
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
     createInlinePlaybackPositionWriter,
@@ -23,7 +22,6 @@ import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import {
     PlaybackPositionData,
     PlayerContentInfo,
-    LocalFilmCopy,
     ResolvedPortalPlayback,
     XtreamVodDetails,
     XtreamVodInfo,
@@ -155,21 +153,18 @@ export class VodDetailsPlaybackService {
      */
     buildVodPlayback(
         vodItem: XtreamVodDetails | null,
-        resume: boolean,
-        localUrl?: string
+        resume: boolean
     ): ResolvedPortalPlayback | null {
         const playback = buildXtreamVodPlayback({
             vodItem,
             playlist: this.xtreamStore.currentPlaylist(),
-            streamUrlOf: (item) =>
-                localUrl ?? this.xtreamStore.constructVodStreamUrl(item),
+            streamUrlOf: (item) => this.xtreamStore.constructVodStreamUrl(item),
             routeVodId: this.bindings()?.vodId(),
             // The ROUTE copy's row, not the last position seen: Resume starts
             // the route's stream, and an alternative's timecode belongs to a
             // different (playlist, stream) key.
             position: resume ? this.routePlaybackPosition() : null,
             savedLengthSeconds: this.routePlaybackPosition()?.durationSeconds,
-            savedAudioCodec: this.routePlaybackPosition()?.audioCodec,
         });
         const id = playback?.contentInfo?.contentXtreamId;
         if (playback)
@@ -206,35 +201,6 @@ export class VodDetailsPlaybackService {
         return playback ? await this.startPlayback(playback) : false;
     }
 
-    /** The start is under way from here, until `playLocalCopy` takes it over. */
-    async openCopy(
-        open: () => Promise<LocalFilmCopy | null>
-    ): Promise<LocalFilmCopy | null> {
-        const opening = this.pendingCopy.begin(this.bindings()?.vodId());
-        try {
-            return await open();
-        } finally {
-            this.pendingCopy.settle(opening);
-        }
-    }
-
-    /**
-     * Idea 130: the downloaded copy, through the same start as the
-     * provider's — the same position, « seen » and history. Its address is
-     * no account's: « Compte plein » asks nothing for it.
-     */
-    async playLocalCopy(
-        vodItem: XtreamVodDetails | null,
-        copy: LocalFilmCopy,
-        resume: boolean
-    ): Promise<boolean> {
-        const { localFile, streamUrl } = copy;
-        const playback = this.buildVodPlayback(vodItem, resume, streamUrl);
-        return playback
-            ? await this.startPlayback({ ...playback, localFile })
-            : false;
-    }
-
     closeInlinePlayer(): void {
         // Where the viewer left off, even within the throttle's 15s.
         this.positionWriter.flush();
@@ -257,7 +223,10 @@ export class VodDetailsPlaybackService {
      * resume latch. Multi-source reads the same answer before carrying a
      * timecode to another source.
      */
-    handleInlineTimeUpdate(event: InlinePlaybackTime): boolean {
+    handleInlineTimeUpdate(event: {
+        currentTime: number;
+        duration: number;
+    }): boolean {
         return this.positionWriter.handleTimeUpdate(event);
     }
 
@@ -333,17 +302,8 @@ export class VodDetailsPlaybackService {
     private readonly pendingStart = createPendingPlaybackStart<
         number | undefined
     >();
-    /** Idea 131: the end of a film still coming is asked for first, 2 to 3 s. */
-    private readonly pendingCopy = createPendingPlaybackStart<
-        number | undefined
-    >();
-    readonly copyOpening = computed(() =>
-        this.pendingCopy.isPendingFor(this.bindings()?.vodId())
-    );
-    readonly playbackStartPending = computed(
-        () =>
-            this.copyOpening() ||
-            this.pendingStart.isPendingFor(this.bindings()?.vodId())
+    readonly playbackStartPending = computed(() =>
+        this.pendingStart.isPendingFor(this.bindings()?.vodId())
     );
     /** The copies whose rows resets are still clearing: the page can move on and come back. */
     readonly pendingResets = signal<readonly VodResetTarget[]>([]);

@@ -202,9 +202,6 @@
             [appLivePlayerPhone]="streamUrl"
             [livePlayerTitle]="activePlayback()?.title ?? ''"
             [livePlayerProgramme]="guideNowPlayingProgram()"
-            [livePlayerSchedule]="
-                phonePlayer() ? guideNowPlayingSchedule() : []
-            "
             [livePlayerEpgOffset]="epgOffsetMinutes()"
             [livePlayerArchive]="showReturnToLive()"
             [livePlayerSegments]="catchupTimelineSegments()"
@@ -252,7 +249,6 @@
             <app-epg-guide
                 class="epg-guide-host"
                 tabindex="-1"
-                [arrival]="guide.arrival()"
                 (close)="guide.close()"
             />
         }
@@ -355,7 +351,6 @@
                     <!-- `live-channel-tiles`: ArrowRight on the selected category
                      lands on the first tile on screen (C63 A). -->
                     <app-grid-list
-                        #tiles
                         id="live-channel-tiles"
                         class="live-all-items-grid app-scrollbar"
                         appInfiniteScroll
@@ -365,8 +360,6 @@
                         (infiniteLoadMore)="onLiveRootLoadMore()"
                         [isLoading]="isSelectedTypeContentLoading()"
                         [items]="liveRootItems()"
-                        [firstScreenFirst]="true"
-                        [infiniteAppending]="tiles.filling()"
                         [searchTerm]="workspaceSearchTerm()"
                         [variant]="'logo'"
                         [type]="'live'"
@@ -379,7 +372,6 @@
                         (favoriteToggled)="liveRootFavorites.toggle($event)"
                         [startingIds]="liveStartingIds()"
                         [tilePrograms]="liveTileEpg.programs()"
-                        [seenQuality]="seenQualityText"
                         (visibleItemsChange)="liveTileEpg.onVisible($event)"
                         (itemClicked)="onLiveRootItemClick($event)"
                     >

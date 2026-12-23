@@ -42,20 +42,6 @@ describe('why a sheet’s detail did not come', () => {
         ).not.toBe('pc');
     });
 
-    // APK-MOBILE.md, 4.37.
-    it('says the provider is silent in the phone app, which has no PC', () => {
-        Object.assign(globalThis, { AuroraPhone: { tell: () => undefined } });
-        try {
-            for (const silent of [
-                failure('Http failure', 0),
-                failure('SOURCE_SYNC.OFFLINE', 500),
-            ])
-                expect(detailFailureCause(silent, true)).toBe('provider');
-        } finally {
-            Reflect.deleteProperty(globalThis, 'AuroraPhone');
-        }
-    });
-
     it.each([
         ['the desktop’s sentence, bare', HOST_UNREACHABLE_MESSAGE, null],
         [

@@ -16,12 +16,6 @@ const soundTracks = {
     tracks: [{ language: 'fre', title: 'VFF' }],
     complete: false,
 };
-const programmeSearch = {
-    playlistId,
-    term: 'koh lanta',
-    nowMs: 1_766_520_000_000,
-    excludeHidden: true,
-};
 const playlist = { id: playlistId, name: 'Playlist', type: 'xtream' };
 const playlists = [playlist];
 const playlistUpdates = { name: 'Updated playlist' };
@@ -250,19 +244,9 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId },
     },
     {
-        operation: 'DB_SEARCH_PROGRAMMES',
-        args: [programmeSearch],
-        payload: programmeSearch,
-    },
-    {
         operation: 'DB_GET_CONTENT',
         args: [playlistId, 'movie'],
         payload: { playlistId, type: 'movie' },
-    },
-    {
-        operation: 'DB_GET_CONTENT',
-        args: [playlistId, 'movie', 'columns'],
-        payload: { playlistId, type: 'movie', form: 'columns' },
     },
     {
         operation: 'DB_GET_GLOBAL_RECENTLY_ADDED',
@@ -306,11 +290,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         },
     },
     {
-        operation: 'DB_GET_CONTENT_BY_XTREAM_IDS',
-        args: [[42, 7], playlistId, 'movie'],
-        payload: { xtreamIds: [42, 7], playlistId, contentType: 'movie' },
-    },
-    {
         operation: 'DB_SET_CONTENT_METADATA_IF_MISSING',
         // Same object on both sides: the patch must cross the boundary
         // unreshaped, or the worker reads fields the caller never sent.
@@ -319,13 +298,12 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
     },
     {
         operation: 'DB_SEARCH_CONTENT',
-        args: [playlistId, 'matrix', ['movie'], true, true],
+        args: [playlistId, 'matrix', ['movie'], true],
         payload: {
             playlistId,
             searchTerm: 'matrix',
             types: ['movie'],
             excludeHidden: true,
-            nearly: true,
         },
     },
     {
@@ -601,24 +579,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         operation: 'DB_FIND_TITLE_SOURCES',
         args: [vodSourceRequest],
         payload: { request: vodSourceRequest },
-    },
-    {
-        operation: 'DB_PREVIEW_ACCOUNT_TAKEOVER',
-        args: ['old-account', 'new-account'],
-        payload: { from: 'old-account', to: 'new-account' },
-    },
-    {
-        operation: 'DB_APPLY_ACCOUNT_TAKEOVER',
-        args: [
-            'old-account',
-            'new-account',
-            [{ type: 'movie', from: 11, to: 501 }],
-        ],
-        payload: {
-            from: 'old-account',
-            to: 'new-account',
-            choices: [{ type: 'movie', from: 11, to: 501 }],
-        },
     },
     {
         operation: 'DB_GET_VOD_SOURCE_PIN',

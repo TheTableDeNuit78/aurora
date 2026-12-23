@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
-    DASHBOARD_RAIL_DEFAULT_ORDER,
     Language,
     StartupBehavior,
     VideoPlayer,
@@ -208,20 +207,11 @@ describe('SettingsComponent form', () => {
             false
         );
         expect(settingsStore.updateSettings).not.toHaveBeenCalled();
-        // Idea 16: turned off on the Playback page, saved with the rest.
-        component.settingsForm.patchValue({
-            subtitlesWhenMuted: false,
-            subtitlesAfterBack: false,
-        });
 
         await component.form.save(() => undefined);
 
         expect(settingsStore.updateSettings).toHaveBeenCalledWith(
-            expect.objectContaining({
-                showCoverTitles: false,
-                subtitlesWhenMuted: false,
-                subtitlesAfterBack: false,
-            }),
+            expect.objectContaining({ showCoverTitles: false }),
             expect.anything()
         );
     });
@@ -450,87 +440,6 @@ describe('SettingsComponent form', () => {
             expect(
                 component.settingsForm.get('dashboardRails.hero')?.enabled
             ).toBe(true);
-        });
-
-        // Idea 195: « dans les Réglages, tu montes ou descends chaque rangée ».
-        describe('the order of the rails', () => {
-            const at = <T extends HTMLElement>(name: string) =>
-                (fixture.nativeElement as HTMLElement).querySelector<T>(
-                    `[data-test-id="dashboard-rail-order-${name}"]`
-                );
-            const listed = () =>
-                Array.from(
-                    at('list')?.querySelectorAll<HTMLElement>('li') ?? []
-                ).map((line) => line.dataset['orderKey']);
-            const staged = () =>
-                component.settingsForm.value.dashboardRailOrder;
-            const click = (name: string) => {
-                at<HTMLButtonElement>(name)?.click();
-                fixture.detectChanges();
-            };
-            const rails = (values: Record<string, boolean>) => {
-                component.settingsForm
-                    .get('dashboardRails')
-                    ?.patchValue(values as never);
-                fixture.detectChanges();
-            };
-            const origin = [...DASHBOARD_RAIL_DEFAULT_ORDER];
-
-            beforeEach(() => {
-                setSettingsSection('dashboard');
-                fixture.detectChanges();
-            });
-
-            it('moves a rail by its arrows, then puts back the order of origin', () => {
-                expect(listed()).toEqual(origin);
-                expect(at<HTMLButtonElement>('reset')?.disabled).toBe(true);
-                expect(at<HTMLButtonElement>(`up-${origin[0]}`)?.disabled).toBe(
-                    true
-                );
-
-                click(`down-${origin[0]}`);
-                const moved = [origin[1], origin[0], ...origin.slice(2)];
-                expect(staged()).toEqual(moved);
-                expect(listed()).toEqual(moved);
-                // One change, on the page that holds it.
-                expect(component.form.changedPaths()).toEqual([
-                    'dashboardRailOrder',
-                ]);
-
-                click('reset');
-                expect(listed()).toEqual(origin);
-                expect(component.form.changedPaths()).toEqual([]);
-            });
-
-            it('lists the rails switched on; one switched off keeps its place', () => {
-                rails({ [origin[1]]: false });
-                expect(listed()).toEqual([origin[0], ...origin.slice(2)]);
-
-                // Its neighbours change places over it.
-                click(`up-${origin[2]}`);
-                expect(staged()).toEqual([
-                    origin[2],
-                    origin[1],
-                    origin[0],
-                    ...origin.slice(3),
-                ]);
-            });
-
-            it('shows no list with nothing to put in order', () => {
-                rails(
-                    Object.fromEntries(
-                        origin.slice(1).map((key) => [key, false])
-                    )
-                );
-                expect(at('list')).toBeNull();
-
-                rails({ [origin[1]]: true });
-                expect(listed()).toEqual(origin.slice(0, 2));
-
-                component.settingsForm.get('showDashboard')?.setValue(false);
-                fixture.detectChanges();
-                expect(at('list')).toBeNull();
-            });
         });
     });
 

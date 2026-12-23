@@ -11,12 +11,10 @@ import {
     type XtreamPlaylistData,
 } from '@iptvnator/portal/xtream/data-access';
 import {
-    DownloadsService,
     PlaybackPositionRuntimeBridgeService,
     SettingsStore,
     TvCastService,
 } from '@iptvnator/services';
-import { PcFilmsService } from '@iptvnator/services/pc-films';
 import { patchState } from '@ngrx/signals';
 import { unprotected } from '@ngrx/signals/testing';
 import type {
@@ -58,11 +56,6 @@ const beforeStart = jest.fn();
 /** MPV or VLC playing, as the page sees it. */
 const activeSession = signal<ExternalPlayerSession | null>(null);
 const closeSession = jest.fn();
-/** Idea 130: what the disk holds, and the address this app plays it at. */
-const getDownloadedFilePath = jest.fn();
-const openDownloadHere = jest.fn();
-/** Idea 131: the row of an episode, whatever its download is at. */
-const getDownloadByContent = jest.fn();
 /** The TV (C228 d): off, as in the web page, unless a test turns it on. */
 const tvCast = { available: false, sendToTv: jest.fn() };
 
@@ -110,14 +103,6 @@ function createPage(
                 useValue: { activeSession, closeSession },
             },
             { provide: TvCastService, useValue: tvCast },
-            {
-                provide: DownloadsService,
-                useValue: {
-                    getDownloadByContent,
-                    getDownloadedFilePath,
-                    openDownloadHere,
-                },
-            },
             {
                 provide: PlaybackPositionRuntimeBridgeService,
                 useValue: { onPlaybackPositionUpdate: () => undefined },
@@ -594,221 +579,6 @@ describe('SerialDetailsPlaybackService autoplay setting', () => {
             expect.objectContaining({
                 startTime: 0,
                 knownDurationSeconds: 1500,
-            })
-        );
-    });
-});
-
-// Idea 130: « Lire localement » plays the downloaded episode in this sheet's
-// own player; the provider's plays only what is not on the disk.
-describe('a downloaded episode', () => {
-    const file = (id: number) => `C:/Films/${id}.mkv`;
-    const local = (id: number) =>
-        `http://127.0.0.1:50000/film/AAAAAAAAAAAAAAAAAAAAAAAA/${id}.mkv`;
-    const settle = () => new Promise((resolve) => setTimeout(resolve));
-    const playing = (id: number, copy: object) =>
-        expect.objectContaining({
-            contentInfo: expect.objectContaining({ contentXtreamId: id }),
-            ...copy,
-        });
-
-    beforeEach(() => {
-        selectedItem.set({
-            ...seriesView(103),
-            episodes: { '1': [episode(1001), episode(1002), episode(1003)] },
-        } as unknown as XtreamSerieDetailsView);
-        getDownloadedFilePath.mockImplementation((id: number) =>
-            id === 1003 ? undefined : file(id)
-        );
-        openDownloadHere.mockImplementation(async (path: string) => ({
-            success: true,
-            url: local(Number(/(\d+)\.mkv$/.exec(path)?.[1])),
-        }));
-    });
-
-    it('plays from the disk, the next one too while it is there, then from the provider', async () => {
-        // Were the place ever asked for it, the file still plays after.
-        beforeStart.mockResolvedValueOnce(true);
-        const service = createPage();
-        await expect(
-            service.playDownloaded(episode(1001), file(1001))
-        ).resolves.toBe(true);
-        expect(service.inlinePlayback()).toEqual(
-            playing(1001, { localFile: file(1001), streamUrl: local(1001) })
-        );
-
-        service.playNextEpisode();
-        await settle();
-        expect(service.inlinePlayback()).toEqual(
-            playing(1002, { localFile: file(1002), streamUrl: local(1002) })
-        );
-
-        service.handleInlinePlaybackEnded();
-        expect(service.inlinePlayback()).toEqual(
-            playing(1003, {
-                streamUrl: 'http://xtream.example/series/1003.mp4',
-            })
-        );
-        expect(service.inlinePlayback()?.localFile).toBeUndefined();
-    });
-
-    // Idea 131.
-    it('plays one still downloading as it comes, once it is there up to where it goes on from', async () => {
-        const service = createPage();
-        const arriving = (share: number, status = 'downloading') =>
-            getDownloadByContent.mockImplementation((id: number) =>
-                id === 1003
-                    ? {
-                          bytesDownloaded: share * 1000,
-                          filePath: file(1003),
-                          status,
-                          totalBytes: 1000,
-                      }
-                    : undefined
-            );
-        service['playbackPositionState'].click([
-            [
-                1003,
-                {
-                    contentType: 'episode',
-                    contentXtreamId: 1003,
-                    durationSeconds: 1000,
-                    playlistId: 'xtream-1',
-                    positionSeconds: 400,
-                },
-            ],
-        ]);
-
-        for (const [share, status] of [
-            [0.44, 'downloading'],
-            [0.46, 'paused'],
-        ] as const) {
-            arriving(share, status);
-            await service.playEpisode(episode(1003));
-            expect(service.inlinePlayback()).toEqual(
-                playing(1003, {
-                    streamUrl: 'http://xtream.example/series/1003.mp4',
-                })
-            );
-        }
-        arriving(0.46);
-        await service.playEpisode(episode(1003));
-        expect(service.inlinePlayback()).toEqual(
-            playing(1003, { localFile: file(1003), streamUrl: local(1003) })
-        );
-    });
-
-    it('spins on the row of one still downloading while its file opens, until it plays, is refused, or another starts', async () => {
-        const service = createPage();
-        getDownloadedFilePath.mockReturnValue(undefined);
-        getDownloadByContent.mockImplementation((id: number) => ({
-            bytesDownloaded: 500,
-            filePath: file(id),
-            status: 'downloading',
-            totalBytes: 1000,
-        }));
-        const answers: ((answer: object) => void)[] = [];
-        openDownloadHere.mockImplementation(
-            () => new Promise((resolve) => answers.push(resolve))
-        );
-
-        const played = service.playEpisode(episode(1001));
-        expect(service.startingEpisodeId()).toBe(1001);
-        answers[0]({ success: true, url: local(1001) });
-        await played;
-        expect(service.startingEpisodeId()).toBeNull();
-        expect(service.inlinePlayback()?.localFile).toBe(file(1001));
-
-        const refused = service.playEpisode(episode(1002));
-        expect(service.startingEpisodeId()).toBe(1002);
-        const newer = service.playEpisode(episode(1003));
-        expect(service.startingEpisodeId()).toBe(1003);
-        // The older one's answer leaves the newer one's row alone.
-        answers[1]({ success: false });
-        await refused;
-        expect(service.startingEpisodeId()).toBe(1003);
-        answers[2]({ success: false });
-        await newer;
-        expect(service.startingEpisodeId()).toBeNull();
-        expect(service.inlinePlayback()?.localFile).toBeUndefined();
-    });
-
-    it('on the phone, plays from its PC each one that is there, from the provider one that is not or is gone (idea 137)', async () => {
-        const service = createPage();
-        getDownloadedFilePath.mockReturnValue(undefined);
-        const pcFilms = TestBed.inject(PcFilmsService);
-        pcFilms['list'].set(
-            [1001, 1002].map((id) => ({
-                id: id + 5000,
-                playlistId: 'xtream-1',
-                contentType: 'episode' as const,
-                xtreamId: id,
-                categoryId: 3,
-                title: `Episode ${id}`,
-                series: { xtreamId: 103, title: 'Series One' },
-            }))
-        );
-        const onPc = (id: number) => ({
-            localFile: `pc:${id + 5000}`,
-            streamUrl: `http://192.168.1.20:4334/api/pc/${id}.mkv`,
-        });
-        const provider = (id: number) => ({
-            streamUrl: `http://xtream.example/series/${id}.mp4`,
-        });
-        const open = jest
-            .spyOn(pcFilms, 'open')
-            .mockImplementation(async ({ xtreamId }) => onPc(xtreamId));
-
-        await service.playEpisode(episode(1001));
-        expect(service.inlinePlayback()).toEqual(playing(1001, onPc(1001)));
-
-        open.mockResolvedValueOnce(null);
-        service.playNextEpisode();
-        await settle();
-        expect(service.inlinePlayback()).toEqual(playing(1002, provider(1002)));
-        expect(service.inlinePlayback()?.localFile).toBeUndefined();
-
-        await service.playEpisode(episode(1002));
-        expect(service.inlinePlayback()).toEqual(playing(1002, onPc(1002)));
-        await service.playEpisode(episode(1003));
-        expect(service.inlinePlayback()).toEqual(playing(1003, provider(1003)));
-        expect(open).toHaveBeenCalledTimes(3);
-        expect(openDownloadHere).not.toHaveBeenCalled();
-    });
-
-    it('leaves to Windows a file it cannot open, and to the provider the next one gone from the disk', async () => {
-        const service = createPage();
-        const refused = { success: false, error: 'File not found' };
-        openDownloadHere.mockResolvedValueOnce(refused);
-        await expect(
-            service.playDownloaded(episode(1001), file(1001))
-        ).resolves.toBe(false);
-        expect(service.inlinePlayback()).toBeNull();
-
-        await service.playDownloaded(episode(1001), file(1001));
-        openDownloadHere.mockResolvedValueOnce(refused);
-        service.playNextEpisode();
-        await settle();
-        expect(service.inlinePlayback()).toEqual(
-            playing(1002, {
-                streamUrl: 'http://xtream.example/series/1002.mp4',
-            })
-        );
-    });
-
-    it('gives way to a newer start while its file opens', async () => {
-        let open!: (answer: object) => void;
-        openDownloadHere.mockReturnValueOnce(
-            new Promise((resolve) => (open = resolve))
-        );
-        const service = createPage();
-        const started = service.playDownloaded(episode(1001), file(1001));
-        await service.playEpisode(episode(1002));
-        open({ success: true, url: local(1001) });
-        await expect(started).resolves.toBe(true);
-        expect(service.inlinePlayback()).toEqual(
-            playing(1002, {
-                streamUrl: 'http://xtream.example/series/1002.mp4',
             })
         );
     });

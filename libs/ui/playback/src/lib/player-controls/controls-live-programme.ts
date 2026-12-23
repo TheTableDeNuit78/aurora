@@ -23,8 +23,6 @@ export interface LiveProgrammeView {
     readonly stop: string;
     /** How far the broadcast is in the programme, 0 to 100. */
     readonly percent: number;
-    /** How long the programme lasts. */
-    readonly seconds: number;
 }
 
 /** The bar moves by less than a pixel in that time (an hour on 1,000 px). */
@@ -58,7 +56,6 @@ export class ControlsLiveProgramme {
             start: formatClock(startMs, locale),
             stop: formatClock(stopMs, locale),
             percent: (elapsed / (stopMs - startMs)) * 100,
-            seconds: (stopMs - startMs) / 1000,
         };
     });
 

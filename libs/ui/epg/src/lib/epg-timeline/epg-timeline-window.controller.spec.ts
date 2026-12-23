@@ -1,4 +1,3 @@
-import { afterEveryRender, Injector } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
@@ -226,39 +225,6 @@ describe('EpgTimelineComponent ribbon windowing', () => {
         return block.leftPx;
     }
 
-    // 5-GUIDE-DIRECT-PLACE-1RE-IMAGE-F7: a frame later, the first image of a
-    // channel opened could be its far left, where nothing is rendered.
-    it('shows the programme on air before any frame runs', () => {
-        // As the browser does: no further than the track rendered so far.
-        jest.spyOn(HTMLElement.prototype, 'scrollTo').mockImplementation(
-            function (this: HTMLElement, options?: ScrollToOptions | number) {
-                const track = this.querySelector(
-                    'app-epg-timeline-track'
-                ) as HTMLElement;
-                this.scrollLeft = Math.min(
-                    (options as ScrollToOptions).left ?? 0,
-                    parseFloat(track.style.width) - ribbonWidth
-                );
-            }
-        );
-        // A few hours of programmes, then five days: a far longer track.
-        for (const [from, to] of [
-            [90, 102],
-            [0, 240],
-        ]) {
-            fixture.componentRef.setInput(
-                'programs',
-                mockSchedule().slice(from, to)
-            );
-            fixture.detectChanges();
-
-            const left = ribbon().scrollLeft;
-            expect(blockLeftPx('Slot 96')).toBeGreaterThan(left);
-            expect(blockLeftPx('Slot 96')).toBeLessThan(left + ribbonWidth);
-            ribbon().scrollLeft = 0;
-        }
-    });
-
     it('renders the programmes around now, not the whole schedule', () => {
         render(mockSchedule());
 
@@ -286,45 +252,15 @@ describe('EpgTimelineComponent ribbon windowing', () => {
         expect(nowTitle.textContent?.trim()).toBe('Slot 96');
     });
 
-    it('renders the blocks of a range the user scrolls to, and follows its day', () => {
+    it('renders the blocks of a range the user scrolls to', () => {
         render(mockSchedule());
-        const today = component.viewDayKey();
 
         scrollRibbonTo(blockLeftPx('Slot 230') - ribbonWidth / 2);
 
-        expect(component.viewDayKey() > today).toBe(true);
         const titles = renderedTitles();
         expect(titles).toContain('Slot 230');
         expect(titles).toContain('Slot 239');
         expect(titles).not.toContain('Slot 96');
-    });
-
-    // 5-GUIDE-DEFILE-SANS-REVERIFIER-F7: heard in the template, each step of
-    // the scroll, or of the wheel, checked every component above the ribbon.
-    it('checks nothing while the ribbon scrolls inside its window', async () => {
-        render(mockSchedule());
-        await fixture.whenStable();
-        let checks = 0;
-        afterEveryRender(() => checks++, {
-            injector: TestBed.inject(Injector),
-        });
-        const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
-        // The counter asks for a first check itself.
-        await settle();
-        checks = 0;
-
-        ribbon().scrollLeft += 1;
-        ribbon().dispatchEvent(new WheelEvent('wheel', { deltaY: 100 }));
-        ribbon().dispatchEvent(new Event('scroll'));
-        frames.splice(0).forEach((callback) => callback(0));
-        await settle();
-        expect(checks).toBe(0);
-
-        ribbon().scrollLeft += ribbonWidth;
-        ribbon().dispatchEvent(new Event('scroll'));
-        frames.splice(0).forEach((callback) => callback(0));
-        await settle();
-        expect(checks).toBeGreaterThan(0);
     });
 
     /** Render items overlapping the ribbon's px range at the current scale. */
@@ -347,7 +283,7 @@ describe('EpgTimelineComponent ribbon windowing', () => {
         const left = ribbon().scrollLeft;
         // Zoom in to the maximum around the right edge of the ribbon.
         const anchorPx = ribbonWidth - 20;
-        ribbon().dispatchEvent(
+        component.onRibbonWheel(
             new WheelEvent('wheel', {
                 ctrlKey: true,
                 clientX: anchorPx,
@@ -374,7 +310,7 @@ describe('EpgTimelineComponent ribbon windowing', () => {
         component['zoom'].zoomTo(6);
         flushFrames();
         scrollRibbonTo(0);
-        ribbon().dispatchEvent(
+        component.onRibbonWheel(
             new WheelEvent('wheel', {
                 ctrlKey: true,
                 clientX: ribbonWidth - 20,
@@ -517,13 +453,13 @@ describe('EpgTimelineComponent ribbon windowing', () => {
         expect(renderedTitles()).toContain('Slot 96');
     });
 
-    it('keeps the window on now when a resize reports a ribbon at its left edge', () => {
-        // Back with its page, the ribbon has lost its scroll, and its size is
-        // reported before it is centred again: the window must not move to
-        // the start of the schedule.
+    it('keeps the window on now when a resize reports before the focus scroll', () => {
+        // The observer's first report can precede the auto-focus scroll,
+        // while the ribbon is still at its left edge: it must not move the
+        // window to the start of the schedule.
         fixture.componentRef.setInput('programs', mockSchedule());
         fixture.detectChanges();
-        ribbon().scrollLeft = 0;
+        expect(ribbon().scrollLeft).toBe(0);
 
         ribbonWidth = 1200;
         component.ribbonWindow.measureWidth();

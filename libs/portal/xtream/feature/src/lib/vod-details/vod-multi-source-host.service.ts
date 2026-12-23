@@ -557,16 +557,6 @@ export class VodMultiSourceHostService {
         }
     }
 
-    /**
-     * Idea 130: the downloaded copy plays, none of the sources: a file that
-     * turns out unreadable leaves them all to try, the route's own included.
-     */
-    markLocalCopyActive(): void {
-        this.supersedePendingSwitch();
-        this.controller.setActiveSource(null);
-        this.publish();
-    }
-
     /** Cancel an older source resolution without claiming that route playback started. */
     supersedePendingSwitch(): void {
         this.switchToken++;

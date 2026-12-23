@@ -2,13 +2,11 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
-    inject,
     input,
     output,
     signal,
 } from '@angular/core';
 import { titleDisplay } from '@iptvnator/shared/interfaces';
-import { PosterTwins } from '../content-hero/poster-twins.service';
 import { SheetPrefetchDirective } from '../sheet-prefetch/sheet-prefetch.directive';
 import { DetailRailComponent } from './detail-rail.component';
 
@@ -54,8 +52,6 @@ interface SimilarRailCard {
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SimilarRailComponent {
-    private readonly twins = inject(PosterTwins);
-
     readonly title = input.required<string>();
     readonly items = input.required<readonly SimilarRailItem[]>();
     /** The row's end-to-end hook: « Similaires » keeps its own, a saga has its. */
@@ -86,17 +82,9 @@ export class SimilarRailComponent {
         })
     );
 
-    /**
-     * Asked as the grids' cards and the sheet it opens ask theirs
-     * (5-AFFICHES-TAILLE-RANGEES-FICHE-F8): lighter, and loaded once for all.
-     */
     posterFor(item: SimilarRailItem): string | null {
-        const failed = this.failedPosters();
-        return (
-            this.twins
-                .cardAddresses(item.posterUrl)
-                .find((url) => !failed[url]) ?? null
-        );
+        const url = item.posterUrl;
+        return url && !this.failedPosters()[url] ? url : null;
     }
 
     markFailed(url: string): void {

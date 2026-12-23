@@ -31,7 +31,6 @@ import { WebPlayerViewComponent } from '@iptvnator/ui/playback';
 import { EpgItem, EpgProgram } from '@iptvnator/shared/interfaces';
 import {
     GridListComponent,
-    InfiniteScrollDirective,
     LivePageHeaderComponent,
 } from '@iptvnator/portal/shared/ui';
 import { PortalChannelsListComponent } from '../portal-channels-list/portal-channels-list.component';
@@ -179,7 +178,6 @@ describe('LiveStreamLayoutComponent', () => {
                     useValue: {
                         holds: () => true,
                         confirmStart: async () => true,
-                        askChannelAhead: () => false,
                     },
                 },
                 {
@@ -481,14 +479,6 @@ describe('LiveStreamLayoutComponent', () => {
         expect(grid.componentInstance.type()).toBe('live');
         // The old Aurora's live tiles (T12 D1).
         expect(grid.componentInstance.auroraTiles()).toBe(true);
-        // What the window holds first, no next page asked for meanwhile
-        // (5-DIRECT-F5).
-        expect(grid.componentInstance.firstScreenFirst()).toBe(true);
-        const scroll = grid.injector.get(InfiniteScrollDirective);
-        expect(scroll.infiniteAppending()).toBe(false);
-        grid.componentInstance.filling.set(true);
-        fixture.detectChanges();
-        expect(scroll.infiniteAppending()).toBe(true);
         // The old Direct header (T12 D2) counts the whole list, as IPTVnator's
         // « N éléments » did (3), not the grid's first window (2).
         expect(

@@ -5,21 +5,19 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
-import {
-    DialogService,
-    LARGE_PICTURES_KEPT,
-    PICTURES_KEPT,
-    PicturesKept,
-    ScreenPictures,
-} from '@iptvnator/ui/components';
+import { DialogService } from '@iptvnator/ui/components';
 import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
 import {
     DashboardDataService,
     DashboardRecommendationsService,
     DashboardTrendingService,
-    DashboardUpcomingService,
 } from '@iptvnator/workspace/dashboard/data-access';
 import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
+import {
+    DASHBOARD_LARGE_PICTURES_KEPT,
+    DASHBOARD_PICTURES_KEPT,
+    DashboardPicturesKept,
+} from './dashboard-pictures-kept';
 import { WorkspaceDashboardRailsComponent } from './workspace-dashboard-rails.component';
 
 // 3R-ACCUEIL-SERIES-LENTEUR-HORS-VITRINE-F2 (21 Dec 2026): until 4c5603e211
@@ -27,9 +25,7 @@ import { WorkspaceDashboardRailsComponent } from './workspace-dashboard-rails.co
 // with it its pictures — back on the home page they drew in its first frame.
 // Without that leak they waited for the disk cache, 2-3 frames (the profiles
 // of notes/fenetre-2-plan-lourd/verrous-nuit21/profil-accueil/0928). The home
-// page now keeps them on purpose, its pictures only, bounded; every other
-// screen of posters and logos since, each its own
-// (5-GRILLES-IMAGES-GARDEES-RETOUR-F8).
+// page now keeps them on purpose, its pictures only, bounded.
 
 const POSTER = 342 * 513;
 const BACKDROP = 3840 * 2160;
@@ -43,14 +39,12 @@ function picture(src: string, pixels = POSTER): HTMLImageElement {
     return image;
 }
 
-describe('PicturesKept', () => {
-    let all: PicturesKept;
-    let kept: ScreenPictures;
+describe('DashboardPicturesKept', () => {
+    let kept: DashboardPicturesKept;
 
     beforeEach(() => {
         TestBed.resetTestingModule();
-        all = TestBed.inject(PicturesKept);
-        kept = all.of('home');
+        kept = TestBed.inject(DashboardPicturesKept);
     });
 
     it('holds a detached image of its own for each address', () => {
@@ -65,11 +59,11 @@ describe('PicturesKept', () => {
     });
 
     it('lets the oldest go past its count, the ones kept again stay', () => {
-        for (let n = 0; n < PICTURES_KEPT; n++)
+        for (let n = 0; n < DASHBOARD_PICTURES_KEPT; n++)
             kept.keep(`https://cdn/${n}.jpg`, POSTER);
         kept.keep('https://cdn/0.jpg', POSTER); // drawn again: the newest
         kept.keep('https://cdn/new.jpg', POSTER);
-        expect(kept.size).toBe(PICTURES_KEPT);
+        expect(kept.size).toBe(DASHBOARD_PICTURES_KEPT);
         expect(kept.has('https://cdn/0.jpg')).toBe(true);
         expect(kept.has('https://cdn/1.jpg')).toBe(false);
         expect(kept.has('https://cdn/new.jpg')).toBe(true);
@@ -77,19 +71,11 @@ describe('PicturesKept', () => {
 
     it('keeps the large pictures apart: backdrops never push out a poster', () => {
         kept.keep('https://cdn/poster.jpg', POSTER);
-        for (let n = 0; n < LARGE_PICTURES_KEPT + 3; n++)
+        for (let n = 0; n < DASHBOARD_LARGE_PICTURES_KEPT + 3; n++)
             kept.keep(`https://tmdb/original/${n}.jpg`, BACKDROP);
         expect(kept.has('https://cdn/poster.jpg')).toBe(true);
-        expect(kept.size).toBe(1 + LARGE_PICTURES_KEPT);
+        expect(kept.size).toBe(1 + DASHBOARD_LARGE_PICTURES_KEPT);
         expect(kept.has('https://tmdb/original/0.jpg')).toBe(false);
-    });
-
-    it('keeps each screen’s apart: a long scroll in Films never empties Series’', () => {
-        all.of('series').keep('https://cdn/series.jpg', POSTER);
-        for (let n = 0; n <= PICTURES_KEPT; n++)
-            all.of('vod').keep(`https://cdn/${n}.jpg`, POSTER);
-        expect(all.of('series').has('https://cdn/series.jpg')).toBe(true);
-        expect(all.of('vod').size).toBe(PICTURES_KEPT);
     });
 
     it('never keeps one address twice, nor an inline picture', () => {
@@ -104,7 +90,7 @@ describe('PicturesKept', () => {
         const page = document.createElement('div');
         const image = picture('https://cdn/b.jpg');
         page.append(image);
-        const stop = all.watch(page, () => 'home');
+        const stop = kept.watch(page);
         image.dispatchEvent(new Event('load')); // `load` does not bubble
         expect(kept.has('https://cdn/b.jpg')).toBe(true);
         stop();
@@ -130,7 +116,6 @@ describe('the home page keeps its pictures once he leaves it', () => {
                     SettingsStore,
                     DashboardTrendingService,
                     DashboardRecommendationsService,
-                    DashboardUpcomingService,
                 ].map((provide) => ({ provide, useValue: {} })),
                 ...(host
                     ? [{ provide: ElementRef, useValue: new ElementRef(host) }]
@@ -172,7 +157,7 @@ describe('the home page keeps its pictures once he leaves it', () => {
         const poster = picture('https://cdn/poster-1.jpg');
         host.append(poster);
         homePage(host);
-        const kept = TestBed.inject(PicturesKept).of('home');
+        const kept = TestBed.inject(DashboardPicturesKept);
         poster.dispatchEvent(new Event('load'));
         TestBed.resetTestingModule(); // the page destroyed
         host.remove();
@@ -191,6 +176,6 @@ describe('the home page keeps its pictures once he leaves it', () => {
 
     it('made bare (no host), keeps nothing and still builds', () => {
         expect(() => homePage(null)).not.toThrow();
-        expect(TestBed.inject(PicturesKept).of('home').size).toBe(0);
+        expect(TestBed.inject(DashboardPicturesKept).size).toBe(0);
     });
 });

@@ -1,6 +1,5 @@
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import type { ComingFilmRest } from '@iptvnator/shared/interfaces';
 import { TranslateModule } from '@ngx-translate/core';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -9,17 +8,11 @@ import {
     PLAYER_START_ROUND,
     type PlayerStartRoundHost,
 } from './controls-waiting-round';
-import { PLAYER_COMING_FILM } from './player-coming-film.component';
 import {
     DEFAULT_PLAYER_CAPABILITIES,
     createEmptyControlsState,
 } from './player-controls-defaults';
 import { PlayerControlsComponent } from './player-controls.component';
-import {
-    PLAYER_DOWNLOAD,
-    type PlayerDownload,
-    type PlayerDownloadState,
-} from './player-download';
 import type {
     PlayerControlsCommands,
     PlayerControlsState,
@@ -30,7 +23,7 @@ import type {
 // 3R-ROND-LECTEUR-COMMUN-F4 (C515 C — Hugo, 11 Dec 2026 at 18:26: « 515C »):
 // one round in the middle of the shared player while the video waits — as it
 // starts and at each cut — shown after 300 ms, never over the host's own.
-function createFakeController(seek = false) {
+function createFakeController() {
     const state: WritableSignal<PlayerControlsState> = signal({
         ...createEmptyControlsState(),
         status: 'loading',
@@ -51,7 +44,7 @@ function createFakeController(seek = false) {
         togglePictureInPicture: jest.fn(),
     } as jest.Mocked<PlayerControlsCommands>;
     const controller: PlayerController = {
-        capabilities: signal({ ...DEFAULT_PLAYER_CAPABILITIES, seek }),
+        capabilities: signal({ ...DEFAULT_PLAYER_CAPABILITIES }),
         state,
         commands,
     };
@@ -85,35 +78,17 @@ describe('PlayerControlsComponent — the waiting round (3R-ROND-LECTEUR-COMMUN-
     }
 
     async function render(
-        options: {
-            download?: PlayerDownload;
-            host?: boolean;
-            rest?: WritableSignal<ComingFilmRest | null>;
-            showControls?: boolean;
-        } = {}
+        options: { host?: boolean; showControls?: boolean } = {}
     ): Promise<void> {
         await TestBed.configureTestingModule({
             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
-            providers: [
-                options.download
-                    ? [{ provide: PLAYER_DOWNLOAD, useValue: options.download }]
-                    : [],
-                options.host
-                    ? [{ provide: PLAYER_START_ROUND, useValue: host }]
-                    : [],
-                options.rest
-                    ? [
-                          {
-                              provide: PLAYER_COMING_FILM,
-                              useValue: { rest: options.rest },
-                          },
-                      ]
-                    : [],
-            ],
+            providers: options.host
+                ? [{ provide: PLAYER_START_ROUND, useValue: host }]
+                : [],
         }).compileComponents();
         surface = document.createElement('div');
         document.body.appendChild(surface);
-        fake = createFakeController(!!options.rest);
+        fake = createFakeController();
         fixture = TestBed.createComponent(PlayerControlsComponent);
         fixture.componentRef.setInput('controller', fake.controller);
         fixture.componentRef.setInput('playerSurface', surface);
@@ -188,150 +163,6 @@ describe('PlayerControlsComponent — the waiting round (3R-ROND-LECTEUR-COMMUN-
 
         setFullscreen(null);
         expect(round()).toBeNull();
-    });
-
-    // Idea 131: a film played while the rest of it downloads.
-    it('says what a film still downloading waits for, and shows on the bar how far it is there', async () => {
-        const rest = signal<ComingFilmRest | null>({
-            arrived: 0.5,
-            stopped: false,
-        });
-        await render({ rest });
-        fake.state.set({
-            ...fake.state(),
-            canSeek: true,
-            durationSeconds: 100,
-            positionSeconds: 49,
-        });
-        const shown = () => {
-            fixture.detectChanges();
-            const find = (id: string) =>
-                (
-                    fixture.nativeElement as HTMLElement
-                ).querySelector<HTMLElement>(`[data-test-id="${id}"]`);
-            return {
-                arrived: find('player-controls-arrived')?.style.width,
-                said: find('player-rest-coming')?.textContent?.trim(),
-            };
-        };
-
-        expect(shown()).toEqual({
-            arrived: '50%',
-            said: 'EMBEDDED_MPV.PLAYER.REST_COMING',
-        });
-        rest.set({ arrived: 0.5, stopped: true });
-        expect(shown().said).toBe('EMBEDDED_MPV.PLAYER.REST_STOPPED');
-
-        // The share counts bytes, the film seconds: said wherever it waits.
-        rest.set({ arrived: 0.8, stopped: false });
-        expect(shown()).toEqual({
-            arrived: '80%',
-            said: 'EMBEDDED_MPV.PLAYER.REST_COMING',
-        });
-        // Not while it opens, its start being there.
-        fake.state.set({ ...fake.state(), positionSeconds: 0 });
-        expect(shown()).toEqual({ arrived: '80%', said: undefined });
-        rest.set({ arrived: 0.01, stopped: false });
-        expect(shown().said).toBe('EMBEDDED_MPV.PLAYER.REST_COMING');
-        fake.state.set({ ...fake.state(), positionSeconds: 49 });
-        // The whole film is there: a film like any other.
-        rest.set(null);
-        expect(shown()).toEqual({ arrived: undefined, said: undefined });
-        // And nothing over the picture while it plays.
-        rest.set({ arrived: 0.5, stopped: false });
-        setStatus('playing');
-        expect(shown()).toEqual({ arrived: '50%', said: undefined });
-    });
-
-    // Idea 146: « Télécharger » in the bar, without leaving the film.
-    it('asks for what plays, or goes on with it, then says where it is: a press never cancels', async () => {
-        const state = signal<PlayerDownloadState | null>(null);
-        const percent = signal<number | null>(null);
-        const press = jest.fn();
-        await render({ download: { state, percent, press } });
-        /** The bar once `next`, and what a click on its button asked. */
-        const at = (next: PlayerDownloadState | null, share?: number) => {
-            state.set(next);
-            percent.set(share ?? null);
-            fixture.detectChanges();
-            const button = (
-                fixture.nativeElement as HTMLElement
-            ).querySelector<HTMLButtonElement>(
-                '[data-test-id="player-controls-download"]'
-            );
-            if (!button) return null;
-            press.mockClear();
-            button.click();
-            const ring = button.querySelector<SVGElement>(
-                '.player-download__ring'
-            );
-            const left = button.querySelector<SVGElement>(
-                '.player-download__value'
-            )?.style.strokeDashoffset;
-            return {
-                asked: press.mock.calls.length,
-                greyed: button.getAttribute('aria-disabled'),
-                icon: button
-                    .querySelector('mat-icon')
-                    ?.getAttribute('data-mat-icon-name'),
-                left: left && Math.round(parseFloat(left)),
-                said: button.getAttribute('aria-label'),
-                turns: ring?.classList.contains(
-                    'player-download__ring--unknown'
-                ),
-            };
-        };
-        const PLAYER = 'EMBEDDED_MPV.PLAYER.';
-        const still = { left: undefined, turns: undefined };
-
-        // The live, a replay, the phone: nothing to keep.
-        expect(at(null)).toBeNull();
-        expect(at('none')).toEqual({
-            ...still,
-            asked: 1,
-            greyed: null,
-            icon: 'download',
-            said: `${PLAYER}DOWNLOAD`,
-        });
-        expect(at('paused')).toEqual({
-            ...still,
-            asked: 1,
-            greyed: null,
-            icon: 'download',
-            said: `${PLAYER}DOWNLOAD_RESUME`,
-        });
-        expect(at('waiting', 40)).toEqual({
-            ...still,
-            asked: 0,
-            greyed: 'true',
-            icon: 'schedule',
-            said: `${PLAYER}DOWNLOAD_WAITS`,
-        });
-        // The ring is 97 round: 60 % of it left to draw, or a quarter that
-        // turns while the size is not known.
-        expect(at('coming', 40)).toEqual({
-            asked: 0,
-            greyed: 'true',
-            icon: 'download',
-            left: 58,
-            said: `${PLAYER}DOWNLOAD_COMING_PERCENT`,
-            turns: false,
-        });
-        expect(at('coming')).toEqual({
-            asked: 0,
-            greyed: 'true',
-            icon: 'download',
-            left: 73,
-            said: `${PLAYER}DOWNLOAD_COMING`,
-            turns: true,
-        });
-        expect(at('done')).toEqual({
-            ...still,
-            asked: 0,
-            greyed: 'true',
-            icon: 'download_done',
-            said: `${PLAYER}DOWNLOAD_DONE`,
-        });
     });
 });
 

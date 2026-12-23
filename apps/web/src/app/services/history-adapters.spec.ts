@@ -243,11 +243,6 @@ describe('history provider projections', () => {
                         begin: () => undefined,
                         settle: () => undefined,
                     },
-                    // No row is on its way out here.
-                    leaving: {
-                        readingStarts: () => undefined,
-                        outOf: <T>(read: T) => read,
-                    },
                 }
             ) as UnifiedCollectionDataService;
             const items = await collection.load({
@@ -444,7 +439,6 @@ describe('history provider projections', () => {
                 {
                     favoriteUidSet: signal(new Set<string>()),
                     clickedStars: new ClickedStars(),
-                    starNotes: { note: () => () => undefined },
                     heartWrites: new Map(),
                     heartsWritten: 0,
                     ownChanges: 0,

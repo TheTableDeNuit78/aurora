@@ -108,49 +108,6 @@ describe('ChannelListItemComponent', () => {
         expect(button.textContent).toContain('Evening bulletin');
     });
 
-    // Idea 50: on the row's last line, whichever it is.
-    it.each([
-        ['before its programme’s times', true, true, '.epg-timeline--seen'],
-        ['before « no programme »', true, false, '.epg-placeholder'],
-        ['after its name, the guide off', false, true, '.channel-name-row'],
-    ])(
-        'says what the channel really sent %s, once it was watched',
-        (_where, showEpg, onAir, line) => {
-            fixture.componentRef.setInput('name', 'News');
-            fixture.componentRef.setInput('showEpg', showEpg);
-            fixture.componentRef.setInput(
-                'epgProgram',
-                onAir
-                    ? {
-                          start: '2026-11-02T19:00:00Z',
-                          stop: '2026-11-02T20:00:00Z',
-                          channel: '1',
-                          title: 'Evening bulletin',
-                          desc: null,
-                          category: null,
-                      }
-                    : null
-            );
-            fixture.detectChanges();
-            const said = () =>
-                Array.from(
-                    (
-                        fixture.nativeElement as HTMLElement
-                    ).querySelectorAll<HTMLElement>(
-                        '[data-test-id="channel-seen-quality"]'
-                    )
-                );
-            expect(said()).toEqual([]);
-
-            fixture.componentRef.setInput('seenQuality', '1080p · 50 i/s');
-            fixture.detectChanges();
-            expect(said().map((part) => part.textContent)).toEqual([
-                '1080p · 50 i/s',
-            ]);
-            expect(said()[0].parentElement?.matches(line)).toBe(true);
-        }
-    );
-
     it('formats preview times from timestamp fields when raw strings are offset', () => {
         const startTimestamp = Math.floor(
             Date.parse('2026-04-05T05:30:00.000Z') / 1000
@@ -352,61 +309,24 @@ describe('ChannelListItemComponent', () => {
         expect(fixture.nativeElement.querySelector('.channel-logo')).toBeNull();
     });
 
-    // 5-CHAINES-LETTRES-AVANT-LOGO-F8: a site that no longer answers (6 462 of
-    // Hugo's 21 850 logos) left the slot empty for 21 s.
-    it("shows the channel's letters until its logo has painted, and once it failed", () => {
-        const root = fixture.nativeElement as HTMLElement;
-        const logo = () => root.querySelector<HTMLElement>('.channel-logo');
-        const waiting = () => root.querySelector('.channel-logo-waiting');
-        const letters = () =>
-            root.querySelector('.channel-logo-fallback')?.textContent?.trim();
+    it('falls back to the letters when the logo fails to load', () => {
         fixture.componentRef.setInput('name', 'TF1 HEVC');
         fixture.componentRef.setInput('logo', 'http://example.invalid/tf1.png');
         fixture.detectChanges();
-        expect(letters()).toBeUndefined();
-        expect(waiting()?.getAttribute('data-initials')).toBe('TF1');
-        // Just under the logo: the sheet hides them by its `is-loaded`.
-        expect(waiting()?.previousElementSibling).toBe(logo());
-        // Drawn, never written: the row does not say its letters.
-        expect(waiting()?.textContent).toBe('');
-
-        logo()?.dispatchEvent(new Event('load'));
-        expect(logo()?.classList.contains('is-loaded')).toBe(true);
-
-        logo()?.dispatchEvent(new Event('error'));
-        fixture.detectChanges();
-        expect(letters()).toBe('TF1');
-        expect(waiting()).toBeNull();
-        expect(logo()?.style.display).toBe('none');
-    });
-
-    // The M3U lists reuse their rows as they scroll: the last channel's logo
-    // stayed under the new name, and a failed one hid all that followed.
-    it('takes a new picture for another channel, whatever became of the last one', () => {
-        const root = fixture.nativeElement as HTMLElement;
-        const logo = () => root.querySelector<HTMLElement>('.channel-logo');
-        fixture.componentRef.setInput('name', 'TF1');
-        fixture.componentRef.setInput('logo', 'http://example.invalid/tf1.png');
-        fixture.detectChanges();
-        const first = logo();
-        first?.dispatchEvent(new Event('error'));
-        fixture.detectChanges();
-
-        fixture.componentRef.setInput('name', 'M6');
-        fixture.componentRef.setInput('logo', 'http://example.invalid/m6.png');
-        fixture.detectChanges();
-
-        expect(logo()).not.toBe(first);
-        expect(logo()?.getAttribute('src')).toBe(
-            'http://example.invalid/m6.png'
-        );
-        expect(logo()?.style.display).toBe('');
-        expect(root.querySelector('.channel-logo-fallback')).toBeNull();
         expect(
-            root
-                .querySelector('.channel-logo-waiting')
-                ?.getAttribute('data-initials')
-        ).toBe('M6');
+            fixture.nativeElement.querySelector('.channel-logo-fallback')
+        ).toBeNull();
+
+        fixture.nativeElement
+            .querySelector('.channel-logo')
+            .dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+
+        expect(
+            fixture.nativeElement
+                .querySelector('.channel-logo-fallback')
+                ?.textContent?.trim()
+        ).toBe('TF1');
     });
 
     it('marks the programme line that is on now, not the status line', () => {

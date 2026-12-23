@@ -8,7 +8,6 @@ import {
     ANNOUNCE_PLAYLIST_OPEN_LISTENER,
     OPEN_FILE,
     WINDOW_BACK_REQUESTED,
-    WINDOW_MINI_FLOAT_POINTER,
 } from '@iptvnator/shared/interfaces';
 import type {
     DownloadMetadataSnapshot,
@@ -378,28 +377,6 @@ describe('main preload DB IPC contract', () => {
         );
     });
 
-    it('tells whether the mouse is over the little window, and only that (idea 2)', () => {
-        const callback = jest.fn();
-
-        const unsubscribe = getExposedApi().onMiniFloatPointer?.(callback);
-        const handler = mockIpcRenderer.on.mock.calls.at(-1)?.[1];
-
-        handler({}, true);
-        handler({}, { over: true });
-        handler({}, false);
-        unsubscribe?.();
-
-        expect(mockIpcRenderer.on).toHaveBeenCalledWith(
-            WINDOW_MINI_FLOAT_POINTER,
-            expect.any(Function)
-        );
-        expect(callback.mock.calls).toEqual([[true], [false], [false]]);
-        expect(mockIpcRenderer.off).toHaveBeenCalledWith(
-            WINDOW_MINI_FLOAT_POINTER,
-            handler
-        );
-    });
-
     it('forwards request-scoped DB operation events and unregisters the listener', () => {
         const api = getExposedApi();
         const callback = jest.fn();
@@ -488,48 +465,6 @@ describe('main preload DB IPC contract', () => {
         mockIpcRenderer.invoke.mockResolvedValueOnce(true);
         const second = api.downloadsFolderExists?.('C:\\Films');
         await expect(second).resolves.toBe(true);
-    });
-
-    it('asks the room on the disk of the download folder (idea 132)', async () => {
-        const space = { freeBytes: 5, ready: [7] };
-        mockIpcRenderer.invoke.mockResolvedValueOnce(space);
-
-        await expect(getExposedApi().downloadsDiskSpace?.()).resolves.toBe(
-            space
-        );
-        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
-            'DOWNLOADS_DISK_SPACE'
-        );
-    });
-
-    it('asks Windows for a folder, a stop or the lost file, and hears the copy until told not to (idea 145)', async () => {
-        const api = getExposedApi();
-        mockIpcRenderer.invoke.mockClear();
-        await api.downloadsRelocateFiles?.([1, 2]);
-        await api.downloadsStopRelocation?.();
-        await api.downloadsFindFile?.(3);
-        expect(mockIpcRenderer.invoke.mock.calls).toEqual([
-            ['DOWNLOADS_RELOCATE_FILES', [1, 2]],
-            ['DOWNLOADS_STOP_RELOCATION'],
-            ['DOWNLOADS_FIND_FILE', 3],
-        ]);
-
-        const heard: unknown[] = [];
-        const off = api.onDownloadsRelocateProgress?.((progress) =>
-            heard.push(progress)
-        );
-        const [channel, handler] = mockIpcRenderer.on.mock.calls.at(-1) as [
-            string,
-            (event: unknown, progress: unknown) => void,
-        ];
-        const progress = { downloadId: 1, movedBytes: 2, totalBytes: 4 };
-        handler({}, progress);
-        expect(heard).toEqual([progress]);
-        off?.();
-        expect([channel, mockIpcRenderer.off.mock.calls.at(-1)]).toEqual([
-            'DOWNLOADS_RELOCATE_PROGRESS',
-            ['DOWNLOADS_RELOCATE_PROGRESS', handler],
-        ]);
     });
 
     it('forwards the folder the folder dialog opens on, and undefined without one', async () => {

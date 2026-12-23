@@ -1,10 +1,5 @@
 import Hls, { ErrorDetails, ErrorTypes, type ErrorData } from 'hls.js';
 import { isServerBusyHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
-import type { PausedCut } from './paused-cut';
-import {
-    PlaceBeforeRestart,
-    type AskPlaceBeforeRestart,
-} from './place-before-restart';
 
 /**
  * What hls.js leaves to its host after a fatal error (H26-5-1).
@@ -210,13 +205,6 @@ export interface HlsFatalRecoveryOptions {
      * from (C96-2 B). Not for a media recovery.
      */
     readonly onReconnecting?: () => void;
-    /**
-     * 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: asked before each try that
-     * opens the stream again ({@link PlaceBeforeRestart}).
-     */
-    readonly askPlace?: AskPlaceBeforeRestart | null;
-    /** A channel cut in pause waits for « Lecture » ({@link PausedCut}). */
-    readonly pausedCut?: PausedCut;
     readonly now?: () => number;
     readonly setTimer?: (callback: () => void, delayMs: number) => unknown;
     readonly clearTimer?: (handle: unknown) => void;
@@ -225,8 +213,7 @@ export interface HlsFatalRecoveryOptions {
 /**
  * Attached to one hls.js instance: takes its fatal errors in charge while a
  * recovery is worth trying, and says when it is not ({@link handle} returns
- * false, the caller then shows its failure panel as before; or it calls
- * `fail` later, once the place of the stream turned out to be taken).
+ * false, the caller then shows its failure panel as before).
  */
 export class HlsFatalRecovery {
     private played = false;
@@ -238,7 +225,6 @@ export class HlsFatalRecovery {
     /** When the first segment was refused, nothing having played. */
     private firstRefusalAt: number | null = null;
     private disposed = false;
-    private readonly place: PlaceBeforeRestart;
 
     private readonly onFragBuffered = (): void => {
         this.played = true;
@@ -249,7 +235,6 @@ export class HlsFatalRecovery {
         private readonly hls: HlsRecoveryEngine,
         private readonly options: HlsFatalRecoveryOptions
     ) {
-        this.place = new PlaceBeforeRestart(options.askPlace);
         hls.on(Hls.Events.FRAG_BUFFERED, this.onFragBuffered);
     }
 
@@ -258,8 +243,7 @@ export class HlsFatalRecovery {
         data: Pick<
             ErrorData,
             'type' | 'details' | 'fatal' | 'response' | 'errorAction'
-        >,
-        fail: () => void = () => undefined
+        >
     ): boolean {
         if (this.disposed) {
             return false;
@@ -272,9 +256,8 @@ export class HlsFatalRecovery {
         if (data.fatal !== true) {
             return false;
         }
-        if (this.timer !== null || this.place.inCharge) {
-            // A reload is already on its way, or its place is taken; hls.js
-            // stopped after its fatal.
+        if (this.timer !== null) {
+            // A reload is already on its way; hls.js stopped after its fatal.
             if (isRecoverableMediaError(data)) {
                 this.mediaFailedWhileWaiting = true;
             }
@@ -306,20 +289,12 @@ export class HlsFatalRecovery {
                 this.hls.recoverMediaError();
                 return true;
             case 'reload':
-                if (this.waitsForPlay(data, fail)) return true;
                 this.networkAttempts += 1;
                 this.timer = this.setTimer(() => {
                     this.timer = null;
-                    if (this.disposed) return;
-                    // Paused since: here, or during the question.
-                    if (this.waitsForPlay(data, fail)) return;
-                    this.place.before({
-                        restart: () => {
-                            if (!this.waitsForPlay(data, fail)) this.reload();
-                        },
-                        tryLater: () => this.handle(data, fail),
-                        fail,
-                    });
+                    if (!this.disposed) {
+                        this.reload();
+                    }
                 }, action.delayMs);
                 // After the timer: a host that moves to another address at
                 // once disposes this recovery, and its reload with it.
@@ -330,30 +305,11 @@ export class HlsFatalRecovery {
 
     dispose(): void {
         this.disposed = true;
-        this.place.drop();
-        this.options.pausedCut?.drop();
         if (this.timer !== null) {
             this.clearTimer(this.timer);
             this.timer = null;
         }
         this.hls.off(Hls.Events.FRAG_BUFFERED, this.onFragBuffered);
-    }
-
-    /**
-     * True for a channel in pause: « Lecture » takes this cut in charge, as if
-     * it had just come. A film reloads without playing.
-     */
-    private waitsForPlay(
-        data: Parameters<HlsFatalRecovery['handle']>[0],
-        fail: () => void
-    ): boolean {
-        const { isLive, pausedCut } = this.options;
-        if (!isLive() || !pausedCut) return false;
-        const waits = pausedCut.holds(() => {
-            if (!this.handle(data, fail)) fail();
-        }, true);
-        if (waits) this.networkAttempts = 0;
-        return waits;
     }
 
     /** Nothing has played, and the provider keeps refusing the segments. */

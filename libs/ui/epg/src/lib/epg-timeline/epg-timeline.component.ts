@@ -1,7 +1,6 @@
 import { isAllowedArchiveAction } from '../epg-program-activation-event';
 import { DatePipe } from '@angular/common';
 import {
-    afterNextRender,
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
@@ -9,7 +8,6 @@ import {
     effect,
     ElementRef,
     inject,
-    Injector,
     input,
     linkedSignal,
     output,
@@ -31,7 +29,6 @@ import {
     shiftEpgDateKey,
 } from '../epg-date';
 import { EpgItemDialogAction } from '../epg-item-description/epg-item-description.component';
-import { epgListen } from '../epg-listen';
 import type { EpgProgramActivationEvent } from '../epg-program-activation-event';
 import { EpgProgrammeDialogService } from '../epg-programme-dialog.service';
 import {
@@ -123,7 +120,6 @@ export class EpgTimelineComponent {
     readonly openGuide = output<void>();
 
     private readonly destroyRef = inject(DestroyRef);
-    private readonly injector = inject(Injector);
     private readonly programmeDialog = inject(EpgProgrammeDialogService);
     private readonly translate = inject(TranslateService);
 
@@ -164,7 +160,6 @@ export class EpgTimelineComponent {
                 dayKey,
                 this.offsetMinutes()
             ),
-        afterRender: (run) => afterNextRender(run, { injector: this.injector }),
     });
 
     private readonly languageTick = injectTranslationTick();
@@ -326,12 +321,6 @@ export class EpgTimelineComponent {
             const scroller = this.ribbon()?.nativeElement;
             if (scroller) {
                 onCleanup(this.scroll.observeReturn(scroller));
-                const onScroll = () => this.scroll.onRibbonScroll();
-                onCleanup(epgListen(scroller, 'scroll', onScroll));
-                // Ctrl/⌘ + wheel zooms around the cursor, and holds back the
-                // zoom of the page: not passive.
-                const onWheel = (event: WheelEvent) => this.zoom.onWheel(event);
-                onCleanup(epgListen(scroller, 'wheel', onWheel, false));
             }
         });
     }
@@ -343,6 +332,11 @@ export class EpgTimelineComponent {
     /** Toolbar zoom button: next preset (day → hours → detail → day). */
     cycleZoom(): void {
         this.zoom.cycle();
+    }
+
+    /** Ctrl/⌘ + wheel over the ribbon zooms around the cursor. */
+    onRibbonWheel(event: WheelEvent): void {
+        this.zoom.onWheel(event);
     }
 
     onGroupExpand(group: TimelineRenderGroup): void {
@@ -451,6 +445,10 @@ export class EpgTimelineComponent {
             this.commitDay(nearest);
             this.scroll.scrollToDateKey(nearest, 0.5);
         }
+    }
+
+    onRibbonScroll(): void {
+        this.scroll.onRibbonScroll();
     }
 
     private commitDay(dayKey: string): void {

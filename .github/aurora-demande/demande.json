@@ -1,101 +1,26 @@
 {
- "source": "292b0f3359249dca4cfc24943d43152cdb8ab9c7",
+ "source": "019c7ce14923d0428a5c1efd88d2eb99c5db2671",
  "lots": [
-  "f2",
-  "lot-pause.json"
+  "commit",
+  "database-electron.service.spec.ts",
+  "vraie-app.json"
  ],
- "base": "7d8ae3791e6488b8cccbd9ad4c11f97921f33577",
- "copie": "f2",
- "verts": [],
+ "base": "36c9e1f3805d15b4a0dac154eade51f34c0c48d1",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-demarrage.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/hugo-joue.test.cjs",
-   "tools/aurora-speed/pass.test.cjs",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "libs/services/src/lib/database-electron.service.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "pause-jamais",
-    "specs": [
-     "tools/aurora-speed/hugo-joue.test.cjs"
-    ],
-    "tombe": "short commands wait: they go by, then the games are read again",
-    "dit": ""
-   },
-   {
-    "id": "pause-pas-relu",
-    "specs": [
-     "tools/aurora-speed/hugo-joue.test.cjs"
-    ],
-    "tombe": "short commands wait: they go by, then the games are read again",
-    "dit": ""
-   },
-   {
-    "id": "pause-relu-pour-rien",
-    "specs": [
-     "tools/aurora-speed/hugo-joue.test.cjs"
-    ],
-    "tombe": "nobody waits, or the lock fails: no second reading, the measure goes on",
-    "dit": ""
-   },
-   {
-    "id": "pause-quand-il-joue",
-    "specs": [
-     "tools/aurora-speed/hugo-joue.test.cjs"
-    ],
-    "tombe": "no pause while he plays, without a window, nor with PASS_SANS_PAUSE",
-    "dit": ""
-   },
-   {
-    "id": "pause-sans-pause-oublie",
-    "specs": [
-     "tools/aurora-speed/hugo-joue.test.cjs"
-    ],
-    "tombe": "no pause while he plays, without a window, nor with PASS_SANS_PAUSE",
-    "dit": ""
-   },
-   {
-    "id": "arret-jamais",
-    "specs": [
-     "tools/aurora-speed/pass.test.cjs"
-    ],
-    "tombe": "a step that failed in the first pass: the next ones do not start (8), and say it; PASS_MALGRE=1 measures the rest",
-    "dit": ""
-   },
-   {
-    "id": "arret-malgre-oublie",
-    "specs": [
-     "tools/aurora-speed/pass.test.cjs"
-    ],
-    "tombe": "a step that failed in the first pass: the next ones do not start (8), and say it; PASS_MALGRE=1 measures the rest",
-    "dit": ""
-   },
-   {
-    "id": "arret-premier-refait",
-    "specs": [
-     "tools/aurora-speed/pass.test.cjs"
-    ],
-    "tombe": "a step that failed in the first pass: the next ones do not start (8), and say it; PASS_MALGRE=1 measures the rest",
-    "dit": ""
-   },
-   {
-    "id": "arret-des-verrous",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "without --parties, every part runs, in the order of always",
-    "dit": ""
-   }
-  ],
-  "formes": [
-   "tools/aurora-speed/hugo-joue.sh",
-   "tools/aurora-speed/hugo-joue.test.cjs",
-   "tools/aurora-speed/missing-steps.cjs",
-   "tools/aurora-speed/pass.sh",
-   "tools/aurora-speed/pass.test.cjs",
-   "tools/aurora-speed/run-speed-locks.sh",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

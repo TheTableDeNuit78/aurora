@@ -8,10 +8,7 @@ import type { LookupAddress } from 'node:dns';
 import { Agent as HttpAgent, type ClientRequest } from 'node:http';
 import { Agent as HttpsAgent } from 'node:https';
 import { isIP, LookupFunction, SocketAddress } from 'node:net';
-import {
-    observeAgentSocketConnections,
-    oneRequestViewOfAgent,
-} from '@iptvnator/shared/host-health';
+import { observeAgentSocketConnections } from '@iptvnator/shared/host-health';
 import { getProxyForUrl } from 'proxy-from-env';
 import {
     RemoteUrlPolicy,
@@ -25,37 +22,6 @@ const SENSITIVE_HEADERS = new Set([
     'cookie',
     'proxy-authorization',
 ]);
-
-/**
- * Portal API requests come in runs (the guide of each visible row, a sheet
- * then the next one): opening a connection for each cost a full round trip
- * every time, 27 ms out of 48 on a short guide. The idle time stays well under
- * the 40 s a panel was seen keeping its side open, so this side closes first,
- * and the few connections kept match what the screens ask at once.
- */
-const KEPT_CONNECTIONS = {
-    keepAlive: true,
-    maxFreeSockets: 4,
-    scheduling: 'lifo',
-    timeout: 15_000,
-} as const;
-const keptHttpAgent = timedOnlyWhileIdle(new HttpAgent(KEPT_CONNECTIONS));
-const keptHttpsAgent = timedOnlyWhileIdle(new HttpsAgent(KEPT_CONNECTIONS));
-const LOST_CONNECTION_CODES = new Set(['ECONNRESET', 'EPIPE', 'ECONNABORTED']);
-
-/**
- * Node also starts an agent's `timeout` on a connection being opened, which
- * would cut a panel slow to accept it before the request's own budget.
- */
-function timedOnlyWhileIdle<TAgent extends HttpAgent>(agent: TAgent): TAgent {
-    const target = agent as unknown as {
-        createConnection(options: object, ...rest: unknown[]): unknown;
-    };
-    const open = target.createConnection;
-    target.createConnection = (options, ...rest) =>
-        open.call(agent, { ...options, timeout: undefined }, ...rest);
-    return agent;
-}
 
 export interface ValidatedRequestAgentFactory {
     createHttpAgent?(lookup?: LookupFunction): HttpAgent;
@@ -75,12 +41,11 @@ export type ValidatedAxiosRequestConfig = Omit<
      * Called once a hop's TCP connection is established (or a pooled, already
      * connected socket was handed to it). Lets the host connectivity guard
      * tell a panel that never accepted the connection from one that accepted
-     * it and then went silent. The observer is per request and must never be
-     * installed on a shared agent: an unpinned request carries its own view of
-     * the kept-connection agent, a pinned one its own agent, whose lookup only
-     * ever connects to the addresses validated for it. Not honoured while an
-     * environment proxy applies to the URL: the socket would be the proxy's,
-     * and its handshake proves nothing about the portal.
+     * it and then went silent. Requesting it gives the request its own agent
+     * instead of the shared keep-alive `globalAgent`, since the observer is
+     * per request and must never be installed on a shared agent. Not honoured
+     * while an environment proxy applies to the URL: the socket would be the
+     * proxy's, and its handshake proves nothing about the portal.
      */
     onConnect?: () => void;
 };
@@ -202,32 +167,10 @@ function environmentProxiesUrl(url: URL): boolean {
     return getProxyForUrl(url.href) !== '';
 }
 
-/**
- * A kept connection the server closed just as the request left on it: nothing
- * was answered, and only a read may be sent again. axios' own timeouts and
- * cancellations carry no `cause`, so neither is mistaken for one.
- */
-function lostItsKeptConnection(
-    error: unknown,
-    method: string | undefined
-): boolean {
-    const { cause, request } = (error ?? {}) as {
-        cause?: { code?: string };
-        request?: { res?: unknown; reusedSocket?: boolean };
-    };
-    return (
-        /^(GET|HEAD)$/i.test(method ?? 'GET') &&
-        request?.reusedSocket === true &&
-        !request.res &&
-        LOST_CONNECTION_CODES.has(cause?.code ?? '')
-    );
-}
-
 function observeHopConnections(
     config: AxiosRequestConfig,
     url: URL,
-    onConnect: (() => void) | undefined,
-    freshConnection = false
+    onConnect: (() => void) | undefined
 ): AxiosRequestConfig {
     if (!onConnect) {
         return config;
@@ -245,10 +188,7 @@ function observeHopConnections(
         return {
             ...config,
             httpsAgent: observeAgentSocketConnections(
-                config.httpsAgent ??
-                    (freshConnection
-                        ? new HttpsAgent()
-                        : oneRequestViewOfAgent(keptHttpsAgent)),
+                config.httpsAgent ?? new HttpsAgent(),
                 onConnect
             ),
         };
@@ -257,10 +197,7 @@ function observeHopConnections(
     return {
         ...config,
         httpAgent: observeAgentSocketConnections(
-            config.httpAgent ??
-                (freshConnection
-                    ? new HttpAgent()
-                    : oneRequestViewOfAgent(keptHttpAgent)),
+            config.httpAgent ?? new HttpAgent(),
             onConnect
         ),
     };
@@ -335,33 +272,21 @@ export async function requestWithValidatedRedirects<T = unknown>(
             validatedUrl.origin === initialOrigin
                 ? initialAddresses
                 : validatedTarget.addresses;
-        const pinnedConfig = pinRequestToValidatedAddresses(
-            requestConfig,
+        const pinnedConfig = observeHopConnections(
+            pinRequestToValidatedAddresses(
+                requestConfig,
+                validatedUrl,
+                addresses
+            ),
             validatedUrl,
-            addresses
+            onConnect
         );
-        const send = (freshConnection: boolean) =>
-            axios<T>({
-                ...observeHopConnections(
-                    pinnedConfig,
-                    validatedUrl,
-                    onConnect,
-                    freshConnection
-                ),
-                maxRedirects: 0,
-                url: validatedUrl.toString(),
-                validateStatus: (status) =>
-                    REDIRECT_STATUSES.has(status) ||
-                    originalValidateStatus(status),
-            });
-        const response = await send(false).catch((error: unknown) => {
-            if (
-                !onConnect ||
-                !lostItsKeptConnection(error, requestConfig.method)
-            ) {
-                throw error;
-            }
-            return send(true);
+        const response = await axios<T>({
+            ...pinnedConfig,
+            maxRedirects: 0,
+            url: validatedUrl.toString(),
+            validateStatus: (status) =>
+                REDIRECT_STATUSES.has(status) || originalValidateStatus(status),
         });
 
         if (!REDIRECT_STATUSES.has(response.status)) {

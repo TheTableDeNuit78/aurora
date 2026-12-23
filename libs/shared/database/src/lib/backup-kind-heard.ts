@@ -13,7 +13,6 @@ import {
     HEARD_FRENCH_TABLE,
     refreshShownHeardFrench,
 } from './heard-french-store';
-import { preparedOnce } from './prepared-once';
 
 /**
  * 3R-FIREBASE-TOUT-PETIT + 3R-ECOUTE-TOUT (Hugo, 3 Dec 2026 at 01:01, C289 a:
@@ -73,19 +72,10 @@ function heardRef(key: unknown): HeardRef | null {
     };
 }
 
-const HERE_SQL = `SELECT f, v, n, t FROM ${HEARD_FRENCH_TABLE} ${WHERE}`;
-const ACCOUNT_SQL = 'SELECT 1 FROM playlists WHERE id = ?';
-const DELETE_SQL = `DELETE FROM ${HEARD_FRENCH_TABLE} ${WHERE}`;
-const WRITE_SQL =
-    `INSERT INTO ${HEARD_FRENCH_TABLE} (playlist_id, type, xtream_id, f, v, n, t) VALUES (?, ?, ?, ?, ?, ?, ?) ` +
-    'ON CONFLICT(playlist_id, type, xtream_id) DO UPDATE SET f = excluded.f, v = excluded.v, n = excluded.n, t = excluded.t';
-
 function heardHere(db: Database.Database, ref: HeardRef): HeardValue | null {
-    const row = preparedOnce(db, HERE_SQL).get(
-        ref.playlistId,
-        ref.type,
-        ref.xtreamId
-    ) as HeardValue | undefined;
+    const row = db
+        .prepare(`SELECT f, v, n, t FROM ${HEARD_FRENCH_TABLE} ${WHERE}`)
+        .get(ref.playlistId, ref.type, ref.xtreamId) as HeardValue | undefined;
     if (row === undefined) return null;
     return { f: row.f !== 0 ? 1 : 0, v: row.v, n: row.n, t: Number(row.t) };
 }
@@ -110,47 +100,11 @@ function heardAsked(value: BackupModuleItem['value']): HeardValue | null {
 }
 
 const accountHere = (db: Database.Database, playlistId: string): boolean =>
-    preparedOnce(db, ACCOUNT_SQL).get(playlistId) !== undefined;
+    db.prepare('SELECT 1 FROM playlists WHERE id = ?').get(playlistId) !==
+    undefined;
 
 const same = (a: HeardValue, b: HeardValue): boolean =>
     a.f === b.f && a.v === b.v && a.n === b.n && a.t === b.t;
-
-/**
- * A title read later on this PC keeps its verdict: the newest reading of the
- * provider's sheet wins, whichever PC made it.
- */
-const staysHere = (here: HeardValue, asked: HeardValue): boolean =>
-    here.t > asked.t || same(here, asked);
-
-/** A title of this PC, as `read` gives it. */
-export interface HeardTitleHere extends HeardValue {
-    readonly type: string;
-    readonly xtream_id: number;
-}
-
-/** Every title of this PC in one read, each by its key in the outbox. */
-export function readHeardTitles(
-    db: Database.Database
-): Map<string, HeardTitleHere> {
-    const titles = new Map<string, HeardTitleHere>();
-    const rows = db
-        .prepare(
-            `SELECT ${keySql('NEW')} AS key, type, xtream_id, f <> 0 AS f, v, n, t FROM ${HEARD_FRENCH_TABLE} NEW`
-        )
-        .all() as (HeardTitleHere & { readonly key: string })[];
-    for (const { key, ...title } of rows) titles.set(key, title);
-    return titles;
-}
-
-/** Whether `apply` would leave this title of `readHeardTitles` as it is. */
-export function heardStaysHere(
-    here: HeardTitleHere | undefined,
-    item: BackupModuleItem
-): boolean {
-    if (here === undefined || item.deleted === true) return false;
-    const asked = heardAsked(item.value);
-    return asked !== null && staysHere(here, asked);
-}
 
 export const BACKUP_HEARD_MODULE: BackupKindModule = {
     kind: 'heard',
@@ -188,11 +142,9 @@ export const BACKUP_HEARD_MODULE: BackupKindModule = {
         const ref = heardRef(item.key);
         if (ref === null) return 'failed';
         if (item.deleted === true) {
-            const gone = preparedOnce(db, DELETE_SQL).run(
-                ref.playlistId,
-                ref.type,
-                ref.xtreamId
-            ).changes;
+            const gone = db
+                .prepare(`DELETE FROM ${HEARD_FRENCH_TABLE} ${WHERE}`)
+                .run(ref.playlistId, ref.type, ref.xtreamId).changes;
             return gone > 0 ? 'applied' : 'unchanged';
         }
         const asked = heardAsked(item.value);
@@ -206,8 +158,14 @@ export const BACKUP_HEARD_MODULE: BackupKindModule = {
                 ...asked,
             });
         const here = heardHere(db, ref);
-        if (here !== null && staysHere(here, asked)) return 'unchanged';
-        preparedOnce(db, WRITE_SQL).run(
+        // A title read later on this PC keeps its verdict: the newest reading
+        // of the provider's sheet wins, whichever PC made it.
+        if (here !== null && (here.t > asked.t || same(here, asked)))
+            return 'unchanged';
+        db.prepare(
+            `INSERT INTO ${HEARD_FRENCH_TABLE} (playlist_id, type, xtream_id, f, v, n, t) VALUES (?, ?, ?, ?, ?, ?, ?) ` +
+                'ON CONFLICT(playlist_id, type, xtream_id) DO UPDATE SET f = excluded.f, v = excluded.v, n = excluded.n, t = excluded.t'
+        ).run(
             ref.playlistId,
             ref.type,
             ref.xtreamId,

@@ -81,7 +81,6 @@ export function pcActivityDb(request: WorkerRequest): PcActivityDb {
                     ...(row.durationSeconds != null
                         ? { durationSeconds: row.durationSeconds }
                         : {}),
-                    ...(row.audioCodec ? { audioCodec: row.audioCodec } : {}),
                     playlistType: 'xtream',
                 },
             });

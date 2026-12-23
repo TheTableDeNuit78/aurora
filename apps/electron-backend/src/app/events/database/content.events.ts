@@ -20,7 +20,6 @@ import {
 } from '../../services/xtream-catalog-update';
 import type {
     ContentMetadataPatch,
-    ProgrammeSearchRequest,
     XtreamCatalogSyncResult,
     XtreamCatalogUpdateRequest,
     XtreamCatalogUpdateTypeOutcome,
@@ -45,22 +44,11 @@ handleWorkerRequest(
     (playlistId: string) => ({ playlistId })
 );
 
-// Idea 57: « À la télé », under the search page's titles.
-handleWorkerRequest(
-    'DB_SEARCH_PROGRAMMES',
-    (request: ProgrammeSearchRequest) => request
-);
-
 handleWorkerRequest(
     'DB_GET_CONTENT',
-    (
-        playlistId: string,
-        type: 'live' | 'movie' | 'series',
-        form?: 'columns'
-    ) => ({
+    (playlistId: string, type: 'live' | 'movie' | 'series') => ({
         playlistId,
         type,
-        ...(form === undefined ? {} : { form }),
     })
 );
 
@@ -209,15 +197,6 @@ handleWorkerRequest(
 );
 
 handleWorkerRequest(
-    'DB_GET_CONTENT_BY_XTREAM_IDS',
-    (
-        xtreamIds: number[],
-        playlistId: string,
-        contentType: 'live' | 'movie' | 'series'
-    ) => ({ xtreamIds, playlistId, contentType })
-);
-
-handleWorkerRequest(
     'DB_SET_CONTENT_METADATA_IF_MISSING',
     (contentId: number, patch?: ContentMetadataPatch) => ({
         contentId,
@@ -231,13 +210,11 @@ handleWorkerRequest(
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden = false,
-        nearly = false
+        excludeHidden = false
     ) => ({
         playlistId,
         searchTerm,
         types,
         excludeHidden,
-        nearly,
     })
 );

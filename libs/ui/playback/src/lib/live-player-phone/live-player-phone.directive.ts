@@ -14,7 +14,6 @@ import {
 import { InlinePlayerLock } from '../portal-inline-player/inline-player-lock';
 import { InlinePlayerMiniLink } from '../portal-inline-player/inline-player-mini-link';
 import { InlinePlayerPhone } from '../portal-inline-player/inline-player-phone';
-import { InlinePlayerPull } from '../portal-inline-player/inline-player-pull';
 import { segmentsEnd } from '../player-controls/controls-timeline';
 import type { PlayerTimelineSegment } from '../player-controls/player-controls.model';
 import {
@@ -26,7 +25,6 @@ import {
     LivePlayerProgramme,
     LivePlayerReading,
     liveMiniView,
-    programmeAfter,
     programmeOnClock,
 } from './live-player-desktop';
 
@@ -107,10 +105,6 @@ export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
     readonly programme = input<LivePlayerProgramme | null>(null, {
         alias: 'livePlayerProgramme',
     });
-    /** The channel's programmes: the big phone player says what comes next. */
-    readonly schedule = input<readonly LivePlayerProgramme[]>([], {
-        alias: 'livePlayerSchedule',
-    });
     /** The guide's offset (minutes), as its own views shift the times. */
     readonly epgOffset = input(0, { alias: 'livePlayerEpgOffset' });
     /** A programme of the archive plays back (catch-up): no « Direct ». */
@@ -130,10 +124,6 @@ export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
         this.archive()
             ? null
             : programmeOnClock(this.programme(), this.epgOffset())
-    );
-    /** 3.35, « Ensuite 20:55 · Météo »: what follows it, by the schedule. */
-    readonly next = computed(() =>
-        programmeAfter(this.schedule(), this.onAir(), this.epgOffset())
     );
 
     readonly phone = new InlinePlayerPhone();
@@ -172,7 +162,6 @@ export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
      * falls in the mini, on close and on the error card; the channel plays on.
      */
     readonly lock = new InlinePlayerLock(() => this.active() && !this.mini());
-    private readonly pull = new InlinePlayerPull(this.lock, () => this.back());
 
     private readonly now = signal(Date.now());
     private readonly reading = signal<LivePlayerReading | null>(null);
@@ -196,11 +185,9 @@ export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
             if (this.active()) {
                 const stopPhone = this.phone.watch(this.miniLink.element);
                 const stopLock = this.lock.watch(this.miniLink.element);
-                const stopPull = this.pull.watch(this.miniLink.element);
                 onCleanup(() => {
                     stopPhone();
                     stopLock();
-                    stopPull();
                 });
             }
         });

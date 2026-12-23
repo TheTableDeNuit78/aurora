@@ -19,7 +19,6 @@ import {
     isSoundlessFilm,
     rememberSoundlessFilm,
     SOUNDLESS_FILMS_KEPT,
-    soundToKeep,
 } from './html-video-audio-relay-sound';
 
 const FILM = 'http://panel.example/movie/u/p/42.mkv';
@@ -740,57 +739,6 @@ describe('HtmlVideoAudioRelay, a film that does not announce its sound (3R-FILM-
         expect(isSoundlessFilm(film(2))).toBe(false);
     });
 
-    // 5-FILM-SON-RETENU-APRES-FERMETURE: the app closed, the session's memory
-    // is gone; the film's row brings the sound the relay read.
-    it('C. tells the sound the relay read, and starts by the relay at once with it after a restart', async () => {
-        const { bridge, answer } = pendingBridge();
-        const { relay } = startFilm(bridge);
-        answer({ ...RELAYED, audioCodecs: ['ac3', 'dts'] });
-        await flush();
-        expect(relay.timeline()).toEqual({
-            offsetSeconds: 600,
-            durationSeconds: 5400,
-            audioCodec: 'ac3',
-        });
-        relay.destroy();
-        forgetSoundlessFilms();
-
-        const { video } = createVideo();
-        const again = createRelay(video, createBridge(), 600).relay;
-        again.watch({ url: FILM });
-        expect(again.openBeforeLoad()).toBe(false);
-        again.watch({ url: FILM, audioCodec: 'ac3' });
-        expect(again.openBeforeLoad()).toBe(true);
-        again.destroy();
-    });
-
-    it.each([
-        // Found soundless by the element: none plays, whatever is listed.
-        ['soundless', undefined, ['mp2', 'ac3'], 'ac3'],
-        ['soundless', undefined, ['mp2'], undefined],
-        // Sent by its row, another day: kept while the file has it, else
-        // what the file has now.
-        ['sent by its row', 'ac3', ['mp2', 'ac3'], 'ac3'],
-        ['sent by its row', 'ac3', ['aac'], 'aac'],
-        // Relayed for its subtitles or a language: it starts as it is.
-        ['played as it is', undefined, ['ac3', 'aac'], 'aac'],
-        ['played as it is', 'aac', ['dts', 'ac3'], 'dts'],
-        ['played as it is', undefined, [], undefined],
-        ['played as it is', undefined, undefined, undefined],
-    ])(
-        'C. keeps the sound that decides the next start (%s, known %p, read %p)',
-        (how, audioCodec, codecs, kept) => {
-            if (how === 'soundless') rememberSoundlessFilm(FILM);
-            expect(
-                soundToKeep(
-                    { url: FILM, audioCodec },
-                    createVideo().video,
-                    codecs
-                )
-            ).toEqual(kept ? { audioCodec: kept } : {});
-        }
-    );
-
     it('C. does not remember a film relayed for its subtitles (its sound plays)', async () => {
         const bridge = {
             ...createBridge(),
@@ -1019,7 +967,6 @@ describe('HtmlVideoAudioRelay film subtitles', () => {
             [40, 42],
         ]);
 
-        french.mode = 'showing';
         relay.seek(630);
         expect(cueTimes(french)).toEqual([[10, 12]]);
         relay.seek(0);

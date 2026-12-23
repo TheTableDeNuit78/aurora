@@ -110,10 +110,8 @@
     }
 }
 
-// The channel's letters (TF1, DA1) centred in the slot when it has no logo, or
-// while its logo is on its way.
-.channel-logo-fallback,
-.channel-logo-waiting {
+// The channel's letters (TF1, DA1) centred in the slot when it has no logo.
+.channel-logo-fallback {
     position: absolute;
     inset: 0;
     display: grid;
@@ -127,27 +125,6 @@
 
     .compact & {
         font-size: 12px;
-    }
-}
-
-// After 300 ms, as a poster's letters: a logo already on the disk comes before,
-// and nothing flashes while the list scrolls. By `visibility`, not `opacity`:
-// each new row would take a layer of its own for that time.
-.channel-logo-waiting {
-    animation: channel-logo-waiting-in 0s 300ms both;
-
-    &::before {
-        content: attr(data-initials);
-    }
-
-    .channel-logo.is-loaded + & {
-        display: none;
-    }
-}
-
-@keyframes channel-logo-waiting-in {
-    from {
-        visibility: hidden;
     }
 }
 
@@ -246,20 +223,6 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 10px;
-}
-
-// Idea 50: what the channel really sent, a column before the times, whole:
-// the bar gives it its room.
-.epg-timeline--seen {
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
-}
-
-.channel-name-row .epg-seen {
-    flex-shrink: 0;
-}
-
-.epg-placeholder .epg-seen {
-    margin-inline-end: 8px;
 }
 
 .epg-time {
@@ -409,10 +372,6 @@
         gap: 5px;
     }
 
-    .epg-timeline--seen {
-        grid-template-columns: auto auto minmax(24px, 1fr);
-    }
-
     .epg-time:last-child {
         display: none;
     }
@@ -447,8 +406,7 @@
         grid-template-columns: minmax(24px, 1fr);
     }
 
-    .channel-list-item:not(.compact) .epg-time:first-child,
-    .channel-list-item:not(.compact) .epg-seen + .epg-time {
+    .channel-list-item:not(.compact) .epg-time:first-child {
         display: none;
     }
 
@@ -525,8 +483,7 @@
         vertical-align: 1px;
         border-radius: 999px;
         background: var(--app-live-color, #ff5d67);
-        // Three beats, then lit and still (as Direct's tiles).
-        animation: channel-live-dot 1.6s ease-in-out 3;
+        animation: channel-live-dot 1.6s ease-in-out infinite;
     }
 
     @media (prefers-reduced-motion: reduce) {

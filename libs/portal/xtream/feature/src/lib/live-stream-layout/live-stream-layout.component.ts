@@ -60,7 +60,7 @@ import {
     LiveEpgPanelState,
     persistLiveEpgPanelState,
     persistPortalChannelSortMode,
-    injectListSearchTerm,
+    queryParamSignal,
     restoreLiveEpgPanelState,
     restorePortalChannelSortMode,
 } from '@iptvnator/portal/shared/util';
@@ -127,14 +127,9 @@ import {
     type PlaybackDiagnosticCode,
 } from '@iptvnator/playback/util';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
-import { askPlaceAhead } from '../account-full/ask-place-ahead';
 import { XtreamStreamFailoverService } from './xtream-stream-failover.service';
 import { LiveStartSlowNotice } from './live-start-slow-notice';
 import { injectLiveSessionFailures } from './live-session-failures';
-import {
-    injectSeenQualityText,
-    injectSeenQualityWatch,
-} from './live-seen-quality';
 import { injectXtreamRecentHistory } from '../xtream-recent-history';
 import { injectXtreamGridFavorites } from '../xtream-grid-favorites';
 import { createXtreamLiveCategoryNames } from '../xtream-catalog-category-names';
@@ -323,11 +318,9 @@ export class LiveStreamLayoutComponent
             this.epgPreferences.enabled() && this.runtime.supportsProviderEpg
         );
     }
-    /**
-     * The word typed over the list: read in the address, it held back for
-     * 0.3 s a word erased or replaced (5-DIRECT-MOT-EFFACE-ATTEND-F3).
-     */
-    readonly workspaceSearchTerm = injectListSearchTerm(this.route);
+    readonly workspaceSearchTerm = queryParamSignal(this.route, 'q', (value) =>
+        (value ?? '').trim()
+    );
     // A search from the live root no longer opens the list on the left: the
     // tiles are filtered where they are, as the old Direct did (C70 A). A
     // category keeps the page too, its tiles filtered (C63 A, Hugo 18 Nov
@@ -448,8 +441,6 @@ export class LiveStreamLayoutComponent
     readonly liveView = createLiveTilesView();
     /** What the player saw of the channels he started here (C179, C236 a). */
     private readonly liveStarts = injectLiveSessionFailures();
-    /** Idea 50: what each channel watched here really sent, on its tile. */
-    readonly seenQualityText = injectSeenQualityText();
     /**
      * C179 (Hugo, 29 Nov 2026 at 02:27: « s'il y a déjà une personne dessus,
      * mettre du coup le message. Pour dire qu'il y a quelqu'un sur le
@@ -551,11 +542,6 @@ export class LiveStreamLayoutComponent
             ? this.panelPlayback()
             : null;
     });
-    /** Idea 50: reads it on the picture of the channel playing. */
-    private readonly seenQualityWatch = injectSeenQualityWatch(
-        this.inlinePlayerElement,
-        this.activePlayback
-    );
     private readonly activeLiveItemId = signal<number | null>(null);
     private readonly activeGuideItem = signal<XtreamLiveChannelItem | null>(
         null
@@ -686,13 +672,6 @@ export class LiveStreamLayoutComponent
     });
 
     constructor() {
-        // The first channel's place, asked before its click — one clicked on
-        // the Accueil too, as Direct opens for it; nothing while one plays.
-        askPlaceAhead({
-            playlist: this.xtreamStore.currentPlaylist,
-            startable: signal(true),
-            channels: true,
-        });
         // S2-3a (Hugo, 28 Nov 2026 at 20:32: « quand je suis dans le
         // direct, je clique sur un direct et que je fais bouton de souris,
         // bah, ça me remet dans le direct et non pas dans Serie ou autre »):
@@ -899,21 +878,6 @@ export class LiveStreamLayoutComponent
             this.xtreamStore.setSelectedItem(
                 item as unknown as Record<string, unknown>
             );
-            // Idea 57: found on « À la télé », still to come.
-            const programme = this.liveAutoOpenState.pendingProgramme();
-            if (programme) {
-                const request = this.tuneRequests.current();
-                this.guide.openAt(
-                    {
-                        channelId: String(item.xtream_id),
-                        channelName: programme.channel,
-                        program: programme,
-                    },
-                    () =>
-                        this.activeLiveItemId() === item.xtream_id &&
-                        this.tuneRequests.isCurrent(request)
-                );
-            }
             this.liveAutoOpenState.clearPendingItem();
             this.liveAutoOpenState.clearHistoryState();
         });
@@ -1189,11 +1153,6 @@ export class LiveStreamLayoutComponent
         const account = this.xtreamStore.currentPlaylist();
         if (!item || !account || this.panelCatchupProgram()) return;
         this.liveStarts.playing(account, item);
-        this.seenQualityWatch.started({
-            accountId: account.id,
-            channelId: item.xtream_id,
-            playback,
-        });
         // The versions that died before this one: the next click on the
         // channel starts the one that plays at once, without losing on them
         // the seconds they just took (3R-JUMELLES-MORTES-WARN).
@@ -1314,10 +1273,7 @@ export class LiveStreamLayoutComponent
             !playback?.streamUrl ||
             !item ||
             !account ||
-            this.panelCatchupProgram() ||
-            // The PC locked or asleep, its window hidden: another version
-            // would speak by itself (3R-DIRECT-EN-PAUSE-REPART-SEUL-F8).
-            this.inlinePlayer()?.pausedByAurora()
+            this.panelCatchupProgram()
         ) {
             // Nothing takes over: the spinner kept since « Compte plein »
             // goes (3R-CASE-ROND-SONDE).
@@ -1737,24 +1693,10 @@ export class LiveStreamLayoutComponent
      * channels, or none playing in the list: the key then does what it did.
      */
     zapChannel(direction: PlayerChannelZapDirection): boolean {
-        if (!this.canZap()) return false;
+        if (this.activePlayback()?.isLive === false) return false;
+        if (this.getVisibleChannels().length < 2) return false;
         return this.handleRemoteChannelChange(
             direction === 'next' ? 'down' : 'up'
-        );
-    }
-
-    /** `zapChannel` has a channel to tune (idea 2). */
-    canZap(): boolean {
-        if (this.activePlayback()?.isLive === false) return false;
-        const channels = this.channelNavigation.remoteChannels();
-        return (
-            channels.length > 1 &&
-            !!getAdjacentChannelItem(
-                channels,
-                this.selectedLiveItem()?.xtream_id,
-                'down',
-                (item) => item.xtream_id
-            )
         );
     }
 

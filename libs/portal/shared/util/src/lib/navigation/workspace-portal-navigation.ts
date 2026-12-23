@@ -1,5 +1,4 @@
 import {
-    type EpgProgram,
     extractStalkerItemId,
     PortalActivityType,
     PortalFavoriteItem,
@@ -201,8 +200,6 @@ export function buildXtreamNavigationTarget(params: {
     itemId?: string | number | null;
     title?: string;
     imageUrl?: string | null;
-    /** Idea 57: a channel's programme still to come, the guide opens on it. */
-    programme?: EpgProgram;
 }): WorkspaceNavigationTarget {
     const link = buildXtreamItemLink(params);
     const routeType = toXtreamRouteType(params.type);
@@ -228,9 +225,6 @@ export function buildXtreamNavigationTarget(params: {
             openXtreamLivePlaylistId: params.playlistId,
             openXtreamLiveTitle: params.title || '',
             openXtreamLivePoster: params.imageUrl || '',
-            ...(params.programme
-                ? { openXtreamLiveProgramme: params.programme }
-                : {}),
         },
     };
 }

@@ -25,7 +25,6 @@ import {
 } from '../player-controls';
 import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-player/series-playback-navigation-controls.component';
 import { HtmlVideoPlayerComponent } from './html-video-player.component';
-import { SlowPlaybackNoticeComponent } from './slow-playback-notice.component';
 
 describe('HtmlVideoPlayerComponent', () => {
     let component: HtmlVideoPlayerComponent;
@@ -240,29 +239,6 @@ describe('HtmlVideoPlayerComponent', () => {
         expect(loadSpy.mock.invocationCallOrder[1]).toBeLessThan(
             playSpy.mock.invocationCallOrder[1]
         );
-    });
-
-    it('watches its own picture for a stutter, quiet while another word is up (idea 198)', () => {
-        const find = () =>
-            fixture.debugElement.query(
-                By.directive(SlowPlaybackNoticeComponent)
-            );
-        // Nothing chosen yet, nothing to watch.
-        expect(find()).toBeNull();
-        fixture.componentRef.setInput('channel', TEST_CHANNEL);
-        fixture.detectChanges();
-        const notice = find().componentInstance as SlowPlaybackNoticeComponent;
-        expect(notice.video()).toBe(component.videoPlayer.nativeElement);
-        expect(notice.address()).toBe(TEST_CHANNEL.url);
-        expect(notice.quiet()).toBe(false);
-
-        fixture.componentRef.setInput('reconnecting', true);
-        fixture.detectChanges();
-        expect(notice.quiet()).toBe(true);
-        fixture.componentRef.setInput('reconnecting', false);
-        fixture.componentRef.setInput('interactionEnabled', false);
-        fixture.detectChanges();
-        expect(notice.quiet()).toBe(true);
     });
 
     describe('C329 a: a sound the provider announces as dropped', () => {
@@ -714,9 +690,9 @@ describe('HtmlVideoPlayerComponent', () => {
         video.dispatchEvent(new Event('playing'));
         (
             component as unknown as {
-                hls: { handleError: (url: string, data: ErrorData) => void };
+                handleHlsError: (url: string, data: ErrorData) => void;
             }
-        ).hls.handleError('https://example.com/live/playlist.m3u8', {
+        ).handleHlsError('https://example.com/live/playlist.m3u8', {
             type: ErrorTypes.NETWORK_ERROR,
             details: ErrorDetails.MANIFEST_LOAD_ERROR,
             fatal: true,
@@ -754,14 +730,12 @@ describe('HtmlVideoPlayerComponent', () => {
         try {
             (
                 component as unknown as {
-                    hls: {
-                        handleManifestParsed: (
-                            url: string,
-                            data: ManifestParsedData
-                        ) => void;
-                    };
+                    handleHlsManifestParsed: (
+                        url: string,
+                        data: ManifestParsedData
+                    ) => void;
                 }
-            ).hls.handleManifestParsed(
+            ).handleHlsManifestParsed(
                 'https://example.com/live/playlist.m3u8',
                 {
                     levels: [{ audioCodec: 'ac-3', videoCodec: 'avc1.64001f' }],
@@ -798,14 +772,12 @@ describe('HtmlVideoPlayerComponent', () => {
             expect(() =>
                 (
                     component as unknown as {
-                        hls: {
-                            handleManifestParsed: (
-                                url: string,
-                                data: ManifestParsedData
-                            ) => void;
-                        };
+                        handleHlsManifestParsed: (
+                            url: string,
+                            data: ManifestParsedData
+                        ) => void;
                     }
-                ).hls.handleManifestParsed(
+                ).handleHlsManifestParsed(
                     'https://example.com/live/playlist.m3u8',
                     {
                         levels: [
@@ -831,9 +803,9 @@ describe('HtmlVideoPlayerComponent', () => {
 
         (
             component as unknown as {
-                hls: { handleError: (url: string, data: ErrorData) => void };
+                handleHlsError: (url: string, data: ErrorData) => void;
             }
-        ).hls.handleError('https://example.com/live/playlist.m3u8', {
+        ).handleHlsError('https://example.com/live/playlist.m3u8', {
             type: ErrorTypes.NETWORK_ERROR,
             details: ErrorDetails.FRAG_LOAD_ERROR,
             fatal: false,
@@ -860,9 +832,9 @@ describe('HtmlVideoPlayerComponent', () => {
 
         (
             component as unknown as {
-                hls: { handleError: (url: string, data: ErrorData) => void };
+                handleHlsError: (url: string, data: ErrorData) => void;
             }
-        ).hls.handleError('https://example.com/live/playlist.m3u8', {
+        ).handleHlsError('https://example.com/live/playlist.m3u8', {
             type: ErrorTypes.NETWORK_ERROR,
             details: ErrorDetails.MANIFEST_LOAD_ERROR,
             fatal: true,

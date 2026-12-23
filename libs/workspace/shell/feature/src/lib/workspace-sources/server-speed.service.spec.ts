@@ -5,7 +5,7 @@ import {
     DownloadSpeedTestService,
 } from '@iptvnator/services';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
-import { PlayingAnywhereService } from '@iptvnator/ui/playback/playing-anywhere';
+import { PlayingAnywhereService } from '@iptvnator/ui/playback/playing-streams';
 import { AccountFactsService } from './account-facts.service';
 import { ServerSpeedService } from './server-speed.service';
 
