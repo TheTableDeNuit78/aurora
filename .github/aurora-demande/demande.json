@@ -1,7 +1,8 @@
 {
  "source": "f4372eaab549ad613b36164e50ccc647d249e67f",
  "lots": [
-  "écran seul, la photo de f1-plateformes-0832"
+  "écran seul, la photo de f1-plateformes-0832",
+  "plateformes-ecran.json"
  ],
  "base": "35e614969454590ae6479bb3fd8d5ee20f64347f",
  "copie": "f1",
@@ -20,10 +21,5 @@
    ]
   }
  ],
- "fausses": [],
- "petits": {
-  "verts": [],
-  "fausses": [],
-  "formes": []
- }
+ "fausses": []
 }
