@@ -71,7 +71,6 @@ function searchService(
                     supportsProviderEpg: isElectron,
                     supportsStartupWindowMode: isElectron,
                     supportsPortalConnectivityGuard: isElectron,
-                    supportsWaitDuringGames: isElectron,
                 } satisfies Pick<
                     RuntimeCapabilitiesService,
                     | 'isElectron'
@@ -81,7 +80,6 @@ function searchService(
                     | 'supportsProviderEpg'
                     | 'supportsStartupWindowMode'
                     | 'supportsPortalConnectivityGuard'
-                    | 'supportsWaitDuringGames'
                 >,
             },
             {

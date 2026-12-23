@@ -52,6 +52,9 @@ export class StubGridListComponent {
     readonly auroraTiles = input(false);
     /** One row per channel, the old list view (direct.md § 6 point 5). */
     readonly listRows = input(false);
+    /** What the window holds first, then the rest (5-DIRECT-F5). */
+    readonly firstScreenFirst = input(false);
+    readonly filling = signal(false);
     readonly countryScope = input<readonly object[] | null>(null);
     readonly countryLanguage = input('en');
     /** The tiles' stars (C68 A). */

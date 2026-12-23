@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
+@@ -287,7 +287,7 @@ export class WorkspaceShellXtreamImportService {
+             // stays for the whole wait.
+             const mayCover =
+                 asked ||
+-                ((isJustAdded || this.xtreamStore.isFirstImport()) &&
++                ((isJustAdded || due) &&
+                     this.isShownPageWaiting());
+             const isOver = !this.isBarWorking() && !this.isRingDue();
+             untracked(() => {

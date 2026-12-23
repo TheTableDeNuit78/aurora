@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.ts
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.ts
+@@ -181,7 +181,7 @@ export class WorkspaceShellHeaderComponent {
+     /** Everything else that moves the controls; recorded, not slid. */
+     readonly controlsLayoutKey = computed(
+         () =>
+-            `${this.isSettingsRoute()}|${this.hasNoPlaylists()}|${this.searchOwnedByPage()}|${this.searchPageLoupe()}|${this.headerSidebarToggle() !== null}|${this.shownShortcut() !== null}|${this.shownWorkRing() !== null}`
++            `${this.isSettingsRoute()}|${this.hasNoPlaylists()}|${this.searchOwnedByPage()}|${this.searchPageLoupe()}|${this.headerSidebarToggle() !== null}|${this.shownShortcut() !== null}`
+     );
+ 
+     readonly backRequested = output<void>();

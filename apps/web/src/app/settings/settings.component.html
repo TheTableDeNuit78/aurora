@@ -122,7 +122,12 @@
                         />
                     }
                     @case ('dashboard') {
-                        <app-settings-dashboard-section [form]="settingsForm" />
+                        <app-settings-dashboard-section
+                            [form]="settingsForm"
+                            (railOrderChange)="
+                                form.selectDashboardRailOrder($event)
+                            "
+                        />
                     }
                     @case ('tmdb') {
                         <app-settings-tmdb-section [form]="settingsForm" />
@@ -188,7 +193,6 @@
                             [supportsPortalConnectivityGuard]="
                                 supportsPortalConnectivityGuard
                             "
-                            [supportsWaitDuringGames]="supportsWaitDuringGames"
                             [supportsStartupWindowMode]="
                                 supportsStartupWindowMode
                             "

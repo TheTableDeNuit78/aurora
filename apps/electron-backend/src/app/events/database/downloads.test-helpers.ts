@@ -132,9 +132,6 @@ export async function setupDownloadsEventsHarness(): Promise<void> {
     jest.doMock('../../database/connection', () => ({
         getDatabase: mockGetDatabase,
     }));
-    jest.doMock('../../services/moved-pictures', () => ({
-        pictureAddress: (url: string) => url,
-    }));
     jest.doMock('./download-file-path', () => ({
         getPartialDownloadPath: (filePath: string) => `${filePath}.part`,
         removePartialDownloadFile: mockRemovePartialDownloadFile,

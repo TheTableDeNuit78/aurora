@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
+@@ -252,7 +252,7 @@ export class WorkspaceShellXtreamImportService {
+             if (working === this.isRingDue()) return;
+             const timer = setTimeout(() => {
+                 this.ringShownAt = Date.now();
+-                this.isRingDue.set(working);
++                if (working) this.isRingDue.set(true);
+             }, AURORA_LOADING_SCREEN_DELAY_MS);
+             onCleanup(() => clearTimeout(timer));
+         });

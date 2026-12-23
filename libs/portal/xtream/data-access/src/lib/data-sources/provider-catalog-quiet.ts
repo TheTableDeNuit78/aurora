@@ -18,25 +18,7 @@ export function onMobileData(): boolean {
     return connection?.type === 'cellular' || connection?.saveData === true;
 }
 
-/**
- * Both at the same moment: no finger on the page for {@link UNTOUCHED_MS}, and
- * nothing plays. What plays is asked last: a film he launches during these
- * seconds is then watched without a finger, and the lists would come under its
- * start.
- */
-export async function untouched(
-    nothingPlays: () => Promise<void>
-): Promise<void> {
-    for (;;) {
-        await noFinger();
-        const asked = Date.now();
-        await nothingPlays();
-        // At once when nothing plays. After a film, his finger is back.
-        if (Date.now() - asked < UNTOUCHED_MS) return;
-    }
-}
-
-function noFinger(): Promise<void> {
+export function untouched(): Promise<void> {
     return new Promise((resolve) => {
         const listening = { capture: true, passive: true };
         const still = () => {

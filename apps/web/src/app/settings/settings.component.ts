@@ -217,7 +217,6 @@ export class SettingsComponent
     readonly supportsStartupWindowMode = this.runtime.supportsStartupWindowMode;
     readonly supportsPortalConnectivityGuard =
         this.runtime.supportsPortalConnectivityGuard;
-    readonly supportsWaitDuringGames = this.runtime.supportsWaitDuringGames;
 
     /** Settings form object */
     readonly settingsForm = this.form.form;

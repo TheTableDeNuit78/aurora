@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
+@@ -295,7 +295,7 @@ export class WorkspaceShellXtreamImportService {
+                 if (providerWait) {
+                     if (state === 'hidden' && due && mayCover) {
+                         this.auroraLoadingShownAt.set(
+-                            asked ? this.ringShownAt : Date.now()
++                            Date.now()
+                         );
+                         this.auroraScreenState.set('loading');
+                     } else if (state === 'ready') {

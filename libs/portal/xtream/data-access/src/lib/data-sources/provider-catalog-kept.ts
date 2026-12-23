@@ -292,8 +292,9 @@ async function askAgain(
     lists: FollowedLists
 ): Promise<void> {
     const { playlistId, type } = lists;
-    // Neither the film, nor its connection, nor his finger is disturbed.
-    await untouched(owner.catalogReloadGate);
+    // Nothing plays: neither the film nor its connection is disturbed.
+    await owner.catalogReloadGate();
+    await untouched();
     // The Wi-Fi may have gone during a whole film.
     if (!isDue(lists)) return;
     const playlist = await owner.getPlaylist(playlistId);

@@ -4,7 +4,6 @@ import type {
 } from '../database/operations/xtream-series-backdrop-fill';
 import { requestWithValidatedRedirects } from '../util/validated-axios';
 import { databaseWorkerClient } from './database-worker-client';
-import { whenGameOver } from './game/game-mode';
 import { SeriesBackdropFill } from './series-backdrop-fill.service';
 
 /** The app's fill of the series' list backdrops (C158 a): its timer, worker and network. */
@@ -70,8 +69,8 @@ export function startSeriesBackdropFill(): void {
     filling = current;
     startTimer = setTimeout(() => {
         startTimer = null;
-        void whenGameOver()
-            .then(() => current.run())
+        void current
+            .run()
             .catch((error) =>
                 console.error('[Series backdrops] Fill failed:', error)
             );

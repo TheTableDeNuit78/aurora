@@ -412,9 +412,6 @@
             "ERROR_PASSWORD_TIMEOUT": "Firebase ne répond pas : rien n'a changé, ton mot de passe actuel reste le bon.",
             "ERROR_UNKNOWN": "Ça n'a pas marché : réessaie."
         },
-        "CARD_GAMES": "Pendant un jeu",
-        "WAIT_DURING_GAMES": "Attendre la fin de tes parties",
-        "WAIT_DURING_GAMES_DESCRIPTION": "Quand tu joues, tes téléchargements se mettent en pause, puis repartent seuls à la fin de la partie ; la mise à jour de tes comptes et de ton guide attend aussi.",
         "PORTAL_CONNECTIONS": "Connexions aux portails",
         "PORTAL_CONNECTIVITY_GUARD": "Suspendre les requêtes aux portails indisponibles",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Après plusieurs échecs de connexion, suspendre les nouvelles requêtes de tes comptes pendant 30 secondes. Essaie de désactiver cette option si un portail devient indisponible par intermittence. Prend effet après enregistrement, sans redémarrage.",
@@ -733,6 +730,8 @@
         "DASHBOARD_RAIL_TMDB_RECOMMENDATIONS_DESCRIPTION": "Afficher des recommandations basées sur les films et séries récemment regardés, mises en correspondance avec tes bibliothèques. Nécessite l'activation des métadonnées TMDB.",
         "DASHBOARD_RAIL_XTREAM_ADDED": "Ajoutés récemment sur Xtream",
         "DASHBOARD_RAIL_XTREAM_ADDED_DESCRIPTION": "Afficher les films, séries et chaînes Xtream les plus récents.",
+        "DASHBOARD_RAIL_ORDER": "Ordre des rangées",
+        "DASHBOARD_RAIL_ORDER_DESCRIPTION": "Choisis ce qui vient en premier sur l’Accueil. Une rangée éteinte garde sa place.",
         "VOD_AUTO_FAILOVER": "Changer de source automatiquement en cas d'erreur de lecture",
         "VOD_AUTO_FAILOVER_DESCRIPTION": "Lorsqu'un film ne parvient pas à démarrer et que le même film existe dans une autre source, bascule automatiquement vers celle-ci en conservant la position de lecture. Désactivé par défaut ; le changement est toujours annoncé, car une autre source peut proposer un doublage différent.",
         "PREFERRED_AUDIO_LANGUAGE": "Langue audio préférée",
@@ -1963,7 +1962,7 @@
             }
         },
         "FIND_FILE": {
-            "ACTION": "Retrouver le fichier…",
+            "ACTION": "Retrouver…",
             "ARIA": "Retrouver le fichier de {{title}}",
             "FOUND_ONE": "Fichier retrouvé : il est dans « Sur le disque »",
             "FOUND_OTHER": "{{count}} fichiers retrouvés : ils sont dans « Sur le disque »",
@@ -2096,7 +2095,6 @@
             "NOT_FOUND": "Ton fournisseur ne trouve pas ce fichier. Réessaie plus tard.",
             "NOT_A_FILM": "Ton fournisseur a envoyé un message au lieu de la vidéo. Vérifie ton compte, puis réessaie.",
             "UNREACHABLE": "Ton fournisseur ne répond pas. Vérifie ta connexion, puis réessaie.",
-            "GAME_RUNNING": "Tu joues : il partira à la fin de ta partie.",
             "ACCOUNT_IN_USE": "Ton compte est occupé, ou il compte encore ta dernière lecture (environ 5 min). Il partira tout seul.",
             "ARCHIVE": "L’archive n’est pas arrivée en entier : connexion coupée, émission plus disponible ou disque plein. Réessaie."
         },
@@ -2479,6 +2477,7 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} : {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "Arrêter la synchronisation",
             "XTREAM_IMPORT_CANCELLING": "Arrêt de la synchronisation…",
+            "UPDATING": "Mise à jour en cours…",
             "XTREAM_REFRESH_COLLECTING_DATA": "Préservation des données de ta bibliothèque...",
             "XTREAM_REFRESH_DELETING_CONTENT": "Suppression des flux en cache...",
             "XTREAM_REFRESH_DELETING_CATEGORIES": "Suppression des catégories en cache...",

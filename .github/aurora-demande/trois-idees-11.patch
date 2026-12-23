@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/aurora-loading-screen.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/aurora-loading-screen.ts
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/aurora-loading-screen.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/aurora-loading-screen.ts
+@@ -115,7 +115,7 @@ export function buildAuroraLoadingSteps(
+     const preparingNow = input.preparing && !input.ready;
+     const typeDone = (type: ContentType): boolean =>
+         input.ready ||
+-        (!preparingNow &&
++        (true &&
+             input.activeType !== type &&
+             (input.loadStates[type] === 'ready' ||
+                 (input.inOrder && IMPORT_ORDER.indexOf(type) < activeIndex)));

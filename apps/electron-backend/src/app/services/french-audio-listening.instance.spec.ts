@@ -27,7 +27,6 @@ jest.mock('../util/validated-axios', () => ({
 jest.mock('./tmdb-original-language', () => ({
     tmdbOriginalLanguage: jest.fn(),
 }));
-jest.mock('./game/game-mode', () => ({ whenGameOver: jest.fn() }));
 
 import App from '../app';
 import { requestWithValidatedRedirects } from '../util/validated-axios';
@@ -43,12 +42,10 @@ import {
     startFrenchAudioListening,
     stopFrenchAudioListening,
 } from './french-audio-listening.instance';
-import { whenGameOver } from './game/game-mode';
 import { tmdbOriginalLanguage } from './tmdb-original-language';
 
 const request = databaseWorkerClient.request as jest.Mock;
 const fetchSheet = requestWithValidatedRedirects as jest.Mock;
-const gameOver = jest.mocked(whenGameOver);
 
 const ACCOUNT = {
     playlistId: 'pl-1',
@@ -86,7 +83,6 @@ describe('the French-sound listening of the app (C142 a)', () => {
         mockOwn.request.mockReset().mockResolvedValue([]);
         mockOwn.shutdown.mockReset().mockResolvedValue(undefined);
         fetchSheet.mockReset();
-        gameOver.mockReset().mockResolvedValue(false);
         mockSend.mockReset();
         (App as { mainWindow: unknown }).mainWindow = mockWindow;
         delete process.env['IPTVNATOR_E2E_DATA_DIR'];
@@ -204,41 +200,6 @@ describe('the French-sound listening of the app (C142 a)', () => {
                 ([operation]) => operation === 'DB_WRITE_HEARD_FRENCH'
             )
         ).toBe(false);
-    });
-
-    it('waits for the end of a game, before a pass and between two titles (idea 148)', async () => {
-        const waiting: ((waited: boolean) => void)[] = [];
-        gameOver.mockImplementation(
-            () => new Promise((resolve) => waiting.push(resolve))
-        );
-        const endGame = () =>
-            waiting.splice(0).forEach((resolve) => resolve(true));
-        answer([
-            {
-                ...ACCOUNT,
-                candidates: [12, 13, 14, 15].map((xtreamId) => ({
-                    type: 'movie',
-                    xtreamId,
-                    title: `NL - ${xtreamId}`,
-                    step: 2,
-                })),
-            },
-        ]);
-        fetchSheet.mockResolvedValue({ status: 200, data: { info: {} } });
-
-        startFrenchAudioListening();
-        await jest.advanceTimersByTimeAsync(5 * 60_000);
-        expect(candidateCalls()).toHaveLength(0);
-
-        endGame();
-        await jest.advanceTimersByTimeAsync(5 * 60_000);
-        expect(candidateCalls()).toHaveLength(1);
-        // Another game: each of the two lanes ends its own sheet.
-        expect(fetchSheet).toHaveBeenCalledTimes(2);
-
-        endGame();
-        await jest.advanceTimersByTimeAsync(5 * 60_000);
-        expect(fetchSheet).toHaveBeenCalledTimes(4);
     });
 
     it('starts nothing in an e2e run', async () => {

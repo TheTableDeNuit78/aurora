@@ -325,37 +325,6 @@
         </div>
     </section>
 
-    @if (supportsWaitDuringGames()) {
-        <section class="settings-section" data-test-id="games-setting">
-            <div class="settings-section__header">
-                <h3>{{ 'SETTINGS.CARD_GAMES' | translate }}</h3>
-            </div>
-            <div class="settings-card">
-                <div class="setting-item" data-setting-id="wait-during-games">
-                    <div class="setting-item__meta">
-                        <h4 id="wait-during-games-label">
-                            {{ 'SETTINGS.WAIT_DURING_GAMES' | translate }}
-                        </h4>
-                        <p id="wait-during-games-description">
-                            {{
-                                'SETTINGS.WAIT_DURING_GAMES_DESCRIPTION'
-                                    | translate
-                            }}
-                        </p>
-                    </div>
-                    <div class="setting-item__control setting-item__toggle">
-                        <mat-slide-toggle
-                            formControlName="waitDuringGames"
-                            aria-labelledby="wait-during-games-label"
-                            aria-describedby="wait-during-games-description"
-                            data-test-id="wait-during-games-toggle"
-                        ></mat-slide-toggle>
-                    </div>
-                </div>
-            </div>
-        </section>
-    }
-
     @if (supportsPortalConnectivityGuard()) {
         <section
             class="settings-section"
