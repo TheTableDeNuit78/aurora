@@ -102,6 +102,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     readonly interactionEnabled = input(true);
     /** « Reconnexion… » shows: the film comes back, in full screen as it was. */
     readonly reconnecting = input(false);
+    /** IDEE-160: a paused download waits for this film's place. */
+    readonly placeAwaited = input(false);
     /** Asked before a cut stream opens again (`PlaceBeforeRestart`). */
     readonly askPlace = input<AskPlaceBeforeRestart | null>(null);
     readonly showCaptions = input(false);
@@ -131,7 +133,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     @Output() nextEpisodeRequested = new EventEmitter<void>();
     /** The stream stopped on the network and starts again on the same URL. */
     @Output() playbackReconnecting = new EventEmitter<void>();
-    /** The phone app, hidden, closed the channel: its place may be taken. */
+    /** The phone app hid, or a paused channel was cut: its place may go. */
     @Output() connectionLetGo = new EventEmitter<void>();
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
@@ -162,6 +164,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         emitPlaybackIssue: (issue) => this.emitPlaybackIssue(issue),
         onReconnecting: () => this.playbackReconnecting.emit(),
         askPlace: () => this.askPlace(),
+        paused: () => this.getVideoSession().pausedByHand(),
+        onHeld: () => this.connectionLetGo.emit(),
     };
     /** hls.js, back after a fatal error (H26-5-1). */
     private readonly hls = new HtmlVideoHls(this.engineConfig);
@@ -260,6 +264,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         if (changes['channel'] && changes['channel'].currentValue) {
             this.playChannel(changes['channel'].currentValue);
         }
+        if (changes['placeAwaited'])
+            this.getVideoSession().placeAwaited(this.placeAwaited());
         if (changes['isLive'] || changes['showCaptions']) {
             this.controlsBridge?.refreshInputs();
             this.captionTracks?.refreshInputs();

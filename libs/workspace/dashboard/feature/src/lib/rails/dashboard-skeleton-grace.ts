@@ -20,7 +20,7 @@ import {
  */
 export const DASHBOARD_RAIL_SKELETON_GRACE_MS = 300;
 
-/** One rail. */
+/** One rail, in template order. */
 export interface DashboardRailSkeletonEntry {
     /** True while this rail's data is loading and a skeleton would help. */
     readonly loading: () => boolean;
@@ -41,31 +41,22 @@ export interface DashboardRailSkeletonEntry {
  * Once shown, a skeleton stays until its rail stops loading, so skeletons do
  * not disappear in a cascade when the first real rail arrives.
  *
- * "Below" is read in `order` when the question comes up (idea 195: the rails
- * stand in the order he chose); without it, the order of `entries`.
- *
  * Must be created in an injection context; timers are cleared on destroy.
  */
 export function createRailSkeletonGates<Key extends string>(
     entries: readonly (readonly [Key, DashboardRailSkeletonEntry])[],
-    graceMs = DASHBOARD_RAIL_SKELETON_GRACE_MS,
-    order: () => readonly Key[] = () => entries.map(([key]) => key)
+    graceMs = DASHBOARD_RAIL_SKELETON_GRACE_MS
 ): Record<Key, Signal<boolean>> {
     const gates = {} as Record<Key, Signal<boolean>>;
-    const byKey = new Map(entries);
     const timers = new Set<ReturnType<typeof setTimeout>>();
     inject(DestroyRef).onDestroy(() => {
         timers.forEach(clearTimeout);
         timers.clear();
     });
 
-    entries.forEach(([key, entry]) => {
-        const renderedBelow = () => {
-            const keys = order();
-            return keys
-                .slice(keys.indexOf(key) + 1)
-                .some((other) => byKey.get(other)?.rendered());
-        };
+    entries.forEach(([key, entry], index) => {
+        const below = entries.slice(index + 1).map(([, other]) => other);
+        const renderedBelow = () => below.some((other) => other.rendered());
         const shown = signal(false);
         let timer: ReturnType<typeof setTimeout> | null = null;
         const stopTimer = () => {

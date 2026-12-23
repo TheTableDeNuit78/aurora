@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+index fe83ee4..1a4d0db 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+@@ -276,7 +276,6 @@ export class WebPlayerViewComponent implements OnDestroy {
+             this.noteAnswer();
+             // A film's screen would start its next source. Direct, whose
+             // spinner this failure ends, asks `pausedByAurora` itself.
+-            if (this.pausedByAurora() && !this.resolvedIsLive()) return;
+             this.playbackFailed.emit(code);
+         },
+         tryCutRestart: (issue) => this.cuts.take(issue),
