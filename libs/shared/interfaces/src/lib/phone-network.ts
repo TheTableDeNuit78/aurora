@@ -6,8 +6,17 @@ interface BrowserConnection {
     readonly saveData?: boolean;
 }
 
+/** The PC's own server reads this library too: it has no `navigator` type. */
+interface BrowserNetwork {
+    readonly onLine?: boolean;
+    readonly connection?: BrowserConnection;
+}
+
+const browserNetwork = (): BrowserNetwork | undefined =>
+    (globalThis as { navigator?: BrowserNetwork }).navigator;
+
 const browserConnection = (): BrowserConnection | undefined =>
-    (navigator as Navigator & { connection?: BrowserConnection }).connection;
+    browserNetwork()?.connection;
 
 /**
  * What is heavy and can wait does, never what he asks for himself. The phone
@@ -27,7 +36,7 @@ export function heavyWaits(): boolean {
  */
 export function lacksInternet(): boolean {
     return (
-        globalThis.navigator?.onLine === false ||
+        browserNetwork()?.onLine === false ||
         phoneApp()?.network?.state === 'signIn'
     );
 }
