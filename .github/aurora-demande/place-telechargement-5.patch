@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-runtime.ts b/apps/electron-backend/src/app/events/database/download-runtime.ts
+index ba973d9..a8caf6b 100644
+--- a/apps/electron-backend/src/app/events/database/download-runtime.ts
++++ b/apps/electron-backend/src/app/events/database/download-runtime.ts
+@@ -397,7 +397,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
+         await handleDownloadFailure(db, task, reservation, error);
+     } finally {
+         // Not one that was waiting: its place went to whoever cut it.
+-        if (opened && !task.waitsForPlace) noteDownloadStop(task.url);
++        if (!opened && !task.waitsForPlace) noteDownloadStop(task.url);
+         task.abortController = undefined;
+         finishTask(task);
+     }

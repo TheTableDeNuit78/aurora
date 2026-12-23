@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/download-queue.component.html b/libs/portal/downloads/feature/src/lib/download-queue.component.html
+index bcf9d4f..9818564 100644
+--- a/libs/portal/downloads/feature/src/lib/download-queue.component.html
++++ b/libs/portal/downloads/feature/src/lib/download-queue.component.html
+@@ -111,7 +111,7 @@
+                                     <span
+                                         class="download-queue__error"
+                                         [class.is-waiting]="
+-                                            row.item.status === 'queued'
++                                            row.item.status === 'canceled'
+                                         "
+                                     >
+                                         @if (failureKey(error); as key) {

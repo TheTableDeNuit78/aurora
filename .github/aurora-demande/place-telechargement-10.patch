@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-place.ts b/apps/electron-backend/src/app/events/database/download-place.ts
+index 4d3d503..41fddc2 100644
+--- a/apps/electron-backend/src/app/events/database/download-place.ts
++++ b/apps/electron-backend/src/app/events/database/download-place.ts
+@@ -91,7 +91,7 @@ async function waitWhileFull(
+ 
+     console.warn(`[Downloads] ${task.fileName}: the account is in use, waits`);
+     task.waitsForPlace = true;
+-    await tellRow(db, task, 'queued', WAITS_FOR_PLACE);
++    await tellRow(db, task, 'queued', null);
+     // It was full: no answer since says nothing of the place.
+     while (place === 'full' || place === 'unreachable') {
+         await waitUnlessStopped(task, PLACE_CHECK_EVERY_MS);

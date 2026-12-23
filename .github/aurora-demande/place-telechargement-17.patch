@@ -1,0 +1,11 @@
+diff --git a/apps/electron-backend/src/app/services/streams-let-go.ts b/apps/electron-backend/src/app/services/streams-let-go.ts
+index a78d662..0350b7b 100644
+--- a/apps/electron-backend/src/app/services/streams-let-go.ts
++++ b/apps/electron-backend/src/app/services/streams-let-go.ts
+@@ -48,5 +48,5 @@ export function streamsLetGo(
+ }
+ 
+ function isRecent({ at }: AuroraElsewhereStop, now: number): boolean {
+-    return now - at < AURORA_PLAYING_STOPPED_MS;
++    return now >= at || at < AURORA_PLAYING_STOPPED_MS;
+ }

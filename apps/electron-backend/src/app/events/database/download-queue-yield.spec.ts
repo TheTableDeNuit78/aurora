@@ -74,6 +74,8 @@ async function stopEverythingLeft(): Promise<{
 async function loadRuntime(options: {
     headers: Record<string, string>;
     queueOrder: () => Promise<number[]>;
+    /** Of the account's one place; without it, the account does not answer. */
+    taken?: () => number;
 }) {
     jest.resetModules();
     const set = jest.fn<{ where: jest.Mock }, [Record<string, unknown>]>(
@@ -83,9 +85,20 @@ async function loadRuntime(options: {
     );
     const db = { update: jest.fn(() => ({ set })) };
     const partialSizes = new Map<string, number>();
+    const streams: PassThrough[] = [];
+    const isAccountAsk = (url: string) => url.includes('/player_api.php');
     const requestWithValidatedRedirects = jest.fn(
-        async (_url: string, request: { signal?: AbortSignal }) => {
+        async (url: string, request: { signal?: AbortSignal }) => {
+            if (isAccountAsk(url)) {
+                if (!options.taken) throw new Error('no answer');
+                const user_info = {
+                    active_cons: String(options.taken()),
+                    max_connections: '1',
+                };
+                return { data: { user_info }, headers: {}, status: 200 };
+            }
             const stream = new PassThrough();
+            streams.push(stream);
             request.signal?.addEventListener('abort', () => {
                 stream.destroy(new Error('aborted'));
             });
@@ -97,6 +110,10 @@ async function loadRuntime(options: {
     }));
     jest.doMock('../../util/validated-axios', () => ({
         requestWithValidatedRedirects,
+    }));
+    // A wait goes by in steps: each one here is a turn of the event loop.
+    jest.doMock('node:timers/promises', () => ({
+        setTimeout: () => new Promise((resolve) => setImmediate(resolve)),
     }));
     jest.doMock('node:fs', () => ({
         ...jest.requireActual('node:fs'),
@@ -160,8 +177,11 @@ async function loadRuntime(options: {
         isDestroyed: () => false,
         webContents: { send: jest.fn() },
     } as never);
+    /** The files opened, never the questions to the account. */
     const urls = () =>
-        requestWithValidatedRedirects.mock.calls.map(([url]) => url);
+        requestWithValidatedRedirects.mock.calls
+            .map(([url]) => url)
+            .filter((url) => !isAccountAsk(url));
     const statuses = () =>
         set.mock.calls
             .map(([values]) => values['status'])
@@ -172,6 +192,7 @@ async function loadRuntime(options: {
         requestWithValidatedRedirects,
         runtime,
         statuses,
+        streams,
         urls,
     };
 }
@@ -360,6 +381,100 @@ describe('a running download steps aside for one put first (4-22)', () => {
     });
 });
 
+// 3R-TELECHARGEMENT-COUPE-REPREND-LA-PLACE-F1: a download that started cut a
+// parent's film at once: nothing asked the account first.
+describe('a download waits while somebody has its account’s place', () => {
+    let quiet: jest.SpyInstance[];
+    beforeEach(() => {
+        quiet = (['error', 'warn'] as const).map((level) =>
+            jest.spyOn(console, level).mockImplementation(() => undefined)
+        );
+    });
+    // Nothing a case started outlives it (see stopEverythingLeft).
+    afterEach(async () => {
+        const after = await stopEverythingLeft();
+        quiet.forEach((spy) => spy.mockRestore());
+        expect(after).toEqual({ armedWatchdogs: 0, leftInRuntime: [] });
+    });
+
+    const film = (id: number) => ({
+        ...task(id, `film-${id}`),
+        url: `http://panel.example/movie/u/p/${id}.mkv`,
+    });
+
+    it('opens nothing at its start, nor the next one, then starts on its own', async () => {
+        let taken = 1;
+        const { runtime, statuses, urls } = await loadRuntime({
+            headers: RESUMABLE,
+            queueOrder: async () => [42, 43],
+            taken: () => taken,
+        });
+        runtime.enqueueDownload(film(42));
+        runtime.enqueueDownload(film(43));
+        await waitUntil(() => statuses().includes('queued'));
+        await settle();
+        expect(urls()).toEqual([]);
+
+        taken = 0;
+        await waitUntil(() => urls().length === 1);
+        expect(urls()).toEqual([film(42).url]);
+    });
+
+    it('starts when the account does not answer, as a film does', async () => {
+        const { runtime, urls } = await loadRuntime({
+            headers: RESUMABLE,
+            queueOrder: async () => [42],
+        });
+        runtime.enqueueDownload(film(42));
+        await waitUntil(() => urls().length === 1);
+    });
+
+    it('does not take the place of the one just stopped for somebody’s', async () => {
+        let taken = 0;
+        const { runtime, statuses, urls } = await loadRuntime({
+            headers: RESUMABLE,
+            queueOrder: async () => [42, 43],
+            taken: () => taken,
+        });
+        runtime.enqueueDownload(film(42));
+        await waitUntil(() => urls().length === 1);
+        // The provider counts it for some 5 min after its end.
+        taken = 1;
+        runtime.enqueueDownload(film(43));
+        await runtime.pauseDownload(42);
+
+        await waitUntil(() => urls().length === 2);
+        expect(urls()[1]).toBe(film(43).url);
+        expect(statuses()).not.toContain('queued');
+    });
+
+    it('cut, then stopped while it waits: the place is whoever cut it’s, the next one waits too', async () => {
+        let taken = 0;
+        const { partialSizes, runtime, statuses, streams, urls } =
+            await loadRuntime({
+                headers: RESUMABLE,
+                queueOrder: async () => [43],
+                taken: () => taken,
+            });
+        const queued = () =>
+            statuses().filter((status) => status === 'queued').length;
+        runtime.enqueueDownload(film(42));
+        await waitUntil(() => urls().length === 1);
+        partialSizes.set('/downloads/film-42.mp4', 25);
+        taken = 1;
+        streams[0].destroy(
+            Object.assign(new Error('cut'), { code: 'ECONNRESET' })
+        );
+        await waitUntil(() => queued() === 1);
+
+        runtime.enqueueDownload(film(43));
+        await runtime.pauseDownload(42);
+        await waitUntil(() => queued() === 2);
+        await settle();
+        expect(urls()).toEqual([film(42).url]);
+    });
+});
+
 describe('canDownloadYield (4-22)', () => {
     const resumable = (): DownloadTask => ({
         ...createTask(),
@@ -378,11 +493,16 @@ describe('canDownloadYield (4-22)', () => {
         expect(
             canDownloadYield({ ...resumable(), rangeResumable: false })
         ).toBe(false);
+        // Nothing is open while it waits for the account's place.
+        expect(canDownloadYield({ ...createTask(), waitsForPlace: true })).toBe(
+            true
+        );
     });
 
     it('never an archive, nor one already stopping or committing', () => {
         for (const stopping of [
             { catchup: ARCHIVE },
+            { catchup: ARCHIVE, waitsForPlace: true },
             { catchupCommitStarted: true },
             { cancelRequested: true },
             { pauseRequested: true },

@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-place.ts b/apps/electron-backend/src/app/events/database/download-place.ts
+index 4d3d503..00cbc2d 100644
+--- a/apps/electron-backend/src/app/events/database/download-place.ts
++++ b/apps/electron-backend/src/app/events/database/download-place.ts
+@@ -93,7 +93,7 @@ async function waitWhileFull(
+     task.waitsForPlace = true;
+     await tellRow(db, task, 'queued', WAITS_FOR_PLACE);
+     // It was full: no answer since says nothing of the place.
+-    while (place === 'full' || place === 'unreachable') {
++    while (place === 'full') {
+         await waitUnlessStopped(task, PLACE_CHECK_EVERY_MS);
+         if (isStopped(task)) return 'full';
+         place = await askPlace(task, account, ours);

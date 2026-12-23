@@ -1,4 +1,4 @@
-import { playsOnAccount } from './account-stream.util';
+import { playsOnAccount, xtreamAccountOfStream } from './account-stream.util';
 
 /** 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1 (Hugo, 22 Dec 2026, #2628). */
 describe('playsOnAccount', () => {
@@ -31,4 +31,28 @@ describe('playsOnAccount', () => {
     ])('nobody loses a place for %s', (url) => {
         expect(playsOnAccount(url)).toBe(false);
     });
+});
+
+/** 3R-FILM-COUPE-REPART-SEUL-F1 (C647 B): the account a cut film asks. */
+describe('xtreamAccountOfStream', () => {
+    it.each([
+        ['http://x.example/series/u/p/3.mp4', 'http://x.example'],
+        [
+            'http://x.example/timeshift/u/p/60/2026-12-22:20-00/7.ts',
+            'http://x.example',
+        ],
+        ['https://x.example/tv/movie/u/p/3.mp4', 'https://x.example/tv'],
+    ])(
+        'reads an episode, a replay, a server under a path: %s',
+        (url, server) => {
+            expect(
+                xtreamAccountOfStream({ streamUrl: url, userAgent: 'VLC' })
+            ).toEqual({
+                serverUrl: server,
+                username: 'u',
+                password: 'p',
+                userAgent: 'VLC',
+            });
+        }
+    );
 });
