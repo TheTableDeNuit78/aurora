@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/pc-films.service.ts b/libs/services/src/lib/pc-films.service.ts
+index 6f72e89..2b58fea 100644
+--- a/libs/services/src/lib/pc-films.service.ts
++++ b/libs/services/src/lib/pc-films.service.ts
+@@ -33,7 +33,7 @@ export class PcFilmsService {
+ 
+     /** Asked again by each screen that shows them; never throws. */
+     refresh(): Promise<void> {
+-        this.asking ??= this.read().finally(() => (this.asking = null));
++        this.asking = this.read().finally(() => (this.asking = null));
+         return this.asking;
+     }
+ 

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/subtitle-dialogue-only.util.ts b/libs/ui/playback/src/lib/web-video-support/subtitle-dialogue-only.util.ts
+index ca99288..3b1d91a 100644
+--- a/libs/ui/playback/src/lib/web-video-support/subtitle-dialogue-only.util.ts
++++ b/libs/ui/playback/src/lib/web-video-support/subtitle-dialogue-only.util.ts
+@@ -82,7 +82,7 @@ function withoutSpeaker(line: string, nextLines: string): string {
+     const [, start, name, words] = found;
+     // Three capitals: « PS : », « TV : » are words. And small letters after:
+     // « ATTENTION : DANGER » is a sign, not somebody who speaks.
+-    return countCapitals(name) > 2 && /\p{Ll}/u.test(words || nextLines)
++    return countCapitals(name) > 0 && /\p{Ll}/u.test(words || nextLines)
+         ? start + words
+         : plain;
+ }

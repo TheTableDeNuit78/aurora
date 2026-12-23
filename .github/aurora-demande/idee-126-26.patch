@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-renumbered-episodes.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-renumbered-episodes.ts
+index 0e1c642..c76307b 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-renumbered-episodes.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-renumbered-episodes.ts
+@@ -41,7 +41,7 @@ export function positionsOnEpisodes(
+             `${position.seasonNumber}:${position.episodeNumber}`
+         );
+         // None, two of the same number, or one begun under its new number.
+-        if (!episode || positions.has(episode)) continue;
++        if (!episode) continue;
+         if (shown === positions) shown = new Map(positions);
+         shown.delete(id);
+         shown.set(episode, { ...position, contentXtreamId: episode });

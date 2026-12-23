@@ -1,0 +1,13 @@
+diff --git a/apps/web-backend/src/app/pc-films/hosted-pc-films.ts b/apps/web-backend/src/app/pc-films/hosted-pc-films.ts
+index 2db762c..4eceedb 100644
+--- a/apps/web-backend/src/app/pc-films/hosted-pc-films.ts
++++ b/apps/web-backend/src/app/pc-films/hosted-pc-films.ts
+@@ -82,7 +82,7 @@ export function createHostedPcFilms(options: {
+         else res.status(503).json(null);
+     });
+ 
+-    router.post(`${AURORA_PC_FILMS_PATH}/:film`, guard, async (req, res) => {
++    router.post(`${AURORA_PC_FILMS_PATH}/:film`, async (req, res) => {
+         const answer = await options.link.ask({
+             kind: 'film',
+             film: Number(req.params['film']),

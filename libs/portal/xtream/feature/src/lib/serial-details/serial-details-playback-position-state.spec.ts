@@ -48,6 +48,57 @@ const target = {
     episodeNumber: 1,
 };
 
+// Idea 126: the series was put back under another number, its episodes too.
+describe('the positions of a series found again', () => {
+    const load = async (rows: PlaybackPositionData[]) => {
+        const state = new SerialDetailsPlaybackPositionState(seriesView);
+        await state.load('xtream-1', 103, async () => rows);
+        return state;
+    };
+    const shown = (state: SerialDetailsPlaybackPositionState) =>
+        [...state.positions()].map(([id, row]) => [
+            id,
+            row.contentXtreamId,
+            row.positionSeconds,
+        ]);
+
+    it('show on the episode of the same season and number, and are taken out there', async () => {
+        const state = await load([
+            position(901, { positionSeconds: 90 }),
+            position(902, { episodeNumber: 2 }),
+            // Begun again under its new number since: that one stays.
+            position(1002, { episodeNumber: 2, positionSeconds: 20 }),
+            position(903, { seasonNumber: 2, positionSeconds: 30 }),
+            position(909, { episodeNumber: 9 }),
+        ]);
+        expect(shown(state)).toEqual(
+            expect.arrayContaining([
+                [1001, 1001, 90],
+                [1002, 1002, 20],
+                [2001, 2001, 30],
+            ])
+        );
+        expect(state.positions().has(901)).toBe(false);
+
+        // « Vu » taken off: it must not come back from its old number.
+        state.remove(1001);
+        expect(state.positions().has(1001)).toBe(false);
+        state.update(position(2001, { seasonNumber: 2, positionSeconds: 31 }));
+        expect(state.positions().get(2001)?.positionSeconds).toBe(31);
+    });
+
+    it('stay as they are when each has its episode, or when they are another series’', async () => {
+        const rows = [position(1001), position(2001, { seasonNumber: 2 })];
+        const same = await load(rows);
+        const first = same.positions();
+        expect(shown(same).map(([id]) => id)).toEqual([1001, 2001]);
+        expect(same.positions()).toBe(first);
+
+        const other = await load([position(901, { seriesXtreamId: 104 })]);
+        expect([...other.positions().keys()]).toEqual([901]);
+    });
+});
+
 describe('SerialDetailsPlaybackPositionState', () => {
     let state: SerialDetailsPlaybackPositionState;
 

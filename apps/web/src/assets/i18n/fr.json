@@ -423,13 +423,6 @@
         "HIDDEN_TITLES_SHOW": "Réafficher",
         "HIDDEN_TITLES_SHOW_ONE": "Réafficher {{name}}",
         "HIDDEN_TITLES_MORE": "Voir les {{count}} autres",
-        "CARD_ERROR_REPORT": "Dépannage",
-        "ERROR_REPORT": "Journal des erreurs",
-        "ERROR_REPORT_DESCRIPTION": "Aurora note ses erreurs dans un petit fichier, sur ton PC. Rien n’est envoyé, et ni tes identifiants, ni tes adresses, ni les titres que tu regardes n’y sont écrits. Copie le rapport, puis colle-le là où tu demandes de l’aide.",
-        "ERROR_REPORT_COPY": "Copier le rapport",
-        "ERROR_REPORT_COPIED": "Rapport copié : colle-le dans la conversation (Ctrl+V).",
-        "ERROR_REPORT_COPIED_EMPTY": "Rapport copié. Aucune erreur notée pour l’instant.",
-        "ERROR_REPORT_FAILED": "Pas copié, réessaie.",
         "TITLE": "Réglages",
         "SEARCH_RESULTS_TITLE": "Résultats de la recherche",
         "SEARCH_RESULTS_COUNT": "Réglages correspondant à « {{query}} » : {{count}}",
@@ -840,6 +833,13 @@
             "SUBTITLE_DELAY_DECREASE": "Afficher les sous-titres plus tôt",
             "SUBTITLE_DELAY_INCREASE": "Afficher les sous-titres plus tard",
             "SUBTITLE_DELAY_RESET": "Réinitialiser le décalage des sous-titres",
+            "SUBTITLE_FRAME_RATE": "Fait pour une autre vitesse d'image",
+            "SUBTITLE_FRAME_RATE_FILM": "Non",
+            "SUBTITLE_FRAME_RATE_25": "25",
+            "SUBTITLE_FRAME_RATE_23976": "23,976",
+            "SUBTITLE_FRAME_RATE_HINT": "S'ils arrivent de plus en plus tôt, choisis 25. De plus en plus tard, choisis 23,976.",
+            "SUBTITLE_DIALOGUE_ONLY": "Seulement les dialogues",
+            "SUBTITLE_DIALOGUE_ONLY_HINT": "Cache les « [musique] », les « [porte qui claque] » et le nom de celui qui parle",
             "SUBTITLE_SIZE": "Taille des sous-titres",
             "SUBTITLE_COLOR": "Couleur des sous-titres",
             "SUBTITLE_COLOR_DEFAULT": "Par défaut",
@@ -913,6 +913,12 @@
             "EPISODE": "Ton fournisseur n’envoie pas cet épisode en ce moment",
             "DESCRIPTION": "Il répond sans envoyer ni image ni son : un autre lecteur ne recevrait rien de plus. Tu peux réessayer plus tard.",
             "RETRY_HINT": "Réessaie plus tard : il n’envoie rien pour l’instant"
+        },
+        "PC_SILENT": {
+            "TITLE": "Ton PC ne répond plus",
+            "HEADLINE": "Ton PC n’envoie plus ce que tu regardes",
+            "DESCRIPTION": "Tu regardes un téléchargement de ton PC : vérifie qu’il est allumé, avec Aurora ouverte, et sur le même réseau que cet appareil. Réessaie ensuite, ou ferme le lecteur et relance : sans ton PC, la lecture passe par ton fournisseur.",
+            "RETRY_HINT": "Réessaie quand ton PC répondra de nouveau"
         },
         "PROVIDER_UNREACHABLE": {
             "TITLE": "Ton fournisseur ne répond pas",
@@ -1804,6 +1810,7 @@
             "OPEN_DISK": "Voir ce qui est sur le disque"
         },
         "OFFLINE": "Hors ligne",
+        "ON_PC": "Sur ton PC",
         "ON_DISK": "sur le disque",
         "LIST": {
             "ACTIVE": "En cours ({{count}})",
@@ -2124,18 +2131,6 @@
             "HINT": "Tu as vu ce film",
             "HINT_MENU": "Tu as vu ce film (clic droit pour retirer la marque)"
         },
-        "PLATFORMS": {
-            "LABEL": "Plateformes",
-            "ALL": "Toutes",
-            "PILL": "Plateforme",
-            "SHEET": "Plateforme (source : JustWatch)",
-            "SOURCE": "Les plus populaires d’abord · source : JustWatch",
-            "SEARCHING": "Recherche des titres de la plateforme…",
-            "EMPTY": "Rien de {{name}} dans cette liste.",
-            "SHOW_ALL": "Tout afficher",
-            "ERROR_TITLE": "Les titres de la plateforme ne sont pas arrivés",
-            "ERROR_DESCRIPTION": "TMDB ne répond pas. Réessaie, ou choisis « Toutes »."
-        },
         "SHOWCASE_TOOLBAR": {
             "SORT": "Ordre de tri",
             "WATCH_ALL": "Tous les films",
@@ -2151,7 +2146,6 @@
             "CATEGORIES_SHOWN": "Catégories ({{count}})",
             "CATEGORIES_TOOLTIP": "Choisir les catégories à afficher",
             "RESULTS": "{{count}} résultat(s)",
-            "RESULTS_MORE": "Plus de {{count}} résultats",
             "SEARCH_LIST": "Rechercher dans cette liste…",
             "VIEW_GRID": "Vue grille",
             "VIEW_LIST": "Vue liste",
@@ -2590,7 +2584,6 @@
             "LOAD_CATEGORIES_ERROR_HINT": "Réessaie ou vérifie les paramètres du portail.",
             "ITEM_COUNT_ONE": "1 élément",
             "ITEM_COUNT_OTHER": "{{count}} éléments",
-            "ITEM_COUNT_MORE": "Plus de {{count}} éléments",
             "SEARCH": "Rechercher",
             "SEARCH_CATEGORIES": "Rechercher des catégories",
             "SHOWCASE_FILTER": "Catégories…",

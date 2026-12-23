@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts b/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts
+index 8d313d5..bec3c14 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts
+@@ -77,7 +77,6 @@ export class WebVideoSourceControlsBridge {
+         }
+ 
+         this.subtitleStyle.attach(this.config.video);
+-        this.passDialogueOnly();
+         this.config.adapter.attach(this.config.video, {
+             isLive: this.config.isLive,
+             getDuration: () => this.readDuration(),

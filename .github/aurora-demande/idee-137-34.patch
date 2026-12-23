@@ -1,0 +1,11 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts
+index fbc71cc..c619c79 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts
+@@ -40,6 +40,5 @@ export function dashboardPcFilmCards(
+  */
+ export function injectPcFilmCards(): Signal<DashboardRailCard[]> {
+     const pcFilms = inject(PcFilmsService);
+-    void pcFilms.refresh();
+     return computed(() => dashboardPcFilmCards(pcFilms.films()));
+ }

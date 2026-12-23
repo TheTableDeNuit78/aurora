@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts b/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts
+index 8d313d5..072a663 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts
+@@ -96,7 +96,6 @@ export class WebVideoSourceControlsBridge {
+             getSubtitleStyle: () => this.subtitleStyle.current(),
+             setSubtitleStyle: (style) => {
+                 this.subtitleStyle.set(style);
+-                this.passDialogueOnly();
+             },
+             getQualityLevels: () => this.tracks.getQualityLevels(),
+             setQualityLevel: (id) => this.tracks.setQualityLevel(id),

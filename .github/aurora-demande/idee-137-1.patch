@@ -1,0 +1,17 @@
+diff --git a/apps/electron-backend/src/app/services/local-film/pc-films.ts b/apps/electron-backend/src/app/services/local-film/pc-films.ts
+index de13d1a..d5c8764 100644
+--- a/apps/electron-backend/src/app/services/local-film/pc-films.ts
++++ b/apps/electron-backend/src/app/services/local-film/pc-films.ts
+@@ -84,11 +84,7 @@ export async function listPcFilms(
+         .where(
+             and(
+                 eq(schema.downloads.status, 'completed'),
+-                inArray(schema.downloads.contentType, ['vod', 'episode']),
+-                inArray(
+-                    schema.downloads.playlistId,
+-                    accounts.map((account) => account.pcId)
+-                )
++                inArray(schema.downloads.contentType, ['vod', 'episode'])
+             )
+         )
+         .orderBy(desc(schema.downloads.updatedAt), desc(schema.downloads.id))

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-renumbered-episodes.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-renumbered-episodes.ts
+index 0e1c642..7903695 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-renumbered-episodes.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-renumbered-episodes.ts
+@@ -35,7 +35,7 @@ export function positionsOnEpisodes(
+     let shown = positions;
+     for (const [id, position] of positions) {
+         // Those of the series the page just left are never this one's.
+-        if (ids.has(id) || position.seriesXtreamId !== Number(series.series_id))
++        if (ids.has(id))
+             continue;
+         const episode = byNumber.get(
+             `${position.seasonNumber}:${position.episodeNumber}`

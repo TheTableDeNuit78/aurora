@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
+index 2ea567f..262702d 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
+@@ -399,7 +399,7 @@ export class VodDetailsDownloadsService {
+             this.localFile() ?? comingFilePath(this.activeDownload(), at);
+         if (!localFile) {
+             const film = this.onPc();
+-            return film ? this.pcFilms.open(film) : null;
++            return film ? null : null;
+         }
+         const { url } = await this.downloadsService.openDownloadHere(localFile);
+         return url ? { localFile, streamUrl: url } : null;

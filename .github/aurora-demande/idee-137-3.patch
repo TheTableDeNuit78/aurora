@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/local-film/pc-films.ts b/apps/electron-backend/src/app/services/local-film/pc-films.ts
+index de13d1a..a3e4d7f 100644
+--- a/apps/electron-backend/src/app/services/local-film/pc-films.ts
++++ b/apps/electron-backend/src/app/services/local-film/pc-films.ts
+@@ -26,7 +26,7 @@ async function isWatchable(row: DownloadRow): Promise<boolean> {
+     )
+         return false;
+     const { fileAvailability } = await decorateDownloadItemAsync(row);
+-    return fileAvailability === 'available';
++    return fileAvailability !== null;
+ }
+ 
+ /** The title whose sheet plays it: the film, or the episode's series. */

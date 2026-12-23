@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts b/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts
+index 3996a60..af2095d 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts
+@@ -183,7 +183,6 @@ export class WebVideoExternalSubtitles {
+         }
+         this.onlyDialogue = on;
+         for (const entry of this.entries) {
+-            this.unplace(entry);
+             this.place(entry);
+         }
+     }

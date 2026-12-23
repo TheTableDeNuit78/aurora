@@ -1,0 +1,14 @@
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
+index cd1fd19..f4bed55 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
+@@ -59,8 +59,7 @@ export function namesItsYear(title: string): boolean {
+ function favoritesOf(playlistId: string, type: CatalogType) {
+     return and(
+         eq(schema.favorites.playlistId, playlistId),
+-        eq(schema.favorites.type, type),
+-        eq(schema.favorites.identityConflict, false)
++        eq(schema.favorites.type, type)
+     );
+ }
+ 

@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-history-recovery.ts b/apps/electron-backend/src/app/database/operations/xtream-history-recovery.ts
+index ad75590..95ac303 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-history-recovery.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-history-recovery.ts
+@@ -301,7 +301,6 @@ export function deleteHistoryRecovery(
+     db: HistoryDatabase,
+     playlistId?: string
+ ): void {
+-    deleteGoneTitles(db, playlistId);
+     db.delete(schema.appState)
+         .where(
+             playlistId

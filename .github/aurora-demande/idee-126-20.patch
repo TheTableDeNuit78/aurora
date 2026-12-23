@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
+index cd1fd19..79e0169 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
+@@ -229,7 +229,7 @@ function markOldHistoryDeleted(
+         sql`DELETE FROM backup_outbox WHERE kind = 'recent' AND item_key = ${key}`
+     );
+     db.run(
+-        sql`INSERT INTO backup_outbox (kind, item_key, op, changed_at) VALUES ('recent', ${key}, 'delete', ${Date.now()})`
++        sql`INSERT INTO backup_outbox (kind, item_key, op, changed_at) VALUES ('recent', ${key}, 'put', ${Date.now()})`
+     );
+ }
+ 

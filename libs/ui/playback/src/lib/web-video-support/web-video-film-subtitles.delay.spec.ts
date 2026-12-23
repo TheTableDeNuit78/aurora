@@ -9,13 +9,16 @@ import {
     type AudioRelayBridge,
     HtmlVideoAudioRelay,
 } from '../html-video-player/html-video-audio-relay';
+import { htmlVideoRelayControls } from '../html-video-player/html-video-player-relay-controls';
 import {
     FakeTextTrackList,
     createVideo,
 } from '../html-video-player/html-video-player-controls.spec-fixtures';
 import {
+    DEFAULT_SUBTITLE_STYLE,
     SUBTITLE_DELAY_STEP_SECONDS,
     clampSubtitleDelay,
+    persistSubtitleStyle,
 } from '../player-controls/subtitle-style';
 import {
     WebVideoControlsAdapter,
@@ -86,6 +89,8 @@ interface FilmElement {
     readonly video: HTMLVideoElement;
     /** Every track `addTextTrack` made, in order. */
     readonly made: FakeTextTrack[];
+    /** The menu sets the mode; the browser then tells the list. */
+    readonly turn: (track: FakeTextTrack, mode: TextTrackMode) => void;
 }
 
 /** A `<video>` that carries text tracks, as Electron's does. */
@@ -111,7 +116,11 @@ function filmElement(): FilmElement {
         addTextTrack: { configurable: true, value: addTextTrack },
         load: { configurable: true, value: load },
     });
-    return { video, made };
+    const turn = (track: FakeTextTrack, mode: TextTrackMode): void => {
+        track.mode = mode;
+        list.emit('change');
+    };
+    return { video, made, turn };
 }
 
 const FRENCH: AudioRelaySubtitleTrack[] = [
@@ -206,10 +215,11 @@ describe('WebVideoFilmSubtitles: the panel subtitle delay (C291 b)', () => {
         tearDownPage();
     });
 
-    /** « Français » on the element, the first read's lines on it. */
+    /** « Français » on the element, the first read's lines on it, shown. */
     async function startFrench(
         offsetSeconds: number,
-        first: AudioRelaySubtitleCue[]
+        first: AudioRelaySubtitleCue[],
+        shows = true
     ) {
         const feed = lineFeed();
         feed.send(...first);
@@ -217,6 +227,7 @@ describe('WebVideoFilmSubtitles: the panel subtitle delay (C291 b)', () => {
         await flush();
         const french = element.made[0];
         expect(french?.label).toBe('Français');
+        if (shows) element.turn(french, 'showing');
         return { feed, french };
     }
 
@@ -265,6 +276,45 @@ describe('WebVideoFilmSubtitles: the panel subtitle delay (C291 b)', () => {
         expect(cueOf(french, 'Soixante-quinze').startTime).toBe(17);
     });
 
+    // Idea 19: on a film of 30 languages, a held step moved them all (232 ms).
+    it('leaves the lines of a track not shown alone, and moves them once, as it shows', async () => {
+        const { feed, french } = await startFrench(
+            0,
+            [line(70, 72, 'Soixante-dix')],
+            false
+        );
+        const moved = jest.spyOn(french, 'removeCue');
+        film.setDelay(1);
+        film.setDelay(2);
+        film.setOffset(60);
+        film.setDialogueOnly(true);
+        feed.send(line(80, 81, 'Quatre-vingts'));
+        await nextRead();
+        expect(moved).not.toHaveBeenCalled();
+        expect(cueOf(french, 'Soixante-dix').startTime).toBe(70);
+
+        element.turn(french, 'showing');
+        const right = [
+            [12, 14],
+            [22, 23],
+        ];
+        expect(times(french)).toEqual(right);
+
+        // Shown again with nothing moved meanwhile: left as it is.
+        moved.mockClear();
+        element.turn(french, 'hidden');
+        element.turn(french, 'showing');
+        expect(moved).not.toHaveBeenCalled();
+        expect(times(french)).toEqual(right);
+
+        // The film gone, its tracks are nobody's: a late `change` puts nothing.
+        film.setDelay(3);
+        film.stop();
+        element.turn(french, 'showing');
+        expect(times(french)).toEqual([]);
+        expect(element.video.textTracks.removeEventListener).toHaveBeenCalled();
+    });
+
     it('3 b. a jump, then the delay, then the line: 12 s again', async () => {
         const { feed, french } = await startFrench(0, []);
         film.setOffset(60);
@@ -278,10 +328,10 @@ describe('WebVideoFilmSubtitles: the panel subtitle delay (C291 b)', () => {
         expect(cueOf(french, 'Soixante-dix').startTime).toBe(42);
     });
 
-    it('4. +0.5 s then −0.5 s puts the line back at exactly its seconds', async () => {
+    it('4. +0.1 s then −0.1 s puts the line back at exactly its seconds', async () => {
         const { french } = await startFrench(0, [line(10, 12, 'Dix')]);
         film.setDelay(SUBTITLE_DELAY_STEP_SECONDS);
-        expect(cueOf(french, 'Dix').startTime).toBe(10.5);
+        expect(cueOf(french, 'Dix').startTime).toBe(10.1);
 
         film.setDelay(
             SUBTITLE_DELAY_STEP_SECONDS - SUBTITLE_DELAY_STEP_SECONDS
@@ -304,7 +354,7 @@ describe('WebVideoFilmSubtitles: the panel subtitle delay (C291 b)', () => {
             delay = clampSubtitleDelay(delay + SUBTITLE_DELAY_STEP_SECONDS);
             film.setDelay(delay);
         }
-        expect(cueOf(french, 'Bonjour').startTime).toBeCloseTo(4.505, 9);
+        expect(cueOf(french, 'Bonjour').startTime).toBeCloseTo(1.705, 9);
 
         for (let step = 0; step < 7; step += 1) {
             delay = clampSubtitleDelay(delay - SUBTITLE_DELAY_STEP_SECONDS);
@@ -353,7 +403,7 @@ describe('WebVideoFilmSubtitles: the panel subtitle delay (C291 b)', () => {
 
     it('says when a track of the film is the subtitle shown', async () => {
         expect(film.hasShowingTrack()).toBe(false);
-        const { french } = await startFrench(0, []);
+        const { french } = await startFrench(0, [], false);
         expect(film.hasShowingTrack()).toBe(false);
 
         if (french) french.mode = 'showing';
@@ -446,6 +496,13 @@ describe('WebVideoSourceTracks: one delay for a loaded file and the film (C291 b
         tracks.setSubtitleDelay(-0.5);
         expect(cueOf(french, 'Dix').startTime).toBe(9.5);
         expect(cueOf(file, 'Hello').startTime).toBe(0.5);
+
+        // On the file, the film's lines wait to be seen, then are right.
+        element.turn(french, 'hidden');
+        tracks.setSubtitleDelay(3);
+        expect(cueOf(file, 'Hello').startTime).toBe(4);
+        element.turn(french, 'showing');
+        expect(cueOf(french, 'Dix').startTime).toBe(13);
     });
 
     it('offers the delay for a film track only while it is the one shown', async () => {
@@ -519,8 +576,11 @@ describe('The player bridge and the audio relay, wired as html-video-player.comp
     let relayBridge: ReturnType<typeof createRelayBridge>;
     let relay: HtmlVideoAudioRelay;
     let bridge: WebVideoSourceControlsBridge;
+    /** The player attaches its controls before it makes the relay. */
+    let made: HtmlVideoAudioRelay | null;
 
     beforeEach(() => {
+        localStorage.clear();
         setUpPage();
         element = filmElement();
         adapter = new WebVideoControlsAdapter();
@@ -535,30 +595,31 @@ describe('The player bridge and the audio relay, wired as html-video-player.comp
             bridge: () => relayBridge.bridge,
         });
         relay = audioRelay;
+        made = null;
         bridge = new WebVideoSourceControlsBridge({
             video: element.video,
             adapter,
             isLive: () => false,
             showCaptions: () => false,
-            // As `html-video-player.component.ts` gives it.
-            filmSubtitles: {
-                state: () => audioRelay.filmSubtitlesState(),
-                load: () => audioRelay.relayForSubtitles(),
-                setDelay: (seconds) => audioRelay.setFilmSubtitleDelay(seconds),
-                isShowing: () => audioRelay.isFilmSubtitleShowing() === true,
-            },
+            filmSubtitles: htmlVideoRelayControls(
+                () => audioRelay,
+                () => made,
+                () => undefined
+            ).filmSubtitles,
         });
-        bridge.attach();
     });
 
     afterEach(() => {
         bridge.destroy();
         relay.destroy();
+        localStorage.clear();
         tearDownPage();
     });
 
     /** A film played as it is, then « Film subtitles » from the menu. */
     async function playWithFilmSubtitles(url: string): Promise<void> {
+        bridge.attach();
+        made = relay;
         relay.watch({ url });
         bridge.setSource({ kind: 'native' });
         adapter.commands.loadFilmSubtitles?.();
@@ -621,6 +682,42 @@ describe('The player bridge and the audio relay, wired as html-video-player.comp
         // The next film takes « Français » back; its line is not moved.
         expect(element.made).toHaveLength(1);
         expect(times(french)).toEqual([[30, 31]]);
+    });
+
+    it('« Dialogue only » (idea 18), remembered, is on from the first line of a film, goes off at once, and holds from one film to the next', async () => {
+        const words = {
+            ...DEFAULT_SUBTITLE_STYLE,
+            dialogueOnly: true as const,
+        };
+        persistSubtitleStyle(words);
+        bridge.destroy();
+        bridge = new WebVideoSourceControlsBridge({
+            video: element.video,
+            adapter,
+            isLive: () => false,
+            showCaptions: () => false,
+            filmSubtitles: htmlVideoRelayControls(
+                () => relay,
+                () => made,
+                () => undefined
+            ).filmSubtitles,
+        });
+        const texts = () => element.made[0]?.placed.map((cue) => cue.text);
+        const both = [line(1, 3, '(RIRES)'), line(10, 12, '[Jean] Bonjour.')];
+        relayBridge.send(...both);
+        await playWithFilmSubtitles('http://panel.example/movie/one.mkv');
+        expect(texts()).toEqual(['Bonjour.']);
+        expect(adapter.state().subtitleStyle).toEqual(words);
+        choose('Français');
+
+        adapter.commands.setSubtitleStyle(DEFAULT_SUBTITLE_STYLE);
+        expect(texts()).toEqual(['(RIRES)', '[Jean] Bonjour.']);
+
+        adapter.commands.setSubtitleStyle(words);
+        expect(texts()).toEqual(['Bonjour.']);
+        relayBridge.send(...both);
+        await playWithFilmSubtitles('http://panel.example/movie/two.mkv');
+        expect(texts()).toEqual(['Bonjour.']);
     });
 
     it('7 b. the relay alone letting go keeps the panel value (the files reset per source), and the film asked again takes it', async () => {

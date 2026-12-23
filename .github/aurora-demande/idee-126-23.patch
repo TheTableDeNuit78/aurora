@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/series-episode-renumber.ts b/apps/electron-backend/src/app/database/operations/series-episode-renumber.ts
+index deeec4b..1e63fcc 100644
+--- a/apps/electron-backend/src/app/database/operations/series-episode-renumber.ts
++++ b/apps/electron-backend/src/app/database/operations/series-episode-renumber.ts
+@@ -47,7 +47,6 @@ export function renumberEpisodePositions(
+                 .from(table)
+                 .where(and(episodeOf, eq(table.contentXtreamId, episode)))
+                 .get();
+-            if (begun) continue;
+             tx.update(table)
+                 .set({ contentXtreamId: episode })
+                 .where(eq(table.id, id))

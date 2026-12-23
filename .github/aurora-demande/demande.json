@@ -1,88 +1,1269 @@
 {
- "source": "c34c1cbe2e01194547ff5c72f9abbadb087a8751",
+ "source": "dbd3de92a407fe30d3f159428b258370071b2be1",
  "lots": [
   "commit",
-  "tmdb-proxy-router.spec.ts",
-  "plateformes-ecran.json"
+  "idee-19.json",
+  "idee-18.json",
+  "idee-137.json",
+  "idee-126.json",
+  "e2e.json"
  ],
- "base": "c61a0d2d44a0fce01e9bea7a4e4d1f1f6aa64db1",
+ "base": "754376894bcf3c3c7a68ac81a95da8ba0e0fd9e6",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "images": [
-    "plateformes-tel-toutes.png",
-    "plateformes-tel-feuille.png",
-    "plateformes-tel-netflix.png",
-    "plateformes-vitrine-netflix.png",
-    "plateformes-pc-toutes.png",
-    "plateformes-pc-netflix.png",
-    "plateformes-pc-rien.png"
-   ]
-  }
- ],
- "fausses": [
+    "aurora-dock-focus.png",
+    "aurora-panel-focus.png",
+    "fr-sheet.png",
+    "en-sheet.png"
+   ],
+   "captures": "apres"
+  },
   {
-   "id": "plateformes-marge",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "la rangée des plateformes collée au bord gauche, sans la marge du titre",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-    "de": 190,
-    "a": 205
-   }
+   "images": [
+    "compte-plein-ton-pc.png",
+    "sur-ton-pc-accueil.png",
+    "sur-ton-pc-fiche.png"
+   ],
+   "captures": "apres"
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-film-subtitles.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-router.spec.ts"
+   "apps/electron-backend/src/app/database/operations/favorites-durable.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/favorites.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/recently-viewed.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-first-import.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-state.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-sync-result.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-category-visibility.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-selection.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-delete-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-detail-answers.operations.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-explicit-history-proof.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-history-recovery.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-history-recovery.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-import-recovery.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-series-backdrop-fill.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
+   "apps/electron-backend/src/app/services/local-film/local-film.server.spec.ts",
+   "apps/electron-backend/src/app/services/local-film/pc-films.sqlite.spec.ts",
+   "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/season-descriptions.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/season-posters.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-resume-target.token.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.player-title.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.season-watch.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-download-metadata.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-own-selection.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/xtream-series-download.adapter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/sheet-favorite-told.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-chips.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-build-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-on-arrival.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-external-session.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-fallback.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.subtitles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-retry.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.fallback-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.subtitles-note.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.waiting-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-media-facts.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-check-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-counts.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin-writes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-races.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-primary-action-position.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-subtitles.util.spec.ts",
+   "libs/services/src/lib/pc-films.service.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-lines.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.known-length.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.reach.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-legacy-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture-rewrap.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-read-sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-browser-support.util.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.browser-support.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.offline.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.phone-probe.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-server-busy.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-source-stopped.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-summary.util.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-view.util.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-offline.util.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-recommendation-view.util.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/catchup-timeline-segments.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-caption-lift.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-chrome-interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-end-time.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-feedback.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-format.utils.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.orientation.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-layout.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-selection.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-pause-screen.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-phone-app.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-sounds-heard.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-label.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-segments.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-up-next.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-visibility.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-volume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/legacy-player-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/picture-format.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-defaults.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-phone-chips.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.ends-at.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.jumps-refused.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-title.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.pause.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.timeline.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-phone-above-dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-progress.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-settings-panel.a11y.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-timeline-phone.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-up-next-card.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/pointer-focus-release.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/preferred-language.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/subtitle-style.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/subtitle-track-names.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-player-controls.flag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.events.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.quality.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.track-commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/browser-media-type-support.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/external-subtitle-cues.util.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/french-audio-versions.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/quality-level-labels.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-label.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.auto.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-native-audio-tracks.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-shaka-controls.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.film-audio.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.subtitles.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-track-title.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-cleared-toast.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-draw.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slide-fields.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.utils.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-styles.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-vignette.directive.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-empty.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-texts.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg-clock.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.utils.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-new-title.utils.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-new-titles-link.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-offline-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pictures-kept.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-playing-streams-entry.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-progress-colour.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-provider-notice.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-countries.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen-badge.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-sheet-prefetch.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeleton.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-recently-added-reload.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-skeleton-grace.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-title-display.util.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/rails-source-text.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "idee-19-1",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts"
+    ],
+    "tombe": "steps, displays, and resets the subtitle delay",
+    "dit": "le pas d’une demi-seconde revient"
+   },
+   {
+    "id": "idee-19-2",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts"
+    ],
+    "tombe": "puts the line back at exactly its seconds",
+    "dit": "les lignes du film comptent encore en demi-secondes"
+   },
+   {
+    "id": "idee-19-3",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts"
+    ],
+    "tombe": "steps, displays, and resets the subtitle delay",
+    "dit": "« plus tôt » va plus tard"
+   },
+   {
+    "id": "idee-19-4",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts"
+    ],
+    "tombe": "a held button repeats its step",
+    "dit": "le clic gardé ne se répète pas"
+   },
+   {
+    "id": "idee-19-5",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts"
+    ],
+    "tombe": "a held button repeats its step",
+    "dit": "le clic gardé ne va jamais plus vite"
+   },
+   {
+    "id": "idee-19-6",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts"
+    ],
+    "tombe": "a held button repeats its step",
+    "dit": "le clic du relâchement compte un pas de trop"
+   },
+   {
+    "id": "idee-19-7",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts"
+    ],
+    "tombe": "a held button repeats its step",
+    "dit": "le clavier perd son clic après un appui sorti du bouton"
+   },
+   {
+    "id": "idee-19-8",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts"
+    ],
+    "tombe": "a held button repeats its step",
+    "dit": "le relâchement n’arrête rien"
+   },
+   {
+    "id": "idee-19-9",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts"
+    ],
+    "tombe": "a held button repeats its step",
+    "dit": "sortir du bouton n’arrête rien"
+   },
+   {
+    "id": "idee-19-10",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts"
+    ],
+    "tombe": "a held button repeats its step",
+    "dit": "une autre fenêtre devant n’arrête rien"
+   },
+   {
+    "id": "idee-19-11",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts"
+    ],
+    "tombe": "a held button repeats its step",
+    "dit": "le panneau fermé n’arrête rien"
+   },
+   {
+    "id": "idee-19-12",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts"
+    ],
+    "tombe": "a held button repeats its step",
+    "dit": "le bouton droit gardé fait défiler"
+   },
+   {
+    "id": "idee-19-13",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts"
+    ],
+    "tombe": "a held button repeats its step",
+    "dit": "un doigt gardé ouvre un menu"
+   },
+   {
+    "id": "idee-19-14",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts"
+    ],
+    "tombe": "asks what frame rate the loaded file was made for",
+    "dit": "la vitesse montrée sans fichier chargé"
+   },
+   {
+    "id": "idee-19-15",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts"
+    ],
+    "tombe": "asks what frame rate the loaded file was made for",
+    "dit": "la vitesse demandée sans fichier chargé"
+   },
+   {
+    "id": "idee-19-16",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.spec.ts"
+    ],
+    "tombe": "stretches the file shown when it was made for another frame rate",
+    "dit": "25 et 23,976 échangés"
+   },
+   {
+    "id": "idee-19-17",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.spec.ts"
+    ],
+    "tombe": "stretches the file shown when it was made for another frame rate",
+    "dit": "23,976 pris pour 24 tout rond"
+   },
+   {
+    "id": "idee-19-18",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.spec.ts"
+    ],
+    "tombe": "stretches the file shown when it was made for another frame rate",
+    "dit": "le décalage étiré avec le fichier"
+   },
+   {
+    "id": "idee-19-19",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.spec.ts"
+    ],
+    "tombe": "stretches the file shown when it was made for another frame rate",
+    "dit": "la fin des lignes reste où elle était"
+   },
+   {
+    "id": "idee-19-20",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.spec.ts"
+    ],
+    "tombe": "stretches the file shown when it was made for another frame rate",
+    "dit": "le choix d’un fichier passe à tous"
+   },
+   {
+    "id": "idee-19-21",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts"
+    ],
+    "tombe": "delegates the commands and refreshes",
+    "dit": "l’adaptateur ne dit pas la vitesse"
+   },
+   {
+    "id": "idee-19-22",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts"
+    ],
+    "tombe": "delegates the commands and refreshes",
+    "dit": "l’adaptateur ne relit rien après le choix"
+   },
+   {
+    "id": "idee-19-23",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.spec.ts"
+    ],
+    "tombe": "places the file's lines at the film's second",
+    "dit": "le pont ne passe pas le choix aux fichiers"
+   },
+   {
+    "id": "idee-18-1",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/external-subtitle-cues.util.spec.ts"
+    ],
+    "tombe": "dialogueOnly (idea 18)",
+    "dit": "les crochets restent"
+   },
+   {
+    "id": "idee-18-2",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/external-subtitle-cues.util.spec.ts"
+    ],
+    "tombe": "dialogueOnly (idea 18)",
+    "dit": "une parenthèse en minuscules est coupée"
+   },
+   {
+    "id": "idee-18-3",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/external-subtitle-cues.util.spec.ts"
+    ],
+    "tombe": "dialogueOnly (idea 18)",
+    "dit": "un sigle au milieu d’une phrase est coupé"
+   },
+   {
+    "id": "idee-18-4",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/external-subtitle-cues.util.spec.ts"
+    ],
+    "tombe": "dialogueOnly (idea 18)",
+    "dit": "le nom de celui qui parle reste"
+   },
+   {
+    "id": "idee-18-5",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/external-subtitle-cues.util.spec.ts"
+    ],
+    "tombe": "dialogueOnly (idea 18)",
+    "dit": "« PS : » et « TV : » sont ôtés"
+   },
+   {
+    "id": "idee-18-6",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/external-subtitle-cues.util.spec.ts"
+    ],
+    "tombe": "dialogueOnly (idea 18)",
+    "dit": "un panneau « ATTENTION : DANGER » est coupé"
+   },
+   {
+    "id": "idee-18-7",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/external-subtitle-cues.util.spec.ts"
+    ],
+    "tombe": "dialogueOnly (idea 18)",
+    "dit": "la musique seule reste"
+   },
+   {
+    "id": "idee-18-8",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/subtitle-style.spec.ts"
+    ],
+    "tombe": "takes « Dialogue only » (idea 18) for true alone",
+    "dit": "le réglage oublié en le relisant"
+   },
+   {
+    "id": "idee-18-9",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/subtitle-style.spec.ts"
+    ],
+    "tombe": "takes « Dialogue only » (idea 18) for true alone",
+    "dit": "n’importe quelle valeur l’allume"
+   },
+   {
+    "id": "idee-18-10",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/subtitle-style.spec.ts"
+    ],
+    "tombe": "round-trips a non-default style",
+    "dit": "seul allumé, il n’est pas gardé"
+   },
+   {
+    "id": "idee-18-11",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts"
+    ],
+    "tombe": "offers « Dialogue only » with the delay",
+    "dit": "le bouton n’éteint jamais"
+   },
+   {
+    "id": "idee-18-12",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts"
+    ],
+    "tombe": "offers « Dialogue only » with the delay",
+    "dit": "le bouton perd la taille"
+   },
+   {
+    "id": "idee-18-13",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts"
+    ],
+    "tombe": "offers « Dialogue only » with the delay",
+    "dit": "le bouton ne dit pas s’il est allumé"
+   },
+   {
+    "id": "idee-18-14",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.spec.ts"
+    ],
+    "tombe": "shows the words only while asked",
+    "dit": "le fichier garde ses bruits"
+   },
+   {
+    "id": "idee-18-15",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.spec.ts"
+    ],
+    "tombe": "shows the words only while asked",
+    "dit": "une ligne vidée se pose quand même"
+   },
+   {
+    "id": "idee-18-16",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.spec.ts"
+    ],
+    "tombe": "shows the words only while asked",
+    "dit": "les lignes d’avant restent sous les neuves"
+   },
+   {
+    "id": "idee-18-17",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.spec.ts"
+    ],
+    "tombe": "shows the words only while asked",
+    "dit": "le décalage bouge la ligne d’à côté"
+   },
+   {
+    "id": "idee-18-18",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts"
+    ],
+    "tombe": "« Dialogue only » (idea 18), remembered",
+    "dit": "le film garde ses bruits"
+   },
+   {
+    "id": "idee-18-19",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts"
+    ],
+    "tombe": "« Dialogue only » (idea 18), remembered",
+    "dit": "une ligne du film vidée se pose"
+   },
+   {
+    "id": "idee-18-20",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts"
+    ],
+    "tombe": "« Dialogue only » (idea 18), remembered",
+    "dit": "le film attend la ligne d’après pour changer"
+   },
+   {
+    "id": "idee-18-21",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts"
+    ],
+    "tombe": "« Dialogue only » (idea 18), remembered",
+    "dit": "le réglage gardé n’est pas dit au lecteur qui s’ouvre"
+   },
+   {
+    "id": "idee-18-22",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts"
+    ],
+    "tombe": "« Dialogue only » (idea 18), remembered",
+    "dit": "le bouton ne passe rien aux lignes"
+   },
+   {
+    "id": "idee-18-23",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts"
+    ],
+    "tombe": "« Dialogue only » (idea 18), remembered",
+    "dit": "le relais né après n’apprend rien"
+   },
+   {
+    "id": "idee-18-24",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts"
+    ],
+    "tombe": "« Dialogue only » (idea 18), remembered",
+    "dit": "le lecteur ne passe pas le réglage au relais"
+   },
+   {
+    "id": "idee-137-1",
+    "specs": [
+     "apps/electron-backend/src/app/services/local-film/pc-films.sqlite.spec.ts"
+    ],
+    "tombe": "lists what the phone can watch from this PC",
+    "dit": "un compte que le serveur n’a pas est montré"
+   },
+   {
+    "id": "idee-137-2",
+    "specs": [
+     "apps/electron-backend/src/app/services/local-film/pc-films.sqlite.spec.ts"
+    ],
+    "tombe": "lists what the phone can watch from this PC",
+    "dit": "le téléphone reçoit le compte du PC, pas le sien"
+   },
+   {
+    "id": "idee-137-3",
+    "specs": [
+     "apps/electron-backend/src/app/services/local-film/pc-films.sqlite.spec.ts"
+    ],
+    "tombe": "lists what the phone can watch from this PC",
+    "dit": "un fichier parti du disque est montré"
+   },
+   {
+    "id": "idee-137-4",
+    "specs": [
+     "apps/electron-backend/src/app/services/local-film/pc-films.sqlite.spec.ts"
+    ],
+    "tombe": "lists what the phone can watch from this PC",
+    "dit": "un format que le lecteur ne lit pas est montré"
+   },
+   {
+    "id": "idee-137-5",
+    "specs": [
+     "apps/electron-backend/src/app/services/local-film/pc-films.sqlite.spec.ts"
+    ],
+    "tombe": "lists what the phone can watch from this PC",
+    "dit": "un replay s’ouvre comme un film"
+   },
+   {
+    "id": "idee-137-6",
+    "specs": [
+     "apps/electron-backend/src/app/services/local-film/pc-films.sqlite.spec.ts"
+    ],
+    "tombe": "lists what the phone can watch from this PC",
+    "dit": "le film prend le titre d’une série au même numéro"
+   },
+   {
+    "id": "idee-137-7",
+    "specs": [
+     "apps/electron-backend/src/app/services/local-film/pc-films.sqlite.spec.ts"
+    ],
+    "tombe": "lists what the phone can watch from this PC",
+    "dit": "les plus vieux d’abord"
+   },
+   {
+    "id": "idee-137-8",
+    "specs": [
+     "apps/electron-backend/src/app/services/local-film/pc-films.sqlite.spec.ts"
+    ],
+    "tombe": "lists what the phone can watch from this PC",
+    "dit": "la catégorie est celle du PC, pas celle du fournisseur"
+   },
+   {
+    "id": "idee-137-9",
+    "specs": [
+     "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.spec.ts"
+    ],
+    "tombe": "tells its phone of no download when",
+    "dit": "une liste qui ne se lit pas laisse le téléphone sans réponse"
+   },
+   {
+    "id": "idee-137-10",
+    "specs": [
+     "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.spec.ts"
+    ],
+    "tombe": "tells its phone of no download when",
+    "dit": "un film parti laisse le téléphone sans réponse"
+   },
+   {
+    "id": "idee-137-11",
+    "specs": [
+     "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.spec.ts"
+    ],
+    "tombe": "tells its phone of no download when",
+    "dit": "un numéro qui n’en est pas un est demandé au disque"
+   },
+   {
+    "id": "idee-137-12",
+    "specs": [
+     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
+    ],
+    "tombe": "C329 a: answers the server",
+    "dit": "les films ne sont pas donnés au serveur"
+   },
+   {
+    "id": "idee-137-13",
+    "specs": [
+     "apps/electron-backend/src/app/services/local-film/local-film.server.spec.ts"
+    ],
+    "tombe": "serves the phone from the same place",
+    "dit": "le téléphone a son propre serveur : un film déplacé s’y perd"
+   },
+   {
+    "id": "idee-137-14",
+    "specs": [
+     "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts"
+    ],
+    "tombe": "gives what the PC has now",
+    "dit": "la liste se lit sans le code"
+   },
+   {
+    "id": "idee-137-15",
+    "specs": [
+     "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts"
+    ],
+    "tombe": "gives what the PC has now",
+    "dit": "un film s’ouvre sans le code"
+   },
+   {
+    "id": "idee-137-16",
+    "specs": [
+     "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts"
+    ],
+    "tombe": "gives a film to the phone that opened it only",
+    "dit": "une autre machine de la maison lit le film"
+   },
+   {
+    "id": "idee-137-17",
+    "specs": [
+     "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts"
+    ],
+    "tombe": "gives the phone the film, its jumps",
+    "dit": "avancer dans le film repart du début"
+   },
+   {
+    "id": "idee-137-18",
+    "specs": [
+     "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts"
+    ],
+    "tombe": "gives the phone the film, its jumps",
+    "dit": "le lecteur ne sait pas où il a sauté"
+   },
+   {
+    "id": "idee-137-19",
+    "specs": [
+     "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts"
+    ],
+    "tombe": "opens nothing for",
+    "dit": "n’importe quelle adresse passe pour un film du PC"
+   },
+   {
+    "id": "idee-137-20",
+    "specs": [
+     "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts"
+    ],
+    "tombe": "opens nothing for",
+    "dit": "une autre adresse du PC passe pour un film"
+   },
+   {
+    "id": "idee-137-21",
+    "specs": [
+     "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts"
+    ],
+    "tombe": "keeps the films last read",
+    "dit": "le film qu’on regarde part au 9e ouvert"
+   },
+   {
+    "id": "idee-137-22",
+    "specs": [
+     "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts"
+    ],
+    "tombe": "lets go of the file when the phone lets go",
+    "dit": "le fichier reste ouvert quand le téléphone est parti"
+   },
+   {
+    "id": "idee-137-23",
+    "specs": [
+     "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts"
+    ],
+    "tombe": "says a film cut in the middle as cut",
+    "dit": "un film coupé passe pour fini"
+   },
+   {
+    "id": "idee-137-24",
+    "specs": [
+     "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts"
+    ],
+    "tombe": "read it on the PC",
+    "dit": "le relais du son demande le film au téléphone"
+   },
+   {
+    "id": "idee-137-25",
+    "specs": [
+     "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts"
+    ],
+    "tombe": "read it on the PC",
+    "dit": "la sonde demande le film au téléphone"
+   },
+   {
+    "id": "idee-137-26",
+    "specs": [
+     "libs/services/src/lib/pc-films.service.spec.ts"
+    ],
+    "tombe": "asks nothing on",
+    "dit": "le PC se demande ses propres films"
+   },
+   {
+    "id": "idee-137-27",
+    "specs": [
+     "libs/services/src/lib/pc-films.service.spec.ts"
+    ],
+    "tombe": "asks nothing on",
+    "dit": "le code du PC part chez un autre serveur"
+   },
+   {
+    "id": "idee-137-28",
+    "specs": [
+     "libs/services/src/lib/pc-films.service.spec.ts"
+    ],
+    "tombe": "lists what the phone",
+    "dit": "deux écrans demandent la liste deux fois"
+   },
+   {
+    "id": "idee-137-29",
+    "specs": [
+     "libs/services/src/lib/pc-films.service.spec.ts"
+    ],
+    "tombe": "promises nothing more once the PC",
+    "dit": "le PC éteint, la rangée promet encore ses films"
+   },
+   {
+    "id": "idee-137-30",
+    "specs": [
+     "libs/services/src/lib/pc-films.service.spec.ts"
+    ],
+    "tombe": "promises nothing more once the PC",
+    "dit": "un PC qui se tait bloque « Lire »"
+   },
+   {
+    "id": "idee-137-31",
+    "specs": [
+     "libs/services/src/lib/pc-films.service.spec.ts"
+    ],
+    "tombe": "lists what the phone",
+    "dit": "un film et un épisode au même numéro se confondent"
+   },
+   {
+    "id": "idee-137-32",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts"
+    ],
+    "tombe": "asks the PC when the Home opens",
+    "dit": "une carte par épisode"
+   },
+   {
+    "id": "idee-137-33",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts"
+    ],
+    "tombe": "stops at 24 cards",
+    "dit": "la rangée n’a pas de fin"
+   },
+   {
+    "id": "idee-137-34",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts"
+    ],
+    "tombe": "asks the PC when the Home opens",
+    "dit": "l’Accueil ne demande rien au PC"
+   },
+   {
+    "id": "idee-137-35",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts"
+    ],
+    "tombe": "on the phone, says it is on its PC",
+    "dit": "le film du PC se lit chez le fournisseur"
+   },
+   {
+    "id": "idee-137-36",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts"
+    ],
+    "tombe": "on the phone, says it is on its PC",
+    "dit": "le film du PC parti, « Lire » ne fait rien"
+   },
+   {
+    "id": "idee-137-37",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts"
+    ],
+    "tombe": "on the phone, says it is on its PC",
+    "dit": "la puce se trompe de compte"
+   },
+   {
+    "id": "idee-137-38",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts"
+    ],
+    "tombe": "says, on the phone, that one of its episodes",
+    "dit": "la puce d’une série pour une autre"
+   },
+   {
+    "id": "idee-137-39",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts"
+    ],
+    "tombe": "on the phone, plays from its PC each one",
+    "dit": "l’épisode du PC se lit chez le fournisseur"
+   },
+   {
+    "id": "idee-137-40",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts"
+    ],
+    "tombe": "on the phone, plays from its PC each one",
+    "dit": "l’épisode parti du PC ne se lit plus"
+   },
+   {
+    "id": "idee-137-41",
+    "specs": [
+     "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.offline.spec.ts"
+    ],
+    "tombe": "offers Windows for a downloaded file it cannot read",
+    "dit": "le téléphone propose d’ouvrir le fichier du PC"
+   },
+   {
+    "id": "idee-137-42",
+    "specs": [
+     "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.offline.spec.ts"
+    ],
+    "tombe": "offers Windows for a downloaded file it cannot read",
+    "dit": "le PC se tait, le fournisseur est accusé"
+   },
+   {
+    "id": "idee-126-1",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "deux films du même nom : un au hasard"
+   },
+   {
+    "id": "idee-126-2",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "un film sans année est deviné"
+   },
+   {
+    "id": "idee-126-3",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "une série ou une chaîne sans année est perdue"
+   },
+   {
+    "id": "idee-126-4",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "une majuscule sépare un titre de lui-même"
+   },
+   {
+    "id": "idee-126-5",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "une espace en trop sépare un titre de lui-même"
+   },
+   {
+    "id": "idee-126-6",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "le film d’un numéro repris par un autre est perdu"
+   },
+   {
+    "id": "idee-126-7",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "le favori d’un autre film part avec lui"
+   },
+   {
+    "id": "idee-126-8",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "le nom de ceux qui partent n’est pas gardé"
+   },
+   {
+    "id": "idee-126-9",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "un titre revenu un autre jour n’est pas cherché"
+   },
+   {
+    "id": "idee-126-10",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "le jour où il l’a vu part avec le film"
+   },
+   {
+    "id": "idee-126-11",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "ses chaînes chassent ses films de la liste"
+   },
+   {
+    "id": "idee-126-12",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "ceux qu’on retrouve chassent celui qui manque"
+   },
+   {
+    "id": "idee-126-13",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "un historique vidé revient avec le film"
+   },
+   {
+    "id": "idee-126-14",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "les noms gardés restent après le compte"
+   },
+   {
+    "id": "idee-126-15",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "où il en est d’un film ne suit pas"
+   },
+   {
+    "id": "idee-126-16",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "où il en est d’une série ne suit pas"
+   },
+   {
+    "id": "idee-126-17",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "une vieille reprise remplace la plus récente"
+   },
+   {
+    "id": "idee-126-18",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "l’ancien historique revient du journal"
+   },
+   {
+    "id": "idee-126-19",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "l’historique suivi disparaît à la relecture du journal"
+   },
+   {
+    "id": "idee-126-20",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "la sauvegarde garde l’ancien numéro"
+   },
+   {
+    "id": "idee-126-21",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "les épisodes gardent leurs vieux numéros"
+   },
+   {
+    "id": "idee-126-22",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "dans la base, deux épisodes du même numéro : un au hasard"
+   },
+   {
+    "id": "idee-126-23",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "un épisode recommencé fait échouer tous les autres"
+   },
+   {
+    "id": "idee-126-24",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "takes his favorite, position and history",
+    "dit": "renuméroter change le jour où il l’a vu"
+   },
+   {
+    "id": "idee-126-25",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts"
+    ],
+    "tombe": "plays an episode from the beginning despite",
+    "dit": "la fiche de la série ne dit pas ses épisodes"
+   },
+   {
+    "id": "idee-126-26",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts"
+    ],
+    "tombe": "show on the episode of the same season",
+    "dit": "l’épisode recommencé montre sa vieille reprise"
+   },
+   {
+    "id": "idee-126-27",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts"
+    ],
+    "tombe": "stay as they are when each has its episode",
+    "dit": "la reprise d’une autre série se montre ici"
+   },
+   {
+    "id": "idee-126-28",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts"
+    ],
+    "tombe": "show on the episode of the same season",
+    "dit": "un « vu » ôté revient"
+   }
+  ],
   "formes": [
-   "apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-paths.ts",
-   "apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-router.spec.ts",
-   "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.html",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-item-subtitle.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-parts.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.scss",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts",
-   "libs/portal/shared/util/src/lib/portal-catalog-facade.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-content.util.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.models.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/known-platforms.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts",
-   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts",
-   "libs/shared/tmdb/src/lib/tmdb-api-client.summary.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-api-client.ts",
-   "libs/shared/tmdb/src/lib/tmdb.types.ts"
+   "apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-replaced-scenario.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-gone-titles.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts"
   ]
  }
 }

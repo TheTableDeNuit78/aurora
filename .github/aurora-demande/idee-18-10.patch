@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/subtitle-style.util.ts b/libs/shared/interfaces/src/lib/subtitle-style.util.ts
+index f989544..fc1eaa9 100644
+--- a/libs/shared/interfaces/src/lib/subtitle-style.util.ts
++++ b/libs/shared/interfaces/src/lib/subtitle-style.util.ts
+@@ -74,7 +74,6 @@ export function normalizeSubtitleStyle(value: unknown): PlayerSubtitleStyle {
+ export function isDefaultSubtitleStyle(style: PlayerSubtitleStyle): boolean {
+     return (
+         style.sizePercent === DEFAULT_SUBTITLE_STYLE.sizePercent &&
+-        style.color === DEFAULT_SUBTITLE_STYLE.color &&
+-        !style.dialogueOnly
++        style.color === DEFAULT_SUBTITLE_STYLE.color
+     );
+ }

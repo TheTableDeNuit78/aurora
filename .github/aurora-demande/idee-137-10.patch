@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.ts b/apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.ts
+index c4953aa..ff48704 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.ts
+@@ -249,7 +249,7 @@ export class HostedAudioRelay {
+                 return { id: request.id, kind: 'films', films: films ?? [] };
+             }
+             case 'film': {
+-                const url = await pcFilms?.open(request.film).catch(() => null);
++                const url = await pcFilms?.open(request.film);
+                 return { id: request.id, kind: 'film', url: url ?? null };
+             }
+         }

@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.ts b/apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.ts
+index c4953aa..14b4028 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.ts
+@@ -245,7 +245,7 @@ export class HostedAudioRelay {
+             }
+             case 'films': {
+                 // Unread: the phone shows no row, its films play as before.
+-                const films = await pcFilms?.list().catch(() => []);
++                const films = await pcFilms?.list();
+                 return { id: request.id, kind: 'films', films: films ?? [] };
+             }
+             case 'film': {

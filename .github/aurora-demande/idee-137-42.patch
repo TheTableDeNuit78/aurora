@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+index 941ee6c..62520b1 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+@@ -138,7 +138,7 @@ export class PlaybackDiagnosticPanelComponent {
+     readonly pcSilent = computed(
+         () =>
+             !!this.playback().localFile &&
+-            !this.downloads.isAvailable() &&
++            this.downloads.isAvailable() &&
+             this.diagnostic().code === PlaybackDiagnosticCode.NetworkError
+     );
+ 

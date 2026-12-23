@@ -1,0 +1,12 @@
+diff --git a/apps/web-backend/src/app/pc-films/hosted-pc-films.ts b/apps/web-backend/src/app/pc-films/hosted-pc-films.ts
+index 2db762c..e95767a 100644
+--- a/apps/web-backend/src/app/pc-films/hosted-pc-films.ts
++++ b/apps/web-backend/src/app/pc-films/hosted-pc-films.ts
+@@ -22,7 +22,6 @@ const PASSED_HEADERS = [
+     'accept-ranges',
+     'cache-control',
+     'content-length',
+-    'content-range',
+     'content-type',
+ ];
+ 

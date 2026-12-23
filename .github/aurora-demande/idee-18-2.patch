@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/subtitle-dialogue-only.util.ts b/libs/ui/playback/src/lib/web-video-support/subtitle-dialogue-only.util.ts
+index ca99288..e9473f5 100644
+--- a/libs/ui/playback/src/lib/web-video-support/subtitle-dialogue-only.util.ts
++++ b/libs/ui/playback/src/lib/web-video-support/subtitle-dialogue-only.util.ts
+@@ -15,7 +15,7 @@ const LINE_START = '(?:<[^>]*>|\\{\\\\[^}]*\\}|[\\s\\u2013\\u2014-])*';
+ const BRACKETS = /[ \u00a0]*\[[^[\]]*\][ \u00a0]*/g;
+ 
+ /** `(RIRES)`: parentheses without one small letter. */
+-const CAPITAL_PARENTHESES = /[ \u00a0]*\([^()\p{Ll}]*\)[ \u00a0]*/gu;
++const CAPITAL_PARENTHESES = /[ \u00a0]*\([^()]*\)[ \u00a0]*/gu;
+ 
+ /** Up to a point where a sentence may start: « le train (SNCF) » is not one. */
+ const SENTENCE_START = new RegExp(`(?:^|[\\n.!?\u2026:»"”])${LINE_START}$`);

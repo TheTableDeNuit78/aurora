@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-local-episodes.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-local-episodes.ts
+index 0cf30e8..2eb5e7f 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-local-episodes.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-local-episodes.ts
+@@ -67,7 +67,7 @@ export class SerialDetailsLocalEpisodes {
+         const film = this.pcFilms.find('episode', id, playlistId);
+         const copy = file
+             ? () => this.openFile(file)
+-            : film && (() => this.pcFilms.open(film));
++            : film && null;
+         if (!copy) return this.page.start(episode, fromStart, null);
+         // The end of one still coming may be asked for first, 2 to 3 s.
+         if (!whole) this.page.showStarting(episode);

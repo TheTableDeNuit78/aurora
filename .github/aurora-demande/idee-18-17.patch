@@ -1,0 +1,18 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts b/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts
+index 3996a60..c542884 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts
+@@ -329,8 +329,11 @@ export class WebVideoExternalSubtitles {
+     }
+ 
+     private applyDelayToEntry(entry: ExternalSubtitleEntry): void {
+-        for (const { line, cue } of entry.placed) {
+-            const shifted = this.shiftCueTimes(line, entry.frameRate);
++        for (const [index, { cue }] of entry.placed.entries()) {
++            const shifted = this.shiftCueTimes(
++                entry.cues[index],
++                entry.frameRate
++            );
+             cue.startTime = shifted.startSeconds;
+             cue.endTime = shifted.endSeconds;
+         }

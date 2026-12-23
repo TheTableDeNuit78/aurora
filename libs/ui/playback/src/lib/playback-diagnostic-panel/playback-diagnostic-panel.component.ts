@@ -32,6 +32,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
 import {
+    PlaybackDiagnosticCode,
     type PlaybackDiagnostic,
     type PlaybackRecommendation,
 } from '@iptvnator/playback/util';
@@ -54,6 +55,7 @@ import {
     namesAccountInUse,
     ACCOUNT_FULL,
     ACCOUNT_IN_USE,
+    PC_SILENT,
     PROVIDER_SILENT,
     PROVIDER_UNREACHABLE,
 } from './playback-diagnostic-view.util';
@@ -128,6 +130,18 @@ export class PlaybackDiagnosticPanelComponent {
      */
     readonly providerSilent = input(false);
 
+    /**
+     * Idea 137: on the phone, a film read from its PC no longer comes: the PC
+     * sleeps, Aurora was closed there, or the Wi-Fi went. The provider has no
+     * part in it.
+     */
+    readonly pcSilent = computed(
+        () =>
+            !!this.playback().localFile &&
+            !this.downloads.isAvailable() &&
+            this.diagnostic().code === PlaybackDiagnosticCode.NetworkError
+    );
+
     private readonly probes = inject(StreamProbeService);
     /**
      * 3R-PC-REPRENDRE-CONTENEUR-F5 (Hugo, 10 Dec 2026 at 02:24: « j'ai le
@@ -190,15 +204,15 @@ export class PlaybackDiagnosticPanelComponent {
 
     /**
      * Idea 130: the file this player could not read, for the system's — once
-     * the whole of it is there (idea 131).
+     * the whole of it is there (idea 131). Idea 137: a file of its PC, the
+     * phone cannot open outside.
      */
     readonly localFile = computed(() => {
         const file = this.playback().localFile;
-        const coming =
-            !!file &&
-            this.downloads
-                .downloads()
-                .some((row) => row.filePath === file && !!comingFilmRest(row));
+        if (!file || !this.downloads.isAvailable()) return undefined;
+        const coming = this.downloads
+            .downloads()
+            .some((row) => row.filePath === file && !!comingFilmRest(row));
         return coming ? undefined : file;
     });
 
@@ -348,6 +362,7 @@ export class PlaybackDiagnosticPanelComponent {
     readonly shownRecommendations = this.recommendations;
     readonly diagnosticHeadlineKey = computed(() => {
         if (this.offline()) return `${PLAYBACK_OFFLINE}.HEADLINE`;
+        if (this.pcSilent()) return `${PC_SILENT}.HEADLINE`;
         if (this.accountFull()) return `${ACCOUNT_FULL}.HEADLINE`;
         if (this.providerSilent())
             return this.playback().contentInfo?.contentType === 'episode'
@@ -364,6 +379,7 @@ export class PlaybackDiagnosticPanelComponent {
 
     titleKey(issue: PlaybackDiagnostic): string {
         if (this.offline()) return `${PLAYBACK_OFFLINE}.TITLE`;
+        if (this.pcSilent()) return `${PC_SILENT}.TITLE`;
         if (this.accountFull()) return `${ACCOUNT_FULL}.TITLE`;
         if (this.providerSilent()) return `${PROVIDER_SILENT}.TITLE`;
         if (this.providerUnreachable()) return `${PROVIDER_UNREACHABLE}.TITLE`;
@@ -381,6 +397,7 @@ export class PlaybackDiagnosticPanelComponent {
             return this.offersDownloads()
                 ? `${PLAYBACK_OFFLINE}.DESCRIPTION_DOWNLOADS`
                 : `${PLAYBACK_OFFLINE}.DESCRIPTION`;
+        if (this.pcSilent()) return `${PC_SILENT}.DESCRIPTION`;
         if (this.accountFull()) return `${ACCOUNT_FULL}.DESCRIPTION`;
         if (this.providerSilent()) return `${PROVIDER_SILENT}.DESCRIPTION`;
         if (this.providerUnreachable())
@@ -404,6 +421,7 @@ export class PlaybackDiagnosticPanelComponent {
     reasonKeyFor(offer: PlaybackRecommendation): string {
         if (offer.action === 'retry') {
             if (this.offline()) return `${PLAYBACK_OFFLINE}.RETRY_HINT`;
+            if (this.pcSilent()) return `${PC_SILENT}.RETRY_HINT`;
             if (this.accountFull()) return `${ACCOUNT_FULL}.RETRY_HINT`;
             if (this.providerSilent()) return `${PROVIDER_SILENT}.RETRY_HINT`;
             if (this.providerUnreachable())

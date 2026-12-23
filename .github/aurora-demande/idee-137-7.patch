@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/local-film/pc-films.ts b/apps/electron-backend/src/app/services/local-film/pc-films.ts
+index de13d1a..367ea33 100644
+--- a/apps/electron-backend/src/app/services/local-film/pc-films.ts
++++ b/apps/electron-backend/src/app/services/local-film/pc-films.ts
+@@ -91,7 +91,7 @@ export async function listPcFilms(
+                 )
+             )
+         )
+-        .orderBy(desc(schema.downloads.updatedAt), desc(schema.downloads.id))
++        .orderBy(schema.downloads.updatedAt)
+         .limit(AURORA_PC_FILMS_LIMIT);
+     if (rows.length === 0) return [];
+     const remoteOf = new Map(

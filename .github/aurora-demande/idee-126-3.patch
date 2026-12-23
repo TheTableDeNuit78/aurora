@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
+index cd1fd19..118f3c8 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
+@@ -186,7 +186,7 @@ export function planReplacedTitles(
+ 
+     const bearers = new Map<string, Set<number>>();
+     for (const [, { title }] of lost)
+-        if (type !== 'movie' || namesItsYear(title))
++        if (namesItsYear(title))
+             bearers.set(wholeTitleKey(title), new Set());
+     if (bearers.size > 0)
+         for (const { xtreamId, title } of incoming)

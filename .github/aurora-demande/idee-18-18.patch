@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.ts b/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.ts
+index 62abb69..a3d4702 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.ts
+@@ -518,7 +518,7 @@ export class WebVideoFilmSubtitles {
+         // negative times (`web-video-external-subtitles.ts`) show the same:
+         // nothing stacks at 0.
+         if (end <= 0) return;
+-        const text = this.onlyDialogue ? dialogueOnly(line.text) : line.text;
++        const text = line.text;
+         // It only described sounds: not drawn at all.
+         if (this.onlyDialogue && !text) return;
+         const start = Math.max(

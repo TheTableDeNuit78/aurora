@@ -12,6 +12,7 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import {
     DownloadsService,
+    PcFilmsService,
     PlaybackPositionRuntimeBridgeService,
     SettingsStore,
     TvCastService,
@@ -730,6 +731,49 @@ describe('a downloaded episode', () => {
         await newer;
         expect(service.startingEpisodeId()).toBeNull();
         expect(service.inlinePlayback()?.localFile).toBeUndefined();
+    });
+
+    it('on the phone, plays from its PC each one that is there, from the provider one that is not or is gone (idea 137)', async () => {
+        const service = createPage();
+        getDownloadedFilePath.mockReturnValue(undefined);
+        const pcFilms = TestBed.inject(PcFilmsService);
+        pcFilms['list'].set(
+            [1001, 1002].map((id) => ({
+                id: id + 5000,
+                playlistId: 'xtream-1',
+                contentType: 'episode' as const,
+                xtreamId: id,
+                categoryId: 3,
+                title: `Episode ${id}`,
+                series: { xtreamId: 103, title: 'Series One' },
+            }))
+        );
+        const onPc = (id: number) => ({
+            localFile: `pc:${id + 5000}`,
+            streamUrl: `http://192.168.1.20:4334/api/pc/${id}.mkv`,
+        });
+        const provider = (id: number) => ({
+            streamUrl: `http://xtream.example/series/${id}.mp4`,
+        });
+        const open = jest
+            .spyOn(pcFilms, 'open')
+            .mockImplementation(async ({ xtreamId }) => onPc(xtreamId));
+
+        await service.playEpisode(episode(1001));
+        expect(service.inlinePlayback()).toEqual(playing(1001, onPc(1001)));
+
+        open.mockResolvedValueOnce(null);
+        service.playNextEpisode();
+        await settle();
+        expect(service.inlinePlayback()).toEqual(playing(1002, provider(1002)));
+        expect(service.inlinePlayback()?.localFile).toBeUndefined();
+
+        await service.playEpisode(episode(1002));
+        expect(service.inlinePlayback()).toEqual(playing(1002, onPc(1002)));
+        await service.playEpisode(episode(1003));
+        expect(service.inlinePlayback()).toEqual(playing(1003, provider(1003)));
+        expect(open).toHaveBeenCalledTimes(3);
+        expect(openDownloadHere).not.toHaveBeenCalled();
     });
 
     it('leaves to Windows a file it cannot open, and to the provider the next one gone from the disk', async () => {

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/subtitle-dialogue-only.util.ts b/libs/ui/playback/src/lib/web-video-support/subtitle-dialogue-only.util.ts
+index ca99288..ef514e1 100644
+--- a/libs/ui/playback/src/lib/web-video-support/subtitle-dialogue-only.util.ts
++++ b/libs/ui/playback/src/lib/web-video-support/subtitle-dialogue-only.util.ts
+@@ -55,7 +55,6 @@ export function dialogueOnly(text: string): string {
+ 
+ function withoutNotes(text: string): string {
+     return text
+-        .replace(BRACKETS, spaceLeft)
+         .replace(
+             CAPITAL_PARENTHESES,
+             (note: string, offset: number, whole: string) =>

@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
+index cd1fd19..bbc0c1e 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
+@@ -209,7 +209,7 @@ export function planReplacedTitles(
+         });
+     }
+     // Past what is kept, the found ones go first: they are about to follow.
+-    const leaving = [...found, ...missing];
++    const leaving = [...missing, ...found];
+     if (leaving.length > 0 || remembered.length > others.length)
+         db.transaction((tx) =>
+             writeGoneTitles(tx, playlistId, [...others, ...leaving])

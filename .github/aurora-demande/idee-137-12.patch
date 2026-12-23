@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/hosted-server.service.ts b/apps/electron-backend/src/app/services/hosted-server.service.ts
+index 796be25..6e30cbf 100644
+--- a/apps/electron-backend/src/app/services/hosted-server.service.ts
++++ b/apps/electron-backend/src/app/services/hosted-server.service.ts
+@@ -239,7 +239,7 @@ async function start(lanAddress: string): Promise<void> {
+         child = process;
+         // C329 a: the phone's sound relay; closed when the server exits.
+         // Idea 137: with what is downloaded here, asked the same way.
+-        hostedAudioRelay.attach(process, hostedPcFilms);
++        hostedAudioRelay.attach(process);
+         const instanceId = await new Promise<string>((resolve, reject) => {
+             const timeout = setTimeout(() => reject(new Error()), 20000);
+             // A device's write (`changed`) may come before `ready`: only

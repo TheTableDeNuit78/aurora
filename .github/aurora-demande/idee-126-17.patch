@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
+index cd1fd19..2a72101 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
+@@ -408,7 +408,7 @@ function followFilmPositions(
+                     schema.playbackPositions.contentType,
+                 ],
+                 set: values,
+-                setWhere: sql`julianday(excluded.updated_at) > julianday(playback_positions.updated_at)`,
++                setWhere: sql`1`,
+             })
+             .run();
+     }

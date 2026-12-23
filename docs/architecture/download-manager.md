@@ -461,6 +461,22 @@ available after restart and after the source archive expires.
   after an episode follows another, the account counts one stream and one has
   just stopped, and the download would have cut the episode playing.
 
+## Watched on the phone (idea 137)
+
+- The page the PC serves to its phone lists the PC's finished films and
+  episodes (`PcFilmsService`): a row of the Home, a chip on their sheets. The
+  sheet's own « Play » takes that copy; when it does not open, the provider's.
+- Nothing is pushed nor kept: `GET /v1/aurora/pc-films` asks the PC there and
+  then, over the sound relay's channel (`films`, `film`). The PC leaves out a
+  file gone from the disk, a format its player does not read, an account its
+  server does not hold and a title gone from the catalog (it has no sheet).
+- `POST …/:id` opens one; the phone reads it at `…/stream/<token>/film.<ext>`,
+  jumps included, from the address that opened it only. Its path on the PC's
+  disk never leaves the PC.
+- The sound relay and the probe are given the film's address on the PC in
+  place of the phone's (`HostedPcFilms.link`): their routers do not know of it.
+- A PC that stops sending it is named (`pcSilent`), never the provider.
+
 ## Focused offline details
 
 - Ready movies and grouped series open a local-focused detail view rather than

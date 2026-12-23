@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
+index cd1fd19..871c936 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
+@@ -205,7 +205,6 @@ export function planReplacedTitles(
+             type,
+             xtreamId,
+             title,
+-            viewedAt,
+         });
+     }
+     // Past what is kept, the found ones go first: they are about to follow.

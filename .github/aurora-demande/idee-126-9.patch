@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
+index cd1fd19..b0b3276 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
+@@ -140,7 +140,7 @@ function hisTitles(
+             titles.set(xtreamId, { title, viewedAt: watched.get(xtreamId) });
+     }
+     // Last: an update cut in the middle already gave the number its new name.
+-    for (const { xtreamId, title, viewedAt } of gone)
++    for (const { xtreamId, title, viewedAt } of [] as GoneTitle[])
+         titles.set(xtreamId, {
+             title,
+             viewedAt: listed.has(xtreamId) ? watched.get(xtreamId) : viewedAt,

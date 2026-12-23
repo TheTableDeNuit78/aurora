@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/series-episode-renumber.ts b/apps/electron-backend/src/app/database/operations/series-episode-renumber.ts
+index deeec4b..55d5667 100644
+--- a/apps/electron-backend/src/app/database/operations/series-episode-renumber.ts
++++ b/apps/electron-backend/src/app/database/operations/series-episode-renumber.ts
+@@ -80,7 +80,7 @@ function sheetEpisodes(answer: string): {
+             if (!Number.isSafeInteger(id) || id <= 0) continue;
+             ids.add(id);
+             const key = `${Number(episode['season'])}:${Number(episode['episode_num'])}`;
+-            byNumber.set(key, byNumber.has(key) ? null : id);
++            byNumber.set(key, id);
+         }
+     }
+     return { ids, byNumber };

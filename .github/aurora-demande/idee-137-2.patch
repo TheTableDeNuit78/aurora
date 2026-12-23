@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/local-film/pc-films.ts b/apps/electron-backend/src/app/services/local-film/pc-films.ts
+index de13d1a..b2f108a 100644
+--- a/apps/electron-backend/src/app/services/local-film/pc-films.ts
++++ b/apps/electron-backend/src/app/services/local-film/pc-films.ts
+@@ -110,7 +110,7 @@ export async function listPcFilms(
+                 : row.posterUrl || title.posterUrl;
+             return {
+                 id: row.id,
+-                playlistId,
++                playlistId: row.playlistId,
+                 contentType: episode ? 'episode' : 'vod',
+                 xtreamId: row.xtreamId,
+                 categoryId: title.categoryId,

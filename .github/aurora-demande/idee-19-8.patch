@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/hold-repeat.directive.ts b/libs/ui/playback/src/lib/player-controls/hold-repeat.directive.ts
+index 7b0a436..e04197c 100644
+--- a/libs/ui/playback/src/lib/player-controls/hold-repeat.directive.ts
++++ b/libs/ui/playback/src/lib/player-controls/hold-repeat.directive.ts
+@@ -22,7 +22,6 @@ export const HOLD_FAST_STEP = 5;
+     host: {
+         '(click)': 'onClick($event)',
+         '(pointerdown)': 'onPress($event)',
+-        '(pointerup)': 'stop()',
+         '(pointercancel)': 'stop()',
+         '(pointerleave)': 'stop()',
+         '(contextmenu)': 'onContextMenu($event)',

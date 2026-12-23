@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/pc-film-chip.component.ts b/libs/portal/xtream/feature/src/lib/pc-film-chip.component.ts
+index 7e51f36..1d4cd66 100644
+--- a/libs/portal/xtream/feature/src/lib/pc-film-chip.component.ts
++++ b/libs/portal/xtream/feature/src/lib/pc-film-chip.component.ts
+@@ -40,7 +40,7 @@ export class PcFilmChipComponent {
+                 (film) =>
+                     film.playlistId === this.playlistId() &&
+                     (film.series
+-                        ? film.series.xtreamId === Number(this.seriesId())
++                        ? this.seriesId() !== undefined
+                         : film.xtreamId === this.movieId())
+             )
+     );

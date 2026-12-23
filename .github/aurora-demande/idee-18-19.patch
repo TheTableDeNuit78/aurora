@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.ts b/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.ts
+index 62abb69..b461254 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.ts
+@@ -520,7 +520,6 @@ export class WebVideoFilmSubtitles {
+         if (end <= 0) return;
+         const text = this.onlyDialogue ? dialogueOnly(line.text) : line.text;
+         // It only described sounds: not drawn at all.
+-        if (this.onlyDialogue && !text) return;
+         const start = Math.max(
+             0,
+             line.startSeconds - session.offsetSeconds + this.delaySeconds

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/hold-repeat.directive.ts b/libs/ui/playback/src/lib/player-controls/hold-repeat.directive.ts
+index 7b0a436..6f3f3eb 100644
+--- a/libs/ui/playback/src/lib/player-controls/hold-repeat.directive.ts
++++ b/libs/ui/playback/src/lib/player-controls/hold-repeat.directive.ts
+@@ -62,7 +62,6 @@ export class HoldRepeatDirective {
+     /** A finger held on a phone opens no menu over the repeat. */
+     onContextMenu(event: Event): void {
+         if (this.timer !== null) {
+-            event.preventDefault();
+         }
+     }
+ 

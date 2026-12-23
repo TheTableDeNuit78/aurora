@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/subtitle-dialogue-only.util.ts b/libs/ui/playback/src/lib/web-video-support/subtitle-dialogue-only.util.ts
+index ca99288..6cf8193 100644
+--- a/libs/ui/playback/src/lib/web-video-support/subtitle-dialogue-only.util.ts
++++ b/libs/ui/playback/src/lib/web-video-support/subtitle-dialogue-only.util.ts
+@@ -60,7 +60,7 @@ function withoutNotes(text: string): string {
+             CAPITAL_PARENTHESES,
+             (note: string, offset: number, whole: string) =>
+                 countCapitals(note) > 1 &&
+-                SENTENCE_START.test(whole.slice(0, offset))
++                whole.length > 0
+                     ? spaceLeft(note, offset, whole)
+                     : note
+         );

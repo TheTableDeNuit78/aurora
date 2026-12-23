@@ -1,0 +1,14 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-subtitle-settings.ts b/libs/ui/playback/src/lib/player-controls/controls-subtitle-settings.ts
+index 2c91c6b..c603a58 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-subtitle-settings.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-subtitle-settings.ts
+@@ -52,7 +52,8 @@ export class ControlsSubtitleSettings {
+     toggleDialogueOnly(): void {
+         const style = this.deps.controller().state().subtitleStyle;
+         this.applyStyle({
+-            ...style,
++            sizePercent: 100,
++            color: null,
+             dialogueOnly: style.dialogueOnly ? undefined : true,
+         });
+     }

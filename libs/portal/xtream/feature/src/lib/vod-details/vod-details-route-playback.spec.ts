@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { DownloadsService } from '@iptvnator/services';
+import { DownloadsService, PcFilmsService } from '@iptvnator/services';
 import { XtreamVodDetails } from '@iptvnator/shared/interfaces';
 import { PLAYER_COMING_FILM, PLAYER_DOWNLOAD } from '@iptvnator/ui/playback';
 import { PlaybackDownloadPauseService } from '../account-full/playback-download-pause.service';
@@ -440,6 +440,67 @@ describe('VodDetailsRouteComponent — playback actions', () => {
                 expect(pinned).toHaveBeenCalledTimes(2);
                 expect(openDownloadHere).not.toHaveBeenCalled();
             });
+        });
+
+        // Idea 137: the phone has no disk of its own, it plays its PC's.
+        it('on the phone, says it is on its PC and plays it from there, the provider’s once it is gone', async () => {
+            const { component, playback } = downloaded();
+            const left = playback.routePlaybackPosition();
+            downloadsAvailable.set(false);
+            isDownloaded.mockReturnValue(false);
+            getDownloadedFilePath.mockReturnValue(undefined);
+            selectedItem.set({
+                ...(film as XtreamVodDetails),
+                info: { name: 'Example' },
+            } as XtreamVodDetails);
+            const pcFilms = TestBed.inject(PcFilmsService);
+            const chip = () => {
+                fixture.detectChanges();
+                return fixture.nativeElement.querySelector(
+                    '[data-test-id="detail-on-pc"]'
+                );
+            };
+            const onPc = {
+                id: 17,
+                playlistId: 'playlist-2',
+                contentType: 'vod' as const,
+                xtreamId: 650020,
+                categoryId: 235,
+                title: 'Example',
+            };
+            // The same number at another account is another film.
+            pcFilms['list'].set([onPc]);
+            expect(chip()).toBeNull();
+            const here = { ...onPc, playlistId: 'playlist-1' };
+            pcFilms['list'].set([here]);
+            expect(chip()).not.toBeNull();
+            // Drawn, the sheet read its position again: this bench has none.
+            await fixture.whenStable();
+            playback.routePlaybackPosition.set(left);
+            const copy = {
+                localFile: 'pc:17',
+                streamUrl:
+                    'http://192.168.1.20:4334/api/v1/aurora/pc-films/stream/AAAAAAAAAAAAAAAAAAAAAAAA/film.mp4',
+            };
+            const open = jest
+                .spyOn(pcFilms, 'open')
+                .mockResolvedValueOnce(copy)
+                .mockResolvedValue(null);
+
+            await component.onPrimaryAction(film);
+            expect(open).toHaveBeenCalledWith(here);
+            expect(playback.inlinePlayback()).toEqual(
+                expect.objectContaining({ ...copy, startTime: 120 })
+            );
+            expect(constructVodStreamUrl).not.toHaveBeenCalled();
+
+            await component.restartVod(film);
+            expect(open).toHaveBeenCalledTimes(2);
+            expect(playback.inlinePlayback()?.streamUrl).toBe(
+                'http://example.com/movie/650020.mp4'
+            );
+            expect(playback.inlinePlayback()?.localFile).toBeUndefined();
+            expect(openDownloadHere).not.toHaveBeenCalled();
         });
 
         it('without its detail (no internet), its offline sheet plays it', async () => {

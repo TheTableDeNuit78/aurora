@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts
+index fbc71cc..b82bb94 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts
+@@ -14,7 +14,7 @@ export function dashboardPcFilmCards(
+         const type = film.series ? 'series' : 'movie';
+         const { title, xtreamId } = film.series ?? film;
+         const id = `pc:${film.playlistId}/${type}/${xtreamId}`;
+-        if (cards.has(id)) continue;
++        if (cards.has(id)) cards.set(`${id}/${film.id}`, cards.get(id) as DashboardRailCard);
+         if (cards.size === RAIL_ITEM_LIMIT) break;
+         cards.set(id, {
+             id,

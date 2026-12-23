@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/hold-repeat.directive.ts b/libs/ui/playback/src/lib/player-controls/hold-repeat.directive.ts
+index 7b0a436..1e28e6a 100644
+--- a/libs/ui/playback/src/lib/player-controls/hold-repeat.directive.ts
++++ b/libs/ui/playback/src/lib/player-controls/hold-repeat.directive.ts
+@@ -26,7 +26,6 @@ export const HOLD_FAST_STEP = 5;
+         '(pointercancel)': 'stop()',
+         '(pointerleave)': 'stop()',
+         '(contextmenu)': 'onContextMenu($event)',
+-        '(window:blur)': 'stop()',
+     },
+ })
+ export class HoldRepeatDirective {
