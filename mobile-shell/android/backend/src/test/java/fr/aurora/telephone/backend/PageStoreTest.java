@@ -130,20 +130,10 @@ public class PageStoreTest {
         return bytes.toByteArray();
     }
 
-    /** Gone with its pages at the end of the tests, the last ones closed first (Windows deletes no open file). */
     private static File folder() throws IOException {
         File folder = Files.createTempDirectory("page-store").toFile();
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            if (running != null) running.close();
-            delete(folder);
-        }));
+        folder.deleteOnExit();
         return new File(folder, "page");
-    }
-
-    private static void delete(File file) {
-        File[] inside = file.listFiles();
-        if (inside != null) for (File one : inside) delete(one);
-        file.delete();
     }
 
     private static void take(PageStore pages, long version) throws Exception {

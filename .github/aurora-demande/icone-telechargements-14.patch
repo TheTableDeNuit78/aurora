@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-broadcast.ts b/apps/electron-backend/src/app/events/database/download-broadcast.ts
+index 3017e12c..4007328b 100644
+--- a/apps/electron-backend/src/app/events/database/download-broadcast.ts
++++ b/apps/electron-backend/src/app/events/database/download-broadcast.ts
+@@ -14,7 +14,6 @@ export function onDownloadUpdate(listener: () => void): void {
+ }
+ 
+ export function broadcastDownloadUpdate(): void {
+-    for (const listener of listeners) listener();
+     if (mainWindow && !mainWindow.isDestroyed()) {
+         mainWindow.webContents.send('DOWNLOADS_UPDATE_EVENT');
+     }

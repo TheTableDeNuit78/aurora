@@ -215,6 +215,9 @@ export class WorkspaceShellComponent {
         viewChild<WorkspaceShellHeaderShortcutTarget>('workspaceHeader');
     private readonly workspaceContent =
         viewChild<ElementRef<HTMLElement>>('workspaceContent');
+    /** The element carrying `--catalog-lead-height` (lent to the page). */
+    private readonly workspaceShellRoot =
+        viewChild<ElementRef<HTMLElement>>('workspaceShellRoot');
 
     constructor() {
         // The web players are not on the first route: load them once it has
@@ -280,15 +283,14 @@ export class WorkspaceShellComponent {
         });
 
         // Films' and Direct's measure of what runs above the column lands on
-        // the column in the frame it is taken (`measureLead`): it no longer
-        // waits for the next detection under a showcase already drawn
-        // (3R-FILMS-CATEGORIES-SUR-VITRINE-AU-DEMARRAGE-F4).
+        // this element in the frame it is taken (`measureLead`): the column
+        // no longer waits for the next detection under a showcase already
+        // drawn (3R-FILMS-CATEGORIES-SUR-VITRINE-AU-DEMARRAGE-F4).
         effect((onCleanup) => {
-            const column = this.contextSidebar()?.nativeElement as
-                HTMLElement | undefined;
-            if (column) {
+            const root = this.workspaceShellRoot()?.nativeElement;
+            if (root) {
                 onCleanup(
-                    untracked(() => this.catalogLayout.attachColumn(column))
+                    untracked(() => this.catalogLayout.attachShell(root))
                 );
             }
         });
@@ -304,20 +306,14 @@ export class WorkspaceShellComponent {
             })
         );
 
-        // The column's width is the user's (its resize handle): measured, and
-        // kept once the page is left. Only the catalogue pages read it, but
-        // from the shell's root, where each change restyles the whole app:
-        // taken away and put back, it did so on every way in (5-DIRECT-F5).
-        // Not under an outage banner, which puts the column beside the page.
+        // The column's width is the user's (its resize handle): measured.
         effect((onCleanup) => {
             const column = this.catalogShowcase()
                 ? (this.contextSidebar()?.nativeElement as
                       HTMLElement | undefined)
                 : undefined;
             if (!column || typeof ResizeObserver === 'undefined') {
-                if (this.outageBannerShown()) {
-                    untracked(() => this.catalogColumnWidth.set(null));
-                }
+                untracked(() => this.catalogColumnWidth.set(null));
                 return;
             }
             const observer = new ResizeObserver(() =>

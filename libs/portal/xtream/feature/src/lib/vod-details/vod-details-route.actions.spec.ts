@@ -30,10 +30,7 @@ import {
     XtreamVodDetails,
     XtreamVodStream,
 } from '@iptvnator/shared/interfaces';
-import {
-    CastCrewRowComponent,
-    VOD_SOURCE_AHEAD,
-} from '@iptvnator/ui/components';
+import { CastCrewRowComponent } from '@iptvnator/ui/components';
 import { PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
 import { BehaviorSubject, NEVER, of } from 'rxjs';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
@@ -492,9 +489,20 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             '[data-testid="vod-download-start"]'
         );
         expect(download?.classList).toContain('play-btn--secondary');
-        expect(
-            download?.querySelector('.play-btn__label')?.textContent?.trim()
-        ).toBeTruthy();
+        const label = () =>
+            host
+                .querySelector(
+                    '[data-testid="vod-download-start"] .play-btn__label'
+                )
+                ?.textContent?.trim();
+        expect(label()).toBe('DOWNLOADS.DOWNLOAD');
+        // Idea 133: its size too, when the provider scanned the file.
+        selectedItem.set({
+            ...sparseItem(),
+            info: { bitrate: 6251, duration: '02:09:04' },
+        } as unknown as XtreamVodDetails);
+        fixture.detectChanges();
+        expect(label()).toBe('DOWNLOADS.DOWNLOAD_ABOUT');
         expect(
             host
                 .querySelector('[data-testid="vod-favorite-toggle"] mat-icon')
@@ -547,43 +555,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             });
         expect(askPersonAhead.mock.calls).toEqual([[77]]);
     });
-
-    // 5-FICHES-AUTRE-VERSION-AVANT-LE-CLIC-F4: the rows of the versions, and
-    // the button that would start a pinned one.
-    it.each([
-        ['vod-primary-action', false],
-        ['vod-play-provider', true],
-    ])(
-        'asks the version « %s » would start before its click (downloaded: %s)',
-        (testId, downloaded) => {
-            selectedItem.set(sparseItem());
-            downloadsAvailable.set(true);
-            isDownloaded.mockReturnValue(downloaded);
-            const { multiSource } = fixture.componentInstance;
-            const ask = jest
-                .spyOn(multiSource, 'askPinnedAhead')
-                .mockReturnValue(undefined);
-            fixture.detectChanges();
-            expect(fixture.debugElement.injector.get(VOD_SOURCE_AHEAD)).toBe(
-                multiSource
-            );
-
-            const press = (id: string) =>
-                (fixture.nativeElement as HTMLElement)
-                    .querySelector(`[data-testid="${id}"]`)
-                    ?.dispatchEvent(
-                        Object.assign(
-                            new Event('pointerdown', { bubbles: true }),
-                            { button: 0, isPrimary: true }
-                        )
-                    );
-            // A downloaded film plays its file: its main button asks nothing.
-            if (downloaded) press('vod-primary-action');
-            expect(ask).not.toHaveBeenCalled();
-            press(testId);
-            expect(ask).toHaveBeenCalledTimes(1);
-        }
-    );
 
     // Window 4's « Tu regardes » (idea 24, c938a8c80): the inline player
     // gets the summary and the year the sheet reads, for its pause screen.

@@ -1,6 +1,9 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { ElectronDownloadItem } from '@iptvnator/shared/interfaces';
+import {
+    waitsForSpaceMessage,
+    type ElectronDownloadItem,
+} from '@iptvnator/shared/interfaces';
 import type { LaunchedElectronApp } from './electron-test-fixtures';
 import { openDownloads } from './workspace-bar.helpers';
 
@@ -25,6 +28,8 @@ export const styleDownloads: ElectronDownloadItem[] = [
         xtreamId: 2,
         title: 'Across the Northern Sea — a very long expedition title',
         status: 'paused',
+        // Idea 132: its disk lacks room, it resumes on its own.
+        errorMessage: waitsForSpaceMessage(5.4 * 1024 ** 3),
     },
     {
         ...base,
@@ -67,6 +72,7 @@ export async function seedDownloadStyles(app: LaunchedElectronApp) {
                 DOWNLOADS_GET_LIST: downloads,
                 DOWNLOADS_GET_DEFAULT_FOLDER:
                     '/fictional/Library/Media/Downloaded programmes',
+                DOWNLOADS_DISK_SPACE: { freeBytes: 6 * 1024 ** 3, ready: [] },
             };
             for (const [channel, value] of Object.entries(handlers)) {
                 ipcMain.removeHandler(channel);

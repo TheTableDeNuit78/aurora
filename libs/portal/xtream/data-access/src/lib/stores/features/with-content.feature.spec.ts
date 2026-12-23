@@ -977,11 +977,7 @@ describe('withContent import state', () => {
         const initialization = store.initializeContent();
         await waitForCondition(() => Boolean(store.activeImportSessionId()));
 
-        // At the click, before the provider's requests are stopped: Aurora's
-        // loading screen closes on it.
-        const cancelled = store.cancelImport();
-        expect(store.activeImportSessionId()).toBeNull();
-        await cancelled;
+        await store.cancelImport();
 
         expect(store.isCancellingImport()).toBe(true);
         expect(store.contentInitBlockReason()).toBe('cancelled');

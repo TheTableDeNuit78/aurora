@@ -412,14 +412,14 @@ hover, `touch-phone.ts`, in portrait as in landscape) the card is a one-line "Ne
 without still or title, in the same corner; it never collapses. In the fiches'
 player it stands above the phone's taller dock and the time its bar shows above
 a finger, as « Tu reprends à … » does (`_phone-above-dock.scss`). The countdown shows
-whole seconds. It appears only when series autoplay is enabled and the next episode is in the current season.
+whole seconds. It appears only when series autoplay is enabled and `seriesNavigation.canNext` is true, from a season to the next included.
 A still that fails to load falls back to the label tile. A click emits
 `nextEpisodeRequested` directly — not through the
-transport's `canNextEpisode` guard, which is season-local — so the card
-also works at a season's last episode. `PortalInlinePlayerComponent`
+transport's `canNextEpisode` guard, which nothing passes after the extras
+(season 0) — so the card also works there. `PortalInlinePlayerComponent`
 routes such a request through the Up Next rail selection
 (`upNextEpisodeSelected`) whenever `seriesNavigation.canNext` is false, which
-plays the next season's first episode; either path keeps fullscreen exactly
+plays the rail's next entry; either path keeps fullscreen exactly
 like the transport button.
 The card is a glass surface that stays visible when the controls auto-hide
 (`showControls` is the host's input, not the idle state); the compact dock

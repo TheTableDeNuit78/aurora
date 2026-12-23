@@ -9,7 +9,6 @@ import {
     SHAKA_ERROR_CODE,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
-import type { PlaybackCut } from '@iptvnator/shared/interfaces';
 import { getDiagnosticEvidence } from './playback-diagnostic-summary.util';
 import {
     BROWSER_SUPPORT_PROBES,
@@ -38,18 +37,6 @@ export interface DiagnosticProviderFacts {
      * the cause the panel tells first.
      */
     readonly deviceOffline?: boolean;
-    /** What the app asked and tried for a film cut while it played. */
-    readonly cut?: DiagnosticCutFacts | null;
-}
-
-/**
- * 3R-FILM-COUPE-DIAGNOSTIC-MUET-F1 (C647 B; Hugo, 22 Dec 2026 at 21:24: two
- * copied diagnostics, and neither said that a parent held the account): what
- * the account answered last (null: not asked), and how many tries were made.
- */
-export interface DiagnosticCutFacts {
-    readonly place: PlaybackCut['place'];
-    readonly attempts: number;
 }
 
 /** The containers a report names, once each (an extension or a MIME subtype). */
@@ -267,14 +254,6 @@ export function createDiagnosticReport(
                     : undefined,
             providerSilent: onlyTrue(provider?.silent),
             accountInUse: onlyTrue(provider?.accountInUse),
-            // 3R-FILM-COUPE-DIAGNOSTIC-MUET-F1: absent, nothing was cut.
-            accountPlace: allowed(provider?.cut?.place, [
-                'free',
-                'full',
-                'unreachable',
-                'unknown',
-            ]),
-            restartAttempts: integer(provider?.cut?.attempts, 0, 3),
             deviceOffline: onlyTrue(provider?.deviceOffline),
             browserSupport: browserSupportReport(browserSupport),
         },

@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-icon-progress.ts b/apps/electron-backend/src/app/events/database/download-icon-progress.ts
+index 3e0e4634..b95cc7bd 100644
+--- a/apps/electron-backend/src/app/events/database/download-icon-progress.ts
++++ b/apps/electron-backend/src/app/events/database/download-icon-progress.ts
+@@ -74,7 +74,7 @@ export class DownloadBatch {
+     /** What the icon shows for these rows; null for nothing. */
+     read(rows: readonly IconDownload[]): IconProgress | null {
+         for (const row of rows) {
+-            if (isUnderWay(row)) this.arrived.set(row.id, false);
++            this.arrived.set(row.id, false);
+         }
+         const byId = new Map(rows.map((row) => [row.id, row]));
+         const left: IconDownload[] = [];

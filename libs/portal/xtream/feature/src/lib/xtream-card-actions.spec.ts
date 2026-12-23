@@ -361,6 +361,19 @@ describe('createXtreamCardActions', () => {
             undefined,
             { duration: 3000, panelClass: 'app-toast' }
         );
+
+        // In the phone's app, Android says it: ours would lie under its words.
+        open.mockClear();
+        const page = globalThis as { AuroraPhone?: unknown };
+        page.AuroraPhone = { tell: jest.fn(), android: 36 };
+        try {
+            await expect(
+                actions.copyLink({ xtream_id: 12, title: 'Heat' })
+            ).resolves.toBe(true);
+        } finally {
+            delete page.AuroraPhone;
+        }
+        expect(open).not.toHaveBeenCalled();
     });
 
     it('asks for the link as the menu opens, and nothing more at the click', async () => {

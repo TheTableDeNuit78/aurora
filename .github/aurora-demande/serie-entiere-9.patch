@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/series-download.ts b/libs/ui/components/src/lib/season-container/series-download.ts
+index 3e2b9658..208b28fd 100644
+--- a/libs/ui/components/src/lib/season-container/series-download.ts
++++ b/libs/ui/components/src/lib/season-container/series-download.ts
+@@ -133,7 +133,7 @@ export class SeriesDownload {
+                   });
+         if (free === null) return what;
+         const room = this.translate.instant(
+-            bytes !== null && bytes > free
++            bytes === free
+                 ? 'DOWNLOADS.SERIES_ASK.NO_ROOM'
+                 : 'DOWNLOADS.SERIES_ASK.ROOM',
+             { free: this.byteSize(free) }

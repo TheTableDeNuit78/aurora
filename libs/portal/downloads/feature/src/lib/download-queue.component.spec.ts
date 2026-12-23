@@ -44,16 +44,17 @@ const TEST_TRANSLATIONS = {
         COPY_URL: 'Copy download URL',
         REMOVE_FROM_MANAGER: 'Remove from manager',
         ARCHIVE_RESTART_NOTE: 'An archive restarts from its beginning',
+        SPACE: { WAITS: 'Needs {{size}} free' },
         FAILURE: {
             DISK_FULL: 'Your disk is full',
             DISK_WRITE: 'Your disk refused the file',
+            TOO_LARGE: 'Your disk takes no file that large',
             CONNECTION_LOST: 'The connection was cut',
             APP_CLOSED: 'The app was closed',
             REFUSED: 'Your provider refuses it',
             NOT_FOUND: 'Your provider did not find it',
             NOT_A_FILM: 'Your provider sent a page',
             UNREACHABLE: 'Your provider does not answer',
-            ACCOUNT_IN_USE: 'Your account is in use',
             ARCHIVE: 'The archive came incomplete',
         },
         STATUS: {
@@ -798,6 +799,10 @@ describe('DownloadQueueComponent', () => {
             'Your provider did not find it',
         ],
         [
+            'DOWNLOAD_TOO_LARGE_FOR_DISK: This disk takes no file over 4 GB, choose another folder',
+            'Your disk takes no file that large',
+        ],
+        [
             'Request failed with status code 410',
             'Your provider did not find it',
         ],
@@ -821,30 +826,22 @@ describe('DownloadQueueComponent', () => {
         ).toBe(shown);
     });
 
-    it('says a queued film waits for the account’s place, not that it failed', () => {
-        const shown = (
-            status: DownloadItem['status'],
-            errorMessage: string
-        ) => {
+    it('says how much room a paused film waits for, not that it failed (idea 132)', () => {
+        const errorMessage = `DOWNLOAD_WAITS_FOR_SPACE (${1.5 * 1024 ** 3}): Free some space`;
+        const waits = (status: DownloadItem['status']) => {
             renderOne(
                 createRow(24, status, {
                     item: createItem(24, status, { errorMessage }),
                 })
             );
-            const said = row(24).querySelector('.download-queue__error');
-            return {
-                text: said?.textContent?.trim(),
-                waiting: said?.classList.contains('is-waiting'),
-            };
+            return row(24)
+                .querySelector('[data-test-id="download-waits-for-space"]')
+                ?.textContent?.trim();
         };
 
-        expect(
-            shown('queued', 'DOWNLOAD_WAITS_FOR_PLACE: The account is in use')
-        ).toEqual({ text: 'Your account is in use', waiting: true });
-        expect(shown('failed', 'DOWNLOAD_REFUSED (458): Retry')).toEqual({
-            text: 'Your provider refuses it',
-            waiting: false,
-        });
+        expect(waits('paused')).toMatch(/^Needs 1\.5\u00a0\S+ free$/);
+        expect(row(24).querySelector('.download-queue__error')).toBeNull();
+        expect(waits('failed')).toBeUndefined();
     });
 
     it('tells under an archive that it restarts, and never opens it', () => {

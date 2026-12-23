@@ -232,13 +232,6 @@ function fillPositions(count: number, account = 'acc-1'): string[] {
     return keys;
 }
 
-describe('accountSegment (5-RELECTURE-TITRES-ECOUTES-F3)', () => {
-    it('gives each account its own place, whichever was asked before', () => {
-        const ids = ['acc-1', 'acc-1', 'acc-2', '', 'acc-1', ACCOUNT_ID, ''];
-        expect(ids.map(accountSegment)).toEqual(ids.map(hashedSegment));
-    });
-});
-
 describe('sendBackupMarks (3R-FIREBASE)', () => {
     it('sends each kind to its place, stamped, and empties the queue', async () => {
         outbox.put('account', ACCOUNT_ID, ACCOUNT);

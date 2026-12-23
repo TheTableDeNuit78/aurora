@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
+@@ -265,7 +265,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
+     /** The old « Dans la file » and « Ajout… » (4.3, MovieDetailPage.tsx:534-537). */
+     readonly isQueuedDownload = this.downloads.isQueued;
+     readonly isAddingDownload = this.downloads.isAdding;
+-    readonly downloadSize = this.downloads.sizeText;
++    readonly downloadSize = (): string | null => null;
+     readonly downloadPercent = this.downloads.downloadPercent;
+     readonly isOfflinePrimary = this.isDownloaded;
+ 

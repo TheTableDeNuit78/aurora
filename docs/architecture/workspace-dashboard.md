@@ -223,11 +223,6 @@ all, and none inside the hero.
    its cards at once: its titles take one line or two, with no room kept. So
    does a rail left scrolled sideways, when it comes back. The card widths
    that file counts with are the sheets' own; its spec reads the sheets.
-   When Home opens again, a rail that stood under the window at the last
-   visit builds one card first, which alone gives it its height: an
-   `IntersectionObserver` notes each rail's place in the page, and
-   `WorkspaceScrollMemoryService.openingTop()` tells how far down a Back
-   opens it.
 3. Chevron buttons fade in on hover (desktop only via `@media (hover: none)`).
    Edge fades follow the chevrons' visibility. The track bleeds
    `--rail-bleed` past the viewport on every side so card focus rings and

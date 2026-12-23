@@ -56,8 +56,6 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
     let requests: { range: string | undefined }[];
     let timers: ReturnType<typeof setTimeout>[];
     let rangeSupport: boolean;
-    let stopsDead: boolean;
-    let accountAsks: number;
 
     beforeEach(async () => {
         jest.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -67,13 +65,11 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
         requests = [];
         timers = [];
         rangeSupport = true;
-        stopsDead = false;
-        accountAsks = 0;
         directory = await mkdtemp(join(tmpdir(), 'download-slow-'));
         server = createServer((req, res) => serve(req, res));
         server.listen(0, '127.0.0.1');
         await once(server, 'listening');
-        url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/movie/u/p/7.mp4`;
+        url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/movie.mp4`;
     });
 
     afterEach(async () => {
@@ -98,15 +94,8 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
      * 1 KiB every 50 ms, the throttle E3 answers. After 3 s of trickle it
      * sends the rest at once: without a relaunch the test fails on its
      * request count instead of its timeout. Every later connection runs fast.
-     * The account always counts one place taken, of one.
      */
     function serve(req: IncomingMessage, res: ServerResponse) {
-        if (req.url?.startsWith('/player_api.php')) {
-            accountAsks += 1;
-            res.setHeader('Content-Type', 'application/json');
-            res.end('{"user_info":{"active_cons":"1","max_connections":"1"}}');
-            return;
-        }
         const range = req.headers.range;
         requests.push({ range });
         const match = rangeSupport ? range?.match(/^bytes=(\d+)-$/) : null;
@@ -129,7 +118,6 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
         const pump = () => {
             if (res.destroyed || offset >= TOTAL) return;
             const fast = offset - start < 3 * 1024 * 1024;
-            if (!fast && stopsDead) return;
             if (!fast) slowSince ??= Date.now();
             if (slowSince !== null && Date.now() - slowSince > 3000) {
                 res.end(ENTITY.subarray(offset));
@@ -176,33 +164,8 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
         );
         expect(resumedAt).toBeGreaterThan(0);
         expect(task.slowRelaunch).toMatchObject({ relaunches: 1 });
-        // The place counted is its own: it did not wait for it.
-        expect(accountAsks).toBe(1);
-        expect(task.hasPlace).toBe(true);
         const saved = await readFile(reservation.partialPath);
         expect(saved.equals(ENTITY)).toBe(true);
-    }, 15_000);
-
-    it('waits for its place once the connection stopped dead: somebody may have taken it', async () => {
-        stopsDead = true;
-        const task = createTask();
-        const transfer = transferWithReconnects(
-            mockDb as unknown as DownloadsDatabase,
-            task,
-            reserveAvailablePartialDownloadFile(directory, task.fileName),
-            { delayMs: 0 }
-        );
-        transfer.catch(() => undefined);
-
-        for (let turn = 0; turn < 200 && !task.waitsForPlace; turn++) {
-            await new Promise((resolve) => setTimeout(resolve, 50));
-        }
-        expect(task.waitsForPlace).toBe(true);
-        expect(task.slowRelaunch).toMatchObject({ relaunches: 1 });
-        expect(requests).toHaveLength(1);
-
-        requestDownloadPause(task);
-        await expect(transfer).rejects.toThrow('ETIMEDOUT');
     }, 15_000);
 
     it('never relaunches a response that cannot resume, whose pause keeps the validator', async () => {

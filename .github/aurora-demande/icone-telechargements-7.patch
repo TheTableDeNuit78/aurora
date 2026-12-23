@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-icon-progress.ts b/apps/electron-backend/src/app/events/database/download-icon-progress.ts
+index 3e0e4634..ca65b8c1 100644
+--- a/apps/electron-backend/src/app/events/database/download-icon-progress.ts
++++ b/apps/electron-backend/src/app/events/database/download-icon-progress.ts
+@@ -112,7 +112,7 @@ export class DownloadBatch {
+             (done + left.length);
+         const seen = Math.max(LEAST_SEEN, Math.round(value * 100) / 100);
+ 
+-        if (!left.some(isUnderWay)) {
++        if (left.length === 0) {
+             return this.failed.length > 0
+                 ? { value: 1, mode: 'error' }
+                 : { value: seen, mode: 'paused' };

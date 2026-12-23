@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/episode-item.component.html b/libs/ui/components/src/lib/season-container/episode-item.component.html
+index adf63c19..ec5008e7 100644
+--- a/libs/ui/components/src/lib/season-container/episode-item.component.html
++++ b/libs/ui/components/src/lib/season-container/episode-item.component.html
+@@ -209,7 +209,7 @@
+             [attr.data-test-id]="'episode-download-' + item.id"
+             [attr.aria-label]="downloadLabel"
+             [matTooltip]="
+-                download.action === 'download' && downloadSize()
++                downloadSize()
+                     ? downloadLabel + ' · ' + downloadSize()
+                     : downloadLabel
+             "

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/util/src/lib/downloads/file-size-estimate.ts b/libs/portal/shared/util/src/lib/downloads/file-size-estimate.ts
+index 90f4442d..fd076938 100644
+--- a/libs/portal/shared/util/src/lib/downloads/file-size-estimate.ts
++++ b/libs/portal/shared/util/src/lib/downloads/file-size-estimate.ts
+@@ -9,7 +9,7 @@ export const MAX_PLAUSIBLE_KBPS = 200_000;
+ /** A clock (« 00:42:10 ») shorter than this says nothing of an episode. */
+ const SHORTEST_CLOCK_SECONDS = 60;
+ /** Under this, `duration_secs` may be minutes sent as seconds (« 42 »). */
+-const SHORTEST_BARE_SECONDS = 300;
++const SHORTEST_BARE_SECONDS = 1;
+ 
+ /**
+  * Ideas 133 and 141: a file's size before it is downloaded, from the bitrate

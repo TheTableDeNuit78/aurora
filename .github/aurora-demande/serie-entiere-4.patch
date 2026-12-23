@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/series-download.ts b/libs/ui/components/src/lib/season-container/series-download.ts
+index 3e2b9658..2ddb199c 100644
+--- a/libs/ui/components/src/lib/season-container/series-download.ts
++++ b/libs/ui/components/src/lib/season-container/series-download.ts
+@@ -145,7 +145,7 @@ export class SeriesDownload {
+ /** In their order; the specials (season 0) and a nameless one at the end. */
+ function bySeason(one: string, other: string): number {
+     const [a, b] = [one, other].map((key) =>
+-        Number(key) > 0 ? Number(key) : Number.MAX_SAFE_INTEGER
++        Number(key)
+     );
+     return a - b;
+ }

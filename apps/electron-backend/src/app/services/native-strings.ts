@@ -50,6 +50,13 @@ export interface NativeStrings {
     databaseOwnSources: string;
     databaseOwnDownloads: string;
     databaseOwnSettings: string;
+    /** Idea 200: the window that stopped, or no longer answers. */
+    windowUnresponsiveMessage: string;
+    windowUnresponsiveDetail: string;
+    windowWait: string;
+    windowFallenMessage: string;
+    windowFallenDetail: string;
+    windowRestart: string;
     ok: string;
     quit: string;
 }
@@ -92,6 +99,14 @@ export const ENGLISH_NATIVE_STRINGS: NativeStrings = {
     databaseOwnSources: 'your sources',
     databaseOwnDownloads: 'your downloads',
     databaseOwnSettings: 'your settings',
+    windowUnresponsiveMessage: 'Aurora is not responding',
+    windowUnresponsiveDetail:
+        'You can wait for it, or restart it: it comes back to the same page.',
+    windowWait: 'Wait',
+    windowFallenMessage: 'Aurora cannot reopen its window',
+    windowFallenDetail:
+        'It stopped several times in a row. Restart Aurora: your data is kept.',
+    windowRestart: 'Restart',
     ok: 'OK',
     quit: 'Quit',
 };

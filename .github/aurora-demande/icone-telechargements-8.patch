@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-icon-progress.ts b/apps/electron-backend/src/app/events/database/download-icon-progress.ts
+index 3e0e4634..2134e005 100644
+--- a/apps/electron-backend/src/app/events/database/download-icon-progress.ts
++++ b/apps/electron-backend/src/app/events/database/download-icon-progress.ts
+@@ -84,7 +84,7 @@ export class DownloadBatch {
+             if (row?.status === 'completed') this.arrived.set(id, true);
+             // Cancelled, or taken off the list.
+             else if (!row || row.status === 'canceled') this.arrived.delete(id);
+-            else if (row.status === 'failed') this.failed.push(id);
++            else if (row.status === 'failed') this.arrived.delete(id);
+             else left.push(row);
+         }
+ 

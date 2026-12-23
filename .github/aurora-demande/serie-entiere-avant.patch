@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts
+@@ -215,7 +215,6 @@ export class SerialDetailsMenuService {
+             // C262: the season's files on the disk (`?.`: fakes carry none).
+             diskCount: download?.disk?.count() ?? 0,
+             diskBusy: download?.disk?.running() ?? false,
+-            ...download?.menuExtras?.(),
+         });
+     });
+ 

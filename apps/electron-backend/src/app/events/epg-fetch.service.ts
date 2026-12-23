@@ -4,7 +4,6 @@ import { eq } from 'drizzle-orm';
 import { ElectronBridgeTrustOptions } from '@iptvnator/shared/interfaces';
 import { getDatabase } from '../database/connection';
 import * as schema from '../database/schema';
-import { EPG_FRESHNESS_MAX_AGE_HOURS } from './epg-fetched-sources';
 import { epgWorkerService } from './epg-worker.service';
 
 /**
@@ -14,6 +13,9 @@ import { epgWorkerService } from './epg-worker.service';
  */
 
 const loggerLabel = '[EPG Events]';
+
+/** Age after which stored EPG data is refetched. */
+export const EPG_FRESHNESS_MAX_AGE_HOURS = 12;
 
 export interface EpgFreshnessResult {
     staleUrls: string[];
@@ -62,10 +64,7 @@ export async function checkEpgFreshness(
             if (generation !== epgSourceGeneration(url)) continue;
             if (isFresh) {
                 freshUrls.push(url);
-                epgWorkerService.markFetchedUrl(
-                    url,
-                    Date.parse(result[0].updatedAt as string)
-                );
+                epgWorkerService.markFetchedUrl(url);
             } else {
                 staleUrls.push(url);
             }

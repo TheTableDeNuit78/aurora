@@ -1,47 +1,430 @@
 {
- "source": "c4765f659d18a275fdc394e99add78e3563d2ae5",
- "lots": [],
+ "source": "a69b16311c8c54f8ff0e8c68eb391a38af46b476",
+ "lots": [
+  "f7",
+  "icone-telechargements.cjs",
+  "serie-entiere.cjs",
+  "season-disk-actions.spec.ts",
+  "taille-serie-e2e.json"
+ ],
+ "base": "3c94eb6afb04755b735f7d9a88783e28bb92755a",
+ "copie": "f7",
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/dialog-accessibility.e2e.ts",
-   "sorte": "web",
-   "telephone": false
+   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "taille-film.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "serie-entiere-menu.png",
+    "serie-entiere-question.png"
+   ]
   }
  ],
  "fausses": [
   {
-   "id": "bienvenue-jamais-attendue",
-   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-   "sorte": "web",
+   "id": "taille-film-avant",
+   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "la montée est lente et l’essai ne l’attend jamais",
+   "images": [
+    "taille-film.png"
+   ],
+   "nom": "le bouton « Télécharger » du film sans sa taille, comme avant",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-    "de": 89,
-    "a": 106
+    "fichier": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+    "de": 473,
+    "a": 476
    }
   },
   {
-   "id": "bienvenue-rouverte-pas-attendue",
-   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-   "sorte": "web",
+   "id": "serie-entiere-avant",
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "la montée est lente et l’essai n’attend pas la Bienvenue rouverte",
+   "images": [
+    "serie-entiere-menu.png"
+   ],
+   "nom": "la liste « Télécharger » sans la taille ni « Toute la série », comme avant",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-    "de": 198,
-    "a": 199
+    "fichier": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+    "de": 424,
+    "a": 428
    }
   }
  ],
- "tours": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 65,
-   "fois": 20,
-   "workers": 3
-  }
- ]
+ "petits": {
+  "verts": [
+   "apps/electron-backend/src/app/events/database/download-icon.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-queue-order.sqlite.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
+   "libs/portal/shared/data-access/src/lib/downloads/season-download-coordinator.service.spec.ts",
+   "libs/portal/shared/util/src/lib/downloads/episode-download-identity.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-chips.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/series-hero.state.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-item.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-disk-actions.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "icone-telechargements-1",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-icon.spec.ts"
+    ],
+    "tombe": "fills once for those asked for together",
+    "dit": "un film fini ne compte plus"
+   },
+   {
+    "id": "icone-telechargements-2",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-icon.spec.ts"
+    ],
+    "tombe": "fills once for those asked for together",
+    "dit": "un film annulé compte encore"
+   },
+   {
+    "id": "icone-telechargements-3",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-icon.spec.ts"
+    ],
+    "tombe": "fills once for those asked for together",
+    "dit": "la série suivante part de l’ancienne"
+   },
+   {
+    "id": "icone-telechargements-4",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-icon.spec.ts"
+    ],
+    "tombe": "fills once for those asked for together",
+    "dit": "le début ne se voit pas"
+   },
+   {
+    "id": "icone-telechargements-5",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-icon.spec.ts"
+    ],
+    "tombe": "only says that it works while no size is known",
+    "dit": "une taille inconnue passe pour zéro"
+   },
+   {
+    "id": "icone-telechargements-6",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-icon.spec.ts"
+    ],
+    "tombe": "turns yellow when they are paused",
+    "dit": "une vieille pause colore l’icône"
+   },
+   {
+    "id": "icone-telechargements-7",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-icon.spec.ts"
+    ],
+    "tombe": "turns yellow when they are paused",
+    "dit": "une pause reste verte"
+   },
+   {
+    "id": "icone-telechargements-8",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-icon.spec.ts"
+    ],
+    "tombe": "turns red when one failed and nothing runs any more",
+    "dit": "un échec passe inaperçu"
+   },
+   {
+    "id": "icone-telechargements-9",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-icon.spec.ts"
+    ],
+    "tombe": "turns red when one failed and nothing runs any more",
+    "dit": "le rouge ne s’en va jamais"
+   },
+   {
+    "id": "icone-telechargements-10",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-icon.spec.ts"
+    ],
+    "tombe": "is drawn again when the window comes back",
+    "dit": "l’icône revient vide"
+   },
+   {
+    "id": "icone-telechargements-11",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-icon.spec.ts"
+    ],
+    "tombe": "is drawn again when the window comes back",
+    "dit": "l’icône revenue plus tard reste vide"
+   },
+   {
+    "id": "icone-telechargements-12",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-icon.spec.ts"
+    ],
+    "tombe": "reads once more, not once each",
+    "dit": "une lecture par changement"
+   },
+   {
+    "id": "icone-telechargements-13",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-icon.spec.ts"
+    ],
+    "tombe": "outlives a base that fails",
+    "dit": "une base en panne casse le téléchargement"
+   },
+   {
+    "id": "icone-telechargements-14",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-icon.spec.ts"
+    ],
+    "tombe": "follows every change the app announces",
+    "dit": "l’icône n’est jamais prévenue"
+   },
+   {
+    "id": "icone-telechargements-15",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-queue-order.sqlite.spec.ts"
+    ],
+    "tombe": "keeps the queue order on SQLite",
+    "dit": "celui qu’on suit n’est plus lu une fois fini"
+   },
+   {
+    "id": "icone-telechargements-16",
+    "specs": [
+     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+    ],
+    "tombe": "and their taskbar icon (idea 197)",
+    "dit": "jamais branchée au démarrage"
+   },
+   {
+    "id": "serie-entiere-1",
+    "specs": [
+     "libs/portal/shared/util/src/lib/downloads/episode-download-identity.spec.ts"
+    ],
+    "tombe": "looks for an episode among its own rows",
+    "dit": "la liste relue en entier pour chaque épisode"
+   },
+   {
+    "id": "serie-entiere-2",
+    "specs": [
+     "libs/portal/shared/util/src/lib/downloads/episode-download-identity.spec.ts"
+    ],
+    "tombe": "falls back to complete matching episode coordinates",
+    "dit": "un épisode connu par sa seule place est perdu"
+   },
+   {
+    "id": "serie-entiere-3",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/downloads/season-download-coordinator.service.spec.ts"
+    ],
+    "tombe": "allows a completed missing episode and skips a completed available one",
+    "dit": "la vieille liste gardée quand une neuve arrive"
+   },
+   {
+    "id": "serie-entiere-4",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts"
+    ],
+    "tombe": "asks with the size, then takes every season in its order, the specials last",
+    "dit": "les spéciaux en tête"
+   },
+   {
+    "id": "serie-entiere-5",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts"
+    ],
+    "tombe": "asks with the size, then takes every season in its order, the specials last",
+    "dit": "la série part sans question"
+   },
+   {
+    "id": "serie-entiere-6",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts"
+    ],
+    "tombe": "takes the only episode left without a question",
+    "dit": "une question pour un seul épisode"
+   },
+   {
+    "id": "serie-entiere-7",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts"
+    ],
+    "tombe": "has no row with a single season",
+    "dit": "une seule saison a aussi sa ligne"
+   },
+   {
+    "id": "serie-entiere-8",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts"
+    ],
+    "tombe": "has no row before each season is read",
+    "dit": "une saison pas encore lue est oubliée"
+   },
+   {
+    "id": "serie-entiere-9",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts"
+    ],
+    "tombe": "says the room left on the disk: too little room",
+    "dit": "le disque trop plein ne se dit pas"
+   },
+   {
+    "id": "serie-entiere-10",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts"
+    ],
+    "tombe": "does not build the series again when a download moves",
+    "dit": "la série refaite à chaque mouvement d’un téléchargement"
+   },
+   {
+    "id": "serie-entiere-11",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts"
+    ],
+    "tombe": "waits while a season is queued, even one started behind the question",
+    "dit": "la question lance pendant une autre mise en file"
+   },
+   {
+    "id": "serie-entiere-12",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts"
+    ],
+    "tombe": "does not build the series again when a download moves",
+    "dit": "la taille de la saison compte ce qui est déjà pris"
+   },
+   {
+    "id": "serie-entiere-13",
+    "specs": [
+     "libs/ui/components/src/lib/detail-ui/series-hero.state.spec.ts"
+    ],
+    "tombe": "says the queue is filling on the row pressed only",
+    "dit": "« Ajout à la file » sur les deux lignes"
+   },
+   {
+    "id": "serie-entiere-14",
+    "specs": [
+     "libs/portal/shared/util/src/lib/downloads/episode-download-identity.spec.ts"
+    ],
+    "tombe": "counts the unknown ones as the others, never from fewer than half",
+    "dit": "une taille dite quand presque rien n’est connu"
+   },
+   {
+    "id": "serie-entiere-15",
+    "specs": [
+     "libs/portal/shared/util/src/lib/downloads/episode-download-identity.spec.ts"
+    ],
+    "tombe": "is not said with a bitrate in bits",
+    "dit": "un débit en bits pris pour des kilobits"
+   },
+   {
+    "id": "serie-entiere-16",
+    "specs": [
+     "libs/portal/shared/util/src/lib/downloads/episode-download-identity.spec.ts"
+    ],
+    "tombe": "is not said with minutes as seconds",
+    "dit": "des minutes prises pour des secondes"
+   },
+   {
+    "id": "serie-entiere-17",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-chips.util.spec.ts"
+    ],
+    "tombe": "says nothing without a bitrate",
+    "dit": "la durée de TMDB prise pour celle du fichier"
+   },
+   {
+    "id": "serie-entiere-18",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts"
+    ],
+    "tombe": "says what the copy to download weighs",
+    "dit": "la taille d’un film jamais dite"
+   },
+   {
+    "id": "serie-entiere-19",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts"
+    ],
+    "tombe": "orders the row as the old sheet",
+    "dit": "le bouton du film se tait"
+   },
+   {
+    "id": "serie-entiere-20",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/episode-item.component.spec.ts"
+    ],
+    "tombe": "before its download only",
+    "dit": "la bulle dit la taille sur « Reprendre »"
+   },
+   {
+    "id": "serie-entiere-21",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts"
+    ],
+    "tombe": "hands over the whole series",
+    "dit": "la ligne de la série ne fait rien (Xtream)"
+   },
+   {
+    "id": "serie-entiere-22",
+    "specs": [
+     "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.spec.ts"
+    ],
+    "tombe": "hands over the whole series",
+    "dit": "la ligne de la série ne fait rien (Stalker)"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+   "apps/electron-backend/src/app/events/database/download-broadcast.ts",
+   "apps/electron-backend/src/app/events/database/download-icon-progress.ts",
+   "apps/electron-backend/src/app/events/database/download-icon.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-icon.ts",
+   "apps/electron-backend/src/app/events/database/download-queue-order.sqlite.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/shared/data-access/src/lib/downloads/season-download-coordinator.service.spec.ts",
+   "libs/portal/shared/data-access/src/lib/downloads/season-download-coordinator.service.ts",
+   "libs/portal/shared/util/src/index.ts",
+   "libs/portal/shared/util/src/lib/downloads/episode-download-identity.spec.ts",
+   "libs/portal/shared/util/src/lib/downloads/episode-download-identity.ts",
+   "libs/portal/shared/util/src/lib/downloads/file-size-estimate.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-chips.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-chips.util.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-media-facts.util.ts",
+   "libs/ui/components/src/lib/detail-ui/series-download-menu.ts",
+   "libs/ui/components/src/lib/detail-ui/series-hero.state.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/series-hero.state.ts",
+   "libs/ui/components/src/lib/season-container/episode-download-presentation.ts",
+   "libs/ui/components/src/lib/season-container/episode-item.component.html",
+   "libs/ui/components/src/lib/season-container/episode-item.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-item.component.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.ts",
+   "libs/ui/components/src/lib/season-container/season-disk-actions.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-download-presenter.ts",
+   "libs/ui/components/src/lib/season-container/series-download.ts"
+  ]
+ }
 }

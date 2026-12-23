@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-icon-progress.ts b/apps/electron-backend/src/app/events/database/download-icon-progress.ts
+index 3e0e4634..135b8c8a 100644
+--- a/apps/electron-backend/src/app/events/database/download-icon-progress.ts
++++ b/apps/electron-backend/src/app/events/database/download-icon-progress.ts
+@@ -15,7 +15,7 @@ import type { DownloadsDatabase } from './download-task';
+ 
+ const UNDER_WAY = ['queued', 'downloading'] as const;
+ /** Under the icon the bar is some 24 px wide: less than this is not seen. */
+-const LEAST_SEEN = 0.08;
++const LEAST_SEEN = 0;
+ 
+ export interface IconDownload {
+     readonly id: number;

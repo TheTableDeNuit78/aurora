@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-icon.ts b/apps/electron-backend/src/app/events/database/download-icon.ts
+index df3849a4..9c16f341 100644
+--- a/apps/electron-backend/src/app/events/database/download-icon.ts
++++ b/apps/electron-backend/src/app/events/database/download-icon.ts
+@@ -71,7 +71,7 @@ export class DownloadIcon {
+                 );
+             }
+         } catch (error) {
+-            console.error('[Downloads] The icon could not be updated:', error);
++            throw error;
+         } finally {
+             this.reading = false;
+         }

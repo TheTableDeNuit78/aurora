@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
  *   <li>{@code index.html} loads {@code tvshell/phone.js} before the Angular
  *       bundle (same origin, so the page's CSP allows it), and gets a base
  *       href of {@code /}; its own viewport stays, a phone's;</li>
- *   <li>{@code assets/app-config.js} points the PWA at the embedded backend;</li>
+ *   <li>{@code assets/app-config.js} points the PWA at the embedded backend, and says which Android this is;</li>
  *   <li>the Angular service worker is not served (the bundle ships inside the
  *       APK; caching would only make updates stale).</li>
  * </ul>
@@ -73,10 +73,13 @@ public class ShellSite {
 
     private final AssetSource assets;
     private final String backendUrl;
+    private final int android;
 
-    public ShellSite(AssetSource assets, String backendUrl) {
+    /** {@code android}: Build.VERSION.SDK_INT. The page's own words for the browser no longer say it. */
+    public ShellSite(AssetSource assets, String backendUrl, int android) {
         this.assets = assets;
         this.backendUrl = backendUrl;
+        this.android = android;
     }
 
     public static String mimeFor(String path) {
@@ -108,7 +111,8 @@ public class ShellSite {
             return new Resource(200, MIME.get("txt"), notices, "no-store");
         }
         if (path.equals("/assets/app-config.js")) {
-            String js = "window.__IPTVNATOR_CONFIG__ = {\"BACKEND_URL\":" + Json.write(backendUrl) + "};\n";
+            String js = "window.__IPTVNATOR_CONFIG__ = {\"BACKEND_URL\":" + Json.write(backendUrl) + "};\n"
+                + "if (window.AuroraPhone) AuroraPhone.android = " + android + ";\n";
             return new Resource(200, MIME.get("js"), js.getBytes(UTF8), "no-store");
         }
         if (path.equals("/ngsw-worker.js") || path.equals("/ngsw.json") || path.equals("/safety-worker.js") || path.equals("/worker-basic.min.js")) {

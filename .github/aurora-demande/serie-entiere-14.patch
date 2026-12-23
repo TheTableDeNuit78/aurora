@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/util/src/lib/downloads/file-size-estimate.ts b/libs/portal/shared/util/src/lib/downloads/file-size-estimate.ts
+index 90f4442d..60028287 100644
+--- a/libs/portal/shared/util/src/lib/downloads/file-size-estimate.ts
++++ b/libs/portal/shared/util/src/lib/downloads/file-size-estimate.ts
+@@ -67,7 +67,7 @@ export function batchFileBytes(
+         total += size;
+         known += 1;
+     }
+-    return known === 0 || known * 2 < sizes.length
++    return known === 0
+         ? null
+         : Math.round((total * sizes.length) / known);
+ }

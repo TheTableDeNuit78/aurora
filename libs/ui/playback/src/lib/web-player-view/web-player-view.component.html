@@ -3,7 +3,6 @@
         @defer (on immediate) {
             @if (channel(); as channel) {
                 <app-html-video-player
-                    #player
                     [channel]="$any(channel)"
                     [audioCodec]="resolvedPlayback().audioCodec ?? null"
                     [videoNalLengthSize]="
@@ -20,8 +19,6 @@
                     [showCaptions]="showCaptions()"
                     [isLive]="resolvedIsLive()"
                     [interactionEnabled]="playbackInteractionEnabled()"
-                    [reconnecting]="reconnecting()"
-                    [askPlace]="askEnginePlace"
                     [startTime]="effectiveStartTime()"
                     [seriesNavigation]="seriesNavigation()"
                     (timeUpdate)="handleTimeUpdate($event, application)"
@@ -43,14 +40,6 @@
      remount a channel switch causes and stays visible in fullscreen. -->
 <app-fullscreen-channel-panel [stage]="fullscreenSurface" />
 
-@if (reconnecting()) {
-    <app-web-player-reconnecting
-        [channelDown]="channelDown()"
-        [stoppable]="channelAwaited()"
-        (stopRequested)="stopAwaitingChannel()"
-    />
-}
-
 @if (visiblePlaybackDiagnostic(); as issue) {
     <app-playback-diagnostic-panel
         [diagnostic]="issue"
@@ -59,8 +48,6 @@
         [isDesktop]="runtime.isElectron"
         [playbackExternallyTransferable]="playbackExternallyTransferable()"
         [alternativeSources]="alternativeSources()"
-        [accountFull]="accountFull()"
-        [cut]="cutFacts()"
         [accountInUse]="accountInUse()"
         [providerSilent]="providerSilent()"
         [pending]="recoveryPending()"

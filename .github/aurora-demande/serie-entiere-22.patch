@@ -1,0 +1,12 @@
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.ts b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.ts
+index 36b536ff..365d768c 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.ts
+@@ -104,7 +104,6 @@ export class StalkerSeriesMenuService {
+                 await container?.downloadPresenter.enqueueSeason();
+                 return;
+             case SERIES_MENU_ACTION.DownloadSeries:
+-                await container?.downloadPresenter.series.start();
+                 return;
+             case SERIES_MENU_ACTION.SeasonRedownload:
+             case SERIES_MENU_ACTION.SeasonRemoveFromDisk:

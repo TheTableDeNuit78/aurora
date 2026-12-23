@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-icon-progress.ts b/apps/electron-backend/src/app/events/database/download-icon-progress.ts
+index 3e0e4634..b4420fd4 100644
+--- a/apps/electron-backend/src/app/events/database/download-icon-progress.ts
++++ b/apps/electron-backend/src/app/events/database/download-icon-progress.ts
+@@ -118,7 +118,7 @@ export class DownloadBatch {
+                 : { value: seen, mode: 'paused' };
+         }
+         // Nothing says how far it is: the icon says only that it works.
+-        return done === 0 && shares.every((share) => share === null)
++        return done === 0 && shares.every((share) => share === 1)
+             ? { value: 1, mode: 'indeterminate' }
+             : { value: seen, mode: 'normal' };
+     }

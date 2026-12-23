@@ -73,7 +73,6 @@ async function start(): Promise<void> {
         tmdbKey: tmdbKey.key,
         pcStops: pcStops.stops,
         pcPlaying: pcStops.playing,
-        pcLost: pcStops.lost,
     });
     if (hostedAssets) {
         if (!storage || !config.accessToken) {
