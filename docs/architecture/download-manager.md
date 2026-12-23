@@ -174,6 +174,8 @@ available after restart and after the source archive expires.
   `DownloadTask` mirrors a row of the shared `downloads` table (type `Download` in `libs/shared/database/src/lib/schema.ts`) plus transient cancel/pause/progress helpers (shared task types live in `download-task.ts`). Request validation and row creation live in `download-requests.ts`, retry/resume flows in `download-resume-requests.ts`, removal/terminal cleanup in
   `download-removal-requests.ts`, while `downloads.events.ts` stays focused on IPC registration. `enqueueDownload()` pushes the task onto `downloadQueue` and triggers `processQueue()`. `processQueue()` keeps one active download, updates the row to `downloading`, and calls `startDownload()`. The byte transfer itself lives in `download-transfer.ts`, finalization and retained-partial persistence in `download-finalize.ts` (ordinary file promotion in `download-file-finalize.ts`, archive completion in
   `download-catchup-completion.ts`, proven completion recovery in `download-catchup-recover-completion.ts`, target reservation in `download-runtime-reservation.ts`), cancellation/pause persistence in `download-runtime-persistence.ts`, and the renderer update broadcast in `download-broadcast.ts`.
+- **Taskbar icon (idea 197, `download-icon.ts`)**
+  Every broadcast also tells the icon of the main window. It fills once for the downloads asked for together (`download-icon-progress.ts`), each for the same share, since their sizes are not known before they start; yellow when they are paused, red when one failed and nothing runs any more, until the window regains focus. Rows paused or failed before this launch are left out. Windows drops the bar with the icon when the window hides, so it is drawn again at each `show`.
 - **Range-aware transfer (`download-transfer.ts`)**
   The transfer streams the response through the backend's validated Axios redirect helper instead of `electron-dl`, and always requests `Accept-Encoding: identity`: Range offsets, totals, and the persisted `.part` must describe the same representation, and Axios's transparent gzip/brotli decoding would put decoded bytes on disk while every counter speaks encoded bytes. Headers (user agent, referer, origin) are persisted in `request_headers` and re-applied through the same allowlist when read back on retry/resume. Fresh Xtream movie and series-episode downloads propagate the playlist's configured headers, using its User-Agent when present and otherwise sharing the provider-compatible `XTREAM_CLIENT_USER_AGENT` used by Xtream API requests and stream probes. Retry, resume, and missing-file recovery resolve the owning playlist type and add that fallback to legacy Xtream rows without a stored User-Agent; known Stalker rows are left unchanged. Download rows deliberately outlive individually deleted playlists, so a headerless legacy row whose source no longer exists receives the same IPTV-player fallback because its original provider type cannot be recovered. Active pause/cancel operations abort the current request with `AbortController`; pause keeps the partial file and cancel removes it. Resume checks the existing `.part` size (rejecting anything that is not a regular file, so a symlink planted while paused is never followed). The first response's strong `ETag` (or `Last-Modified`) is persisted in `resume_validator`; a partial carrying that validator resumes with `Range: bytes=<offset>-` plus `If-Range`, so the server itself proves the entity is unchanged. A retained partial **without** a validator resumes through overlap verification instead (`download-overlap.ts`): the `Range` request rewinds by up to 256 KiB (`OVERLAP_VERIFICATION_BYTES`) and a transform stream compares that replayed window byte-for-byte against the partial's tail before anything is appended — a self-made validator for the many Xtream panels that send neither header. A mismatching overlap truncates the `.part` and restarts the transfer from byte zero (`OverlapMismatchError`); a partial smaller than the overlap window is verified in full from byte zero over a plain request and appended to — never rewritten in place, so a reconnect that dies early can only grow the file. Success requires the verifier to have consumed its ENTIRE window: a response that ends inside the overlap is an ordinary retained interruption when the stream died early, but a response that delivered its complete AUTHORITATIVE total inside the window — whether it then closed cleanly or reset — proves the remote entity shrank and restarts from scratch; the old suffix is never finalized as a completed file. An HTTP 416 answer to a resume request is classified by `classifyRangeNotSatisfiable()`: it COMPLETES only an exact-EOF request with identity proof (`If-Range`-backed, or the EOF probe that follows a fully verified overlap replay) whose stated `bytes */N` equals the partial — a bare length match on a rewound request proves nothing about whose bytes are on disk; it RESTARTS only when a STATED total proves the entity shrank — the total sits below a rewound request's first byte, or at it (the rewound range beginning exactly at the new EOF), or below the partial at an exact-EOF request; every length-less, ambiguous, or contradictory 416 RETAINS the partial, and none of these paths ever reaches generic cleanup. A validator promoted by a complete overlap match survives mid-append failures too: the promotion also runs on the error path, and retained-failure and pause persistence write `resume_validator` from the task, so later attempts resume via `If-Range` instead of replaying the window — without this, a server whose per-connection cap barely exceeds the window would stall out on sub-threshold progress. A verify-append attempt promotes the response's `ETag`/`Last-Modified` onto the row only after the complete overlap matched; until then the retained bytes are unproven and blessing them with a validator would let the next resume `If-Range`-append onto a foreign prefix. The response's TOTAL stays equally uncommitted (task and row) until the overlap matched — a persisted total equal to the unverified partial's size would let the completed-partial shortcut finalize unproven bytes after a pause, crash, or retained failure. Retained-interruption persistence keeps the live task in sync with the row (a stale falsified total would make the next reconnect's resume-offset guard reject the partial). Overlap replay re-counts bytes from the rewound offset, so reported progress is floored at the partial's retained size whenever the transfer appends — a response that ends inside the overlap can never move displayed progress backwards. A `206 Partial Content` answer must start at the requested offset (`Content-Range` is verified) before bytes are appended; any other 2xx answer — the server ignoring `Range`, or `If-Range` detecting that the remote file changed — restarts the transfer from byte zero over the same `.part` instead of failing the download.
 - **Destination collision policy**
@@ -233,6 +235,21 @@ available after restart and after the source archive expires.
   service asks the main process for an authorized folder and calls the
   corresponding IPC command. The `onDownloadsUpdate` broadcast triggers a new
   global load.
+- **Size before the download, whole series**
+  `file-size-estimate.ts` (`@iptvnator/portal/shared/util`) works a file's
+  size out from the bitrate and the length its provider gives: a film's button
+  says « Télécharger · environ 1,4 Go », an episode's button says it in its
+  tooltip, « Toute la saison (10) » and « Toute la série (62) » say it on the
+  right. Nothing is asked of the provider: Hugo's refuses to tell a size
+  without the file being read (measured on 23 December 2026), and reading takes
+  the account's place. Without a bitrate, no size; several files together need
+  at least half of theirs. `SeriesDownload`
+  (`season-container/series-download.ts`) offers the whole series from two
+  seasons up, once every season is read: its episodes in order, the specials
+  last, submitted as one season batch after a question that says the total and
+  the room left on the disk. It never reads the downloads' list to build its
+  candidates, and `indexEpisodeDownloads()` looks each one up among its own
+  rows: a thousand episodes stay cheap while a download moves the list.
 - **Series season queueing**
   `SeasonDownloadCoordinator` owns synchronous, per-identity pending
   reservations and submits an individual episode or selected-season snapshot
@@ -357,13 +374,92 @@ available after restart and after the source archive expires.
   the engine's answer, the listed status untouched; a refusal is said. Artwork and
   titles on every completed card — movie, grouped series, and standalone
   episode alike — open the focused offline detail for that download; the
-  explicit Play command in the poster's overflow menu still starts the local
-  file directly. A legacy standalone episode without a usable series id
+  explicit Play command in the poster's overflow menu opens it too, and plays
+  at once (idea 130, below). A legacy standalone episode without a usable
+  series id
   resolves to a single-episode offline detail built from its own row.
   Missing completed rows show `File missing` under Needs attention with
   `Download again`; Play and Show in folder are withheld. A file-action race
   that returns `File not found` refreshes the authoritative list and returns
   the user from focused details to the manager.
+
+## Played in the app (idea 130)
+
+- A finished film or episode plays in the app's own player, where it was left,
+  and is marked watched by the same position rows as online. The formats
+  Chromium does not open (`playsInApp`, `local-film.util.ts`) and replays
+  stay with the system's player, which « Open in Windows » also reaches: the
+  film's « ⋯ », the offline rows, the player's error card.
+- `DOWNLOADS_OPEN_FILE_HERE` refuses what `DOWNLOADS_PLAY_FILE` refuses, then
+  answers an address of this PC: `http://127.0.0.1:<port>/film/<token>/film.<ext>`
+  (`local-film.server.ts`). It listens on the loopback interface alone, serves
+  only the files opened that way, one 144-bit token per file, by `GET` and
+  `HEAD` with `Range`. An `http:` address rather than `file:`: the sound relay
+  and the film's subtitles read it as they read the provider's.
+- `ResolvedPortalPlayback.localFile` says a playback reads the disk: a failure
+  then asks nothing of the provider, and the error card offers Windows instead
+  of « Copy URL ». `isLocalFilmUrl` keeps it out of « no connection ».
+- Three hosts: the film's sheet (`playLocalCopy`), the series' sheet
+  (`playDownloaded`: the next episode comes from the disk while it is there,
+  from the provider after), and the offline detail
+  (`download-offline-playback.service.ts`: the next one by its number only, an
+  episode that is not on the disk is never skipped). The Downloads page, the
+  offline rail of Home and a film's sheet without its detail open the offline
+  detail with `playOnArrival`.
+- The offline detail writes positions, not « Recently viewed ».
+
+## Played while it downloads (idea 131)
+
+- « Play » on the sheet of a film, or of an episode, downloading now reads the
+  file being written: one place on the account, and the download goes on
+  (`comingFilePath`, `local-film.util.ts`). The provider's address serves it
+  as before — the download then pauses — when its size is not known, when the
+  player does not read its format, when the place it goes on from is not on
+  the disk yet, when its end cannot be had first, or when another copy is
+  pinned.
+- `DOWNLOADS_OPEN_FILE_HERE` asks `comingFilmOf` (`download-coming.ts`)
+  first. Most `.mkv`, and some `.mp4`, end with the index the player jumps
+  by, which it wants before the first picture. `filmIndexAt`
+  (`download-film-index.ts`) reads where it is in the first bytes: the
+  `SeekHead` of Matroska, the `mdat` box of an MP4.
+- When it is still to come, `askFilmEnd` (`download-film-end.ts`) has the
+  download close its own connection, ask for the film's end (32 MB at most,
+  kept in memory until the film is whole), then go on where it was: one
+  connection at a time, the account asked again before each. A closed
+  connection keeps its place (`letGo`, as a slowed one); an end refused or cut
+  follows the ordinary reconnects. It takes 2 to 3 s, during which the film's
+  button says « Opening… » and the episode's row spins; past 15 s, or when the
+  server cannot resume, the provider serves the film.
+- `local-film.server.ts` says the whole size at once, gives what is there,
+  then waits for the next bytes rather than ending. The file stays open under
+  the player when the download gives it its own name. The answer is cut, never
+  mixed, once the download is cancelled, begun again from its first byte, or
+  ends shorter than said.
+- `PLAYER_COMING_FILM`, provided by both sheets from the download's row, gives
+  the bar its lighter part (what is on the disk) and the round its words, at
+  any wait that lasts: « The rest is on its way… », or that the download has
+  stopped (paused or failed). Such a wait is never taken for a failure
+  (`mayStall`), and the error card offers Windows once the film is whole.
+
+## « Download » in the player's bar (idea 146)
+
+- The sheets of a film and of a series provide `PLAYER_DOWNLOAD`
+  (`playerDownloadOf`, `sheet-player-download.ts`): the bar, in fullscreen too,
+  keeps the film or the episode that plays — never the one its season's list
+  is on. The live, a replay, the offline sheet, the phone and a provider-only
+  page provide none, or say `null`: no button.
+- Its states: `none`, pressed to ask for it; `paused` by hand, pressed to go
+  on; `waiting`, `coming` with its ring, `done`, which are read and not
+  pressed. It never cancels: the sheet and the Downloads page ask first.
+- On a plan with no room beside the film, the hold of C226 b pauses the new
+  row and starts it 3 s after the player is closed (`pausedForPlayback`): the
+  button says `waiting`, never « Resume ».
+- The engine does not count on the page for it. The page says what its players
+  read (`hostedServerPcStops`, the third argument while a download runs, whose
+  address may be the film's own); the phone's comes with its stops.
+  `streamsReading` keeps those places out of what a download may take: just
+  after an episode follows another, the account counts one stream and one has
+  just stopped, and the download would have cut the episode playing.
 
 ## Focused offline details
 
@@ -468,13 +564,70 @@ available after restart and after the source archive expires.
   `DOWNLOAD_WAITS_FOR_PLACE`, the queue does not go on, and the account is
   asked again every 30 s. At the start, this app's own streams that stopped
   less than 6 min ago (`streams-let-go.ts`: the PC, the phone, the downloads)
-  are taken out, since the provider still counts them; after a cut, nothing
-  is. An account that does not say its places never makes a download wait; one
-  that does not answer lets a start go, and counts as a stalled attempt after
-  a cut. A clean short answer asks nothing: it is the server's own cap.
+  are taken out, since the provider still counts them — all of them when it
+  counts more than the plan, only those of the last 10 s when it says exactly
+  the plan: some accounts never say more, and an older one of ours would hide
+  whoever came since. A download leaves its place at its last byte. After a
+  cut, nothing is taken out. A connection this app relaunched because it was slow, still receiving,
+  is no cut: its own place is taken out, and no answer lets it go on. Once the
+  account was full without what is ours, somebody came: only what stops after
+  that is taken out. An account that does not say its places never makes a
+  download wait; one that does not answer lets a start go, and counts as a
+  stalled attempt after a cut. A clean short answer asks nothing: it is the
+  server's own cap. An archive without an announced size that ends before it is
+  whole counts as cut; a cut that falls between two packets cannot be told from
+  its end.
 - Retained `filePath`s recorded in the database stay usable after the user switches download folders — resume/retry of a retained row does not re-require the folder to be the current selection. Fresh downloads still authorize against the currently selected folder.
 - Startup recovery recognizes a finalization that crashed between creating the final file and committing the row (`downloading` row, no partial, final file present with the recorded size) and marks it `completed` instead of failing it and orphaning the file.
 - Pause/resume is covered end to end by `apps/electron-backend-e2e/src/downloads.e2e.ts`: a throttled Range-capable mock server verifies the paused `.part` on disk, the `Range`/`If-Range` resume request, and byte-exact assembly of the final file. Automatic reconnects are covered by `apps/electron-backend-e2e/src/download-reliability.e2e.ts`: a validator-carrying interrupting server must complete without a manual Retry via `Range`/`If-Range`, and a validator-less interrupting server must complete through the rewound overlap-verification `Range` request. Both fixtures hold the response until the test observes the exact prefix in the `.part` file, then reset the connection. A timer after the server write does not prove the prefix reached disk and makes exact resume-offset assertions nondeterministic across platforms.
+- Disk room (idea 132, `download-disk-space.ts`). Once the answer states its
+  size, and before the `.part` is opened, what is still to come must fit
+  beside a reserve (512 MiB, or 2 % of a small disk: the app's own database is
+  usually on the same one). During the transfer the free space is read every
+  2 s, and under half the reserve the answer is stopped before the disk itself
+  is full. In both cases, and when the disk refuses a write for want of room,
+  the row becomes `paused` rather than `failed`, its bytes and validator kept;
+  its `errorMessage` is `DOWNLOAD_WAITS_FOR_SPACE (<free bytes needed>)`
+  (`download-space-wait.ts`), so the wait outlives a restart without a column
+  of its own, and a pause by hand ends it. A disk that refuses with room to
+  spare (a quota, a failing disk) keeps the retained failure: resumed on its
+  own, it would fail in a loop. A disk that cannot tell its free space refuses
+  nothing. A film over 4 GB on a FAT32 disk is refused before its first byte
+  (`DOWNLOAD_TOO_LARGE_FOR_DISK`): the empty `.part` is given that size for a
+  moment, and the disk itself says no.
+- The renderer resumes those rows, never the engine, which does not know
+  whether a film is playing: started then, a download would take the only place
+  of a one-connection plan and cut the film. `DownloadWatch` (loaded by
+  `DownloadWaits` with the first waiting row, not at startup) asks `DOWNLOADS_DISK_SPACE` every 20 s
+  and when the window regains focus, skips its turn while
+  `DownloadPlaceService.taken` is set by `PlaybackDownloadPauseService`, and
+  resumes the rows whose disk has the room again, in queue order. The same call
+  gives the free space shown beside the download folder. Replay (catch-up)
+  downloads keep their own rule: they always restart from the beginning.
+- A failure that may pass (idea 136, `download-retries.ts`): connection cut,
+  provider out of reach or refusing for now. The same `DownloadWatch` retries
+  the row after 1, 5, 30 then 120 minutes, never while a film plays nor without
+  a network, and at once when the network comes back. A try that brought the
+  file further than it ever was starts the count again; after four that did
+  not, the row waits for a click. Only what fails while the app runs counts:
+  the first list read holds the failures of earlier sessions. Never retried: a
+  film the provider no longer has (404, 410), its message in place of the film,
+  a disk failure, an archive. The times live in memory
+  (`DownloadsService.retryTimes`), not in the database. The list says the
+  reason and the time, a reason it does not know as a plain failure with the
+  engine's own words in the tooltip, and « Tout réessayer » (from two failed
+  rows) goes through each row's own retry.
+- When Aurora is not in front of him, Windows says the end of the queue (idea
+  150, `apps/web/src/app/download-notices.ts`, loaded after the launch): one
+  notification two seconds after nothing runs any more, or once the account's
+  place holds the rest back. It names what is done (« Regarder », « Voir »,
+  « Ouvrir le dossier ») and what failed (« Réessayer »). Not said: what was
+  over before this launch, a row of a restored list, a failure that still has a
+  try coming (idea 136). What ends before he comes back joins the next one,
+  which replaces it. The page decides, as it knows the retries and how a file
+  is played; the main process (`waited-arrival-notices.ts`) shows it, never in
+  front of him nor under the E2E, and brings the window back only for a button
+  that needs it. No setting of its own: Windows has one for each app.
 - The OS downloads path is always authorized. A custom folder becomes
   authorized only after native folder selection, and the main process persists
   that selection under Electron `userData`. Renderer settings may display the
@@ -504,5 +657,5 @@ the renderer has nothing to ask the preload about recordings.
 
 Keeping the backend queue, IPC handlers, shared schema, and renderer signals
 synchronized minimizes drift between platform rules and the UI. Future work
-might cover queue reordering, bulk pause/cancel actions, disk-free space
-telemetry, or playback analytics.
+might cover queue reordering, bulk pause/cancel actions, or playback
+analytics.

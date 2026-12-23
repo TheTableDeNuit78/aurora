@@ -5,7 +5,6 @@ import type {
 
 /** The groups of the settings panel, in the order they are rendered. */
 export const SETTINGS_GROUPS = [
-    'version',
     'audio',
     'subtitles',
     'quality',
@@ -21,15 +20,13 @@ export type SettingsGroupAvailability = Readonly<
 /**
  * Which settings groups the current engine and stream offer. A group with
  * nothing to choose from is not rendered, exactly like the popover buttons
- * it replaces were not. `versions`: how many the live channel has (idea 44).
+ * it replaces were not.
  */
 export function getSettingsGroupAvailability(
     capabilities: PlayerControlsCapabilities,
-    state: PlayerControlsState,
-    versions = 0
+    state: PlayerControlsState
 ): SettingsGroupAvailability {
     return {
-        version: versions > 1,
         audio: capabilities.audioTracks && state.audioTracks.length > 1,
         // External subtitle loading keeps the group reachable with an empty
         // track list — the "Load subtitle file…" action is how the first

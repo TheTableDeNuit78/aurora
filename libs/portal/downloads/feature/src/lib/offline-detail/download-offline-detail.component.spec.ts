@@ -20,10 +20,19 @@ import type {
 } from '../download-actions';
 import { DownloadLibraryNavigationService } from '../download-library-navigation.service';
 import { DownloadManagerActionsService } from '../download-manager-actions.service';
+import {
+    deferred,
+    download as finishedDownload,
+} from '../testing/download-item.fixture';
+import {
+    OFFLINE_PLAYER_STUB,
+    registerOfflinePlaybackCases,
+} from '../testing/offline-playback.cases';
 import { DownloadOfflineDetailComponent } from './download-offline-detail.component';
 import { DownloadOfflineFileCoordinatorService } from './download-offline-file-coordinator.service';
 import { DownloadOfflineMetadataResolutionService } from './download-offline-metadata-resolution.service';
 import { DownloadOfflineMetadataService } from './download-offline-metadata.service';
+import { DownloadOfflinePlaybackService } from './download-offline-playback.service';
 import { DownloadOfflineProviderCoordinatorService } from './download-offline-provider-coordinator.service';
 import { DownloadOfflineSeasonSelectionService } from './download-offline-season-selection.service';
 import { DownloadOfflineRouteNavigationService } from './download-offline-route-navigation.service';
@@ -64,11 +73,6 @@ const TRANSLATIONS = {
     SHOW_MORE: 'Show more',
 } as const;
 
-interface Deferred<T> {
-    readonly promise: Promise<T>;
-    readonly resolve: (value: T) => void;
-}
-
 interface DownloadsFake {
     readonly downloads: ReturnType<typeof signal<DownloadItem[]>>;
     readonly isLoadingDownloads: ReturnType<typeof signal<boolean>>;
@@ -84,14 +88,6 @@ interface ActionsFake {
         [DownloadItemAction]
     >;
     readonly showActionError: jest.Mock<void, []>;
-}
-
-function deferred<T>(): Deferred<T> {
-    let resolve!: (value: T) => void;
-    const promise = new Promise<T>((done) => {
-        resolve = done;
-    });
-    return { promise, resolve };
 }
 
 function snapshot(
@@ -112,19 +108,7 @@ function download(
     id: number,
     overrides: Partial<DownloadItem> = {}
 ): DownloadItem {
-    return {
-        id,
-        playlistId: 'playlist-a',
-        xtreamId: 1_000 + id,
-        contentType: 'vod',
-        title: `Download ${id}`,
-        url: `https://media.example.test/${id}`,
-        filePath: `/downloads/${id}.mp4`,
-        fileAvailability: 'available',
-        status: 'completed',
-        totalBytes: 1_024,
-        ...overrides,
-    };
+    return finishedDownload(id, { totalBytes: 1_024, ...overrides });
 }
 
 const PROVIDER_TARGET: WorkspaceNavigationTarget = {
@@ -254,12 +238,17 @@ describe('DownloadOfflineDetailComponent', () => {
                         },
                         DownloadOfflineFileCoordinatorService,
                         DownloadOfflineMetadataResolutionService,
+                        DownloadOfflinePlaybackService,
                         DownloadOfflineProviderCoordinatorService,
                         DownloadOfflineRouteNavigationService,
                         DownloadOfflineSeasonSelectionService,
                     ],
                 },
             })
+            .overrideComponent(
+                DownloadOfflineDetailComponent,
+                OFFLINE_PLAYER_STUB
+            )
             .compileComponents();
 
         const translate = TestBed.inject(TranslateService);
@@ -288,6 +277,15 @@ describe('DownloadOfflineDetailComponent', () => {
         expect(element).toBeTruthy();
         return element as HTMLButtonElement;
     }
+
+    registerOfflinePlaybackCases(() => ({
+        actions,
+        button,
+        downloads,
+        fixture,
+        render,
+        router,
+    }));
 
     it('loads downloads on entry and renders the focused loading state', async () => {
         downloads.hasLoadedDownloads.set(false);
@@ -1292,8 +1290,9 @@ describe('DownloadOfflineDetailComponent', () => {
             '/workspace/stalker/playlist-a/downloads?q=signal&filter=in-progress',
             '/workspace/stalker/playlist-a/downloads/17',
         ],
+        ['Home’s', '/workspace/dashboard', '/workspace/downloads/17'],
     ])(
-        'uses browser Back for a validated %s manager return URL',
+        'uses browser Back for a validated %s return URL',
         async (_scope, returnUrl, detailUrl) => {
             historyState = {
                 navigationId: 9,

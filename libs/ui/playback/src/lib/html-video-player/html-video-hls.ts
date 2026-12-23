@@ -37,6 +37,7 @@ export class HtmlVideoHls {
             isLive: () => this.config.isLive(),
             play: () => this.config.play(),
             onReconnecting: () => this.config.onReconnecting?.(),
+            askPlace: this.config.askPlace?.(),
         });
         // A replaced engine's late events are not the channel's.
         hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
@@ -71,12 +72,13 @@ export class HtmlVideoHls {
     }
 
     private handleError(url: string, data: ErrorData): void {
-        if (this.recovery?.handle(data)) return;
-        emitFatalHlsPlaybackError(
-            url,
-            data,
-            this.config.emitPlaybackIssue,
-            this.player?.levels ?? []
-        );
+        const fail = (): void =>
+            emitFatalHlsPlaybackError(
+                url,
+                data,
+                this.config.emitPlaybackIssue,
+                this.player?.levels ?? []
+            );
+        if (!this.recovery?.handle(data, fail)) fail();
     }
 }

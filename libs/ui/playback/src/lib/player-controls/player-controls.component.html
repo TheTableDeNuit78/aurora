@@ -11,6 +11,7 @@
         aria-hidden="true"
         diameter="48"
     />
+    <app-player-coming-film [timeline]="timeline" />
 }
 
 <!-- A new element each time: its 700 ms start over with it. One that takes
@@ -573,6 +574,33 @@
                         matTooltipPosition="above"
                     >
                         <mat-icon svgIcon="aspect_ratio" />
+                    </button>
+                }
+
+                <!-- What plays, kept on this PC (idea 146). Never greyed
+                     while it waits or once it is there: it is then read, not
+                     pressed. -->
+                @if (
+                    download.state() && !(settings.isOpen() && layout.roomy())
+                ) {
+                    @let downloadLabel =
+                        download.labelKey()
+                            | translate: { percent: download.percent() };
+                    <button
+                        mat-icon-button
+                        type="button"
+                        class="player-controls__button"
+                        data-test-id="player-controls-download"
+                        (click)="download.press()"
+                        [attr.aria-disabled]="download.canPress() ? null : true"
+                        [attr.aria-label]="downloadLabel"
+                        [matTooltip]="downloadLabel"
+                        matTooltipPosition="above"
+                    >
+                        <app-player-download-glyph
+                            [state]="download.state() ?? 'none'"
+                            [percent]="download.percent()"
+                        />
                     </button>
                 }
 

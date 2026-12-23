@@ -49,10 +49,7 @@ import {
     gridCardTooltip,
 } from './grid-card-labels';
 import { createGridCardCountries } from './grid-card-countries';
-import {
-    createGridChannelTiles,
-    type GridChannelVersionOf,
-} from './grid-channel-tiles';
+import { createGridChannelTiles } from './grid-channel-tiles';
 import { gridFlightKey, gridPaintedPoster } from './grid-poster-flight';
 import { revealGridCard } from './grid-top-title';
 import { createGridTopTitleKeeper } from './grid-top-title-keeper';
@@ -317,29 +314,11 @@ export class GridListComponent {
      */
     readonly countryScope = input<readonly object[] | null>(null);
     readonly countryLanguage = input('en');
-    /**
-     * Idea 44: the version a channel's line shows, « FHD » — the button that
-     * asks for its other ones ({@link versionMenuRequested}). Null (every
-     * other grid), or null for a channel: no button.
-     */
-    readonly channelVersion = input<GridChannelVersionOf<GridListItem> | null>(
-        null
-    );
-    readonly versionMenuRequested = output<{
-        readonly item: GridListItem;
-        readonly button: HTMLElement;
-    }>();
-    protected onVersionClick(event: Event, item: GridListItem): void {
-        event.stopPropagation();
-        const button = event.currentTarget as HTMLElement;
-        this.versionMenuRequested.emit({ item, button });
-    }
     /** Direct's tiles and rows: their name, their « 4K », and the words a voice user says. */
     protected readonly channelTiles = createGridChannelTiles(
         this.countryScope,
         this.countryLanguage,
-        () => this.categoryNames(),
-        this.channelVersion
+        () => this.categoryNames()
     );
     /** The old cards' names: the account's set and the language, or null. */
     private readonly cardCountries = createGridCardCountries(

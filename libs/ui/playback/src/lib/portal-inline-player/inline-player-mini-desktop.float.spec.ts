@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MINI_FLOAT_FRAME_NAME } from '@iptvnator/shared/interfaces';
 import { TranslateModule } from '@ngx-translate/core';
+import { filmInSight } from '../web-player-view/film-in-sight';
 import { APP_AWAY_SETTLE_MS } from './app-away';
 import { InlinePlayerMiniDesktopComponent } from './inline-player-mini-desktop.component';
 import { InlinePlayerMiniLink } from './inline-player-mini-link';
@@ -160,6 +161,8 @@ describe('InlinePlayerMiniDesktopComponent out of the app (4b-1 b, mini.html fra
 
         reduce();
         expect(open).toHaveBeenCalledTimes(1);
+        // The page is hidden, not the film.
+        expect(filmInSight()).toBe(true);
         expect(open).toHaveBeenCalledWith(
             'about:blank',
             MINI_FLOAT_FRAME_NAME,
@@ -230,6 +233,7 @@ describe('InlinePlayerMiniDesktopComponent out of the app (4b-1 b, mini.html fra
         reduce();
         fixture.destroy();
         expect(child.close).toHaveBeenCalledTimes(1);
+        expect(filmInSight()).toBe(false);
     });
 
     it('never out of Electron: no little window without its bridge', () => {

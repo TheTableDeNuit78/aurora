@@ -7,8 +7,6 @@
 
 /** The titles hidden one by one (`XtreamHiddenTitlesService`). */
 export const AURORA_HIDDEN_TITLES_STORAGE_KEY = 'aurora-hidden-titles';
-/** The version chosen for a channel (`XtreamLiveVersionsService`, idea 44). */
-export const AURORA_LIVE_VERSIONS_STORAGE_KEY = 'aurora-live-versions';
 /** The searches he waits for (`WaitedSearchesService`). */
 export const AURORA_WAITED_SEARCHES_STORAGE_KEY = 'aurora-waited-searches';
 /**
@@ -25,7 +23,6 @@ export interface AuroraBackupLists {
     homeHidden?: string;
     hiddenTitles?: string;
     waitedSearches?: string;
-    liveVersions?: string;
     /** The TMDB sheets chosen by hand: `[[key, text], …]`; `[]`: none left. */
     sheetChoices?: string;
 }

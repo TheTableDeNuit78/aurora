@@ -238,7 +238,10 @@ export async function configureSerialDetailsTestBed(
             },
             {
                 provide: DownloadsService,
-                useValue: { isAvailable: signal(false) },
+                useValue: {
+                    getDownloadByContent: () => undefined,
+                    isAvailable: signal(false),
+                },
             },
             {
                 provide: PORTAL_EXTERNAL_PLAYBACK,

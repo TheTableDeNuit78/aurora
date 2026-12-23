@@ -4,17 +4,10 @@ import {
     isHevcName,
     liveTwinKey,
     liveTwinsOf,
-    liveVersionMarksOf,
     liveVersionName,
     liveVersionsOf,
     liveWorkingVersion,
 } from './live-twin-channels.util';
-import {
-    liveChannelKey,
-    liveChannelVersions,
-    liveLineCounts,
-    liveLines,
-} from './live-version-lines.util';
 
 const row = (xtream_id: number, title: string, category_id = 1) => ({
     xtream_id,
@@ -147,57 +140,6 @@ describe('live channel versions', () => {
             country: 'cafr',
             channel: 'tva',
         });
-    });
-
-    // Idea 44: what the button of a line writes, and what joins two rows.
-    it('reads the quality a name writes, and one channel per country, else per category', () => {
-        const marks = (title: string) =>
-            liveVersionMarksOf({ title }).join(' ');
-        expect(marks('FR - TF1 FHD H.265')).toBe('FHD HEVC');
-        expect(marks('|4K| TF1 HDR/UHD/4K')).toBe('4K HDR');
-        expect(marks('FR - TF1 +1')).toBe('');
-        // In raised letters, as 451 channels of Hugo's account write it.
-        expect(marks('FR - TF1 ᴴᴰ')).toBe('HD');
-        expect(marks('FR - TF1 ⁴ᴷ ʰᵉᵛᶜ')).toBe('4K HEVC');
-
-        const key = (title: string, category_id = '1') =>
-            liveChannelKey({ xtream_id: 1, title, category_id });
-        expect(key('FR - TF1 4K')).toBe(key('|FR| TF1 HD', '2'));
-        expect(key('FR - TF1 HD')).not.toBe(key('BE - TF1 HD'));
-        expect(key('FR - TF1 +1')).not.toBe(key('FR - TF1'));
-        expect(key('RTL HD')).toBe(key('RTL'));
-        expect(key('RTL HD')).not.toBe(key('RTL', '2'));
-        expect(key('##### SPORT #####')).toBe('');
-    });
-
-    it('joins one same name filed in two categories, and keeps each category its own versions', () => {
-        const [hd, plain, hdElsewhere, alone] = [
-            row(1, 'RTL HD'),
-            row(2, 'RTL'),
-            row(3, 'RTL HD', 2),
-            row(4, 'FR - TF1 ⁴ᴷ', 2),
-        ];
-        const rows = [hd, plain, hdElsewhere, alone];
-        const none = {
-            open: null,
-            chosen: new Map<string, typeof hd>(),
-            starred: new Set<number>(),
-        };
-
-        expect(liveLines(rows, none, false)).toEqual([hd, alone]);
-        expect(liveLineCounts(rows)).toEqual(
-            new Map([
-                [1, 1],
-                [2, 2],
-            ])
-        );
-        const versions = (of: typeof hd) =>
-            liveChannelVersions(rows, liveChannelKey(of));
-        expect(versions(hd)).toEqual([hd, plain]);
-        expect(versions(hdElsewhere)).toEqual([hdElsewhere]);
-        // A single row, then a channel the list does not have.
-        expect(versions(alone)).toEqual([alone]);
-        expect(versions(row(5, 'FR - ARTE'))).toEqual([]);
     });
 
     it('leaves a quality written before the name or joined by a slash', () => {

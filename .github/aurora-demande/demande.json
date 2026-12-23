@@ -1,165 +1,30 @@
 {
- "source": "0f082b0869aff0dc87b0fad9fed5973045665533",
+ "source": "dd7ca45584678b863e8fdf3cfcd74279e45c37ff",
  "lots": [
-  "f6",
-  "lot-lignes-2.json"
+  "f2",
+  "looping-live.spec.ts",
+  "e2e.json"
  ],
- "base": "a84135730022b61988b74b26b13babbd1ec32dd8",
- "copie": "f6",
- "verts": [],
+ "base": "4da689e6c872ca072d48a0a05b6e1fa06681cbe6",
+ "copie": "f2",
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-download-releve.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts"
+   "apps/xtream-mock-server/src/app/looping-live.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "lignes-34",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "finds a version that has no row of its own",
-    "dit": ""
-   },
-   {
-    "id": "lignes-35",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "writes the version of a row on its button, plays the one its menu picks, and moves the star of the version that has it",
-    "dit": ""
-   },
-   {
-    "id": "lignes-36",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "writes the version of a row on its button, plays the one its menu picks, and moves the star of the version that has it",
-    "dit": ""
-   },
-   {
-    "id": "lignes-37",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "writes the version of a row on its button, plays the one its menu picks, and moves the star of the version that has it",
-    "dit": ""
-   },
-   {
-    "id": "lignes-38",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "writes the version of a row on its button, plays the one its menu picks, and moves the star of the version that has it",
-    "dit": ""
-   },
-   {
-    "id": "lignes-49",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts"
-    ],
-    "tombe": "offers the versions of the channel first, and plays the one picked",
-    "dit": ""
-   },
-   {
-    "id": "lignes-50",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts"
-    ],
-    "tombe": "offers the versions of the channel first, and plays the one picked",
-    "dit": ""
-   }
-  ],
-  "formes": [
-   "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
-   "apps/electron-backend-e2e/src/aurora-live-versions.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "apps/web/src/app/backup-lists.spec.ts",
-   "apps/web/src/app/backup-lists.ts",
-   "apps/web/src/app/settings/settings-change-tracking.ts",
-   "apps/web/src/app/settings/settings-form.utils.spec.ts",
-   "apps/web/src/app/settings/settings-form.utils.ts",
-   "apps/web/src/app/settings/settings-general-section.component.html",
-   "apps/web/src/app/settings/settings-general-section.component.spec.ts",
-   "apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "apps/xtream-mock-server/src/app/scenario-fixtures.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tile.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts",
-   "libs/portal/xtream/data-access/src/index.ts",
-   "libs/portal/xtream/data-access/src/lib/live-twin-channels.util.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/live-twin-channels.util.ts",
-   "libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts",
-   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-content.util.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts",
-   "libs/portal/xtream/data-access/src/lib/streaming-platforms.util.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/streaming-platforms.util.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-search.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-versions.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-lines.test-fixture.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-version-menu.component.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scope-rows.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refresh-coordinator.service.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts",
-   "libs/services/src/lib/settings-opt-out.util.spec.ts",
-   "libs/services/src/lib/settings-opt-out.util.ts",
-   "libs/services/src/lib/settings-store.defaults.ts",
-   "libs/shared/database/src/lib/backup-lists.spec.ts",
-   "libs/shared/database/src/lib/backup-lists.ts",
-   "libs/shared/interfaces/src/index.ts",
-   "libs/shared/interfaces/src/lib/aurora-list-keys.ts",
-   "libs/shared/interfaces/src/lib/channel-quality.util.ts",
-   "libs/shared/interfaces/src/lib/settings.interface.ts",
-   "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html",
-   "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss",
-   "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-menu-state.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-settings-groups.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-settings.ts",
-   "libs/ui/playback/src/lib/player-controls/index.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.ts",
-   "libs/ui/playback/src/lib/player-controls/player-live-versions.ts",
-   "libs/ui/playback/src/lib/player-controls/player-settings-panel.component.html",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-general.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

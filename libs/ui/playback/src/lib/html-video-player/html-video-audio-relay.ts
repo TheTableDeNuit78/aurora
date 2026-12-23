@@ -551,9 +551,11 @@ export class HtmlVideoAudioRelay {
         this.subtitlesAskOpening = false;
         this.opening = false;
         this.active = active;
-        const read = bridge.readAudioRelaySubtitles?.bind(bridge);
-        if (read) {
-            this.filmSubtitles.start(result.token, start, read, result.url);
+        const readSubtitles = bridge.readAudioRelaySubtitles;
+        if (typeof readSubtitles === 'function') {
+            this.filmSubtitles.start(result.token, start, (token, after) =>
+                readSubtitles.call(bridge, token, after)
+            );
         }
         this.stream.load(active, start, play);
         this.config.onChange();

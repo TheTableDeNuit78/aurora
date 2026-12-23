@@ -39,11 +39,9 @@ import { EpgListViewComponent, EpgTimelineComponent } from '@iptvnator/ui/epg';
 import { WebPlayerViewComponent } from '@iptvnator/ui/playback';
 import { PortalChannelsListComponent } from '../portal-channels-list/portal-channels-list.component';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
-import { eachRowItsLine } from './live-lines.test-fixture';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import {
     StubEpgTimelineComponent,
-    StubGridListComponent,
     StubWebPlayerViewComponent,
 } from './live-stream-layout-stubs.spec-data';
 import { provideEmptyLiveTileEpgQueue } from './live-tile-epg.test-fixture';
@@ -82,6 +80,35 @@ class StubPortalChannelsListComponent {
 })
 class StubChannelListHiddenStateComponent {
     readonly restore = output<void>();
+}
+
+@Component({
+    selector: 'app-grid-list',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: '',
+})
+class StubGridListComponent {
+    readonly items = input<unknown[]>([]);
+    readonly isLoading = input(false);
+    readonly searchTerm = input('');
+    readonly variant = input('poster');
+    readonly type = input<string>();
+    readonly auroraTiles = input(false);
+    readonly listRows = input(false);
+    readonly countryScope = input<readonly object[] | null>(null);
+    readonly countryLanguage = input('en');
+    readonly favoriteIds = input<ReadonlySet<string> | null>(null);
+    readonly favoriteToggled = output<unknown>();
+    readonly startingIds = input<ReadonlySet<string> | null>(null);
+    readonly tilePrograms = input<ReadonlyMap<
+        string,
+        { program: { title: string } }
+    > | null>(null);
+    /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
+    readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
+    readonly visibleItemsChange = output<Record<string, unknown>[]>();
+    readonly itemClicked = output<unknown>();
 }
 
 describe('LiveStreamLayoutComponent sidebar levels', () => {
@@ -123,9 +150,6 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         setLiveSortMode: jest.fn(),
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
-        liveVersionRows: (): unknown[] =>
-            xtreamStore.selectItemsFromSelectedCategory(),
-        liveLines: jest.fn(() => eachRowItsLine()),
     };
     // The shell's list search (C70 A): the field's term and its keystrokes.
     const listSearch = { query: signal(''), input: jest.fn() };

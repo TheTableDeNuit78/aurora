@@ -41,7 +41,14 @@ import {
 } from './hosted-server.service';
 import { createHostedPcStops } from './hosted-pc-stops';
 import { getHostedServerAccessCode } from './hosted-server-session';
-import { streamsLetGo } from './streams-let-go';
+import {
+    noteDownloadCut,
+    noteDownloadStop,
+    noteStops,
+    placeLostLately,
+    streamsLetGo,
+    streamsReading,
+} from './streams-let-go';
 import {
     HOSTED_MIRROR_LINKS,
     HOSTED_SERVER_ENABLED,
@@ -118,6 +125,32 @@ describe('desktop hosted server lifecycle', () => {
         );
     }
 
+    function addPackagedAssets() {
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
+    }
+
+    /** The next server, ready: every message it gets. */
+    function listeningServer(): unknown[] {
+        addPackagedAssets();
+        const posted: unknown[] = [];
+        const worker = Object.assign(new EventEmitter(), {
+            postMessage: jest.fn((message: unknown) => {
+                posted.push(message);
+                if (message === 'stop')
+                    queueMicrotask(() => worker.emit('exit', 0));
+            }),
+            kill: jest.fn(),
+        });
+        jest.mocked(utilityProcess.fork).mockImplementationOnce(() => {
+            queueMicrotask(() => worker.emit('message', ready));
+            return worker as unknown as ReturnType<typeof utilityProcess.fork>;
+        });
+        return posted;
+    }
+
     function nextWorker(message?: HostedServerWorkerMessage) {
         const worker = Object.assign(new EventEmitter(), {
             postMessage: jest.fn(() =>
@@ -143,10 +176,7 @@ describe('desktop hosted server lifecycle', () => {
         saved: string,
         message: HostedServerWorkerMessage = ready
     ) {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         settings.set(HOSTED_SERVER_ENABLED, true);
         settings.set(HOSTED_SERVER_LAN_ADDRESS, saved);
         nextWorker(message);
@@ -347,10 +377,7 @@ describe('desktop hosted server lifecycle', () => {
             .spyOn(audioRelay, 'closeOwner')
             .mockImplementation(() => undefined);
         try {
-            addAssets(
-                join(directory, 'hosted-backend/main.cjs'),
-                join(directory, 'hosted-pwa')
-            );
+            addPackagedAssets();
             const worker = nextWorker(ready);
             await control({ start: true, lanAddress });
             const exited = new Promise<void>((resolve) =>
@@ -374,10 +401,7 @@ describe('desktop hosted server lifecycle', () => {
     // C233 a: the box gave the PC another address — the phone's QR keeps
     // working once rescanned, without choosing the address again.
     it('takes the closest private address in place of a gone one, and keeps it', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         settings.set(HOSTED_SERVER_ENABLED, true);
         settings.set(HOSTED_SERVER_LAN_ADDRESS, '192.168.40.17');
         nextWorker(ready);
@@ -595,10 +619,7 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('writes nothing of the phone’s address when the app quits during the start', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         settings.set(HOSTED_SERVER_ENABLED, true);
         settings.set(HOSTED_SERVER_LAN_ADDRESS, '192.168.40.17');
         const worker = Object.assign(new EventEmitter(), {
@@ -688,10 +709,7 @@ describe('desktop hosted server lifecycle', () => {
     ] as const)(
         'reports a %s and lets the user disable automatic hosting',
         async (_label, message, error) => {
-            addAssets(
-                join(directory, 'hosted-backend/main.cjs'),
-                join(directory, 'hosted-pwa')
-            );
+            addPackagedAssets();
             settings.set(HOSTED_SERVER_ENABLED, true);
             nextWorker(message);
             expect(await restoreHostedServer()).toMatchObject({
@@ -711,10 +729,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(await control({ start: true })).toEqual({
             state: 'unavailable',
         });
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         const hostedDir = join(directory, 'hosted-server');
         mkdirSync(hostedDir);
         writeFileSync(join(hostedDir, 'access-code'), 'invalid');
@@ -740,10 +755,7 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('tells no address, shared or previous, before any is saved', () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         expect(control('status')).toEqual({
             state: 'stopped',
             autoStart: false,
@@ -758,10 +770,7 @@ describe('desktop hosted server lifecycle', () => {
     // 3R-TEL-CODE6 (Hugo, 1 Dec 2026 at 14:58-15:00): the 20-sign code of
     // before gives way to 6 fixed digits, and the server starts with them.
     it('replaces an access code of before by 6 digits and keeps them across restarts', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         const hostedDir = join(directory, 'hosted-server');
         mkdirSync(hostedDir);
         const oldCode = 'a1b2c3d4e5f6a7b8c9d0';
@@ -797,23 +806,7 @@ describe('desktop hosted server lifecycle', () => {
                 throw new Error(`The TMDB key reached store (${name})`);
             settings.set(name, value);
         });
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
-        const posted: unknown[] = [];
-        const worker = Object.assign(new EventEmitter(), {
-            postMessage: jest.fn((message: unknown) => {
-                posted.push(message);
-                if (message === 'stop')
-                    queueMicrotask(() => worker.emit('exit', 0));
-            }),
-            kill: jest.fn(),
-        });
-        jest.mocked(utilityProcess.fork).mockImplementationOnce(() => {
-            queueMicrotask(() => worker.emit('message', ready));
-            return worker as unknown as ReturnType<typeof utilityProcess.fork>;
-        });
+        const posted = listeningServer();
         try {
             // Another window or a child frame: refused, nothing kept.
             for (const sender of [
@@ -854,23 +847,7 @@ describe('desktop hosted server lifecycle', () => {
 
     it('keeps the PC page’s stops in memory, for its server once ready, then at each change (C407 D)', async () => {
         const FILM = 'http://provider.test/movie/u/p/2.mp4';
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
-        const posted: unknown[] = [];
-        const worker = Object.assign(new EventEmitter(), {
-            postMessage: jest.fn((message: unknown) => {
-                posted.push(message);
-                if (message === 'stop')
-                    queueMicrotask(() => worker.emit('exit', 0));
-            }),
-            kill: jest.fn(),
-        });
-        jest.mocked(utilityProcess.fork).mockImplementationOnce(() => {
-            queueMicrotask(() => worker.emit('message', ready));
-            return worker as unknown as ReturnType<typeof utilityProcess.fork>;
-        });
+        const posted = listeningServer();
         try {
             // Another window or a child frame: refused, nothing kept.
             for (const sender of [
@@ -922,10 +899,48 @@ describe('desktop hosted server lifecycle', () => {
                 FILM,
                 'file:///C:/x',
             ]);
+            expect(streamsReading(account)).toBe(1);
+            // A download runs too: its players, apart (idea 146).
+            const pulled = FILM.replace('2.', '3.');
+            const both = [FILM, pulled];
+            invoke(HOSTED_SERVER_PC_STOPS, [], event, both, [], [FILM]);
+            expect(streamsReading(account)).toBe(1);
+            expect(streamsReading({ ...account, password: 'x' })).toBe(0);
             invoke(HOSTED_SERVER_PC_STOPS, []);
-            expect(posted.slice(-2)).toEqual([
+            expect(streamsReading(account)).toBe(0);
+            expect(posted.slice(-3)).toEqual([
                 { pcStops: [], pcPlaying: [FILM] },
+                { pcStops: [], pcPlaying: both },
                 { pcStops: [] },
+            ]);
+            // 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: the places lost, its third
+            // argument, for the phone; and a download that starts takes no
+            // stop from before for its own, the phone's included.
+            const stops = [1, 3].map((at) => ({ url: FILM, at }));
+            const lost = { url: FILM, at: 2 };
+            invoke(HOSTED_SERVER_PC_STOPS, stops, event, undefined, [lost, 42]);
+            expect(posted.pop()).toEqual({ pcStops: stops, pcLost: [lost] });
+            noteStops('phone', stops);
+            expect(streamsLetGo(account, 4)).toBe(2);
+            expect(placeLostLately(account, 4)).toBe(true);
+            const other = { ...account, password: 'x' };
+            expect(placeLostLately(other, 4)).toBe(false);
+            noteStops('phone', []);
+            invoke(HOSTED_SERVER_PC_STOPS, stops);
+            expect(streamsLetGo(account, 4)).toBe(2);
+            invoke(HOSTED_SERVER_PC_STOPS, []);
+            // Its answer: the downloads the provider cut, waiting or ended, for
+            // the page's own starts; not one that stopped by itself.
+            const now = Date.now();
+            const cut = 'http://provider.test/movie/cut/p/3.mp4';
+            const ended = 'http://provider.test/movie/cut/p/4.mp4';
+            noteDownloadCut(cut, now - 7 * 60_000);
+            noteDownloadCut(cut, now);
+            noteDownloadStop(ended, true, now);
+            noteDownloadStop('http://provider.test/movie/cut/p/5.mp4');
+            expect(invoke(HOSTED_SERVER_PC_STOPS, [])).toEqual([
+                { url: cut, at: now },
+                { url: ended, at: now },
             ]);
             // Never in the store, never in the server's environment.
             expect(JSON.stringify([...settings.values()])).not.toContain(FILM);
@@ -973,10 +988,7 @@ describe('desktop hosted server lifecycle', () => {
         };
 
         async function startServer() {
-            addAssets(
-                join(directory, 'hosted-backend/main.cjs'),
-                join(directory, 'hosted-pwa')
-            );
+            addPackagedAssets();
             const worker = nextWorker(ready);
             expect(await control({ start: true })).toMatchObject({
                 state: 'running',
