@@ -3,7 +3,6 @@ import {
     Component,
     ElementRef,
     afterRenderEffect,
-    computed,
     effect,
     inject,
     input,
@@ -14,7 +13,6 @@ import {
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { UNKNOWN_TIME_TEXT, formatTime } from './controls-format.utils';
-import { type LiveHeldView, liveBarOf } from './controls-live-held';
 import { ControlsLiveProgramme } from './controls-live-programme';
 import type { ControlsTimeline } from './controls-timeline';
 import {
@@ -27,8 +25,7 @@ import { PLAYER_LIVE_PROGRAMME } from './player-live-programme';
  * The dock's timeline row: current time, the drawn segment track with its
  * knob and label, and the remaining time (or LIVE / `--:--`). On a live
  * channel whose host knows its guide, the programme on air: its start, how
- * far the broadcast is, its end, then LIVE (5-BARRE-PROGRAMME-F5); and how
- * far back one can go in what the player holds (idea 43).
+ * far the broadcast is, its end, then LIVE (5-BARRE-PROGRAMME-F5).
  * Presentation only — scrub state lives in
  * {@link ControlsTimeline}, and the range input's `input`/`change` events
  * go back to the controls component, which owns reveal and seeking.
@@ -58,8 +55,6 @@ export class PlayerTimelineComponent {
      * worth « Revenir au direct »; null keeps the LIVE badge (idea 10).
      */
     readonly liveLag = input<string | null>(null);
-    /** Live: what the player holds; null where one cannot go back. */
-    readonly held = input<LiveHeldView | null>(null);
     /** `−7:03`, or null without a finite duration. */
     readonly remaining = input<string | null>(null);
     /** « fini à 21:32 » (idea 25), the clock already formatted; null hides it. */
@@ -79,12 +74,6 @@ export class PlayerTimelineComponent {
         canSeek: this.canSeek,
         locale: () => this.translate.currentLang,
     });
-    /** The live bar, nothing to drag; null leaves the LIVE badge alone. */
-    readonly liveBar = computed(() =>
-        this.isLive() && !this.canSeek()
-            ? liveBarOf(this.programme.view(), this.held())
-            : null
-    );
 
     private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
     private readonly labelElement =

@@ -6,7 +6,6 @@ import android.media.MediaCodecInfo.CodecCapabilities;
 import android.media.MediaCodecInfo.CodecProfileLevel;
 import android.media.MediaCodecList;
 
-import androidx.media3.common.Format;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary;
@@ -50,13 +49,10 @@ final class PhoneDecoders {
         }
     }
 
-    private static final Kind H264_10 =
-        new Kind(R.string.decodertest_h264_10, MimeTypes.VIDEO_H264, 1920, 1080, CodecProfileLevel.AVCProfileHigh10);
-
     private static final Kind[] PICTURES = {
         new Kind(R.string.decodertest_h264_hd, MimeTypes.VIDEO_H264, 1920, 1080, 0),
         new Kind(R.string.decodertest_h264_4k, MimeTypes.VIDEO_H264, 3840, 2160, 0),
-        H264_10,
+        new Kind(R.string.decodertest_h264_10, MimeTypes.VIDEO_H264, 1920, 1080, CodecProfileLevel.AVCProfileHigh10),
         new Kind(R.string.decodertest_hevc_4k, MimeTypes.VIDEO_H265, 3840, 2160, 0),
         new Kind(R.string.decodertest_hevc_10, MimeTypes.VIDEO_H265, 3840, 2160, CodecProfileLevel.HEVCProfileMain10),
         new Kind(R.string.decodertest_av1_hd, MimeTypes.VIDEO_AV1, 1920, 1080, 0),
@@ -102,24 +98,6 @@ final class PhoneDecoders {
             if (codec.getName().equals(decoder)) return codec.isHardwareAccelerated() ? Who.CHIP : Who.PROCESSOR;
         }
         return Who.PROCESSOR;
-    }
-
-    /**
-     * H.264 on 10 bits, and no decoder of this phone announces it. Media3 only sees a picture « beyond » the chip, and
-     * gives it to it all the same: it stops at once (Fight Club, 3.49), though the list said it is not read.
-     */
-    static boolean refuses(Format picture) {
-        return onTenBits(picture)
-            && picture(new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos(), H264_10) == Who.NOBODY;
-    }
-
-    private static boolean onTenBits(Format picture) {
-        return MimeTypes.VIDEO_H264.equals(picture.sampleMimeType) && picture.colorInfo != null && picture.colorInfo.lumaBitdepth > 8;
-    }
-
-    /** As the list says it, when it is not read: « H.264 sur 10 bits », since the phone does read H.264. */
-    static String unread(Context context, Format format) {
-        return onTenBits(format) ? context.getString(H264_10.label) : name(context, format.sampleMimeType);
     }
 
     /** What a format is called on a film's page: « DTS », not « audio/vnd.dts ». */

@@ -44,8 +44,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         );
 
         expect(hlsInstances).toHaveLength(1);
-        // A film loads as hls.js does by itself (idea 43 is for a channel).
-        expect(hlsInstances[0].config).not.toHaveProperty('maxBufferLength');
         expect(adapter.capabilities().audioTracks).toBe(true);
         expect(adapter.state().audioTracks).toEqual([
             { id: 0, label: 'English', selected: true },
@@ -285,11 +283,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         const hls = hlsInstances[0];
 
         expect(adapter.state().isLive).toBe(true);
-        // Idea 43: three minutes to go back in, and all that comes meanwhile.
-        expect(hls.config).toMatchObject({
-            backBufferLength: 180,
-            maxBufferLength: 600,
-        });
         expect(hls.subtitleDisplay).toBe(false);
 
         fixture.componentRef.setInput('isLive', false);

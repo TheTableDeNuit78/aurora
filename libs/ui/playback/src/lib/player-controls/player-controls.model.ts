@@ -7,8 +7,6 @@ export type PlayerStatus =
 /** Which controls an engine supports. A control is only rendered when its flag is true. */
 export interface PlayerControlsCapabilities {
     seek: boolean; // scrub bar / ±10s (VOD)
-    /** Idea 43: a live channel goes back in what the player still holds. */
-    liveBack?: boolean;
     volume: boolean;
     audioTracks: boolean;
     subtitles: boolean;
@@ -122,14 +120,6 @@ export interface PlayerPreset<T> {
     label: string;
 }
 
-/** Idea 43: the seconds of a live channel the player holds. */
-export interface PlayerLiveHeld {
-    /** Behind the picture, as far back as one can go. */
-    readonly behindSeconds: number;
-    /** Ahead of it, up to the newest data. */
-    readonly aheadSeconds: number;
-}
-
 export interface PlayerControlsState {
     status: PlayerStatus;
     /** Loading/error text for the player surface; '' when nothing to show. */
@@ -147,8 +137,6 @@ export interface PlayerControlsState {
      * Missing: false.
      */
     jumpsBlocked?: boolean;
-    /** Idea 43: missing on a film, and while nothing is held. */
-    liveHeld?: PlayerLiveHeld;
     volume: number; // 0..1
     audioTracks: PlayerTrack[];
     subtitleTracks: PlayerTrack[];

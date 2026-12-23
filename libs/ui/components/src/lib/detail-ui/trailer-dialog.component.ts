@@ -14,14 +14,13 @@ import {
     MatDialogRef,
 } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { phoneApp } from '@iptvnator/shared/interfaces';
 import { DialogShellComponent } from '../dialog-shell/dialog-shell.component';
 import { DialogFooterDirective } from '../dialog-shell/dialog-shell.directives';
 import {
     answeringEmbedUrl,
     onTrailerRefused,
-    youtubeSearchUrl,
     youtubeWatchUrl,
 } from './trailer-refusal';
 
@@ -35,8 +34,7 @@ export interface TrailerDialogData {
  * The trailer, as a 16:9 YouTube embed in a modal over the details column,
  * in the dialog shell: the heading names it, the frame fills the body and
  * the footer keeps a Close beside the header's. In the phone app, a trailer
- * YouTube refuses to a page closes the modal: the app opens it on YouTube, or
- * the title's other trailers when YouTube does not play it either.
+ * its owner keeps to YouTube closes the modal and opens there.
  */
 @Component({
     selector: 'app-trailer-dialog',
@@ -124,23 +122,14 @@ export class TrailerDialogComponent {
         }
         const dialog = inject(MatDialogRef);
         const destroyRef = inject(DestroyRef);
-        const translate = inject(TranslateService);
         afterNextRender(() => {
-            const { embedUrl, title } = this.data;
+            const { embedUrl } = this.data;
             const stop = onTrailerRefused(
                 this.frame().nativeElement,
                 embedUrl,
                 () => {
                     dialog.close();
-                    app.tell(
-                        'openTrailer',
-                        youtubeWatchUrl(embedUrl),
-                        youtubeSearchUrl(
-                            translate.instant('PORTALS.DETAIL.TRAILER_OF', {
-                                title,
-                            })
-                        )
-                    );
+                    app.tell('openLink', youtubeWatchUrl(embedUrl));
                 }
             );
             destroyRef.onDestroy(stop);
