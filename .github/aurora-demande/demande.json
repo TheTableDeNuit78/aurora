@@ -1,48 +1,22 @@
 {
- "source": "c5d5aa3494b11cd5bc61a09f29973c8ab291eb62",
- "lots": [
-  "commit",
-  "pause-rejeu.json"
+ "source": "a52de38628da1418ffb9124d1ea80236c10cc122",
+ "lots": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
  ],
- "base": "fc48c72865547b4cfed2326b895745c923750e5d",
- "copie": null,
- "verts": [],
  "fausses": [],
- "petits": {
-  "verts": [
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
-  ],
-  "fausses": [
-   {
-    "id": "pause-21",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "Aurora cachée pendant qu’elle s’ouvre : rouverte ensuite"
-   }
-  ],
-  "formes": [
-   "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts",
-   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts",
-   "libs/ui/playback/src/lib/web-video-support/paused-cut.ts"
-  ]
- }
+ "tours": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 45,
+   "fois": 6,
+   "workers": 2
+  }
+ ]
 }

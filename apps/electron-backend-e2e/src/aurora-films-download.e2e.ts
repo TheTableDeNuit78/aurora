@@ -27,6 +27,11 @@ import { openDownloads } from './workspace-bar.helpers';
 
 /** What the app asks before the index of a film (`download-film-end.ts`). */
 const ASKED_BEFORE_INDEX = 64 * 1024;
+/**
+ * What it asks again to go on, and compares with the disk before it adds
+ * anything: this provider names no version of its film (`download-overlap.ts`).
+ */
+const CHECKED_AGAIN = 256 * 1024;
 
 async function vodDownloads(page: Page) {
     return page.evaluate(async () =>
@@ -148,21 +153,23 @@ test.describe("Films' showcase download round", () => {
             const at = () =>
                 video.evaluate((el: HTMLVideoElement) => el.currentTime);
             await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(0);
-            expect(
-                await video.evaluate((el: HTMLVideoElement) => el.currentSrc)
-            ).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/film\//);
+            await expect
+                .poll(() =>
+                    video.evaluate((el: HTMLVideoElement) => el.currentSrc)
+                )
+                .toMatch(/^http:\/\/127\.0\.0\.1:\d+\/film\//);
             // Its index, which ends it, then the rest where it was: never a
             // second connection, never one of the player's.
             const asked = [
                 'whole',
                 `bytes=${film.indexAt - ASKED_BEFORE_INDEX}-`,
-                `bytes=${film.heldFrom}-`,
+                `bytes=${film.heldFrom - CHECKED_AGAIN}-`,
             ];
             await expect.poll(() => portal.mediaRanges).toEqual(asked);
 
             // Past what is there, it waits and says what it waits for.
             await video.evaluate((el: HTMLVideoElement) => {
-                el.currentTime = 20;
+                el.currentTime = 25;
             });
             const coming = page.getByTestId('player-rest-coming');
             await expect(coming).toHaveText('The rest is on its way…', {
@@ -179,12 +186,12 @@ test.describe("Films' showcase download round", () => {
             await page.screenshot({
                 path: test.info().outputPath('film-en-cours.png'),
             });
-            expect(await vodDownloads(page)).toEqual([
-                expect.objectContaining({ status: 'downloading' }),
-            ]);
+            await expect
+                .poll(() => vodDownloads(page))
+                .toEqual([expect.objectContaining({ status: 'downloading' })]);
 
             portal.release();
-            await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(20);
+            await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(25);
             await expect(coming).toHaveCount(0);
             await expect
                 .poll(() => vodDownloads(page), { timeout: 20_000 })
