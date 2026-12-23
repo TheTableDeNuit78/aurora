@@ -1,45 +1,70 @@
 {
- "source": "b55942d8dd2264b051c13967dc0c769a1d791130",
+ "source": "78e271d4ea7fb38459aa0e293bca74ef25b8ccc9",
  "lots": [
-  "commit",
-  "unified-collection-hearts.spec.ts",
-  "favori-lent-e2e.json"
+  "f2",
+  "marges.json",
+  "marges-e2e.json"
  ],
- "base": "d3f172de90de940f0dccf9dcd5136ea1e9d6accf",
- "copie": null,
+ "base": "2bde9107174c9b8dc5fbc224f696df25cf35c9a9",
+ "copie": "f2",
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 1
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
+   "machine": 1,
+   "captures": "apres",
+   "images": [
+    "tel-sources-menu-apres.png",
+    "tel-sources-apres.png"
+   ]
   }
  ],
  "fausses": [
   {
-   "id": "ote-pas-note-ecran",
-   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
+   "id": "marges-d-avant",
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
-   "nom": "l’écriture lente partout, le retrait pas noté : le favori ôté revient au rechargement",
+   "nom": "le menu d’avant, à 6 px du bord droit",
    "lieu": {
-    "fichier": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
-    "de": 151,
-    "a": 159
+    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+    "de": 731,
+    "a": 734
+   }
+  },
+  {
+   "id": "titre-coupe",
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "nom": "le nom du film coupé par la phrase d’à côté, comme avant",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+    "de": 734,
+    "a": 737
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts"
+   "libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.spec.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-look.spec.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "titre-coupe-allure",
+    "specs": [
+     "libs/ui/components/src/lib/vod-sources/vod-sources-look.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la même, vue par la feuille de style"
+   }
+  ],
   "formes": []
  }
 }

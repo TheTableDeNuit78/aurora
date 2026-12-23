@@ -68,18 +68,20 @@
             <span>{{ 'PORTALS.MULTI_SOURCE.FILTER_ALL' | translate }}</span>
             <b class="filter-chip__count">{{ totalCount() }}</b>
         </button>
-        <button
-            type="button"
-            class="filter-chip"
-            [class.filter-chip--on]="filters().availableOnly"
-            [attr.aria-pressed]="filters().availableOnly"
-            (click)="toggleAvailableFilter()"
-        >
-            <mat-icon class="filter-chip__icon" svgIcon="check" />
-            <span>{{
-                'PORTALS.MULTI_SOURCE.FILTER_AVAILABLE' | translate
-            }}</span>
-        </button>
+        @if (canCheck) {
+            <button
+                type="button"
+                class="filter-chip"
+                [class.filter-chip--on]="filters().availableOnly"
+                [attr.aria-pressed]="filters().availableOnly"
+                (click)="toggleAvailableFilter()"
+            >
+                <mat-icon class="filter-chip__icon" svgIcon="check" />
+                <span>{{
+                    'PORTALS.MULTI_SOURCE.FILTER_AVAILABLE' | translate
+                }}</span>
+            </button>
+        }
         <button
             type="button"
             class="filter-chip"
