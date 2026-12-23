@@ -61,7 +61,6 @@ export class SettingsSearchService {
                 runtime.supportsPortalConnectivityGuard,
             'vod-multi-source': this.vodSourceDiscovery.isAvailable,
             'pc-layout': !this.phone(),
-            'backup-page': !this.phone() || phoneApp() !== null,
             'hover-pointer': !this.fingerPhone(),
             'phone-app': phoneApp() !== null,
         };

@@ -24,7 +24,6 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 import { filter } from 'rxjs';
 import { PortalRailLink } from '@iptvnator/portal/shared/util';
-import { BACKUP_STOPPED } from '@iptvnator/workspace/shell/util';
 import {
     isRailLinkActive,
     railLinkKey,
@@ -92,11 +91,6 @@ export class WorkspaceShellRailComponent {
      * them).
      */
     readonly pageTitled = input(false);
-    /**
-     * Idea 166: the Firebase backup no longer runs. The cog wears a dot, says
-     * it, and opens the Backup page, until the backup runs again.
-     */
-    protected readonly backupStopped = inject(BACKUP_STOPPED);
 
     /**
      * A phone held upright: Accueil, Direct, Films and Séries are in the

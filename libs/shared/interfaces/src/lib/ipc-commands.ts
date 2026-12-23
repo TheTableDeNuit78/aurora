@@ -63,6 +63,9 @@ export const PORTAL_DEBUG_EVENT = 'PORTAL_DEBUG_EVENT';
  */
 export const CONNECTIVITY_GUARD_RESET = 'CONNECTIVITY_GUARD_RESET';
 
+// IDEE-199: the errors kept on this PC, put in the clipboard
+export const ERROR_REPORT_COPY = 'ERROR_REPORT:COPY';
+
 // Display sleep: while a built-in video player is playing, the renderer asks
 // the main process to hold a powerSaveBlocker so the screen stays awake
 export const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
@@ -78,6 +81,9 @@ export const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
 // no)
 export const PLAYBACK_REDEMAND_ASKED = 'PLAYBACK:REDEMAND_ASKED';
 export const PLAYBACK_REDEMAND_ANSWERED = 'PLAYBACK:REDEMAND_ANSWERED';
+// IDEE-160: a film asleep in a long pause gave its place back (its addresses):
+// its next request asks too, however soon
+export const PLAYBACK_FILMS_RESTED = 'PLAYBACK:FILMS_RESTED';
 
 // OS-level window fullscreen toggle (F11). The exit path from a fullscreen
 // launch, where the title bar is hidden.

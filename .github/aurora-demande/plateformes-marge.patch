@@ -1,0 +1,12 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss
+@@ -4,7 +4,7 @@
+ // plain header's 20px, its 16px in a narrow pane (`panel-header`).
+ :host {
+     display: block;
+-    padding: 0 var(--catalog-gutter, 20px);
++    padding: 0;
+ }
+
+ @container category-content (max-width: 640px) {

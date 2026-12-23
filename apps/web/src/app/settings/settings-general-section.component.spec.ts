@@ -175,6 +175,28 @@ describe('SettingsGeneralSectionComponent language select', () => {
         ).toBe('hidden-titles-label');
     });
 
+    // IDEE-199: the journal of errors is a file of the app on the PC.
+    it('offers « Copier le rapport » last, in the app on the PC only', async () => {
+        const { fixture } = await render(Language.FRENCH);
+        const host = fixture.nativeElement as HTMLElement;
+        const row = () =>
+            host.querySelector('[data-setting-id="error-report"]');
+        // The input's default: a browser.
+        expect(row()).toBeNull();
+
+        fixture.componentRef.setInput('supportsErrorReport', true);
+        fixture.detectChanges();
+
+        const groups = host.querySelectorAll(':scope > section > section');
+        expect(groups[groups.length - 1].contains(row())).toBe(true);
+        expect(row()?.querySelector('h4')?.id).toBe('error-report-label');
+        expect(
+            row()?.querySelector(
+                'app-settings-error-report[aria-labelledby="error-report-label"] [data-test-id="error-report-copy"]'
+            )
+        ).not.toBeNull();
+    });
+
     // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no right click.
     it('says how to hide a title: the right click on the PC, the finger on a phone', async () => {
         const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');

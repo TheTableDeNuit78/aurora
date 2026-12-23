@@ -59,6 +59,7 @@ import {
     stopCastBeforeQuit,
 } from '../events/cast.events';
 import { registerConnectivityGuardHandlers } from '../events/connectivity-guard.events';
+import { registerErrorReportHandlers } from '../events/error-report.events';
 import { traceStartupPhase } from '../services/debug-trace';
 import { databaseWorkerClient } from '../services/database-worker-client';
 import { settleHeldWrites } from '../services/held-writes';
@@ -128,6 +129,8 @@ export function bootstrapDeferredEvents(): void {
     registerM3uSourceProbe();
     registerSourceProbeCancellation();
     registerConnectivityGuardHandlers();
+    // IDEE-199: « Copier le rapport » of the settings.
+    registerErrorReportHandlers();
     // 3R-FIREBASE: Settings → Backup's commands (nothing starts here).
     registerFirebaseBackupEvents();
     // 3R-FIREBASE-TOUT-PETIT: the ⚠ titles and the Home page's, for the backup.
