@@ -1,7 +1,10 @@
 import { readRelayStartName } from '@iptvnator/shared/interfaces';
 import { setNativeVideoSource } from '../web-video-support/web-video-native-source.util';
 import type { AudioRelayBridge } from './html-video-audio-relay-bridge';
-import type { HtmlVideoAudioRelayConfig } from './html-video-audio-relay.types';
+import type {
+    ActiveRelay,
+    HtmlVideoAudioRelayConfig,
+} from './html-video-audio-relay.types';
 
 /**
  * What the audio relay does to the <video> element: read where it stands,
@@ -21,9 +24,8 @@ export const RELAY_NEAR_JUMP_SECONDS = 30;
 function pictureTracks(
     video: HTMLVideoElement
 ): ArrayLike<{ readonly label?: string }> | undefined {
-    return (
-        video as { videoTracks?: ArrayLike<{ readonly label?: string }> }
-    ).videoTracks;
+    return (video as { videoTracks?: ArrayLike<{ readonly label?: string }> })
+        .videoTracks;
 }
 
 /**
@@ -40,9 +42,30 @@ export function canStartNear(
     );
 }
 
-/** The film's second the stream loaded says it starts at; null: none said. */
-export function relayStartSaid(video: HTMLVideoElement): number | null {
-    return readRelayStartName(pictureTracks(video)?.[0]?.label);
+/** Whether a jump to `target` may land on the keyframe before it (C658 B). */
+export function jumpsNear(
+    video: HTMLVideoElement,
+    active: ActiveRelay,
+    target: number
+): boolean {
+    const jump = target - (active.offsetSeconds + video.currentTime);
+    return (
+        Math.abs(jump) > RELAY_NEAR_JUMP_SECONDS &&
+        canStartNear(video, active.bridge)
+    );
+}
+
+/**
+ * The film's second the stream loaded, asked near another, says it starts at;
+ * null: it says none, or the one already known.
+ */
+export function relayStartSaid(
+    video: HTMLVideoElement,
+    active: ActiveRelay
+): number | null {
+    if (!active.near) return null;
+    const said = readRelayStartName(pictureTracks(video)?.[0]?.label);
+    return said === active.offsetSeconds ? null : said;
 }
 
 /** The element's second, and the film's length it read (0: none). */

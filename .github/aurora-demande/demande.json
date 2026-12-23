@@ -1,32 +1,12 @@
 {
- "source": "3cd601afd3bfd9aea2e1f2f014bfa8e68d4c0932",
+ "source": "4111029b4aa682c06e6236a4b382aef37f46bc79",
  "lots": [
   "f3",
-  "lot-reprise.json",
-  "reprise-e2e.json"
+  "lot-reprise.json"
  ],
  "base": "c39c7c520e900f5850b4279be6f21e6eda17f509",
  "copie": "f3",
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-audio-relay.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-player-resume-restart.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/activity-sync.e2e.ts",
-   "sorte": "synchro",
-   "telephone": false,
-   "images": []
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
@@ -125,6 +105,8 @@
    "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-bridge.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts",
@@ -134,8 +116,10 @@
    "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts",
    "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.subtitles.spec.ts",
    "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts",
+   "tools/aurora-speed/audio-relay-ceilings-f5.json",
    "tools/aurora-speed/audio-relay-start.cjs",
-   "tools/aurora-speed/load-app-ts.test.cjs"
+   "tools/aurora-speed/load-app-ts.test.cjs",
+   "tools/aurora-speed/refresh-click-speed.mts"
   ]
  }
 }

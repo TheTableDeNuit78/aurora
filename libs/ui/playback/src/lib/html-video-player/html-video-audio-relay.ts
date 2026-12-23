@@ -9,16 +9,20 @@ import {
 import {
     decodedPictureWithoutSound,
     rememberSoundlessFilm,
-    soundToKeep,
 } from './html-video-audio-relay-sound';
 import { RelayCutStream } from './html-video-audio-relay-cut';
 import * as relayElement from './html-video-audio-relay-element';
 import { AudioRelayStream } from './html-video-audio-relay-jumps';
 import {
+    openedRelay,
     relayBeforeLoad,
     relaySoundTrack,
 } from './html-video-audio-relay-start';
-import { filmPayload, RelayFilmAudio } from './html-video-audio-relay-tracks';
+import {
+    filmPayload,
+    ownSoundTracks,
+    RelayFilmAudio,
+} from './html-video-audio-relay-tracks';
 import * as noPicture from './html-video-no-picture';
 import type {
     ActiveRelay,
@@ -336,12 +340,9 @@ export class HtmlVideoAudioRelay {
             seconds,
             active.durationSeconds
         );
-        const { video } = this.config;
-        const jump = target - (active.offsetSeconds + video.currentTime);
         active.near =
             pointed &&
-            Math.abs(jump) > relayElement.RELAY_NEAR_JUMP_SECONDS &&
-            relayElement.canStartNear(video, active.bridge);
+            relayElement.jumpsNear(this.config.video, active, target);
         this.startsAt(active, target);
         this.stream.jump(active, resume);
         this.config.onChange();
@@ -359,8 +360,8 @@ export class HtmlVideoAudioRelay {
      * metadata — before its first picture, and any time told of it.
      */
     private readStart(active: ActiveRelay): void {
-        const said = active.near && relayElement.relayStartSaid(this.config.video);
-        if (typeof said !== 'number' || said === active.offsetSeconds) return;
+        const said = relayElement.relayStartSaid(this.config.video, active);
+        if (said === null) return;
         this.startsAt(active, said);
         this.config.onChange();
     }
@@ -368,14 +369,10 @@ export class HtmlVideoAudioRelay {
     private handleLoadedMetadata(): void {
         if (this.active) this.readStart(this.active);
         if (!this.source || this.active || this.attempted) return;
-        const tracks = (
-            this.config.video as { audioTracks?: { length?: number } }
-        ).audioTracks;
-        if (tracks && typeof tracks.length === 'number') {
-            if (tracks.length === 0) this.takeOverSoundless();
-            return;
-        }
-        this.silenceCheckFrom = this.config.video.currentTime;
+        const sounds = ownSoundTracks(this.config.video);
+        if (sounds === 0) this.takeOverSoundless();
+        if (sounds === null)
+            this.silenceCheckFrom = this.config.video.currentTime;
     }
 
     /**
@@ -438,21 +435,11 @@ export class HtmlVideoAudioRelay {
     }
 
     private handleTimeUpdate(): void {
-        if (
-            this.silenceCheckFrom === null ||
-            !this.source ||
-            this.active ||
-            this.attempted
-        ) {
+        const from = this.silenceCheckFrom;
+        if (from === null || !this.source || this.active || this.attempted)
             return;
-        }
         const video = this.config.video;
-        if (
-            video.currentTime - this.silenceCheckFrom <
-            AUDIO_RELAY_SILENCE_SECONDS
-        ) {
-            return;
-        }
+        if (video.currentTime - from < AUDIO_RELAY_SILENCE_SECONDS) return;
         this.silenceCheckFrom = null;
         if (decodedPictureWithoutSound(video)) {
             // Its next start goes to the relay first, as at the metadata.
@@ -559,26 +546,12 @@ export class HtmlVideoAudioRelay {
         }
 
         const video = this.config.video;
-        const place = emptied ?? relayElement.elementPlace(this.config.video);
-        const start = place.start;
-        const active: ActiveRelay = {
-            token: result.token,
-            url: result.url,
-            bridge,
-            durationSeconds: relayElement.relayLength(
-                place.durationSeconds,
-                result.durationSeconds,
-                source.knownDurationSeconds
-            ),
-            offsetSeconds: start,
-            near: !!emptied?.near && relayElement.canStartNear(video, bridge),
-            convertVideo: emptied?.convertVideo,
-            ...(rewrapVideo ? { rewrapVideo: true } : {}),
-            // C416 A: the sound chosen on the phone, alone; C423 B: else the
-            // one wanted for the film, from its first frame.
-            ...(track > 0 ? { audioTrack: track } : {}),
-            ...soundToKeep(source, video, result.audioCodecs),
-        };
+        const active = openedRelay(source, video, bridge, result, {
+            emptied,
+            rewrapVideo,
+            track,
+        });
+        const start = active.offsetSeconds;
         // Read before load(), which pauses the element.
         const play = !ask || !video.paused;
         // Whatever opened it, the relay lists the film's subtitles below.

@@ -756,17 +756,22 @@ index cd65a51c..b903e22a 100644
      const read = api?.readAudioRelaySubtitles;
      if (typeof read === 'function') {
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts
-index b56f9d74..09496b35 100644
+index b38a7d9d..09496b35 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts
-@@ -1,6 +1,4 @@
+@@ -1,10 +1,5 @@
 -import { readRelayStartName } from '@iptvnator/shared/interfaces';
  import { setNativeVideoSource } from '../web-video-support/web-video-native-source.util';
 -import type { AudioRelayBridge } from './html-video-audio-relay-bridge';
- import type { HtmlVideoAudioRelayConfig } from './html-video-audio-relay.types';
+-import type {
+-    ActiveRelay,
+-    HtmlVideoAudioRelayConfig,
+-} from './html-video-audio-relay.types';
++import type { HtmlVideoAudioRelayConfig } from './html-video-audio-relay.types';
  
  /**
-@@ -10,41 +8,6 @@ import type { HtmlVideoAudioRelayConfig } from './html-video-audio-relay.types';
+  * What the audio relay does to the <video> element: read where it stands,
+@@ -13,61 +8,6 @@ import type {
   * past its 400 lines).
   */
  
@@ -781,9 +786,8 @@ index b56f9d74..09496b35 100644
 -function pictureTracks(
 -    video: HTMLVideoElement
 -): ArrayLike<{ readonly label?: string }> | undefined {
--    return (
--        video as { videoTracks?: ArrayLike<{ readonly label?: string }> }
--    ).videoTracks;
+-    return (video as { videoTracks?: ArrayLike<{ readonly label?: string }> })
+-        .videoTracks;
 -}
 -
 -/**
@@ -800,9 +804,30 @@ index b56f9d74..09496b35 100644
 -    );
 -}
 -
--/** The film's second the stream loaded says it starts at; null: none said. */
--export function relayStartSaid(video: HTMLVideoElement): number | null {
--    return readRelayStartName(pictureTracks(video)?.[0]?.label);
+-/** Whether a jump to `target` may land on the keyframe before it (C658 B). */
+-export function jumpsNear(
+-    video: HTMLVideoElement,
+-    active: ActiveRelay,
+-    target: number
+-): boolean {
+-    const jump = target - (active.offsetSeconds + video.currentTime);
+-    return (
+-        Math.abs(jump) > RELAY_NEAR_JUMP_SECONDS &&
+-        canStartNear(video, active.bridge)
+-    );
+-}
+-
+-/**
+- * The film's second the stream loaded, asked near another, says it starts at;
+- * null: it says none, or the one already known.
+- */
+-export function relayStartSaid(
+-    video: HTMLVideoElement,
+-    active: ActiveRelay
+-): number | null {
+-    if (!active.near) return null;
+-    const said = readRelayStartName(pictureTracks(video)?.[0]?.label);
+-    return said === active.offsetSeconds ? null : said;
 -}
 -
  /** The element's second, and the film's length it read (0: none). */
@@ -831,6 +856,91 @@ index e680f53a..96b05105 100644
  }
  
  /**
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts
+index 30753ddb..cf636509 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts
+@@ -1,20 +1,10 @@
+-import type {
+-    AudioRelayAudioTrack,
+-    AudioRelayOpenResult,
+-} from '@iptvnator/shared/interfaces';
+-import type { AudioRelayBridge } from './html-video-audio-relay-bridge';
+-import * as relayElement from './html-video-audio-relay-element';
++import type { AudioRelayAudioTrack } from '@iptvnator/shared/interfaces';
+ import {
+     announcedSoundIsDropped,
+     isSoundlessFilm,
+-    soundToKeep,
+ } from './html-video-audio-relay-sound';
+ import { listsOwnAudioTracks } from './html-video-audio-relay-tracks';
+-import type {
+-    ActiveRelay,
+-    AudioRelaySourceRequest,
+-    EmptiedStart,
+-} from './html-video-audio-relay.types';
++import type { AudioRelaySourceRequest } from './html-video-audio-relay.types';
+ import * as noPicture from './html-video-no-picture';
+ import { type WantedSound, wantedRelayTrack } from './html-video-wanted-sound';
+ 
+@@ -80,40 +70,3 @@ export function relaySoundTrack(
+     if (listsOwnAudioTracks(video)) return 0;
+     return wantedRelayTrack(listed, wanted);
+ }
+-
+-/**
+- * The relay the bridge opened, where it takes the film over: at the second
+- * the element was emptied at (`emptied`), else at the one it reached.
+- */
+-export function openedRelay(
+-    source: AudioRelaySourceRequest,
+-    video: HTMLVideoElement,
+-    bridge: AudioRelayBridge,
+-    result: Extract<AudioRelayOpenResult, { ok: true }>,
+-    how: {
+-        readonly emptied?: EmptiedStart;
+-        readonly rewrapVideo: boolean;
+-        readonly track: number;
+-    }
+-): ActiveRelay {
+-    const { emptied, rewrapVideo, track } = how;
+-    const place = emptied ?? relayElement.elementPlace(video);
+-    return {
+-        token: result.token,
+-        url: result.url,
+-        bridge,
+-        durationSeconds: relayElement.relayLength(
+-            place.durationSeconds,
+-            result.durationSeconds,
+-            source.knownDurationSeconds
+-        ),
+-        offsetSeconds: place.start,
+-        near: !!emptied?.near && relayElement.canStartNear(video, bridge),
+-        convertVideo: emptied?.convertVideo,
+-        ...(rewrapVideo ? { rewrapVideo: true } : {}),
+-        // C416 A: the sound chosen on the phone, alone; C423 B: else the
+-        // one wanted for the film, from its first frame.
+-        ...(track > 0 ? { audioTrack: track } : {}),
+-        ...soundToKeep(source, video, result.audioCodecs),
+-    };
+-}
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.ts
+index b6b9838f..8387bc4a 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.ts
+@@ -73,12 +73,6 @@ export function listsOwnAudioTracks(video: HTMLVideoElement): boolean {
+     return (video as { audioTracks?: unknown }).audioTracks !== undefined;
+ }
+ 
+-/** How many sound tracks the element lists; null: it cannot list them. */
+-export function ownSoundTracks(video: HTMLVideoElement): number | null {
+-    const { audioTracks } = video as { audioTracks?: { length?: number } };
+-    return typeof audioTracks?.length === 'number' ? audioTracks.length : null;
+-}
+-
+ /** What the film's sounds need of the relay (`HtmlVideoAudioRelay`). */
+ export interface RelayFilmAudioHost {
+     readonly video: HTMLVideoElement;
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts
 index 87f6742e..61793100 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts
@@ -909,10 +1019,33 @@ index 87f6742e..61793100 100644
          relay: HtmlVideoAudioRelay,
          video: HTMLVideoElement
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
-index 91d10274..9b43f296 100644
+index f7f645c4..9b43f296 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
-@@ -192,7 +192,6 @@ export class HtmlVideoAudioRelay {
+@@ -9,20 +9,16 @@ import {
+ import {
+     decodedPictureWithoutSound,
+     rememberSoundlessFilm,
++    soundToKeep,
+ } from './html-video-audio-relay-sound';
+ import { RelayCutStream } from './html-video-audio-relay-cut';
+ import * as relayElement from './html-video-audio-relay-element';
+ import { AudioRelayStream } from './html-video-audio-relay-jumps';
+ import {
+-    openedRelay,
+     relayBeforeLoad,
+     relaySoundTrack,
+ } from './html-video-audio-relay-start';
+-import {
+-    filmPayload,
+-    ownSoundTracks,
+-    RelayFilmAudio,
+-} from './html-video-audio-relay-tracks';
++import { filmPayload, RelayFilmAudio } from './html-video-audio-relay-tracks';
+ import * as noPicture from './html-video-no-picture';
+ import type {
+     ActiveRelay,
+@@ -196,7 +192,6 @@ export class HtmlVideoAudioRelay {
              bridge,
              start: Math.max(0, this.config.getStartTime() || 0),
              durationSeconds: 0,
@@ -920,7 +1053,7 @@ index 91d10274..9b43f296 100644
              ...why,
          });
          return true;
-@@ -321,14 +320,8 @@ export class HtmlVideoAudioRelay {
+@@ -325,14 +320,8 @@ export class HtmlVideoAudioRelay {
       * kept, C2; the next ones find the element let go, paused:
       * AudioRelayStream.jump); true at a cut stream's restart, the element
       * then paused at its end (3R-TEL-REPRISE-1MIN-F4, {@link RelayCutStream}).
@@ -936,16 +1069,13 @@ index 91d10274..9b43f296 100644
          const active = this.active;
          if (!active) return false;
          if (!Number.isFinite(seconds)) return true;
-@@ -336,37 +329,14 @@ export class HtmlVideoAudioRelay {
+@@ -340,39 +329,23 @@ export class HtmlVideoAudioRelay {
              seconds,
              active.durationSeconds
          );
--        const { video } = this.config;
--        const jump = target - (active.offsetSeconds + video.currentTime);
 -        active.near =
 -            pointed &&
--            Math.abs(jump) > relayElement.RELAY_NEAR_JUMP_SECONDS &&
--            relayElement.canStartNear(video, active.bridge);
+-            relayElement.jumpsNear(this.config.video, active, target);
 -        this.startsAt(active, target);
 +        active.offsetSeconds = target;
 +        this.filmSubtitles.setOffset(target);
@@ -965,8 +1095,8 @@ index 91d10274..9b43f296 100644
 -     * metadata — before its first picture, and any time told of it.
 -     */
 -    private readStart(active: ActiveRelay): void {
--        const said = active.near && relayElement.relayStartSaid(this.config.video);
--        if (typeof said !== 'number' || said === active.offsetSeconds) return;
+-        const said = relayElement.relayStartSaid(this.config.video, active);
+-        if (said === null) return;
 -        this.startsAt(active, said);
 -        this.config.onChange();
 -    }
@@ -974,9 +1104,22 @@ index 91d10274..9b43f296 100644
      private handleLoadedMetadata(): void {
 -        if (this.active) this.readStart(this.active);
          if (!this.source || this.active || this.attempted) return;
-         const tracks = (
-             this.config.video as { audioTracks?: { length?: number } }
-@@ -398,7 +368,6 @@ export class HtmlVideoAudioRelay {
+-        const sounds = ownSoundTracks(this.config.video);
+-        if (sounds === 0) this.takeOverSoundless();
+-        if (sounds === null)
+-            this.silenceCheckFrom = this.config.video.currentTime;
++        const tracks = (
++            this.config.video as { audioTracks?: { length?: number } }
++        ).audioTracks;
++        if (tracks && typeof tracks.length === 'number') {
++            if (tracks.length === 0) this.takeOverSoundless();
++            return;
++        }
++        this.silenceCheckFrom = this.config.video.currentTime;
+     }
+ 
+     /**
+@@ -395,7 +368,6 @@ export class HtmlVideoAudioRelay {
              bridge,
              start: Math.max(place.start, this.config.getStartTime() || 0),
              durationSeconds: place.durationSeconds,
@@ -984,14 +1127,63 @@ index 91d10274..9b43f296 100644
          });
      }
  
-@@ -571,7 +540,6 @@ export class HtmlVideoAudioRelay {
-                 source.knownDurationSeconds
-             ),
-             offsetSeconds: start,
--            near: !!emptied?.near && relayElement.canStartNear(video, bridge),
-             convertVideo: emptied?.convertVideo,
-             ...(rewrapVideo ? { rewrapVideo: true } : {}),
-             // C416 A: the sound chosen on the phone, alone; C423 B: else the
+@@ -435,11 +407,21 @@ export class HtmlVideoAudioRelay {
+     }
+ 
+     private handleTimeUpdate(): void {
+-        const from = this.silenceCheckFrom;
+-        if (from === null || !this.source || this.active || this.attempted)
++        if (
++            this.silenceCheckFrom === null ||
++            !this.source ||
++            this.active ||
++            this.attempted
++        ) {
+             return;
++        }
+         const video = this.config.video;
+-        if (video.currentTime - from < AUDIO_RELAY_SILENCE_SECONDS) return;
++        if (
++            video.currentTime - this.silenceCheckFrom <
++            AUDIO_RELAY_SILENCE_SECONDS
++        ) {
++            return;
++        }
+         this.silenceCheckFrom = null;
+         if (decodedPictureWithoutSound(video)) {
+             // Its next start goes to the relay first, as at the metadata.
+@@ -546,12 +528,25 @@ export class HtmlVideoAudioRelay {
+         }
+ 
+         const video = this.config.video;
+-        const active = openedRelay(source, video, bridge, result, {
+-            emptied,
+-            rewrapVideo,
+-            track,
+-        });
+-        const start = active.offsetSeconds;
++        const place = emptied ?? relayElement.elementPlace(this.config.video);
++        const start = place.start;
++        const active: ActiveRelay = {
++            token: result.token,
++            url: result.url,
++            bridge,
++            durationSeconds: relayElement.relayLength(
++                place.durationSeconds,
++                result.durationSeconds,
++                source.knownDurationSeconds
++            ),
++            offsetSeconds: start,
++            convertVideo: emptied?.convertVideo,
++            ...(rewrapVideo ? { rewrapVideo: true } : {}),
++            // C416 A: the sound chosen on the phone, alone; C423 B: else the
++            // one wanted for the film, from its first frame.
++            ...(track > 0 ? { audioTrack: track } : {}),
++            ...soundToKeep(source, video, result.audioCodecs),
++        };
+         // Read before load(), which pauses the element.
+         const play = !ask || !video.paused;
+         // Whatever opened it, the relay lists the film's subtitles below.
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts
 index 1fe18a81..2ab360b3 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts
@@ -1155,52 +1347,107 @@ index a293d92a..2171d85d 100644
              this.loadStartListener = null;
          }
          if (this.emptiedListener) {
+diff --git a/tools/aurora-speed/audio-relay-ceilings-f5.json b/tools/aurora-speed/audio-relay-ceilings-f5.json
+index c4ccde55..4c6378be 100644
+--- a/tools/aurora-speed/audio-relay-ceilings-f5.json
++++ b/tools/aurora-speed/audio-relay-ceilings-f5.json
+@@ -10,10 +10,10 @@
+             "nom": "H26-5-5 le son d'un film relayé, depuis 0 (un film dont le son passe par le relais, lancé du début)",
+             "chaine": "from_0",
+             "mesure": "sound",
+-            "max": 415,
++            "max": 428,
+             "commit": "H26-5-5 (-frag_duration 250000)",
+             "mesure_du": "cinq rejeux des 21, 22 et 23 déc. 2026 (02:46, 09:39, 23:04, 00:59, 05:34 ; .aurora/speed-locks) : médianes de 370, 361, 351, 367, 372 ms. Avant : au calme, 27 nov. 2026, sonde-relais de la fenêtre 5, 3 passages par série : avec le fragment de 0,25 s, 372 (368–374) ms à 04:20 et 373 (368–430) à 04:21 ; sans, 1 086 (1 082–1 088) à 04:20",
+-            "raison": "resserré le 23 déc. 2026 à 15:33, 428 → 415 : le dernier temps au calme, 356 (l’exe de e64a836cb), plus un sixième ; la plus haute des cinq médianes, 372, y tient. Avant : resserré le 23 déc. 2026 à 12:16, 550 → 428 : 367 plus un sixième (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. »). Avant : posé le 27 nov. 2026 à 04:26 : 373 plus 177 ms de marge pour la charge ; sans le fragment (1 086), il tombe"
++            "raison": "resserré le 23 déc. 2026 à 12:16, 550 → 428 : 367 plus un sixième (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. »). Avant : posé le 27 nov. 2026 à 04:26 : 373 plus 177 ms de marge pour la charge ; sans le fragment (1 086), il tombe"
+         },
+         {
+             "nom": "H26-5-5 le son d'un film relayé, reprise à 1 min (une reprise, et chaque saut dans un film relayé)",
+@@ -32,33 +32,6 @@
+             "commit": "H26-5-5 (-frag_duration 250000), qui fait 5-6",
+             "mesure_du": "cinq rejeux des 21, 22 et 23 déc. 2026 (02:46, 09:39, 23:04, 00:59, 05:34 ; .aurora/speed-locks) : médianes de 363, 368, 360, 361, 379 ms. Avant : au calme, 27 nov. 2026, audio-relay-start.cjs, 3 passages par série : avec le fragment de 0,25 s, 375 (373–381) ms à 04:45:48 ; sans (--old-args), 1 066 (1 063–1 067) à 04:45:02",
+             "raison": "resserré le 23 déc. 2026 à 12:16, 550 → 424 : 363 plus un sixième (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. »). Avant : posé le 27 nov. 2026 à 04:46 : 375 plus 175 ms de marge pour la charge, comme « depuis 0 » ; sans le fragment (1 066), il tombe"
+-        },
+-        {
+-            "nom": "5-LECTEUR-GESTES-F5 avancer de 10 s dans un film au son converti (la seconde est déjà gardée par le PC)",
+-            "chaine": "jump_10_kept",
+-            "mesure": "sound",
+-            "max": 121,
+-            "commit": "5-LECTEUR-GESTES-F5 (audio-relay-kept.ts)",
+-            "mesure_du": "au calme, le 23/12/2026 à 14:24, une série de 3 passages (témoin 146 ms) : 80 (79–111) ms ; la série 1, écartée, machine chargée (témoin 181) : 80 (64–112) ; rien de gardé (--old-args), 1477 (1466–1505)",
+-            "raison": "posé le 23 déc. 2026 : 111, le plus long passage au calme, plus 10 ms (80 plus 20 ms ferait 100 : il tomberait à tort) (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; rien de gardé (1477), il tombe"
+-        },
+-        {
+-            "nom": "5-LECTEUR-GESTES-F5 le départ d'un film à l'image convertie (l'image et le son prêts)",
+-            "chaine": "convert_from_0",
+-            "mesure": "playing",
+-            "max": 683,
+-            "commit": "C367 C (convertVideo), H26-5-5 (-frag_duration 250000)",
+-            "mesure_du": "au calme, le 23/12/2026 à 14:24, une série de 3 passages (témoin 146 ms) : 585 (582–597) ms ; la série 1, écartée, machine chargée (témoin 181) : 602 (588–619) ; sans le fragment de 0,25 s (--old-args), 903 (873–1238)",
+-            "raison": "posé le 23 déc. 2026 : 585 plus un sixième (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; sans le fragment de 0,25 s (903), il tombe"
+-        },
+-        {
+-            "nom": "5-LECTEUR-GESTES-F5 avancer de 10 s dans un film à l'image convertie (la seconde est déjà gardée par le PC)",
+-            "chaine": "convert_jump_10",
+-            "mesure": "sound",
+-            "max": 133,
+-            "commit": "5-LECTEUR-GESTES-F5 (audio-relay-kept.ts, une image clé toutes les 2 s)",
+-            "mesure_du": "au calme, le 23/12/2026 à 14:24, une série de 3 passages (témoin 146 ms) : 113 (98–116) ms ; la série 1, écartée, machine chargée (témoin 181) : 101 (98–111) ; rien de gardé (--old-args), 1626 (1621–1644)",
+-            "raison": "posé le 23 déc. 2026 : 113 plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; rien de gardé (1626), il tombe"
+         }
+     ]
+ }
 diff --git a/tools/aurora-speed/audio-relay-start.cjs b/tools/aurora-speed/audio-relay-start.cjs
-index 61b55da8..f71760c0 100644
+index d4524c28..f71760c0 100644
 --- a/tools/aurora-speed/audio-relay-start.cjs
 +++ b/tools/aurora-speed/audio-relay-start.cjs
-@@ -2,14 +2,13 @@
- // de son au debut d'une serie et ou film on puet aller plus vite ? »; 27 Nov at 00:35: « faire en sorte qu'il va plus vite et
- // du coup mettre un verrou ». The lock of the cause is `audio-relay-fragments.spec.ts`; this is the ceiling in ms.
- //
--// Runs in the copy's Electron (hidden window, page muted; launched on the hidden desktop by audio-relay-start.sh). It runs
--// THE APP'S OWN relay by transpiling `audio-relay.server.ts` (no copy kept by hand), one session per measure, what it converts
--// kept as for the player (5-REPRISE-RELAYEE-IMAGE-CLE-F3, 23 Dec 2026; before, ffmpeg's bytes as they came), then, for each pass:
-+// Runs in the copy's Electron (hidden window, page muted; launched on the hidden desktop by audio-relay-start.sh). It reads
-+// THE APP'S OWN ffmpeg arguments by transpiling `audio-relay-args.ts` (no copy kept by hand), then, for each pass:
+@@ -6,21 +6,15 @@
+ // THE APP'S OWN ffmpeg arguments by transpiling `audio-relay-args.ts` (no copy kept by hand), then, for each pass:
  //   - the witness: ffmpeg's track probe on the film (`buildAudioRelayProbeArgs`), which 5-5 does not touch — a loaded machine
  //     makes it slow, and then nothing is judged;
 -//   - « from 0 » (a film whose sound needs the relay, from its start) and « resume at 60 s » (a resume, and a far place on the
--//     bar: `&near=1`, from the keyframe there): a <video> on the relay, from the relay's request to the first decoded sound
--//     (`webkitAudioDecodedByteCount`, polled by setTimeout — requestAnimationFrame beats once a second in a hidden window);
+-//     bar: from the keyframe there, by THE APP'S OWN `serveRelayElement`, 5-REPRISE-RELAYEE-IMAGE-CLE-F3): a <video> on the relay,
+-//     from the relay's request to the first decoded sound (`webkitAudioDecodedByteCount`, polled by setTimeout —
+-//     requestAnimationFrame beats once a second in a hidden window);
 +//   - « from 0 » (a film whose sound needs the relay, from its start) and « resume at 60 s » (a resume, and every seek in a
 +//     relayed film): a <video> on the relay, from the relay's request to the first decoded sound (`webkitAudioDecodedByteCount`,
 +//     polled by setTimeout — requestAnimationFrame beats once a second in a hidden window);
  //   - « restart from 60 s » (« Recommencer depuis le début », 5-6): the relay plays at 1 min, then the same <video> swaps to
- //     the relay at 0, as `HtmlVideoAudioRelay.seek` does; from the swap to its first sound.
+-//     the relay at 0, as `HtmlVideoAudioRelay.seek` does; from the swap to its first sound;
+-//   - « jump of 10 s, kept » (5-LECTEUR-GESTES-F5, 22 Dec 2026; Hugo: « convertisseur son, image, avant c'est de 10 secondes »): the
+-//     relay plays at 1 min, then the same <video> asks for 1 min 10, which the app's `KeptRelayRun` already converted: ffmpeg
+-//     and the provider are not asked again. The lock of the cause is `audio-relay-kept.spec.ts`;
+-//   - « convert from 0 » and « convert, jump of 10 s » (23 Dec 2026): the same start and the same jump, for a film whose picture is
+-//     converted too (`convertVideo`, C367 C). Its ceilings read `playing`: the picture and the sound are both there.
++//     the relay at 0, as `HtmlVideoAudioRelay.seek` does; from the swap to its first sound.
  // The server plays a provider: 40 ms before each answer, one 2.5 MB/s line shared by all connections; the film is 120 s of
-@@ -37,45 +36,34 @@ const LATENCY = 40;
+ // 1280×720 at 25 i/s, one keyframe every 4 s, ≈ 4 Mb/s, AC-3 sound (made once, in <main>/.aurora/audio-relay-start/).
+ // Usage: <electron.exe> audio-relay-start.cjs <out.json> [passes=3] [--old-args]
+-//   --old-args: the arguments without `-frag_duration`, as before 5-5, nothing kept, a resume exact — every ceiling must fall there.
++//   --old-args: the arguments without `-frag_duration`, as before 5-5 — the ceiling must fall there.
+ const { app, BrowserWindow } = require('electron');
+ const http = require('node:http');
+ const fs = require('node:fs');
+@@ -42,37 +36,29 @@ const LATENCY = 40;
  // `./audio-relay-subtitles`, which plain require() could not find — the lock threw at load, and Electron's error box held the
  // hidden desktop until someone killed it (window 5, 12 Dec 2026 at 05:25: 26 min, the whole queue behind it). And the workspace
  // aliases resolve (`@iptvnator/shared/interfaces`, through `secure-https.ts`): load-app-ts.cjs (3R-VERROU-SON-ALIAS-NON-RESOLU-F2).
--function loadAppRelay() {
--    const folder = 'apps/electron-backend/src/app/services/audio-relay';
--    return {
--        ...loadAppTs(ROOT, `${folder}/audio-relay-args.ts`),
--        ...loadAppTs(ROOT, `${folder}/audio-relay.server.ts`),
--    };
+-function loadRelay(file) {
 +function loadAppArgs() {
-+    return loadAppTs(
-+        ROOT,
+     return loadAppTs(
+         ROOT,
+-        `apps/electron-backend/src/app/services/audio-relay/${file}`
 +        'apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts'
-+    );
+     );
  }
  
  const FFMPEG = require(path.join(ROOT, 'node_modules', 'ffmpeg-static'));
--let appRelay;
-+let appArgs;
+ let appArgs;
+-let appElement;
  try {
--    appRelay = loadAppRelay();
+-    appArgs = loadRelay('audio-relay-args.ts');
+-    appElement = loadRelay('audio-relay-element.ts');
 +    appArgs = loadAppArgs();
  } catch (error) {
      // Never Electron's error box: it waits for a click nobody gives on the hidden desktop.
@@ -1211,51 +1458,134 @@ index 61b55da8..f71760c0 100644
      app.exit(2);
      process.exit(2);
  }
--const { AudioRelayServer, buildAudioRelayProbeArgs } = appRelay;
--
--/** The arguments of each ffmpeg the relay started, for the result. */
--const started = [];
-+const { buildAudioRelayArgs, buildAudioRelayProbeArgs } = appArgs;
+ const { buildAudioRelayArgs, buildAudioRelayProbeArgs } = appArgs;
+-const { MP4_HEADERS, serveRelayElement } = appElement;
  
--const relay = new AudioRelayServer({
--    binary: () => FFMPEG,
--    keepConverted: true,
--    spawnProcess: (binary, given) => {
--        const args = [...given];
--        const at = args.indexOf('-frag_duration');
--        if (OLD_ARGS && at >= 0) args.splice(at, 2);
--        started.push(args);
--        return spawn(binary, args, {
--            windowsHide: true,
--            stdio: ['ignore', 'pipe', 'pipe'],
--        });
--    },
--});
+-function relayArgs(url, start, convertVideo = false) {
+-    return asAsked(buildAudioRelayArgs({ url, convertVideo }, start));
+-}
+-
+-/** The app's arguments, or with --old-args those of before 5-5. */
+-function asAsked(given) {
+-    const args = [...given];
 +function relayArgs(url, start) {
 +    const args = buildAudioRelayArgs({ url }, start);
-+    if (!OLD_ARGS) return args;
-+    const at = args.indexOf('-frag_duration');
-+    if (at >= 0) args.splice(at, 2);
-+    return args;
-+}
- 
- function makeFilm() {
-     fs.mkdirSync(FOLDER, { recursive: true });
-@@ -246,8 +234,7 @@ window.restart = async function (from, to) {
+     if (!OLD_ARGS) return args;
+     const at = args.indexOf('-frag_duration');
+     if (at >= 0) args.splice(at, 2);
+@@ -217,9 +203,8 @@ window.relay = function (src) {
+   });
+ };
+ // « Recommencer depuis le début » as the app does it (html-video-audio-relay.ts, seek → load): the relay plays at 1 min,
+-// then the same <video> gets the relay at 0 and load()s it; timed from that swap to its first sound. With « kept », the
+-// swap waits until the relay says it holds that second (204).
+-window.restart = async function (from, to, kept) {
++// then the same <video> gets the relay at 0 and load()s it; timed from that swap to its first sound.
++window.restart = async function (from, to) {
+   const v = document.createElement('video');
+   v.preload = 'auto';
+   document.body.appendChild(v);
+@@ -232,8 +217,6 @@ window.restart = async function (from, to, kept) {
+   v.src = from; v.play().catch(() => {});
+   if (!(await until(() => v.webkitAudioDecodedByteCount > 0 && v.currentTime > 0.5, 20000))) {
+     m.error = 'no sound at 1 min';
+-  } else if (kept && !(await window.isKept(to))) {
+-    m.error = 'that second was never kept';
+   } else {
+     let playing = null;
+     const t0 = performance.now();
+@@ -248,22 +231,10 @@ window.restart = async function (from, to, kept) {
+   v.pause(); v.removeAttribute('src'); v.load(); v.remove();
+   return m;
+ };
+-window.isKept = async function (url) {
+-  const t = performance.now();
+-  while (performance.now() - t < 20000) {
+-    if ((await fetch(url, { method: 'HEAD' })).status === 204) return true;
+-    await new Promise((done) => setTimeout(done, 50));
+-  }
+-  return false;
+-};
  0;
  `;
  
--const RESUME = 'start=60&near=1';
--const CHAINS = { from_0: 'start=0', resume_60: RESUME };
+-const CHAINS = {
+-    from_0: 'relay?start=0',
+-    resume_60: 'kept?start=60&near=1',
+-    convert_from_0: 'relay?start=0&convert',
+-};
 +const CHAINS = { from_0: 0, resume_60: 60 };
  
  process.on('unhandledRejection', (e) => {
      console.error('FAILED', e && (e.message || e));
-@@ -263,6 +250,24 @@ app.whenReady().then(async () => {
+@@ -273,70 +244,26 @@ process.on('unhandledRejection', (e) => {
+ app.whenReady().then(async () => {
+     const film = makeFilm();
+     let base = '';
+-    const spawnRelay = (start, convert) =>
+-        spawn(FFMPEG, relayArgs(`${base}/film-ac3.mkv`, start, convert), {
+-            windowsHide: true,
+-            stdio: ['ignore', 'pipe', 'ignore'],
+-        });
+-    // The player's one ffmpeg, held and started as the app's server does.
+-    let session = null;
+-    let resumeArgs = null;
+-    const runner = {
+-        keepConverted: true,
+-        spawnProcess: (binary, given) => {
+-            const args = asAsked(given);
+-            resumeArgs ??= args;
+-            return spawn(binary, args, {
+-                windowsHide: true,
+-                stdio: ['ignore', 'pipe', 'ignore'],
+-            });
+-        },
+-    };
+-    const stopRun = () => {
+-        session?.kept?.stop();
+-        session?.process?.kill();
+-        session = null;
+-    };
+-    const serveKept = (req, res, start, convert, near) => {
+-        if (req.method === 'HEAD') {
+-            const status = session?.kept?.holds(start, false) ? 204 : 200;
+-            res.writeHead(status, { 'Access-Control-Allow-Origin': '*' }).end();
+-            return;
+-        }
+-        if (!OLD_ARGS && session?.kept?.answerJump(start, false, res)) return;
+-        stopRun();
+-        session = {
+-            source: { url: `${base}/film-ac3.mkv`, convertVideo: convert },
+-            subtitles: null,
+-            process: null,
+-            kept: null,
+-        };
+-        const fromKeyframe = near && !OLD_ARGS;
+-        serveRelayElement(
+-            runner,
+-            session,
+-            start,
+-            false,
+-            FFMPEG,
+-            res,
+-            fromKeyframe
+-        );
+-    };
+     const server = http.createServer((req, res) => {
+         const url = new URL(req.url, 'http://127.0.0.1');
+         if (url.pathname === '/film-ac3.mkv') {
              void serveFile(req, res, film);
              return;
          }
-+        if (url.pathname === '/relay') {
+-        const start = Number(url.searchParams.get('start') || 0);
+-        const convert = url.searchParams.has('convert');
+-        if (url.pathname === '/kept') {
+-            serveKept(req, res, start, convert, url.searchParams.has('near'));
+-            return;
+-        }
+         if (url.pathname === '/relay') {
+-            const child = spawnRelay(start, convert);
+-            res.writeHead(200, MP4_HEADERS);
 +            const child = spawn(
 +                FFMPEG,
 +                relayArgs(
@@ -1269,95 +1599,111 @@ index 61b55da8..f71760c0 100644
 +                'Cache-Control': 'no-store',
 +                'Accept-Ranges': 'none',
 +            });
-+            child.stdout.pipe(res);
-+            res.on('close', () => child.kill());
-+            return;
-+        }
-         res.writeHead(404);
-         res.end();
-     });
-@@ -278,33 +283,22 @@ app.whenReady().then(async () => {
-     window.webContents.setAudioMuted(true);
-     await window.loadURL('data:text/html,<body></body>');
-     await window.webContents.executeJavaScript(PAGE);
--    // One session of the relay per measure, closed after it: its ffmpeg, kept a while, would share the line of the next.
--    const measure = async (call) => {
--        await wait(400);
--        lineFree = 0;
--        const { token, url } = await relay.open(
--            { url: `${base}/film-ac3.mkv` },
--            0
--        );
--        try {
--            return await window.webContents.executeJavaScript(call(url));
--        } finally {
--            relay.close(token);
--        }
--    };
-     const passes = [];
-     for (let p = 0; p < PASSES; p++) {
+             child.stdout.pipe(res);
+             res.on('close', () => child.kill());
+             return;
+@@ -361,30 +288,18 @@ app.whenReady().then(async () => {
          await wait(400);
          lineFree = 0;
          const pass = { witness: await probe(`${base}/film-ac3.mkv`) };
 -        for (const [name, query] of Object.entries(CHAINS)) {
--            pass[name] = await measure(
--                (url) => `relay(${JSON.stringify(`${url}?${query}`)})`
 +        for (const [name, start] of Object.entries(CHAINS)) {
-+            await wait(400);
-+            lineFree = 0;
-+            pass[name] = await window.webContents.executeJavaScript(
+             await wait(400);
+             lineFree = 0;
+             pass[name] = await window.webContents.executeJavaScript(
+-                `relay(${JSON.stringify(`${base}/${query}`)})`
 +                `relay(${JSON.stringify(`${base}/relay?start=${start}`)})`
              );
+-            stopRun();
          }
--        pass.restart_from_60 = await measure(
--            (url) =>
--                `restart(${JSON.stringify(`${url}?${RESUME}`)}, ${JSON.stringify(`${url}?start=0`)})`
-+        await wait(400);
-+        lineFree = 0;
-+        pass.restart_from_60 = await window.webContents.executeJavaScript(
-+            `restart(${JSON.stringify(`${base}/relay?start=60`)}, ${JSON.stringify(`${base}/relay?start=0`)})`
+         await wait(400);
+         lineFree = 0;
+         pass.restart_from_60 = await window.webContents.executeJavaScript(
+             `restart(${JSON.stringify(`${base}/relay?start=60`)}, ${JSON.stringify(`${base}/relay?start=0`)})`
          );
+-        for (const [name, mode] of [
+-            ['jump_10_kept', ''],
+-            ['convert_jump_10', '&convert'],
+-        ]) {
+-            await wait(400);
+-            lineFree = 0;
+-            pass[name] = await window.webContents.executeJavaScript(
+-                `restart(${JSON.stringify(`${base}/kept?start=60${mode}`)}, ${JSON.stringify(`${base}/kept?start=70${mode}`)}, true)`
+-            );
+-            stopRun();
+-        }
          passes.push(pass);
          console.log(JSON.stringify(pass));
-@@ -318,7 +312,7 @@ app.whenReady().then(async () => {
+     }
+@@ -397,7 +312,7 @@ app.whenReady().then(async () => {
                  oldArgs: OLD_ARGS,
                  rate: RATE,
                  latency: LATENCY,
--                args: started.find((args) => args.includes('-ss')),
+-                args: resumeArgs,
 +                args: relayArgs('<url>', 60),
                  passes,
              },
              null,
+@@ -426,7 +341,7 @@ function judge(passes) {
+     const witness = passes.map((p) => p.witness);
+     const w = median(witness);
+     console.log(
+-        `audio-relay-ceilings-f5.json${OLD_ARGS ? ' (OLD ARGS, without -frag_duration, nothing kept)' : ''} — witness: ${ceilings.temoin.nom}: ${w} (${range(witness)}) ms, ceiling ${ceilings.temoin.max}`
++        `audio-relay-ceilings-f5.json${OLD_ARGS ? ' (OLD ARGS, without -frag_duration)' : ''} — witness: ${ceilings.temoin.nom}: ${w} (${range(witness)}) ms, ceiling ${ceilings.temoin.max}`
+     );
+     if (w == null || w > ceilings.temoin.max) {
+         console.log(
 diff --git a/tools/aurora-speed/load-app-ts.test.cjs b/tools/aurora-speed/load-app-ts.test.cjs
-index 771b188b..69f1cdd8 100644
+index 83147cf2..69f1cdd8 100644
 --- a/tools/aurora-speed/load-app-ts.test.cjs
 +++ b/tools/aurora-speed/load-app-ts.test.cjs
-@@ -52,17 +52,13 @@ test('a wildcard alias keeps the middle, and the longest prefix wins', () => {
+@@ -52,15 +52,13 @@ test('a wildcard alias keeps the middle, and the longest prefix wins', () => {
  
  // The real chain, in a child Node (the loader changes require() for the whole process): audio-relay-args.ts →
  // ../../util/secure-https → @iptvnator/shared/interfaces. Before load-app-ts.cjs: « Cannot find module '@iptvnator/shared/interfaces' ».
--// And the relay itself, which audio-relay-start.cjs runs (5-REPRISE-RELAYEE-IMAGE-CLE-F3).
--test("loads the app's own audio-relay-args.ts, its aliases resolved, and builds the relay's ffmpeg arguments; its server too", () => {
+-// And what serves the player, which audio-relay-start.cjs runs (5-REPRISE-RELAYEE-IMAGE-CLE-F3).
+-test("loads the app's own audio-relay-args.ts, its aliases resolved, and builds the relay's ffmpeg arguments; what serves the player too", () => {
 +test("loads the app's own audio-relay-args.ts, its aliases resolved, and builds the relay's ffmpeg arguments", () => {
      const { spawnSync } = require('node:child_process');
      const script = `
          const { loadAppTs } = require(${JSON.stringify(path.join(__dirname, 'load-app-ts.cjs'))});
--        const folder = 'apps/electron-backend/src/app/services/audio-relay';
--        const m = loadAppTs(${JSON.stringify(ROOT)}, folder + '/audio-relay-args.ts');
--        const { AudioRelayServer } = loadAppTs(${JSON.stringify(ROOT)}, folder + '/audio-relay.server.ts');
-+        const m = loadAppTs(${JSON.stringify(ROOT)}, 'apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts');
+         const m = loadAppTs(${JSON.stringify(ROOT)}, 'apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts');
+-        const { serveRelayElement } = loadAppTs(${JSON.stringify(ROOT)}, 'apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts');
          const args = m.buildAudioRelayArgs({ url: 'http://x/film.mkv' }, 60);
--        const server = typeof new AudioRelayServer({ binary: () => null, keepConverted: true }).open;
--        process.stdout.write(JSON.stringify({ relay: typeof m.buildAudioRelayArgs, probe: typeof m.buildAudioRelayProbeArgs, server, args }));
+-        process.stdout.write(JSON.stringify({ relay: typeof m.buildAudioRelayArgs, probe: typeof m.buildAudioRelayProbeArgs, serve: typeof serveRelayElement, args }));
 +        process.stdout.write(JSON.stringify({ relay: typeof m.buildAudioRelayArgs, probe: typeof m.buildAudioRelayProbeArgs, args }));
      `;
      const run = spawnSync(process.execPath, ['-e', script], {
          encoding: 'utf8',
-@@ -72,7 +68,6 @@ test("loads the app's own audio-relay-args.ts, its aliases resolved, and builds
+@@ -70,7 +68,6 @@ test("loads the app's own audio-relay-args.ts, its aliases resolved, and builds
      const out = JSON.parse(run.stdout);
      assert.equal(out.relay, 'function');
      assert.equal(out.probe, 'function');
--    assert.equal(out.server, 'function');
+-    assert.equal(out.serve, 'function');
      assert.ok(
          Array.isArray(out.args) && out.args.includes('http://x/film.mkv'),
          run.stdout
+diff --git a/tools/aurora-speed/refresh-click-speed.mts b/tools/aurora-speed/refresh-click-speed.mts
+index 7d4d6b15..59aee651 100644
+--- a/tools/aurora-speed/refresh-click-speed.mts
++++ b/tools/aurora-speed/refresh-click-speed.mts
+@@ -132,9 +132,16 @@ const { getContentByXtreamId } = await import(
+ 
+ const db = await connection.getWorkerDatabase();
+ const sqlite = connection.getWorkerSqlite();
+-// As the app makes its own, indexes included: a star put falls without the unique one of `favorites`.
+-hooks.createTables(sqlite);
+-hooks.runMigrations(sqlite);
++for (const statement of [
++    ...hooks.createTableStatements,
++    ...hooks.columnMigrationStatements,
++]) {
++    try {
++        sqlite.exec(statement);
++    } catch (error) {
++        if (!String(error).includes('duplicate column name')) throw error;
++    }
++}
+ db.insert(schema.playlists)
+     .values({ id: 'p', name: 'Synthetic source', type: 'xtream' })
+     .run();
