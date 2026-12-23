@@ -113,15 +113,29 @@ export function keptMovedSites(): MovedSites {
     );
 }
 
+/** The sites in force. */
+let movedSites: MovedSites = {};
+
+/**
+ * Where this picture is now. For the pages, the network of the app asks it;
+ * whoever is outside them (the TV fetches its poster itself) asks it here.
+ */
+export function pictureAddress(url: string): string {
+    if (!URL.canParse(url)) return url;
+    const { origin, pathname, search } = new URL(url);
+    const to = movedSites[origin];
+    return to ? to + pathname + search : url;
+}
+
 /** The pictures alone: none is looked at while no site moved. */
 export function redirectMovedPictures(moved: MovedSites): void {
+    movedSites = moved;
     if (Object.keys(moved).length === 0) {
         beforeRequestsOf('image', null);
         return;
     }
     beforeRequestsOf('image', ({ url }) => {
-        const { origin } = new URL(url);
-        const to = moved[origin];
-        return to ? { redirectURL: to + url.slice(origin.length) } : {};
+        const now = pictureAddress(url);
+        return now === url ? {} : { redirectURL: now };
     });
 }

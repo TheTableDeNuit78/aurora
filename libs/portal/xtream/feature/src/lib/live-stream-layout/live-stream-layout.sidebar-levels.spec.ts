@@ -96,6 +96,8 @@ class StubGridListComponent {
     readonly type = input<string>();
     readonly auroraTiles = input(false);
     readonly listRows = input(false);
+    readonly firstScreenFirst = input(false);
+    readonly filling = signal(false);
     readonly countryScope = input<readonly object[] | null>(null);
     readonly countryLanguage = input('en');
     readonly favoriteIds = input<ReadonlySet<string> | null>(null);
@@ -107,6 +109,8 @@ class StubGridListComponent {
     > | null>(null);
     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
+    /** What a channel really sent when it was watched here (idea 50). */
+    readonly seenQuality = input<((id: number) => string | null) | null>(null);
     readonly visibleItemsChange = output<Record<string, unknown>[]>();
     readonly itemClicked = output<unknown>();
 }

@@ -1,5 +1,9 @@
 import { and, inArray, type Placeholder, sql } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
+import {
+    createShortTermRank,
+    rankedByShortTerm,
+} from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import {
     type CategoryRowCount,
@@ -244,7 +248,7 @@ export async function deleteXtreamCacheRows(
     return { success: true };
 }
 
-const SEARCH_RESULT_LIMIT = 50;
+export const SEARCH_RESULT_LIMIT = 50;
 /**
  * C144 a: when the provider's names fill the list, places kept for the
  * titles found by their French name only (`frenchScores`, the best first).
@@ -252,23 +256,55 @@ const SEARCH_RESULT_LIMIT = 50;
  */
 const FRENCH_NAME_PLACES = 10;
 
+/**
+ * The rows without the copies of a film already among them, `limit` at most,
+ * nor of one in `beside`.
+ */
+export type OnePerFilm<T> = (
+    rows: readonly T[],
+    limit: number,
+    beside: readonly T[]
+) => readonly T[];
+
+/** Every row, as before the rule. */
+export const everyRow = <T>(rows: readonly T[]): readonly T[] => rows;
+
+/**
+ * The 50 results of a search, one per film (`onePerFilm`, idea 118): the
+ * places the copies leave go to the next titles. A title found by its French
+ * name is left out only beside a row sure to stay, whatever the places kept;
+ * its copy among the last ones leaves at the end, and the next title comes.
+ * A term of two letters keeps the names that start with it, its whole word
+ * first (`rankedByShortTerm`, idea 117).
+ */
 export function rankSearchCandidates<
     TCandidate extends { title: string | null },
 >(
     candidates: TCandidate[],
     searchTerm: string,
-    frenchScores: ReadonlyMap<string, number> = new Map()
+    frenchScores: ReadonlyMap<string, number> = new Map(),
+    onePerFilm: OnePerFilm<TCandidate> = everyRow
 ): TCandidate[] {
+    const titleOf = ({ title }: TCandidate) => title ?? '';
+    const shortTermRank = createShortTermRank(searchTerm);
     const own: TCandidate[] = [];
     const frenchOnly: TCandidate[] = [];
     for (const item of candidates) {
-        if (scoreSearchTextMatch(item.title ?? '', searchTerm) !== null) {
+        const rank = shortTermRank
+            ? shortTermRank(titleOf(item))
+            : scoreSearchTextMatch(titleOf(item), searchTerm);
+        if (rank !== null) {
             own.push(item);
         } else if (item.title && frenchScores.has(item.title)) {
             frenchOnly.push(item);
         }
     }
-    const french = frenchOnly
+    const ownRows = onePerFilm(
+        rankedByShortTerm(own, searchTerm, titleOf),
+        SEARCH_RESULT_LIMIT,
+        []
+    );
+    const frenchRows = frenchOnly
         .map((item, at) => ({
             item,
             at,
@@ -276,11 +312,21 @@ export function rankSearchCandidates<
         }))
         .sort((a, b) => a.score - b.score || a.at - b.at)
         .map(({ item }) => item);
+    const french = onePerFilm(
+        frenchRows,
+        SEARCH_RESULT_LIMIT,
+        ownRows.slice(0, SEARCH_RESULT_LIMIT - FRENCH_NAME_PLACES)
+    );
     const ownPlaces = Math.max(
         SEARCH_RESULT_LIMIT - french.length,
         SEARCH_RESULT_LIMIT - FRENCH_NAME_PLACES
     );
-    return [...own.slice(0, ownPlaces), ...french].slice(
+    const shown = [
+        ...ownRows.slice(0, ownPlaces),
+        ...french,
+        ...ownRows.slice(ownPlaces),
+    ];
+    return onePerFilm(shown, SEARCH_RESULT_LIMIT, []).slice(
         0,
         SEARCH_RESULT_LIMIT
     );

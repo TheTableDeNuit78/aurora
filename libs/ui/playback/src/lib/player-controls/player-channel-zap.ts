@@ -24,6 +24,12 @@ export interface PlayerChannelZapHost {
      * it did before.
      */
     zapChannel(direction: PlayerChannelZapDirection): boolean;
+    /**
+     * Whether `zapChannel('next')` has a channel to tune: the little window
+     * over Windows draws its button only then (idea 2). Signals only, read at
+     * each of its frames; without it, no button.
+     */
+    canZap?(): boolean;
 }
 
 export const PLAYER_CHANNEL_ZAP = new InjectionToken<PlayerChannelZapHost>(

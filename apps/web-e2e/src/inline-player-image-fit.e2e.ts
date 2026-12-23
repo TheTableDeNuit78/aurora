@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { createPwaMockIdentity, resetPwaMockServers } from './pwa-mock-state';
 import {
@@ -142,15 +143,35 @@ async function fullscreen(page: Page, player: Locator): Promise<void> {
  * The brightest channel (0 to 255) drawn near the top of the screen, in the
  * middle, the controls left out: a black bar, or the film.
  */
-async function lightAtTheTop(page: Page): Promise<number> {
+function lightAtTheTop(page: Page): Promise<number> {
+    return lightAt(
+        page,
+        { x: SCREEN.width / 2, y: SCREEN.height * 0.05 },
+        'app-player-controls, .cdk-overlay-container { opacity: 0 !important; }'
+    );
+}
+
+/** Where it is on the screen, which has to show it. */
+async function placeOf(shown: Locator) {
+    const place = await shown.boundingBox();
+    if (!place) throw new Error('not on the screen');
+    return place;
+}
+
+/** The pointer over the bar, at that share of the film. */
+async function pointAt(bar: Locator, share: number): Promise<void> {
+    const { width, height } = await placeOf(bar);
+    await bar.hover({ position: { x: width * share, y: height / 2 } });
+}
+
+async function lightAt(
+    page: Page,
+    point: { x: number; y: number },
+    style?: string
+): Promise<number> {
     const shot = await page.screenshot({
-        clip: {
-            x: SCREEN.width / 2,
-            y: SCREEN.height * 0.05,
-            width: 1,
-            height: 1,
-        },
-        style: 'app-player-controls, .cdk-overlay-container { opacity: 0 !important; }',
+        clip: { ...point, width: 1, height: 1 },
+        style,
     });
     return page.evaluate(
         async (bytes) => {
@@ -167,14 +188,80 @@ async function lightAtTheTop(page: Page): Promise<number> {
     );
 }
 
+/** The PC has an RTX card, as Chromium names it (idea 1). */
+async function withRtxCard(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+        const card = {
+            getExtension: (name: string) =>
+                name === 'WEBGL_debug_renderer_info'
+                    ? { UNMASKED_RENDERER_WEBGL: 0x9246 }
+                    : null,
+            getParameter: () =>
+                'ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Ti (0x00002803) Direct3D11 vs_5_0 ps_5_0, D3D11)',
+        };
+        const real = HTMLCanvasElement.prototype.getContext;
+        Object.assign(HTMLCanvasElement.prototype, {
+            getContext(this: HTMLCanvasElement, ...asked: [string]) {
+                return asked[0] === 'webgl' ? card : real.apply(this, asked);
+            },
+        });
+    });
+}
+
+/**
+ * Idea 1: the graphics card sharpens a film only when Chromium hands it the
+ * picture as it is. An effect on the video or around it, or a blur of what
+ * lies behind laid over it, takes that away without a word (Chromium's
+ * `dc_layer_overlay.cc`; Electron's issue 40054).
+ */
+function effectsOnThePicture(video: Locator): Promise<string[]> {
+    return video.evaluate((element) => {
+        const found: string[] = [];
+        const name = (node: Element) =>
+            `${node.localName}.${node.getAttribute('class') ?? ''}`;
+        for (
+            let node: Element | null = element;
+            node;
+            node = node.parentElement
+        ) {
+            const style = getComputedStyle(node);
+            if (
+                style.filter !== 'none' ||
+                style.opacity !== '1' ||
+                style.mixBlendMode !== 'normal' ||
+                style.maskImage !== 'none'
+            ) {
+                found.push(`on ${name(node)}`);
+            }
+        }
+        const picture = element.getBoundingClientRect();
+        const screen = document.fullscreenElement ?? document.body;
+        for (const node of screen.querySelectorAll('*')) {
+            if (getComputedStyle(node).backdropFilter === 'none') continue;
+            const box = node.getBoundingClientRect();
+            if (
+                node.checkVisibility({ visibilityProperty: true }) &&
+                Math.min(box.right, picture.right) >
+                    Math.max(box.left, picture.left) &&
+                Math.min(box.bottom, picture.bottom) >
+                    Math.max(box.top, picture.top)
+            ) {
+                found.push(`over it, ${name(node)}`);
+            }
+        }
+        return found;
+    });
+}
+
 test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)', () => {
-    test('@xtream a 2.39:1 episode fills its stage, centred, beside « À suivre » or alone; in fullscreen, the picture button takes the black bars away', async ({
+    test('@xtream a 2.39:1 episode fills its stage, centred, beside « À suivre » or alone; in fullscreen, the picture button takes the black bars away and the bar shows what was seen', async ({
         page,
         request,
     }, testInfo) => {
         test.setTimeout(90_000);
         const identity = createPwaMockIdentity(testInfo.parallelIndex);
         await resetPwaMockServers(request, identity);
+        await withRtxCard(page);
         await page.goto('/');
         await interceptXtreamRequests(page);
         await rewriteSeriesEpisodesToMp4(page);
@@ -242,6 +329,8 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         await stage.screenshot({
             path: testInfo.outputPath('wide-with-rail.png'),
         });
+        // read once: an effect there for a moment already stops the card.
+        expect(await effectsOnThePicture(video)).toEqual([]);
 
         // 2. Wide, but too narrow for the rail: the picture fills the
         // stage's height or width, centred.
@@ -320,6 +409,19 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
                 return box ? box.width / box.height : 0;
             })
             .toBeCloseTo(4 / 3, 2);
+        // Idea 1: the wheel says how the RTX card sharpens the film, and
+        // nothing here, the wheel open, keeps the card from doing it.
+        const card = page
+            .getByTestId('player-settings-rtx')
+            .getByRole('button', { name: 'Picture improved by your card' });
+        await expect(card).toHaveAttribute('aria-expanded', 'false');
+        await card.click();
+        await expect(
+            page.getByText('In the NVIDIA app, open System')
+        ).toBeInViewport({ ratio: 1 });
+        await page.screenshot({ path: testInfo.outputPath('rtx-card.png') });
+        // read once: an effect there for a moment already stops the card.
+        expect(await effectsOnThePicture(video)).toEqual([]);
         await page.getByTestId('player-settings-close').click();
         await format.click();
         await expect(format).toHaveAccessibleName('Picture format: Whole');
@@ -348,5 +450,30 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         await format.click();
         await expect(format).toHaveAccessibleName('Picture format: Whole');
         await expect.poll(() => lightAtTheTop(page)).toBeLessThan(40);
+
+        // 5. Idea 36: over the bar, the film at the moment under the pointer
+        // where it was already seen — its first seconds; elsewhere, the time.
+        const bar = page.locator('.player-controls__timeline-bar');
+        const label = page.getByTestId('player-controls-timeline-label');
+        await pointAt(bar, 0.09);
+        await expect(label).toHaveText('0:02');
+        await pictureForCase(page, 'IDEE-36-image-au-dessus-de-la-barre');
+        const picture = page.getByTestId('player-controls-timeline-picture');
+        await expect(picture).toBeVisible();
+        const seen = await placeOf(picture);
+        expect(seen).toMatchObject({ width: 192, height: 108 });
+        const middle = seen.x + seen.width / 2;
+        // Red between the bars drawn in the file: the film, whole.
+        await expect
+            .poll(() =>
+                lightAt(page, { x: middle, y: seen.y + seen.height / 2 })
+            )
+            .toBeGreaterThan(100);
+        await expect
+            .poll(() => lightAt(page, { x: middle, y: seen.y + 4 }))
+            .toBeLessThan(40);
+        await pointAt(bar, 0.915);
+        await expect(label).toHaveText('0:27');
+        await expect(picture).toHaveCount(0);
     });
 });

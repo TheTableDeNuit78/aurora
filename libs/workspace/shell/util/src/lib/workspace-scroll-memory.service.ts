@@ -87,12 +87,14 @@ export class WorkspaceScrollMemoryService {
     /** The phone app's: the place kept with the entry being shown. */
     private entryPlace: WorkspaceScrollPosition | null = null;
     private restoring: Restore | null = null;
+    private container: () => HTMLElement | null = () => null;
 
     /**
      * Called once by the shell. `container` is read at each navigation: the
      * scroller exists only once the shell has rendered.
      */
     attach(container: () => HTMLElement | null, destroyRef: DestroyRef): void {
+        this.container = container;
         // The first navigation started before the shell: opened again by the
         // phone app, its entry says where the page was.
         let wait = WORKSPACE_SCROLL_REOPEN_MS;
@@ -147,7 +149,24 @@ export class WorkspaceScrollMemoryService {
             this.restoring?.stop();
             document.removeEventListener('scrollend', onScrollEnd, true);
             subscription.unsubscribe();
+            this.container = () => null;
         });
+    }
+
+    /**
+     * Idea 106 (Hugo, 23 Dec 2026 at 00:18: « serie 3 puis 5 puis les 62
+     * idees »): the tab of the screen already open, clicked again, brings the
+     * page to its top, at once. Most pages scroll in a box of their own (the
+     * covers' grid, Historique's days), not in the shell's: whatever went
+     * down inside goes up. A rail pushed sideways stays.
+     */
+    toTop(): void {
+        this.restoring?.stop();
+        const page = this.container();
+        if (!page) return;
+        for (const box of [page, ...Array.from(page.querySelectorAll('*'))]) {
+            if (box.scrollTop > 0) box.scrollTop = 0;
+        }
     }
 
     /**

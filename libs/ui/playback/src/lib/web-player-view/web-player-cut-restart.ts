@@ -84,7 +84,10 @@ export interface WebPlayerCutRestartDeps {
     readonly ask: AskPlaceAfterCut;
     /** Told of each cut once it is over, for the PC to keep. */
     readonly note: NotePlaybackCut;
-    readonly places: Pick<PlayingStreamsService, 'placeLost' | 'placeBack'>;
+    readonly places: Pick<
+        PlayingStreamsService,
+        'placeLost' | 'placeBack' | 'placeRested'
+    >;
     /** Starts the film again at its second; false when it could not. */
     readonly restart: () => boolean;
     /** The player says the cut, and drops the film unless he paused it. */
@@ -121,6 +124,10 @@ export interface WebPlayerCutRestartDeps {
  *
  * 3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1: on the PC, Chromium's own request for
  * the rest of the film asks here first ({@link mayGoOn}).
+ *
+ * IDEE-160: a film put to sleep in a long pause gave its place back
+ * ({@link fellAsleep}). His « Lecture » plays it at once on what it holds; the
+ * account is asked meanwhile, and its own request waits for that answer.
  */
 export class WebPlayerCutRestart {
     private readonly phaseState = signal<CutRestartPhase | null>(null);
@@ -151,6 +158,12 @@ export class WebPlayerCutRestart {
     private held: { issue: PlaybackDiagnostic; at: number } | null = null;
     /** The failure the try to come answers, for {@link appPaused}. */
     private awaited: PlaybackDiagnostic | null = null;
+    /** Asleep in a long pause: when its connection closed. */
+    private asleep: number | null = null;
+    /** Its place asked at his « Lecture »: one question, however many wait. */
+    private waking: Promise<boolean> | null = null;
+    /** When it woke: its next request leaves, the place was just asked. */
+    private wokenAt = -Infinity;
     /** What waits for the place, the film untouched ({@link wanted}). */
     private go: (() => void) | null = null;
     /** The last picture heard, for a cut that raised no failure. */
@@ -240,30 +253,80 @@ export class WebPlayerCutRestart {
         // The try to come asks by itself, and so does his « Lecture ».
         if (this.phaseState() === 'waiting' || this.fullState() || this.held)
             return false;
+        if (this.asleep !== null) {
+            const awake = await this.wake();
+            this.wokenAt = -Infinity;
+            return awake;
+        }
+        const { wokenAt } = this;
+        this.wokenAt = -Infinity;
         if (this.allowed) {
             this.allowed = false;
             return true;
         }
+        // Asked again, the account would count the download it stopped.
+        if (!cut && Date.now() - wokenAt < OWN_PLACE_COUNTED_MS) return true;
         if (!this.played || this.deps.isLive()) return true;
         this.lose();
+        const place = await this.askPatiently();
+        if (place === null) return false;
+        this.giveBack();
+        if (cut) this.noteMended(place);
+        return true;
+    }
+
+    /**
+     * IDEE-160: a long pause closed its connection at `closedAt`, for a
+     * download that waits. Its place is nobody's now, or somebody else's.
+     */
+    fellAsleep(closedAt: number): boolean {
+        if (
+            this.lost ||
+            this.held ||
+            !this.played ||
+            this.deps.isLive() ||
+            this.fullState() ||
+            this.phaseState() !== null
+        )
+            return false;
+        this.asleep = closedAt;
+        this.lost = true;
+        this.deps.places.placeRested(this.deps.notedUrl(), closedAt);
+        return true;
+    }
+
+    private wake(): Promise<boolean> {
+        this.waking ??= this.askPatiently()
+            .then((place) => {
+                if (place === null) return false;
+                this.wokenAt = Date.now();
+                this.giveBack();
+                return true;
+            })
+            .finally(() => (this.waking = null));
+        return this.waking;
+    }
+
+    /**
+     * The account's answer when a place is left; null when none is — the film
+     * is let go of, and says so —, when no answer came in time, or when he
+     * left meanwhile.
+     */
+    private async askPatiently(): Promise<'free' | 'unknown' | null> {
         const { ticket } = this;
         const until = Date.now() + REDEMAND_PATIENCE_MS;
         for (;;) {
             const place = await this.askPlace();
             // Left, started again, or stuck long enough to be a failure.
-            if (ticket !== this.ticket) return false;
-            if (place === 'free' || place === 'unknown') {
-                this.giveBack();
-                if (cut) this.noteMended(place);
-                return true;
-            }
+            if (ticket !== this.ticket) return null;
+            if (place === 'free' || place === 'unknown') return place;
             this.taken = place === 'full';
             if (this.taken) this.deps.letGo();
-            if (place === 'full' || Date.now() >= until) return false;
+            if (place === 'full' || Date.now() >= until) return null;
             await new Promise((next) =>
                 setTimeout(next, REDEMAND_ASKED_AGAIN_MS)
             );
-            if (ticket !== this.ticket) return false;
+            if (ticket !== this.ticket) return null;
         }
     }
 
@@ -285,7 +348,8 @@ export class WebPlayerCutRestart {
 
     /** The player took its failure back: a stuck film that moves again. */
     recovered(): void {
-        if (!this.lost) return;
+        // Asleep, it says « playing » before its place is asked.
+        if (!this.lost || this.asleep !== null) return;
         this.finish('restarted');
         this.cancel();
         this.giveBack();
@@ -293,9 +357,10 @@ export class WebPlayerCutRestart {
 
     /**
      * « Lecture ». A film cut during his pause: the place is asked at once,
-     * then the film starts at the same second.
+     * then the film starts at the same second. Asleep, it plays already.
      */
     resumed(): void {
+        if (this.asleep !== null) void this.wake();
         const { held } = this;
         if (!held) return;
         this.held = null;
@@ -360,6 +425,7 @@ export class WebPlayerCutRestart {
             this.blind = false;
             // The same film chosen again keeps its address: its place too.
             this.giveBack();
+            this.wokenAt = -Infinity;
             this.allowed = false;
         }
         // Its own restart is already `starting`: only that one goes on.
@@ -507,6 +573,7 @@ export class WebPlayerCutRestart {
     private giveBack(): void {
         if (!this.lost) return;
         this.lost = false;
+        this.asleep = null;
         this.deps.places.placeBack(this.deps.notedUrl());
     }
 

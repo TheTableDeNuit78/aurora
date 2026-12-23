@@ -13,7 +13,7 @@ import {
     titleMemoryKeys,
     type TitleMemoryStore,
 } from './controls-title-memory';
-import { trackByLabel } from './track-by-label';
+import { keptLabel, trackByLabel } from './track-by-label';
 import type {
     PlayerController,
     PlayerControlsCapabilities,
@@ -73,7 +73,7 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
     function player(
         store = memoryStore(),
         start: string | null = FILM,
-        preferred: { audio?: string; subtitles?: string } = {}
+        preferred: { audio?: string; subtitles?: string; format?: string } = {}
     ): {
         memory: ControlsTitleMemory;
         state: WritableSignal<PlayerControlsState>;
@@ -93,6 +93,7 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
             aspectRatio: 'no',
             aspectPresets: [
                 { value: 'no', label: 'Source' },
+                { value: 'cover', label: 'Filled' },
                 { value: '16:9', label: '16:9' },
             ],
         } as unknown as PlayerControlsState);
@@ -130,6 +131,7 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
                         audio: signal(preferred.audio ?? ''),
                         subtitles: signal(preferred.subtitles ?? ''),
                     },
+                    startFormat: signal(preferred.format ?? 'no'),
                 })
         );
         TestBed.tick();
@@ -352,6 +354,46 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
         memory.controller().commands.setPlaybackSpeed(2);
 
         expect(store.all.size).toBe(0);
+    });
+
+    // Idea 4 (CHOISIES.md:35): the picture format of the settings.
+    describe('the start picture format (idea 4)', () => {
+        const FILLED = { format: 'cover' };
+
+        it('starts each title in it before its first picture, and writes nothing down', () => {
+            const { state, key, calls, store } = player(
+                memoryStore(),
+                FILM,
+                FILLED
+            );
+            expect(calls).toEqual(['aspect cover']);
+            playing(state);
+            expect(calls).toHaveLength(1);
+
+            // The next film's player: the whole picture again.
+            key.set('4:vod|2:p1|2:43|0:|0:|0:');
+            TestBed.tick();
+            expect(calls).toEqual(['aspect cover', 'aspect cover']);
+            expect(store.all.size).toBe(0);
+        });
+
+        it('gives way to the title’s own, « whole » chosen by hand included', () => {
+            const store = memoryStore();
+            store.write('series|p1|77', { aspect: '16:9' });
+            expect(player(store, EPISODE_2, FILLED).calls).toEqual([
+                'aspect 16:9',
+            ]);
+
+            const film = player(store, FILM, FILLED);
+            film.memory.controller().commands.setAspectRatio('no');
+            expect(film.calls).toEqual(['aspect cover', 'aspect no']);
+            expect(player(store, FILM, FILLED).calls).toEqual([]);
+        });
+
+        it('fills the picture where the browser cannot enlarge it', () => {
+            const { calls } = player(memoryStore(), FILM, { format: 'zoom' });
+            expect(calls).toEqual(['aspect cover']);
+        });
     });
 
     // Idea 36 (CHOISIES.md:169-172): the languages of the settings.
@@ -654,6 +696,18 @@ describe('trackByLabel — a remembered line (3R-NOMS-PISTES-REDITE-F5)', () => 
                 'Français · SDH'
             )?.id
         ).toBe(0);
+    });
+
+    it('tells the same subtitles as text from those as pictures (idea 17), either one found when alone', () => {
+        const text = tracks[1];
+        const picture = { ...text, id: 8, picture: true };
+        const both = [text, picture];
+        for (const track of both) {
+            expect(trackByLabel(both, keptLabel(track))).toBe(track);
+            expect(trackByLabel([text], keptLabel(track))).toBe(text);
+            expect(trackByLabel([picture], keptLabel(track))).toBe(picture);
+        }
+        expect(keptLabel(text)).toBe('Français');
     });
 
     it('finds a line kept under the name its track had before', () => {

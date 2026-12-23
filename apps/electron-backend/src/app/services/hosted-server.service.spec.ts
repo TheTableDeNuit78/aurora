@@ -72,6 +72,9 @@ jest.mock('@iptvnator/shared/database/path-utils', () => ({
 jest.mock('./database-worker-client', () => ({
     databaseWorkerClient: { request: jest.fn() },
 }));
+jest.mock('./local-film/hosted-pc-films', () => ({
+    hostedPcFilms: { list: async () => [17] },
+}));
 jest.mock('./store.service', () => ({
     HOSTED_MIRROR_ACTIVITY: 'HOSTED_MIRROR_ACTIVITY',
     HOSTED_MIRROR_DEVICE: 'HOSTED_MIRROR_DEVICE',
@@ -372,6 +375,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(getHostedServerAccessCode()).toBe('');
     });
 
+    // Idea 137: what is downloaded on the PC is asked for the same way.
     it("C329 a: answers the server's sound relay requests, and closes the phone's relays when it exits", async () => {
         const closeOwner = jest
             .spyOn(audioRelay, 'closeOwner')
@@ -384,14 +388,18 @@ describe('desktop hosted server lifecycle', () => {
                 worker.once('exit', resolve)
             );
 
-            worker.emit('message', {
-                audioRelayRequest: { id: 9, kind: 'close', token: 'gone' },
-            });
+            worker.postMessage.mockImplementationOnce(() => undefined);
+            for (const audioRelayRequest of [
+                { id: 9, kind: 'close', token: 'gone' },
+                { id: 10, kind: 'films' },
+            ])
+                worker.emit('message', { audioRelayRequest });
             await exited;
 
-            expect(worker.postMessage).toHaveBeenCalledWith({
-                audioRelayAnswer: { id: 9, kind: 'close' },
-            });
+            expect(worker.postMessage.mock.calls).toEqual([
+                [{ audioRelayAnswer: { id: 9, kind: 'close' } }],
+                [{ audioRelayAnswer: { id: 10, kind: 'films', films: [17] } }],
+            ]);
             expect(closeOwner).toHaveBeenCalledWith(-1);
         } finally {
             closeOwner.mockRestore();

@@ -188,20 +188,20 @@ export async function openNewEpisodesToast(
 /**
  * The daily update's turn (`runXtreamDailyUpdate`): after its « liste
  * raccourcie » and what he waited for (`toasts`, which its own joins), before
- * the new titles' one, never over a film (`quiet`).
+ * the new titles' one, never over a film (`quiet`). What is left to say is
+ * read once its turn comes: another update during a long film changes it.
  */
 export function queueNewEpisodes(
     deps: NewEpisodesDeps,
     toasts: Promise<void>[],
     quiet?: () => Promise<void>
 ): void {
-    const series = deps.followed.unsaid();
-    if (series.length === 0) return;
+    if (deps.followed.unsaid().length === 0) return;
     const before = Promise.all(toasts);
     toasts.push(
         before
             .then(() => quiet?.())
-            .then(() => openNewEpisodesToast(deps, series))
+            .then(() => openNewEpisodesToast(deps, deps.followed.unsaid()))
     );
 }
 

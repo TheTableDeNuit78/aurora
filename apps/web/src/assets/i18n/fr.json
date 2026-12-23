@@ -358,6 +358,8 @@
             "STATE_NEEDS_KEY": "Mot de passe à retaper (clé de chiffrement)",
             "STATE_OFF": "Pas connecté",
             "STATE_LOCAL": "La base de l'app ne s'ouvre pas : la sauvegarde reprend au prochain démarrage",
+            "STOPPED_SIGN_IN": "Ta sauvegarde Firebase s'est arrêtée : elle attend ton mot de passe.",
+            "STOPPED_SILENT": "Rien n'est parti vers ta sauvegarde Firebase depuis plus de trois jours.",
             "SEND_NOW": "Envoyer maintenant",
             "CANCEL": "Annuler",
             "SIGN_OUT": "Se déconnecter",
@@ -423,6 +425,13 @@
         "HIDDEN_TITLES_SHOW": "Réafficher",
         "HIDDEN_TITLES_SHOW_ONE": "Réafficher {{name}}",
         "HIDDEN_TITLES_MORE": "Voir les {{count}} autres",
+        "CARD_ERROR_REPORT": "Dépannage",
+        "ERROR_REPORT": "Journal des erreurs",
+        "ERROR_REPORT_DESCRIPTION": "Aurora note ses erreurs dans un petit fichier, sur ton PC. Rien n’est envoyé, et ni tes identifiants, ni tes adresses, ni les titres que tu regardes n’y sont écrits. Copie le rapport, puis colle-le là où tu demandes de l’aide.",
+        "ERROR_REPORT_COPY": "Copier le rapport",
+        "ERROR_REPORT_COPIED": "Rapport copié : colle-le dans la conversation (Ctrl+V).",
+        "ERROR_REPORT_COPIED_EMPTY": "Rapport copié. Aucune erreur notée pour l’instant.",
+        "ERROR_REPORT_FAILED": "Pas copié, réessaie.",
         "TITLE": "Réglages",
         "SEARCH_RESULTS_TITLE": "Résultats de la recherche",
         "SEARCH_RESULTS_COUNT": "Réglages correspondant à « {{query}} » : {{count}}",
@@ -507,6 +516,7 @@
         "CARD_ACCOUNT_KINDS": "Types de comptes",
         "CARD_PLAYER": "Lecteur",
         "CARD_TRACK_LANGUAGES": "Langues des pistes",
+        "CARD_PICTURE_FORMAT": "Format de l'image",
         "CARD_WATCHING": "Visionnage",
         "CARD_XTREAM": "Xtream",
         "CARD_GUIDE": "Guide",
@@ -727,6 +737,12 @@
         "PREFERRED_SUBTITLE_LANGUAGE": "Langue des sous-titres préférée",
         "PREFERRED_SUBTITLE_LANGUAGE_DESCRIPTION": "Les sous-titres dans cette langue sont choisis d'office quand le titre en a.",
         "PREFERRED_LANGUAGE_NONE": "Aucune",
+        "FILM_PICTURE_FORMAT": "Format de l'image des films",
+        "FILM_PICTURE_FORMAT_DESCRIPTION": "Remplie : tout l'écran, les bords de l'image coupés. Agrandie : coupe aussi les bandes noires du fichier. Un film réglé à la main garde le sien.",
+        "SERIES_PICTURE_FORMAT": "Format de l'image des séries",
+        "SERIES_PICTURE_FORMAT_DESCRIPTION": "Remplie ou Agrandie coupe le haut et le bas d'une vieille série en 4:3. Une série réglée à la main garde le sien.",
+        "CHANNEL_PICTURE_FORMAT": "Format de l'image des chaînes",
+        "CHANNEL_PICTURE_FORMAT_DESCRIPTION": "Remplie ou Agrandie coupe le haut et le bas d'une chaîne en 4:3. Une chaîne réglée à la main garde le sien.",
         "AGE_RATING_COUNTRY_LABEL": "Pays de classification par âge",
         "AGE_RATING_COUNTRY_DESCRIPTION": "Choisis le pays de classification. Sans donnée locale, les données américaines ou du fournisseur peuvent être utilisées.",
         "AGE_RATING_COUNTRY_AUTO": "Automatique — {{country}}",
@@ -807,6 +823,8 @@
             "ASPECT_FILLED": "Remplie",
             "ASPECT_ENLARGED": "Agrandie",
             "ASPECT_STRETCHED": "Étirée",
+            "RTX_VIDEO": "Image améliorée par ta carte",
+            "RTX_VIDEO_NOTE": "Ta carte RTX peut rendre plus nets les films en 720 et en 1080. Dans l'app NVIDIA, ouvre Système, puis Vidéo, et allume « Super Resolution » ; « Afficher l'indicateur d'état sur la vidéo » te montre quand elle agit.",
             "ENTER_PICTURE_IN_PICTURE": "Activer le mode image dans l’image",
             "EXIT_PICTURE_IN_PICTURE": "Quitter le mode image dans l’image",
             "ENTER_FULLSCREEN": "Passer en plein écran",
@@ -819,6 +837,7 @@
             "SEARCH_IN": "Rechercher dans {{title}}",
             "CLEAR_SEARCH": "Effacer la recherche",
             "LOAD_SUBTITLE_FILE": "Charger un fichier de sous-titres…",
+            "SUBTITLES_PICTURE": "en image",
             "FILM_SUBTITLES": "Sous-titres du film",
             "FILM_SUBTITLES_LOADING": "Recherche des sous-titres du film…",
             "FILM_SUBTITLES_NONE": "Ce film n'a pas de sous-titres",
@@ -833,6 +852,13 @@
             "SUBTITLE_DELAY_DECREASE": "Afficher les sous-titres plus tôt",
             "SUBTITLE_DELAY_INCREASE": "Afficher les sous-titres plus tard",
             "SUBTITLE_DELAY_RESET": "Réinitialiser le décalage des sous-titres",
+            "SUBTITLE_FRAME_RATE": "Fait pour une autre vitesse d'image",
+            "SUBTITLE_FRAME_RATE_FILM": "Non",
+            "SUBTITLE_FRAME_RATE_25": "25",
+            "SUBTITLE_FRAME_RATE_23976": "23,976",
+            "SUBTITLE_FRAME_RATE_HINT": "S'ils arrivent de plus en plus tôt, choisis 25. De plus en plus tard, choisis 23,976.",
+            "SUBTITLE_DIALOGUE_ONLY": "Seulement les dialogues",
+            "SUBTITLE_DIALOGUE_ONLY_HINT": "Cache les « [musique] », les « [porte qui claque] » et le nom de celui qui parle",
             "SUBTITLE_SIZE": "Taille des sous-titres",
             "SUBTITLE_COLOR": "Couleur des sous-titres",
             "SUBTITLE_COLOR_DEFAULT": "Par défaut",
@@ -890,6 +916,11 @@
             "DESCRIPTION": "Ta lecture s’est coupée : quelqu’un regarde ailleurs avec ce compte, ou ton fournisseur n’a pas encore rendu ta place. Pour ne couper personne, l’app attend : elle reprend seule si une place se libère dans les 6 minutes.",
             "RETRY_HINT": "Reprend à la même seconde, mais peut couper l’autre personne"
         },
+        "SLOW": {
+            "PROVIDER": "Ton internet va bien : c’est ton fournisseur qui envoie trop lentement.",
+            "INTERNET": "C’est ton internet qui est trop lent en ce moment, pas ton fournisseur.",
+            "MOBILE": "C’est ta 4G ou ta 5G qui est trop lente ici, pas ton fournisseur."
+        },
         "CUT_RESTART": {
             "RECONNECTING": "Reconnexion…",
             "CHANNEL_DOWN": "La chaîne est coupée, je réessaie",
@@ -906,6 +937,12 @@
             "EPISODE": "Ton fournisseur n’envoie pas cet épisode en ce moment",
             "DESCRIPTION": "Il répond sans envoyer ni image ni son : un autre lecteur ne recevrait rien de plus. Tu peux réessayer plus tard.",
             "RETRY_HINT": "Réessaie plus tard : il n’envoie rien pour l’instant"
+        },
+        "PC_SILENT": {
+            "TITLE": "Ton PC ne répond plus",
+            "HEADLINE": "Ton PC n’envoie plus ce que tu regardes",
+            "DESCRIPTION": "Tu regardes un téléchargement de ton PC : vérifie qu’il est allumé, avec Aurora ouverte, et sur le même réseau que cet appareil. Réessaie ensuite, ou ferme le lecteur et relance : sans ton PC, la lecture passe par ton fournisseur.",
+            "RETRY_HINT": "Réessaie quand ton PC répondra de nouveau"
         },
         "PROVIDER_UNREACHABLE": {
             "TITLE": "Ton fournisseur ne répond pas",
@@ -1022,6 +1059,7 @@
         "NO_GROUPS_FOUND": "Aucun groupe trouvé",
         "CATCHUP_AVAILABLE": "Replay disponible",
         "CATCHUP_AVAILABLE_DAYS": "Replay disponible — {{days}} jours",
+        "SEEN_QUALITY": "Ce que la chaîne envoie vraiment, vu quand tu l'as regardée",
         "TRY_DIFFERENT_SEARCH": "Essaie un autre terme de recherche",
         "DETAILS_DIALOG": {
             "GROUP": "Groupe",
@@ -1447,7 +1485,7 @@
             "ERROR_TITLE": "La recherche a échoué",
             "ERROR_DESCRIPTION": "Ta recherche et tes filtres sont conservés. Réessaie.",
             "INITIAL_TITLE": "Rechercher du contenu",
-            "INITIAL_DESCRIPTION": "Saisis au moins 3 caractères pour effectuer une recherche dans la TV en direct, les films et les séries.",
+            "INITIAL_DESCRIPTION": "Saisis le nom d’une chaîne, d’un film ou d’une série.",
             "RESULTS_FOUND": "{{count}} résultats trouvés",
             "RESULTS_FOUND_ONE": "1 résultat trouvé",
             "NO_RESULTS_FOR": "Aucun résultat trouvé pour \"{{term}}\"",
@@ -1455,10 +1493,18 @@
             "STALKER_INITIAL_DESCRIPTION": "Saisis le titre d’un film ou d’une série pour rechercher dans ce compte.",
             "KINDS_LABEL": "Chercher parmi les films ou les séries",
             "GROUP_CATALOG": "Direct, Films et Séries",
+            "GROUP_PEOPLE": "Acteurs et réalisateurs",
+            "NEAR_TITLES": "Rien d’exact, peut-être :",
+            "NEAR_TITLES_TOO": "Titres proches :",
             "GROUP_DOWNLOADS": "Téléchargements",
             "GROUP_FAVORITES": "Favoris",
             "GROUP_RECENT": "Historique",
             "GROUP_SOURCES": "Comptes",
+            "GROUP_TV": "À la télé",
+            "TV_NOW": "{{channel}} · en ce moment, jusqu’à {{time}}",
+            "TV_TODAY": "{{channel}} · aujourd’hui à {{time}}",
+            "TV_TOMORROW": "{{channel}} · demain à {{time}}",
+            "TV_DAY": "{{channel}} · {{day}} à {{time}}",
             "WAIT": {
                 "ASK": "Me prévenir quand il arrive",
                 "HINT": "Aurora refait cette recherche à chaque mise à jour du catalogue.",
@@ -1697,7 +1743,8 @@
         },
         "MINI_FLOAT": {
             "ALWAYS_ON_TOP": "Toujours au-dessus",
-            "OPEN_APP": "Ouvrir Aurora"
+            "OPEN_APP": "Ouvrir Aurora",
+            "NEXT_CHANNEL": "Chaîne suivante"
         },
         "REQUEST_ERRORS": {
             "XTREAM": "Échec de la requête Xtream : {{message}}",
@@ -1797,6 +1844,7 @@
             "OPEN_DISK": "Voir ce qui est sur le disque"
         },
         "OFFLINE": "Hors ligne",
+        "ON_PC": "Sur ton PC",
         "ON_DISK": "sur le disque",
         "LIST": {
             "ACTIVE": "En cours ({{count}})",
@@ -1852,6 +1900,8 @@
             },
             "CHOOSE_COLUMN": "Choisir",
             "CHOOSE": "Choisir {{title}}",
+            "CHOOSE_FINISHED": "Choisir ce qui est fini",
+            "CHOOSE_FINISHED_HINT": "Coche ce que tu as vu en entier. Rien n’est effacé avant ton accord.",
             "CHOSEN_LABEL": "Ce qui est choisi",
             "CHOSEN_ONE": "1 choisi · {{size}}",
             "CHOSEN_OTHER": "{{count}} choisis · {{size}}",
@@ -1873,7 +1923,7 @@
                 "REASON": {
                     "NOT_FOUND": "déjà retiré de la liste",
                     "NOT_FINISHED": "téléchargement pas fini",
-                    "BUSY": "téléchargement en cours",
+                    "BUSY": "téléchargement ou déplacement en cours",
                     "NOT_MEDIA": "pas un fichier vidéo ou audio",
                     "SHARED_PATH": "utilisé aussi par un autre téléchargement ou un enregistrement",
                     "MISSING": "fichier déjà absent du disque",
@@ -1887,6 +1937,36 @@
             },
             "EMPTY_TITLE": "Rien sur le disque pour l’instant",
             "EMPTY_BODY": "Un film ou un épisode téléchargé arrive ici dès qu’il est fini."
+        },
+        "RELOCATE": {
+            "ACTION": "Déplacer vers…",
+            "MOVING": "Déplacement de « {{title}} »",
+            "STOP": "Arrêter",
+            "MOVED_ONE": "1 fichier déplacé dans {{folder}}",
+            "MOVED_OTHER": "{{count}} fichiers déplacés dans {{folder}}",
+            "LEFTOVER": "l’ancien fichier est ouvert dans un lecteur : Aurora l’effacera à son prochain lancement",
+            "UNMOVED_ONE": "1 fichier resté à sa place : {{reasons}}",
+            "UNMOVED_OTHER": "{{count}} fichiers restés à leur place : {{reasons}}",
+            "NO_ROOM": "Rien n’a bougé : il faut {{needed}} libres sur ce disque, il en reste {{free}}",
+            "BUSY": "Un déplacement est déjà en cours",
+            "FOLDER_REFUSED": "Rien n’a bougé : Windows refuse d’écrire dans ce dossier",
+            "UNAVAILABLE": "Le déplacement n’a pas pu se faire",
+            "REASON": {
+                "SAME_FOLDER": "déjà dans ce dossier",
+                "NO_ROOM": "plus de place sur le disque",
+                "TOO_LARGE": "ce disque refuse les fichiers de plus de 4 Go",
+                "STOPPED": "tu as arrêté",
+                "FAILED": "Windows a refusé le déplacement"
+            }
+        },
+        "FIND_FILE": {
+            "ACTION": "Retrouver le fichier…",
+            "ARIA": "Retrouver le fichier de {{title}}",
+            "FOUND_ONE": "Fichier retrouvé : il est dans « Sur le disque »",
+            "FOUND_OTHER": "{{count}} fichiers retrouvés : ils sont dans « Sur le disque »",
+            "REFUSED": "Ce n’est pas le bon fichier : {{reason}}",
+            "SIZE_CHANGED": "il n’a pas la taille du fichier téléchargé",
+            "UNAVAILABLE": "Le fichier n’a pas pu être retrouvé"
         },
         "BYTES_OF": "{{done}} sur {{total}}",
         "THROUGHPUT": {
@@ -2117,6 +2197,18 @@
             "HINT": "Tu as vu ce film",
             "HINT_MENU": "Tu as vu ce film (clic droit pour retirer la marque)"
         },
+        "PLATFORMS": {
+            "LABEL": "Plateformes",
+            "ALL": "Toutes",
+            "PILL": "Plateforme",
+            "SHEET": "Plateforme (source : JustWatch)",
+            "SOURCE": "Les plus populaires d’abord · source : JustWatch",
+            "SEARCHING": "Recherche des titres de la plateforme…",
+            "EMPTY": "Rien de {{name}} dans cette liste.",
+            "SHOW_ALL": "Tout afficher",
+            "ERROR_TITLE": "Les titres de la plateforme ne sont pas arrivés",
+            "ERROR_DESCRIPTION": "TMDB ne répond pas. Réessaie, ou choisis « Toutes »."
+        },
         "SHOWCASE_TOOLBAR": {
             "SORT": "Ordre de tri",
             "WATCH_ALL": "Tous les films",
@@ -2132,6 +2224,7 @@
             "CATEGORIES_SHOWN": "Catégories ({{count}})",
             "CATEGORIES_TOOLTIP": "Choisir les catégories à afficher",
             "RESULTS": "{{count}} résultat(s)",
+            "RESULTS_MORE": "Plus de {{count}} résultats",
             "SEARCH_LIST": "Rechercher dans cette liste…",
             "VIEW_GRID": "Vue grille",
             "VIEW_LIST": "Vue liste",
@@ -2314,6 +2407,7 @@
                 "COLLECTION_SWITCH": "Favoris ou historique",
                 "MORE_TOOLTIP": "Les autres écrans",
                 "SETTINGS_TOOLTIP": "Réglages",
+                "SETTINGS_BACKUP_STOPPED": "Réglages : ta sauvegarde Firebase est arrêtée",
                 "SEARCH_TOOLTIP": "Rechercher (Ctrl+F)",
                 "BACK": "Retour"
             },
@@ -2570,6 +2664,7 @@
             "LOAD_CATEGORIES_ERROR_HINT": "Réessaie ou vérifie les paramètres du portail.",
             "ITEM_COUNT_ONE": "1 élément",
             "ITEM_COUNT_OTHER": "{{count}} éléments",
+            "ITEM_COUNT_MORE": "Plus de {{count}} éléments",
             "SEARCH": "Rechercher",
             "SEARCH_CATEGORIES": "Rechercher des catégories",
             "SHOWCASE_FILTER": "Catégories…",
@@ -2853,6 +2948,8 @@
     },
     "NATIVE": {
         "SELECT_DOWNLOAD_FOLDER": "Choisir le dossier des téléchargements",
+        "MOVE_DOWNLOADS": "Déplacer vers quel dossier ?",
+        "FIND_DOWNLOAD": "Retrouver « {{name}} »",
         "PLAYLIST_FILES": "Playlists",
         "ALL_FILES": "Tous les fichiers",
         "LOCAL_EPG_TITLE": "Autoriser ce fichier de guide ?",

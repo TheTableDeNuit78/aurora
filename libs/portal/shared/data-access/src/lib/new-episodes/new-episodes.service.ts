@@ -77,13 +77,19 @@ export class NewEpisodesService {
         return this.rows().filter((row) => row.arrived && !row.said);
     }
 
-    /** Their message is on screen: never said again, the card keeps it. */
+    /**
+     * Their message is on screen: never said again, the card keeps it. Told
+     * by the arrival itself: a series read again meanwhile has a new row, and
+     * a newer episode is still to be said.
+     */
     markSaid(series: readonly FollowedSeries[]): void {
-        const said = new Set(series);
-        if (!this.rows().some((row) => said.has(row))) return;
+        const shown = new Set(series.map(({ arrived }) => arrived));
+        const isShown = ({ arrived }: FollowedSeries) =>
+            arrived !== undefined && shown.has(arrived);
+        if (!this.unsaid().some(isShown)) return;
         this.write(
             this.rows().map((row) =>
-                said.has(row) ? { ...row, said: true } : row
+                isShown(row) ? { ...row, said: true } : row
             )
         );
     }

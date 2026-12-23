@@ -10,6 +10,8 @@
 // below follow a resized player without a line of script. One 100 % cell: the
 // element never takes the file's own size.
 .html-video-player-picture {
+    // The subtitles that are pictures are placed in it.
+    position: relative;
     display: grid;
     grid-template: 100% / 100%;
     place-items: center;

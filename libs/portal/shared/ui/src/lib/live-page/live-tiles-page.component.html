@@ -42,6 +42,7 @@
         <ng-container *ngTemplateOutlet="head" />
     }
     <app-grid-list
+        #tiles
         id="live-channel-tiles"
         class="live-all-items-grid app-scrollbar"
         appInfiniteScroll
@@ -51,6 +52,8 @@
         (infiniteLoadMore)="loadMore()"
         [isLoading]="loading()"
         [items]="items()"
+        [firstScreenFirst]="true"
+        [infiniteAppending]="tiles.filling()"
         [searchTerm]="searchTerm()"
         [variant]="'logo'"
         [type]="'live'"
