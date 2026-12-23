@@ -1,6 +1,5 @@
 import type Hls from 'hls.js';
 import type { PlayerTrack } from '../player-controls/player-controls.model';
-import type { SubtitleFrameRate } from '../player-controls/subtitle-style';
 import type { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
 import type { ExternalSubtitleFile } from './external-subtitle-cues.util';
 import { WebVideoExternalSubtitles } from './web-video-external-subtitles';
@@ -56,8 +55,6 @@ export interface WebVideoFilmAudio {
 export interface WebVideoFilmSubtitleDelay {
     /** Each value the panel's delay takes, 0 again at each new source. */
     readonly setDelay?: (seconds: number) => void;
-    /** Idea 18, « Dialogue only »: told again at each new source. */
-    readonly setDialogueOnly?: (on: boolean) => void;
     /** A track of the relayed film is the subtitle shown. */
     readonly isShowing?: () => boolean;
 }
@@ -324,13 +321,7 @@ export class WebVideoSourceTracks {
 
     setSubtitleDelay(seconds: number): void {
         this.externalSubtitles.setDelay(seconds);
-        this.passSettingsToFilm();
-    }
-
-    /** Idea 18: on the same lines as the delay, the only ones the app has. */
-    setDialogueOnly(on: boolean): void {
-        this.externalSubtitles.setDialogueOnly(on);
-        this.passSettingsToFilm();
+        this.passDelayToFilm();
     }
 
     /**
@@ -346,19 +337,10 @@ export class WebVideoSourceTracks {
         );
     }
 
-    /** Idea 19: a loaded file's only — the film's own lines fit the film. */
-    getSubtitleFrameRate(): SubtitleFrameRate | undefined {
-        return this.externalSubtitles.getFrameRate();
-    }
-
-    setSubtitleFrameRate(rate: SubtitleFrameRate): void {
-        this.externalSubtitles.setFrameRate(rate);
-    }
-
-    private passSettingsToFilm(): void {
-        const film = this.config.filmSubtitles;
-        film?.setDelay?.(this.externalSubtitles.getDelay());
-        film?.setDialogueOnly?.(this.externalSubtitles.isDialogueOnly());
+    private passDelayToFilm(): void {
+        this.config.filmSubtitles?.setDelay?.(
+            this.externalSubtitles.getDelay()
+        );
     }
 
     private getEngineSubtitleTracks(): PlayerTrack[] {
@@ -384,9 +366,8 @@ export class WebVideoSourceTracks {
     private clearActiveSource(): void {
         // External files correct one specific stream; drop them with it.
         this.externalSubtitles.clear();
-        // Their delay went back to 0: the film's lines with it. And the
-        // relay, made after the controls, learns here what was remembered.
-        this.passSettingsToFilm();
+        // Their delay went back to 0: the film's lines with it.
+        this.passDelayToFilm();
         if (this.source?.kind === 'hls') {
             this.hlsControls.clear();
         } else if (this.source?.kind === 'shaka') {

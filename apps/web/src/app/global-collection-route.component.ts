@@ -339,6 +339,18 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
                 flex: none;
             }
 
+            /* 33px drawn, 48 under the finger (the mobile app, 3.31): 8 more
+               above and below, in the 13 the switch keeps around them. */
+            .collection-switch__segment {
+                position: relative;
+            }
+
+            .collection-switch__segment::after {
+                content: '';
+                position: absolute;
+                inset: -8px 0;
+            }
+
             app-unified-collection-page {
                 flex: 1 1 0;
                 min-height: 0;

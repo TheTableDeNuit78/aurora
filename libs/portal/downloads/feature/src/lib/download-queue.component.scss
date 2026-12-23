@@ -201,6 +201,11 @@
 .download-queue__error {
     color: var(--app-downloads-danger, var(--app-live-color));
     overflow-wrap: anywhere;
+
+    // It waits for the account's place: it starts on its own.
+    &.is-waiting {
+        color: var(--app-downloads-warn, var(--app-expiry-warn-text));
+    }
 }
 
 .download-queue__note {

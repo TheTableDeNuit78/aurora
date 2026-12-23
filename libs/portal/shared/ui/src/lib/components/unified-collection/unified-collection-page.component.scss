@@ -375,7 +375,8 @@ app-unified-grid-tab {
         --app-favorites-halo,
         color-mix(in srgb, var(--app-selection-color) 18%, transparent)
     );
-    animation: fav-empty-float 5s ease-in-out infinite;
+    // Up and back twice, then still: nothing draws on an empty page.
+    animation: fav-empty-float 5s ease-in-out 2;
 
     mat-icon {
         width: 30px;

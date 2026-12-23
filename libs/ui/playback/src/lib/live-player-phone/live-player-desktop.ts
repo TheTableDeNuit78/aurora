@@ -30,6 +30,36 @@ export function programmeOnClock(
         : null;
 }
 
+/** Feeds overlap by a few seconds at times: a minute of slack (the guide's). */
+const OVERLAP_MS = 60_000;
+
+/**
+ * What comes after the programme on air: the earliest one of the channel's
+ * schedule that starts when it ends, on the same clock — as the guide's own
+ * « Ensuite » (`epg-guide-now-playing.component.ts`). Null without either.
+ */
+export function programmeAfter(
+    schedule: readonly LivePlayerProgramme[],
+    onAir: PlayerLiveProgramme | null,
+    offsetMinutes: number
+): PlayerLiveProgramme | null {
+    if (!onAir) {
+        return null;
+    }
+    let next: PlayerLiveProgramme | null = null;
+    for (const programme of schedule) {
+        const shown = programmeOnClock(programme, offsetMinutes);
+        if (
+            shown &&
+            shown.startMs >= onAir.stopMs - OVERLAP_MS &&
+            (!next || shown.startMs < next.startMs)
+        ) {
+            next = shown;
+        }
+    }
+    return next;
+}
+
 /** The `<video>`'s reading, in seconds. */
 export interface LivePlayerReading {
     readonly current: number;

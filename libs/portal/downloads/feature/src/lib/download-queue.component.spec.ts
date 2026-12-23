@@ -53,6 +53,7 @@ const TEST_TRANSLATIONS = {
             NOT_FOUND: 'Your provider did not find it',
             NOT_A_FILM: 'Your provider sent a page',
             UNREACHABLE: 'Your provider does not answer',
+            ACCOUNT_IN_USE: 'Your account is in use',
             ARCHIVE: 'The archive came incomplete',
         },
         STATUS: {
@@ -818,6 +819,32 @@ describe('DownloadQueueComponent', () => {
         expect(
             row(24).querySelector('.download-queue__error')?.textContent?.trim()
         ).toBe(shown);
+    });
+
+    it('says a queued film waits for the account’s place, not that it failed', () => {
+        const shown = (
+            status: DownloadItem['status'],
+            errorMessage: string
+        ) => {
+            renderOne(
+                createRow(24, status, {
+                    item: createItem(24, status, { errorMessage }),
+                })
+            );
+            const said = row(24).querySelector('.download-queue__error');
+            return {
+                text: said?.textContent?.trim(),
+                waiting: said?.classList.contains('is-waiting'),
+            };
+        };
+
+        expect(
+            shown('queued', 'DOWNLOAD_WAITS_FOR_PLACE: The account is in use')
+        ).toEqual({ text: 'Your account is in use', waiting: true });
+        expect(shown('failed', 'DOWNLOAD_REFUSED (458): Retry')).toEqual({
+            text: 'Your provider refuses it',
+            waiting: false,
+        });
     });
 
     it('tells under an archive that it restarts, and never opens it', () => {

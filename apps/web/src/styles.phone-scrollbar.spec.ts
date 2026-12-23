@@ -90,6 +90,19 @@ describe('styles.scss — no scrollbar on a phone', () => {
     });
 });
 
+// The phone app's phone hot or short of battery (the mobile app, 3.22): a blur
+// is made again at each image that moves under it.
+describe('styles.scss — no blur on a phone that must rest', () => {
+    it('cuts every blur, whatever a component says, and only then', () => {
+        expect(
+            topLevelRules(
+                '.phone-calm, .phone-calm *, .phone-calm *::before, .phone-calm *::after'
+            )
+        ).toMatch(/^ ?backdrop-filter: none !important;? ?$/);
+        expect(css.match(/backdrop-filter: none !important/g)).toHaveLength(1);
+    });
+});
+
 // Chrome on Android flashes a blue rectangle over whatever a finger touches;
 // the phone's mock-ups cut it for the whole page.
 describe('styles.scss — no blue rectangle under the finger', () => {
