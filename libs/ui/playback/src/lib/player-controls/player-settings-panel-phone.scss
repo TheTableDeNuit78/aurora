@@ -1,0 +1,64 @@
+// The settings sheet under a finger (the mobile app, 4.55). Loaded after
+// `player-settings-panel.component.scss`; a mouse keeps that sheet as it is.
+//
+// Its choices were 24px tall and 2px apart: an unseen 48px box alone would
+// have covered the row above. They are drawn at 40px and stand 8px apart, as
+// Android's own segmented buttons, so that two boxes touch and never meet.
+// Measured by `apps/web-e2e/src/aurora-telephone-doigt.e2e.ts`.
+@use '../../../../styles/touch-zone';
+
+@media (hover: none) and (pointer: coarse) {
+    :host(.player-settings--sheet) .player-settings__group {
+        row-gap: 8px;
+    }
+
+    :host(.player-settings--sheet) .player-settings__options,
+    :host(.player-settings--sheet) .player-settings__seg {
+        gap: 8px 2px;
+    }
+
+    :host(.player-settings--sheet) .player-settings__subsection {
+        gap: 8px;
+    }
+
+    :host(.player-settings--sheet) .player-settings__option,
+    :host(.player-settings--sheet) .player-settings__seg-item {
+        position: relative;
+        min-width: 48px;
+        height: 40px;
+        font-size: 13px;
+
+        @include touch-zone.zone(100%);
+    }
+
+    // The heading stays level with the first row.
+    :host(.player-settings--sheet) .player-settings__heading {
+        padding-top: 16px;
+    }
+
+    // Material gives a round button its own 48px box: only the drawing and
+    // the room between two of them change.
+    :host(.player-settings--sheet) button[mat-icon-button] {
+        width: 40px;
+        height: 40px;
+        padding: 10px;
+        --mat-icon-button-state-layer-size: 40px;
+    }
+
+    :host(.player-settings--sheet) .player-settings__delay-row {
+        gap: 8px;
+    }
+
+    :host(.player-settings--sheet) .player-settings__swatches {
+        gap: 16px;
+        padding: 8px;
+    }
+
+    :host(.player-settings--sheet) .player-settings__swatch {
+        position: relative;
+        width: 32px;
+        height: 32px;
+
+        @include touch-zone.zone;
+    }
+}

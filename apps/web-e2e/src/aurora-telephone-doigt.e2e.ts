@@ -568,6 +568,8 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
         const base = await preparer(page, request);
         const retour = page.locator('[data-testid="inline-player-phone-back"]');
         const mini = page.locator('[data-testid="mini-player"]');
+        const arret = enPause(page);
+        const reglages = page.getByTestId('player-controls-settings-panel');
         await juger(page, [
             [
                 'Le lecteur',
@@ -582,7 +584,30 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
                         .click(CHARGE);
                     await expect(retour).toBeVisible(CHARGE);
                 },
-                enPause(page),
+                arret,
+            ],
+            [
+                // Sa feuille du bas (4.55) ; ses langues et ses sous-titres :
+                // `aurora-telephone-sous-titres.e2e.ts`.
+                'Le lecteur, ses réglages',
+                async () => {
+                    await arret.avant();
+                    await page
+                        .getByTestId('player-controls-settings-button')
+                        .tap({ timeout: 5_000 });
+                    await expect(reglages).toBeVisible();
+                },
+                {
+                    avant: async () => undefined,
+                    apres: async () => {
+                        // Encore là : c'est bien elle qui a été mesurée.
+                        await page
+                            .getByTestId('player-settings-close')
+                            .tap({ timeout: 5_000 });
+                        await expect(reglages).toBeHidden();
+                        await arret.apres();
+                    },
+                },
             ],
             [
                 'Le mini-lecteur',

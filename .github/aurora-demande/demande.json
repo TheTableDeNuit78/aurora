@@ -1,0 +1,78 @@
+{
+ "source": "6d7c8ef75fcf63f6fea033cc3456147af6b57539",
+ "lots": [
+  "f1",
+  "player-settings-panel.a11y.spec.ts",
+  "player-controls.look.spec.ts",
+  "player-controls.palette.spec.ts",
+  "reglages-455-e2e.json"
+ ],
+ "base": "9cf99f5694dc438b8440c48e090f9a2dc304e2f0",
+ "copie": "f1",
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "captures": "apres",
+   "images": [
+    "telephone-reglages-debout.png",
+    "telephone-reglages-couche.png"
+   ]
+  }
+ ],
+ "fausses": [
+  {
+   "id": "reglages-455-doigt",
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 3,
+   "nom": "le ⚙ du lecteur garde au téléphone ses lignes de 24 points",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+    "de": 323,
+    "a": 324
+   }
+  },
+  {
+   "id": "reglages-455-titres",
+   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 4,
+   "nom": "le ⚙ du lecteur garde au téléphone ses lignes de 24 points",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
+    "de": 491,
+    "a": 492
+   },
+   "captures": "avant",
+   "images": [
+    "telephone-reglages-debout.png",
+    "telephone-reglages-couche.png"
+   ]
+  }
+ ],
+ "petits": {
+  "verts": [
+   "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-settings-panel.a11y.spec.ts"
+  ],
+  "fausses": [],
+  "formes": [
+   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
+   "libs/ui/playback/src/lib/player-controls/player-settings-panel-phone.scss",
+   "libs/ui/playback/src/lib/player-controls/player-settings-panel.component.ts"
+  ]
+ }
+}

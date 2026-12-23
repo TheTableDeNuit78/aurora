@@ -7,6 +7,11 @@ import type {
     CategoryType,
     XtreamCredentials,
 } from '../services/xtream-api.service';
+import {
+    PWA_CATALOG_OBJECT_STORE,
+    type PwaCatalogStore,
+} from './pwa-catalog-cache';
+import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
 import type { XtreamPlaylistData } from './xtream-data-source.interface';
 
 /** Rows are kept in parts of so many (`provider-catalog-kept` says why). */
@@ -58,4 +63,31 @@ export function asHead(value: unknown): KeptHead | null {
         Array.isArray(head.categories)
         ? (head as KeptHead)
         : null;
+}
+
+/** The categories of the lists kept on this phone, without their rows (4.35). */
+export async function readProviderCategories(
+    owner: Pick<PwaXtreamDataSource, 'getPlaylist'>,
+    store: PwaCatalogStore,
+    playlistId: string,
+    type: AuroraCatalogType
+): Promise<readonly XtreamCategory[] | null> {
+    const [database, playlist] = await Promise.all([
+        store.open?.(),
+        owner.getPlaylist(playlistId),
+    ]);
+    if (!database || !playlist) return null;
+    return new Promise((resolve) => {
+        const request = database
+            .transaction(PWA_CATALOG_OBJECT_STORE, 'readonly')
+            .objectStore(PWA_CATALOG_OBJECT_STORE)
+            .get(keyOf(playlistId, type));
+        request.onerror = () => resolve(null);
+        request.onsuccess = () => {
+            const head = asHead(request.result);
+            resolve(
+                head?.source === sourceOf(playlist) ? head.categories : null
+            );
+        };
+    });
 }

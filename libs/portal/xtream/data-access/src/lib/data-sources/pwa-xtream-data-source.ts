@@ -1857,6 +1857,57 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             return [];
         }
     }
+
+    /**
+     * 4.35: the keys of an account's titles a closing country tells apart, in
+     * the lists this device keeps (`pwa-kept-title-match`). `null`: none kept.
+     */
+    async keptTitleCountries(
+        account: string
+    ): Promise<{ movie: string[]; series: string[] } | null> {
+        const lists = await this.keptTitleLists();
+        return (
+            lists &&
+            lists.kept.keptTitleCountries(
+                lists.store,
+                { id: account, name: '' },
+                lists.box,
+                lists.provider
+            )
+        );
+    }
+
+    /** 4.35: an account's categories in the same lists. `null`: none kept. */
+    async keptCategories(
+        account: string,
+        type: 'movie' | 'series'
+    ): Promise<readonly { id: string; name: string }[] | null> {
+        const lists = await this.keptTitleLists();
+        return (
+            lists &&
+            lists.kept.keptCategories(
+                lists.store,
+                { id: account, name: '' },
+                type,
+                lists.box,
+                lists.provider
+            )
+        );
+    }
+
+    private async keptTitleLists() {
+        if (!this.catalogStore && typeof indexedDB === 'undefined') return null;
+        const [kept, { store }] = await Promise.all([
+            import('./pwa-kept-title-match'),
+            this.auroraCatalogKit(),
+        ]);
+        return {
+            kept,
+            store,
+            box: kept.frenchOnlyBox(this.injector.get(SettingsStore)),
+            provider: phoneApp() ? this : undefined,
+        };
+    }
 }
 
 /** The same phase twice in a row is said once (the PC, then the provider). */

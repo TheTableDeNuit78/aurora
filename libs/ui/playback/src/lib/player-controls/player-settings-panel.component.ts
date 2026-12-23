@@ -47,7 +47,11 @@ let nextPanelId = 0;
 @Component({
     selector: 'app-player-settings-panel',
     templateUrl: './player-settings-panel.component.html',
-    styleUrl: './player-settings-panel.component.scss',
+    // The finger’s sheet (4.55) after the mouse’s, so it wins.
+    styleUrls: [
+        './player-settings-panel.component.scss',
+        './player-settings-panel-phone.scss',
+    ],
     imports: [
         HoldRepeatDirective,
         MatButtonModule,
