@@ -4,6 +4,7 @@ import {
     Signal,
     computed,
     effect,
+    forwardRef,
     inject,
     input,
     output,
@@ -13,13 +14,20 @@ import {
 import { InlinePlayerLock } from '../portal-inline-player/inline-player-lock';
 import { InlinePlayerMiniLink } from '../portal-inline-player/inline-player-mini-link';
 import { InlinePlayerPhone } from '../portal-inline-player/inline-player-phone';
+import { InlinePlayerPull } from '../portal-inline-player/inline-player-pull';
 import { segmentsEnd } from '../player-controls/controls-timeline';
 import type { PlayerTimelineSegment } from '../player-controls/player-controls.model';
+import {
+    PLAYER_LIVE_PROGRAMME,
+    type PlayerLiveProgrammeHost,
+} from '../player-controls/player-live-programme';
 import {
     LiveMiniView,
     LivePlayerProgramme,
     LivePlayerReading,
     liveMiniView,
+    programmeAfter,
+    programmeOnClock,
 } from './live-player-desktop';
 
 /** The PC mini's clock: its programme's bar and time move each second. */
@@ -58,10 +66,19 @@ export function playerPhoneMedia(): Signal<boolean> {
  * the programme on air, the channel under it, the programme's bar and time,
  * the « Direct » pill (`live-player-desktop.ts`). Changing Direct's category
  * is the same page: no mini.
+ *
+ * 5-BARRE-PROGRAMME-F5 — the big player inside it draws the programme on air
+ * on its bar (`onAir`), on a PC as on a phone.
  */
 @Directive({
     selector: '[appLivePlayerPhone]',
     exportAs: 'livePlayerPhone',
+    providers: [
+        {
+            provide: PLAYER_LIVE_PROGRAMME,
+            useExisting: forwardRef(() => LivePlayerPhoneDirective),
+        },
+    ],
     host: {
         '[class.live-player-phone]': 'active()',
         '[class.player-shell--phone]': 'active()',
@@ -79,7 +96,7 @@ export function playerPhoneMedia(): Signal<boolean> {
         '[attr.data-testid]': "mini() ? 'mini-player' : null",
     },
 })
-export class LivePlayerPhoneDirective {
+export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
     /** The stream playing; another one tapped under the mini plays big. */
     readonly stream = input('', { alias: 'appLivePlayerPhone' });
     /** The channel's name, on top of the big player. */
@@ -89,6 +106,10 @@ export class LivePlayerPhoneDirective {
     /** 4b-1 — what is on now (the guide), for the PC's mini; null: none. */
     readonly programme = input<LivePlayerProgramme | null>(null, {
         alias: 'livePlayerProgramme',
+    });
+    /** The channel's programmes: the big phone player says what comes next. */
+    readonly schedule = input<readonly LivePlayerProgramme[]>([], {
+        alias: 'livePlayerSchedule',
     });
     /** The guide's offset (minutes), as its own views shift the times. */
     readonly epgOffset = input(0, { alias: 'livePlayerEpgOffset' });
@@ -103,6 +124,17 @@ export class LivePlayerPhoneDirective {
      * the host stops its channel, as its own back does.
      */
     readonly closed = output<void>({ alias: 'livePlayerClosed' });
+
+    /** The programme on air for the big player's bar; none for an archive. */
+    readonly onAir = computed(() =>
+        this.archive()
+            ? null
+            : programmeOnClock(this.programme(), this.epgOffset())
+    );
+    /** 3.35, « Ensuite 20:55 · Météo »: what follows it, by the schedule. */
+    readonly next = computed(() =>
+        programmeAfter(this.schedule(), this.onAir(), this.epgOffset())
+    );
 
     readonly phone = new InlinePlayerPhone();
     /** Full screen on a phone: a stream, and not docked by the guide. */
@@ -140,6 +172,7 @@ export class LivePlayerPhoneDirective {
      * falls in the mini, on close and on the error card; the channel plays on.
      */
     readonly lock = new InlinePlayerLock(() => this.active() && !this.mini());
+    private readonly pull = new InlinePlayerPull(this.lock, () => this.back());
 
     private readonly now = signal(Date.now());
     private readonly reading = signal<LivePlayerReading | null>(null);
@@ -163,9 +196,11 @@ export class LivePlayerPhoneDirective {
             if (this.active()) {
                 const stopPhone = this.phone.watch(this.miniLink.element);
                 const stopLock = this.lock.watch(this.miniLink.element);
+                const stopPull = this.pull.watch(this.miniLink.element);
                 onCleanup(() => {
                     stopPhone();
                     stopLock();
+                    stopPull();
                 });
             }
         });

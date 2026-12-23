@@ -16,6 +16,12 @@ const soundTracks = {
     tracks: [{ language: 'fre', title: 'VFF' }],
     complete: false,
 };
+const programmeSearch = {
+    playlistId,
+    term: 'koh lanta',
+    nowMs: 1_766_520_000_000,
+    excludeHidden: true,
+};
 const playlist = { id: playlistId, name: 'Playlist', type: 'xtream' };
 const playlists = [playlist];
 const playlistUpdates = { name: 'Updated playlist' };
@@ -239,14 +245,29 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId },
     },
     {
+        operation: 'DB_GET_CATALOG_REVISION',
+        args: [],
+        payload: {},
+    },
+    {
         operation: 'DB_TITLES_TOLD_APART_BY_COUNTRY',
         args: [playlistId],
         payload: { playlistId },
     },
     {
+        operation: 'DB_SEARCH_PROGRAMMES',
+        args: [programmeSearch],
+        payload: programmeSearch,
+    },
+    {
         operation: 'DB_GET_CONTENT',
         args: [playlistId, 'movie'],
         payload: { playlistId, type: 'movie' },
+    },
+    {
+        operation: 'DB_GET_CONTENT',
+        args: [playlistId, 'movie', 'columns'],
+        payload: { playlistId, type: 'movie', form: 'columns' },
     },
     {
         operation: 'DB_GET_GLOBAL_RECENTLY_ADDED',
@@ -298,12 +319,13 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
     },
     {
         operation: 'DB_SEARCH_CONTENT',
-        args: [playlistId, 'matrix', ['movie'], true],
+        args: [playlistId, 'matrix', ['movie'], true, true],
         payload: {
             playlistId,
             searchTerm: 'matrix',
             types: ['movie'],
             excludeHidden: true,
+            nearly: true,
         },
     },
     {

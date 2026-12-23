@@ -10,6 +10,7 @@ import type { SerialDetailsPlaybackPositionState } from './serial-details-playba
 import type {
     SerialDetailsSeasonWatchService,
     SerialDetailsWatchScope,
+    SerialDetailsWriteQueue,
 } from './serial-details-season-watch.service';
 
 const logger = createLogger('SerialDetailsPlayback');
@@ -18,11 +19,11 @@ const logger = createLogger('SerialDetailsPlayback');
 export interface SerialDetailsWatchToggleDeps {
     readonly playbackPositions: Pick<
         PortalPlaybackPositions,
-        'savePlaybackPosition' | 'clearPlaybackPosition'
+        'savePlaybackPositionOrThrow' | 'clearPlaybackPositionOrThrow'
     >;
     readonly seasonWatch: Pick<
         SerialDetailsSeasonWatchService,
-        'handle' | 'notifyEpisode'
+        'handle' | 'notifyEpisode' | 'notifyEpisodeFailed'
     >;
     readonly state: SerialDetailsPlaybackPositionState;
     /** Playlist on screen, empty while none is current. */
@@ -33,12 +34,39 @@ export interface SerialDetailsWatchToggleDeps {
     readonly reloadStorePositions: (playlistId: string) => Promise<unknown>;
 }
 
+/** Once more after a passing failure (a locked database), as every save. */
+async function withOneRetry(write: () => Promise<void>): Promise<void> {
+    try {
+        await write();
+    } catch {
+        await write();
+    }
+}
+
 /**
- * Episode, season and series watched toggles of the series page: persists
- * the change, mirrors it into the page's position state, and pushes it back
- * to the catalog store.
+ * Episode, season and series watched toggles of the series page: shows the
+ * change at the click (5-VU-AU-CLIC-F4: the database may be busy for
+ * seconds), persists it, mirrors it into the page's position state, and
+ * pushes it back to the catalog store.
  */
 export class SerialDetailsWatchToggles {
+    /** The last write asked for, until it is over. */
+    private last: Promise<void> | null = null;
+    /**
+     * One write at a time: the last click has the last word, even when an
+     * earlier one is only written at its second try.
+     */
+    private readonly inTurn: SerialDetailsWriteQueue = (write) => {
+        const turn = this.last ? this.last.then(write) : write();
+        const over: Promise<void> = turn
+            .catch(() => undefined)
+            .then(() => {
+                if (this.last === over) this.last = null;
+            });
+        this.last = over;
+        return turn;
+    };
+
     constructor(private readonly deps: SerialDetailsWatchToggleDeps) {}
 
     async toggleEpisode(
@@ -49,30 +77,52 @@ export class SerialDetailsWatchToggles {
             return;
         }
         const seriesXtreamId = this.deps.seriesXtreamId();
-        const watched = request.nextPosition !== null;
-
-        if (request.nextPosition) {
-            await this.deps.playbackPositions.savePlaybackPosition(
-                playlistId,
-                request.nextPosition
-            );
-            this.deps.state.update(request.nextPosition);
-        } else {
-            await this.deps.playbackPositions.clearPlaybackPosition(
-                playlistId,
-                request.contentXtreamId,
-                'episode'
-            );
-            this.deps.state.remove(request.contentXtreamId);
-        }
-        // Said once written, as the old sheet did (SeriesDetailPage.tsx:
-        // 607-627) — a failed write rejects before this line — and only
-        // while the same series is on screen, like the season's batch.
-        if (
+        const stillCurrent = () =>
             this.deps.playlistId() === playlistId &&
-            this.deps.seriesXtreamId() === seriesXtreamId
-        ) {
-            this.deps.seasonWatch.notifyEpisode(watched);
+            this.deps.seriesXtreamId() === seriesXtreamId;
+        const { playbackPositions, state } = this.deps;
+        const next = request.nextPosition;
+        const written = state.click([[request.contentXtreamId, next]]);
+
+        // The strict writes: the plain ones log a failure and resolve, and
+        // the row then said « vu » for a mark that was never saved.
+        try {
+            await this.inTurn(() =>
+                withOneRetry(() =>
+                    next
+                        ? playbackPositions.savePlaybackPositionOrThrow(
+                              playlistId,
+                              next
+                          )
+                        : playbackPositions.clearPlaybackPositionOrThrow(
+                              playlistId,
+                              request.contentXtreamId,
+                              'episode'
+                          )
+                )
+            );
+            // Too late, it would land among the next series' rows.
+            if (stillCurrent()) {
+                if (next) state.update(next);
+                else state.remove(request.contentXtreamId);
+            }
+        } catch (error) {
+            // Nothing was confirmed persisted: the row is given back, and
+            // the page says so, as for a film or a season.
+            logger.error('Episode watched toggle failed', error);
+            if (stillCurrent()) {
+                this.deps.seasonWatch.notifyEpisodeFailed();
+            }
+            return;
+        } finally {
+            written();
+        }
+
+        // Said once written, as the old sheet did (SeriesDetailPage.tsx:
+        // 607-627), and only while the same series is on screen, like the
+        // season's batch.
+        if (stillCurrent()) {
+            this.deps.seasonWatch.notifyEpisode(next !== null);
         }
         await this.refreshStorePositions(playlistId);
     }
@@ -90,7 +140,8 @@ export class SerialDetailsWatchToggles {
             () =>
                 this.deps.playlistId() === playlistId &&
                 this.deps.seriesXtreamId() === seriesXtreamId,
-            scope
+            scope,
+            this.inTurn
         );
         if (persisted) {
             await this.refreshStorePositions(playlistId);

@@ -2,7 +2,7 @@ name: 'Aurora — tous les essais'
 
 # Aurora est fondé sur IPTVnator (licence MIT, voir LICENSE.md ; le nom et le logo d'IPTVnator ne sont pas les nôtres :
 # TRADEMARK.md). Ce dépôt est un instantané du code : `master` (après chaque passage et la nuit) et la branche de chaque
-# fenêtre qui code, f1 à f5 (son travail, avant master) ; chaque envoi rejoue ici TOUS les essais (lint, types, jest,
+# fenêtre qui code, f1 à f8 (son travail, avant master) ; chaque envoi rejoue ici TOUS les essais (lint, types, jest,
 # les e2e web et Electron) sur les serveurs de GitHub, à la place du PC.
 # Adapté de .github/workflows/e2e-tests.yaml d'IPTVnator : Windows seul (l'app tourne sous Windows, et les captures de
 # référence des e2e web sont celles de win32), et plus de tranches pour Electron (103 min d'un bout à l'autre à 1 worker).
@@ -20,6 +20,9 @@ on:
             - f3
             - f4
             - f5
+            - f6
+            - f7
+            - f8
     workflow_dispatch:
 
 # Un envoi par tâche passée (C621 C, Hugo, 22 déc. 2026 à 00:12) : chaque instantané garde SON run entier, jamais annulé par
@@ -27,7 +30,7 @@ on:
 # un à la fois, dans l'ordre (queue: max, jusqu'à 100 en file — docs.github.com, « Control the concurrency of workflows
 # and jobs », lu le 22 déc. 2026 à 00:11).
 concurrency:
-    group: ${{ github.workflow }}-${{ github.ref }}${{ (startsWith(github.event.head_commit.message, 'Voie courte') || startsWith(github.event.head_commit.message, 'Releve')) && format('-voie-{0}', github.sha) || '' }}
+    group: ${{ github.workflow }}-${{ github.ref }}${{ (startsWith(github.event.head_commit.message, 'Voie courte') || startsWith(github.event.head_commit.message, 'Avant envoi') || startsWith(github.event.head_commit.message, 'Releve')) && format('-voie-{0}', github.sha) || '' }}
     queue: max
 
 permissions:
@@ -51,12 +54,15 @@ jobs:
         outputs:
             verts: ${{ steps.partage.outputs.verts }}
             fausses: ${{ steps.partage.outputs.fausses }}
+            petits: ${{ steps.partage.outputs.petits }}
         steps:
             - uses: actions/checkout@v7
 
             - name: Partager les essais et les défauts entre les machines
               id: partage
-              run: node .github/scripts/aurora-voie-courte.mjs repartir >> "$GITHUB_OUTPUT"
+              run: |
+                  node .github/scripts/aurora-voie-courte.mjs repartir >> "$GITHUB_OUTPUT"
+                  node .github/scripts/aurora-petits.mjs repartir >> "$GITHUB_OUTPUT"
 
     voie-verts:
         name: Voie courte, essais ${{ matrix.groupe.nom }}
@@ -121,6 +127,22 @@ jobs:
 
             - name: Chaque essai une fois, sans reprise
               run: node .github/scripts/aurora-voie-courte.mjs verts
+
+            - name: Les images demandées, 1 sur 4
+              if: ${{ !cancelled() }}
+              run: node .github/scripts/aurora-voie-courte.mjs images 1
+
+            - name: Les images demandées, 2 sur 4
+              if: ${{ !cancelled() }}
+              run: node .github/scripts/aurora-voie-courte.mjs images 2
+
+            - name: Les images demandées, 3 sur 4
+              if: ${{ !cancelled() }}
+              run: node .github/scripts/aurora-voie-courte.mjs images 3
+
+            - name: Les images demandées, 4 sur 4
+              if: ${{ !cancelled() }}
+              run: node .github/scripts/aurora-voie-courte.mjs images 4
 
     voie-fausses:
         name: Voie courte, défauts ${{ matrix.groupe.nom }}
@@ -188,12 +210,79 @@ jobs:
             - name: Chaque défaut posé, son essai doit tomber
               run: node .github/scripts/aurora-voie-courte.mjs fausses
 
+            - name: Les images demandées, 1 sur 4
+              if: ${{ !cancelled() }}
+              run: node .github/scripts/aurora-voie-courte.mjs images 1
+
+            - name: Les images demandées, 2 sur 4
+              if: ${{ !cancelled() }}
+              run: node .github/scripts/aurora-voie-courte.mjs images 2
+
+            - name: Les images demandées, 3 sur 4
+              if: ${{ !cancelled() }}
+              run: node .github/scripts/aurora-voie-courte.mjs images 3
+
+            - name: Les images demandées, 4 sur 4
+              if: ${{ !cancelled() }}
+              run: node .github/scripts/aurora-voie-courte.mjs images 4
+
+    # LES PETITS ESSAIS (5-PETITS-ESSAIS-SUR-GITHUB-F1, 22 déc. 2026) : une demande « petits » d'une fenêtre, avec son code pas encore commité —
+    # ses fichiers d'essais jest sans défaut, chaque défaut posé (l'essai nommé doit tomber), prettier, eslint et les types.
+    voie-petits:
+        name: Voie courte, petits ${{ matrix.groupe.nom }}
+        needs: demande
+        if: ${{ needs.demande.outputs.petits != '[]' }}
+        runs-on: windows-latest
+        timeout-minutes: 45
+        strategy:
+            fail-fast: false
+            matrix:
+                groupe: ${{ fromJSON(needs.demande.outputs.petits) }}
+        env:
+            GROUPE: ${{ toJSON(matrix.groupe) }}
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              run: pnpm install --frozen-lockfile
+
+            # Le paquet « electron » télécharge son programme au premier lancement : deux essais partis ensemble le décompressaient au
+            # même endroit, l'un lançait ce que l'autre réécrivait encore, et ce tour-là tombait (runs n° 27, 28 et 30 ; la course
+            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Raté, il est retenté 4 fois, espacées (run n° 47).
+            - name: Poser Electron, une fois, avant les essais
+              if: ${{ matrix.groupe.sorte != 'formes' }}
+              shell: bash
+              run: |
+                  for attente in 0 5 15 30 60; do
+                    sleep "$attente"
+                    if pnpm exec install-electron > pose-electron.txt 2>&1; then exit 0; fi
+                    cat pose-electron.txt
+                  done
+                  echo "::error title=Electron pas posé::$(head -c 400 pose-electron.txt | tr '\r\n' '  ')"
+                  exit 1
+
+            - name: Install Chromium
+              if: ${{ matrix.groupe.navigateur }}
+              run: pnpm exec playwright install chromium
+
+            - name: Jouer les petits essais
+              run: node .github/scripts/aurora-petits.mjs jouer
+
     # LE PARTAGE DES E2E (3O-GITHUB-TRANCHES-PAR-TEMPS-F2, 22 déc. 2026) : « --shard » coupe au nombre d'essais, et au run n° 3 une
     # machine Electron finissait en 10 min 33, une autre en 15 min 59. Ici chaque fichier pèse son temps du run d'avant (gardé dans le
     # cache par le job « temps-e2e »), une seule fois pour toutes les machines : aucun fichier perdu ni joué deux fois.
     partage-e2e:
         name: Partage des e2e
-        if: ${{ !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Releve') }}
+        if: ${{ !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Avant envoi') && !startsWith(github.event.head_commit.message, 'Releve') }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         outputs:
@@ -229,6 +318,7 @@ jobs:
     verifs:
         name: Lint et types
         needs: depart
+        if: ${{ !cancelled() && needs.depart.result == 'success' }}
         runs-on: windows-latest
         timeout-minutes: 60
         steps:
@@ -290,11 +380,52 @@ jobs:
                   fi
                   exit $c
 
+    # AVANT ENVOI (3O-GITHUB-PASSAGE-AVANT-ENVOI-F2, 22 déc. 2026 ; Hugo #274 : « le but est de faire tourner un maximum de lourd sur
+    # GitHub. Même si ça prend plus de temps, je m'en fous. ») : un commit « Avant envoi … » (instantane.sh --avant-envoi) joue ce que le
+    # PC vérifiait avant d'envoyer une tâche : lint, types, jest entier, et ce job. Aucun e2e : ils jouent sur master et la nuit.
+    controles:
+        name: Contrôles d'avant envoi
+        if: ${{ startsWith(github.event.head_commit.message, 'Avant envoi') }}
+        runs-on: windows-latest
+        timeout-minutes: 60
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              id: install
+              run: pnpm install --frozen-lockfile
+
+            - name: Build de production et cliquet des octets
+              if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+              shell: bash
+              run: |
+                  c=0; { pnpm exec nx run web:build --configuration=production --output-style=static && pnpm run perf:initial-bytes:check; } > verif.txt 2>&1 || c=$?
+                  cat verif.txt
+                  if [ "$c" -ne 0 ]; then
+                      l=$( { sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE 'error|ERROR|FAIL|initialBytes' || true; } | head -60 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
+                      echo "::error title=Build et cliquet des octets::${l:-aucune ligne reconnue : le journal du job (connecté)}"
+                  fi
+                  exit $c
+
+            - name: Les contrôles d'IPTVnator
+              if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+              run: node .github/scripts/aurora-controles.mjs
+
     # Jest sur 4 machines : seul, il prenait 24 min des 31 du run n° 3. Le partage se fait par projet
     # (.github/scripts/aurora-tranche-jest.mjs dit pourquoi) ; la liste vient de nx à chaque fois : un projet neuf entre seul.
     jest:
         name: Jest (${{ matrix.shard }}/4)
         needs: depart
+        if: ${{ !cancelled() && needs.depart.result == 'success' }}
         runs-on: windows-latest
         timeout-minutes: 45
         strategy:
@@ -323,6 +454,8 @@ jobs:
 
             - name: Jest, une tranche des projets
               shell: bash
+              env:
+                  AVANT_ENVOI: ${{ startsWith(github.event.head_commit.message, 'Avant envoi') }}
               run: |
                   # le dossier temporaire sur le disque du code (D:), comme sur un PC à un seul disque : downloads.events.spec.ts:468
                   export TEMP="$RUNNER_TEMP" TMP="$RUNNER_TEMP"
@@ -336,9 +469,12 @@ jobs:
                   fi
                   echo "projets : $p"
                   # l'ordre mélangé, comme la nuit du PC (jest-tout.sh ; Hugo #939) ; la graine est le numéro du run, le même ordre se rejoue
+                  # sauf avant un envoi : l'ordre écrit, comme le passage du PC (au n° 64, un essai qui dépendait de l'ordre, sans lien avec la
+                  # tâche, l'aurait bloquée ; le run entier de la nuit les trouve)
                   g=${{ github.run_number }}
-                  echo "ordre mélangé, graine $g"
-                  NODE_OPTIONS="--test-randomize --test-random-seed=$g" pnpm exec nx run-many --target=test --projects="$p" --parallel=3 --output-style=static -- --randomize --seed=$g > verif.txt 2>&1 || c=$?
+                  o="--test-randomize --test-random-seed=$g"; m="-- --randomize --seed=$g"
+                  if [ "$AVANT_ENVOI" = true ]; then o=; m=; echo "l'ordre écrit"; else echo "ordre mélangé, graine $g"; fi
+                  NODE_OPTIONS="$o" pnpm exec nx run-many --target=test --projects="$p" --parallel=3 --output-style=static $m > verif.txt 2>&1 || c=$?
                   cat verif.txt
                   if [ "$c" -ne 0 ]; then
                       # Au run n° 3, les 80 lignes gardées n'étaient que « ● Console » et des bilans tout verts, aucun FAIL :
@@ -354,7 +490,7 @@ jobs:
     electron-e2e:
         name: Electron E2E (${{ matrix.tranche.nom }})
         needs: partage-e2e
-        if: ${{ !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Releve') }}
+        if: ${{ !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Avant envoi') && !startsWith(github.event.head_commit.message, 'Releve') }}
         runs-on: windows-latest
         timeout-minutes: 60
         env:
@@ -512,7 +648,7 @@ jobs:
 
     releve-jest:
         name: Relevé, jest
-        if: ${{ startsWith(github.event.head_commit.message, 'Releve') && !startsWith(github.event.head_commit.message, 'Releve web') }}
+        if: ${{ startsWith(github.event.head_commit.message, 'Releve') && !startsWith(github.event.head_commit.message, 'Releve web') && !startsWith(github.event.head_commit.message, 'Releve parcours') && !startsWith(github.event.head_commit.message, 'Releve mobile') }}
         runs-on: windows-latest
         timeout-minutes: 40
         steps:
@@ -546,7 +682,7 @@ jobs:
                   [ -z "$d" ] || echo "::error title=Jest, les messages::$d"
                   exit $c
     # LE RELEVÉ WEB (la 2, 22 déc. 2026) : les e2e web joués de quatre façons sur la même machine — le serveur de développement, l'app
-    # construite, la trace légère à la 1re chute, deux essais à la fois —, 3 tours chacune. Cinq machines au plus : les autres lots passent.
+    # construite, la trace légère à la 1re chute, deux essais à la fois —, 3 tours chacune. Dix machines au plus : les autres lots passent.
     releve-web-partage:
         name: Relevé web, le partage
         if: ${{ startsWith(github.event.head_commit.message, 'Releve web') }}
@@ -575,7 +711,7 @@ jobs:
         timeout-minutes: 180
         strategy:
             fail-fast: false
-            max-parallel: 5
+            max-parallel: 10
             matrix:
                 tranche: ${{ fromJSON(needs.releve-web-partage.outputs.web) }}
         env:
@@ -600,12 +736,276 @@ jobs:
 
             - name: Les quatre façons, trois tours
               run: node .github/scripts/aurora-releve-web.mjs jouer
+    # LE RELEVÉ DES PARCOURS (la 2, 22 déc. 2026, pour la 3) : « pnpm run perf:journeys » joué là-bas — des appels, des changements de
+    # page, des requêtes, jamais des ms —, sous Windows, où les références ont été prises. instantane.sh --releve=parcours.
+    releve-parcours:
+        name: Relevé, les parcours
+        if: ${{ startsWith(github.event.head_commit.message, 'Releve parcours') }}
+        runs-on: windows-latest
+        timeout-minutes: 60
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Poser Electron, une fois, avant les parcours
+              shell: bash
+              run: |
+                  for attente in 0 5 15 30 60; do
+                    sleep "$attente"
+                    if pnpm exec install-electron > pose-electron.txt 2>&1; then exit 0; fi
+                    cat pose-electron.txt
+                  done
+                  echo "::error title=Electron pas posé::$(head -c 400 pose-electron.txt | tr '\r\n' '  ')"
+                  exit 1
+
+            - name: Le curseur de Windows, hors de la fenêtre de l'app
+              shell: powershell
+              run: |
+                  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+                  $e = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+                  [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(($e.Right - 1), ($e.Bottom - 1))
+
+            - name: Les parcours et leur cliquet
+              run: node .github/scripts/aurora-releve-parcours.mjs
+    # L'APP MOBILE (la 2, 22 déc. 2026 ; APK-MOBILE.md, 1.9 et 1.14) : construite sous Linux, puis posée, ouverte, essayée et mise à jour sur
+    # deux téléphones simulés sans fenêtre. instantane.sh --releve=mobile. Signée par la clé d'essai publique du modèle : jamais la vraie.
+    mobile-app:
+        name: App mobile, la fabrication
+        if: ${{ startsWith(github.event.head_commit.message, 'Releve mobile') }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 40
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              run: pnpm install --frozen-lockfile --ignore-scripts
+
+            - name: Java 17
+              uses: actions/setup-java@v6
+              with:
+                  distribution: temurin
+                  java-version: '17'
+
+            # garde les bibliothèques d'un run à l'autre, et vérifie gradle-wrapper.jar contre les sommes publiées par Gradle
+            - name: Gradle
+              uses: gradle/actions/setup-gradle@v6
+              with:
+                  # d'office, seule la branche par défaut garde quelque chose : f2 reprenait tout à Maven à chaque run, jusqu'au refus (429, 22 déc.)
+                  cache-read-only: false
+
+            - name: La page, les suites Java, trois versions de l'app
+              env:
+                  AVEC_GOOGLE: ${{ startsWith(github.event.head_commit.message, 'Releve mobile avec google') }}
+              run: node .github/scripts/aurora-mobile.mjs batir
+
+            - name: Donner l'app aux téléphones simulés
+              if: ${{ !cancelled() }}
+              uses: actions/upload-artifact@v7
+              with:
+                  name: app-mobile
+                  path: dist/mobile
+                  if-no-files-found: error
+                  retention-days: 7
+
+    # Un essai Node ou Java rouge n'empêche pas de voir l'app s'ouvrir : seule l'app pas construite arrête ce job (rien à prendre).
+    mobile-essais:
+        name: App mobile, Android ${{ matrix.android }}
+        needs: mobile-app
+        if: ${{ !cancelled() && startsWith(github.event.head_commit.message, 'Releve mobile') }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 40
+        strategy:
+            fail-fast: false
+            matrix:
+                android: ['36', '37.0']
+        env:
+            ANDROID_USER_HOME: /home/runner/.android
+            ANDROID_AVD_HOME: /home/runner/.android/avd
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Prendre l'app
+              uses: actions/download-artifact@v7
+              with:
+                  name: app-mobile
+                  path: dist/mobile
+
+            # l'installation des paquets et le téléphone simulé n'ont rien en commun : ensemble
+            - name: Ouvrir le téléphone simulé
+              shell: bash
+              env:
+                  IMAGE: system-images;android-${{ matrix.android }};google_apis;x86_64
+              run: |
+                  pnpm install --frozen-lockfile > install.txt 2>&1 & INSTALL=$!
+                  echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+                  sudo udevadm control --reload-rules
+                  sudo udevadm trigger --name-match=kvm
+                  mkdir -p "$ANDROID_AVD_HOME"
+                  B="$ANDROID_HOME/cmdline-tools/latest/bin"; ADB="$ANDROID_HOME/platform-tools/adb"
+                  tomber() { echo "::error title=Mobile téléphone simulé ${{ matrix.android }} - PANNE::$1 $(tail -c 1800 "$2" | sed 's/%/%25/g' | tr -d '\r' | awk 'BEGIN { ORS = "%0A" } { print }')"; exit 2; }
+                  { yes 2> /dev/null || true; } | "$B/sdkmanager" --licenses > licences.txt 2>&1 || true
+                  "$B/sdkmanager" emulator platform-tools "$IMAGE" > sdk.txt 2>&1 || tomber "l'image ne s'installe pas :" sdk.txt
+                  echo no | "$B/avdmanager" create avd -n aurora -k "$IMAGE" -d pixel_7 --force > avd.txt 2>&1 || tomber "le téléphone ne se crée pas :" avd.txt
+                  nohup "$ANDROID_HOME/emulator/emulator" -avd aurora -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 -cores 4 -camera-back none -camera-front none > emulateur.txt 2>&1 &
+                  EMU=$!
+                  for i in $(seq 1 150); do
+                    if [ "$("$ADB" -s emulator-5554 shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; then break; fi
+                    kill -0 "$EMU" 2> /dev/null || tomber "il s'est fermé :" emulateur.txt
+                    if [ "$i" = 150 ]; then tomber "pas ouvert en 5 min :" emulateur.txt; fi
+                    sleep 2
+                  done
+                  echo "::notice title=Mobile téléphone simulé ${{ matrix.android }}::ouvert $SECONDS s après le début"
+                  for s in window_animation_scale transition_animation_scale animator_duration_scale; do "$ADB" shell settings put global "$s" 0; done
+                  "$ADB" shell svc power stayon true; "$ADB" shell wm dismiss-keyguard
+                  wait "$INSTALL" || tomber "l'installation des paquets :" install.txt
+
+            - name: Poser l'app, l'ouvrir, l'essayer
+              id: essayer
+              run: node .github/scripts/aurora-mobile.mjs essayer emulator-5554
+
+            - name: Les essais écrits avec l'app
+              if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' }}
+              # l'essai des mises à jour (android-page-update.mjs) fabrique ses versions avec le JDK 17
+              run: |
+                  export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+                  node .github/scripts/aurora-mobile.mjs essais emulator-5554
+
+            - name: La mettre à jour, ses données gardées
+              if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' }}
+              run: node .github/scripts/aurora-mobile.mjs mises-a-jour emulator-5554
+
+            - name: Les écrans, 1 sur 4
+              if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' }}
+              run: node .github/scripts/aurora-mobile.mjs images 1
+
+            - name: Les écrans, 2 sur 4
+              if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' }}
+              run: node .github/scripts/aurora-mobile.mjs images 2
+
+            - name: Les écrans, 3 sur 4
+              if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' }}
+              run: node .github/scripts/aurora-mobile.mjs images 3
+
+            - name: Les écrans, 4 sur 4
+              if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' }}
+              run: node .github/scripts/aurora-mobile.mjs images 4
+
+            # à la demande (--releve=mobile-mesures) : cinq minutes de plus, qui ne refusent rien
+            - name: Les mesures
+              if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' && startsWith(github.event.head_commit.message, 'Releve mobile avec mesures') }}
+              run: node .github/scripts/aurora-mobile.mjs mesures emulator-5554
+
+    # L'ANALYSE DE GOOGLE (1.11 ; --releve=mobile-google) : le téléphone qui a Google Play ne se met pas en root, il ne sert qu'à poser l'app.
+    mobile-google:
+        name: App mobile, l'analyse de Google
+        needs: mobile-app
+        if: ${{ !cancelled() && startsWith(github.event.head_commit.message, 'Releve mobile avec google') }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        env:
+            ANDROID_USER_HOME: /home/runner/.android
+            ANDROID_AVD_HOME: /home/runner/.android/avd
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Prendre l'app
+              uses: actions/download-artifact@v7
+              with:
+                  name: app-mobile
+                  path: dist/mobile
+
+            # l'installation des paquets et le téléphone simulé n'ont rien en commun : ensemble
+            - name: Ouvrir le téléphone simulé
+              shell: bash
+              env:
+                  IMAGE: system-images;android-36;google_apis_playstore;x86_64
+              run: |
+                  pnpm install --frozen-lockfile > install.txt 2>&1 & INSTALL=$!
+                  echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+                  sudo udevadm control --reload-rules
+                  sudo udevadm trigger --name-match=kvm
+                  mkdir -p "$ANDROID_AVD_HOME"
+                  B="$ANDROID_HOME/cmdline-tools/latest/bin"; ADB="$ANDROID_HOME/platform-tools/adb"
+                  tomber() { echo "::error title=Mobile téléphone simulé 36 avec Google Play - PANNE::$1 $(tail -c 1800 "$2" | sed 's/%/%25/g' | tr -d '\r' | awk 'BEGIN { ORS = "%0A" } { print }')"; exit 2; }
+                  { yes 2> /dev/null || true; } | "$B/sdkmanager" --licenses > licences.txt 2>&1 || true
+                  "$B/sdkmanager" emulator platform-tools "$IMAGE" > sdk.txt 2>&1 || tomber "l'image ne s'installe pas :" sdk.txt
+                  echo no | "$B/avdmanager" create avd -n aurora -k "$IMAGE" -d pixel_7 --force > avd.txt 2>&1 || tomber "le téléphone ne se crée pas :" avd.txt
+                  nohup "$ANDROID_HOME/emulator/emulator" -avd aurora -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 -cores 4 -camera-back none -camera-front none > emulateur.txt 2>&1 &
+                  EMU=$!
+                  for i in $(seq 1 150); do
+                    if [ "$("$ADB" -s emulator-5554 shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; then break; fi
+                    kill -0 "$EMU" 2> /dev/null || tomber "il s'est fermé :" emulateur.txt
+                    if [ "$i" = 150 ]; then tomber "pas ouvert en 5 min :" emulateur.txt; fi
+                    sleep 2
+                  done
+                  echo "::notice title=Mobile téléphone simulé 36 avec Google Play::ouvert $SECONDS s après le début"
+                  for s in window_animation_scale transition_animation_scale animator_duration_scale; do "$ADB" shell settings put global "$s" 0; done
+                  "$ADB" shell svc power stayon true; "$ADB" shell wm dismiss-keyguard
+                  wait "$INSTALL" || tomber "l'installation des paquets :" install.txt
+
+            - name: La poser à la main, depuis « Fichiers »
+              id: analyse
+              run: node .github/scripts/aurora-mobile.mjs analyse emulator-5554
+
+            - name: Les écrans, 1 sur 4
+              if: ${{ !cancelled() && steps.analyse.conclusion != 'skipped' }}
+              run: node .github/scripts/aurora-mobile.mjs images 1
+
+            - name: Les écrans, 2 sur 4
+              if: ${{ !cancelled() && steps.analyse.conclusion != 'skipped' }}
+              run: node .github/scripts/aurora-mobile.mjs images 2
+
+            - name: Les écrans, 3 sur 4
+              if: ${{ !cancelled() && steps.analyse.conclusion != 'skipped' }}
+              run: node .github/scripts/aurora-mobile.mjs images 3
+
+            - name: Les écrans, 4 sur 4
+              if: ${{ !cancelled() && steps.analyse.conclusion != 'skipped' }}
+              run: node .github/scripts/aurora-mobile.mjs images 4
     # FIN DU RELEVÉ
 
     web-e2e:
         name: Web E2E Chromium (${{ matrix.tranche.nom }})
         needs: partage-e2e
-        if: ${{ !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Releve') }}
+        if: ${{ !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Avant envoi') && !startsWith(github.event.head_commit.message, 'Releve') }}
         runs-on: windows-latest
         timeout-minutes: 60
         strategy:
@@ -630,12 +1030,16 @@ jobs:
             - name: Install Chromium
               run: pnpm exec playwright install chromium
 
+            # Les e2e web sur l'app construite, comme la reçoit le téléphone ; ses variables passent à l'étape d'après.
+            - name: Bâtir l'app pour les e2e
+              run: node .github/scripts/aurora-app-construite.mjs
+
             - name: Run Web E2E Tests
               id: e2e
               env:
                   # en entier : la cible e2e tourne dans apps/web-e2e, un chemin relatif y écrirait, hors de l'artefact
                   PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/dist/test-results/web-e2e/results.json
-              run: pnpm nx run web-e2e:e2e --output-style=static -- ${{ matrix.tranche.fichiers }} --project=chromium --shuffle=${{ github.run_number }} --reporter=list,github,json
+              run: pnpm nx run web-e2e:e2e --output-style=static -- ${{ matrix.tranche.fichiers }} --project=chromium --config=playwright.releve.config.ts --shuffle=${{ github.run_number }} --reporter=list,github,json
 
             # Pour le partage du prochain run ; un fichier de la tranche qui n'a pas joué rend ce job rouge.
             - name: Relever le temps de chaque fichier
@@ -704,7 +1108,7 @@ jobs:
         name: E2E du téléphone relié au PC
         # un long : 10 min 50 s ; né avec les courts, il finissait le run (n° 47 et n° 53). Un partage tombé ne le retient pas.
         needs: partage-e2e
-        if: ${{ !cancelled() && !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Releve') }}
+        if: ${{ !cancelled() && !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Avant envoi') && !startsWith(github.event.head_commit.message, 'Releve') }}
         runs-on: windows-latest
         timeout-minutes: 60
         env:
@@ -752,46 +1156,3 @@ jobs:
               if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
               shell: bash
               run: node .github/scripts/aurora-tranche-e2e.mjs dire dist/test-results/electron-backend-e2e/results.json telephone 1/1
-
-    # pwa-styles.e2e.ts se saute sans l'app construite (IPTVNATOR_E2E_STATIC_PWA) : la nuit du PC le jouait à part, ici personne.
-    pwa-construite-e2e:
-        name: E2E de l'app construite
-        needs: depart
-        runs-on: windows-latest
-        timeout-minutes: 30
-        steps:
-            - uses: actions/checkout@v7
-
-            - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
-
-            - name: Setup Node.js
-              uses: actions/setup-node@v7
-              with:
-                  node-version-file: '.nvmrc'
-                  cache: 'pnpm'
-
-            - name: Install Dependencies
-              run: pnpm install --frozen-lockfile
-
-            - name: Install Chromium
-              run: pnpm exec playwright install chromium
-
-            - name: Build de l'app (web:build:pwa)
-              run: pnpm exec nx run web:build:pwa --output-style=static
-
-            - name: Run PWA E2E
-              id: e2e
-              env:
-                  IPTVNATOR_E2E_STATIC_PWA: '1'
-                  PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/dist/test-results/web-e2e/results.json
-              run: pnpm nx run web-e2e:e2e --output-style=static -- src/pwa-styles.e2e.ts --project=chromium --reporter=list,github,json
-
-            - name: Dire les e2e joués, et aucun sauté
-              if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
-              shell: bash
-              run: |
-                  node .github/scripts/aurora-tranche-e2e.mjs dire dist/test-results/web-e2e/results.json pwa 1/1 | tee dit.txt
-                  grep -q "pwa-styles.e2e.ts" dit.txt && exit 0
-                  echo "::error title=Un e2e sauté::pwa-styles.e2e.ts s'est encore sauté : sa variable n'a pas pris"
-                  exit 1

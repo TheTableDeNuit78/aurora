@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-catalog-answers.ts b/apps/electron-backend/src/app/database/operations/xtream-catalog-answers.ts
+--- a/apps/electron-backend/src/app/database/operations/xtream-catalog-answers.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-catalog-answers.ts
+@@ -62,7 +62,7 @@ const ROWS_PER_COMMIT_APART = 1000;
+  * makes the other writer try again after 1, 2, 5, 10… ms, and without one the
+  * base would almost never be open at that moment.
+  */
+-const PAUSE_APART_MS = 10;
++const PAUSE_APART_MS = 0;
+ 
+ /** The same control, for an update written while the clicks write too. */
+ export function besideTheClicks(control: OperationControl): OperationControl {

@@ -42,17 +42,17 @@ Core implementation:
 │  Continue Watching · See all →                                      │
 │  [poster][poster][poster][poster] →→                                │
 ├─────────────────────────────────────────────────────────────────────┤
-│  Live now on your favorites · See all →                             │
+│  Recently watched live TV · See all →                               │
 │  [channel][channel][channel][channel] →→                            │
 ├─────────────────────────────────────────────────────────────────────┤
-│  Recently watched live TV · See all →                               │
+│  This week in your series (TMDB, opt-in)                            │
+│  [poster][poster][poster] →→                                        │
+├─────────────────────────────────────────────────────────────────────┤
+│  Live now on your favorites · See all →                             │
 │  [channel][channel][channel][channel] →→                            │
 ├─────────────────────────────────────────────────────────────────────┤
 │  Favorite movies & series · See all →                               │
 │  [poster][poster][poster][poster] →→                                │
-├─────────────────────────────────────────────────────────────────────┤
-│  Recently Used Sources · See all →                                  │
-│  [tile][tile][tile][tile] →→                                        │
 ├─────────────────────────────────────────────────────────────────────┤
 │  Recently Added on Xtream (aggregated across providers)             │
 │  [poster][poster][poster] →→                                        │
@@ -216,6 +216,18 @@ all, and none inside the hero.
    the ids or order of `items` change. Hosts rebuild card objects on every
    clock tick (live progress), and such a rebuild must not
    move a rail the user scrolled.
+   A rail first builds the cards the window can show, and the others right
+   after the page's first image (`dashboard-rail-first-cards.ts`): an
+   `aria-hidden` spacer keeps their width and the meta line keeps the rail's
+   height meanwhile, so nothing moves. "Continue watching" on a PC builds all
+   its cards at once: its titles take one line or two, with no room kept. So
+   does a rail left scrolled sideways, when it comes back. The card widths
+   that file counts with are the sheets' own; its spec reads the sheets.
+   When Home opens again, a rail that stood under the window at the last
+   visit builds one card first, which alone gives it its height: an
+   `IntersectionObserver` notes each rail's place in the page, and
+   `WorkspaceScrollMemoryService.openingTop()` tells how far down a Back
+   opens it.
 3. Chevron buttons fade in on hover (desktop only via `@media (hover: none)`).
    Edge fades follow the chevrons' visibility. The track bleeds
    `--rail-bleed` past the viewport on every side so card focus rings and
@@ -250,7 +262,11 @@ all, and none inside the hero.
        `continueWatchingSettled()`. A movie stays until its position reaches
        `PORTAL_WATCHED_PROGRESS_PERCENT` (`isPortalPlaybackWatched`). The
        threshold is 90%, the Plex/Jellyfin/Emby/Kodi default, so stopping
-       during the end credits finishes a title, as does "Mark watched". That
+       during the end credits finishes a title, as does "Mark watched". The
+       row changes at the click, before the write
+       (`withDashboardPlaybackPosition` lays the watched row over the ones
+       read): a movie leaves, a series goes on with its next episode, and a
+       refused write gives the card back with a message. That
        command clears inherited player session metadata and carries explicit
        `mark-watched` intent through the shared playback-position boundary, so
        consented activity reaches the server. Shared-activity invalidation
@@ -358,6 +374,13 @@ all, and none inside the hero.
        from `formatRemainingLabel`), and the row is not rendered when both are
        absent. The hero subtitle is the source name alone, through
        `playlistDisplayLabel`.
+       A series of his history the provider added an episode to since says so
+       on its poster (idea 76), and comes back to the row even when all he
+       had of it was watched, until he starts that episode or one after it,
+       two weeks at most: `NewEpisodesService`
+       (`libs/portal/shared/data-access`), filled after each catalog update
+       by `apps/web/src/app/xtream-new-episodes.ts`, which asks the provider
+       only for the series whose own date moved.
     3. `liveFavoriteCardsEnriched` and `recentLiveCardsEnriched` — two
        independent rails (`dashboard-live-favorites-rail` and
        `dashboard-recent-live-rail`); there is no fallback from one to the
@@ -444,7 +467,7 @@ all, and none inside the hero.
           slot; a refresh keeps the previous answer on screen.
     4. `xtreamRecentlyAddedCards` — maps `xtreamRecentlyAddedMovies()` and
        `xtreamRecentlyAddedSeries()` to the two rails' cards. Aggregates
-       newly added VOD and series across *all* Xtream playlists via
+       newly added VOD and series across _all_ Xtream playlists via
        `DashboardDataService.reloadXtreamRecentlyAddedItems()`,
        which calls `getGlobalRecentlyAdded('all', limit, 'xtream')` with the
        DB-level `playlists.type = 'xtream'` filter. The rail is Electron-only
@@ -476,10 +499,19 @@ all, and none inside the hero.
        titles (the old global-search address, redirected since R3).
        Contracts: `docs/architecture/tmdb-metadata-enrichment.md`
        ("Dashboard Integration").
+    6. `upcoming.cards` — « This week in your series » (idea 77,
+       `injectDashboardUpcoming` in `rails/dashboard-upcoming.ts`): the
+       episodes TMDB announces within seven days for the series of his
+       history and favorites, by day. Drawn from what was known when the page
+       opened, once both lists are read; the days asked meanwhile, after the
+       page's own reads, show at the next visit. A page left open overnight
+       starts again from the new day once Aurora is back in front.
 3. `DashboardDataService` is passive on construction. The dashboard feature
    owns the initial reloads for recent items, favorites, and Xtream recently
    added rows on page entry.
-4. No dashboard-local `Layout` state, no localStorage keys, no migrations.
+4. No dashboard-local `Layout` state, no localStorage keys (the days TMDB
+   announced, kept by `DashboardUpcomingService`, are answers, not a
+   layout), no migrations.
    Per-rail visibility is the one persisted preference, and it lives in the
    global settings store (`Settings.dashboardRails`), not in a
    dashboard-owned layout blob.

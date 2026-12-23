@@ -29,12 +29,17 @@ export interface VodPlaybackParts {
      * the relay's last resort (3R-REPRISE-BANDEAU-ABSENT).
      */
     readonly savedLengthSeconds?: number;
+    /**
+     * 5-FILM-SON-RETENU-APRES-FERMETURE: the sound the ROUTE copy's row kept,
+     * resuming or not: the provider names none.
+     */
+    readonly savedAudioCodec?: string | null;
 }
 
 /**
  * The playback the route copy resolves to, with the saved resume point when
  * `position` is given, and the length measured at a viewing before (the
- * resume row's, else `savedLengthSeconds`), kept only when finite and > 0.
+ * resume row's, else `savedLengthSeconds`), else the provider's.
  * Null when the item carries no playable source or no playlist is current.
  */
 export function buildXtreamVodPlayback(
@@ -59,8 +64,10 @@ export function buildXtreamVodPlayback(
         contentXtreamId: id,
         contentType: 'vod',
     };
-    // C329 a: the sound the provider's scan names.
-    const audioCodec = providerVodMetadataOf(vodItem).audioCodec;
+    // C329 a: the sound the provider's scan names — first: a film with
+    // several sounds starts as it did. Else the one read at a viewing before.
+    const audioCodec =
+        providerVodMetadataOf(vodItem).audioCodec || parts.savedAudioCodec;
     // 3R-DBZ-NAL-3-OCTETS: the picture's NAL length size the scan states.
     const info: unknown = vodItem.info;
     const videoNalLengthSize =
@@ -76,7 +83,7 @@ export function buildXtreamVodPlayback(
         title: presentation.title,
         thumbnail: presentation.posterUrl,
         ...(position ? { startTime: position.positionSeconds } : {}),
-        ...knownDurationOf(knownDurationSeconds),
+        ...knownDurationOf(knownDurationSeconds, info),
         contentInfo,
         userAgent: playlist.userAgent,
         referer: playlist.referrer,

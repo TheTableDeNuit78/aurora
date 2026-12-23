@@ -169,6 +169,7 @@ async function fetchAndParseEpgStreaming(
     } finally {
         decodedStream?.destroy();
         epgDb.close();
+        await streamClosed(decodedStream);
     }
     epgLogger.log(
         loggerLabel,
@@ -176,6 +177,17 @@ async function fetchAndParseEpgStreaming(
     );
     const response: WorkerResponse = { type: 'EPG_COMPLETE', url, stats };
     parentPort?.postMessage(response);
+}
+
+/**
+ * The main process stops this thread on its answer: a source still closing
+ * then would stay open in the app.
+ */
+function streamClosed(stream: Readable | undefined): Promise<void> {
+    return new Promise((resolve) => {
+        if (!stream || stream.closed) resolve();
+        else stream.once('close', () => resolve());
+    });
 }
 
 function toEpgFetchError(

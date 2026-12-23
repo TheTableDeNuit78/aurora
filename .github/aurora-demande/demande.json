@@ -1,0 +1,139 @@
+{
+ "source": "a2667d0c2eeed9a3edb289974c237837f9ff1637",
+ "lots": [
+  "commit",
+  "lot-actualiser.json"
+ ],
+ "base": "a6393bfe375dace8bdf8b426dad27a72aeda576e",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/electron-backend/src/app/api/main.preload.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-first-import.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-sync-result.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts",
+   "apps/electron-backend/src/app/events/database/content.events.catalog-imported.spec.ts",
+   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-catalog-push.spec.ts",
+   "apps/electron-backend/src/app/services/moved-pictures.spec.ts",
+   "apps/electron-backend/src/app/workers/catalog-revision.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-operation-lifecycle.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-progress-throttle.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-sql-statement-count.wiring.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-zero-delay-cancellation.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-cancellation.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "act-marque-de-debut",
+    "specs": [
+     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
+    ],
+    "tombe": "gives no catalog revision between the two marks of an update written apart",
+    "dit": ""
+   },
+   {
+    "id": "act-fin-sautee-apres-une-erreur",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/content.events.catalog-imported.spec.ts"
+    ],
+    "tombe": "tells the app’s worker of the end of an update that failed, and gives its error",
+    "dit": ""
+   },
+   {
+    "id": "act-premiere-preparation-a-part",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/content.events.catalog-imported.spec.ts"
+    ],
+    "tombe": "leaves a first import to the app’s worker",
+    "dit": ""
+   },
+   {
+    "id": "act-tour-drizzle",
+    "specs": [
+     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
+    ],
+    "tombe": "takes its turn to write as a transaction begins, before it reads",
+    "dit": ""
+   },
+   {
+    "id": "act-tour-brut",
+    "specs": [
+     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
+    ],
+    "tombe": "takes its turn to write as a transaction begins, before it reads",
+    "dit": ""
+   },
+   {
+    "id": "act-sans-pause",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "an update beside the clicks leaves the base open between short commits, and never runs a first import",
+    "dit": ""
+   },
+   {
+    "id": "act-cinq-mille-lignes",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "an update beside the clicks leaves the base open between short commits, and never runs a first import",
+    "dit": ""
+   },
+   {
+    "id": "act-toujours-a-part",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "an update beside the clicks leaves the base open between short commits, and never runs a first import",
+    "dit": ""
+   },
+   {
+    "id": "act-garde-premiere-otee",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts"
+    ],
+    "tombe": "an update beside the clicks leaves the base open between short commits, and never runs a first import",
+    "dit": ""
+   },
+   {
+    "id": "act-demande-oubliee",
+    "specs": [
+     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
+    ],
+    "tombe": "prepares no search and deletes no source for a question asked of a worker of its own",
+    "dit": ""
+   },
+   {
+    "id": "act-fin-sans-marque",
+    "specs": [
+     "apps/electron-backend/src/app/workers/catalog-revision.spec.ts"
+    ],
+    "tombe": "has none while another worker writes a catalog, then a new one",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "apps/electron-backend/src/app/database/operations/operation-control.ts",
+   "apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-apart-scenario.ts",
+   "apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-scenarios.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-answers.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts",
+   "apps/electron-backend/src/app/events/database/content.events.catalog-imported.spec.ts",
+   "apps/electron-backend/src/app/events/database/content.events.ts",
+   "apps/electron-backend/src/app/services/xtream-catalog-sync-apart.ts",
+   "apps/electron-backend/src/app/workers/catalog-revision.spec.ts",
+   "apps/electron-backend/src/app/workers/catalog-revision.ts",
+   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker.types.ts",
+   "apps/electron-backend/src/app/workers/database.worker-connection.ts",
+   "apps/electron-backend/src/app/workers/database.worker.ts"
+  ]
+ }
+}

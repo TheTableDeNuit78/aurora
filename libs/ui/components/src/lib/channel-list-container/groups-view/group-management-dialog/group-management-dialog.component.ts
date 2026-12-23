@@ -15,6 +15,7 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { foldSearchText } from '@iptvnator/shared/interfaces';
+import { checkListFirstRows } from '../../../check-list/check-list-first-rows';
 import { DialogShellComponent } from '../../../dialog-shell/dialog-shell.component';
 import { DialogFooterDirective } from '../../../dialog-shell/dialog-shell.directives';
 
@@ -79,6 +80,13 @@ export class GroupManagementDialogComponent {
             foldSearchText(group.key).includes(term)
         );
     });
+    readonly firstRows = checkListFirstRows(
+        computed(() => this.filteredGroups().length)
+    );
+    /** The rows built now. */
+    readonly drawn = computed(() =>
+        this.filteredGroups().slice(0, this.firstRows.built())
+    );
 
     readonly selectedCount = computed(
         () => this.groups().filter((group) => group.selected).length

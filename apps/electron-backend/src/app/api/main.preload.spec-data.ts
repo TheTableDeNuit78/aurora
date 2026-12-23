@@ -27,6 +27,12 @@ const soundTracks = {
     tracks: [{ language: 'fre', title: 'VFF' }],
     complete: false,
 };
+const programmeSearch = {
+    playlistId,
+    term: 'koh lanta',
+    nowMs: 1_766_520_000_000,
+    excludeHidden: true,
+};
 const epgUrls = ['https://example.com/guide.xml'];
 const trustOptions = {
     trustedPrivateNetworkEpgUrls: ['http://192.168.1.20/guide.xml'],
@@ -218,16 +224,34 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
+        method: 'dbGetCatalogRevision',
+        args: [],
+        channel: 'DB_GET_CATALOG_REVISION',
+        forwardedArgs: [],
+    },
+    {
         method: 'dbTitlesToldApartByCountry',
         args: [playlistId],
         channel: 'DB_TITLES_TOLD_APART_BY_COUNTRY',
         forwardedArgs: [playlistId],
     },
     {
+        method: 'dbSearchProgrammes',
+        args: [programmeSearch],
+        channel: 'DB_SEARCH_PROGRAMMES',
+        forwardedArgs: [programmeSearch],
+    },
+    {
         method: 'dbGetContent',
         args: [playlistId, 'movie'],
         channel: 'DB_GET_CONTENT',
         forwardedArgs: [playlistId, 'movie'],
+    },
+    {
+        method: 'dbGetContent',
+        args: [playlistId, 'movie', 'columns'],
+        channel: 'DB_GET_CONTENT',
+        forwardedArgs: [playlistId, 'movie', 'columns'],
     },
     {
         method: 'dbSaveContent',
@@ -265,9 +289,9 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
     },
     {
         method: 'dbSearchContent',
-        args: [playlistId, 'matrix', ['movie'], true],
+        args: [playlistId, 'matrix', ['movie'], true, true],
         channel: 'DB_SEARCH_CONTENT',
-        forwardedArgs: [playlistId, 'matrix', ['movie'], true],
+        forwardedArgs: [playlistId, 'matrix', ['movie'], true, true],
     },
     {
         method: 'dbGetGlobalRecentlyAdded',
@@ -557,6 +581,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [soundTracks],
     },
     {
+        method: 'copyErrorReport',
+        args: [],
+        channel: 'ERROR_REPORT:COPY',
+        forwardedArgs: [],
+    },
+    {
         method: 'readSoundTracks',
         args: [],
         channel: 'SOUND_TRACKS_READ',
@@ -769,6 +799,12 @@ export const epgPreloadCases: PreloadInvokeCase[] = [
         channel: 'EPG_RECONCILE_SOURCES',
         forwardedArgs: [{ urls: epgUrls, epgEnabled }],
     })),
+    {
+        method: 'databaseCheckRunning',
+        args: [],
+        channel: 'DATABASE:CHECK_RUNNING',
+        forwardedArgs: [],
+    },
     {
         method: 'clearEpgDataForSource',
         args: ['https://example.com/guide.xml'],

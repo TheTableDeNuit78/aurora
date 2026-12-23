@@ -292,9 +292,12 @@ Both hosts delegate to `createVodWatchedToggle()` in
 - **Unmarking** deletes the row, which also forgets the resume point —
   the trade the episode toggle already makes.
 - Both writes use the rejecting `savePlaybackPositionOrThrow` /
-  `clearPlaybackPositionOrThrow` boundary: the row on screen changes only
-  after a confirmed write, and a refused write reports instead of showing
-  the movie as (un)watched.
+  `clearPlaybackPositionOrThrow` boundary. The row on screen changes at the
+  click, since the database may be busy for seconds (an import, a search);
+  a refused write gives the row back and reports. "Marked as watched" is
+  said only once the write is confirmed. A catalog card does the same
+  through `XtreamStore.showFilmPosition`; it follows the click on the Xtream
+  sheet too, and goes back on a refused write even once the sheet is left.
 - The toggle is **disabled while the movie plays** (inline player mounted, or
   a start of this content still pending): the player
   persists its position every ~15 s and would overwrite a just-written
@@ -327,10 +330,16 @@ Xtream through `SerialDetailsSeasonWatchService` and the batch IPC
 (`DB_SAVE_PLAYBACK_POSITIONS_BATCH` / `DB_CLEAR_PLAYBACK_POSITIONS_BATCH`,
 one SQLite transaction; the PWA data source rewrites its localStorage
 blob once), Stalker as synchronous per-episode enqueues through the
-existing position-mutation queue so legacy-row reconciliation still runs
+existing position-mutation queue (its rows change once written) so
+legacy-row reconciliation still runs
 and the queue coalesces to a single reload; partial failures surface a
 direction-specific "{{count}} marked/unmarked · {{failed}} failed"
-snackbar. A stale batch completion is discarded on the Xtream side: the
+snackbar. On the Xtream side an episode, a season or a series changes on
+screen at the click (`SerialDetailsPlaybackPositionState.click`, laid over
+the saved rows until its write is over, whatever is read meanwhile), and is
+given back when the write is refused; the page's writes go one at a time,
+so the last click has the last word.
+A stale batch completion is discarded on the Xtream side: the
 host captures the playlist/series identity before awaiting and, when
 navigation changed it, skips both the rendered-state mutation and the
 feedback snackbar (episode ids collide across playlists and the
@@ -493,18 +502,20 @@ Current contract:
   present. Movies, live streams, radio streams, and non-series VOD must not show
   those buttons.
 - The shared navigation payload contains `canPrevious`, `canNext`, and
-  `autoplayEnabled`. Player controls disable previous on the first episode and
-  next on the last episode of the current season.
+  `autoplayEnabled`. Player controls disable previous on the first episode of
+  the series and next on its last one.
 - Settings → Playback → Automatically play the next episode controls inline
   series autoplay for Xtream and Stalker. The setting defaults to on for new
   and existing profiles. On `playbackEnded`, the portal detail host advances
-  when autoplay is enabled and `canNext` is true for the current season.
+  when autoplay is enabled and `canNext` is true.
   The manual Previous and Next actions are available with either setting.
-- Autoplay and Next never cross season boundaries or lazy-load another season.
-  Quick start remains the flow that may choose an episode from another loaded or
-  newly loaded season before playback begins.
-- Previous switches directly to the previous episode in the current season. It
-  does not implement a restart-threshold behavior.
+- Autoplay and Next go from a season's last episode to the first one of the next
+  loaded season that has any; Previous goes back the same way
+  (`episodesAround`). Extras (season 0) stand apart: they neither follow a
+  season nor lead to one. Autoplay and Next never lazy-load a season
+  themselves: the Up Next rail's prefetch, above, has the next one ready.
+- Previous switches directly to the previous episode. It does not implement a
+  restart-threshold behavior.
 
 ## Codec And Container Diagnostics
 

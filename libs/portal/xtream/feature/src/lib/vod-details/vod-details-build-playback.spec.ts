@@ -24,7 +24,8 @@ const playlist = {
 const build = (
     info: unknown,
     position: PlaybackPositionData | null = null,
-    savedLengthSeconds?: number
+    savedLengthSeconds?: number,
+    savedAudioCodec?: string | null
 ) =>
     buildXtreamVodPlayback({
         vodItem: film(info),
@@ -33,6 +34,7 @@ const build = (
         routeVodId: 501,
         position,
         savedLengthSeconds,
+        savedAudioCodec,
     });
 
 describe('buildXtreamVodPlayback (C329 a, the announced sound)', () => {
@@ -62,6 +64,26 @@ describe('buildXtreamVodPlayback (C329 a, the announced sound)', () => {
 
             expect(playback).not.toBeNull();
             expect('audioCodec' in (playback ?? {})).toBe(false);
+        }
+    );
+});
+
+describe('buildXtreamVodPlayback (5-FILM-SON-RETENU-APRES-FERMETURE, the sound read at a viewing before)', () => {
+    const announced = { name: 'Un film', audio: { codec_name: 'aac' } };
+
+    it.each([
+        ['the provider names none: the row’s', [], 'ac3', 'ac3'],
+        ['the provider names one: its own', announced, 'ac3', 'aac'],
+    ])('%s', (_label, info, saved, expected) => {
+        expect(build(info, null, undefined, saved)?.audioCodec).toBe(expected);
+    });
+
+    it.each([undefined, null, ''])(
+        'carries no sound key when the row has none (%p)',
+        (saved) => {
+            expect(build([], null, undefined, saved)).not.toHaveProperty(
+                'audioCodec'
+            );
         }
     );
 });
@@ -148,6 +170,20 @@ describe('buildXtreamVodPlayback (3R-REPRISE-BANDEAU-ABSENT, the length known fr
 
         expect(playback?.knownDurationSeconds).toBe(10690);
         expect(playback).not.toHaveProperty('startTime');
+    });
+
+    // 3R-REPRENDRE-PC-VERIFIE-F1: « Un bon avocat » sends its minutes as
+    // `duration_secs`; its clock is the length.
+    it('carries the length the provider states for a film never seen, or only marked watched', () => {
+        const info = {
+            name: 'Un film',
+            duration: '02:01:00',
+            duration_secs: 121,
+        };
+
+        expect(build(info)?.knownDurationSeconds).toBe(7260);
+        expect(build(info, null, 1)?.knownDurationSeconds).toBe(7260);
+        expect(build(info, null, 7244)?.knownDurationSeconds).toBe(7244);
     });
 
     it("prefers the resume row's length over the saved one", () => {

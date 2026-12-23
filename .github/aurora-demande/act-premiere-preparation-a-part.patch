@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/xtream-catalog-sync-apart.ts b/apps/electron-backend/src/app/services/xtream-catalog-sync-apart.ts
+--- a/apps/electron-backend/src/app/services/xtream-catalog-sync-apart.ts
++++ b/apps/electron-backend/src/app/services/xtream-catalog-sync-apart.ts
+@@ -37,7 +37,7 @@ export async function syncXtreamCatalogApart(
+         'DB_BEGIN_CATALOG_SYNC_APART',
+         { playlistId, type, mark }
+     );
+-    if (!apart)
++    if (!apart && !mark)
+         return databaseWorkerClient.request<XtreamCatalogSyncResult>(
+             'DB_SYNC_XTREAM_CATALOG',
+             request

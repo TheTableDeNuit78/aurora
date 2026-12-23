@@ -12,6 +12,7 @@ import {
     verifiedArchiveSize,
 } from './download-catchup-journal';
 import { isDownloadMediaFile } from './download-media-file';
+import { isFileOnTheWay } from './download-relocate-journal';
 import { removeDownloadRequest } from './download-removal-requests';
 import {
     decodeDownloadSubtitles,
@@ -278,30 +279,9 @@ export async function readDeletableRows(
     );
     const rows = new Map<number, DeletableDownload>();
     for (const row of found) {
-        let shared = false;
-        if (row.filePath) {
-            // Both sides through SQLite's lower(): it folds ASCII only, so
-            // a JS toLowerCase() on one side would miss « É » == « É ».
-            const path = row.filePath;
-            const [otherDownload] = await db
-                .select({ id: schema.downloads.id })
-                .from(schema.downloads)
-                .where(
-                    and(
-                        sql`lower(${schema.downloads.filePath}) = lower(${path})`,
-                        ne(schema.downloads.id, row.id)
-                    )
-                )
-                .limit(1);
-            const [recording] = await db
-                .select({ id: schema.recordings.id })
-                .from(schema.recordings)
-                .where(
-                    sql`lower(${schema.recordings.filePath}) = lower(${path})`
-                )
-                .limit(1);
-            shared = Boolean(otherDownload || recording);
-        }
+        const shared = row.filePath
+            ? await isPathClaimed(row.filePath, row.id)
+            : false;
         rows.set(row.id, {
             id: row.id,
             status: row.status,
@@ -313,9 +293,39 @@ export async function readDeletableRows(
                     : (positiveOrNull(row.bytesDownloaded) ??
                       positiveOrNull(row.totalBytes)),
             shared,
-            busy: hasRuntimeDownload(row.id) || isDownloadCommitting(row.id),
+            busy:
+                hasRuntimeDownload(row.id) ||
+                isDownloadCommitting(row.id) ||
+                isFileOnTheWay(row.id),
             subtitles: decodeDownloadSubtitles(row.subtitles).written,
         });
     }
     return rows;
+}
+
+/** Another download, or a recording, says this file is its own. */
+export async function isPathClaimed(
+    path: string,
+    exceptId: number
+): Promise<boolean> {
+    const db = await getDatabase();
+    // Both sides through SQLite's lower(): it folds ASCII only, so a JS
+    // toLowerCase() on one side would miss « É » == « É ».
+    const [otherDownload] = await db
+        .select({ id: schema.downloads.id })
+        .from(schema.downloads)
+        .where(
+            and(
+                sql`lower(${schema.downloads.filePath}) = lower(${path})`,
+                ne(schema.downloads.id, exceptId)
+            )
+        )
+        .limit(1);
+    if (otherDownload) return true;
+    const [recording] = await db
+        .select({ id: schema.recordings.id })
+        .from(schema.recordings)
+        .where(sql`lower(${schema.recordings.filePath}) = lower(${path})`)
+        .limit(1);
+    return Boolean(recording);
 }

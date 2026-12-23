@@ -14,6 +14,8 @@
 export interface PlayerSubtitleStyle {
     sizePercent: number;
     color: string | null;
+    /** Idea 18: the words only, not the sounds; missing when off. */
+    dialogueOnly?: true;
 }
 
 export const DEFAULT_SUBTITLE_STYLE: PlayerSubtitleStyle = {
@@ -60,12 +62,19 @@ export function normalizeSubtitleStyle(value: unknown): PlayerSubtitleStyle {
         HEX_COLOR_PATTERN.test(candidate.color)
             ? candidate.color.toLowerCase()
             : null;
-    return { sizePercent, color };
+    return {
+        sizePercent,
+        color,
+        ...(candidate.dialogueOnly === true
+            ? { dialogueOnly: true as const }
+            : {}),
+    };
 }
 
 export function isDefaultSubtitleStyle(style: PlayerSubtitleStyle): boolean {
     return (
         style.sizePercent === DEFAULT_SUBTITLE_STYLE.sizePercent &&
-        style.color === DEFAULT_SUBTITLE_STYLE.color
+        style.color === DEFAULT_SUBTITLE_STYLE.color &&
+        !style.dialogueOnly
     );
 }

@@ -1,0 +1,11 @@
+diff --git a/apps/electron-backend/src/app/workers/database-worker.types.ts b/apps/electron-backend/src/app/workers/database-worker.types.ts
+--- a/apps/electron-backend/src/app/workers/database-worker.types.ts
++++ b/apps/electron-backend/src/app/workers/database-worker.types.ts
+@@ -145,7 +145,6 @@ export const DB_LONG_READ_OPERATIONS = [
+     'DB_PHONE_CATALOG',
+     'DB_READ_BACK_HEARD',
+     'DB_PICTURE_SITES',
+-    'DB_SYNC_XTREAM_CATALOG_APART',
+ ] as const satisfies readonly DbMainProcessWorkerOperation[];
+ 
+ export type DbOwnWorkerOperation =

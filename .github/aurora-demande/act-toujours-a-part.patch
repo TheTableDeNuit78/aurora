@@ -1,0 +1,11 @@
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-catalog-answers.ts b/apps/electron-backend/src/app/database/operations/xtream-catalog-answers.ts
+--- a/apps/electron-backend/src/app/database/operations/xtream-catalog-answers.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-catalog-answers.ts
+@@ -88,6 +88,7 @@ export async function canSyncCatalogApart(
+     );
+     return (
+         !isNeverImportedStatus(status) ||
++        type !== 'live' ||
+         (await hasCatalogTitles(db, playlistId, type))
+     );
+ }

@@ -11,12 +11,16 @@ import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
+import { OnTouchPipe } from '@iptvnator/pipes';
 import {
     WorkspaceBackTarget,
     WorkspaceHeaderAction,
     WorkspacePhoneBarAction,
 } from '@iptvnator/portal/shared/util';
-import { WorkspaceHeaderSidebarToggle } from '../../services/helpers/workspace-shell-constants';
+import {
+    GUIDE_ACTION_IDS,
+    WorkspaceHeaderSidebarToggle,
+} from '../../services/helpers/workspace-shell-constants';
 import { touchPhone } from '../../services/helpers/touch-phone';
 import { LayoutSlideDirective } from '../../layout-slide.directive';
 
@@ -27,6 +31,7 @@ import { LayoutSlideDirective } from '../../layout-slide.directive';
         MatIcon,
         MatIconButton,
         MatTooltip,
+        OnTouchPipe,
         TranslatePipe,
     ],
     templateUrl: './workspace-shell-header.component.html',
@@ -103,6 +108,19 @@ export class WorkspaceShellHeaderComponent {
     private readonly phone = touchPhone();
 
     /**
+     * The page's button as the bar draws it: a phone has no guide (Hugo,
+     * 8 Dec 2026 at 02:31: « Je veux toujours pas de guide sur le
+     * téléphone »). Only the drawing goes: the bottom bar still reads the
+     * page's action, so that « Direct » never reloads a playing channel.
+     */
+    readonly shownShortcut = computed(() => {
+        const action = this.headerShortcut();
+        return action && this.phone() && GUIDE_ACTION_IDS.has(action.id)
+            ? null
+            : action;
+    });
+
+    /**
      * The bar's search: not on a titled screen (its mock-up draws none),
      * nor where the page owns the query; Settings search needs no playlist.
      */
@@ -145,7 +163,7 @@ export class WorkspaceShellHeaderComponent {
     /** Everything else that moves the controls; recorded, not slid. */
     readonly controlsLayoutKey = computed(
         () =>
-            `${this.isSettingsRoute()}|${this.hasNoPlaylists()}|${this.searchOwnedByPage()}|${this.searchPageLoupe()}|${this.headerSidebarToggle() !== null}|${this.headerShortcut() !== null}`
+            `${this.isSettingsRoute()}|${this.hasNoPlaylists()}|${this.searchOwnedByPage()}|${this.searchPageLoupe()}|${this.headerSidebarToggle() !== null}|${this.shownShortcut() !== null}`
     );
 
     readonly backRequested = output<void>();

@@ -27,8 +27,10 @@ import {
     DetailTitleSuffixTemplateDirective,
     MetaChipComponent,
     PortalDetailShellComponent,
+    SheetPrefetchDirective,
     SimilarRailComponent,
     type SimilarRailItem,
+    VOD_SOURCE_AHEAD,
     VodDiskActionsService,
     VodMoreMenuComponent,
     scrollToCastCrewRow,
@@ -37,6 +39,7 @@ import {
     clearPlayOnArrival,
     createLogger,
     detailYearLabel,
+    type InlinePlaybackTime,
     OpenedSheetsService,
     readPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
@@ -53,11 +56,15 @@ import { DownloadsService, type TmdbMatchContext } from '@iptvnator/services';
 import {
     getXtreamVodInfo,
     normalizeXtreamVod,
+    phoneSaysCopied,
     TmdbEnrichedCastMember,
     XtreamVodDetails,
     XtreamVodInfo,
     xtreamVodListTitle,
 } from '@iptvnator/shared/interfaces';
+import { PcFilmChipComponent } from '../pc-film-chip.component';
+import { askPlaceAhead } from '../account-full/ask-place-ahead';
+import { FILM_PLAYER_DISK } from './film-player-disk';
 import { SheetCategoryLineComponent } from '../sheet-category-line.component';
 import { injectXtreamDetailNavigation } from '../xtream-detail-navigation';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
@@ -87,8 +94,10 @@ import { VodMultiSourceHostService } from './vod-multi-source-host.service';
     providers: [
         VodDetailsSelectionService,
         VodDetailsPlaybackService,
+        FILM_PLAYER_DISK,
         VodDetailsTvCastService,
         VodMultiSourceHostService,
+        { provide: VOD_SOURCE_AHEAD, useExisting: VodMultiSourceHostService },
         VodDetailsMultiSourceUiService,
         VodDetailsSimilarService,
         VodDetailsSagaService,
@@ -116,7 +125,9 @@ import { VodMultiSourceHostService } from './vod-multi-source-host.service';
         DetailCreditsComponent,
         DetailIconButtonComponent,
         MetaChipComponent,
+        PcFilmChipComponent,
         SheetCategoryLineComponent,
+        SheetPrefetchDirective,
         SimilarRailComponent,
         VodMoreMenuComponent,
     ],
@@ -170,6 +181,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     readonly isWatched = this.watched.isWatched;
     readonly canToggleWatched = this.watched.canToggle;
     readonly selectedVodId = this.selection.selectedVodId;
+    readonly accountId = computed(() => this.xtreamStore.currentPlaylist()?.id);
     readonly playbackSessionKey = this.selection.playbackSessionKey;
     readonly providerOnly = this.selection.providerOnly;
     readonly selectedItem = this.selection.selectedItem;
@@ -227,6 +239,12 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             !this.selectedItem() &&
             !this.xtreamStore.detailsError()
     );
+    /** The same words while a film still coming opens (idea 131). */
+    readonly opening = computed(
+        () =>
+            this.awaitingDetail() ||
+            (this.playback.copyOpening() && !this.isDownloaded())
+    );
     readonly tmdbMatch = computed<TmdbMatchContext | null>(() => {
         const playlistId = this.xtreamStore.currentPlaylist()?.id;
         const info = getXtreamVodInfo(this.selectedItem());
@@ -263,6 +281,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     /** The old « Dans la file » and « Ajout… » (4.3, MovieDetailPage.tsx:534-537). */
     readonly isQueuedDownload = this.downloads.isQueued;
     readonly isAddingDownload = this.downloads.isAdding;
+    readonly downloadSize = this.downloads.sizeText;
     readonly downloadPercent = this.downloads.downloadPercent;
     readonly isOfflinePrimary = this.isDownloaded;
 
@@ -321,6 +340,12 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             activeSource: this.msUi.activeAlternativeSource,
             resetTarget: this.msUi.primaryTarget,
             sheetTitle: computed(() => this.sheetHeading()?.title),
+        });
+        askPlaceAhead({
+            playlist: this.xtreamStore.currentPlaylist,
+            startable: computed(
+                () => !!this.playableVodItem() && !this.isDownloaded()
+            ),
         });
 
         effect(() => {
@@ -478,6 +503,10 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         this.navigation.openActor(member, this.tmdbMatch()?.tmdbId);
     }
 
+    prefetchActor(member: TmdbEnrichedCastMember): void {
+        this.navigation.prefetchActor(member);
+    }
+
     ngOnDestroy(): void {
         if (this.favoritePulseTimer) {
             clearTimeout(this.favoritePulseTimer);
@@ -512,6 +541,13 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
      */
     async restartVod(vodItem: XtreamVodDetails | null): Promise<void> {
         if (this.startBlocked()) {
+            return;
+        }
+
+        if (
+            (this.isDownloaded() || this.playsAsItComes()) &&
+            (await this.startLocalCopy(vodItem, false))
+        ) {
             return;
         }
 
@@ -559,11 +595,32 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
     async onPrimaryAction(vodItem: XtreamVodDetails | null): Promise<void> {
         if (this.isDownloaded()) {
-            await this.playFromLocal();
+            await this.playFromLocal(vodItem);
+            return;
+        }
+
+        if (
+            this.playsAsItComes() &&
+            (await this.startLocalCopy(vodItem, true))
+        ) {
             return;
         }
 
         await this.playFromProviderSource(vodItem);
+    }
+
+    /**
+     * Idea 131: the film downloading now is the copy « Lecture » plays. Read
+     * from the disk, it needs no second place and its download goes on.
+     * Idea 137: so is, on the phone, the film its PC has on the disk.
+     */
+    private playsAsItComes(): boolean {
+        return (
+            (this.isDownloading() || !!this.downloads.onPc()) &&
+            !this.providerOnly() &&
+            !this.startBlocked() &&
+            !this.msUi.primaryIsPinnedCopy()
+        );
     }
 
     async playFromProviderSource(
@@ -671,10 +728,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
     readonly playbackLive = this.msUi.playbackLive;
 
-    handleInlineTimeUpdate(event: {
-        currentTime: number;
-        duration: number;
-    }): void {
+    handleInlineTimeUpdate(event: InlinePlaybackTime): void {
         this.titleFailure.playing(event);
         this.msUi.handleInlineTimeUpdate(event);
     }
@@ -684,6 +738,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     }
 
     showCopyNotification(): void {
+        if (phoneSaysCopied()) return;
         this.snackBar.open(
             this.translateService.instant('PORTALS.STREAM_URL_COPIED'),
             undefined,
@@ -709,8 +764,42 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         return this.downloads.start(vodItem);
     }
 
-    playFromLocal(): Promise<void> {
-        return this.downloads.playLocal();
+    /**
+     * Idea 130: the downloaded film in this sheet's own player, from where it
+     * was left; the system's keeps the formats this one does not read.
+     */
+    async playFromLocal(vodItem: XtreamVodDetails | null): Promise<void> {
+        if (await this.startLocalCopy(vodItem, true)) return;
+        if (!vodItem && (await this.downloads.openOfflineSheet())) return;
+        await this.downloads.playLocal();
+    }
+
+    /** `false`: no film to play here, or a file this player does not read. */
+    private async startLocalCopy(
+        vodItem: XtreamVodDetails | null,
+        resume: boolean
+    ): Promise<boolean> {
+        if (!vodItem) return false;
+        const vodId = this.selectedVodId();
+        this.multiSource.supersedePendingSwitch();
+        const from =
+            resume && this.playback.hasPlaybackPosition()
+                ? this.playback.routePlaybackPosition()
+                : null;
+        const copy = await this.playback.openCopy(() =>
+            this.downloads.openLocal(from)
+        );
+        // Another film on the page meanwhile: nothing more to open for this one.
+        if (this.selectedVodId() !== vodId) return true;
+        if (!copy) return false;
+        if (await this.playback.playLocalCopy(vodItem, copy, resume)) {
+            this.multiSource.reportPosition(
+                this.playback.inlinePlayback()?.startTime ?? 0
+            );
+            this.multiSource.markLocalCopyActive();
+            this.msUi.beginPlayback();
+        }
+        return true;
     }
 
     private initializeVodDetails(playlistId: string, vodId: number): void {

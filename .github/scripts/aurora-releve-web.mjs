@@ -1,6 +1,6 @@
 // LE RELEVÉ WEB (la 2, 22 déc. 2026) : quatre façons de jouer les e2e web, comparées sur la même machine et les mêmes fichiers.
 //
-//   node .github/scripts/aurora-releve-web.mjs repartir <temps.json>     → « web=[…] », 8 tranches selon les temps du dernier run
+//   node .github/scripts/aurora-releve-web.mjs repartir <temps.json>     → « web=[…] », 10 tranches selon les temps du dernier run
 //   TRANCHE='{…}' node .github/scripts/aurora-releve-web.mjs jouer       une tranche : l'app bâtie une fois, un tour à blanc, puis
 //                                                                        3 tours des 4 bras, dans un ordre qui change
 // Les bras (chacun comme le job web du run entier — 1 essai à la fois, sans reprise —, à une chose près) :
@@ -9,16 +9,20 @@
 //   trace     dev, plus une trace légère gardée à la 1re chute (3O-TRACES-1RE-CHUTE-MESURE-BIS-F2) ;
 //   deux      dev, deux essais à la fois.
 // Une machine ne se compare qu'à elle-même : d'une machine de GitHub à l'autre, le même travail varie de moitié.
-// Les résultats sont dits en annotations (lisibles sans connexion) : une pour l'œil, une en JSON pour lire-releve-web.cjs.
+// Les résultats sont dits en annotations (lisibles sans connexion) : « temps » et « couleurs » pour l'œil, « json 1/2 », « json 2/2 »…
+// pour lire-releve-web.cjs. GitHub coupe chaque annotation à 4 096 OCTETS et n'en garde que 10 du même genre par étape (vu au run n° 48 :
+// le JSON coupé ne se lisait plus) : tout part en morceaux de 3 800 octets, le JSON compressé (une lettre changée se voit : gzip a sa somme).
+// L'app construite en panne au tour à blanc : son bras seul s'arrête, les trois autres se mesurent.
 // Codes : 0 mesuré (un rouge est un résultat, pas une panne) ; 2 une panne (pas bâti, un tour pas joué).
 import { spawnSync } from 'node:child_process';
 import { closeSync, existsSync, mkdtempSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { lireTemps, lister, partager, SUITES } from './aurora-tranche-e2e.mjs';
 
-export const TRANCHES = 8;
+export const TRANCHES = 10;
 export const BRAS = ['dev', 'statique', 'trace', 'deux'];
 // chaque bras passe une fois au plus à chaque rang : la machine qui chauffe ou ralentit ne sert pas toujours le même
 export const TOURS = [
@@ -46,7 +50,7 @@ export function lire(json) {
             for (const t of spec.tests) {
                 const r = t.results.at(-1);
                 const couleur = { passed: 'vert', skipped: 'sauté' }[r?.status] ?? (r ? 'rouge' : 'pas joué');
-                const dit = couleur === 'rouge' ? String(r.error?.message ?? r.status).replace(/\x1b\[[0-9;]*m/g, '').split('\n').filter((l) => l.trim()).slice(0, 3).join(' | ').slice(0, 300) : '';
+                const dit = couleur === 'rouge' ? String(r.error?.message ?? r.status).replace(/\x1b\[[0-9;]*m/g, '').split('\n').filter((l) => l.trim()).slice(0, 10).join(' | ').slice(0, 700) : '';
                 essais[`${spec.file.replaceAll('\\', '/')}:${spec.line} ${[...noms, spec.title].join(' › ')}`] = { couleur, ms: r?.duration ?? 0, delai: r?.status === 'timedOut', dit };
             }
         for (const enfant of s.suites ?? []) voir(enfant, noms);
@@ -62,14 +66,14 @@ export function compter(essais) {
     return { essais: Math.round(l.reduce((a, e) => a + e.ms, 0) / 1000), verts: de('vert'), rouges: de('rouge'), sautes: de('sauté'), pasJoues: de('pas joué'), delais: l.filter((e) => e.delai).length };
 }
 
-/** Les essais qui n'ont pas la même couleur à tous les tours de tous les bras : { essai, vus: { dev: 'vert vert vert', … }, dit }. */
+/** Les essais qui n'ont pas la même couleur à tous les tours de tous les bras : { essai, vus: { dev: [vert, vert, vert], … }, dits: { bras: sa 1re erreur } }. */
 export function changeants(tours) {
     const noms = [...new Set(tours.flatMap((t) => Object.keys(t.detail)))].sort();
     return noms
         .map((essai) => {
             const vus = Object.fromEntries(BRAS.map((b) => [b, tours.filter((t) => t.bras === b).map((t) => t.detail[essai]?.couleur ?? 'absent')]));
-            const dit = tours.map((t) => t.detail[essai]).find((e) => e?.dit)?.dit ?? '';
-            return { essai, vus, dit };
+            const dits = Object.fromEntries(BRAS.map((b) => [b, tours.find((t) => t.bras === b && t.detail[essai]?.dit)?.detail[essai].dit]).filter(([, dit]) => dit));
+            return { essai, vus, dits };
         })
         .filter(({ vus }) => new Set(Object.values(vus).flat()).size > 1 || Object.values(vus).flat().includes('rouge'));
 }
@@ -118,9 +122,63 @@ export function poserAdresse(racine, browser) {
     return neufs;
 }
 
+/** Ce qu'un bras change à l'environnement. Sans BASE_URL, les faux serveurs n'autorisent que localhost:4200 (provider-target-route.ts:8). */
+export function envDuBras(bras) {
+    return bras === 'statique' ? { IPTVNATOR_E2E_STATIC_PWA: '1', IPTVNATOR_E2E_STATIC_PORT: PORT_STATIQUE, BASE_URL: `http://localhost:${PORT_STATIQUE}` } : {};
+}
+
+export const OCTETS = 3800;
+export const NOTES_PAR_ETAPE = 10;
+const octets = (t) => Buffer.byteLength(t);
+const couper = (t, max) => {
+    let r = '';
+    let n = 0;
+    for (const c of t) {
+        n += octets(c);
+        if (n > max) return `${r}…`;
+        r += c;
+    }
+    return r;
+};
+
+/** Les annotations d'une tranche mesurée : [{ titre, texte }], 10 au plus, chacune sous la coupure de GitHub. */
+export function annotationsDe(nom, releve) {
+    const { fichiers, construction, tours, change } = releve;
+    const temps = [
+        `${fichiers} fichiers ; construction de l'app : ${construction} s`,
+        ...tours.map((t) => `tour ${t.tour} ${t.bras} : ${t.mur} s de bout en bout, ${t.essais} s d'essais, ${t.verts} verts, ${t.rouges} rouges (${t.delais} hors délai), ${t.sautes} sautés`),
+        ...(releve.panne ? [`STATIQUE EN PANNE : ${releve.panne}`] : []),
+    ].join('\n');
+    const base64 = gzipSync(JSON.stringify(releve)).toString('base64');
+    const json = base64.match(new RegExp(`.{1,${OCTETS}}`, 'g'));
+    const place = NOTES_PAR_ETAPE - 1 - json.length;
+    if (place < (change.length ? 1 : 0)) throw new Error(`le relevé (${json.length} morceaux) ne tient pas dans les ${NOTES_PAR_ETAPE} annotations d'une étape`);
+    // les rouges d'abord : ce qui ne tient pas se dit, et reste entier dans le JSON
+    const rouge = (c) => Object.values(c.vus).flat().includes('rouge');
+    const lignes = [...change.filter(rouge), ...change.filter((c) => !rouge(c))].map(({ essai, vus, dits }) =>
+        couper(`${essai} — ${BRAS.map((b) => `${b} ${vus[b].join('/')}`).join(' ; ')}${Object.entries(dits).map(([b, dit]) => ` — ${b} : ${dit}`).join('')}`, 1200)
+    );
+    const pages = [];
+    let dites = 0;
+    for (const l of lignes) {
+        // 60 octets de reste : la ligne « et N autres » de la dernière page
+        if (pages.length && octets(pages.at(-1)) + 1 + octets(l) <= OCTETS - 60) pages[pages.length - 1] += `\n${l}`;
+        else if (pages.length < place) pages.push(l);
+        else break;
+        dites++;
+    }
+    if (dites < lignes.length) pages[pages.length - 1] += `\net ${lignes.length - dites} autres, dans le JSON`;
+    const titre = `Releve web ${nom}`;
+    return [
+        { titre: `${titre} : temps`, texte: couper(temps, OCTETS) },
+        ...json.map((texte, i) => ({ titre: `${titre} : json ${i + 1}/${json.length}`, texte })),
+        ...pages.map((texte, i) => ({ titre: `${titre} : couleurs ${i + 1}/${pages.length}`, texte })),
+    ];
+}
+
 // ——— ce qui tourne sur la machine
 const propre = (t) => t.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
-const annoter = (genre, titre, texte) => console.log(`::${genre} title=${propre(titre).replace(/:/g, '%3A').replace(/,/g, '%2C')}::${propre(texte.slice(0, 30_000))}`);
+const annoter = (genre, titre, texte) => console.log(`::${genre} title=${propre(titre).replace(/:/g, '%3A').replace(/,/g, '%2C')}::${propre(couper(texte, OCTETS))}`);
 let tmp;
 function lancer(titre, commande, args, options = {}) {
     tmp ??= mkdtempSync(path.join(process.env.RUNNER_TEMP || tmpdir(), 'releve-'));
@@ -136,13 +194,12 @@ function lancer(titre, commande, args, options = {}) {
 }
 function tour(bras, fichiers, titre) {
     const json = path.join(tmp, `${titre.replace(/\W+/g, '-')}.json`);
-    const env = { ...process.env, AURORA_BRAS: bras, PLAYWRIGHT_JSON_OUTPUT_FILE: json };
-    if (bras === 'statique') Object.assign(env, { IPTVNATOR_E2E_STATIC_PWA: '1', IPTVNATOR_E2E_STATIC_PORT: PORT_STATIQUE });
+    const env = { ...process.env, AURORA_BRAS: bras, PLAYWRIGHT_JSON_OUTPUT_FILE: json, ...envDuBras(bras) };
     const args = [path.resolve('node_modules/@playwright/test/cli.js'), 'test', '--config=playwright.releve.config.ts', '--project=chromium', '--retries=0', `--workers=${bras === 'deux' ? 2 : 1}`, '--reporter=list,json', ...fichiers];
     const r = lancer(titre, process.execPath, args, { cwd: 'apps/web-e2e', env });
     const detail = existsSync(json) ? lire(JSON.parse(readFileSync(json, 'utf8'))) : {};
     const c = compter(detail);
-    if (!c.verts) throw new Error(`${titre} : aucun essai vert (code ${r.code}) — ${r.texte.split('\n').filter((l) => /error/i.test(l)).slice(0, 4).join(' | ').slice(0, 600)}`);
+    if (!c.verts) throw new Error(`${titre} : aucun essai vert (code ${r.code}) — ${Object.entries(detail).filter(([, e]) => e.dit).slice(0, 3).map(([essai, e]) => `${essai} : ${e.dit}`).join('\n') || r.texte.split('\n').filter((l) => /error/i.test(l)).slice(0, 4).join(' | ').slice(0, 600)}`);
     return { bras, mur: r.s, ...c, detail };
 }
 
@@ -156,23 +213,21 @@ function jouer(tranche) {
     // deux tours à blanc, jetés : le navigateur, le disque et les deux serveurs froids ne se comptent pas au 1er bras ; une panne de
     // l'app construite se voit ici, avant les mesures
     tour('dev', fichiers.slice(0, 1), 'a blanc dev');
-    tour('statique', fichiers.slice(0, 1), 'a blanc statique');
+    let panne = null;
+    try {
+        tour('statique', fichiers.slice(0, 1), 'a blanc statique');
+    } catch (e) {
+        panne = e.message;
+        annoter('error', 'Releve web : STATIQUE EN PANNE', panne);
+    }
     const tours = [];
     TOURS.forEach((ordre, i) => {
-        for (const bras of ordre) tours.push({ tour: i + 1, ...tour(bras, fichiers, `tour ${i + 1} ${bras}`) });
+        for (const bras of ordre.filter((b) => !panne || b !== 'statique')) tours.push({ tour: i + 1, ...tour(bras, fichiers, `tour ${i + 1} ${bras}`) });
     });
     const change = changeants(tours);
     const court = tours.map(({ detail, ...t }) => t);
-    const titre = `Releve web ${tranche.nom}`;
-    annoter(
-        'notice',
-        `${titre} : temps`,
-        [`${fichiers.length} fichiers ; construction de l'app : ${b.s} s`, ...court.map((t) => `tour ${t.tour} ${t.bras} : ${t.mur} s de bout en bout, ${t.essais} s d'essais, ${t.verts} verts, ${t.rouges} rouges (${t.delais} hors délai), ${t.sautes} sautés`)].join('\n')
-    );
-    if (change.length) annoter('notice', `${titre} : couleurs`, change.map(({ essai, vus, dit }) => `${essai} — ${BRAS.map((x) => `${x} ${vus[x].join('/')}`).join(' ; ')}${dit ? ` — ${dit}` : ''}`).join('\n'));
-    const json = JSON.stringify({ n: tranche.n, fichiers: fichiers.length, construction: b.s, tours: court, change: change.map(({ essai, vus }) => ({ essai, vus })) });
-    if (json.length > 30_000) throw new Error(`le JSON du relevé (${json.length} lettres) ne tient pas dans une annotation`);
-    annoter('notice', `${titre} : json`, json);
+    const releve = { n: tranche.n, fichiers: fichiers.length, construction: b.s, panne, tours: court, change };
+    for (const { titre, texte } of annotationsDe(tranche.nom, releve)) annoter('notice', titre, texte);
 }
 
 if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href) {

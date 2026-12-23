@@ -2,11 +2,15 @@ import {
     Component,
     createEnvironmentInjector,
     EnvironmentInjector,
+    inject,
     OnDestroy,
     signal,
+    type Type,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { TestBed } from '@angular/core/testing';
 import {
+    ActivatedRoute,
     ActivatedRouteSnapshot,
     provideRouter,
     Router,
@@ -16,7 +20,8 @@ import {
 } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
-import { Observable } from 'rxjs';
+import { Observable, of } from 'rxjs';
+import { barPageLoaders, loadBarPages } from './load-bar-pages';
 import {
     createXtreamRoutes,
     warmXtreamSheets,
@@ -26,6 +31,17 @@ import {
 
 @Component({ template: '<router-outlet />', imports: [RouterOutlet] })
 class ContentGateStubComponent {}
+
+@Component({ template: '' })
+class ListStubComponent {
+    private readonly params = toSignal(inject(ActivatedRoute).paramMap);
+    readonly category = () => this.params()?.get('categoryId') ?? null;
+}
+
+@Component({ template: '' })
+class SheetStubComponent {
+    readonly params = toSignal(inject(ActivatedRoute).params);
+}
 
 @Component({ template: '' })
 class LiveLayoutStubComponent implements OnDestroy {
@@ -250,6 +266,172 @@ describe('createXtreamRoutes', () => {
                 jest.clearAllTimers();
                 jest.useRealTimers();
             }
+        });
+    });
+
+    // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
+    // de l'application est réduit »): the first click on a page of the bar
+    // read its code from the disk.
+    describe('the pages of the bar loaded at idle', () => {
+        const page = (path: string) => ({
+            path,
+            loadComponent: jest.fn(async () => class {}),
+        });
+
+        it('takes the very loaders of the routes, the gate and Films first', () => {
+            const gate = createXtreamRoutes()[0].children?.find(
+                (route) => route.path === '' && route.loadComponent
+            );
+            const at = (path: string) =>
+                gate?.children?.find((route) => route.path === path);
+            const settings = page(':section');
+            const downloads = page('downloads');
+            const favorites = page('global-favorites');
+            const loaders = barPageLoaders([
+                { path: '', pathMatch: 'full', redirectTo: 'workspace' },
+                {
+                    path: 'workspace',
+                    children: [
+                        page('dashboard'),
+                        favorites,
+                        page('downloads/:downloadId'),
+                        downloads,
+                        {
+                            path: 'settings',
+                            children: [
+                                { path: '', redirectTo: 'overview' },
+                                settings,
+                            ],
+                        },
+                    ],
+                },
+            ]);
+
+            expect(loaders).toEqual([
+                gate?.loadComponent,
+                at('vod')?.children?.find((route) => route.matcher)
+                    ?.loadComponent,
+                gate?.children?.find((route) => route.matcher)?.loadComponent,
+                at('search')?.loadComponent,
+                ...XTREAM_SHEET_LOADERS,
+                settings.loadComponent,
+                downloads.loadComponent,
+                favorites.loadComponent,
+            ]);
+            expect(loaders).not.toContain(undefined);
+        });
+
+        it('loads one per idle moment, a failed one and a missing one left to the click', async () => {
+            const steps: string[] = [];
+            const step = (name: string) => () => {
+                steps.push(name);
+                return Promise.resolve(class {});
+            };
+            const failing = () => {
+                steps.push('fails');
+                return Promise.reject(new Error('offline'));
+            };
+            const observable = () => {
+                steps.push('observable');
+                return of(class {});
+            };
+            const idle = async () => void steps.push('idle');
+
+            await loadBarPages(
+                [step('films'), failing, undefined, observable, step('last')],
+                idle
+            );
+
+            expect(steps).toEqual([
+                'idle',
+                'films',
+                'idle',
+                'fails',
+                'idle',
+                'idle',
+                'observable',
+                'idle',
+                'last',
+            ]);
+        });
+    });
+
+    // 5-FILMS-VITRINE-RENAIT-CATEGORIE-F6: built again between « Tout » and a
+    // category, the page lost its showcase for 80 ms (22 Dec 2026).
+    describe.each([
+        ['vod', 'vodId'],
+        ['series', 'serialId'],
+    ])('the list page of %s', (section, sheetParam) => {
+        const space = '/workspace/xtreams/playlist-1/';
+
+        async function openPages() {
+            const routes = createXtreamRoutes();
+            routes[0].providers = [];
+            const gate = routes[0].children?.find(
+                (route) => route.path === '' && route.loadComponent
+            );
+            if (!gate) throw new Error('Xtream content gate is missing.');
+            gate.loadComponent = async () => ContentGateStubComponent;
+            for (const { path, children } of gate.children ?? []) {
+                if (path !== 'vod' && path !== 'series') continue;
+                for (const route of children ?? []) {
+                    const sheet = route.path?.includes('/');
+                    route.loadComponent = async () =>
+                        sheet ? SheetStubComponent : ListStubComponent;
+                    delete route.resolve;
+                }
+            }
+            TestBed.configureTestingModule({
+                providers: [
+                    provideRouter([{ path: 'workspace', children: routes }]),
+                ],
+            });
+            const harness = await RouterTestingHarness.create();
+            return async (address: string) => {
+                await harness.navigateByUrl(space + address);
+                expect(TestBed.inject(Router).url).toBe(space + address);
+                const shown = <T>(type: Type<T>): T | null =>
+                    harness.routeDebugElement?.query(
+                        (element) => element.componentInstance instanceof type
+                    )?.componentInstance ?? null;
+                return {
+                    list: shown(ListStubComponent),
+                    sheet: shown(SheetStubComponent),
+                };
+            };
+        }
+
+        it('stays the same page from « Tout » to a category, to another, and back', async () => {
+            const open = await openPages();
+            const { list } = await open(section);
+            expect(list).toBeInstanceOf(ListStubComponent);
+            expect(list?.category()).toBeNull();
+
+            for (const [address, category] of [
+                [`${section}/42`, '42'],
+                [`${section}/43`, '43'],
+                [section, null],
+            ] as const) {
+                expect((await open(address)).list).toBe(list);
+                expect(list?.category()).toBe(category);
+            }
+        });
+
+        it('leaves its place to a sheet, and to the other section', async () => {
+            const open = await openPages();
+            const { list } = await open(`${section}/42`);
+
+            const opened = await open(`${section}/42/7`);
+            expect(opened.list).toBeNull();
+            expect(opened.sheet?.params()).toEqual({
+                id: 'playlist-1',
+                categoryId: '42',
+                [sheetParam]: '7',
+            });
+
+            const other = await open(section === 'vod' ? 'series' : 'vod');
+            expect(other.list).toBeInstanceOf(ListStubComponent);
+            expect(other.list).not.toBe(list);
         });
     });
 

@@ -130,6 +130,9 @@
                     @case ('server') {
                         <app-settings-server-section />
                     }
+                    @case ('phone-app') {
+                        <app-settings-phone-app-section />
+                    }
                     @case ('backup') {
                         <!-- Backup & data: the former Reset page is this
                              page's last card, since it is one action. -->
@@ -189,6 +192,7 @@
                                 supportsStartupWindowMode
                             "
                             [supportsXtreamUpdatePeriod]="isDesktop"
+                            [supportsErrorReport]="isDesktop"
                         />
                     }
                 }

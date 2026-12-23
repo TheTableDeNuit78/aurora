@@ -131,7 +131,7 @@
     place-items: center;
     background: rgba(5, 7, 11, 0.35);
     opacity: 0;
-    transition: opacity 150ms ease;
+    transition: opacity 150ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
 }
 
 .episode-item__play-disc {
@@ -241,7 +241,7 @@
     justify-content: flex-end;
     gap: 2px;
     opacity: 0;
-    transition: opacity 120ms ease;
+    transition: opacity 120ms ease -16ms;
 }
 
 :host(:hover),
@@ -448,7 +448,7 @@
         color: #fff;
         transform: scale(0.8);
         transition:
-            opacity 130ms ease,
+            opacity 130ms ease -16ms,
             transform 220ms cubic-bezier(0.34, 1.4, 0.5, 1);
     }
 
@@ -721,7 +721,7 @@
 
     .episode-item__badge {
         // The action pill covers the top-right corner while it is shown.
-        transition: opacity 120ms ease;
+        transition: opacity 120ms ease -16ms;
     }
 }
 

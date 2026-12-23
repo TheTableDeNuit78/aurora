@@ -184,6 +184,18 @@
     }
 }
 
+// Beside « Tout décocher », which alone takes the free room (idea 145).
+.library-list__bar-relocate {
+    margin-left: 0;
+
+    mat-icon {
+        width: 15px;
+        height: 15px;
+        font-size: 15px;
+        line-height: 15px;
+    }
+}
+
 // The mock-up's `.danger`: a red line at 45 %, red ink, its 8 % fill.
 .library-list__bar-remove {
     border: 1px solid
@@ -361,7 +373,7 @@
     justify-content: flex-end;
     gap: 8px;
     opacity: 0;
-    transition: opacity 160ms;
+    transition: opacity 160ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
 
     .library-list__line:hover &,
     .library-list__line:focus-within & {

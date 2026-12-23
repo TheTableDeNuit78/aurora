@@ -58,6 +58,9 @@ describe('PlayerControlsComponent', () => {
         fixture.nativeElement.querySelector(selector) as HTMLElement | null;
 
     beforeEach(async () => {
+        // The volume (0 once muted) outlives a test: each one starts afresh,
+        // whatever order they run in.
+        localStorage.clear();
         await TestBed.configureTestingModule({
             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
         }).compileComponents();
@@ -88,7 +91,9 @@ describe('PlayerControlsComponent', () => {
                     PLAYBACK_SPEED: 'Playback speed',
                     SPEED_TOOLTIP: 'Speed: {{speed}}',
                     ASPECT_RATIO: 'Aspect ratio',
-                    ASPECT_DEFAULT: 'Default',
+                    ASPECT_TOOLTIP: 'Picture format: {{format}}',
+                    ASPECT_DEFAULT: 'Whole',
+                    ASPECT_FILLED: 'Filled',
                     ENTER_FULLSCREEN: 'Enter fullscreen',
                     EXIT_FULLSCREEN: 'Exit fullscreen',
                 },
@@ -116,6 +121,9 @@ describe('PlayerControlsComponent', () => {
             ).toBeNull();
             expect(query('[aria-label="Enter fullscreen"]')).toBeNull();
             expect(query('[aria-label="Mute"]')).toBeNull();
+            expect(
+                query('[data-test-id="player-controls-picture-format"]')
+            ).toBeNull();
             expect(
                 query('[data-test-id="player-controls-previous-episode"]')
             ).toBeNull();
@@ -177,8 +185,10 @@ describe('PlayerControlsComponent', () => {
             expect(
                 query('[data-test-id="player-controls-speed-chip"]')
             ).not.toBeNull();
-            // Aspect ratio has no chip of its own: it lives in the panel.
-            expect(query('[aria-label="Aspect ratio"]')).toBeNull();
+            // The picture format has its own button (C624 B).
+            expect(
+                query('[aria-label="Picture format: Whole"]')
+            ).not.toBeNull();
             expect(
                 query('[data-test-id="player-controls-settings-button"]')
             ).not.toBeNull();
@@ -258,6 +268,60 @@ describe('PlayerControlsComponent', () => {
             setCapabilities({ seek: true });
             fixture.detectChanges();
             expect(query('[aria-label="Playback position"]')).not.toBeNull();
+        });
+
+        it('goes to the next picture format from its button and from Z, and says its name', () => {
+            setCapabilities({ aspectRatio: true });
+            fixture.detectChanges();
+
+            query('[data-test-id="player-controls-picture-format"]')?.click();
+            expect(fake.commands.setAspectRatio).toHaveBeenLastCalledWith(
+                'cover'
+            );
+            expect(fixture.componentInstance.feedback.current()).toMatchObject({
+                icon: 'aspect_ratio',
+                label: 'Filled',
+            });
+
+            setState({ aspectRatio: 'fill' });
+            fixture.detectChanges();
+            document.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'z', bubbles: true })
+            );
+            expect(fake.commands.setAspectRatio).toHaveBeenLastCalledWith('no');
+        });
+
+        it('has no sound button on a phone, whose own keys set the volume', () => {
+            Object.defineProperty(window, 'matchMedia', {
+                configurable: true,
+                value: () => ({
+                    matches: true,
+                    addEventListener: () => undefined,
+                    removeEventListener: () => undefined,
+                }),
+            });
+            try {
+                const phone = TestBed.createComponent(PlayerControlsComponent);
+                phone.componentRef.setInput('controller', fake.controller);
+                setCapabilities({ volume: true, aspectRatio: true });
+                fixture.detectChanges();
+                phone.detectChanges();
+                const root = phone.nativeElement as HTMLElement;
+                expect(
+                    root.querySelector('.player-controls__volume')
+                ).toBeNull();
+                expect(
+                    root.querySelector(
+                        '[data-test-id="player-controls-picture-format"]'
+                    )
+                ).not.toBeNull();
+                // The PC keeps its own.
+                expect(query('.player-controls__volume')).not.toBeNull();
+                phone.destroy();
+            } finally {
+                delete (window as unknown as { matchMedia?: unknown })
+                    .matchMedia;
+            }
         });
 
         it('localizes mute feedback through the active locale', () => {
@@ -434,9 +498,9 @@ describe('PlayerControlsComponent', () => {
                 tick(1);
                 jest.advanceTimersByTime(10000);
                 fixture.detectChanges();
-                expect(
-                    fixture.componentInstance.controlsAreVisible()
-                ).toBe(false);
+                expect(fixture.componentInstance.controlsAreVisible()).toBe(
+                    false
+                );
             });
 
             it('stays up when the pointer went on to the bar before the sheet closed', () => {

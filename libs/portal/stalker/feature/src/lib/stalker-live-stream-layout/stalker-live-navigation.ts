@@ -221,6 +221,14 @@ export class StalkerLiveNavigation {
      * other channel to go to, so the key keeps its fallback.
      */
     zap(direction: 'up' | 'down'): boolean {
+        const next = this.beside(direction);
+        if (!next) return false;
+        this.options.play(next);
+        return true;
+    }
+
+    /** The channel `zap` would play; null when there is no other. */
+    beside(direction: 'up' | 'down'): StalkerItvChannel | null {
         const active = this.activeItem();
         const next = getAdjacentChannelItem(
             this.channels(),
@@ -228,9 +236,7 @@ export class StalkerLiveNavigation {
             direction,
             (item) => item.id
         );
-        if (!next || this.id(next) === this.id(active)) return false;
-        this.options.play(next);
-        return true;
+        return next && this.id(next) !== this.id(active) ? next : null;
     }
 
     async reveal(): Promise<void> {

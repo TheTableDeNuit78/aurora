@@ -20,6 +20,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { SourceStatusService } from '@iptvnator/portal/shared/data-access';
+import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import { SourceRemovalService } from '@iptvnator/playlist/shared/ui';
 import { SourcesViewStateService } from '@iptvnator/playlist/shared/util';
 import {
@@ -38,6 +39,7 @@ import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
 import { By } from '@angular/platform-browser';
 import { PlaylistInfoComponent } from '@iptvnator/playlist/shared/ui';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+import { CATALOG_LIST_SEARCH } from '@iptvnator/portal/shared/util';
 import { AccountFactsService } from './account-facts.service';
 import { WorkspaceSourcesComponent } from './workspace-sources.component';
 import { provideHttpClient } from '@angular/common/http';
@@ -98,6 +100,9 @@ class MockServerHealthComponent {
     readonly openId = input<string | null>(null);
 }
 
+/** What the shell's field holds, letter by letter. */
+const typed = signal('');
+
 /** Sources whose delete waits for its « Annuler ». */
 const pendingIds = signal<ReadonlySet<string>>(new Set());
 
@@ -148,6 +153,7 @@ describe('WorkspaceSourcesComponent', () => {
         activePlaylistId = signal<string | null>(null);
         allPlaylistsLoaded = signal(true);
         deleting.set(new Map());
+        typed.set('');
         await TestBed.configureTestingModule({
             imports: [WorkspaceSourcesComponent, NoopAnimationsModule],
             providers: [
@@ -189,6 +195,16 @@ describe('WorkspaceSourcesComponent', () => {
                 provideHttpClient(),
                 provideHttpClientTesting(),
                 {
+                    provide: PwaXtreamDataSource,
+                    useValue: {
+                        countKeptLists: async () => ({
+                            live: 3,
+                            movie: 7,
+                            series: 2,
+                        }),
+                    },
+                },
+                {
                     provide: RuntimeCapabilitiesService,
                     useValue: {
                         supportsSourceHealth: true,
@@ -229,6 +245,10 @@ describe('WorkspaceSourcesComponent', () => {
                     useValue: {
                         queryParamMap: of(convertToParamMap({})),
                     },
+                },
+                {
+                    provide: CATALOG_LIST_SEARCH,
+                    useValue: { query: typed, input: jest.fn() },
                 },
                 {
                     provide: SortService,
@@ -311,6 +331,25 @@ describe('WorkspaceSourcesComponent', () => {
         const context = open.mock.calls[0][1].data;
         expect(context.protected('busy')).toBe(true);
         expect(context.protected('other')).toBe(false);
+    });
+
+    // The cause held here (5-COMPTES-CHAQUE-LETTRE-F3): the cards read `q`,
+    // which the shell writes 0.3 s after the last letter.
+    it('filters the cards at each letter, before the address has it', () => {
+        useM3uOnly();
+        fixture.detectChanges();
+        const cards = fixture.debugElement.query(
+            By.directive(MockRecentPlaylistsComponent)
+        ).componentInstance as MockRecentPlaylistsComponent;
+        expect(cards.searchQueryInput()).toBe('');
+
+        typed.set('list 2');
+        fixture.detectChanges();
+        expect(cards.searchQueryInput()).toBe('list 2');
+
+        typed.set('');
+        fixture.detectChanges();
+        expect(cards.searchQueryInput()).toBe('');
     });
 
     // C577 B (Hugo, 19 Dec 2026 at 01:13: « Écran de source, faut le
@@ -865,7 +904,7 @@ describe('WorkspaceSourcesComponent', () => {
         });
 
         // T19d: the « Catalogue » box, counted in the app's database.
-        it('counts the open account’s catalogue, again once a Préparer lets it go', async () => {
+        it('counts the open account’s catalogue, again once a Préparer lets it go, and shows the last count at once on the next visit', async () => {
             const activity = TestBed.inject(SourceActivityService);
             const release = activity.begin(['playlist-2']);
             fixture.detectChanges();
@@ -895,11 +934,24 @@ describe('WorkspaceSourcesComponent', () => {
             await fixture.whenStable();
             fixture.detectChanges();
             expect(countContent).toHaveBeenCalledTimes(2);
-            expect(poster()?.catalogue()).toEqual({
-                movies: 6,
-                series: 2,
-                live: 4,
-            });
+            const last = { movies: 6, series: 2, live: 4 };
+            expect(poster()?.catalogue()).toEqual(last);
+
+            // Comptes opened again: no « … », it counts behind.
+            let answer: (counts: unknown) => void = () => undefined;
+            countContent.mockReturnValue(
+                new Promise((resolve) => (answer = resolve))
+            );
+            fixture.destroy();
+            fixture = TestBed.createComponent(WorkspaceSourcesComponent);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(countContent).toHaveBeenCalledTimes(3);
+            expect(poster()?.catalogue()).toEqual(last);
+            answer({ live: 4, movie: 7, series: 2 });
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(poster()?.catalogue()).toEqual({ ...last, movies: 7 });
         });
 
         it('says « — » where nothing is stored to count, and drops an answer for an account left', async () => {
@@ -945,11 +997,18 @@ describe('WorkspaceSourcesComponent', () => {
 
             // The web has no database: « — » too.
             countContent.mockResolvedValue(null);
-            poster()?.choose.emit(PLAYLISTS[1]);
+            for (const account of [BUREAU, PLAYLISTS[1]]) {
+                poster()?.choose.emit(account);
+                fixture.detectChanges();
+                await fixture.whenStable();
+                fixture.detectChanges();
+                expect(poster()?.catalogue()).toBe('unknown');
+            }
+            // Not counted any more: Bureau's first figures are forgotten.
+            countContent.mockReturnValue(new Promise(() => undefined));
+            poster()?.choose.emit(BUREAU);
             fixture.detectChanges();
-            await fixture.whenStable();
-            fixture.detectChanges();
-            expect(poster()?.catalogue()).toBe('unknown');
+            expect(poster()?.catalogue()).toBeNull();
         });
 
         describe('on the phone served by the PC (T-TEL-COMPTES-CATALOGUE)', () => {
@@ -1054,6 +1113,26 @@ describe('WorkspaceSourcesComponent', () => {
                 );
                 await answered();
                 expect(page.openCatalogue()).toBe('unknown');
+            });
+
+            it('in the phone app, without the PC: « … », then its own figures, never « — » (3.54)', async () => {
+                localStorage.removeItem(CONNECTION_KEY);
+                await prepareSourceConnection();
+                const phone = globalThis as { AuroraPhone?: unknown };
+                phone.AuroraPhone = { tell: jest.fn() };
+                try {
+                    activePlaylistId.set('playlist-2');
+                    fixture.detectChanges();
+                    expect(poster()?.catalogue()).toBeNull();
+                    await answered();
+                    expect(poster()?.catalogue()).toEqual({
+                        movies: 7,
+                        series: 2,
+                        live: 3,
+                    });
+                } finally {
+                    delete phone.AuroraPhone;
+                }
             });
 
             it('on the PC, counts in its base and never asks the route', async () => {

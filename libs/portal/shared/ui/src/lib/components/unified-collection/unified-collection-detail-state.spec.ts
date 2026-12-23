@@ -2,6 +2,7 @@ import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import {
+    CATALOG_LIST_SEARCH,
     getGlobalFavoriteNavigation,
     OPEN_COLLECTION_DETAIL_STATE_KEY,
     ScopeToggleService,
@@ -11,6 +12,54 @@ import { of } from 'rxjs';
 import { createCollectionDetailState } from './unified-collection-detail-state';
 import { CollectionViewStateHistory } from './unified-collection-history';
 import { createCollectionScopeState } from './unified-collection-scope';
+
+// 5-FAVORIS-HISTORIQUE-CHAQUE-LETTRE-F6
+it('has the list’s entry given what was typed before a title covers it', () => {
+    const film: UnifiedCollectionItem = {
+        uid: 'xtream::source::movie:77',
+        name: 'Dune',
+        contentType: 'movie',
+        sourceType: 'xtream',
+        playlistId: 'source',
+        playlistName: 'Source',
+        xtreamId: 77,
+    };
+    const entries: unknown[] = [];
+    window.history.replaceState({ list: true }, document.title);
+    TestBed.configureTestingModule({
+        providers: [
+            {
+                provide: Router,
+                useValue: { url: '/workspace/global-favorites' },
+            },
+            {
+                provide: CATALOG_LIST_SEARCH,
+                useValue: { keep: () => entries.push(window.history.state) },
+            },
+        ],
+    });
+    const detail = TestBed.runInInjectionContext(() =>
+        createCollectionDetailState({
+            mode: signal('favorites'),
+            items: signal([film]),
+            isLoading: signal(false),
+            portalType: signal(undefined),
+            detailTemplate: signal({}),
+            onOpen: jest.fn(),
+            onClear: jest.fn(),
+        })
+    );
+
+    detail.openOverList(film);
+
+    expect(entries).toEqual([{ list: true }]);
+    expect(window.history.state).toMatchObject({
+        list: true,
+        [OPEN_COLLECTION_DETAIL_STATE_KEY]: { item: { uid: film.uid } },
+    });
+    expect(detail.item()).toBe(film);
+    window.history.replaceState({}, document.title);
+});
 
 describe('dashboard favorite detail handoff', () => {
     afterEach(() => window.history.replaceState({}, document.title));

@@ -1,3 +1,5 @@
+@use '../../../../../../../../ui/styles/touch-zone';
+
 // Inside the old Aurora's top bar, after its screens (the shell projects the
 // header there): a flex item of the bar's 38px line. The values are the old
 // bar's (`notes/ecrans-ancien/barre.md` § 1.5, § 2.3).
@@ -96,7 +98,7 @@
         color 130ms,
         border-color 130ms;
     // Fades in instead of popping under the content.
-    animation: header-back-enter 180ms ease;
+    animation: header-back-enter 180ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
 
     mat-icon {
         width: 16px;
@@ -164,7 +166,7 @@
         width 220ms cubic-bezier(0.2, 0.7, 0.3, 1),
         margin 220ms cubic-bezier(0.2, 0.7, 0.3, 1),
         padding 220ms cubic-bezier(0.2, 0.7, 0.3, 1),
-        opacity 130ms cubic-bezier(0.2, 0.7, 0.3, 1);
+        opacity 130ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
 
     // Folded, only the field takes the click: the chips wait for it.
     .search-chip {
@@ -348,8 +350,18 @@
         }
     }
 
+    // Every round, and that screen's own button below: 48px under the finger.
+    // Two rounds, 8px apart, share the room between them.
+    .bar-round,
+    .header-back,
+    .header-phone-action {
+        @include touch-zone.zone;
+    }
+
     .header-back,
     .header-back--yields {
+        position: relative;
+        inset: auto;
         order: -1;
         display: inline-flex;
         justify-content: center;
@@ -397,6 +409,7 @@
     // `historique.html:51`): `.bouton.petit` — 36px, 0 14px, 14px bold,
     // corners of 14px — and `.danger`'s ink and frame (`appareils.css:412-432`).
     .header-phone-action {
+        position: relative;
         order: -1;
         display: inline-flex;
         flex: none;

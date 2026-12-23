@@ -1,0 +1,831 @@
+diff --git a/apps/electron-backend/src/app/database/operations/operation-control.ts b/apps/electron-backend/src/app/database/operations/operation-control.ts
+index b44d5f1e..bacc9674 100644
+--- a/apps/electron-backend/src/app/database/operations/operation-control.ts
++++ b/apps/electron-backend/src/app/database/operations/operation-control.ts
+@@ -6,10 +6,10 @@ export interface OperationProgressUpdate {
+ }
+ 
+ export interface OperationControl {
+-    /** Rows per commit while others wait to write; else the usual budget. */
+-    rowsPerTransaction?: number;
+     checkpoint?: () => void | Promise<void>;
+-    onProgress?: (progress: OperationProgressUpdate) => void | Promise<void>;
++    onProgress?: (
++        progress: OperationProgressUpdate
++    ) => void | Promise<void>;
+ }
+ 
+ export async function checkpointOperation(
+@@ -26,7 +26,10 @@ export async function reportOperationProgress(
+     await checkpointOperation(control);
+ }
+ 
+-export function chunkValues<T>(values: T[], chunkSize: number): T[][] {
++export function chunkValues<T>(
++    values: T[],
++    chunkSize: number
++): T[][] {
+     const chunks: T[][] = [];
+ 
+     for (let index = 0; index < values.length; index += chunkSize) {
+diff --git a/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-scenarios.ts b/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-scenarios.ts
+index 79a0bc88..f1a6529a 100644
+--- a/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-scenarios.ts
++++ b/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-scenarios.ts
+@@ -14,7 +14,6 @@ import {
+     importCatalog,
+     rows,
+ } from './xtream-catalog-sync-fixtures';
+-import { apart } from './xtream-catalog-sync-apart-scenario';
+ import { deleted } from './xtream-catalog-sync-deletion-scenario';
+ import { history } from './xtream-catalog-sync-history-scenario';
+ import { replaced } from './xtream-catalog-sync-replaced-scenario';
+@@ -356,7 +355,7 @@ async function accepted(db: AppDatabase) {
+             bytes(categories),
+             bytes(streams),
+             undefined,
+-            { acceptShrunk }
++            acceptShrunk
+         );
+ 
+     assert.equal((await send(films.slice(0, 47), false)).skipped, 'shrunk');
+@@ -399,7 +398,6 @@ const scenarios: Record<string, (db: AppDatabase) => Promise<void>> = {
+     history,
+     replaced,
+     deleted,
+-    apart,
+     prepares,
+     importPrepares,
+ };
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-catalog-answers.ts b/apps/electron-backend/src/app/database/operations/xtream-catalog-answers.ts
+index dac85bc4..f7844f90 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-catalog-answers.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-catalog-answers.ts
+@@ -2,9 +2,6 @@ import type { XtreamCatalogSyncResult } from '@iptvnator/shared/interfaces';
+ import type { AppDatabase } from '../database.types';
+ import type { XtreamCategoryInput } from './category.operations';
+ import type { OperationControl } from './operation-control';
+-import { getAppState } from './playlist.operations';
+-import { hasCatalogTitles } from './titles-of-his';
+-import { isNeverImportedStatus } from './xtream-catalog-first-import';
+ import { emptyResult, syncXtreamCatalog } from './xtream-catalog-sync';
+ import { markSeriesBackdropsFilled } from './xtream-series-backdrop-fill';
+ 
+@@ -27,7 +24,8 @@ export function readXtreamListAnswer(answer: unknown): unknown[] | null {
+  * here, in the worker, as the series backdrop fill reads its list (C158 a).
+  * An answer that is not a list (an error page, a refused login) changes
+  * nothing. The series' list backdrops come with the update, so their fill has
+- * nothing left to ask for this account. The options: `syncXtreamCatalog`'s.
++ * nothing left to ask for this account. `acceptShrunk`: Hugo's click on
++ * « Appliquer quand même » (C221 c), a short list applied.
+  */
+ export async function syncXtreamCatalogAnswers(
+     db: AppDatabase,
+@@ -36,7 +34,7 @@ export async function syncXtreamCatalogAnswers(
+     categoriesAnswer: unknown,
+     streamsAnswer: unknown,
+     control?: OperationControl,
+-    options: { readonly acceptShrunk?: boolean; readonly apart?: boolean } = {}
++    acceptShrunk = false
+ ): Promise<XtreamCatalogSyncResult> {
+     const categories = readXtreamListAnswer(categoriesAnswer);
+     const streams = readXtreamListAnswer(streamsAnswer);
+@@ -48,46 +46,9 @@ export async function syncXtreamCatalogAnswers(
+         categories as XtreamCategoryInput[],
+         streams as Array<Record<string, unknown>>,
+         control,
+-        options
++        { acceptShrunk }
+     );
+     if (type === 'series' && result.applied)
+         await markSeriesBackdropsFilled(db, playlistId);
+     return result;
+ }
+-
+-/** The rows one commit holds in an update written apart. */
+-const ROWS_PER_COMMIT_APART = 1000;
+-/**
+- * Between two of them. A real wait, as in `backup-heard-apart.ts`: SQLite
+- * makes the other writer try again after 1, 2, 5, 10… ms, and without one the
+- * base would almost never be open at that moment.
+- */
+-const PAUSE_APART_MS = 10;
+-
+-/** The same control, for an update written while the clicks write too. */
+-export function besideTheClicks(control: OperationControl): OperationControl {
+-    return {
+-        ...control,
+-        rowsPerTransaction: ROWS_PER_COMMIT_APART,
+-        checkpoint: async () => {
+-            await control.checkpoint?.();
+-            await new Promise((resolve) => setTimeout(resolve, PAUSE_APART_MS));
+-        },
+-    };
+-}
+-
+-/** Whether this catalog's update goes by difference, never a first import. */
+-export async function canSyncCatalogApart(
+-    db: AppDatabase,
+-    playlistId: string,
+-    type: 'live' | 'movie' | 'series'
+-): Promise<boolean> {
+-    const status = await getAppState(
+-        db,
+-        `xtream-import-status:${playlistId}:${type}`
+-    );
+-    return (
+-        !isNeverImportedStatus(status) ||
+-        (await hasCatalogTitles(db, playlistId, type))
+-    );
+-}
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts b/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts
+index 84c9f81f..5cc8722f 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts
+@@ -43,10 +43,6 @@ describe('Xtream catalog update by difference against initialized SQLite', () =>
+             'deleted',
+             'an account deleted while its update runs leaves nothing, and only the foreign key stops the update',
+         ],
+-        [
+-            'apart',
+-            'an update beside the clicks leaves the base open between short commits, and never runs a first import',
+-        ],
+         [
+             'prepares',
+             'an update of 1 000 changed films prepares one statement per set of columns, never one per film',
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.ts b/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.ts
+index 03fffc07..25f24eaf 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.ts
+@@ -188,10 +188,6 @@ export function pairXtreamRows(kept: KeptRow[], values: XtreamContentValue[]) {
+  * `acceptShrunk` (C221 c, Hugo, 30 Nov 2026: « Fais-le c. »): Hugo clicked
+  * « Appliquer quand même » in the refusal of « Rafraîchir »; the short list
+  * applies. Only that guard is lifted: an empty list still changes nothing.
+- *
+- * `apart` (5-ACTUALISER-CATALOGUE-A-PART-F3): run beside the app's worker, in
+- * one of its own. A first import never is: its single transaction would keep
+- * a star or a position waiting past SQLite's patience.
+  */
+ export async function syncXtreamCatalog(
+     db: AppDatabase,
+@@ -200,7 +196,7 @@ export async function syncXtreamCatalog(
+     categories: XtreamCategoryInput[],
+     streams: Array<Record<string, unknown>>,
+     control?: OperationControl,
+-    options: { readonly acceptShrunk?: boolean; readonly apart?: boolean } = {}
++    options: { readonly acceptShrunk?: boolean } = {}
+ ): Promise<XtreamCatalogSyncResult> {
+     const dbType = type === 'movie' ? 'movies' : type;
+     const status = await getAppState(
+@@ -246,8 +242,6 @@ export async function syncXtreamCatalog(
+         isNeverImportedStatus(status) &&
+         (kept.length === 0 || !(await hasCatalogTitles(db, playlistId, type)))
+     ) {
+-        // Emptied since `canSyncCatalogApart`: the next update imports it.
+-        if (options.apart) return emptyResult('not-imported');
+         const written = await importXtreamCatalogFirst(
+             db,
+             playlistId,
+@@ -418,10 +412,7 @@ export async function syncXtreamCatalog(
+         return patch ? [{ id: row.id, patch }] : [];
+     });
+     const writePatch = contentPatchWriter(db);
+-    for (const chunk of chunkValues(
+-        patches,
+-        control?.rowsPerTransaction ?? CONTENT_ROWS_PER_TRANSACTION
+-    )) {
++    for (const chunk of chunkValues(patches, CONTENT_ROWS_PER_TRANSACTION)) {
+         await checkpointOperation(control);
+         db.transaction(() => {
+             for (const { id, patch } of chunk) writePatch(id, patch);
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
+index 43c7f317..7e2ce10f 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
+@@ -28,9 +28,10 @@ import {
+  * for a whole 5,000-row commit would exceed it.
+  */
+ export const INSERT_ROWS_PER_STATEMENT = 100;
+-const insertStatementsPerTransaction = (
+-    rows = CONTENT_ROWS_PER_TRANSACTION
+-): number => Math.max(1, Math.floor(rows / INSERT_ROWS_PER_STATEMENT));
++const INSERT_STATEMENTS_PER_TRANSACTION = Math.max(
++    1,
++    Math.floor(CONTENT_ROWS_PER_TRANSACTION / INSERT_ROWS_PER_STATEMENT)
++);
+ 
+ export type XtreamContentValue = {
+     categoryId: number;
+@@ -193,7 +194,7 @@ export async function writeXtreamContentValues(
+     // 100 rows is the expensive part of a large import.
+     for (const statements of chunkValues(
+         chunkValues(values, INSERT_ROWS_PER_STATEMENT),
+-        insertStatementsPerTransaction(control?.rowsPerTransaction)
++        INSERT_STATEMENTS_PER_TRANSACTION
+     )) {
+         await checkpointOperation(control);
+         await db.transaction((tx) => {
+diff --git a/apps/electron-backend/src/app/events/database/content.events.catalog-imported.spec.ts b/apps/electron-backend/src/app/events/database/content.events.catalog-imported.spec.ts
+index 17cb5d82..d9ffdece 100644
+--- a/apps/electron-backend/src/app/events/database/content.events.catalog-imported.spec.ts
++++ b/apps/electron-backend/src/app/events/database/content.events.catalog-imported.spec.ts
+@@ -39,10 +39,6 @@ jest.mock('../../services/database-worker-client', () => ({
+         request: (...args: unknown[]) => mockWorkerRequest(...args),
+     },
+ }));
+-const mockOwnWorker = jest.fn();
+-jest.mock('../../services/database-worker-of-its-own', () => ({
+-    askAWorkerOfItsOwn: (...args: unknown[]) => mockOwnWorker(...args),
+-}));
+ jest.mock('../../services/xtream-catalog-update', () => ({
+     readXtreamList: jest.fn(),
+     updateXtreamCatalog: (...args: unknown[]) => mockUpdate(...args),
+@@ -137,105 +133,33 @@ describe('XTREAM_UPDATE_CATALOG (R5)', () => {
+     beforeEach(() => {
+         mockSignal.mockReset();
+         mockUpdate.mockReset();
+-        mockWorkerRequest.mockReset().mockResolvedValue(true);
+-        mockOwnWorker.mockReset();
++        mockWorkerRequest.mockReset();
+         mockGetDatabase.mockReset().mockResolvedValue({});
+     });
+ 
+-    /** « Actualiser » on one catalog, its two lists downloaded. */
+-    const syncing = (type: string, acceptShrunk = false) =>
+-        mockUpdate.mockImplementation(async (_request, deps) => ({
+-            types: [
+-                {
+-                    type,
+-                    downloaded: true,
+-                    ...(await deps.sync(
+-                        'pl-1',
+-                        type,
+-                        new Uint8Array([91, 93]),
+-                        new Uint8Array([91, 93]),
+-                        acceptShrunk
+-                    )),
+-                },
+-            ],
+-        }));
+-    const lists = {
+-        categories: new Uint8Array([91, 93]),
+-        streams: new Uint8Array([91, 93]),
+-    };
+-
+-    // 5-ACTUALISER-CATALOGUE-A-PART-F3: the comparison took 665 ms in the
+-    // worker every click that needs the base waits for.
+-    it('compares the catalog in a worker of its own, the app’s one told before and after', async () => {
+-        const order: string[] = [];
+-        mockWorkerRequest.mockImplementation(async (operation) => {
+-            order.push(operation);
+-            return true;
+-        });
+-        mockOwnWorker.mockImplementation(async (operation) => {
+-            order.push(`apart: ${operation}`);
+-            return { ...counts, added: 3 };
++    it('hands the bytes to the worker and signals only for new films or series', async () => {
++        mockUpdate.mockImplementation(async (_request, deps) => {
++            const bytes = new Uint8Array([91, 93]);
++            await deps.sync('pl-1', 'live', bytes, bytes, false);
++            return {
++                types: [
++                    { type: 'live', downloaded: true, ...counts, added: 3 },
++                ],
++            };
+         });
+-        syncing('live');
+-        await expect(update(request)).resolves.toEqual({
+-            types: [{ type: 'live', downloaded: true, ...counts, added: 3 }],
+-        });
+-        expect(order).toEqual([
+-            'DB_BEGIN_CATALOG_SYNC_APART',
+-            'apart: DB_SYNC_XTREAM_CATALOG_APART',
+-            'DB_END_CATALOG_SYNC_APART',
+-        ]);
+-        expect(mockOwnWorker.mock.calls[0][1]).toEqual({
+-            playlistId: 'pl-1',
+-            type: 'live',
+-            ...lists,
+-        });
+-        const [[, begun], [, ended]] = mockWorkerRequest.mock.calls;
+-        expect(begun).toEqual({
+-            playlistId: 'pl-1',
+-            type: 'live',
+-            mark: expect.any(String),
+-        });
+-        expect(ended).toEqual({ mark: begun.mark });
+-        expect(mockSignal).not.toHaveBeenCalled();
+-    });
+-
+-    it('tells the app’s worker of the end of an update that failed, and gives its error', async () => {
+-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+-        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+-        mockOwnWorker.mockRejectedValue(new Error('synthetic'));
+-        syncing('movie');
+-        await expect(update(request)).rejects.toThrow('synthetic');
+-        expect(mockWorkerRequest).toHaveBeenLastCalledWith(
+-            'DB_END_CATALOG_SYNC_APART',
+-            { mark: expect.any(String) }
+-        );
+-
+-        // The app's worker gone meanwhile: the update done stays done.
+-        mockOwnWorker.mockResolvedValue({ ...counts, added: 0 });
+-        mockWorkerRequest
+-            .mockResolvedValueOnce(true)
+-            .mockRejectedValueOnce(new Error('worker gone'));
+-        await expect(update(request)).resolves.toMatchObject({
+-            types: [{ type: 'movie', applied: true }],
+-        });
+-    });
+-
+-    it('leaves a first import to the app’s worker', async () => {
+-        mockWorkerRequest
+-            .mockResolvedValueOnce(false)
+-            .mockResolvedValueOnce({ ...counts, added: 2 });
+-        syncing('movie');
++        mockWorkerRequest.mockResolvedValue({ success: true });
+         await update(request);
+-        expect(mockWorkerRequest).toHaveBeenCalledTimes(2);
+-        expect(mockWorkerRequest).toHaveBeenLastCalledWith(
++        expect(mockWorkerRequest).toHaveBeenCalledWith(
+             'DB_SYNC_XTREAM_CATALOG',
+-            { playlistId: 'pl-1', type: 'movie', ...lists }
++            {
++                playlistId: 'pl-1',
++                type: 'live',
++                categories: new Uint8Array([91, 93]),
++                streams: new Uint8Array([91, 93]),
++            }
+         );
+-        expect(mockOwnWorker).not.toHaveBeenCalled();
+-    });
++        expect(mockSignal).not.toHaveBeenCalled();
+ 
+-    it('signals only for new films or series', async () => {
+         mockUpdate.mockResolvedValue({
+             types: [
+                 { type: 'movie', downloaded: true, ...counts, added: 0 },
+@@ -298,10 +222,15 @@ describe('XTREAM_UPDATE_CATALOG (R5)', () => {
+     });
+ 
+     it('tells the worker a short list is accepted only when Hugo clicked « Appliquer quand même » (C221 c)', async () => {
+-        syncing('movie', true);
++        mockUpdate.mockImplementation(async (_request, deps) => {
++            const bytes = new Uint8Array([91, 93]);
++            await deps.sync('pl-1', 'movie', bytes, bytes, true);
++            return { types: [] };
++        });
++        mockWorkerRequest.mockResolvedValue({ success: true });
+         await update({ ...request, acceptShrunk: ['movie'] });
+-        expect(mockOwnWorker).toHaveBeenCalledWith(
+-            'DB_SYNC_XTREAM_CATALOG_APART',
++        expect(mockWorkerRequest).toHaveBeenCalledWith(
++            'DB_SYNC_XTREAM_CATALOG',
+             expect.objectContaining({ type: 'movie', acceptShrunk: true })
+         );
+     });
+diff --git a/apps/electron-backend/src/app/events/database/content.events.ts b/apps/electron-backend/src/app/events/database/content.events.ts
+index ad19d0c3..2d740181 100644
+--- a/apps/electron-backend/src/app/events/database/content.events.ts
++++ b/apps/electron-backend/src/app/events/database/content.events.ts
+@@ -13,14 +13,15 @@ import {
+     signalCatalogImported,
+ } from '../../services/catalog-imported-signal';
+ import { getDatabase } from '../../database/connection';
++import { databaseWorkerClient } from '../../services/database-worker-client';
+ import {
+     readXtreamList,
+     updateXtreamCatalog,
+ } from '../../services/xtream-catalog-update';
+-import { syncXtreamCatalogApart } from '../../services/xtream-catalog-sync-apart';
+ import type {
+     ContentMetadataPatch,
+     ProgrammeSearchRequest,
++    XtreamCatalogSyncResult,
+     XtreamCatalogUpdateRequest,
+     XtreamCatalogUpdateTypeOutcome,
+ } from '@iptvnator/shared/interfaces';
+@@ -144,13 +145,16 @@ ipcMain.handle(
+                         streams,
+                         acceptShrunk
+                     ) =>
+-                        syncXtreamCatalogApart({
+-                            playlistId,
+-                            type,
+-                            categories,
+-                            streams,
+-                            ...(acceptShrunk ? { acceptShrunk } : {}),
+-                        }),
++                        databaseWorkerClient.request<XtreamCatalogSyncResult>(
++                            'DB_SYNC_XTREAM_CATALOG',
++                            {
++                                playlistId,
++                                type,
++                                categories,
++                                streams,
++                                ...(acceptShrunk ? { acceptShrunk: true } : {}),
++                            }
++                        ),
+                     log: (message) => console.warn(message),
+                 });
+                 // New films or series: their French sound is listened to soon (C142 a).
+diff --git a/apps/electron-backend/src/app/workers/catalog-revision.spec.ts b/apps/electron-backend/src/app/workers/catalog-revision.spec.ts
+index 926e6ed9..ab909c62 100644
+--- a/apps/electron-backend/src/app/workers/catalog-revision.spec.ts
++++ b/apps/electron-backend/src/app/workers/catalog-revision.spec.ts
+@@ -1,7 +1,5 @@
+ import {
+-    beginCatalogChangeApart,
+     catalogRevision,
+-    endCatalogChangeApart,
+     noteCatalogChange,
+     trackCatalogRevision,
+ } from './catalog-revision';
+@@ -89,29 +87,6 @@ describe('the saved catalogs’ revision', () => {
+         expect(await settled()).not.toBe(before);
+     });
+ 
+-    // 5-ACTUALISER-CATALOGUE-A-PART-F3.
+-    it('has none while another worker writes a catalog, then a new one', async () => {
+-        const before = await settled();
+-        beginCatalogChangeApart('films');
+-        beginCatalogChangeApart('series');
+-        expect(catalogRevision()).toBeNull();
+-        // The requests around an update say nothing by themselves.
+-        await trackCatalogRevision(
+-            'DB_END_CATALOG_SYNC_APART',
+-            async () => undefined
+-        );
+-        endCatalogChangeApart('films');
+-        expect(catalogRevision()).toBeNull();
+-        endCatalogChangeApart('series');
+-        const after = await settled();
+-        expect(after).not.toBe(before);
+-
+-        // Begun before this worker was started again: the lists read
+-        // meanwhile had a number, its end takes it from them.
+-        endCatalogChangeApart('begun in the worker before');
+-        expect(await settled()).not.toBe(after);
+-    });
+-
+     it('changes with the French filter or a swapped base', async () => {
+         const before = await settled();
+         noteCatalogChange();
+diff --git a/apps/electron-backend/src/app/workers/catalog-revision.ts b/apps/electron-backend/src/app/workers/catalog-revision.ts
+index 094519a4..552b8a75 100644
+--- a/apps/electron-backend/src/app/workers/catalog-revision.ts
++++ b/apps/electron-backend/src/app/workers/catalog-revision.ts
+@@ -17,8 +17,6 @@ const LEAVES_CATALOG_ALONE: ReadonlySet<WorkerOperation> =
+     new Set<WorkerOperation>([
+         'DB_ADD_FAVORITE',
+         'DB_ADD_RECENT_ITEM',
+-        // It and its end move the revision themselves, below.
+-        'DB_BEGIN_CATALOG_SYNC_APART',
+         'DB_CHECK_XTREAM_CATALOG_CONNECTION',
+         'DB_CLEAR_PLAYBACK_POSITION',
+         'DB_CLEAR_PLAYBACK_POSITIONS_BATCH',
+@@ -28,7 +26,6 @@ const LEAVES_CATALOG_ALONE: ReadonlySet<WorkerOperation> =
+         'DB_CLEAR_VOD_SOURCE_PIN',
+         'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',
+         'DB_COUNT_CONTENT_BY_TYPE',
+-        'DB_END_CATALOG_SYNC_APART',
+         'DB_FIND_TITLE_SOURCES',
+         'DB_FRENCH_AUDIO_CANDIDATES',
+         'DB_GET_ALL_CATEGORIES',
+@@ -94,8 +91,6 @@ const LEAVES_CATALOG_ALONE: ReadonlySet<WorkerOperation> =
+ // give the number of the one before it.
+ let revision = Date.now();
+ let changesUnderWay = 0;
+-/** The updates another worker writes now, each by its own mark. */
+-const changesApart = new Set<string>();
+ 
+ /**
+  * The saved catalogs' revision, null while one may be changing: rows read in
+@@ -103,23 +98,7 @@ const changesApart = new Set<string>();
+  * read mean its rows are still the ones the database would give.
+  */
+ export function catalogRevision(): number | null {
+-    return changesUnderWay > 0 || changesApart.size > 0 ? null : revision;
+-}
+-
+-/**
+- * 5-ACTUALISER-CATALOGUE-A-PART-F3: « Actualiser » writes the catalog in a
+- * worker of its own, this one keeps the revision. By mark, not by count: a
+- * worker started again after a crash knows no mark, and the end it is told
+- * still gives a new number to the rows read meanwhile.
+- */
+-export function beginCatalogChangeApart(mark: string): void {
+-    changesApart.add(mark);
+-}
+-
+-/** Its end, even failed: the chunks it committed are kept. */
+-export function endCatalogChangeApart(mark: string): void {
+-    changesApart.delete(mark);
+-    revision += 1;
++    return changesUnderWay > 0 ? null : revision;
+ }
+ 
+ /** A change with no operation of its own (the French filter, a swapped base). */
+diff --git a/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts b/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts
+index 09fe7205..06a3bd19 100644
+--- a/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts
++++ b/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts
+@@ -58,7 +58,6 @@ describe('database worker French-only content', () => {
+             '../database/operations/french-audio-candidates.operations',
+             '../database/operations/sound-tracks.operations',
+             '../services/firebase-backup/backup-heard-apart',
+-            '../database/operations/xtream-catalog-answers',
+         ]) {
+             jest.dontMock(mocked);
+         }
+@@ -95,50 +94,6 @@ describe('database worker French-only content', () => {
+         }
+     });
+ 
+-    // 5-ACTUALISER-CATALOGUE-A-PART-F3: another worker writes the catalog
+-    // while a star is saved. SQLite refuses at once a transaction that read,
+-    // then writes; it waits for one that begins by taking its turn.
+-    it('takes its turn to write as a transaction begins, before it reads', async () => {
+-        dataDirectory = mkdtempSync(join(tmpdir(), 'aurora-write-turn-'));
+-        delete process.env['IPTVNATOR_PERF_CAPTURE'];
+-        delete process.env['IPTVNATOR_PERF_COUNT_SQL'];
+-        process.env['IPTVNATOR_E2E_DATA_DIR'] = dataDirectory;
+-        jest.doMock('worker_threads', () => ({
+-            ...jest.requireActual('worker_threads'),
+-            parentPort: null,
+-            workerData: {},
+-        }));
+-        const connection = await import('./database.worker-connection');
+-        const app = await connection.getWorkerDatabase();
+-        const sqlite = connection.getWorkerSqlite();
+-        const other = new connection.Database(sqlite.name);
+-        try {
+-            sqlite.prepare('CREATE TABLE stars (n INTEGER)').run();
+-            other.pragma('busy_timeout = 0');
+-            const otherWrites = () => {
+-                try {
+-                    other.prepare('INSERT INTO stars VALUES (2)').run();
+-                    return 'written';
+-                } catch (error) {
+-                    return (error as { code?: string }).code;
+-                }
+-            };
+-            const readThenWrite = () => {
+-                sqlite.prepare('SELECT count(*) FROM stars').get();
+-                const meanwhile = otherWrites();
+-                sqlite.prepare('INSERT INTO stars VALUES (1)').run();
+-                return meanwhile;
+-            };
+-            expect(app.transaction(readThenWrite)).toBe('SQLITE_BUSY');
+-            expect(otherWrites()).toBe('written');
+-            expect(sqlite.transaction(readThenWrite)()).toBe('SQLITE_BUSY');
+-            expect(otherWrites()).toBe('written');
+-        } finally {
+-            other.close();
+-            connection.closeWorkerDatabase();
+-        }
+-    });
+-
+     async function startWorker(workerData: unknown) {
+         const port = createParentPortHarness<
+             DbWorkerIncomingMessage,
+@@ -275,13 +230,6 @@ describe('database worker French-only content', () => {
+         jest.doMock('../services/firebase-backup/backup-heard-apart', () => ({
+             readBackHeard: readBack,
+         }));
+-        const sync = jest.fn().mockResolvedValue({ added: 1, updated: 0 });
+-        jest.doMock('../database/operations/xtream-catalog-answers', () => ({
+-            ...jest.requireActual(
+-                '../database/operations/xtream-catalog-answers'
+-            ),
+-            syncXtreamCatalogAnswers: sync,
+-        }));
+         const { handle, port } = await startWorker({ frenchContentOnly: true });
+         const ask = async (
+             operation: DbWorkerRequestMessage['operation'],
+@@ -314,16 +262,6 @@ describe('database worker French-only content', () => {
+         expect(readBack.mock.calls).toEqual([
+             ['the worker connection', titles],
+         ]);
+-        // « Actualiser », by short commits: the clicks write meanwhile.
+-        const list = { playlistId: 'pc-1', type: 'movie' };
+-        expect(await ask('DB_SYNC_XTREAM_CATALOG_APART', list)).toMatchObject({
+-            success: true,
+-            result: { added: 1 },
+-        });
+-        expect(sync.mock.calls[0].slice(5)).toEqual([
+-            expect.objectContaining({ rowsPerTransaction: 1000 }),
+-            { acceptShrunk: false, apart: true },
+-        ]);
+         expect(names).not.toHaveBeenCalled();
+         expect(scanOnce).not.toHaveBeenCalled();
+ 
+@@ -333,56 +271,6 @@ describe('database worker French-only content', () => {
+         expect(scanOnce).toHaveBeenCalledTimes(1);
+     });
+ 
+-    // 5-ACTUALISER-CATALOGUE-A-PART-F3: a list read ahead while another worker
+-    // writes the catalog is never shown as the saved one.
+-    it('gives no catalog revision between the two marks of an update written apart', async () => {
+-        const can = jest.fn().mockResolvedValue(true);
+-        const sync = jest.fn().mockResolvedValue({ added: 0, updated: 0 });
+-        jest.doMock('../database/operations/xtream-catalog-answers', () => ({
+-            ...jest.requireActual(
+-                '../database/operations/xtream-catalog-answers'
+-            ),
+-            canSyncCatalogApart: can,
+-            syncXtreamCatalogAnswers: sync,
+-        }));
+-        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+-        const { handle, port } = await startWorker({});
+-        const ask = async (
+-            operation: DbWorkerRequestMessage['operation'],
+-            payload: object = {}
+-        ) => {
+-            await handle({
+-                type: 'request',
+-                requestId: operation,
+-                operation,
+-                payload,
+-            });
+-            return (
+-                port.postMessage.mock.calls.at(-1)?.[0] as { result?: unknown }
+-            ).result;
+-        };
+-        const mark = { playlistId: 'pc-1', type: 'movie', mark: 'one' };
+-        const before = await ask('DB_GET_CATALOG_REVISION');
+-        expect(before).toEqual(expect.any(Number));
+-
+-        // A first import: refused, this worker does it, in one go as before.
+-        can.mockResolvedValueOnce(false);
+-        expect(await ask('DB_BEGIN_CATALOG_SYNC_APART', mark)).toBe(false);
+-        expect(await ask('DB_GET_CATALOG_REVISION')).toBe(before);
+-        await ask('DB_SYNC_XTREAM_CATALOG', { ...mark, acceptShrunk: true });
+-        const [control, options] = sync.mock.calls[0].slice(5);
+-        expect(control.rowsPerTransaction).toBeUndefined();
+-        expect(options).toEqual({ acceptShrunk: true, apart: false });
+-        const imported = await ask('DB_GET_CATALOG_REVISION');
+-
+-        expect(await ask('DB_BEGIN_CATALOG_SYNC_APART', mark)).toBe(true);
+-        expect(await ask('DB_GET_CATALOG_REVISION')).toBeNull();
+-        expect(await ask('DB_END_CATALOG_SYNC_APART', mark)).toBe(true);
+-        const after = await ask('DB_GET_CATALOG_REVISION');
+-        expect(after).toEqual(expect.any(Number));
+-        expect(after).not.toBe(imported);
+-    });
+-
+     // 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the PC's push asks the newest for the
+     // phone with the rule forced (`frenchRule`), whatever the PC's box; the
+     // PC's own Home asks without it, as before.
+diff --git a/apps/electron-backend/src/app/workers/database-worker.types.ts b/apps/electron-backend/src/app/workers/database-worker.types.ts
+index 65c34660..2ebda2bc 100644
+--- a/apps/electron-backend/src/app/workers/database-worker.types.ts
++++ b/apps/electron-backend/src/app/workers/database-worker.types.ts
+@@ -95,8 +95,7 @@ export type DbWorkerOperation = (typeof DB_WORKER_OPERATIONS)[number];
+  * which never travel to the renderer (C142 a); so do the titles whose sound
+  * tracks are read in their files (Hugo, 20 Dec 2026); so do the accounts whose
+  * series wait for their list's backdrops, and the list itself (C158 a); so do
+- * the provider's lists of a catalog update by difference (R5, C207 b), and the
+- * marks around one written apart (5-ACTUALISER-CATALOGUE-A-PART-F3); so does
++ * the provider's lists of a catalog update by difference (R5, C207 b); so does
+  * the Firebase read-back that wrote titles heard (3R-ECOUTE-TOUT), and that
+  * read-back itself (5-RELECTURE-TITRES-ECOUTES-F3); so does the catalog the PC
+  * puts on its server for the phone (3R-TEL-CATALOGUE); so do the sites the
+@@ -112,9 +111,6 @@ export const DB_MAIN_PROCESS_WORKER_OPERATIONS = [
+     'DB_SERIES_BACKDROP_FILL_ACCOUNTS',
+     'DB_FILL_SERIES_BACKDROPS',
+     'DB_SYNC_XTREAM_CATALOG',
+-    'DB_SYNC_XTREAM_CATALOG_APART',
+-    'DB_BEGIN_CATALOG_SYNC_APART',
+-    'DB_END_CATALOG_SYNC_APART',
+     'DB_PHONE_CATALOG',
+     'DB_PICTURE_SITES',
+     'DB_CHECK_MARKED_DATABASE',
+@@ -136,8 +132,7 @@ export type DbCheckOperation = (typeof DB_CHECK_OPERATIONS)[number];
+  * The long reads asked of a database worker of their own, gone once it
+  * answers (`database-worker-of-its-own.ts`): in the app's worker, the clicks
+  * waited for their end; in the main process, every window did
+- * (`DB_READ_BACK_HEARD`). That one and `DB_SYNC_XTREAM_CATALOG_APART` write
+- * too, by short transactions.
++ * (`DB_READ_BACK_HEARD`, which writes too, by short transactions).
+  */
+ export const DB_LONG_READ_OPERATIONS = [
+     'DB_FRENCH_AUDIO_CANDIDATES',
+@@ -145,7 +140,6 @@ export const DB_LONG_READ_OPERATIONS = [
+     'DB_PHONE_CATALOG',
+     'DB_READ_BACK_HEARD',
+     'DB_PICTURE_SITES',
+-    'DB_SYNC_XTREAM_CATALOG_APART',
+ ] as const satisfies readonly DbMainProcessWorkerOperation[];
+ 
+ export type DbOwnWorkerOperation =
+diff --git a/apps/electron-backend/src/app/workers/database.worker-connection.ts b/apps/electron-backend/src/app/workers/database.worker-connection.ts
+index aa2b6b3c..223a59c3 100644
+--- a/apps/electron-backend/src/app/workers/database.worker-connection.ts
++++ b/apps/electron-backend/src/app/workers/database.worker-connection.ts
+@@ -83,28 +83,6 @@ export function flushWorkerSqlStatementCount(): void {
+     sqlStatementCount?.flush();
+ }
+ 
+-/**
+- * 5-ACTUALISER-CATALOGUE-A-PART-F3: a transaction of this worker takes the
+- * write lock as it begins (IMMEDIATE). Another worker writes the catalog
+- * meanwhile, and one that reads before it writes (a star, a history row)
+- * would be refused at once, « database is locked »: SQLite waits
+- * (`busy_timeout`) for a transaction that begins, never for one that has read.
+- */
+-function takeWriteLockFirst(
+-    connection: BetterSqlite3.Database,
+-    app: AppDatabase
+-): void {
+-    const native = connection.transaction.bind(connection);
+-    connection.transaction = ((run: Parameters<typeof native>[0]) =>
+-        native(run).immediate) as typeof connection.transaction;
+-    const drizzled = app.transaction.bind(app);
+-    app.transaction = ((run, config) =>
+-        drizzled(run, {
+-            behavior: 'immediate',
+-            ...config,
+-        })) as typeof app.transaction;
+-}
+-
+ export async function getWorkerDatabase(): Promise<AppDatabase> {
+     if (db) {
+         return db;
+@@ -136,7 +114,6 @@ export async function getWorkerDatabase(): Promise<AppDatabase> {
+     }
+ 
+     db = getDrizzleFactory()(sqlite, { schema });
+-    takeWriteLockFirst(sqlite, db);
+     return db;
+ }
+ 
+diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
+index 517bfd9b..240cb5c1 100644
+--- a/apps/electron-backend/src/app/workers/database.worker.ts
++++ b/apps/electron-backend/src/app/workers/database.worker.ts
+@@ -1,8 +1,6 @@
+ import { getWorkerSqlite } from './database.worker-connection';
+ import {
+-    beginCatalogChangeApart,
+     catalogRevision,
+-    endCatalogChangeApart,
+     noteCatalogChange,
+     trackCatalogRevision,
+ } from './catalog-revision';
+@@ -190,11 +188,7 @@ import {
+     getXtreamDetailAnswers,
+     keepXtreamDetailAnswer,
+ } from '../database/operations/xtream-detail-answers.operations';
+-import {
+-    besideTheClicks,
+-    canSyncCatalogApart,
+-    syncXtreamCatalogAnswers,
+-} from '../database/operations/xtream-catalog-answers';
++import { syncXtreamCatalogAnswers } from '../database/operations/xtream-catalog-answers';
+ import {
+     deleteXtreamContent,
+     restoreXtreamUserData,
+@@ -730,25 +724,7 @@ async function executeRequest(
+             );
+         }
+ 
+-        // Around an update another worker writes (`xtream-catalog-sync-apart.ts`).
+-        case 'DB_BEGIN_CATALOG_SYNC_APART': {
+-            const { playlistId, type, mark } = message.payload as {
+-                playlistId: string;
+-                type: 'live' | 'movie' | 'series';
+-                mark: string;
+-            };
+-            const apart = await canSyncCatalogApart(db, playlistId, type);
+-            if (apart) beginCatalogChangeApart(mark);
+-            return apart;
+-        }
+-
+-        case 'DB_END_CATALOG_SYNC_APART':
+-            endCatalogChangeApart((message.payload as { mark: string }).mark);
+-            return true;
+-
+-        case 'DB_SYNC_XTREAM_CATALOG':
+-        case 'DB_SYNC_XTREAM_CATALOG_APART': {
+-            const apart = message.operation === 'DB_SYNC_XTREAM_CATALOG_APART';
++        case 'DB_SYNC_XTREAM_CATALOG': {
+             const payload = message.payload as {
+                 playlistId: string;
+                 type: 'live' | 'movie' | 'series';
+@@ -781,13 +757,8 @@ async function executeRequest(
+                         payload.type,
+                         payload.categories,
+                         payload.streams,
+-                        apart
+-                            ? besideTheClicks(controller.control)
+-                            : controller.control,
+-                        {
+-                            acceptShrunk: payload.acceptShrunk === true,
+-                            apart,
+-                        }
++                        controller.control,
++                        payload.acceptShrunk === true
+                     );
+                     controller.emitCompleted({
+                         phase: DB_OPERATION_PHASES.SAVING_CONTENT,

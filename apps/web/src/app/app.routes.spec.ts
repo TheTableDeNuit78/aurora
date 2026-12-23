@@ -1,4 +1,6 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router, type Route } from '@angular/router';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { CATALOG_SHOWCASE } from '@iptvnator/portal/shared/util/tokens';
 import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
@@ -6,6 +8,9 @@ import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 type AppRoutesModule = typeof import('./app.routes');
 
 class TestCatalogHero {}
+
+@Component({ template: '' })
+class TestPage {}
 
 describe('app routes', () => {
     let workspaceRoute: import('@angular/router').Route | undefined;
@@ -356,6 +361,71 @@ describe('app routes', () => {
 
         expect(catchAll?.path).toBe('**');
         expect(catchAll?.redirectTo).toBe('/workspace');
+    });
+
+    // 5-REGLAGES-SANS-DETOUR-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
+    // de l'application est réduit »): the app's own routes in their order,
+    // each loader replaced by one that says it was asked.
+    it('opens the Settings on their own code alone, neither portal’s first', async () => {
+        const asked: string[] = [];
+        const withStandIns = (route: Route): Route => ({
+            ...route,
+            canActivate: undefined,
+            canDeactivate: undefined,
+            children: route.children?.map(withStandIns),
+            loadChildren: route.loadChildren
+                ? async () => {
+                      asked.push(`children of « ${route.path} »`);
+                      return [];
+                  }
+                : undefined,
+            loadComponent: route.loadComponent
+                ? async () => {
+                      asked.push(`page « ${route.path} »`);
+                      return TestPage;
+                  }
+                : undefined,
+        });
+        TestBed.configureTestingModule({
+            providers: [
+                provideRouter([
+                    {
+                        path: 'workspace',
+                        children: workspaceRoute?.children?.map(withStandIns),
+                    },
+                ]),
+            ],
+        });
+        const router = TestBed.inject(Router);
+
+        await router.navigateByUrl('/workspace/settings');
+
+        expect(router.url).toBe('/workspace/settings/overview');
+        expect(asked).toEqual(['page « :section »']);
+
+        // The portals keep their own addresses, tried one after the other.
+        await expect(
+            router.navigateByUrl('/workspace/xtreams/1')
+        ).rejects.toThrow();
+        expect(asked.slice(1)).toEqual([
+            'children of «  »',
+            'children of «  »',
+        ]);
+    });
+
+    // 5-PAGES-CODE-AU-REPOS-F3: `loadBarPages` finds these pages' code by
+    // their address; one that moves would be read by its first click again.
+    it('keeps the pages loaded at idle at the addresses they are found by', () => {
+        const at = (routes: Route[] | undefined, path: string) =>
+            routes?.find((route) => route.path === path);
+        const children = workspaceRoute?.children;
+        for (const route of [
+            at(at(children, 'settings')?.children, ':section'),
+            at(children, 'downloads'),
+            at(children, 'global-favorites'),
+        ]) {
+            expect(route?.loadComponent).toEqual(expect.any(Function));
+        }
     });
 
     it('uses a dynamic redirect for the default /workspace child route', async () => {

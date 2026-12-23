@@ -1,8 +1,18 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
 import type { ParsedChannel, ParsedProgram } from './epg-streaming-parser';
+import {
+    hasProgrammesOfOtherSources,
+    removeEveryProgramme,
+    removeProgrammesOfSource,
+    withoutForeignKeys,
+} from './epg-programme-removal';
 import { restoreSurvivingChannelMetadata } from './epg-source-metadata';
-import { EpgImportStaging } from './epg-import-staging';
+import {
+    EpgImportStaging,
+    programmeRow,
+    type ProgrammeRow,
+} from './epg-import-staging';
 
 /**
  * Database helper for worker-owned EPG operations.
@@ -12,6 +22,7 @@ export class EpgDatabase {
     private readonly db: BetterSqlite3.Database;
     private readonly knownChannelIds = new Set<string>();
     private readonly insertChannelStmt: BetterSqlite3.Statement;
+    private readonly addChannelStmt: BetterSqlite3.Statement;
     private readonly insertChannelSourceStmt: BetterSqlite3.Statement;
     private readonly deleteChannelSourcesStmt: BetterSqlite3.Statement;
     private readonly insertProgramStmt: BetterSqlite3.Statement;
@@ -32,6 +43,12 @@ export class EpgDatabase {
                 icon_url = excluded.icon_url,
                 url = excluded.url,
                 updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+        `);
+
+        this.addChannelStmt = this.db.prepare(`
+            INSERT INTO epg_channels (id, display_name, icon_url, url, source_url, updated_at)
+            VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            ON CONFLICT(id) DO NOTHING
         `);
 
         // Allocated under the same SQLite write transaction as the channel
@@ -103,46 +120,34 @@ export class EpgDatabase {
     }
 
     /**
-     * Insert a batch of channels. When `clearTodayAndFuture` is true, the
-     * selective delete (today+future and older-than-7-days) runs inside the
-     * same transaction as this batch. Streaming imports use createImport()
-     * to keep all batches and source replacement in one final transaction.
+     * Insert a batch of channels. With `clear`, the source's old channels go
+     * inside the same transaction as this batch, and so do its programmes to
+     * replace (today+future and older-than-7-days). A streaming import
+     * (createImport) has already replaced those: it gives instead the query
+     * that selects the channels it took some from.
      */
     insertChannels(
         channels: ParsedChannel[],
         sourceUrl: string,
-        clearTodayAndFuture = false
+        clear: boolean | string = false
     ): void {
         const insertMany = this.db.transaction((channels: ParsedChannel[]) => {
-            if (clearTodayAndFuture) {
-                restoreSurvivingChannelMetadata(this.db, sourceUrl);
-                this.deleteTodayAndFutureStmt.run(sourceUrl);
+            if (clear) {
+                if (clear === true) {
+                    restoreSurvivingChannelMetadata(this.db, sourceUrl);
+                    this.deleteTodayAndFutureStmt.run(sourceUrl);
+                } else {
+                    restoreSurvivingChannelMetadata(this.db, sourceUrl, clear);
+                }
                 this.deleteChannelSourcesStmt.run(sourceUrl);
                 this.deleteOrphanChannelsForSourceStmt.run(sourceUrl);
                 this.knownChannelIds.clear();
             }
 
             for (const channel of channels) {
-                const displayName =
-                    channel.displayName?.[0]?.value || channel.id;
-                const iconUrl = channel.icon?.[0]?.src || null;
-                const url = channel.url?.[0] || null;
-
-                this.insertChannelStmt.run(
-                    channel.id,
-                    displayName,
-                    iconUrl,
-                    url,
-                    sourceUrl
-                );
-                this.insertChannelSourceStmt.run(
-                    channel.id,
-                    displayName,
-                    iconUrl,
-                    url,
-                    sourceUrl,
-                    channel.id
-                );
+                const values = this.channelValues(channel, sourceUrl);
+                this.insertChannelStmt.run(...values);
+                this.insertChannelSourceStmt.run(...values, channel.id);
                 this.knownChannelIds.add(channel.id);
             }
         });
@@ -150,38 +155,51 @@ export class EpgDatabase {
         insertMany(channels);
     }
 
+    /** A programme needs its channel's row: a new one, before the others. */
+    private addChannel(channel: ParsedChannel, sourceUrl: string): void {
+        this.addChannelStmt.run(...this.channelValues(channel, sourceUrl));
+        this.knownChannelIds.add(channel.id);
+    }
+
+    private channelValues(channel: ParsedChannel, sourceUrl: string) {
+        return [
+            channel.id,
+            channel.displayName?.[0]?.value || channel.id,
+            channel.icon?.[0]?.src || null,
+            channel.url?.[0] || null,
+            sourceUrl,
+        ];
+    }
+
     /**
      * Insert programs for channels already seen during the current parse.
      */
-    insertPrograms(
-        programs: ParsedProgram[],
+    insertPrograms(programs: ParsedProgram[], sourceUrl: string): number {
+        return this.insertRows(programs.map(programmeRow), sourceUrl, false);
+    }
+
+    private insertRows(
+        rows: ProgrammeRow[],
         sourceUrl: string,
-        strict = false
+        strict: boolean
     ): number {
         let insertedCount = 0;
 
-        const insertMany = this.db.transaction((programs: ParsedProgram[]) => {
-            for (const program of programs) {
-                if (!this.knownChannelIds.has(program.channel)) continue;
-
-                const title = program.title?.[0]?.value || 'Unknown';
-                const description = program.desc?.[0]?.value || null;
-                const category = program.category?.[0]?.value || null;
-                const iconUrl = program.icon?.[0]?.src || null;
-                const rating = program.rating?.[0]?.value || null;
-                const episodeNum = program.episodeNum?.[0]?.value || null;
+        const insertMany = this.db.transaction((rows: ProgrammeRow[]) => {
+            for (const row of rows) {
+                if (!this.knownChannelIds.has(row.channel_id)) continue;
 
                 try {
                     this.insertProgramStmt.run(
-                        program.channel,
-                        program.start,
-                        program.stop,
-                        title,
-                        description,
-                        category,
-                        iconUrl,
-                        rating,
-                        episodeNum,
+                        row.channel_id,
+                        row.start,
+                        row.stop,
+                        row.title,
+                        row.description,
+                        row.category,
+                        row.icon_url,
+                        row.rating,
+                        row.episode_num,
                         sourceUrl
                     );
                     insertedCount++;
@@ -192,19 +210,21 @@ export class EpgDatabase {
             }
         });
 
-        insertMany(programs);
+        insertMany(rows);
         return insertedCount;
     }
 
     createImport(sourceUrl: string): EpgImportStaging {
-        return new EpgImportStaging(
-            this.db,
-            (channels, clear) =>
-                this.insertChannels(channels, sourceUrl, clear),
-            (programmes) => {
-                this.insertPrograms(programmes, sourceUrl, true);
-            }
-        );
+        return new EpgImportStaging(this.db, sourceUrl, {
+            addChannel: (channel) => this.addChannel(channel, sourceUrl),
+            replaceChannels: (channels, emptied) =>
+                this.insertChannels(channels, sourceUrl, emptied),
+            insertChannels: (channels) =>
+                this.insertChannels(channels, sourceUrl),
+            insertProgrammes: (rows) => {
+                this.insertRows(rows, sourceUrl, true);
+            },
+        });
     }
 
     close(): void {
@@ -272,16 +292,18 @@ export class EpgDatabaseClearOperation {
     }
 
     run(): void {
-        this.db.exec('BEGIN');
-        try {
-            this.db.exec('DELETE FROM epg_programs');
-            this.db.exec('DELETE FROM epg_channel_sources');
-            this.db.exec('DELETE FROM epg_channels');
-            this.db.exec('COMMIT');
-        } catch (error) {
-            this.db.exec('ROLLBACK');
-            throw error;
-        }
+        withoutForeignKeys(this.db, () => {
+            this.db.exec('BEGIN');
+            try {
+                removeEveryProgramme(this.db);
+                this.db.exec('DELETE FROM epg_channel_sources');
+                this.db.exec('DELETE FROM epg_channels');
+                this.db.exec('COMMIT');
+            } catch (error) {
+                this.db.exec('ROLLBACK');
+                throw error;
+            }
+        });
     }
 
     close(): void {
@@ -291,16 +313,11 @@ export class EpgDatabaseClearOperation {
 
 export class EpgDatabaseSourceClearOperation {
     private readonly db: BetterSqlite3.Database;
-    private readonly deleteProgramsForSourceStmt: BetterSqlite3.Statement;
     private readonly deleteOrphanChannelsForSourceStmt: BetterSqlite3.Statement;
 
     constructor(Database: typeof BetterSqlite3) {
         this.db = new Database(getIptvnatorDatabasePath());
         this.db.pragma('busy_timeout = 5000');
-
-        this.deleteProgramsForSourceStmt = this.db.prepare(`
-            DELETE FROM epg_programs WHERE source_url = ?
-        `);
 
         this.deleteOrphanChannelsForSourceStmt = this.db.prepare(`
             DELETE FROM epg_channels
@@ -323,17 +340,28 @@ export class EpgDatabaseSourceClearOperation {
             return;
         }
 
-        const clearSource = this.db.transaction((url: string) => {
-            // Capture affected IDs while removed-source provenance still exists.
-            restoreSurvivingChannelMetadata(this.db, url);
-            this.deleteProgramsForSourceStmt.run(url);
+        const forgetSource = this.db.transaction((url: string) => {
             this.db
                 .prepare('DELETE FROM epg_channel_sources WHERE source_url = ?')
                 .run(url);
             this.deleteOrphanChannelsForSourceStmt.run(url);
         });
+        const clearOnlySource = this.db.transaction((url: string): boolean => {
+            // Capture affected IDs while removed-source provenance still exists.
+            restoreSurvivingChannelMetadata(this.db, url);
+            // Asked once the write lock is held: no other import can publish.
+            if (hasProgrammesOfOtherSources(this.db, url)) return false;
+            removeEveryProgramme(this.db);
+            forgetSource(url);
+            return true;
+        });
 
-        clearSource(normalizedSourceUrl);
+        const cleared = withoutForeignKeys(this.db, () =>
+            clearOnlySource(normalizedSourceUrl)
+        );
+        if (cleared) return;
+        removeProgrammesOfSource(this.db, normalizedSourceUrl);
+        forgetSource(normalizedSourceUrl);
     }
 
     close(): void {

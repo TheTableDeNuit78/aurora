@@ -3,7 +3,7 @@ import { pictureForCase } from './case-picture.helpers';
 import { expect } from './fixtures';
 
 /** Where the column's slide is stopped and read; 1: it is there. */
-const MOMENTS = [0.1, 0.35, 0.6, 0.8, 1];
+const MOMENTS = [0, 0.1, 0.35, 0.6, 0.8, 1];
 
 /**
  * Slides a live page's column open or shut by `press` and returns what
@@ -33,7 +33,7 @@ export async function slideColumn<T>(
                     const slides = document
                         .getAnimations()
                         .filter((slide) =>
-                            ['width', 'min-width'].includes(
+                            /^(min-)?width$|^padding/.test(
                                 (slide as CSSTransition).transitionProperty
                             )
                         );

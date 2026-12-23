@@ -9,6 +9,7 @@ import {
     createPendingPlaybackStart,
 } from '@iptvnator/portal/shared/util';
 import {
+    phoneSaysCopied,
     PlaybackPositionData,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
@@ -179,6 +180,7 @@ export class StalkerVodPlaybackController {
     }
 
     showCopyNotification(): void {
+        if (phoneSaysCopied()) return;
         this.config.snackBar.open(
             this.config.translateService.instant('PORTALS.STREAM_URL_COPIED'),
             undefined,

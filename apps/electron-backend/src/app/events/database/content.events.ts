@@ -13,14 +13,14 @@ import {
     signalCatalogImported,
 } from '../../services/catalog-imported-signal';
 import { getDatabase } from '../../database/connection';
-import { databaseWorkerClient } from '../../services/database-worker-client';
 import {
     readXtreamList,
     updateXtreamCatalog,
 } from '../../services/xtream-catalog-update';
+import { syncXtreamCatalogApart } from '../../services/xtream-catalog-sync-apart';
 import type {
     ContentMetadataPatch,
-    XtreamCatalogSyncResult,
+    ProgrammeSearchRequest,
     XtreamCatalogUpdateRequest,
     XtreamCatalogUpdateTypeOutcome,
 } from '@iptvnator/shared/interfaces';
@@ -38,17 +38,31 @@ handleWorkerRequest('DB_COUNT_CONTENT_BY_TYPE', (playlistId: string) => ({
     playlistId,
 }));
 
+// 5-FILMS-F3: a list read ahead is shown only while this stays the same.
+handleWorkerRequest('DB_GET_CATALOG_REVISION', () => ({}));
+
 // D798: the home page's cards, compared with their account's titles.
 handleWorkerRequest(
     'DB_TITLES_TOLD_APART_BY_COUNTRY',
     (playlistId: string) => ({ playlistId })
 );
 
+// Idea 57: « À la télé », under the search page's titles.
+handleWorkerRequest(
+    'DB_SEARCH_PROGRAMMES',
+    (request: ProgrammeSearchRequest) => request
+);
+
 handleWorkerRequest(
     'DB_GET_CONTENT',
-    (playlistId: string, type: 'live' | 'movie' | 'series') => ({
+    (
+        playlistId: string,
+        type: 'live' | 'movie' | 'series',
+        form?: 'columns'
+    ) => ({
         playlistId,
         type,
+        ...(form === undefined ? {} : { form }),
     })
 );
 
@@ -130,16 +144,13 @@ ipcMain.handle(
                         streams,
                         acceptShrunk
                     ) =>
-                        databaseWorkerClient.request<XtreamCatalogSyncResult>(
-                            'DB_SYNC_XTREAM_CATALOG',
-                            {
-                                playlistId,
-                                type,
-                                categories,
-                                streams,
-                                ...(acceptShrunk ? { acceptShrunk: true } : {}),
-                            }
-                        ),
+                        syncXtreamCatalogApart({
+                            playlistId,
+                            type,
+                            categories,
+                            streams,
+                            ...(acceptShrunk ? { acceptShrunk } : {}),
+                        }),
                     log: (message) => console.warn(message),
                 });
                 // New films or series: their French sound is listened to soon (C142 a).
@@ -210,11 +221,13 @@ handleWorkerRequest(
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden = false
+        excludeHidden = false,
+        nearly = false
     ) => ({
         playlistId,
         searchTerm,
         types,
         excludeHidden,
+        nearly,
     })
 );

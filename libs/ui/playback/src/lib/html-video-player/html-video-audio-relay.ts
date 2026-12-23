@@ -9,6 +9,7 @@ import {
 import {
     decodedPictureWithoutSound,
     rememberSoundlessFilm,
+    soundToKeep,
 } from './html-video-audio-relay-sound';
 import { RelayCutStream } from './html-video-audio-relay-cut';
 import * as relayElement from './html-video-audio-relay-element';
@@ -81,7 +82,7 @@ export class HtmlVideoAudioRelay {
     readonly stream: AudioRelayStream;
     private attached = false;
     /** The subtitles of the relayed film, in the element's subtitle menu. */
-    private readonly filmSubtitles: WebVideoFilmSubtitles;
+    readonly filmSubtitles: WebVideoFilmSubtitles;
     /** C301 step 2: the menu asked for the film's subtitles. */
     private subtitlesAsked = false;
     /** That ask's relay is opening. */
@@ -102,11 +103,14 @@ export class HtmlVideoAudioRelay {
     private readonly cut = new RelayCutStream();
     /**
      * At the element's `ended`: true when the relay's stream was cut short
-     * of the film and restarts where it was — the film did not end
+     * of the film and restarts where it was, at once or once the account has
+     * a place ({@link resumeCut}) — the film did not end
      * ({@link RelayCutStream.restart}).
      */
     readonly restartCutStream = (): boolean =>
-        this.cut.restart(this, this.config.video);
+        this.cut.restart(this, this.config, this.source?.url);
+    /** The cut told by `onCut`, restarted; false: nothing to restart. */
+    readonly resumeCut = (): boolean => this.cut.resume(this);
 
     private readonly listeners: ReadonlyArray<
         readonly [event: string, listener: EventListener]
@@ -236,7 +240,7 @@ export class HtmlVideoAudioRelay {
         return this.active !== null;
     }
 
-    timeline(): { offsetSeconds: number; durationSeconds: number } | null {
+    timeline(): relayElement.RelayTimeline | null {
         return relayElement.relayTimeline(this.active);
     }
 
@@ -246,19 +250,26 @@ export class HtmlVideoAudioRelay {
      * it is gets a line to ask for them wherever a bridge reads them — the
      * PC's own relay, or the phone's through its server
      * (3R-TEL-PISTES-SON-SOUS-TITRES-F5); once relayed, « none » when the
-     * relay listed none.
+     * relay listed none — « pictures » when the film has only those, which
+     * nothing here shows (3R-MENU-SOUS-TITRES-EN-IMAGE).
+     * 3R-TEL-LANGUES-SOUS-TITRES-DIRECT-F5: while the PC reads them for ⚙, or
+     * a relay opens, « loading » — they come by themselves (Hugo:
+     * « directement »), and a touch would do nothing.
      */
     filmSubtitlesState(): PlayerFilmSubtitlesState | null {
         if (!this.source) return null;
         if (this.active) {
             const listed = this.filmSubtitles.listedCount();
-            if (listed === 0) return 'none';
+            if (listed === 0) return this.filmSubtitles.noSubtitleState();
             return listed === null && this.subtitlesAsked ? 'loading' : null;
         }
         if (this.subtitlesAskOpening) return 'loading';
         if (!this.subtitleBridge()) return null;
         // 3R-TEL-SOUS-TITRES-EMBLEE-F5: the PC read none — nothing to ask.
-        if (this.filmAudio.filmSubtitles()?.length === 0) return 'none';
+        const known = this.filmAudio.filmSubtitles();
+        if (known?.length === 0) return this.filmAudio.noSubtitleState();
+        if (!known && (this.opening || this.filmAudio.reading()))
+            return 'loading';
         return this.subtitlesAskFailed ? 'failed' : 'offer';
     }
 
@@ -478,8 +489,8 @@ export class HtmlVideoAudioRelay {
                 // The line chosen is not shown: none stays checked.
                 this.filmSubtitles.want(null);
                 this.filmAudio.wantSubtitle(null);
-                this.config.onChange();
             }
+            this.config.onChange();
             return false;
         };
 
@@ -507,16 +518,13 @@ export class HtmlVideoAudioRelay {
         );
         if (result.audioTracks) this.filmAudio.take(result.audioTracks);
         // 3R-TEL-SOUS-TITRES-EMBLEE-F5: ⚙ names them without asking again.
-        if (result.subtitleTracks)
-            this.filmAudio.takeSubtitles(result.subtitleTracks);
+        this.filmAudio.takeSubtitles(result);
         if (emptied?.forSound && track === 0) {
             // C423 B: the film's first is the one wanted (or none is found):
             // the relay closes before its stream — ffmpeg never ran — and the
             // file plays as it is, its sounds kept for ⚙ (no second read).
             void bridge.closeAudioRelay(result.token).catch(() => undefined);
-            giveBack();
-            this.config.onChange();
-            return false;
+            return giveBack();
         }
 
         const video = this.config.video;
@@ -537,6 +545,7 @@ export class HtmlVideoAudioRelay {
             // C416 A: the sound chosen on the phone, alone; C423 B: else the
             // one wanted for the film, from its first frame.
             ...(track > 0 ? { audioTrack: track } : {}),
+            ...soundToKeep(source, video, result.audioCodecs),
         };
         // Read before load(), which pauses the element.
         const play = !ask || !video.paused;
@@ -544,11 +553,9 @@ export class HtmlVideoAudioRelay {
         this.subtitlesAskOpening = false;
         this.opening = false;
         this.active = active;
-        const readSubtitles = bridge.readAudioRelaySubtitles;
-        if (typeof readSubtitles === 'function') {
-            this.filmSubtitles.start(result.token, start, (token, after) =>
-                readSubtitles.call(bridge, token, after)
-            );
+        const read = bridge.readAudioRelaySubtitles?.bind(bridge);
+        if (read) {
+            this.filmSubtitles.start(result.token, start, read, result.url);
         }
         this.stream.load(active, start, play);
         this.config.onChange();

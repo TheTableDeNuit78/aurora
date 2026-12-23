@@ -10,9 +10,11 @@ import {
     DownloadsService,
 } from '@iptvnator/services';
 import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
+import { playsInApp } from '@iptvnator/shared/interfaces';
 import { DialogService, dialogSize } from '@iptvnator/ui/components';
 import type {
     DownloadActionResult,
+    DownloadFileActionType,
     DownloadItemAction,
 } from './download-actions';
 import {
@@ -21,6 +23,7 @@ import {
     diskRemovalMessage,
 } from './library/download-disk-removal';
 import { DownloadDiskRemovalDialogComponent } from './library/download-disk-removal-dialog.component';
+import { DownloadOfflinePlaybackService } from './offline-detail/download-offline-playback.service';
 
 interface DownloadOperationResult {
     readonly success: boolean;
@@ -42,6 +45,10 @@ export class DownloadManagerActionsService {
     private readonly matDialog = inject(MatDialog);
     private readonly fileDeletion = inject(DownloadFileDeletionService);
     private readonly queueOrder = inject(DownloadQueueOrderService);
+    /** Idea 130: the offline sheet has the app’s own player, the page none. */
+    private readonly player = inject(DownloadOfflinePlaybackService, {
+        optional: true,
+    });
 
     readonly pendingIds = signal<ReadonlySet<number>>(new Set());
     readonly isClearing = signal(false);
@@ -83,7 +90,7 @@ export class DownloadManagerActionsService {
         if (type === 'copy-url') {
             return this.copyUrl(item);
         }
-        if (type === 'play' || type === 'reveal') {
+        if (type === 'play' || type === 'play-outside' || type === 'reveal') {
             return this.runFileAction(type, item);
         }
         if (type === 'move') {
@@ -106,6 +113,11 @@ export class DownloadManagerActionsService {
             retry: () => this.downloads.retryDownload(item.id),
         };
         return this.withPending(item.id, operations[type]);
+    }
+
+    /** Idea 136: each as by its own « Réessayer », in the order given. */
+    async retryAll(items: readonly DownloadItem[]): Promise<void> {
+        for (const item of items) await this.run({ type: 'retry', item });
     }
 
     clearFinished(scopePlaylistId?: string): void {
@@ -153,22 +165,10 @@ export class DownloadManagerActionsService {
             });
     }
 
-    private async performRemoveFromDisk(
+    private performRemoveFromDisk(
         items: readonly DownloadItem[]
     ): Promise<void> {
-        // A file taken by another action since the confirmation stays out.
-        const ids = items
-            .map((item) => item.id)
-            .filter((id) => !this.pendingIds().has(id));
-        if (ids.length === 0) {
-            return;
-        }
-        this.pendingIds.update((pending) => {
-            const next = new Set(pending);
-            for (const id of ids) next.add(id);
-            return next;
-        });
-        try {
+        return this.withAllPending(items, async (ids) => {
             const result = await this.fileDeletion.deleteFiles(ids);
             if (!result.success) {
                 this.showActionError(result.error);
@@ -181,6 +181,28 @@ export class DownloadManagerActionsService {
                     duration: kept ? 8000 : 4000,
                 });
             }
+        });
+    }
+
+    /** Work on several files at once: each is busy until it ends. */
+    async withAllPending(
+        items: readonly DownloadItem[],
+        work: (ids: number[]) => Promise<void>
+    ): Promise<void> {
+        // A file taken by another action since it was chosen stays out.
+        const ids = [...new Set(items.map((item) => item.id))].filter(
+            (id) => !this.pendingIds().has(id)
+        );
+        if (ids.length === 0) {
+            return;
+        }
+        this.pendingIds.update((pending) => {
+            const next = new Set(pending);
+            for (const id of ids) next.add(id);
+            return next;
+        });
+        try {
+            await work(ids);
         } finally {
             this.pendingIds.update((pending) => {
                 const next = new Set(pending);
@@ -250,7 +272,7 @@ export class DownloadManagerActionsService {
     }
 
     private async runFileAction(
-        type: 'play' | 'reveal',
+        type: DownloadFileActionType,
         item: DownloadItem
     ): Promise<DownloadActionResult> {
         const filePath = item.filePath;
@@ -260,10 +282,13 @@ export class DownloadManagerActionsService {
         }
         return this.withPending(
             item.id,
-            () =>
-                type === 'play'
-                    ? this.downloads.playDownload(filePath)
-                    : this.downloads.revealFile(filePath),
+            () => {
+                if (type === 'reveal')
+                    return this.downloads.revealFile(filePath);
+                return type === 'play' && this.player && playsInApp(filePath)
+                    ? this.player.play(item)
+                    : this.downloads.playDownload(filePath);
+            },
             async (error) => {
                 if (error === 'File not found') {
                     await this.downloads.loadDownloads();

@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
+--- a/apps/electron-backend/src/app/workers/database.worker.ts
++++ b/apps/electron-backend/src/app/workers/database.worker.ts
+@@ -738,7 +738,7 @@ async function executeRequest(
+                 mark: string;
+             };
+             const apart = await canSyncCatalogApart(db, playlistId, type);
+-            if (apart) beginCatalogChangeApart(mark);
++            if (!apart) beginCatalogChangeApart(mark);
+             return apart;
+         }
+ 
