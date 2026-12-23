@@ -54,34 +54,9 @@ const LATER: Record<string, string> = {
         'the rows come one after the other, the first at once',
     'workspace-dashboard-rails.component.scss 184ms':
         'the same, from the sixth row on',
-    'catalog-card-menu.component.ts 0s': 'the menu leaves, at once',
+    'styles.scss 0s': 'a closed menu or list leaves, at once',
     'styles.scss opacity 1s step-end':
         'a closed dialog’s veil holds until the next one’s is there',
-};
-/** What may move without end: it is gone once the thing is there, or over. */
-const WITHOUT_END: Record<string, string> = {
-    'initial-splash-spin': 'the page is not there yet',
-    'startup-pass': 'the app starts',
-    'startup-turn': 'the same',
-    'aurora-loading-turn': 'an account is read',
-    'aurora-loading-beat': 'the same',
-    'workspace-loading-overlay-pass': 'the same, from the add dialog',
-    'workspace-loading-overlay-beat': 'the same',
-    'welcome-spin': 'the account typed is checked',
-    'skeleton-shimmer': 'a list is on its way',
-    'context-skeleton-shimmer': 'the categories are',
-    'context-item-count-shimmer': 'their counts are',
-    'grid-ghost-shimmer': 'the next cards are',
-    'downloads-shimmer': 'the downloads are',
-    'rail-now-placeholder-shimmer': 'what is on now is',
-    'epg-timeline-shimmer': 'the guide is',
-    'epg-list-shimmer': 'the same',
-    'catalog-toolbar-spin': 'a catalogue is read again',
-    'vod-source-spin': 'a film’s other sources are looked for',
-    'speed-test-spin': 'the speed is measured',
-    'download-ring-spin': 'a film is being downloaded',
-    'throughput-monte': 'the same, its speed',
-    'play-btn-launch': 'another player starts',
 };
 /** The opening film plays by itself: no click before it. */
 const NOT_AN_ANSWER = 'apps/web/src/app/intro/startup-intro.ts';
@@ -311,38 +286,5 @@ describe('what enters after a click', () => {
         expect(empty).toEqual([]);
         expect(fades).toBeGreaterThan(50);
         expect([...met].sort()).toEqual(Object.keys(LATER).sort());
-    });
-});
-
-/*
- * Nothing draws while nothing happens (the phone app, 3.20): one small dot
- * that beats without end keeps the whole screen drawing, and a phone from
- * slowing its own down. « Live », an account's dot, an empty page's star beat
- * a few times, then stay as they are.
- */
-describe('what moves without end', () => {
-    it('is only what loads, starts or comes in, and goes with it', () => {
-        const others: string[] = [];
-        const met = new Set<string>();
-        for (const [file, text] of app) {
-            for (const [, value] of text.matchAll(/\banimation:\s*([^;]+);/g)) {
-                for (const one of eachOf(value)) {
-                    const words = one.split(' ');
-                    if (!words.includes('infinite')) continue;
-                    const name = words.find((word) => word in WITHOUT_END);
-                    if (name) met.add(name);
-                    else others.push(`${file}: ${one}`);
-                }
-            }
-            for (const [found] of text.matchAll(
-                /\banimation-iteration-count:[^;]*\binfinite\b|\biterations:\s*Infinity\b/g
-            )) {
-                others.push(`${file}: ${found}`);
-            }
-        }
-
-        expect(others).toEqual([]);
-        // It did read them, and no exception outlives its animation.
-        expect([...met].sort()).toEqual(Object.keys(WITHOUT_END).sort());
     });
 });

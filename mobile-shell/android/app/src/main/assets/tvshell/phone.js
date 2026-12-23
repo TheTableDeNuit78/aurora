@@ -281,8 +281,7 @@
         }
         // The app showed it done; said again as it is.
         if (saidMedia) saidMedia.playing = null;
-        if (saidPicture) saidPicture.playing = null;
-        pictureLater();
+        sayLater();
     }
 
     // ------------------------------------------------------ the small window
@@ -386,13 +385,6 @@
         });
     }
 
-    // ------------------------------------------- hot, or short of battery
-    /** Kept here for the page's code, which may come later (phone-calm.ts); its sheets read the class. */
-    function onCalm(calm) {
-        window.AuroraPhone.calm = calm;
-        document.documentElement.classList.toggle('phone-calm', calm);
-    }
-
     function receive(order, args) {
         if (order === 'leave') leave(args[0]);
         else if (order === 'back') hidden = false;
@@ -400,7 +392,6 @@
         else if (order === 'pause') cut();
         else if (order === 'media') press(args[0], args[1]);
         else if (order === 'smallWindow') onSmallWindow(args[0]);
-        else if (order === 'calm') onCalm(args[0]);
         var free = window.dispatchEvent(
             new CustomEvent('aurora:app', {
                 cancelable: true,
@@ -447,7 +438,7 @@
         observer.observe(document.body, { childList: true });
     }
 
-    window.AuroraPhone = { tell: tell, receive: receive, calm: false };
+    window.AuroraPhone = { tell: tell, receive: receive };
     // A page read again: what the one before it had asked of Android is void, its player gone.
     tell('player', false);
     tell('takesBack', false);

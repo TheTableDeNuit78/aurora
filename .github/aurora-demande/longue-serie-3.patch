@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-far-episode.ts b/libs/ui/components/src/lib/season-container/season-far-episode.ts
+index f2bc421..06c4e03 100644
+--- a/libs/ui/components/src/lib/season-container/season-far-episode.ts
++++ b/libs/ui/components/src/lib/season-container/season-far-episode.ts
+@@ -34,7 +34,7 @@ export function farEpisode(options: {
+     const id = playingEpisodeId ?? nextEpisodeId(options);
+     const row = episodes.findIndex((episode) => Number(episode.id) === id);
+     return id !== null && row >= FAR_EPISODE_ROWS
+-        ? { id, number: Number(episodes[row].episode_num) || row + 1 }
++        ? { id, number: row + 1 }
+         : null;
+ }
+ 

@@ -22,6 +22,7 @@
     <string name="external_prompt_message">%1$s\n\nAurora’s player does not support this format. Open it in another installed player (VLC…)?</string>
     <string name="external_prompt_open">Open in a player</string>
     <string name="external_prompt_cancel">Cancel</string>
+    <string name="player_trial">Player trial</string>
     <string name="setting_external">Other player</string>
     <string name="setting_prompt_external">Offer another player when a video cannot be played</string>
     <string name="setting_player_hint">The player to open:</string>
@@ -34,6 +35,10 @@
     <string name="reset_done">Data erased</string>
     <string name="setting_diagnostics">Diagnostics</string>
     <string name="diagnostics">WebView (Chrome engine): %1$s %2$s\nPhone: %3$s — Android %4$s\nApp server port: %5$s\nScreen: %6$s</string>
+    <string name="update_title">A newer Aurora is here</string>
+    <string name="update_message">Your browser downloads it: then open the file, and Android installs it over this one. Your accounts, your playlists and your settings stay.</string>
+    <string name="update_download">Download</string>
+    <string name="update_later">Later</string>
     <string name="playback_channel">Now playing</string>
     <string name="touch_to_resume">Touch here to resume</string>
     <string name="small_window_blocked">Your phone does not allow Aurora’s small window: change it in the phone’s settings.</string>

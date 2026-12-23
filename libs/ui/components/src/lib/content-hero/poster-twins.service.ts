@@ -1,4 +1,6 @@
 import { Injectable, signal } from '@angular/core';
+import { PHONE_UPRIGHT_MEDIA } from '../season-container/phone-upright';
+import { phonePosterWidth, tmdbPictureOver } from './phone-picture';
 
 /** TMDB's own image host: its posters have no twin to try. */
 const TMDB_IMAGE_HOST = 'image.tmdb.org';
@@ -66,6 +68,7 @@ export class PosterTwins {
         { broken: number; drawn: boolean }
     >();
     private readonly deaths = signal(0);
+    private readonly phone = globalThis.matchMedia?.(PHONE_UPRIGHT_MEDIA);
 
     /**
      * How many sites died this session: a template that draws `addresses`
@@ -79,6 +82,32 @@ export class PosterTwins {
         const twin = tmdbPosterTwin(url);
         if (!twin) return [url];
         return this.isDead(url) ? [twin, url] : [url, twin];
+    }
+
+    /**
+     * 3.23: `addresses` for a card. On a phone, each TMDB picture comes first
+     * at the size the card draws, then as given — 92 % of Hugo's films give a
+     * 600x900 poster, 79 KB on average, for a card 311 dots wide: 33 KB at
+     * w342 (22 Dec 2026, `peser-affiches.cjs`). `width`, in CSS pixels, for a
+     * card that is not a poster's. The sheet asks as the cards do: its poster
+     * is narrower, and theirs is already there.
+     */
+    cardAddresses(
+        url: string | null | undefined,
+        width?: number
+    ): readonly string[] {
+        const given = this.addresses(url);
+        if (!this.phone?.matches) return given;
+        const pixels =
+            (width ?? phonePosterWidth(globalThis.screen.width)) *
+            globalThis.devicePixelRatio;
+        const all: string[] = [];
+        for (const address of given) {
+            const sized = tmdbPictureOver(address, pixels);
+            if (sized) all.push(sized);
+            all.push(address);
+        }
+        return all;
     }
 
     /** `url` broke in an image: counts for its site when it had a twin. */

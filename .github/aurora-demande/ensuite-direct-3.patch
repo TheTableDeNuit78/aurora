@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts
+index 498bc02..39f06fc 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts
+@@ -48,7 +48,7 @@ export function programmeAfter(
+     }
+     let next: PlayerLiveProgramme | null = null;
+     for (const programme of schedule) {
+-        const shown = programmeOnClock(programme, offsetMinutes);
++        const shown = programmeOnClock(programme, 0);
+         if (
+             shown &&
+             shown.startMs >= onAir.stopMs - OVERLAP_MS &&

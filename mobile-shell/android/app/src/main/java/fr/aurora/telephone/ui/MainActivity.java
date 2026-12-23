@@ -19,6 +19,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
+import android.webkit.CookieManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -43,6 +44,7 @@ import fr.aurora.telephone.R;
 import fr.aurora.telephone.ShellApp;
 import fr.aurora.telephone.backend.DiagnosticRedactor;
 import fr.aurora.telephone.backend.Json;
+import fr.aurora.telephone.decodertest.DecoderTestActivity;
 import fr.aurora.telephone.server.TvShellServer;
 
 import java.util.Arrays;
@@ -70,9 +72,10 @@ public class MainActivity extends ComponentActivity {
     private static long lastRendererDeathAt;
 
     private final Reopen reopen = new Reopen(this);
+    private final WebLinks webLinks = new WebLinks(this);
     private final List<PhonePart> parts = Arrays.asList(new PhoneScreen(this), new PhoneBack(this),
         new MediaButtons(this), new SmallWindow(this), reopen, new AppUpdate(this), new SettingsCopy(this),
-        new CrashScreen(this), new CalmMode(this));
+        new CrashScreen(this), new CalmMode(this), new PosterCache(this), webLinks);
     private final WebFileChooser fileChooser = new WebFileChooser(this);
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -204,6 +207,9 @@ public class MainActivity extends ComponentActivity {
         if (webView == null && !makePage(origin)) return;
         if (ShellApp.onFallbackPort()) toast(getString(R.string.port_fallback, prefs.serverPort(), server.port()));
         webView.setVisibility(View.VISIBLE);
+        // Every time: « Effacer les données » takes it away. Written before this returns, so the very
+        // first request carries it.
+        CookieManager.getInstance().setCookie(server.baseUrl(), server.pageCookie());
         webView.loadUrl(reopen.address(server.baseUrl()));
         webView.requestFocus(View.FOCUS_DOWN);
     }
@@ -421,10 +427,6 @@ public class MainActivity extends ComponentActivity {
         for (PhonePart part : parts) part.onPlaying(playing);
     }
 
-    void onPausePressed() {
-        for (PhonePart part : parts) part.onPausePressed();
-    }
-
     void js(String script) {
         if (webView != null) webView.evaluateJavascript(script, null);
     }
@@ -478,6 +480,7 @@ public class MainActivity extends ComponentActivity {
             // Never the address in place of a missing title: it carries the account's password.
             .setMessage(getString(R.string.external_prompt_message, title).trim())
             .setPositiveButton(R.string.external_prompt_open, (dialog, which) -> openExternal(url, title))
+            .setNeutralButton(R.string.player_trial, (dialog, which) -> DecoderTestActivity.open(this, url, title))
             .setNegativeButton(R.string.external_prompt_cancel, null)
             .setOnDismissListener(dialog -> externalDialog = null)
             .show();
@@ -490,6 +493,9 @@ public class MainActivity extends ComponentActivity {
 
     private void showLoadTimeout() {
         if (pageReady || errorShown()) return;
+        for (PhonePart part : parts) {
+            if (part.onPageStuck()) return;
+        }
         String message = getString(R.string.load_timeout);
         if (lastConsoleError != null) message += "\n" + lastConsoleError;
         showError(message);
@@ -540,17 +546,7 @@ public class MainActivity extends ComponentActivity {
             if (!request.isForMainFrame()) return false;
             Uri uri = request.getUrl();
             if (pageOrigin != null && uri.toString().startsWith(pageOrigin + "/")) return false;
-            // A link out goes to the phone's browser, http(s) only; any other scheme goes nowhere.
-            String scheme = uri.getScheme();
-            if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
-                Log.w(ShellApp.TAG, "blocked navigation to scheme " + scheme);
-                return true;
-            }
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, uri));
-            } catch (RuntimeException e) {
-                toast(getString(R.string.cannot_open_link));
-            }
+            webLinks.open(uri);
             return true;
         }
 

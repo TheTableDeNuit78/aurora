@@ -22,6 +22,7 @@
     <string name="external_prompt_message">%1$s\n\nLe lecteur d’Aurora ne sait pas lire ce format. L’ouvrir dans un autre lecteur installé (VLC…)\u00a0?</string>
     <string name="external_prompt_open">Ouvrir dans un lecteur</string>
     <string name="external_prompt_cancel">Annuler</string>
+    <string name="player_trial">Essai du lecteur</string>
     <string name="setting_external">Autre lecteur</string>
     <string name="setting_prompt_external">Proposer un autre lecteur quand une vidéo ne se lit pas</string>
     <string name="setting_player_hint">Le lecteur à ouvrir\u00a0:</string>
@@ -34,6 +35,10 @@
     <string name="reset_done">Données effacées</string>
     <string name="setting_diagnostics">Diagnostic</string>
     <string name="diagnostics">WebView (moteur Chrome)\u00a0: %1$s %2$s\nTéléphone\u00a0: %3$s — Android %4$s\nPort du serveur de l’app\u00a0: %5$s\nÉcran\u00a0: %6$s</string>
+    <string name="update_title">Une version plus neuve d’Aurora est là</string>
+    <string name="update_message">Ton navigateur la télécharge\u00a0: ouvre ensuite le fichier, et Android l’installe par-dessus celle-ci. Tes comptes, tes listes et tes réglages restent.</string>
+    <string name="update_download">Télécharger</string>
+    <string name="update_later">Plus tard</string>
     <string name="playback_channel">Lecture en cours</string>
     <string name="touch_to_resume">Touche ici pour reprendre</string>
     <string name="small_window_blocked">Ton téléphone n’autorise pas la petite fenêtre pour Aurora\u00a0: ça se change dans ses réglages.</string>

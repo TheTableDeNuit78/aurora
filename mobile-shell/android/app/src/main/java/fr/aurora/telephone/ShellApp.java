@@ -1,6 +1,7 @@
 package fr.aurora.telephone;
 
 import android.app.Application;
+import android.content.pm.PackageManager;
 import android.os.SystemClock;
 import android.util.Log;
 
@@ -10,8 +11,11 @@ import androidx.webkit.WebViewStartUpConfig;
 import androidx.webkit.WebViewStartUpResult;
 import androidx.webkit.WebViewStartupException;
 
+import fr.aurora.telephone.backend.PageKey;
+import fr.aurora.telephone.backend.PageStore;
 import fr.aurora.telephone.server.TvShellServer;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -28,6 +32,9 @@ public class ShellApp extends Application {
 
     private static volatile TvShellServer server;
     private static volatile boolean fallbackPort;
+    private static volatile PageStore pages;
+    /** One for this start of the app: a server started again still knows the page that is open. */
+    private static final PageKey PAGE_KEY = new PageKey();
     /** The remembered port is tried a few times: a collision with a short-lived socket clears quickly. */
     private static final int PREFERRED_PORT_ATTEMPTS = 3;
     private static final long PREFERRED_PORT_RETRY_MS = 250;
@@ -117,6 +124,7 @@ public class ShellApp extends Application {
      */
     private synchronized TvShellServer ensureServer() {
         Prefs prefs = new Prefs(this);
+        if (pages == null) pages = new PageStore(new File(getFilesDir(), "page"), ownVersion());
         if (server != null && server.isAlive()) {
             if (!fallbackPort) return server;
             // On a temporary port: the saved one may be free again (the other app was closed).
@@ -159,7 +167,7 @@ public class ShellApp extends Application {
 
     private TvShellServer tryBind(int port) {
         if (port <= 0) return null;
-        TvShellServer candidate = new TvShellServer(this, port);
+        TvShellServer candidate = new TvShellServer(this, port, PAGE_KEY, pages);
         try {
             candidate.start();
             return candidate;
@@ -167,6 +175,19 @@ public class ShellApp extends Application {
             Log.w(TAG, "port " + port + " unavailable: " + e.getMessage());
             return null;
         }
+    }
+
+    private long ownVersion() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), PackageManager.PackageInfoFlags.of(0)).getLongVersionCode();
+        } catch (PackageManager.NameNotFoundException e) {
+            throw new IllegalStateException(e); // this very app
+        }
+    }
+
+    /** The page the server reads, the app's own or a newer one; null until a server was started. */
+    public static PageStore pages() {
+        return pages;
     }
 
     /** True while this run serves on another port than the one the web app's data lives on. */

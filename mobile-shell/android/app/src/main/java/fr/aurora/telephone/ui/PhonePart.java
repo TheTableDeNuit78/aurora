@@ -32,16 +32,21 @@ abstract class PhonePart {
     void onPageReady() {
     }
 
+    /**
+     * The page did not start: too long, or a file its engine cannot read.
+     *
+     * @return true when this part opens another one: nothing is said then.
+     */
+    boolean onPageStuck() {
+        return false;
+    }
+
     /** The page went one step on, or back: its own screens, not only whole pages. */
     void onHistory() {
     }
 
     /** Something plays in the page, or nothing does any more. */
     void onPlaying(boolean playing) {
-    }
-
-    /** « Pause » from outside the page (a headset, Android's card): the page carries it out in a moment. */
-    void onPausePressed() {
     }
 
     /** The page's video takes the whole screen, or gives it back. */

@@ -48,11 +48,13 @@
         <!-- Android's WebView sends Google figures about its use unless told not to. -->
         <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
 
-        <!-- configChanges: every one of them, or Android would make the page again and cut the film.
-             assetsPaths: another theme or wallpaper, whose colours Android gives to every app open. -->
+        <!-- Where AppUpdate reads what is newer: build.gradle. -->
+        <meta-data android:name="aurora.update" android:value="${updateAddress}" />
+
+        <!-- configChanges: every one of them, or Android would make the page again and cut the film. -->
         <activity
             android:name=".ui.MainActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|touchscreen|uiMode|density|fontScale|fontWeightAdjustment|colorMode|layoutDirection|locale|mcc|mnc|grammaticalGender|assetsPaths"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|touchscreen|uiMode|density|fontScale|fontWeightAdjustment|colorMode|layoutDirection|locale"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="portrait"
@@ -61,6 +63,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
         <!-- MainActivity under a second name, so that it knows it was asked for the space it takes. -->

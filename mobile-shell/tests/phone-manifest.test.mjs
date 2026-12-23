@@ -15,7 +15,9 @@ const manifest = read(`${MAIN}AndroidManifest.xml`);
 const files = (dir) =>
     readdirSync(dir, { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile())
-        .map((entry) => `${entry.parentPath}/${entry.name}`.replaceAll('\\', '/'));
+        .map((entry) =>
+            `${entry.parentPath}/${entry.name}`.replaceAll('\\', '/')
+        );
 
 /** Everything Android would copy; a section left out is a copy fully allowed. */
 const DOMAINS = [
@@ -45,10 +47,7 @@ test('declares a phone app, not a TV app', () => {
         manifest,
         /hardware\.touchscreen"\s+android:required="false"/
     );
-    assert.match(
-        manifest,
-        /hardware\.touchscreen"\s+android:required="true"/
-    );
+    assert.match(manifest, /hardware\.touchscreen"\s+android:required="true"/);
     assert.match(manifest, /android\.intent\.category\.LAUNCHER/);
 });
 
@@ -119,10 +118,6 @@ test('stands upright, floats, and no change of the phone makes the page again', 
         'keyboardHidden',
         'navigation',
         'touchscreen',
-        'mcc',
-        'mnc',
-        'grammaticalGender',
-        'assetsPaths',
     ]) {
         assert.ok(kept.includes(change), change);
     }
@@ -144,6 +139,30 @@ test('Android sends Google no figures about the page', () => {
     assert.match(
         declared('meta-data', 'android.webkit.WebView.MetricsOptOut'),
         /android:value="true"/
+    );
+});
+
+test('looks for a newer one on GitHub; the public trial key alone, elsewhere', () => {
+    assert.match(
+        declared('meta-data', 'aurora.update'),
+        /android:value="\$\{updateAddress\}"/
+    );
+    const gradle = read(`${ANDROID}app/build.gradle`);
+    const said = (name) =>
+        new RegExp(`^def ${name} = (.+)$`, 'm').exec(gradle)?.[1];
+    assert.match(
+        said('releaseAddress'),
+        /^'https:\/\/github\.com\/\w+\/aurora\/releases\/latest\/download\/aurora\.json'$/
+    );
+    // What a simulated phone calls the computer that runs it.
+    assert.match(said('trialAddress'), /^'http:\/\/10\.0\.2\.2:43390\//);
+    assert.equal(
+        said('trialKey'),
+        "testKey || (keystorePath && file(keystorePath).canonicalFile == file('debug.keystore').canonicalFile)"
+    );
+    assert.match(
+        gradle,
+        /release \{\s*manifestPlaceholders = \[updateAddress: trialKey \? trialAddress : releaseAddress\]/
     );
 });
 

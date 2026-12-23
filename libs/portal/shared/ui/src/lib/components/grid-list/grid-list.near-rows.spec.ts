@@ -1,0 +1,556 @@
+import {
+    afterNextRender,
+    Component,
+    TemplateRef,
+    viewChild,
+} from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TranslatePipe } from '@ngx-translate/core';
+import { MockPipe } from 'ng-mocks';
+import { GridListComponent } from './grid-list.component';
+import { GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
+
+/**
+ * 5-FICHE-QUITTEE-LISTE-REVIENT-F3 — the PC's Films and Series keep in the
+ * page only the rows near the screen, and nothing looks different.
+ *
+ * A tiny layout engine for jsdom, as a browser places a CSS grid: the cards
+ * `columns` a row, 16px apart, a row as tall as its tallest card (284px with
+ * a long title, 266 when all are short), a spacer on a row of its own, as
+ * tall as its style says. The grid 400px down a 600px scroller (the showcase
+ * above it), the bar and the header 72px high; the offset stops at the end
+ * of the page, as a real one does.
+ */
+const GAP = 16;
+const OFFSET = 400;
+const VIEWPORT = 600;
+const LINE = 72;
+const LONG = 284;
+const SHORT = 266;
+
+const layout = { columns: 4, hidden: false };
+
+/** A page's own words for an empty list, as the catalog's showcase gives. */
+@Component({ template: '<ng-template #own>Rien</ng-template>' })
+class OwnEmptyHost {
+    readonly own = viewChild.required<TemplateRef<unknown>>('own');
+}
+
+const rect = (top: number, height: number) =>
+    ({
+        top,
+        height,
+        bottom: top + height,
+        left: 0,
+        right: 600,
+        width: 600,
+    }) as DOMRect;
+
+/** Each row on the page: its height, and the cards or the spacer in it. */
+function rowsOf(grid: Element): { height: number; nodes: Element[] }[] {
+    const rows: { height: number; nodes: Element[] }[] = [];
+    let cards: Element[] = [];
+    const close = () => {
+        if (!cards.length) return;
+        const long = cards.some((card) =>
+            card.getAttribute('aria-label')?.startsWith('Long')
+        );
+        rows.push({ height: long ? LONG : SHORT, nodes: cards });
+        cards = [];
+    };
+    for (const child of Array.from(grid.children)) {
+        if (child.tagName === 'MAT-CARD') {
+            cards.push(child);
+            if (cards.length === layout.columns) close();
+        } else if (child.classList.contains('grid-list__spacer')) {
+            close();
+            rows.push({
+                height: Number.parseFloat((child as HTMLElement).style.height),
+                nodes: [child],
+            });
+        }
+    }
+    close();
+    return rows;
+}
+
+/** Every third row has short titles only, 4 a row; the ids start at `from`. */
+const movies = (count: number, from: number) =>
+    Array.from({ length: count }, (_, index) => ({
+        stream_id: from + index,
+        name: `${Math.floor(index / 4) % 3 === 1 ? 'Short' : 'Long'} ${index}`,
+    }));
+
+class FakeResizeObserver {
+    static all: FakeResizeObserver[] = [];
+    readonly nodes = new Set<Element>();
+    constructor(private readonly callback: () => void) {
+        FakeResizeObserver.all.push(this);
+    }
+    observe(node: Element) {
+        this.nodes.add(node);
+    }
+    unobserve(node: Element) {
+        this.nodes.delete(node);
+    }
+    disconnect() {
+        this.nodes.clear();
+    }
+    static resized() {
+        for (const each of FakeResizeObserver.all) {
+            if (each.nodes.size) each.callback();
+        }
+    }
+}
+
+describe('GridListComponent, the rows near the screen', () => {
+    let fixture: ComponentFixture<GridListComponent>;
+    let host: HTMLElement;
+    const realObserver = globalThis.ResizeObserver;
+
+    const cards = () =>
+        Array.from(host.querySelectorAll<HTMLElement>('mat-card'));
+    const places = () =>
+        cards().map((card) =>
+            Number(card.getAttribute('aria-label')?.split(' ')[1])
+        );
+    const card = (place: number) =>
+        cards().find((each) =>
+            each.getAttribute('aria-label')?.endsWith(` ${place}`)
+        ) as HTMLElement;
+    const topOf = (place: number) => card(place).getBoundingClientRect().top;
+    const spacers = () => host.querySelectorAll('.grid-list__spacer').length;
+    const total = () => {
+        const rows = rowsOf(host.querySelector('.grid-list__grid') as Element);
+        return rows.reduce((sum, row) => sum + row.height + GAP, -GAP);
+    };
+    const render = async () => {
+        for (let pass = 0; pass < 3; pass++) {
+            TestBed.tick();
+            await fixture.whenStable();
+        }
+    };
+    const scrollTo = async (top: number) => {
+        host.scrollTop = top;
+        host.dispatchEvent(new Event('scroll'));
+        await render();
+    };
+    /** Down the whole list, a screen at a time: every row was drawn once. */
+    const readAll = async () => {
+        for (let top = 0; top < OFFSET + total(); top += VIEWPORT) {
+            await scrollTo(top);
+        }
+    };
+    /** Where every row of `count` titles is, drawn all together. */
+    const trueTop = (place: number) => {
+        let top = 0;
+        for (let row = 0; row < Math.floor(place / 4); row++) {
+            top += (row % 3 === 1 ? SHORT : LONG) + GAP;
+        }
+        return top;
+    };
+
+    function installLayout(): void {
+        let scrollTop = 0;
+        Object.defineProperty(host, 'scrollTop', {
+            get: () => scrollTop,
+            set: (value: number) => {
+                const end = OFFSET + total() - VIEWPORT;
+                scrollTop = Math.max(0, Math.min(value, end));
+            },
+        });
+        host.scrollTo = ((to: ScrollToOptions) => {
+            host.scrollTop = to.top ?? 0;
+        }) as typeof host.scrollTo;
+        Object.defineProperty(host, 'clientHeight', { value: VIEWPORT });
+        host.getBoundingClientRect = () => rect(0, VIEWPORT);
+    }
+
+    /** The grid on a page just made, nothing drawn yet. */
+    async function create(items: object[], near = true): Promise<void> {
+        await TestBed.configureTestingModule({ imports: [GridListComponent] })
+            .overrideComponent(GridListComponent, {
+                remove: { imports: [TranslatePipe] },
+                add: {
+                    imports: [
+                        MockPipe(
+                            TranslatePipe,
+                            (value: string | null | undefined) => value ?? ''
+                        ),
+                    ],
+                },
+            })
+            .compileComponents();
+        fixture = TestBed.createComponent(GridListComponent);
+        host = fixture.nativeElement;
+        installLayout();
+        fixture.componentRef.setInput('nearRows', near);
+        fixture.componentRef.setInput('items', items);
+    }
+    async function open(items: object[], near = true): Promise<void> {
+        await create(items, near);
+        await render();
+    }
+    /** The page left, then made anew with the same list, `back` run as the page does. */
+    async function comeBack(items: object[], back: () => void): Promise<void> {
+        fixture.destroy();
+        TestBed.resetTestingModule();
+        await create(items);
+        TestBed.runInInjectionContext(() => afterNextRender(back));
+        TestBed.tick();
+    }
+
+    beforeEach(() => {
+        layout.columns = 4;
+        layout.hidden = false;
+        FakeResizeObserver.all = [];
+        globalThis.ResizeObserver =
+            FakeResizeObserver as unknown as typeof ResizeObserver;
+        const realStyle = window.getComputedStyle.bind(window);
+        jest.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+            if (element.tagName === 'APP-GRID-LIST' || element === host) {
+                return {
+                    overflowY: 'auto',
+                    scrollPaddingTop: `${LINE}px`,
+                } as CSSStyleDeclaration;
+            }
+            if (element.classList?.contains('grid-list__grid')) {
+                return {
+                    gridTemplateColumns: Array(layout.columns)
+                        .fill(`${600 / layout.columns}px`)
+                        .join(' '),
+                    gridTemplateRows: rowsOf(element)
+                        .map((row) => `${row.height}px`)
+                        .join(' '),
+                    rowGap: `${GAP}px`,
+                } as CSSStyleDeclaration;
+            }
+            return realStyle(element);
+        });
+        jest.spyOn(
+            HTMLElement.prototype,
+            'getBoundingClientRect'
+        ).mockImplementation(function (this: HTMLElement) {
+            const grid = this.closest<HTMLElement>('.grid-list__grid');
+            if (!grid || layout.hidden) return rect(0, 0);
+            let top = OFFSET - host.scrollTop;
+            if (this === grid) return rect(top, total());
+            for (const row of rowsOf(grid)) {
+                if (row.nodes.includes(this)) return rect(top, row.height);
+                top += row.height + GAP;
+            }
+            return rect(0, 0);
+        });
+        jest.spyOn(
+            HTMLElement.prototype,
+            'offsetHeight',
+            'get'
+        ).mockImplementation(function (this: HTMLElement) {
+            return this.tagName === 'MAT-CARD' && !layout.hidden ? LONG : 0;
+        });
+    });
+
+    afterEach(() => {
+        localStorage.removeItem(GRID_WINDOW_KILL_SWITCH_KEY);
+        globalThis.ResizeObserver = realObserver;
+        jest.restoreAllMocks();
+    });
+
+    it('draws the rows near the screen only, the page as tall as with every card', async () => {
+        await open(movies(300, 10_000));
+
+        // The showcase over the top of the screen: rows 0 to 3.
+        expect(places()).toEqual(Array.from({ length: 16 }, (_, i) => i));
+        expect(host.classList).toContain('grid-list--near-rows');
+        expect(host.classList).not.toContain('grid-list--windowed');
+
+        await readAll();
+        await scrollTo(OFFSET + trueTop(120) - LINE);
+
+        // The lock on the cause: never the whole list in the page.
+        expect(cards().length).toBeLessThan(45);
+        expect(spacers()).toBe(2);
+        expect(total()).toBe(trueTop(300) - GAP);
+        // Every title where it is with every card drawn.
+        expect(topOf(120)).toBe(LINE);
+        expect(topOf(124) - topOf(120)).toBe(trueTop(124) - trueTop(120));
+    });
+
+    it('keeps the cards still there as the rows change', async () => {
+        await open(movies(300, 11_000));
+        await scrollTo(OFFSET + 3000);
+        const [last] = cards().slice(-1);
+        const place = places().at(-1);
+
+        await scrollTo(OFFSET + 3300);
+
+        expect(places()[0]).toBeGreaterThan(0);
+        expect(cards()).toContain(last);
+        expect(last.getAttribute('aria-label')).toContain(` ${place}`);
+    });
+
+    it('writes a new order into the cards already there', async () => {
+        const list = movies(300, 12_000);
+        await open(list);
+        await scrollTo(OFFSET + 3000);
+        const before = cards();
+        const kept = card(44);
+
+        fixture.componentRef.setInput('items', [...list].reverse());
+        await render();
+
+        // The same element, the title now at that place in it.
+        expect(card(299 - 44)).toBe(kept);
+        // The rows drawn moved by one at most: the others are not rebuilt.
+        const rebuilt = cards().filter((each) => !before.includes(each));
+        expect(rebuilt.length).toBeLessThanOrEqual(layout.columns);
+    });
+
+    it('keeps the focused card, and all that parts it from the screen, until it loses it', async () => {
+        await open(movies(300, 13_000));
+        await scrollTo(OFFSET + 3000);
+        const focused = card(40);
+        focused.focus();
+
+        await scrollTo(OFFSET + 9000);
+        expect(document.activeElement).toBe(focused);
+        expect(places()[0]).toBe(40);
+        expect(places()).toEqual(
+            Array.from({ length: cards().length }, (_, i) => 40 + i)
+        );
+
+        focused.blur();
+        await render();
+        expect(focused.isConnected).toBe(false);
+        expect(cards().length).toBeLessThan(45);
+    });
+
+    it('is back at its place on a page made anew, in its first render, its rows alone drawn', async () => {
+        const list = movies(300, 14_000);
+        await open(list);
+        await readAll();
+        const left = OFFSET + trueTop(160) - 90;
+        await scrollTo(left);
+        const shown = topOf(160);
+        const made = jest.spyOn(document, 'createElement');
+
+        await comeBack(list, () =>
+            fixture.componentInstance.restoreScrollPosition(left)
+        );
+
+        // After one render, before any frame.
+        expect(host.scrollTop).toBe(left);
+        expect(topOf(160)).toBe(shown);
+        expect(total()).toBe(trueTop(300) - GAP);
+        expect(cards().length).toBeLessThan(45);
+        // Never the top of the list first: one card to know the columns.
+        const built = made.mock.calls.filter(([tag]) => tag === 'mat-card');
+        expect(built.length).toBeLessThan(46);
+    });
+
+    it('brings the title back to its place on a page made anew, its row not drawn yet', async () => {
+        const list = movies(300, 15_000);
+        await open(list);
+        await scrollTo(OFFSET + 6000);
+        const anchor = fixture.componentInstance.topTitle.anchor();
+        const place = list.findIndex(
+            (item) => String(item.stream_id) === anchor?.key
+        );
+        const shown = topOf(place);
+        let found = false;
+
+        await comeBack(list, () => {
+            found =
+                !!anchor && fixture.componentInstance.topTitle.restore(anchor);
+        });
+
+        expect(found).toBe(true);
+        expect(place).toBeGreaterThan(60);
+        expect(topOf(place)).toBe(shown);
+        expect(cards().length).toBeLessThan(45);
+
+        // A title gone from the list: the page gives its px back instead.
+        expect(
+            fixture.componentInstance.topTitle.restore({
+                key: 'gone',
+                layout: '4x600',
+                fromLine: 0,
+            })
+        ).toBe(false);
+    });
+
+    it('keeps the title at the top when the cards take another size', async () => {
+        await open(movies(300, 16_000));
+        await scrollTo(OFFSET + trueTop(160) - LINE + 40);
+        const kept = card(160);
+
+        fixture.componentInstance.topTitle.keep(() => {
+            layout.columns = 7;
+        });
+        await render();
+
+        // Seven a row now, its rows not measured there before.
+        expect(kept.isConnected).toBe(true);
+        expect(kept.getBoundingClientRect().top).toBe(LINE);
+        expect(places()[0] % 7).toBe(0);
+        expect(cards().length).toBeLessThan(80);
+    });
+
+    it('keeps it too when the window alone changes the columns', async () => {
+        await open(movies(300, 17_000));
+        await readAll();
+        await scrollTo(OFFSET + trueTop(160) - LINE + 40);
+        expect(topOf(160)).toBe(LINE - 40);
+
+        layout.columns = 5;
+        FakeResizeObserver.resized();
+
+        // At once, before the frame: 160 opens a row of five, as far over
+        // the line as it was.
+        expect(topOf(160)).toBe(LINE - 40);
+        expect(places()[0] % 5).toBe(0);
+    });
+
+    it('moves nothing at the top of the page when the columns change', async () => {
+        await open(movies(300, 18_000));
+
+        layout.columns = 6;
+        FakeResizeObserver.resized();
+
+        expect(host.scrollTop).toBe(0);
+        expect(places()[0]).toBe(0);
+        expect(cards().length % 6).toBe(0);
+    });
+
+    it('draws every card on a hidden page, then the near rows once shown', async () => {
+        layout.hidden = true;
+        await open(movies(120, 19_000));
+        expect(cards()).toHaveLength(120);
+
+        layout.hidden = false;
+        FakeResizeObserver.resized();
+        await render();
+        expect(cards()).toHaveLength(16);
+    });
+
+    it('shows an empty list, then a longer one, without a spacer left behind', async () => {
+        await open(movies(300, 20_000));
+        await scrollTo(OFFSET + 6000);
+        const own = TestBed.createComponent(OwnEmptyHost);
+        own.detectChanges();
+        fixture.componentRef.setInput(
+            'emptyTemplate',
+            own.componentInstance.own()
+        );
+
+        fixture.componentRef.setInput('items', []);
+        await render();
+        expect(cards()).toHaveLength(0);
+        expect(spacers()).toBe(0);
+        expect(host.querySelector('.grid-empty-state')).not.toBeNull();
+
+        host.scrollTop = 0;
+        host.dispatchEvent(new Event('scroll'));
+        fixture.componentRef.setInput('items', movies(50, 21_000));
+        await render();
+        expect(places()[0]).toBe(0);
+        expect(spacers()).toBe(1);
+    });
+
+    it.each([
+        ['the page does not ask for it', false, 'on'],
+        ['the kill switch is set', true, 'off'],
+    ])('draws every card when %s', async (_why, near, stored) => {
+        localStorage.setItem(GRID_WINDOW_KILL_SWITCH_KEY, stored);
+        await open(movies(120, 22_000), near);
+        await scrollTo(OFFSET + 3000);
+
+        expect(cards()).toHaveLength(120);
+        expect(spacers()).toBe(0);
+        expect(host.classList).not.toContain('grid-list--near-rows');
+    });
+
+    /** The page of a phone, whose browser holds its place itself or not. */
+    function onPhone(anchors: boolean): void {
+        const noListener = () => undefined;
+        Object.assign(window, {
+            matchMedia: (query: string) => ({
+                matches: query === '(hover: none) and (pointer: coarse)',
+                media: query,
+                addEventListener: noListener,
+                removeEventListener: noListener,
+            }),
+            CSS: {
+                supports: (property: string) =>
+                    anchors && property === 'overflow-anchor',
+            },
+        });
+        layout.columns = 3;
+    }
+
+    describe('by touch (APK-MOBILE.md, 3.28)', () => {
+        // jsdom has neither: gone again, not left there empty.
+        afterEach(() => {
+            Reflect.deleteProperty(window, 'matchMedia');
+            Reflect.deleteProperty(window, 'CSS');
+        });
+
+        it('keeps under 45 cards once 300 titles have gone past, the page as tall as with every card', async () => {
+            onPhone(true);
+            const list = movies(300, 24_000);
+            await open(list, false);
+            const whole = total();
+            fixture.destroy();
+            TestBed.resetTestingModule();
+
+            await open(list);
+            await readAll();
+
+            expect(places().at(-1)).toBe(299);
+            expect(cards().length).toBeLessThan(45);
+            expect(total()).toBe(whole);
+
+            await scrollTo(OFFSET + 6000);
+            expect(cards().length).toBeLessThan(45);
+            expect(spacers()).toBe(2);
+            // The posters a flick reaches are already asked for.
+            const [last] = cards().slice(-1);
+            expect(last.getBoundingClientRect().bottom).toBeGreaterThan(
+                VIEWPORT + 1250
+            );
+        });
+
+        it('lets go of the focused card, the one come back to from a sheet', async () => {
+            onPhone(true);
+            await open(movies(300, 25_000));
+            await scrollTo(OFFSET + 3000);
+            const left = card(places()[12]);
+            left.focus();
+            expect(document.activeElement).toBe(left);
+
+            await scrollTo(OFFSET + 15_000);
+
+            expect(left.isConnected).toBe(false);
+            expect(cards().length).toBeLessThan(45);
+        });
+
+        it('draws every card where the browser does not hold its place', async () => {
+            onPhone(false);
+            await open(movies(120, 26_000));
+
+            expect(cards()).toHaveLength(120);
+            expect(host.classList).not.toContain('grid-list--near-rows');
+        });
+    });
+
+    it('does nothing more once destroyed', async () => {
+        await open(movies(300, 23_000));
+        const { componentInstance } = fixture;
+        fixture.destroy();
+
+        expect(() => {
+            componentInstance.restoreScrollPosition(4000);
+            FakeResizeObserver.resized();
+        }).not.toThrow();
+    });
+});

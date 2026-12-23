@@ -1,615 +1,838 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
-index 5c3edbe..46fdb8e 100644
---- a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
-@@ -15,8 +15,7 @@ import {
-  * mesure est celle du doigt : depuis le centre du bouton, point par point,
-  * jusqu'à ce que l'appui aille ailleurs. Un côté plus court ne se pardonne
-  * que devant un autre bouton, ou au bord de l'écran. L'étoile d'une tuile n'est
-- * pas un bouton pour la page (la carte l'est) : elle se mesure aussi. Un essai
-- * dit d'un coup tous ses écrans, et celui qui ne s'est pas ouvert.
-+ * pas un bouton pour la page (la carte l'est) : elle se mesure aussi.
-  *
-  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-doigt`.
-  */
-@@ -115,25 +114,11 @@ async function tropPetits(page: Page): Promise<string[]> {
-     }, DOIGT);
+diff --git a/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts b/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
+index 6315389..e904e20 100644
+--- a/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
+@@ -207,21 +207,12 @@ async function activerTmdb(page: Page): Promise<void> {
+     await page.setViewportSize(TELEPHONE);
  }
  
--/** Son nom, et comment il s'ouvre depuis l'écran d'avant. */
--type Ecran = [nom: string, ouvre: () => Promise<unknown>];
+-/** Ce que l'essai change d'une réponse de `get_series_info`. */
+-interface Serie {
+-    episodes?: Record<string, Record<string, unknown>[]>;
+-    seasons?: Array<{ season_number?: number | string }>;
+-}
 -
--/** Chaque écran ouvert puis mesuré ; le premier qui manque n'arrête rien. */
--async function juger(page: Page, ecrans: Ecran[]): Promise<void> {
--    const dits: string[] = [];
--    for (const [nom, ouvre] of ecrans) {
--        try {
--            await ouvre();
--            // Rien qui glisse encore.
--            await page.waitForTimeout(1_000);
--            for (const petit of await tropPetits(page))
--                dits.push(`${nom} — ${petit}`);
--        } catch (erreur) {
--            const [ligne] = String(erreur).split('\n');
--            dits.push(`${nom} — PAS MESURÉ : ${ligne} (${page.url()})`);
--        }
--    }
--    expect(dits, 'trop petits sous le doigt').toEqual([]);
-+async function juger(page: Page, ecran: string): Promise<void> {
-+    const petits = await tropPetits(page);
-+    if (petits.length)
-+        console.log(`TROP PETITS — ${ecran}\n  ${petits.join('\n  ')}`);
-+    expect.soft(petits, ecran).toEqual([]);
+ /**
+- * La réponse de `get_series_info` changée par l'essai (comme
+- * `rewriteSeriesEpisodesToMp4`, posée après `interceptXtreamRequests`, elle
+- * passe avant lui ; posée deux fois, la dernière seule répond).
++ * La réponse de `get_series_info` réduite à sa 1re saison : une série d'une
++ * seule saison (comme `rewriteSeriesEpisodesToMp4`, posée après
++ * `interceptXtreamRequests`, elle passe avant lui).
+  */
+-async function changerLaSerie(
+-    page: Page,
+-    changer: (serie: Serie) => void
+-): Promise<void> {
++async function uneSeuleSaison(page: Page): Promise<void> {
+     await page.route('**/localhost:3000/xtream**', async (route) => {
+         const original = new URL(route.request().url());
+         if (original.searchParams.get('action') !== 'get_series_info') {
+@@ -233,41 +224,21 @@ async function changerLaSerie(
+             if (key !== 'targetId') mockUrl.searchParams.set(key, value);
+         });
+         const response = await route.fetch({ url: mockUrl.toString() });
+-        const body = (await response.json()) as { payload: Serie };
+-        changer(body.payload);
+-        await route.fulfill({ response, json: body });
+-    });
+-}
+-
+-/** Réduite à sa 1re saison : une série d'une seule saison. */
+-async function uneSeuleSaison(page: Page): Promise<void> {
+-    await changerLaSerie(page, (serie) => {
+-        const episodes = serie.episodes ?? {};
++        const body = (await response.json()) as {
++            payload: {
++                episodes?: Record<string, unknown[]>;
++                seasons?: Array<{ season_number?: number | string }>;
++            };
++        };
++        const episodes = body.payload.episodes ?? {};
+         const premiere = Object.keys(episodes)[0];
+-        serie.episodes = { [premiere]: episodes[premiere] };
+-        if (Array.isArray(serie.seasons)) {
+-            serie.seasons = serie.seasons.filter(
++        body.payload.episodes = { [premiere]: episodes[premiere] };
++        if (Array.isArray(body.payload.seasons)) {
++            body.payload.seasons = body.payload.seasons.filter(
+                 (saison) => String(saison.season_number) === premiere
+             );
+         }
+-    });
+-}
+-
+-/** Sa 1re saison portée à `nombre` épisodes, ses autres saisons gardées. */
+-async function uneLongueSaison(page: Page, nombre: number): Promise<void> {
+-    await changerLaSerie(page, (serie) => {
+-        const episodes = serie.episodes ?? {};
+-        const premiere = Object.keys(episodes)[0];
+-        const modeles = episodes[premiere];
+-        serie.episodes = {
+-            ...episodes,
+-            [premiere]: Array.from({ length: nombre }, (_, rang) => ({
+-                ...modeles[rang % modeles.length],
+-                id: String(9_100_001 + rang),
+-                episode_num: rang + 1,
+-                title: `Épisode ${rang + 1}`,
+-            })),
+-        };
++        await route.fulfill({ response, json: body });
+     });
  }
  
- /** Le compte, un film dans ses favoris et son historique, l'app en français. */
-@@ -188,13 +173,12 @@ async function preparer(
-     return base;
- }
- 
--/** L'écran ouvert, et ce qu'il attend là. */
-+/** L'écran ouvert, ce qu'il attend là, puis rien qui glisse encore. */
- async function ouvrir(page: Page, ou: string, quoi: string): Promise<void> {
-     await page.goto(ou);
-     await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
--    await expect(
--        page.locator(quoi).filter({ visible: true }).first()
--    ).toBeVisible(CHARGE);
-+    await expect(page.locator(quoi).first()).toBeVisible(CHARGE);
-+    await page.waitForTimeout(1_000);
- }
- 
- test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
-@@ -218,116 +202,67 @@ test.describe('@telephone chaque bouton se touche sur 48 points', () => {
-     test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
- 
-     test('l’Accueil, le catalogue et une fiche', async ({ page, request }) => {
--        test.setTimeout(180_000);
-+        test.setTimeout(150_000);
-         const base = await preparer(page, request);
--        const catalogue = (nom: string, liste: string): Ecran[] => [
--            [
--                nom,
--                () =>
--                    ouvrir(page, `${base}/${liste}`, 'app-grid-list mat-card'),
--            ],
--            [
--                `${nom}, une fiche`,
--                async () => {
--                    await page
--                        .locator('app-grid-list mat-card')
--                        .first()
--                        .click();
--                    await page.waitForURL(new RegExp(`/${liste}/[^/]+/[^/]+`));
--                    await expect(
--                        page.locator('.details__title').first()
--                    ).toBeVisible(CHARGE);
--                },
--            ],
--        ];
--        await juger(page, [
--            [
--                'Accueil',
--                () =>
--                    ouvrir(
--                        page,
--                        '/workspace/dashboard',
--                        'lib-dashboard-hero-phone'
--                    ),
--            ],
--            ...catalogue('Films', 'vod'),
--            ...catalogue('Séries', 'series'),
--        ]);
-+        await ouvrir(page, '/workspace/dashboard', 'lib-dashboard-hero-phone');
-+        await juger(page, 'Accueil');
-+        for (const [ecran, liste] of [
-+            ['Films', 'vod'],
-+            ['Séries', 'series'],
-+        ]) {
-+            await ouvrir(page, `${base}/${liste}`, 'app-grid-list mat-card');
-+            await juger(page, ecran);
-+            await page.locator('app-grid-list mat-card').first().click();
-+            await page.waitForURL(new RegExp(`/${liste}/[^/]+/[^/]+`));
-+            await expect(page.locator('.details__title').first()).toBeVisible(
-+                CHARGE
-+            );
-+            await page.waitForTimeout(1_000);
-+            await juger(page, `${ecran}, une fiche`);
-+        }
+@@ -550,9 +521,9 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
+         });
      });
  
-     test('le Direct, la Recherche et ce qui est à lui', async ({
+-    test('une série : la barre posée sur l’image, ses boutons, ses saisons, ses épisodes et « ⋯ », puis une seule saison, puis une saison de 60 épisodes', async ({
++    test('une série : la barre posée sur l’image, ses boutons, ses saisons, ses épisodes et « ⋯ », puis une seule saison', async ({
          page,
-         request,
-     }) => {
--        test.setTimeout(180_000);
-+        test.setTimeout(150_000);
-         const base = await preparer(page, request);
--        await juger(page, [
--            [
--                'Direct',
--                () => ouvrir(page, `${base}/live`, 'mat-card.grid-card--tile'),
--            ],
--            ['Recherche, avant', () => ouvrir(page, `${base}/search`, 'input')],
--            [
--                'Recherche, ses résultats',
--                async () => {
--                    await page.locator('input:visible').first().fill('the');
--                    await expect(
--                        page
--                            .locator('app-grid-list mat-card, app-content-card')
--                            .first()
--                    ).toBeVisible(CHARGE);
--                },
--            ],
--            [
--                'Favoris',
--                () => ouvrir(page, '/workspace/global-favorites', '.fav-pills'),
--            ],
--            [
--                'Historique',
--                () => ouvrir(page, '/workspace/global-recent', 'li.hist-row'),
--            ],
--            [
--                'Comptes',
--                () =>
--                    ouvrir(
--                        page,
--                        '/workspace/sources',
--                        'app-account-poster, .poster'
--                    ),
--            ],
--        ]);
-+        await ouvrir(page, `${base}/live`, 'mat-card.grid-card--tile');
-+        await juger(page, 'Direct');
-+        await ouvrir(page, `${base}/search`, 'input');
-+        await juger(page, 'Recherche, avant');
-+        await page.locator('input:visible').first().fill('the');
-+        await expect(
-+            page.locator('app-grid-list mat-card, app-content-card').first()
-+        ).toBeVisible(CHARGE);
-+        await juger(page, 'Recherche, ses résultats');
-+        await ouvrir(page, '/workspace/global-favorites', '.fav-pills');
-+        await juger(page, 'Favoris');
-+        await ouvrir(page, '/workspace/global-recent', 'li.hist-row');
-+        await juger(page, 'Historique');
-+        await ouvrir(page, '/workspace/sources', 'app-account-poster, .poster');
-+        await juger(page, 'Comptes');
-     });
- 
-     test('les Réglages', async ({ page, request }) => {
--        test.setTimeout(180_000);
-+        test.setTimeout(150_000);
-         await preparer(page, request);
--        const sections = [
-+        for (const section of [
-+            'overview',
-             'general',
-             'appearance',
-             'playback',
-             'tmdb',
-             'server',
--        ].map((section): Ecran => [
--            `Réglages, ${section}`,
--            () =>
--                ouvrir(
--                    page,
--                    `/workspace/settings/${section}`,
--                    '[data-test-id="settings-phone-head"]'
+-    }, testInfo) => {
++    }) => {
+         test.setTimeout(120_000);
+         const base = await ajouterCompte(page);
+         const fiche = await ouvrirFiche(page, base, 'series');
+@@ -753,53 +724,6 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
+                 page.locator('[data-testid="season-tabs-line"]')
+             ).toHaveCount(0);
+         });
+-
+-        // APK-MOBILE.md, 3.35 : une longue série s'ouvre sur son 1er épisode ;
+-        // celui où elle reprend est à un toucher, pas à cinquante écrans.
+-        await test.step('une saison de 60 épisodes : « Aller à l’épisode 21 » y mène d’un toucher', async () => {
+-            await uneLongueSaison(page, 60);
+-            await ouvrirFiche(page, base, 'series');
+-            const lignes = page.locator('app-episode-item.episode-list-item');
+-            await expect(lignes).toHaveCount(60, { timeout: 20_000 });
+-            const aller = page.locator('[data-testid="go-to-episode"]');
+-            // Rien de vu : elle commence au 1er, sous les yeux.
+-            await expect(aller).toHaveCount(0);
+-
+-            // Le 20e vu : elle reprend au 21e.
+-            await lignes
+-                .nth(19)
+-                .locator('[data-testid="episode-more-button"]')
+-                .click();
+-            await page.locator('[data-testid="episode-menu-watched"]').click();
+-            await expect(aller).toContainText("Aller à l'épisode 21");
+-
+-            // Son dessin : 34 px comme les saisons, sur la marge, sous elles.
+-            await waitForSheetHeadSettled(page);
+-            await toutPose(page);
+-            await aller.scrollIntoViewIfNeeded();
+-            const bouton = await boite(aller);
+-            const saison = await boite(
+-                page.locator('app-season-tabs [role="tab"]').first()
+-            );
+-            expect(Math.round(bouton.height)).toBe(34);
+-            expect(Math.round(bouton.x)).toBe(16);
+-            expect(bouton.y).toBeGreaterThanOrEqual(saison.y + saison.height);
+-            expect(
+-                await page.evaluate(() => document.documentElement.scrollWidth)
+-            ).toBeLessThanOrEqual(TELEPHONE.width);
+-            await expect(lignes.nth(20)).not.toBeInViewport();
+-            await page.screenshot({
+-                path: testInfo.outputPath('fiche-serie-longue-telephone.png'),
+-            });
+-
+-            await aller.tap();
+-            await expect(lignes.nth(20)).toBeInViewport({ ratio: 1 });
+-            await page.screenshot({
+-                path: testInfo.outputPath(
+-                    'fiche-serie-longue-telephone-episode-21.png'
 -                ),
--        ]);
--        await juger(page, [
--            [
--                'Réglages, le sommaire',
--                () =>
--                    ouvrir(
--                        page,
--                        '/workspace/settings/overview',
--                        '[data-test-id="settings-section-general"]'
--                    ),
--            ],
--            ...sections,
--        ]);
-+        ]) {
-+            await ouvrir(
-+                page,
-+                `/workspace/settings/${section}`,
-+                'main button, app-settings button'
-+            );
-+            await juger(page, `Réglages, ${section}`);
-+        }
-     });
- 
-     test('l’app sans compte', async ({ page }) => {
-@@ -335,50 +270,31 @@ test.describe('@telephone chaque bouton se touche sur 48 points', () => {
-             (langue) => localStorage.setItem(langue, 'fr'),
-             LANGUE
-         );
--        await juger(page, [
--            ['Ajoute ton abonnement', () => ouvrir(page, '/', '.welcome-kind')],
--            [
--                'Ajoute ton abonnement, M3U',
--                () => page.locator('.welcome-kind').last().click(),
--            ],
--        ]);
-+        await ouvrir(page, '/', '.welcome-kind');
-+        await juger(page, 'Ajoute ton abonnement');
-+        await page.locator('.welcome-kind').last().click();
-+        await juger(page, 'Ajoute ton abonnement, M3U');
-     });
- 
-     test('le lecteur, puis en petit', async ({ page, request }) => {
--        test.setTimeout(150_000);
-+        test.setTimeout(120_000);
-         const base = await preparer(page, request);
-+        await ouvrir(page, `${base}/vod`, 'app-grid-list mat-card');
-+        await page.locator('app-grid-list mat-card').first().click();
-+        await page.getByTestId('vod-primary-action').click(CHARGE);
-+        await page.locator('[data-testid="vod-primary-action"]').count();
-         const retour = page.locator('[data-testid="inline-player-phone-back"]');
-+        await expect(retour).toBeVisible(CHARGE);
-+        await juger(page, 'Le lecteur');
-         const mini = page.locator('[data-testid="mini-player"]');
--        await juger(page, [
--            [
--                'Le lecteur',
--                async () => {
--                    await ouvrir(page, `${base}/vod`, 'app-grid-list mat-card');
--                    await page
--                        .locator('app-grid-list mat-card')
--                        .first()
--                        .click();
--                    await page
--                        .locator('[data-testid="vod-primary-action"]')
--                        .click(CHARGE);
--                    await expect(retour).toBeVisible(CHARGE);
--                },
--            ],
--            [
--                'Le mini-lecteur',
--                async () => {
--                    await expect(async () => {
--                        if (!(await retour.isVisible()))
--                            await page.touchscreen.tap(195, 120);
--                        await retour.click({ timeout: 1_500 });
--                        await expect(mini).toBeVisible({ timeout: 1_500 });
--                    }).toPass(CHARGE);
--                    await mini.click();
--                    await expect(
--                        page.locator('[data-testid="mini-close"]')
--                    ).toBeVisible();
--                },
--            ],
--        ]);
-+        await expect(async () => {
-+            if (!(await retour.isVisible()))
-+                await page.touchscreen.tap(195, 120);
-+            await retour.click({ timeout: 1_500 });
-+            await expect(mini).toBeVisible({ timeout: 1_500 });
-+        }).toPass(CHARGE);
-+        await mini.click();
-+        await expect(page.locator('[data-testid="mini-close"]')).toBeVisible();
-+        await juger(page, 'Le mini-lecteur');
+-            });
+-        });
      });
  });
-diff --git a/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss b/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss
-index 1e03ef0..017cd04 100644
---- a/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss
-+++ b/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss
-@@ -1,5 +1,4 @@
- @use '../../../../../../ui/styles/catalog-toolbar' as toolbar;
--@use '../../../../../../ui/styles/touch-zone';
  
- // The old `.catToolbar` (direct.md § 6): one wrapping row, 12px apart, on
- // the page itself; the count last, pushed to the far right.
-@@ -74,36 +73,4 @@ app-live-list-search {
-     .catalog-toolbar__sizes {
-         display: none;
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index 9f2cc4a..940bdcb 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -1456,7 +1456,6 @@
+         "EPISODES_ON_DISK_OF_ONE": "{{count}} episode of {{total}} is on your disk",
+         "EPISODES_ON_DISK_OF_OTHER": "{{count}} episodes of {{total}} are on your disk",
+         "BACK_TO_PLAYING_EPISODE": "Back to playing episode",
+-        "GO_TO_EPISODE": "Go to episode {{number}}",
+         "GRID_VIEW": "Grid view",
+         "LIST_VIEW": "List view",
+         "NO_EPISODES_AVAILABLE": "No episodes available",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index d84a6fb..eae8223 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -1456,7 +1456,6 @@
+         "EPISODES_ON_DISK_OF_ONE": "{{count}} épisode sur {{total}} est sur ton disque",
+         "EPISODES_ON_DISK_OF_OTHER": "{{count}} épisodes sur {{total}} sont sur ton disque",
+         "BACK_TO_PLAYING_EPISODE": "Retour à l'épisode en cours",
+-        "GO_TO_EPISODE": "Aller à l'épisode {{number}}",
+         "GRID_VIEW": "Vue en grille",
+         "LIST_VIEW": "Vue en liste",
+         "NO_EPISODES_AVAILABLE": "Aucun épisode disponible",
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.html b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.html
+index 0ed5604..0f4fb26 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.html
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.html
+@@ -40,7 +40,6 @@
+             [appLivePlayerPhone]="currentStreamUrl()"
+             [livePlayerTitle]="activeDetail()?.playback?.title ?? ''"
+             [livePlayerProgramme]="liveEpgPanelSummary()"
+-            [livePlayerSchedule]="phonePlayer() ? timelinePrograms() : []"
+             [livePlayerEpgOffset]="epgOffsetMinutes()"
+             [livePlayerArchive]="!!activeTimeshift()"
+             [livePlayerSegments]="catchupTimelineSegments()"
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+index 4c02f31..ca3731e 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+@@ -202,9 +202,6 @@
+             [appLivePlayerPhone]="streamUrl"
+             [livePlayerTitle]="activePlayback()?.title ?? ''"
+             [livePlayerProgramme]="guideNowPlayingProgram()"
+-            [livePlayerSchedule]="
+-                phonePlayer() ? guideNowPlayingSchedule() : []
+-            "
+             [livePlayerEpgOffset]="epgOffsetMinutes()"
+             [livePlayerArchive]="showReturnToLive()"
+             [livePlayerSegments]="catchupTimelineSegments()"
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.html b/libs/ui/components/src/lib/season-container/season-container.component.html
+index 7db8628..eb94654 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.html
++++ b/libs/ui/components/src/lib/season-container/season-container.component.html
+@@ -59,24 +59,6 @@
+                 (backToPlayingRequested)="scrollToPlayingEpisode()"
+             />
+         }
+-        <!-- 3.35: a long season opens on its first episode; the one the
+-             series goes on from is one tap away. Its place is kept while the
+-             rows are still skeletons: nothing moves when they come. -->
+-        @if (found ? null : farEpisode(); as far) {
+-            <button
+-                section-header-lead
+-                type="button"
+-                class="episodes-header__far"
+-                data-testid="go-to-episode"
+-                [style.visibility]="
+-                    metaState() === 'loading' ? 'hidden' : null
+-                "
+-                (click)="scrollToEpisode(far.id)"
+-            >
+-                {{ 'PORTALS.GO_TO_EPISODE' | translate: { number: far.number } }}
+-                <mat-icon aria-hidden="true" svgIcon="expand_more" />
+-            </button>
+-        }
+         @if (!found && episodeCount && onDiskCount) {
+             <span
+                 class="episodes-header__disk"
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.scss b/libs/ui/components/src/lib/season-container/season-container.component.scss
+index b8e1ecc..4d5d1a4 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.scss
++++ b/libs/ui/components/src/lib/season-container/season-container.component.scss
+@@ -106,35 +106,6 @@
+         min-width: 0;
      }
--
--    // 48px under the finger, each drawn as before (the mobile app, 3.31).
--    .catalog-toolbar__button {
--        @include touch-zone.zone;
--        position: relative;
--    }
--
--    // A `select` has no `::after`: its own box is 48px, with 6px of unseen
--    // edge above and below, given back to the row. Its line is drawn inside.
--    .catalog-toolbar__sort {
--        margin-block: -6px;
--        padding: 9px 11px;
--        border: 0 solid transparent;
--        border-block-width: 6px;
--        border-radius: 9px / 15px;
--        background-clip: padding-box;
--        box-shadow: inset 0 0 0 1px var(--app-separator, #24242e);
--    }
--
--    // Grid and list, 2px apart: each takes its half of that, and the room
--    // around the pill.
--    .catalog-toolbar__views button {
--        position: relative;
--
--        &:first-child {
--            @include touch-zone.sides(-10.5px -1px -10.5px -6px);
--        }
--
--        &:last-child {
--            @include touch-zone.sides(-10.5px -6px -10.5px -1px);
--        }
--    }
- }
-diff --git a/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts b/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts
-index 44b6b59..c29a803 100644
---- a/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts
-+++ b/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts
-@@ -56,7 +56,6 @@ class HostComponent {
-             (pointerenter)="$event.preventDefault()"
-             (pointerleave)="$event.preventDefault()"
-             (pointerdown)="$event.preventDefault()"
--            (pointerup)="$event.preventDefault()"
-             (focus)="$event.preventDefault()"
-             (blur)="$event.preventDefault()"
-             (keydown)="$event.preventDefault()"
-@@ -74,12 +73,9 @@ function key(
  
- function pointer(
-     type: string,
--    init: { button?: number; isPrimary?: boolean; pointerType?: string } = {}
-+    init: { button?: number; isPrimary?: boolean } = {}
- ): Event {
-     const event = new Event(type);
--    Object.defineProperty(event, 'pointerType', {
--        value: init.pointerType ?? 'mouse',
--    });
-     Object.defineProperty(event, 'button', { value: init.button ?? 0 });
-     Object.defineProperty(event, 'isPrimary', {
-         value: init.isPrimary ?? true,
-@@ -179,64 +175,6 @@ describe('SheetPrefetchDirective (C145 d2)', () => {
-         expect(host.asked).toEqual([]);
+-    // 3.35, « Go to episode 143 »: the look of « Back to playing episode »
+-    // (`season-tabs.component.scss`), beside the seasons.
+-    &__far {
+-        position: relative;
+-        display: inline-flex;
+-        align-items: center;
+-        gap: 4px;
+-        padding: 6px 10px 6px 14px;
+-        border: 1px solid var(--tag-border, rgba(255, 255, 255, 0.2));
+-        border-radius: 999px;
+-        background: transparent;
+-        color: var(--text-secondary, rgba(255, 255, 255, 0.7));
+-        font-family: inherit;
+-        font-size: 12.5px;
+-        white-space: nowrap;
+-        cursor: pointer;
+-
+-        &:hover {
+-            color: var(--text-primary, #fff);
+-            background: var(--tag-bg, rgba(255, 255, 255, 0.08));
+-        }
+-
+-        mat-icon {
+-            width: 18px;
+-            height: 18px;
+-            font-size: 18px;
+-        }
+-    }
+-
+     // The old `.serieDisque` at the row's far end: muted, small.
+     &__disk {
+         color: var(--app-muted-color, #9494a4);
+@@ -288,29 +259,6 @@
+         flex: 1 1 100%;
+     }
+ 
+-    // « Go to episode 143 », on its own line under the seasons: a pill as
+-    // theirs, 34 px, in the mock-up's link ink; 48 px under the finger, clear
+-    // of the seasons' (2 px below their row, 6 of the header's gap, 2 here).
+-    .episodes-header__far {
+-        &,
+-        &:hover {
+-            height: 34px;
+-            margin-top: 2px;
+-            padding: 0 10px 0 14px;
+-            border-color: #2a2a36;
+-            background: #16161f;
+-            color: #b3a1ff;
+-            font-size: 14px;
+-            font-weight: 600;
+-        }
+-
+-        &::after {
+-            content: '';
+-            position: absolute;
+-            inset: -7px 0;
+-        }
+-    }
+-
+     .content-container {
+         padding-top: 20px;
+     }
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.spec.ts b/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
+index acaf0a4..c2d4aae 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
++++ b/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
+@@ -465,115 +465,6 @@ describe('SeasonContainerComponent', () => {
+         ).not.toBeNull();
      });
  
--    // The mobile app: every scroll that started on a card asked for its sheet.
--    describe('under a finger', () => {
--        const finger = (type: string, isPrimary = true) =>
--            cards[0].dispatchEvent(
--                pointer(type, { pointerType: 'touch', isPrimary })
+-    describe('« Go to episode N » in a long season (APK-MOBILE.md, 3.35)', () => {
+-        const goTo = () =>
+-            fixture.nativeElement.querySelector(
+-                '[data-testid="go-to-episode"]'
+-            ) as HTMLButtonElement | null;
+-        const longSeason = (season: number, from: number, count = 20) =>
+-            Array.from({ length: count }, (_, at) =>
+-                createEpisode({
+-                    id: String(season * 1000 + at + 1),
+-                    season,
+-                    episode_num: from + at,
+-                })
 -            );
--        const land = () => {
--            finger('pointerenter');
--            finger('pointerdown');
+-        const played = (id: number, positionSeconds: number) =>
+-            new Map([
+-                [
+-                    id,
+-                    {
+-                        contentXtreamId: id,
+-                        contentType: 'episode' as const,
+-                        positionSeconds,
+-                        durationSeconds: 2700,
+-                        updatedAt: '2026-07-01T00:00:00.000Z',
+-                    },
+-                ],
+-            ]);
+-        const open = (
+-            seasons: Record<string, XtreamSerieEpisode[]>,
+-            positions = new Map()
+-        ) => {
+-            fixture.componentRef.setInput('playbackPositions', positions);
+-            setRequiredInputs(seasons);
+-            fixture.detectChanges();
 -        };
 -
--        it('asks when it lifts, just before the click, and once', () => {
--            const wait = TestBed.inject(SheetPrefetchWait);
--            const before = performance.now();
--            land();
--            jest.advanceTimersByTime(80);
--            expect(host.asked).toEqual([]);
--            // Noted as it lands: a sheet asked by this tap is not a hovered one.
--            const landed = wait.lastPress();
--            expect(landed).toBeGreaterThanOrEqual(before);
+-        beforeEach(() =>
+-            TestBed.inject(TranslateService).setTranslation(
+-                'en',
+-                { PORTALS: EN_TRANSLATIONS['PORTALS'] },
+-                true
+-            )
+-        );
 -
--            finger('pointerup');
--            expect(host.asked).toEqual([{ card: 'a', urgent: true }]);
--            expect(wait.lastPress()).toBe(landed);
--            finger('pointerleave');
--            jest.advanceTimersByTime(1_000);
--            expect(host.asked).toHaveLength(1);
+-        it('leads to the episode the series goes on from, at once', () => {
+-            // Numbered through the series: its 15th row is episode 143.
+-            open({ '1': longSeason(1, 129) }, played(1015, 500));
+-            const button = goTo();
+-            expect(button?.textContent?.trim()).toBe('Go to episode 143');
+-            const row = fixture.nativeElement.querySelector(
+-                '[data-episode-id="1015"]'
+-            ) as HTMLElement;
+-            row.scrollIntoView = jest.fn();
+-
+-            button?.click();
+-
+-            expect(row.scrollIntoView).toHaveBeenCalledWith({
+-                block: 'center',
+-            });
 -        });
 -
--        it('asks nothing when it scrolls', () => {
--            land();
--            jest.advanceTimersByTime(80);
--            finger('pointercancel');
--            finger('pointerleave');
--            jest.advanceTimersByTime(1_000);
--            expect(host.asked).toEqual([]);
--        });
+-        it('goes to the next one once that one is watched, to the one playing first, and to the last once all are', () => {
+-            open({ '1': longSeason(1, 1) }, played(1015, 2700));
+-            expect(goTo()?.textContent).toContain('episode 16');
 -
--        it('asks as the pointer does once it has rested 0.15 s', () => {
--            land();
--            jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS);
--            expect(host.asked).toEqual([{ card: 'a', urgent: false }]);
--        });
--
--        it('asks nothing for a second finger, or a card without a sheet', () => {
--            finger('pointerup', false);
--            host.off.set(true);
+-            fixture.componentRef.setInput('playingEpisodeId', 1012);
 -            fixture.detectChanges();
--            land();
--            finger('pointerup');
--            jest.advanceTimersByTime(1_000);
--            expect(host.asked).toEqual([]);
--            expect(TestBed.inject(SheetPrefetchWait).lastPress()).toBe(
--                -Infinity
+-            expect(goTo()?.textContent).toContain('episode 12');
+-
+-            fixture.componentRef.setInput('playingEpisodeId', null);
+-            const all = longSeason(1, 1).flatMap(({ id }) => [
+-                ...played(Number(id), 2700),
+-            ]);
+-            fixture.componentRef.setInput('playbackPositions', new Map(all));
+-            fixture.detectChanges();
+-            expect(goTo()?.textContent).toContain('episode 20');
+-        });
+-
+-        it('says nothing for an episode near the top, a series never played, or another season', () => {
+-            open({ '1': longSeason(1, 1) }, played(1008, 500));
+-            expect(goTo()).toBeNull();
+-
+-            open({ '1': longSeason(1, 1) });
+-            expect(goTo()).toBeNull();
+-
+-            open(
+-                { '1': longSeason(1, 1), '2': longSeason(2, 21) },
+-                played(1015, 500)
 -            );
+-            expect(goTo()).not.toBeNull();
+-            component.selectSeason('2');
+-            fixture.detectChanges();
+-            expect(goTo()).toBeNull();
+-        });
+-
+-        it('leaves with a search, and keeps its place while the rows are skeletons', () => {
+-            open({ '1': longSeason(1, 1) }, played(1015, 500));
+-            expect(goTo()?.style.visibility).toBe('');
+-
+-            fixture.componentRef.setInput('isLoading', true);
+-            fixture.detectChanges();
+-            expect(goTo()?.style.visibility).toBe('hidden');
+-
+-            fixture.componentRef.setInput('isLoading', false);
+-            component.episodeSearch.search('Pilot');
+-            fixture.detectChanges();
+-            expect(goTo()).toBeNull();
 -        });
 -    });
 -
-     it('counts the keyboard frame as the pointer, not the focus a click gives', () => {
-         const visible = jest.spyOn(cards[1], 'matches');
-         visible.mockReturnValue(false);
-@@ -330,7 +268,6 @@ describe("SheetPrefetchDirective beside the card's own handlers", () => {
-         'pointerenter',
-         'pointerleave',
-         'pointerdown',
--        'pointerup',
-         'focus',
-         'blur',
-         'keydown',
-diff --git a/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.ts b/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.ts
-index 7e7e896..7b83a07 100644
---- a/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.ts
-+++ b/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.ts
-@@ -79,10 +79,6 @@ export interface SheetPrefetchEvent {
-  * click that opens the sheet comes only when the button is released — or when Enter or
-  * Space is pressed on it, which opens the sheet in the same keydown.
-  *
-- * A finger that lands on a card may only be about to scroll: the card is chosen
-- * when it lifts, just before its click. A scroll takes the finger over
-- * (`pointercancel`) and asks nothing, unless it had rested 0.15 s first.
-- *
-  * The listeners are the element's own, not Angular's: an Angular listener
-  * marks its view dirty, so every card the pointer crosses would cost the app a
-  * change detection; here nothing runs in Angular until a card is chosen.
-@@ -113,7 +109,6 @@ export class SheetPrefetchDirective {
-             ],
-             ['blur', () => this.leave('framed')],
-             ['pointerdown', (event) => this.press(event as PointerEvent)],
--            ['pointerup', (event) => this.lift(event as PointerEvent)],
-             // Added here, before the template's own (keydown.enter) on the
-             // same element: the press is noted before the card opens.
-             ['keydown', (event) => this.key(event as KeyboardEvent, card)],
-@@ -151,13 +146,7 @@ export class SheetPrefetchDirective {
- 
-     private press(event: PointerEvent): void {
-         if (event.button !== 0 || !event.isPrimary) return;
--        if (event.pointerType !== 'touch') this.choose();
--        else if (!this.sheetPrefetchOff()) this.wait.pressed();
--    }
--
--    /** A finger lifted without having scrolled: its click comes next. */
--    private lift(event: PointerEvent): void {
--        if (event.pointerType === 'touch' && event.isPrimary) this.ask();
-+        this.choose();
-     }
- 
-     /**
-@@ -181,11 +170,6 @@ export class SheetPrefetchDirective {
-     private choose(): void {
-         if (this.sheetPrefetchOff()) return;
-         this.wait.pressed();
--        this.ask();
--    }
--
--    private ask(): void {
--        if (this.sheetPrefetchOff()) return;
-         this.wait.cancel(this);
-         this.sent = true;
-         this.sheetPrefetch.emit({ urgent: true });
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-index b15b871..3d32c8f 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-@@ -159,9 +159,7 @@
-                 class="web-player-diagnostic__utility-button"
-                 type="button"
-                 [cdkCopyToClipboard]="diagnosticReport()"
--                (cdkCopyToClipboardCopied)="
--                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
--                "
-+                (cdkCopyToClipboardCopied)="onReportCopied($event)"
-                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
-                 data-test-id="playback-copy-diagnostic"
-             >
-@@ -172,9 +170,6 @@
-                 class="web-player-diagnostic__utility-button"
-                 type="button"
-                 [cdkCopyToClipboard]="playback().streamUrl"
--                (cdkCopyToClipboardCopied)="
--                    onCopied($event, 'PORTALS.STREAM_URL_COPIED')
--                "
-                 [matTooltip]="playback().streamUrl"
-                 data-test-id="playback-copy-url"
-             >
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-index fbd3804..3e009f4 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-@@ -992,7 +992,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
-         expect(JSON.parse(copy.text).code).toBe('network-error');
+     it('keeps only the season tabs in the tab list, with Back to playing beside it', () => {
+         fixture.componentRef.setInput('playingEpisodeId', 101);
+         setRequiredInputs({
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.ts b/libs/ui/components/src/lib/season-container/season-container.component.ts
+index 2128bf3..9814801 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.ts
++++ b/libs/ui/components/src/lib/season-container/season-container.component.ts
+@@ -50,7 +50,6 @@ import {
+     findSeasonOfEpisode,
+ } from './season-auto-select.state';
+ import { repeatsSeriesDescription } from './season-description.util';
+-import { farEpisode } from './season-far-episode';
+ import { phoneUpright } from './phone-upright';
+ import { SeasonDownloadPresenter } from './season-download-presenter';
+ import { createSeasonFadeState } from './season-fade.state';
+@@ -250,16 +249,6 @@ export class SeasonContainerComponent implements OnInit {
+         return selected ? (this.seasons()[selected] ?? []) : [];
      });
  
--    it('always renders Copy URL, whose click is answered too, and Technical details', () => {
-+    it('always renders Copy URL and Technical details utilities', () => {
-         fixture.detectChanges();
+-    /** 3.35: where the series goes on, far down the season shown; else null. */
+-    readonly farEpisode = computed(() =>
+-        farEpisode({
+-            episodes: this.selectedSeasonEpisodes(),
+-            seasons: this.seasons(),
+-            playbackPositions: this.playbackPositions(),
+-            playingEpisodeId: this.playingEpisodeId(),
+-        })
+-    );
+-
+     /** The season's episodes carry distinct stills (episode-meta-state.util.ts). */
+     readonly distinctStills = computed(() =>
+         hasDistinctStills(this.selectedSeasonEpisodes())
+@@ -444,22 +433,13 @@ export class SeasonContainerComponent implements OnInit {
+         this.selectedSeason.set(playingSeason);
+         // Wait a tick so the episode list re-renders for the new season.
+         setTimeout(() => {
+-            const target = this.episodeRow(this.playingEpisodeId());
++            const target = this.host.nativeElement.querySelector(
++                `[data-episode-id="${this.playingEpisodeId()}"]`
++            );
+             target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+         });
+     }
  
-         const copy = fixture.nativeElement.querySelector(
-@@ -1007,14 +1007,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
-         expect(copy.textContent).toContain(
-             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
-         );
--        fixture.debugElement
--            .query(By.css('[data-test-id="playback-copy-url"]'))
--            .injector.get(CdkCopyToClipboard)
--            .copied.emit(true);
--        fixture.detectChanges();
--        expect(fixture.nativeElement.textContent).toContain(
--            'PORTALS.STREAM_URL_COPIED'
+-    /** 3.35: at once — a glide over a hundred rows would only be a wait. */
+-    scrollToEpisode(episodeId: number): void {
+-        this.episodeRow(episodeId)?.scrollIntoView({ block: 'center' });
+-    }
+-
+-    private episodeRow(episodeId: number | null): Element | null {
+-        return this.host.nativeElement.querySelector(
+-            `[data-episode-id="${episodeId}"]`
 -        );
-         expect(details).not.toBeNull();
-         expect(details.textContent).toContain(
-             'PLAYBACK_DIAGNOSTICS.DETAILS_SUMMARY'
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-index e988ac7..49c2b0f 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-@@ -227,8 +227,7 @@ export class PlaybackDiagnosticPanelComponent {
-     private readonly document = inject(DOCUMENT);
-     private readonly copyResult = signal<{
-         issue: PlaybackDiagnostic;
--        /** What was copied, in its own words; null when it was not. */
--        copied: string | null;
-+        success: boolean;
-     } | null>(null);
-     /**
-      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
-@@ -285,14 +284,13 @@ export class PlaybackDiagnosticPanelComponent {
-     readonly copyStatusKey = computed(() => {
-         const result = this.copyResult();
-         if (!result || result.issue !== this.diagnostic()) return '';
--        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
-+        return result.success
-+            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
-+            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
+-    }
+-
+     selectEpisode(episode: XtreamSerieEpisode) {
+         this.episodeClicked.emit(episode);
+     }
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts
+index 498bc02..33193e6 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts
+@@ -30,36 +30,6 @@ export function programmeOnClock(
+         : null;
+ }
+ 
+-/** Feeds overlap by a few seconds at times: a minute of slack (the guide's). */
+-const OVERLAP_MS = 60_000;
+-
+-/**
+- * What comes after the programme on air: the earliest one of the channel's
+- * schedule that starts when it ends, on the same clock — as the guide's own
+- * « Ensuite » (`epg-guide-now-playing.component.ts`). Null without either.
+- */
+-export function programmeAfter(
+-    schedule: readonly LivePlayerProgramme[],
+-    onAir: PlayerLiveProgramme | null,
+-    offsetMinutes: number
+-): PlayerLiveProgramme | null {
+-    if (!onAir) {
+-        return null;
+-    }
+-    let next: PlayerLiveProgramme | null = null;
+-    for (const programme of schedule) {
+-        const shown = programmeOnClock(programme, offsetMinutes);
+-        if (
+-            shown &&
+-            shown.startMs >= onAir.stopMs - OVERLAP_MS &&
+-            (!next || shown.startMs < next.startMs)
+-        ) {
+-            next = shown;
+-        }
+-    }
+-    return next;
+-}
+-
+ /** The `<video>`'s reading, in seconds. */
+ export interface LivePlayerReading {
+     readonly current: number;
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
+index f080fab..8093cc7 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
+@@ -42,31 +42,7 @@
+             >
+                 <mat-icon svgIcon="chevron_left" />
+             </button>
+-            <div class="live-player-phone__name">
+-                <div class="live-player-phone__title">{{ player.title() }}</div>
+-                <!-- What is on, then what comes next (3.35): two lines, no
+-                     guide on a phone. The error card takes the room. -->
+-                @if (
+-                    player.phone.chrome().diagnostic ? null : player.onAir();
+-                    as onAir
+-                ) {
+-                    <div
+-                        class="live-player-phone__guide"
+-                        data-testid="live-player-phone-guide"
+-                    >
+-                        <span class="live-player-phone__now">{{
+-                            onAir.title
+-                        }}</span>
+-                        @if (player.next(); as next) {
+-                            <span class="live-player-phone__next"
+-                                >{{ 'EPG.GUIDE.NEXT_UP' | translate }}
+-                                {{ next.startMs | date: 'HH:mm' }} ·
+-                                {{ next.title }}</span
+-                            >
+-                        }
+-                    </div>
+-                }
+-            </div>
++            <div class="live-player-phone__title">{{ player.title() }}</div>
+             <!-- The corner always holds its place (its margin clears the
+                  controls' own); in fullscreen the lock is in the fullscreen
+                  element, and none under the error card. -->
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.ts
+index 74be1d3..0d2ddee 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.ts
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.ts
+@@ -1,4 +1,4 @@
+-import { DatePipe, NgTemplateOutlet } from '@angular/common';
++import { NgTemplateOutlet } from '@angular/common';
+ import {
+     ChangeDetectionStrategy,
+     Component,
+@@ -19,8 +19,7 @@ import { LivePlayerPhoneDirective } from './live-player-phone.directive';
+ /**
+  * 3R-TEL-LECTEUR-DIRECT-F5 and 3R-TEL-MINI-DIRECT-F5 — what lies over
+  * Direct's player on a phone (`LivePlayerPhoneDirective`, on its parent): big,
+- * ‹ and the channel's name on top (`lecteur.html:707-709`), under it what is
+- * on and what comes next (APK-MOBILE.md, 3.35); small, the mini's
++ * ‹ and the channel's name on top (`lecteur.html:707-709`); small, the mini's
+  * layer with the « Direct » pill, without −10 s nor +10 s
+  * (`mini-lecteur.html:151`). On the PC, nothing while the channel plays in
+  * its page; the PC's mini once the page is left (4b-1,
+@@ -43,7 +42,6 @@ import { LivePlayerPhoneDirective } from './live-player-phone.directive';
+     styleUrls: ['./live-player-phone.scss', './live-player-desktop.scss'],
+     encapsulation: ViewEncapsulation.None,
+     imports: [
+-        DatePipe,
+         InlinePlayerMiniComponent,
+         InlinePlayerMiniDesktopComponent,
+         MatIcon,
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts
+index b6d4a2c..5fd4fb3 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts
+@@ -25,7 +25,6 @@ import {
+     LivePlayerProgramme,
+     LivePlayerReading,
+     liveMiniView,
+-    programmeAfter,
+     programmeOnClock,
+ } from './live-player-desktop';
+ 
+@@ -106,10 +105,6 @@ export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
+     readonly programme = input<LivePlayerProgramme | null>(null, {
+         alias: 'livePlayerProgramme',
+     });
+-    /** The channel's programmes: the big phone player says what comes next. */
+-    readonly schedule = input<readonly LivePlayerProgramme[]>([], {
+-        alias: 'livePlayerSchedule',
+-    });
+     /** The guide's offset (minutes), as its own views shift the times. */
+     readonly epgOffset = input(0, { alias: 'livePlayerEpgOffset' });
+     /** A programme of the archive plays back (catch-up): no « Direct ». */
+@@ -130,10 +125,6 @@ export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
+             ? null
+             : programmeOnClock(this.programme(), this.epgOffset())
+     );
+-    /** 3.35, « Ensuite 20:55 · Météo »: what follows it, by the schedule. */
+-    readonly next = computed(() =>
+-        programmeAfter(this.schedule(), this.onAir(), this.epgOffset())
+-    );
+ 
+     readonly phone = new InlinePlayerPhone();
+     /** Full screen on a phone: a stream, and not docked by the guide. */
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+index 4a95122..c5a0215 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+@@ -171,15 +171,10 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
+         font-size: 24px;
+     }
+ 
+-    // The channel's name, then its programmes; no tap stops there.
+-    .live-player-phone__name {
+-        grid-area: title;
+-        min-width: 0;
+-        pointer-events: none;
+-    }
+-
+     // The channel's name, as the fiches' title (lecteur.html:709).
+     .live-player-phone__title {
++        grid-area: title;
++        min-width: 0;
+         overflow: hidden;
+         color: #eeeef2;
+         font-size: 17px;
+@@ -188,29 +183,7 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
+         text-overflow: ellipsis;
+         white-space: nowrap;
+         text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+-    }
+-
+-    // 3.35: what is on, then « Ensuite 20:55 · Météo », each cut by « … ».
+-    .live-player-phone__guide {
+-        display: flex;
+-        gap: 1px 14px;
+-        margin-top: 2px;
+-        color: #eeeef2;
+-        font-size: 13px;
+-        line-height: 1.35;
+-        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+-    }
+-
+-    .live-player-phone__now,
+-    .live-player-phone__next {
+-        min-width: 0;
+-        overflow: hidden;
+-        text-overflow: ellipsis;
+-        white-space: nowrap;
+-    }
+-
+-    .live-player-phone__next {
+-        color: rgba(238, 238, 242, 0.72);
++        pointer-events: none;
+     }
+ 
+     // Under the name, what the host adds (Direct: the channel's other
+@@ -287,14 +260,10 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
+             'extra extra';
+     }
+ 
+-    .live-player-phone__name,
++    .live-player-phone__title,
+     .live-player-phone__extra {
+         margin-top: 8px;
+     }
+-
+-    .live-player-phone__guide {
+-        flex-direction: column;
+-    }
+ }
+ 
+ // Turned: one line, ‹ · the name · the corner, left of the controls' own
+@@ -310,14 +279,9 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
+             'extra extra extra';
+     }
+ 
+-    .live-player-phone__name {
++    .live-player-phone__title {
+         margin-top: 0;
+     }
+-
+-    // One line for both: the row stays as tall as ‹.
+-    .live-player-phone__guide {
+-        flex-direction: row;
+-    }
+ }
+ 
+ // In fullscreen (3R-TEL-CADENAS-PLEIN-ECRAN-F5's rules, shared): the lock
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
+index bcf0e69..8a83f3c 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
+@@ -8,7 +8,6 @@ import { historySettled } from '../portal-inline-player/history.spec-helpers';
+ import { INLINE_PLAYER_PHONE_MEDIA } from '../portal-inline-player/inline-player-phone';
+ import { MINI_PLAYER_STORAGE_KEY } from '../portal-inline-player/mini-player-box';
+ import { MiniPlayerService } from '../portal-inline-player/mini-player.service';
+-import type { LivePlayerProgramme } from './live-player-desktop';
+ import { LivePlayerPhoneChromeComponent } from './live-player-phone-chrome.component';
+ import {
+     LivePlayerPhoneDirective,
+@@ -195,27 +194,6 @@ describe('Direct’s player on a phone: its sheet', () => {
+         ).toContain('display: none');
      });
  
--    onCopied(success: boolean, copied: string): void {
--        this.copyResult.set({
--            issue: this.diagnostic(),
--            copied: success ? copied : null,
--        });
-+    onReportCopied(success: boolean): void {
-+        this.copyResult.set({ issue: this.diagnostic(), success });
-     }
- 
-     readonly visibleAlternatives = computed(() =>
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-phone.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-phone.scss
-index adb928d..fd8f63b 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-phone.scss
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-phone.scss
-@@ -45,13 +45,11 @@
- 
-     // The mock's `.lien`: 13px, semi-bold, the dimmed text colour, a 15px
-     // icon 3px from the word; no fill (a touch screen has no hover). 48 under
--    // the finger: 9px more below, the cards start at 12 — over the row, whose
--    // room for a card's ring (`--rail-bleed`) runs 10px up under the head.
-+    // the finger: 9px more below, the cards start at 12.
-     .rail__clear-all,
-     .rail__see-all {
-         @include touch-zone.zone;
-         position: relative;
--        z-index: 1;
-         flex: none;
-         gap: 3px;
-         padding: 5px 0;
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-index 2f9309b..848106a 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-@@ -574,14 +574,10 @@
-         padding: 0 16px;
-     }
- 
--    // 48px under the finger, as the rounds.
-     .bar-brand {
-         display: inline-flex;
--        position: relative;
-         margin-right: auto;
-         font-size: 23px;
+-    it('puts what is on and what comes next on two lines upright, on one turned, each cut (3.35)', () => {
+-        const guide = '.live-player-phone__guide';
+-        expect(declarations(sheet.upright, guide)).toBe(
+-            'flex-direction: column;'
+-        );
+-        expect(declarations(sheet.turned, guide)).toBe('flex-direction: row;');
+-        for (const line of [
+-            '.live-player-phone__now',
+-            '.live-player-phone__next',
+-        ]) {
+-            const drawn = declarations(sheet.both, line);
+-            expect(drawn).toContain('min-width: 0');
+-            expect(drawn).toContain('text-overflow: ellipsis');
+-            expect(drawn).toContain('white-space: nowrap');
+-        }
+-        const name = declarations(sheet.both, '.live-player-phone__name');
+-        expect(name).toContain('grid-area: title');
+-        expect(name).toContain('min-width: 0');
+-        expect(name).toContain('pointer-events: none');
+-    });
 -
--        @include touch-zone.zone;
-     }
+     it('draws ‹ as a 44 px glass round that alone takes a tap in its row', () => {
+         const back = declarations(sheet.both, '.live-player-phone__back');
+         expect(back).toContain('width: 44px');
+@@ -353,10 +331,6 @@ function setMatchMedia(value: typeof window.matchMedia | undefined): void {
+                 class="video-player"
+                 [appLivePlayerPhone]="stream()"
+                 [livePlayerTitle]="title()"
+-                [livePlayerProgramme]="programme()"
+-                [livePlayerSchedule]="schedule()"
+-                [livePlayerEpgOffset]="offset()"
+-                [livePlayerArchive]="archive()"
+                 [livePlayerPhoneOff]="guideOpen()"
+                 (livePlayerClosed)="closed()"
+             >
+@@ -373,10 +347,6 @@ function setMatchMedia(value: typeof window.matchMedia | undefined): void {
+ class LivePlayerHostComponent {
+     readonly stream = signal('http://fournisseur/live/1.ts');
+     readonly title = signal('TF1 HD');
+-    readonly programme = signal<LivePlayerProgramme | null>(null);
+-    readonly schedule = signal<readonly LivePlayerProgramme[]>([]);
+-    readonly offset = signal(0);
+-    readonly archive = signal(false);
+     readonly guideOpen = signal(false);
+     readonly versions = signal(true);
+     readonly closed = jest.fn();
+@@ -458,49 +428,6 @@ describe('Direct’s player on a phone: big, then the mini', () => {
+         await historySettled();
+     });
  
-     // A child page: Back takes the left end.
+-    it('says under the name what is on, then what comes next, by the guide’s clock (3.35)', async () => {
+-        const at = (hour: number, minute: number, second = 0) =>
+-            new Date(2026, 11, 23, hour, minute, second).toISOString();
+-        const news = { title: 'Journal', start: at(20, 0), stop: at(20, 55) };
+-        const guide = () => {
+-            fixture.detectChanges();
+-            return [
+-                ...(byTestId('live-player-phone-guide')?.children ?? []),
+-            ].map((line) => squash(line.textContent ?? ''));
+-        };
+-        mount(true);
+-        expect(byTestId('live-player-phone-guide')).toBeNull();
+-
+-        host.programme.set(news);
+-        expect(guide()).toEqual(['Journal']);
+-
+-        // Out of order, the news itself, an old one, a feed 30 s early.
+-        host.schedule.set([
+-            { title: 'Film', start: at(21, 5), stop: at(23, 0) },
+-            news,
+-            { title: 'Jeu', start: at(19, 0), stop: at(20, 0) },
+-            { title: 'Météo', start: at(20, 54, 30), stop: at(21, 5) },
+-        ]);
+-        expect(guide()).toEqual(['Journal', 'EPG.GUIDE.NEXT_UP 20:54 · Météo']);
+-
+-        host.offset.set(60);
+-        expect(guide()).toEqual(['Journal', 'EPG.GUIDE.NEXT_UP 21:54 · Météo']);
+-
+-        // The error card needs the room: the name alone above it.
+-        const card = document.createElement('app-playback-diagnostic-panel');
+-        player().querySelector('.picture')?.appendChild(card);
+-        await Promise.resolve();
+-        expect(guide()).toEqual([]);
+-        card.remove();
+-        await Promise.resolve();
+-        expect(guide()).toHaveLength(2);
+-
+-        // An archive played back: « next » would be in the past.
+-        host.archive.set(true);
+-        expect(guide()).toEqual([]);
+-        await historySettled();
+-    });
+-
+     it('goes small from ‹: the « Direct » pill, no −10 s nor +10 s, the same <video>', async () => {
+         mount(true);
+         const element = player();
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts b/libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts
+index d35c945..ff2fe6e 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts
+@@ -304,19 +304,17 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
+         expect(calls).toEqual(['speed 0.75']);
+     });
+ 
+-    it('carries the tracks to the next episode, subtitles turned off too (3.35), but not the subtitle delay', () => {
++    it('carries the tracks to the next episode, but not the subtitle delay', () => {
+         const store = memoryStore();
+         const first = player(store, EPISODE_1);
+-        playing(first.state, { subtitlesEnabled: true });
++        playing(first.state);
+         first.memory.controller().commands.setAudioTrack(1);
+-        first.memory.controller().commands.setSubtitleTrack(-1);
+         first.memory.controller().commands.setSubtitleDelay(1);
+ 
+-        // The next one opens with its subtitles on, as its file asks.
+         const second = player(store, EPISODE_2);
+-        playing(second.state, { subtitlesEnabled: true });
++        playing(second.state);
+ 
+-        expect(second.calls).toEqual(['audio 1', 'subtitles -1']);
++        expect(second.calls).toEqual(['audio 1']);
+     });
+ 
+     it('starts over for each title the player moves to', () => {

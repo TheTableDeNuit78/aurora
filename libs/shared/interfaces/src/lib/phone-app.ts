@@ -6,8 +6,6 @@
 export interface PhoneApp {
     /** Page to app: an order, taken by the part of the app that knows it. */
     tell(order: string, ...args: unknown[]): void;
-    /** The phone is hot or short of battery (`PHONE_CALM` follows it). */
-    readonly calm?: boolean;
 }
 
 /** The app around the page, or null in any browser. */

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.html b/libs/ui/components/src/lib/season-container/season-container.component.html
+index 7db8628..fc8375f 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.html
++++ b/libs/ui/components/src/lib/season-container/season-container.component.html
+@@ -62,7 +62,7 @@
+         <!-- 3.35: a long season opens on its first episode; the one the
+              series goes on from is one tap away. Its place is kept while the
+              rows are still skeletons: nothing moves when they come. -->
+-        @if (found ? null : farEpisode(); as far) {
++        @if (farEpisode(); as far) {
+             <button
+                 section-header-lead
+                 type="button"

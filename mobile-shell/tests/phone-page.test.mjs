@@ -359,12 +359,6 @@ test('the small window grows out of the picture, without its black bars', async 
         move();
         assert.deepEqual(await page.heard('video'), [{ ...picture, x: left }]);
     }
-    // « Pause » pressed outside, and it plays on: said again, the app took it for stopped.
-    page.app('media', 'pause', 0);
-    assert.deepEqual(
-        (await page.heard('video')).map(({ playing }) => playing),
-        [true]
-    );
     // In pause, leaving the app opens no window.
     video.pause();
     assert.deepEqual(
@@ -419,26 +413,6 @@ test('in the small window, the video alone, over everything', async () => {
     });
     page.app('smallWindow', true);
     assert.equal(alone(second), null);
-});
-
-test('hot or short of battery: kept for the page’s code, and said to its sheets', () => {
-    const page = open('');
-    const heard = [];
-    page.window.addEventListener('aurora:app', ({ detail }) =>
-        heard.push([detail.order, page.window.AuroraPhone.calm])
-    );
-    const { classList } = page.window.document.documentElement;
-    assert.equal(page.window.AuroraPhone.calm, false);
-    for (const calm of [true, true, false]) {
-        page.app('calm', calm);
-        assert.equal(classList.contains('phone-calm'), calm);
-    }
-    // Already so when the page's own code hears of it.
-    assert.deepEqual(heard, [
-        ['calm', true],
-        ['calm', true],
-        ['calm', false],
-    ]);
 });
 
 test('offers another player what ours cannot read, never a lost connection', () => {

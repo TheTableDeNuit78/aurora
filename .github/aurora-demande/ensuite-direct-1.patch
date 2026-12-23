@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts
+index 498bc02..3259b44 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts
+@@ -31,7 +31,7 @@ export function programmeOnClock(
+ }
+ 
+ /** Feeds overlap by a few seconds at times: a minute of slack (the guide's). */
+-const OVERLAP_MS = 60_000;
++const OVERLAP_MS = 0;
+ 
+ /**
+  * What comes after the programme on air: the earliest one of the channel's

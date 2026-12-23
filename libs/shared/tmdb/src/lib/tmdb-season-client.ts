@@ -1,6 +1,5 @@
 import { loadTmdbMatcher } from './tmdb-matcher-loader';
 import { TmdbApiClient } from './tmdb-api-client';
-import { TmdbAskedAhead } from './tmdb-asked-ahead';
 import {
     keepTmdbRow,
     TmdbClientCache,
@@ -23,9 +22,10 @@ function aheadKey(tmdbId: number, seasonNumber: number, language: string) {
 /** Lazy, language-scoped season metadata; failures never discard provider episodes. */
 export class TmdbSeasonClient {
     /** The seasons asked ahead, each taken once by `getSeason`. */
-    private readonly ahead = new TmdbAskedAhead<TmdbSeasonDetails>(
-        SEASONS_AHEAD_KEPT
-    );
+    private readonly ahead = new Map<
+        string,
+        Promise<TmdbSeasonDetails | null>
+    >();
     /** The seasons being read or asked now, shared by whoever asks. */
     private readonly going = new Map<
         string,
@@ -48,9 +48,17 @@ export class TmdbSeasonClient {
     askAhead(tmdbId: number, seasonNumber: number): void {
         if (!this.runtime.isEnabled()) return;
         const language = this.runtime.language();
-        this.ahead.ask(aheadKey(tmdbId, seasonNumber, language), () =>
-            this.fetchSeason(tmdbId, seasonNumber, language)
-        );
+        const key = aheadKey(tmdbId, seasonNumber, language);
+        if (this.ahead.has(key)) return;
+        const asked = this.fetchSeason(tmdbId, seasonNumber, language);
+        this.ahead.set(key, asked);
+        void asked.then((season) => {
+            if (!season && this.ahead.get(key) === asked)
+                this.ahead.delete(key);
+        });
+        if (this.ahead.size <= SEASONS_AHEAD_KEPT) return;
+        const oldest = this.ahead.keys().next().value;
+        if (oldest !== undefined) this.ahead.delete(oldest);
     }
 
     async getSeason(
@@ -59,7 +67,8 @@ export class TmdbSeasonClient {
     ): Promise<TmdbSeasonDetails | null> {
         if (!this.runtime.isEnabled()) return null;
         const key = aheadKey(tmdbId, seasonNumber, this.runtime.language());
-        const ahead = this.ahead.take(key);
+        const ahead = this.ahead.get(key);
+        this.ahead.delete(key);
         const season = await (ahead ??
             this.fetchSeason(tmdbId, seasonNumber, this.runtime.language()));
         if (!season || !seasonNeedsTextFallback(season)) return season;

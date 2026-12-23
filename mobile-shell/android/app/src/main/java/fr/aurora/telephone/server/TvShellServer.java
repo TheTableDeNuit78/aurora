@@ -6,6 +6,8 @@ import android.util.Log;
 
 import fr.aurora.telephone.ShellApp;
 import fr.aurora.telephone.backend.DiagnosticRedactor;
+import fr.aurora.telephone.backend.PageKey;
+import fr.aurora.telephone.backend.PageStore;
 import fr.aurora.telephone.backend.ShellSite;
 import fr.aurora.telephone.backend.WebBackend;
 
@@ -25,9 +27,10 @@ import fi.iki.elonen.NanoHTTPD;
  * The loopback HTTP server the WebView talks to:
  * <ul>
  *   <li>{@code /api/*} → the embedded web backend ({@link WebBackend});</li>
- *   <li>everything else → the bundled PWA ({@link ShellSite}) from the APK assets.</li>
+ *   <li>everything else → Aurora's page ({@link ShellSite}), the one in the APK or a newer one ({@link PageStore}).</li>
  * </ul>
- * Bound to 127.0.0.1 only. The port is fixed per device (see {@link fr.aurora.telephone.Prefs})
+ * Bound to 127.0.0.1 only, and closed to whoever does not hold the {@link PageKey}: every other app of
+ * the phone can reach that address. The port is fixed per device (see {@link fr.aurora.telephone.Prefs})
  * because the web app's storage (IndexedDB, localStorage) belongs to the origin.
  */
 public final class TvShellServer extends NanoHTTPD {
@@ -36,20 +39,17 @@ public final class TvShellServer extends NanoHTTPD {
     private final ShellSite site;
     private final WebBackend backend;
     private final int port;
+    private final PageKey key;
     /** Same bound as the upstream web backend (express.json limit 16kb): only tiny JSON bodies are legitimate. */
     private static final long MAX_API_BODY_BYTES = 16 * 1024;
     private static final Charset UTF8 = Charset.forName("UTF-8");
 
-    public TvShellServer(Context context, int port) {
+    public TvShellServer(Context context, int port, PageKey key, PageStore pages) {
         super("127.0.0.1", port);
         this.port = port;
+        this.key = key;
         this.assets = context.getApplicationContext().getAssets();
-        this.site = new ShellSite(new ShellSite.AssetSource() {
-            @Override
-            public byte[] read(String relativePath) throws IOException {
-                return readAsset(relativePath);
-            }
-        }, "/api");
+        this.site = new ShellSite(pages.over(this::readAsset), "/api");
         this.backend = new WebBackend(new AndroidHttpFetcher(), "/api");
         setAsyncRunner(new DefaultAsyncRunner() {
             @Override
@@ -93,6 +93,11 @@ public final class TvShellServer extends NanoHTTPD {
 
     public int port() {
         return port;
+    }
+
+    /** To be given to the WebView before each opening of {@link #baseUrl()}: without it, nothing is served. */
+    public String pageCookie() {
+        return key.cookie();
     }
 
     private byte[] readAsset(String relativePath) throws IOException {
@@ -141,6 +146,10 @@ public final class TvShellServer extends NanoHTTPD {
 
     @Override
     public Response serve(IHTTPSession session) {
+        // Before anything is read or looked up: the page's files are behind the key too.
+        if (!key.opens(session.getHeaders().get("cookie"))) {
+            return close(error(Response.Status.FORBIDDEN, "Only the app's own page is served"));
+        }
         String uri = session.getUri();
         try {
             if (uri.startsWith("/api")) {

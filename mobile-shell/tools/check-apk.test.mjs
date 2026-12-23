@@ -50,6 +50,9 @@ const MANIFEST = `N: android=http://schemas.android.com/apk/res/android (line=2)
         A: http://schemas.android.com/apk/res/android:fullBackupContent(0x010104eb)=@0x7f0a0001
         A: http://schemas.android.com/apk/res/android:hasFragileUserData(0x010105c1)=true
         A: http://schemas.android.com/apk/res/android:dataExtractionRules(0x0101063e)=@0x7f0a0000
+          E: meta-data (line=40)
+            A: http://schemas.android.com/apk/res/android:name(0x01010003)="aurora.update" (Raw: "aurora.update")
+            A: http://schemas.android.com/apk/res/android:value(0x01010024)="https://github.com/TheTableDeNuit78/aurora/releases/latest/download/aurora.json" (Raw: "https://github.com/TheTableDeNuit78/aurora/releases/latest/download/aurora.json")
           E: activity (line=43)
             A: http://schemas.android.com/apk/res/android:name(0x01010003)="fr.aurora.telephone.ui.MainActivity" (Raw: "fr.aurora.telephone.ui.MainActivity")
             A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
@@ -153,6 +156,25 @@ test('takes our app as it is, and says what it read', async () => {
     assert.match(facts[0], /^aurora\.app 0\.1\.0, numéro 7$/);
     assert.match(facts[1], /INTERNET, android\.permission\.ACCESS_NETWORK/);
     assert.match(facts.join('\n'), /logo d’IPTVnator : 1 /);
+    assert.match(facts.join('\n'), /plus neuve : https:\/\/github\.com\//);
+});
+
+test('refuses an app that looks for a newer one anywhere else', async () => {
+    await refusedFor(
+        { manifest: MANIFEST.replaceAll('github.com', 'github.example') },
+        /ailleurs : https:\/\/github\.example\//
+    );
+    await refusedFor(
+        { manifest: MANIFEST.replaceAll('"aurora.update"', '"other"') },
+        /ailleurs : nulle part/
+    );
+    // The simulated phone's own (tests/android-page-update.mjs).
+    await refusedFor({
+        manifest: MANIFEST.replaceAll(
+            /https:\/\/github\.com\/[^"]+/g,
+            'http://10.0.2.2:43390/aurora.json'
+        ),
+    });
 });
 
 test('refuses a right nobody chose, and some whatever the list says', async () => {

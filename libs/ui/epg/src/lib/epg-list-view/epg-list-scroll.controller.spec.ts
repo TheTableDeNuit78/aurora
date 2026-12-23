@@ -21,17 +21,10 @@ function programAt(
 describe('EpgListScrollController (channel-select auto-scroll)', () => {
     let controller: EpgListScrollController;
     let scrollSpy: jest.SpyInstance;
-    let rafSpy: jest.SpyInstance;
     let hasProgramsToday: jest.Mock;
     let commitToday: jest.Mock;
 
     beforeEach(() => {
-        rafSpy = jest
-            .spyOn(window, 'requestAnimationFrame')
-            .mockImplementation((cb: FrameRequestCallback) => {
-                cb(0);
-                return 1;
-            });
         hasProgramsToday = jest.fn(() => true);
         commitToday = jest.fn();
         controller = new EpgListScrollController({
@@ -40,6 +33,7 @@ describe('EpgListScrollController (channel-select auto-scroll)', () => {
             setNowStripVisible: () => undefined,
             hasProgramsToday,
             commitToday,
+            afterRender: (run) => run(),
         });
         scrollSpy = jest
             .spyOn(controller, 'scrollNowIntoView')
@@ -48,10 +42,6 @@ describe('EpgListScrollController (channel-select auto-scroll)', () => {
         jest.spyOn(controller, 'updateNowStrip').mockImplementation(
             () => undefined
         );
-    });
-
-    afterEach(() => {
-        rafSpy.mockRestore();
     });
 
     it('scrolls the now row into view instantly on first load', () => {
@@ -155,6 +145,7 @@ describe('EpgListScrollController (now-strip visibility)', () => {
             setNowStripVisible: (value) => (visible = value),
             hasProgramsToday: () => true,
             commitToday: () => undefined,
+            afterRender: (run) => run(),
         });
         controller.updateNowStrip();
         return visible;
@@ -172,6 +163,25 @@ describe('EpgListScrollController (now-strip visibility)', () => {
                 clientHeight: 200,
                 getBoundingClientRect: () => ({ top: 0, bottom: 200 }),
                 querySelector: () => offscreenRow,
+            } as unknown as HTMLElement)
+        ).toBe(false);
+    });
+
+    // Unfolded, the panel takes 0.18s to reach its height, and nothing tells
+    // the end of it: the row just placed at its top is not scrolled away.
+    it('hides the strip while the panel is still unfolding', () => {
+        expect(
+            stripStateFor({
+                scrollHeight: 600,
+                clientHeight: 12,
+                getBoundingClientRect: () => ({ top: 0, bottom: 12 }),
+                querySelector: () => ({
+                    getBoundingClientRect: () => ({
+                        top: 8,
+                        bottom: 68,
+                        height: 60,
+                    }),
+                }),
             } as unknown as HTMLElement)
         ).toBe(false);
     });
@@ -208,6 +218,7 @@ describe('EpgListScrollController (scroll target maths)', () => {
             setNowStripVisible: () => undefined,
             hasProgramsToday: () => true,
             commitToday: () => undefined,
+            afterRender: (run) => run(),
         });
 
         controller.scrollNowIntoView(false);

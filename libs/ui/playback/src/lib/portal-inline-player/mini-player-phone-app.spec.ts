@@ -67,40 +67,6 @@ describe('MiniPlayerService in the phone app', () => {
         ]);
     });
 
-    // C417: the lock holds Back whole. The app asks before the gesture, so
-    // the history does not move, where a browser has to put the entry back.
-    it('locked, gives Back to the lock alone, until it opens or its player goes', () => {
-        /** Android's Back (`phone.js`); true: the page took it. */
-        const back = () =>
-            !window.dispatchEvent(
-                new CustomEvent('aurora:app', {
-                    cancelable: true,
-                    detail: { order: 'takeBack', args: [] },
-                })
-            );
-        const mini = start();
-        const big = player();
-        mini.open(big);
-        const { length, state } = history;
-        const blocked = jest.fn();
-        mini.holdBack(big, blocked);
-
-        expect(back()).toBe(true);
-        expect(back()).toBe(true);
-        expect(blocked).toHaveBeenCalledTimes(2);
-        expect(mini.state()).toBe('full');
-        expect(history.length).toBe(length);
-        expect(history.state).toEqual(state);
-
-        mini.holdBack(big, null);
-        expect(back()).toBe(false);
-
-        mini.holdBack(big, blocked);
-        mini.release(big);
-        expect(back()).toBe(false);
-        expect(blocked).toHaveBeenCalledTimes(2);
-    });
-
     it('says nothing when a player takes the place of another', () => {
         const mini = start();
         mini.open(player());
