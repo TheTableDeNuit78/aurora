@@ -1,8 +1,8 @@
 {
- "source": "5d090ed673d60d778af070e786e3e77bc9973a49",
+ "source": "da36d11170a93d2cb5e97caaca1e16761b251e54",
  "lots": [
   "commit",
-  "note-telechargee.cjs"
+  "serie-sans-episodes.cjs"
  ],
  "base": "0b7e49df2be385a579b68f3e498b37b2d77f44ea",
  "copie": null,
@@ -10,42 +10,48 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.look.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/offline-heading.spec.ts"
+   "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.episode-search.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.meta-state.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-picker.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-watch.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.series-watch.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "note-telechargee-1",
+    "id": "serie-sans-episodes-1",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts"
+     "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
     ],
-    "tombe": "renders persisted movie metadata immediately",
-    "dit": "la note telle que le fournisseur la donne"
+    "tombe": "placeholder on no field of seasons",
+    "dit": "le champ vide passé tel quel"
    },
    {
-    "id": "note-telechargee-2",
+    "id": "serie-sans-episodes-2",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts"
+     "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
     ],
-    "tombe": "renders persisted movie metadata immediately",
-    "dit": "la durée en minutes seules"
+    "tombe": "placeholder on null of seasons",
+    "dit": "null laissé passer"
    },
    {
-    "id": "note-telechargee-3",
+    "id": "serie-sans-episodes-3",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts"
+     "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
     ],
-    "tombe": "omits sparse facts",
-    "dit": "une note sans fin écrite"
+    "tombe": "renders the season-level placeholder",
+    "dit": "une saison vide sans sa phrase"
    }
   ],
   "formes": [
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts"
+   "libs/ui/components/src/lib/season-container/season-auto-select.state.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.ts"
   ]
  }
 }

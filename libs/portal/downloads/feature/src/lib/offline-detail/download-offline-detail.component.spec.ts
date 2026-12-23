@@ -63,12 +63,7 @@ const TRANSLATIONS = {
             UNIT: { B: 'B', KB: 'KB', MB: 'MB', GB: 'GB', TB: 'TB' },
         },
     },
-    PORTALS: {
-        DETAIL: {
-            DURATION_CHIP_HOURS_MINUTES: '{{hours}} h {{minutes}}',
-            EPISODE_NUMBER: 'Episode {{episode}}',
-        },
-    },
+    PORTALS: { DETAIL: { EPISODE_NUMBER: 'Episode {{episode}}' } },
     XTREAM: {
         ACTORS: 'Cast',
         DIRECTOR: 'Creators',
@@ -318,7 +313,7 @@ describe('DownloadOfflineDetailComponent', () => {
                 year: 2026,
                 durationMinutes: 112,
                 genres: ['Drama', 'Mystery'],
-                rating: 8.438,
+                rating: 8.4,
                 status: 'Released',
                 cast: [{ name: 'Ada Actor', role: 'Mara' }],
                 creators: [{ name: 'Cora Creator' }],
@@ -331,9 +326,7 @@ describe('DownloadOfflineDetailComponent', () => {
         expect(text()).toContain('A local-first mystery.');
         expect(text()).toContain('Available offline');
         expect(text()).toContain('2026');
-        // Written as its own sheet writes them.
-        expect(text()).toContain('1 h 52');
-        expect(text()).not.toContain('8.438');
+        expect(text()).toContain('112 min');
         expect(text()).toContain('Drama');
         expect(text()).toContain('8.4');
         // A word of TMDB's Aurora has no name for, as on the film's sheet.

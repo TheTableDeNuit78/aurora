@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.ts b/libs/ui/components/src/lib/season-container/season-container.component.ts
+index 849a52a7..24fee2f3 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.ts
++++ b/libs/ui/components/src/lib/season-container/season-container.component.ts
+@@ -426,7 +426,7 @@ export class SeasonContainerComponent implements OnInit {
+ 
+     showSeasonEmptyState(): boolean {
+         const selected = this.selectedSeason();
+-        return Boolean(selected) && !this.selectedSeasonEpisodes().length;
++        return Boolean(selected) && this.selectedSeasonEpisodes().length > 0;
+     }
+ 
+     selectSeason(seasonKey: string) {

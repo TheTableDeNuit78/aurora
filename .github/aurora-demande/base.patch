@@ -1,124 +1,76 @@
-diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
-index 14213770..ad033f3d 100644
---- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
-+++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
-@@ -39,17 +39,17 @@
-                 }
-             }
-             @if (durationLabel(); as duration) {
--                <app-meta-chip>{{
--                    duration.key | translate: duration.params
--                }}</app-meta-chip>
-+                <app-meta-chip>{{ duration }}</app-meta-chip>
-             }
-             @for (genre of genres(); track genre) {
-                 <app-meta-chip>{{ genre }}</app-meta-chip>
-             }
--            @if (ratingLabel(); as rating) {
--                <app-meta-chip variant="rating">
--                    <span aria-hidden="true">★</span> {{ rating }}
--                </app-meta-chip>
-+            @if (metadata()?.rating; as rating) {
-+                @if (positiveFinite(rating)) {
-+                    <app-meta-chip variant="rating">
-+                        <span aria-hidden="true">★</span> {{ rating }}
-+                    </app-meta-chip>
-+                }
-             }
-             @if (statusKey(); as key) {
-                 <app-meta-chip variant="status">{{
-diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts
-index 1db1c510..4a725cda 100644
---- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts
-+++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts
-@@ -63,12 +63,7 @@ const TRANSLATIONS = {
-             UNIT: { B: 'B', KB: 'KB', MB: 'MB', GB: 'GB', TB: 'TB' },
-         },
-     },
--    PORTALS: {
--        DETAIL: {
--            DURATION_CHIP_HOURS_MINUTES: '{{hours}} h {{minutes}}',
--            EPISODE_NUMBER: 'Episode {{episode}}',
--        },
--    },
-+    PORTALS: { DETAIL: { EPISODE_NUMBER: 'Episode {{episode}}' } },
-     XTREAM: {
-         ACTORS: 'Cast',
-         DIRECTOR: 'Creators',
-@@ -318,7 +313,7 @@ describe('DownloadOfflineDetailComponent', () => {
-                 year: 2026,
-                 durationMinutes: 112,
-                 genres: ['Drama', 'Mystery'],
--                rating: 8.438,
-+                rating: 8.4,
-                 status: 'Released',
-                 cast: [{ name: 'Ada Actor', role: 'Mara' }],
-                 creators: [{ name: 'Cora Creator' }],
-@@ -331,9 +326,7 @@ describe('DownloadOfflineDetailComponent', () => {
-         expect(text()).toContain('A local-first mystery.');
-         expect(text()).toContain('Available offline');
-         expect(text()).toContain('2026');
--        // Written as its own sheet writes them.
--        expect(text()).toContain('1 h 52');
--        expect(text()).not.toContain('8.438');
-+        expect(text()).toContain('112 min');
-         expect(text()).toContain('Drama');
-         expect(text()).toContain('8.4');
-         // A word of TMDB's Aurora has no name for, as on the film's sheet.
-diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.ts b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.ts
-index 7b1c1c16..457934e2 100644
---- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.ts
-+++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.ts
-@@ -57,7 +57,6 @@ import {
-     offlineMovieMenu,
-     offlinePeopleAsCast,
-     offlinePositiveFinite,
--    offlineRatingLabel,
-     offlineSeasonTestId,
-     offlineStillNumber,
-     type OfflineDetailItem,
-@@ -277,9 +276,6 @@ export class DownloadOfflineDetailComponent {
-     readonly durationLabel = computed(() =>
-         offlineDurationLabel(this.metadata()?.durationMinutes)
-     );
--    readonly ratingLabel = computed(() =>
--        offlineRatingLabel(this.metadata()?.rating)
--    );
-     readonly playsInApp = playsInApp;
-     readonly seasonTestId = offlineSeasonTestId;
-     readonly episodeCoordinate = offlineEpisodeCoordinate;
-diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts
-index 46850897..d1c3a875 100644
---- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts
-+++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts
-@@ -1,7 +1,3 @@
--import {
--    durationChipLabel,
--    ratingChipLabel,
--} from '@iptvnator/portal/shared/util';
- import type { DownloadItem } from '@iptvnator/services';
- import {
-     playsInApp,
-@@ -146,16 +142,12 @@ export function offlineFileByteCount(
-     );
+diff --git a/libs/ui/components/src/lib/season-container/season-auto-select.state.ts b/libs/ui/components/src/lib/season-container/season-auto-select.state.ts
+index 8480ae78..48645d52 100644
+--- a/libs/ui/components/src/lib/season-container/season-auto-select.state.ts
++++ b/libs/ui/components/src/lib/season-container/season-auto-select.state.ts
+@@ -46,17 +46,6 @@ export interface SeasonAutoSelectState {
+     markLocalWatchedMutation(): void;
  }
  
--/** The duration as the title's own sheet writes it: « 1 h 59 ». */
--export function offlineDurationLabel(minutes: number | undefined) {
--    return durationChipLabel((minutes ?? 0) * 60);
+-type SeasonEpisodes = Record<string, XtreamSerieEpisode[]>;
+-/** Always the same one: a new object would redo every season's work. */
+-const NO_SEASONS: SeasonEpisodes = {};
+-
+-/** A provider can send no list at all for a series without an episode. */
+-export function seasonsOrNone(
+-    sent: SeasonEpisodes | null | undefined
+-): SeasonEpisodes {
+-    return sent ?? NO_SEASONS;
 -}
 -
--/** Its rating, to one decimal as well: « 5.5 », never « 5.538 ». */
--export function offlineRatingLabel(rating: number | undefined): string | null {
--    return rating !== undefined && offlinePositiveFinite(rating)
--        ? ratingChipLabel(rating)
--        : null;
-+export function offlineDurationLabel(
-+    duration: number | undefined
-+): string | undefined {
-+    return duration !== undefined && Number.isFinite(duration) && duration > 0
-+        ? `${duration} min`
-+        : undefined;
- }
+ /** Key of the loaded season that holds the episode with this content id. */
+ export function findSeasonOfEpisode(
+     seasons: Record<string, XtreamSerieEpisode[]>,
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.spec.ts b/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
+index 371c1e2f..a31953c9 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
++++ b/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
+@@ -260,14 +260,8 @@ describe('SeasonContainerComponent', () => {
+         localStorage.removeItem('iptvnator_episode_view_mode');
+     });
  
- export function offlinePositiveFinite(value: number): boolean {
+-    // 5-FICHE-SERIE-SANS-EPISODES-PLANTE-F6: the field missing or null once
+-    // took the whole page down.
+-    it.each([
+-        ['an empty list', {}],
+-        ['no field', undefined],
+-        ['null', null],
+-    ])('renders the series-level placeholder on %s of seasons', (_, sent) => {
+-        setRequiredInputs(sent as Record<string, XtreamSerieEpisode[]>);
++    it('renders the series-level placeholder when no seasons are available', () => {
++        setRequiredInputs({});
+         fixture.detectChanges();
+ 
+         expect(
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.ts b/libs/ui/components/src/lib/season-container/season-container.component.ts
+index 849a52a7..5868a8ac 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.ts
++++ b/libs/ui/components/src/lib/season-container/season-container.component.ts
+@@ -48,7 +48,6 @@ import {
+     type SeasonAutoSelectState,
+     createSeasonAutoSelectState,
+     findSeasonOfEpisode,
+-    seasonsOrNone,
+ } from './season-auto-select.state';
+ import { repeatsSeriesDescription } from './season-description.util';
+ import { createFarEpisode, showEpisodeRow } from './season-far-episode';
+@@ -106,7 +105,7 @@ export class SeasonContainerComponent implements OnInit {
+     readonly downloadPresenter = inject(SeasonDownloadPresenter);
+     readonly watchPresenter = inject(SeasonWatchPresenter);
+ 
+-    readonly seasons = input.required({ transform: seasonsOrNone });
++    readonly seasons = input.required<Record<string, XtreamSerieEpisode[]>>();
+     readonly seriesId = input.required<number>();
+     readonly playlistId = input.required<string>();
+     readonly seriesTitle = input<string>('');
+@@ -426,7 +425,10 @@ export class SeasonContainerComponent implements OnInit {
+ 
+     showSeasonEmptyState(): boolean {
+         const selected = this.selectedSeason();
+-        return Boolean(selected) && !this.selectedSeasonEpisodes().length;
++        return (
++            Boolean(selected) &&
++            (this.seasons()[selected as string]?.length ?? 0) === 0
++        );
+     }
+ 
+     selectSeason(seasonKey: string) {
