@@ -15,6 +15,17 @@
 $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
 $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
 
+// What the mouse lights on a card answers at once.
+@mixin still {
+    .grid-list__grid mat-card .card-thumbnail-container,
+    .grid-card-fav-zone,
+    .grid-card-overlay,
+    .grid-card-overlay::before,
+    .grid-card-play {
+        transition: none;
+    }
+}
+
 :host.grid-list--aurora {
     // The old `--accent`, as the focus rings: Aurora's #7c5cff. Its
     // selection colour is the lighter #957bff; the other themes keep theirs.
@@ -346,16 +357,19 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .grid-list__grid mat-card .card-thumbnail-container,
+        @include still;
+
         .grid-list__grid mat-card .stream-icon,
-        .grid-list__grid mat-card .grid-poster-initials,
-        .grid-card-fav-zone,
-        .grid-card-overlay,
-        .grid-card-overlay::before,
-        .grid-card-play {
+        .grid-list__grid mat-card .grid-poster-initials {
             transition: none;
         }
     }
+}
+
+// The list on the move under the mouse (`scrolling-boxes.ts`). Never the
+// poster's own fade: a card that arrives keeps it.
+:host-context(.is-scrolling).grid-list--aurora {
+    @include still;
 }
 
 // ─── The old ghost cards (`Skeleton`, communs.md § C9) ───────────────────────

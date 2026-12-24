@@ -36,6 +36,7 @@ import { LayoutSlideDirective } from './layout-slide.directive';
 import { WorkspaceBarService } from './services/workspace-bar.service';
 import { touchPhone } from './services/helpers/touch-phone';
 import { watchPhonePageScroll } from './services/helpers/phone-page-scroll';
+import { markScrollingBoxes } from './services/helpers/scrolling-boxes';
 import { WorkspaceShellFacade } from './services/workspace-shell.facade';
 import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
 import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
@@ -271,14 +272,18 @@ export class WorkspaceShellComponent {
             () => this.workspaceContent()?.nativeElement ?? null,
             inject(DestroyRef)
         );
-        watchPhonePageScroll({
+        const scrolls = {
             host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+            zone: inject(NgZone),
+            destroyRef: inject(DestroyRef),
+        };
+        watchPhonePageScroll({
+            ...scrolls,
             page: () => this.workspaceContent()?.nativeElement,
             phone: this.phone,
             scrolled: this.phoneScrolled,
-            zone: inject(NgZone),
-            destroyRef: inject(DestroyRef),
         });
+        markScrollingBoxes(scrolls);
 
         // Films' and Direct's measure of what runs above the column lands on
         // the column in the frame it is taken (`measureLead`): it no longer

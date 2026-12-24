@@ -1,0 +1,17 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts
+index 9ad8b0b..b2c6718 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts
+@@ -47,8 +47,10 @@ export function markScrollingBoxes(options: {
+     const onScroll = (event: Event): void => {
+         const box = event.target;
+         if (!(box instanceof Element) || !mouse.matches) return;
+-        if (!moving.has(box)) box.classList.add(SCROLLING);
+-        moving.set(box, performance.now());
++        if (!moving.has(box)) {
++            box.classList.add(SCROLLING);
++            moving.set(box, performance.now());
++        }
+         timer ??= setTimeout(rest, SCROLL_REST_MS);
+     };
+     const listen = { capture: true, passive: true } as const;

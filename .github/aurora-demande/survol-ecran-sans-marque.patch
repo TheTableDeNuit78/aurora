@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index 1845879..02a0f44 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -283,7 +283,6 @@ export class WorkspaceShellComponent {
+             phone: this.phone,
+             scrolled: this.phoneScrolled,
+         });
+-        markScrollingBoxes(scrolls);
+ 
+         // Films' and Direct's measure of what runs above the column lands on
+         // the column in the frame it is taken (`measureLead`): it no longer

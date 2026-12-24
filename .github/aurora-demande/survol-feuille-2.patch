@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+index 3138153..5f2e0fb 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+@@ -404,7 +404,7 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+ }
+ 
+ // The list on the move under the mouse (`scrolling-boxes.ts`).
+-:host-context(.is-scrolling).grid-list--tiles
++:host-context(.was-scrolling).grid-list--tiles
+     .grid-list__grid
+     mat-card.grid-card--tile {
+     transition: none;

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss b/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss
+index a2956c1..9025602 100644
+--- a/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss
++++ b/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss
+@@ -14,7 +14,6 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
+ @mixin still {
+     .thumbnail-wrapper,
+     .content-card__veil,
+-    .content-card__veil::before,
+     .content-card__play,
+     .content-card__fav-zone {
+         transition: none;

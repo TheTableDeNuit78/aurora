@@ -1,12 +1,12 @@
 diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
-index b53cff9..53d18ce 100644
+index 2c87150..e5a7447 100644
 --- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
 +++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
-@@ -300,6 +300,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
-         font-weight: 700;
-         letter-spacing: 0.04em;
-         line-height: 1;
-+        backdrop-filter: blur(2px);
-     }
+@@ -17,7 +17,6 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
  
-     .grid-card-tag--4k {
+ // What the mouse lights on a card answers at once.
+ @mixin still {
+-    .grid-list__grid mat-card .card-thumbnail-container,
+     .grid-card-fav-zone,
+     .grid-card-overlay,
+     .grid-card-overlay::before,

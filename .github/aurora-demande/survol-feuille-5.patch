@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
+index a49d2e9..4485ea6 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
+@@ -409,7 +409,7 @@ mat-card:hover .grid-card-fav {
+ // The cards that pass under it answer at once, with no motion to paint at each
+ // image of the way (`scrolling-boxes.ts`): the sheets beside do the same. Named
+ // by a class, never by its tag alone: only the cards are styled again then.
+-:host-context(.is-scrolling) {
++.is-scrolling {
+     .grid-list__grid mat-card.mat-mdc-card,
+     .grid-list__grid mat-card .cover-title-overlay,
+     .grid-card-fav {

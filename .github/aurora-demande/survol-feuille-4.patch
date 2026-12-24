@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss
+index 9576928..5937df6 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss
+@@ -84,7 +84,6 @@
+ // `scrolling-boxes.ts`: what passes under it answers at once, « Resume » waits
+ // for the rest, as it waits for the mouse to stay. Not the card the keyboard is
+ // on: a row that follows the arrows keeps its motions.
+-.is-scrolling,
+ :host-context(.is-scrolling) {
+     .rail__card:not(:focus-within) .rail__art,
+     .rail__card:not(:focus-within) .rail__fav-zone,
