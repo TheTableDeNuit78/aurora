@@ -265,6 +265,7 @@ const SUITE = [
     ...({
         2: () => require('./gestes-suite-2.cjs'),
         3: () => require('./gestes-suite-3.cjs'),
+        rouvrir: () => require('./gestes-rouvrir.cjs'),
     }[process.env.GESTES_SUITE]?.() ?? SUITE_1),
 ];
 const GESTES = SUITE.filter((e) => e.geste);
@@ -779,6 +780,11 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                         erreur: rate,
                     });
                 }
+                continue;
+            }
+            // Une préparation écrite dans la série même (gestes-rouvrir.cjs) : l'heure avancée, une rangée amenée à l'écran.
+            if (typeof e.prepare === 'function') {
+                await e.prepare(page, profil);
                 continue;
             }
             if (e.prepare && e.prepare !== 'nouveautes') {
