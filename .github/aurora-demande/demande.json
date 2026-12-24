@@ -1,139 +1,70 @@
 {
- "source": "cd2714ecc338d7699c6d47653b57dbd585c9a939",
+ "source": "30f75c04867ea388a0096e12755e8dd9b22e9bbf",
  "lots": [
   "commit",
-  "fausses.cjs"
+  "workspace-bar.service.spec.ts",
+  "barre-e2e.json"
  ],
  "base": "e9807074e5347af97652c5a941ba3f2038f1a715",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-barre-ordre.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/navigation-context.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-top-bar.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/detail-header-back.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/workspace-visual-consistency.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.focus.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.sheet-image.phone.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "onglet-1",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
-    ],
-    "tombe": "never inside the frame itself",
-    "dit": "la page part dans l’image même : elle retient le dessin de l’onglet"
-   },
-   {
-    "id": "onglet-2",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
-    ],
-    "tombe": "when no frame is ever drawn",
-    "dit": "aucune image dessinée : la page ne s’ouvre jamais"
-   },
-   {
-    "id": "onglet-3",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
-    ],
-    "tombe": "opens the page only once that is drawn",
-    "dit": "la page part au clic, l’onglet s’allume avec elle (l’ancien temps)"
-   },
-   {
-    "id": "onglet-4",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
-    ],
-    "tombe": "opens the page only once that is drawn",
-    "dit": "l’onglet cliqué ne s’allume pas"
-   },
-   {
-    "id": "onglet-5",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
-    ],
-    "tombe": "gives the light back when the page never comes",
-    "dit": "une page refusée : l’onglet reste allumé pour rien"
-   },
-   {
-    "id": "onglet-6",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
-    ],
-    "tombe": "keeps the light on the last tab clicked",
-    "dit": "la page d’avant éteint l’onglet cliqué après elle"
-   },
-   {
-    "id": "onglet-7",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
-    ],
-    "tombe": "keeps the light on the last tab clicked",
-    "dit": "deux clics : les deux pages s’ouvrent"
-   },
-   {
-    "id": "onglet-8",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
-    ],
-    "tombe": "waits for nothing on the tab already open",
-    "dit": "l’onglet déjà ouvert attend une image pour rien"
-   },
-   {
-    "id": "onglet-9",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
-    ],
-    "tombe": "opens nothing once the bar is gone",
-    "dit": "la barre partie, la page s’ouvre quand même"
-   },
-   {
-    "id": "onglet-10",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts"
-    ],
-    "tombe": "lights the tab just clicked alone",
-    "dit": "la barre du haut ne regarde pas l’onglet cliqué"
-   },
-   {
-    "id": "onglet-11",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts"
-    ],
-    "tombe": "lights the tab just clicked alone",
-    "dit": "la roue des Réglages reste allumée avec l’onglet cliqué"
-   },
-   {
-    "id": "onglet-12",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts"
-    ],
-    "tombe": "lights the tab just clicked alone",
-    "dit": "aria-current ment : il dit la page ouverte avant qu’elle le soit"
-   },
-   {
-    "id": "onglet-13",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.spec.ts"
-    ],
-    "tombe": "lights the tab just touched alone",
-    "dit": "la barre du bas du téléphone ne regarde pas l’onglet touché"
-   },
-   {
-    "id": "onglet-14",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
-    ],
-    "tombe": "hands a phone's titled screen its name",
-    "dit": "le cadre ne donne pas l’onglet cliqué à la barre"
-   }
-  ],
+  "fausses": [],
   "formes": [
    "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.html",
    "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.spec.ts",

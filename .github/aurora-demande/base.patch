@@ -1,5 +1,5 @@
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.html
-index f72440cb..221e9fd8 100644
+index f72440cbe..221e9fd8a 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.html
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.html
 @@ -9,7 +9,7 @@
@@ -12,7 +12,7 @@ index f72440cb..221e9fd8 100644
                  [attr.aria-current]="isActive ? 'page' : null"
                  [attr.aria-disabled]="tab.disabled ? 'true' : null"
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.spec.ts
-index c2137225..7611f3f8 100644
+index c2137225c..7611f3f83 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.spec.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.spec.ts
 @@ -187,21 +187,6 @@ describe('WorkspaceShellBottomBarComponent', () => {
@@ -38,7 +38,7 @@ index c2137225..7611f3f8 100644
          onDevice(true);
          const fixture = render(TOP_TABS, 'home');
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.ts
-index bca8a452..ff5e110d 100644
+index bca8a4523..ff5e110d7 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.ts
 @@ -39,9 +39,6 @@ export const BOTTOM_TAB_KEYS: readonly WorkspaceBarTabKey[] = [
@@ -52,7 +52,7 @@ index bca8a452..ff5e110d 100644
  
      readonly phone = touchPhone();
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html
-index e829eff6..6e5a6ae5 100644
+index e829eff69..6e5a6ae59 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html
 @@ -94,14 +94,13 @@
@@ -115,7 +115,7 @@ index e829eff6..6e5a6ae5 100644
          }
          {{ tab.label }}
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts
-index 7cbd0a03..53f2ad86 100644
+index 7cbd0a034..53f2ad869 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts
 @@ -81,10 +81,6 @@ export class WorkspaceShellRailComponent {
@@ -164,7 +164,7 @@ index 7cbd0a03..53f2ad86 100644
              return true;
          }
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts
-index 5ae34f04..d9554a3d 100644
+index 5ae34f049..d9554a3d7 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts
 @@ -193,40 +193,6 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
@@ -209,7 +209,7 @@ index 5ae34f04..d9554a3d 100644
      // `filter=recording`); one that has keeps it in its link.
      it('writes a tab’s query into its link', async () => {
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts
-index ac31b1ec..c473c51c 100644
+index ac31b1ec3..c473c51c7 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts
 @@ -56,12 +56,6 @@ describe('WorkspaceBarService', () => {
@@ -449,7 +449,7 @@ index ac31b1ec..c473c51c 100644
          expect(navigate).toHaveBeenCalledTimes(2);
      });
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
-index 15e69dc4..b472039b 100644
+index 15e69dc4a..b472039b4 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
 @@ -1,11 +1,4 @@
@@ -543,7 +543,7 @@ index 15e69dc4..b472039b 100644
  
      /**
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
-index 530271a9..85b9236e 100644
+index 530271a94..85b9236e0 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
 @@ -47,7 +47,6 @@
@@ -563,7 +563,7 @@ index 530271a9..85b9236e 100644
          />
      }
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
-index 61f8adff..583cfec9 100644
+index 61f8adff8..583cfec97 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
 @@ -63,7 +63,6 @@ class MockWorkspaceShellRailComponent {
@@ -602,7 +602,7 @@ index 61f8adff..583cfec9 100644
          expect(header.showContextDrawerToggle()).toBe(true);
  
 diff --git a/tools/aurora-speed/gestures-f6/measure-suite-4.cjs b/tools/aurora-speed/gestures-f6/measure-suite-4.cjs
-index a25be970..1a5473c7 100644
+index a25be9707..1a5473c78 100644
 --- a/tools/aurora-speed/gestures-f6/measure-suite-4.cjs
 +++ b/tools/aurora-speed/gestures-f6/measure-suite-4.cjs
 @@ -66,7 +66,7 @@ const SUITE_1 = [
