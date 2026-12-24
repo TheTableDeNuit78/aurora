@@ -585,10 +585,13 @@ describe('XtreamEpgGuideSourceService', () => {
         direct.destroy();
         service = next;
         await open();
+        // Another catalogue: what came from the last one is not drawn.
+        liveStreams.set([one, two, hidden]);
+        await open();
 
         const nothing = [Array(2).fill(undefined), [101, 102]];
-        const full = [[['Synthetic Programme'], []], [102]];
-        expect(openings).toEqual([nothing, full, nothing, full, nothing, full]);
+        const turn = [nothing, [[['Synthetic Programme'], []], [102]]];
+        expect(openings).toEqual([...turn, ...turn, ...turn, nothing]);
         expect(leave).toHaveBeenCalledTimes(1);
 
         // Another day: « nothing » is believed while the answer is recent.
@@ -1280,8 +1283,8 @@ describe('XtreamEpgGuideSourceService', () => {
         service.open();
         await service.loadPrograms(everyRow());
         sourceRevision.update((value) => value + 1);
-        const next = service.loadPrograms(everyRow());
-        await next;
+        // The player neither: not what the last guide said.
+        await service.playbackSchedule(one);
         expect(load).toHaveBeenCalledTimes(3);
     });
 

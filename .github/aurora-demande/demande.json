@@ -1,104 +1,93 @@
 {
- "source": "14092dd75f80311946c6de0a85de600c6fffe3be",
+ "source": "55c6b1e9c4bacc895f76a3fd9d5f3a0bfd314a5c",
  "lots": [
   "commit",
-  "serie.json"
+  "assez.json"
  ],
- "base": "a76ffa3d659fed93d3e3c02b62a64ba2019556df",
+ "base": "4c5d349fec52cb541bc8d2cc3fe015b142a1b36c",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-enrichment.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-manual-selection.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-certification-cache.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-client.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-language-fallback.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-manual-match.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-matcher.namesakes.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-matcher.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-provider-id.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-search-ambiguity.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-season-client.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-textless-backdrop.spec.ts"
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/pass.test.cjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [
    {
-    "id": "serie-attend-la-recherche",
+    "id": "assez-milieu-seul",
     "specs": [
-     "libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "shows the page of the number its provider gives a show without waiting for the search, only under the very name and year",
+    "tombe": "a third pass counts only when it can still tip a lock",
     "dit": ""
    },
    {
-    "id": "serie-numero-pas-lu",
+    "id": "assez-tombe-pour-deux-raisons",
     "specs": [
-     "libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "shows the page of the number its provider gives a show without waiting for the search, only under the very name and year",
+    "tombe": "a third pass counts only when it can still tip a lock",
     "dit": ""
    },
    {
-    "id": "serie-saison-pas-dite",
+    "id": "assez-temoin-oublie",
     "specs": [
-     "libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "shows the page of the number its provider gives a show without waiting for the search, only under the very name and year",
+    "tombe": "a third pass left out never changes what the judge says",
     "dit": ""
    },
    {
-    "id": "serie-numero-mort-redemande",
+    "id": "assez-cout-oublie",
     "specs": [
-     "libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "shows the page of the number its provider gives a show without waiting for the search, only under the very name and year",
+    "tombe": "a third pass left out never changes what the judge says",
     "dit": ""
    },
    {
-    "id": "serie-demandee-deux-fois",
+    "id": "assez-trois-passages-pas-lu",
     "specs": [
-     "libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts"
+     "tools/aurora-speed/pass.test.cjs"
     ],
-    "tombe": "shows the page of the number its provider gives a show without waiting for the search, only under the very name and year",
+    "tombe": "given its ceilings, a third pass is played only",
     "dit": ""
    },
    {
-    "id": "serie-remake",
+    "id": "assez-cote-pas-dit",
     "specs": [
-     "libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts"
+     "tools/aurora-speed/pass.test.cjs"
     ],
-    "tombe": "shows the page of the number its provider gives a show without waiting for the search, only under the very name and year",
+    "tombe": "given its ceilings, a third pass is played only",
     "dit": ""
    },
    {
-    "id": "serie-autre-nom",
+    "id": "assez-plafonds-d-une-autre",
     "specs": [
-     "libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "shows the page of the number its provider gives a show without waiting for the search, only under the very name and year",
+    "tombe": "every part tells its passes the ceilings it is judged on",
     "dit": ""
    },
    {
-    "id": "serie-numero-pas-passe",
+    "id": "assez-partie-qui-ne-dit-rien",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-enrichment.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "merges TMDB tv details into the selected series",
+    "tombe": "every part tells its passes the ceilings it is judged on",
     "dit": ""
    }
   ],
   "formes": [
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-enrichment.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-enrichment.ts",
-   "libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts",
-   "libs/shared/interfaces/src/lib/xtream-serie-details.interface.ts",
-   "libs/shared/tmdb/src/lib/tmdb-matcher.ts",
-   "libs/shared/tmdb/src/lib/tmdb-metadata-client.ts",
-   "libs/shared/tmdb/src/lib/tmdb.types.ts"
+   "tools/aurora-speed/check-speed-locks.mjs",
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/pass.sh",
+   "tools/aurora-speed/pass.test.cjs",
+   "tools/aurora-speed/passes-enough.mjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ]
  }
 }

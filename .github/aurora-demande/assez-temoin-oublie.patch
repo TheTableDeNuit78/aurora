@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/passes-enough.mjs b/tools/aurora-speed/passes-enough.mjs
+index 800b5e1..575ca15 100644
+--- a/tools/aurora-speed/passes-enough.mjs
++++ b/tools/aurora-speed/passes-enough.mjs
+@@ -37,7 +37,7 @@ export function stillOpen(normal, reduced, ceilings) {
+     const { temoin, verrous } = ceilings;
+     const witness = medians(reduced, temoin);
+     const loaded = witness.map((w) => w === null || w > temoin.reduitMax);
+-    const open = { normal: false, reduced: new Set(loaded).size > 1 };
++    const open = { normal: false, reduced: false };
+     for (const lock of verrous) {
+         const ns = medians(normal, lock);
+         const rs = medians(reduced, lock);

@@ -96,10 +96,12 @@ function setup() {
     write(main, '.aurora/profil-copie/user-data/Preferences', '{}');
     write(main, 'notes/mesures-hooks/bureau-cache.ps1', BUREAU);
     for (const f of [
+        'check-speed-locks.mjs',
         'hugo-joue.sh',
         'main-folder.sh',
         'mirror-profile.cjs',
         'missing-steps.cjs',
+        'passes-enough.mjs',
         'schema-generation.cjs',
     ])
         write(speed, f, fs.readFileSync(path.join(SPEED, f)));
@@ -122,6 +124,7 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
     return {
         t,
         main,
+        speed,
         profil: path.join(main, '.aurora/profil-mesure-speed-test'),
         compte: path.join(t, 'standin/compte'),
         lectures() {
@@ -130,13 +133,17 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
                 : 0;
         },
         // exe: the exe dir as given to pass.sh (relative to cwd if it is not whole)
-        pass(n, env = {}, { exe = slash(path.join(t, 'exe')), cwd } = {}) {
+        pass(
+            n,
+            env = {},
+            { exe = slash(path.join(t, 'exe')), cwd, out = 'out' } = {}
+        ) {
             const p = spawnSync(
                 'bash',
                 [
                     slash(path.join(speed, 'pass.sh')),
                     String(n),
-                    slash(path.join(t, 'out')),
+                    slash(path.join(t, out)),
                     exe,
                 ],
                 {
@@ -612,3 +619,89 @@ test(
         }
     }
 );
+
+// 25 Dec 2026 (window 6): the judge reads medians, and after two passes a third can often change none of its locks. « Played », here: pass.sh got
+// past its question and met the Aurora.exe that already runs (3) — nothing is opened, no game is read.
+test('given its ceilings, a third pass is played only when it can still change what a lock says', () => {
+    const s = setup();
+    try {
+        const at = (ecran, contenu) => ({ ecran, tour: 1, contenu });
+        const series = (dir, times) =>
+            times.forEach((ms, i) =>
+                write(
+                    s.t,
+                    `out/${dir}/passage-${i + 1}.json`,
+                    JSON.stringify({
+                        etapes: [at('temoin', 20), at('geste', ms)],
+                    })
+                )
+            );
+        const read = { tour: 1, mesure: 'contenu' };
+        write(
+            s.speed,
+            'geste-ceilings-f1.json',
+            JSON.stringify({
+                temoin: { ecran: 'temoin', ...read, reduitMax: 30 },
+                verrous: [
+                    { ecran: 'geste', ...read, reduitMax: 100, coutMax: 30 },
+                ],
+            })
+        );
+        const third = (dir, env = {}) =>
+            s.pass(
+                3,
+                {
+                    STANDIN_AURORA: '1',
+                    SPEED_CEILINGS: 'geste-ceilings-f1.json',
+                    SANS_ANIMATIONS: dir.endsWith('-normal') ? '0' : '1',
+                    TROIS_PASSAGES: '',
+                    ...env,
+                },
+                { out: `out/${dir}` }
+            );
+        const leftOut = (dir) => {
+            const p = third(dir);
+            assert.equal(p.code, 0, p.out);
+            assert.match(p.out, /passage 3 : pas joué — .*1 verrous/);
+        };
+        const played = (dir, env) => {
+            const p = third(dir, env);
+            assert.equal(p.code, 3, p.out);
+            assert.doesNotMatch(p.out, /pas joué/);
+        };
+
+        series('sur-normal', [90, 95]);
+        series('sur-reduit', [80, 85]);
+        leftOut('sur-normal');
+        leftOut('sur-reduit');
+        assert.equal(s.lectures(), 0, 'no game read for a pass left out');
+        played('sur-reduit', { SPEED_CEILINGS: '' });
+        played('sur-reduit', { TROIS_PASSAGES: '1' });
+        played('sur-reduit', { SPEED_CEILINGS: 'absent-ceilings-f1.json' });
+
+        // One side of the ceiling each: only the pass without animations can tell.
+        series('un-normal', [105, 112]);
+        series('un-reduit', [95, 110]);
+        leftOut('un-normal');
+        played('un-reduit');
+
+        // The fades cost 35 at worst, 7 at best: both passes tell.
+        series('cout-normal', [92, 95]);
+        series('cout-reduit', [60, 85]);
+        played('cout-normal');
+        played('cout-reduit');
+
+        // A pass thrown away: two are not there.
+        series('jete-normal', [90, 95]);
+        series('jete-reduit', [80]);
+        played('jete-reduit');
+
+        // One directory alone, given twice to the judge.
+        series('seul', [80, 85]);
+        leftOut('seul');
+        series('seul-doute', [95, 110]);
+        played('seul-doute');
+    } finally {
+        s.done();
+    }
+});

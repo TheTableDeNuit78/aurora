@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index 3c5109e..fd74836 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -348,7 +348,7 @@ fi
+ if wanted defile && [ ! -f "$HERE/defile-ceilings-f3.json" ]; then
+     echo "partie defile : pas encore de plafonds (defile-ceilings-f3.json) — rien mesuré"
+ elif wanted defile; then
+-    SPEED_CEILINGS=defile-ceilings-f3.json bash "$HERE/defile-passages.sh" "$OUT" "$EXE" || failed=1
++    SPEED_CEILINGS=chaine-ceilings-f5.json bash "$HERE/defile-passages.sh" "$OUT" "$EXE" || failed=1
+     node "$HERE/check-speed-locks.mjs" "$OUT/defile-normal" "$OUT/defile-reduit" "$HERE/defile-ceilings-f3.json" |
+         tee "$OUT/defile.txt"
+     defile=${PIPESTATUS[0]}
