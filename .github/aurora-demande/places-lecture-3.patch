@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index e0062fe5..93b9dfe7 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -284,7 +284,7 @@ elif wanted fiches-rouvertes; then
+ fi
+ # What is first shown out of its place (window 7's 5-ACCUEIL-RANGEE-DEBUT-1RE-IMAGE-F7 and 5-GUIDE-DIRECT-PLACE-1RE-IMAGE-F7, 22 Dec 2026): the ms to
+ # its right place, and the frames painted before. Between 23:15 and 0:25 it waits: the guide's day changes at midnight.
+-if wanted places && [ ! -f "$HERE/places-ceilings-f4.json" ]; then
++if false; then
+     echo "partie places : pas encore de plafonds (places-ceilings-f4.json) — rien mesuré"
+ elif wanted places; then
+     bash "$HERE/f4-passages.sh" places "$OUT" "$EXE" || failed=1

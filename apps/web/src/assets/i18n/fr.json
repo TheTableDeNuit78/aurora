@@ -3111,5 +3111,35 @@
             "SEEK": "Position de lecture",
             "SEEK_VALUE": "{{position}} sur {{duration}}"
         }
+    },
+    "TITLE_LISTS": {
+        "LATER": "À voir plus tard",
+        "ADD": "Ajouter à une liste",
+        "CHANGE_LISTS": "Changer ses listes",
+        "LISTED": "Dans tes listes",
+        "BAR": "Liste",
+        "ADDED": "Ajouté à « {{list}} »",
+        "CHANGE": "Changer",
+        "REMOVED": "« {{list}} » supprimée",
+        "UNDO": "Annuler",
+        "CHOICE": "Dans quelles listes ?",
+        "NEW": "Nouvelle liste",
+        "CREATE": "Créer",
+        "DONE": "Terminé",
+        "TITLES_FULL": "Tes listes sont pleines : {{count}} titres au plus.",
+        "LISTS_FULL": "{{count}} listes au plus.",
+        "NAME": "Nom de la liste",
+        "RENAME": "Renommer",
+        "RENAME_TITLE": "Renommer la liste",
+        "DELETE": "Supprimer la liste",
+        "TAKEN": "Tu as déjà une liste de ce nom.",
+        "NAV": "Tes listes",
+        "ALL": "Mes favoris",
+        "MORE": "Renommer ou supprimer",
+        "REMOVE": "Retirer de la liste",
+        "EMPTY_TITLE": "Rien dans cette liste",
+        "EMPTY_HINT": "Le marque-page d’une affiche de Films ou de Séries, ou « Liste » sur sa fiche, y ajoute un titre.",
+        "EMPTY_HINT_TOUCH": "Garde le doigt sur une affiche de Films ou de Séries, ou touche « Liste » sur sa fiche, pour y ajouter un titre.",
+        "ELSEWHERE": "Titres de tes autres comptes : {{count}}. Choisis « Tous les comptes » pour les voir."
     }
 }

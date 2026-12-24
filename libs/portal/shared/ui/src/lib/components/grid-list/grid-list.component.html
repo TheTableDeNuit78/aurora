@@ -852,8 +852,47 @@
                                                 ? starIcon
                                                 : starBorderIcon
                                         "
-                                    ></span> </span
-                            ></span>
+                                    ></span>
+                                </span>
+                                @if (listedIds(); as listed) {
+                                    <!-- Idea 122: its bookmark, beside the
+                                         star and drawn as it is. -->
+                                    @let cardIsListed =
+                                        listed.has(cardFavoriteId);
+                                    @let listHint =
+                                        (cardIsListed
+                                            ? 'TITLE_LISTS.LISTED'
+                                            : 'TITLE_LISTS.ADD'
+                                        ) | translate;
+                                    <span
+                                        role="button"
+                                        class="grid-card-fav grid-card-list"
+                                        [class.is-on]="cardIsListed"
+                                        data-test-id="grid-card-list"
+                                        [attr.aria-pressed]="cardIsListed"
+                                        [attr.aria-label]="listHint"
+                                        [attr.title]="listHint"
+                                        (click)="onListClick($event, item)"
+                                        (dblclick)="$event.stopPropagation()"
+                                        (keydown.enter)="
+                                            $event.stopPropagation()
+                                        "
+                                        (keydown.space)="
+                                            $event.stopPropagation()
+                                        "
+                                    >
+                                        <span
+                                            class="mat-icon notranslate mat-icon-no-color"
+                                            aria-hidden="true"
+                                            [innerHTML]="
+                                                cardIsListed
+                                                    ? bookmarkIcon
+                                                    : bookmarkBorderIcon
+                                            "
+                                        ></span>
+                                    </span>
+                                }
+                            </span>
                         }
                         @if (i.watchState === 'watched') {
                             <!-- The old `.cardSeen`'s hint (films.md:477); a

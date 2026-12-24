@@ -4,6 +4,7 @@ import type {
     AuroraPcDownloadResult,
 } from './aurora-pc-downloads';
 import type { AuroraPcFilm } from './aurora-pc-films';
+import type { AuroraOthersSeen } from './aurora-others-seen';
 import type { AuroraPlayingFilm } from './aurora-playing-film';
 import type { AuroraElsewhereStop } from './aurora-playing';
 import type { SourceDefinition } from './source-sync.interface';
@@ -100,7 +101,8 @@ export type HostedServerWorkerMessage =
  * (3R-TEL-ACTEUR-TMDB-F5; null: none, or TMDB off on the PC), or its own
  * stops (C407 D: the whole list each time, oldest first), with what its
  * players read now (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2: absent,
- * they read nothing) and the places lost a moment ago
+ * they read nothing), who it saw on an account this evening
+ * (`aurora-others-seen.ts`: absent, nobody) and the places lost a moment ago
  * (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: absent, none); or the film it plays
  * (idea 174; null: none).
  */
@@ -112,6 +114,7 @@ export type HostedServerParentMessage =
           pcStops: AuroraElsewhereStop[];
           pcPlaying?: string[];
           pcLost?: AuroraElsewhereStop[];
+          pcSeen?: AuroraOthersSeen[];
       }
     | { pcFilm: AuroraPlayingFilm | null };
 

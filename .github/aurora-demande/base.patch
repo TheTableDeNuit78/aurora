@@ -1,368 +1,143 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts b/apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts
-index 46ca9240..d2097509 100644
---- a/apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts
-@@ -1,6 +1,4 @@
--import { writeFileSync } from 'node:fs';
- import { createServer } from 'node:http';
--import { join } from 'node:path';
- import type { Page } from '@playwright/test';
- import {
-     addXtreamPortal,
-@@ -204,356 +202,3 @@ test('@electron @aurora a film card whose poster breaks under a TMDB file name d
-         await portal.close();
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index e0062fe5..2ec88e89 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -13,7 +13,7 @@
+ # 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
+ # Nouveautés at its end). One heavy command at a time.
+ # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
+-# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, fiches, fiches-rouvertes, places, lecture, listes, direct, direct-abord, hors-accueil, chaine, defile, programmes, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
++# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, fiches, fiches-rouvertes, direct, direct-abord, hors-accueil, chaine, defile, programmes, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
+ # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
+ # Usage: bash tools/aurora-speed/run-speed-locks.sh [--parties=<a,b,…>] [exe dir] [name]   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-<name>/
+ # Exit: check-speed-locks.mjs's (0 pass, 1 a lock fell, 3 machine loaded or the window changed between passes: run again), on the screens then on Series first, else the sound's when the screens held (1 a
+@@ -23,7 +23,7 @@
+ # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
+ # (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
+ set -u
+-ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,fiches,fiches-rouvertes,places,lecture,listes,direct,direct-abord,hors-accueil,chaine,defile,programmes,chargement,noms,moteur,base,ouverture
++ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,fiches,fiches-rouvertes,direct,direct-abord,hors-accueil,chaine,defile,programmes,chargement,noms,moteur,base,ouverture
+ PARTS=$ALL_PARTS
+ case "${1:-}" in
+     --parties=*)
+@@ -51,7 +51,7 @@ mkdir -p "$OUT"
+ export PASS_MALGRE=1
+ echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
+ failed=0
+-code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 fiches=0 rouvertes=0 places=0 lecture=0 listes=0 direct=0 abord=0 hors=0 chaine=0 defile=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
++code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 fiches=0 rouvertes=0 direct=0 abord=0 hors=0 chaine=0 defile=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
+ if wanted ecrans; then
+     for n in 1 2 3; do
+         bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
+@@ -282,31 +282,6 @@ elif wanted fiches-rouvertes; then
+         tee "$OUT/fiches-rouvertes.txt"
+     rouvertes=${PIPESTATUS[0]}
+ fi
+-# What is first shown out of its place (window 7's 5-ACCUEIL-RANGEE-DEBUT-1RE-IMAGE-F7 and 5-GUIDE-DIRECT-PLACE-1RE-IMAGE-F7, 22 Dec 2026): the ms to
+-# its right place, and the frames painted before. Between 23:15 and 0:25 it waits: the guide's day changes at midnight.
+-if wanted places && [ ! -f "$HERE/places-ceilings-f4.json" ]; then
+-    echo "partie places : pas encore de plafonds (places-ceilings-f4.json) — rien mesuré"
+-elif wanted places; then
+-    bash "$HERE/f4-passages.sh" places "$OUT" "$EXE" || failed=1
+-    node "$HERE/check-speed-locks.mjs" "$OUT/places-normal" "$OUT/places-reduit" "$HERE/places-ceilings-f4.json" |
+-        tee "$OUT/places.txt"
+-    places=${PIPESTATUS[0]}
+-fi
+-# Resume, the episodes, an account that loads (window 4, 22 Dec 2026): from the gesture to the picture, on this PC's film.
+-if wanted lecture && [ ! -f "$HERE/lecture-ceilings-f4.json" ]; then
+-    echo "partie lecture : pas encore de plafonds (lecture-ceilings-f4.json) — rien mesuré"
+-elif wanted lecture; then
+-    bash "$HERE/f4-passages.sh" lecture "$OUT" "$EXE" || failed=1
+-    node "$HERE/check-speed-locks.mjs" "$OUT/lecture-normal" "$OUT/lecture-reduit" "$HERE/lecture-ceilings-f4.json" |
+-        tee "$OUT/lecture.txt"
+-    lecture=${PIPESTATUS[0]}
+-fi
+-# A list's gestures (window 3's 5-FILMS-F3, 5-SERIES-F3 and 5-RECHERCHE-FILTRES-F3, 22 Dec 2026): a category, a sort, a filter, a letter, the next
+-# cards, a sheet left — from the gesture to what it changes on the screen, in the exe. A pass: about 1 min 45.
+-if wanted listes; then
+-    probe_part listes measure-listes.cjs listes-ceilings-f3.json
+-    listes=$?
+-fi
+ # Direct's and the TV guide's gestures (window 5's 5-DIRECT-F5 and 5-GUIDE-F5, 22 Dec 2026): sort, fold, open the guide, search it. A
+ # channel is chosen, its stream stopped before it leaves (direct-guide-flux.cjs): the provider has one place, it is Hugo's.
+ # On his imported guide, put in each pass's copy (guide-importe.cjs, window 1, 24 Dec 2026): its ceilings were measured on it.
+@@ -425,9 +400,6 @@ fi
+ [ "$code" = 0 ] && code=$pages
+ [ "$code" = 0 ] && code=$fiches
+ [ "$code" = 0 ] && code=$rouvertes
+-[ "$code" = 0 ] && code=$places
+-[ "$code" = 0 ] && code=$lecture
+-[ "$code" = 0 ] && code=$listes
+ [ "$code" = 0 ] && code=$direct
+ [ "$code" = 0 ] && code=$abord
+ [ "$code" = 0 ] && code=$hors
+diff --git a/tools/aurora-speed/run-speed-locks.test.cjs b/tools/aurora-speed/run-speed-locks.test.cjs
+index 63c5fd2b..d129db63 100644
+--- a/tools/aurora-speed/run-speed-locks.test.cjs
++++ b/tools/aurora-speed/run-speed-locks.test.cjs
+@@ -22,7 +22,6 @@ const BENCHES = {
+     'fiches-rouvertes-passages.sh': 'passages-rouvertes',
+     'chaine-passages.sh': 'passages-chaine',
+     'defile-passages.sh': 'passages-defile',
+-    'f4-passages.sh': 'passages-f4',
+     'programmes-passages.sh': 'passages-programmes',
+     'chargement-passages.sh': 'passages-chargement',
+     'live-list-speed.sh': 'liste',
+@@ -121,10 +120,8 @@ function run(args, codes = {}, ceilings = CEILINGS) {
+                     `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = gestures-f6/measure-suite-5.cjs ] && nom=$nom-colonne-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                     `[ "\${SPEED_PROBE:-}" = measure-gestes.cjs ] && nom=$nom-gestes\n` +
+                     `[ -n "\${GESTES_SUITE:-}" ] && nom=$nom-suite-$GESTES_SUITE\${SPEED_BEFORE_EXE:+-seme}-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+-                    `[ "\${SPEED_PROBE:-}" = measure-listes.cjs ] && nom=$nom-listes-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                     `[ "\${SPEED_PROBE:-}" = measure-pages.cjs ] && nom=$nom-pages-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                     `[ "\${SPEED_PROBE:-}" = gestures-f4/gestes-fiche/measure-fiches.cjs ] && nom=$nom-fiche-$FICHES_SUITE-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+-                    `[ ${name} = passages-f4 ] && nom=$nom-$1\n` +
+                     `[ "\${SPEED_PROBE:-}\${GUIDE_IMPORTE:-}\${SPEED_BEFORE_EXE:-}" = measure-direct-guide.cjs1guide-importe.cjs ] && nom=$nom-direct\n` +
+                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
+             );
+@@ -132,7 +129,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
+         fs.writeFileSync(
+             path.join(speed, 'check-speed-locks.mjs'),
+             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
+-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places|listes)-ceilings/.test(p) ? 'juge-' + /(listes|gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
++                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
+                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
+                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
+         );
+@@ -369,7 +366,6 @@ test("the other suites of window 1's gestures, the pages, window 4's sheets, Liv
+         fiches: ['fiches-ceilings-f4.json', 'fiche-cases'],
+         'direct-abord': ['direct-abord-ceilings-f4.json', 'abord'],
+         'hors-accueil': ['hors-accueil-ceilings-f4.json', 'hors'],
+-        listes: ['listes-ceilings-f3.json', 'listes'],
+     };
+     for (const [part, [file, probe]] of Object.entries(parts)) {
+         const r = run([`--parties=${part}`], {}, [file]);
+@@ -407,29 +403,6 @@ test("the other suites of window 1's gestures, the pages, window 4's sheets, Liv
      }
  });
--
--// 5-AFFICHES-ATTENDENT-LE-PRINCIPAL-F7, a measure: it fails on purpose, its
--// numbers in the message. Never to be taken.
--const FILMS = 9_500;
--const LISTENERS = [
--    'onBeforeRequest',
--    'onBeforeSendHeaders',
--    'onCompleted',
--    'onErrorOccurred',
--] as const;
--
--const middle = (values: readonly number[]) =>
--    Math.round([...values].sort((a, b) => a - b)[values.length >> 1] ?? -1);
--const most = (values: readonly number[]) => Math.round(Math.max(-1, ...values));
--
--/** Loaded before the app: the main process's holes, and no listener if asked. */
--const PROBE = `
--const { app, session } = require('electron');
--globalThis.__holes = [];
--globalThis.__cut = 0;
--let last = performance.now();
--setInterval(() => {
--    const now = performance.now();
--    if (now - last > 25) globalThis.__holes.push([last, now - last]);
--    last = now;
--}, 5);
--if (process.env.AURORA_PROBE_BARE === '1') {
--    app.whenReady().then(() => {
--        const requests = (globalThis.__requests = session.defaultSession.webRequest);
--        for (const name of ${JSON.stringify(LISTENERS)})
--            Object.defineProperty(requests, name, {
--                configurable: true,
--                value: () => { globalThis.__cut += 1; },
--            });
--    });
--}
--`;
--
--async function createBigPortal() {
--    let origin = '';
--    const server = createServer(async (request, response) => {
--        const incoming = new URL(request.url ?? '/', xtreamMockServer);
--        if (incoming.pathname.startsWith('/p/')) {
--            response
--                .writeHead(200, {
--                    'content-type': 'image/svg+xml',
--                    'cache-control': 'max-age=86400',
--                    'timing-allow-origin': '*',
--                })
--                .end(POSTER_SVG);
--            return;
--        }
--        const upstream = new URL(xtreamMockServer);
--        upstream.pathname = incoming.pathname;
--        upstream.search = incoming.search;
--        try {
--            const result = await fetch(upstream, {
--                signal: AbortSignal.timeout(30_000),
--            });
--            let payload = Buffer.from(await result.arrayBuffer());
--            if (incoming.searchParams.get('action') === 'get_vod_streams') {
--                const films = JSON.parse(payload.toString());
--                payload = Buffer.from(
--                    JSON.stringify(
--                        Array.from({ length: FILMS }, (_, index) => ({
--                            ...films[index % films.length],
--                            num: index + 1,
--                            stream_id: 500_000 + index,
--                            name: `Film ${index} ${films[index % films.length].name}`,
--                            added: String(1_700_000_000 + index),
--                            stream_icon: `${origin}/p/${index}.svg`,
--                        }))
--                    )
--                );
--            }
--            response
--                .writeHead(result.status, {
--                    'content-type':
--                        result.headers.get('content-type') ??
--                        'application/octet-stream',
--                })
--                .end(payload);
--        } catch {
--            response.destroy();
--        }
--    });
--    await new Promise<void>((resolve) =>
--        server.listen(0, '127.0.0.1', resolve)
--    );
--    const address = server.address();
--    if (!address || typeof address === 'string') throw new Error('No port');
--    origin = `http://127.0.0.1:${address.port}`;
--    return {
--        origin,
--        close: () =>
--            new Promise<void>((resolve) => {
--                server.close(() => resolve());
--                server.closeAllConnections();
--            }),
--    };
--}
--
--type Launched = Awaited<ReturnType<typeof launchElectronApp>>;
--
--/** The main process's holes since the last call. */
--const holes = (app: Launched) =>
--    app.electronApp.evaluate(() => {
--        const world = globalThis as unknown as { __holes: number[][] };
--        return world.__holes.splice(0).map(([, length]) => length);
--    });
--
--/** How long each poster asked for since `from` took, once none comes any more. */
--async function posters(page: Page, from: number): Promise<number[]> {
--    const read = () =>
--        page.evaluate(
--            (since) =>
--                performance
--                    .getEntriesByType('resource')
--                    .filter(
--                        ({ name, startTime }) =>
--                            name.includes('/p/') && startTime >= since
--                    )
--                    .map(({ duration }) => duration),
--            from
+ 
+-test("window 4's gestures on a provider of this PC: measured by f4-passages.sh, then judged; without their ceilings, nothing measured", () => {
+-    const onThisPc = { lecture: 'gestes-lecture', places: 'gestes-place' };
+-    for (const [part, probe] of Object.entries(onThisPc)) {
+-        assert.ok(
+-            Object.keys(require(`./gestures-f4/${probe}/sonde.cjs`)).length
 -        );
--    let seen = await read();
--    for (let quiet = 0; quiet < 3;) {
--        await page.waitForTimeout(250);
--        const now = await read();
--        quiet = now.length === seen.length ? quiet + 1 : 0;
--        seen = now;
--    }
--    return seen;
--}
--
--/** From the click on Films to its last visible poster, drawn. */
--const openFilms = (page: Page) =>
--    page.evaluate(
--        () =>
--            new Promise<{ ms: number; from: number; shown: number }>((done) => {
--                const from = performance.now();
--                document
--                    .querySelector<HTMLElement>(
--                        '[data-testid="bar-tab-movies"]'
--                    )
--                    ?.click();
--                const look = () => {
--                    const shown = [
--                        ...document.querySelectorAll<HTMLImageElement>(
--                            'mat-card img.stream-icon'
--                        ),
--                    ].filter((img) => {
--                        const { top, bottom } = img.getBoundingClientRect();
--                        return bottom > 0 && top < innerHeight;
--                    });
--                    const drawn = shown.every(
--                        (img) => img.complete && img.naturalWidth > 0
--                    );
--                    const ms = performance.now() - from;
--                    if ((shown.length > 5 && drawn) || ms > 15_000)
--                        done({ ms, from, shown: shown.length });
--                    else requestAnimationFrame(look);
--                };
--                look();
--            })
--    );
--
--test('@electron @aurora the posters and the main process, launch after launch', async ({
--    dataDir,
--    request,
--}) => {
--    test.setTimeout(420_000);
--    await resetMockServers(request, ['xtream']);
--    const portal = await createBigPortal();
--    const probe = join(dataDir, 'probe.cjs');
--    writeFileSync(probe, PROBE);
--    const start = (bare: boolean) =>
--        launchElectronApp(dataDir, {
--            args: ['-r', probe],
--            env: { AURORA_PROBE_BARE: bare ? '1' : '0' },
--        });
--    const seen = [false, true].map(() => ({
--        cut: 0,
--        home: [] as number[],
--        homeMost: [] as number[],
--        homeHole: [] as number[],
--        films: [] as number[],
--        filmsMost: [] as number[],
--        filmsHole: [] as number[],
--        rollMiddle: [] as number[],
--        rollMost: [] as number[],
--        rollHole: [] as number[],
--        count: [0, 0, 0],
--    }));
--    try {
--        const first = await start(false);
--        await first.mainWindow.setViewportSize({ width: 1600, height: 900 });
--        await addXtreamPortal(first.mainWindow, {
--            name: 'Big catalogue',
--            serverUrl: portal.origin,
--            username: 'marketing',
--            password: 'marketing',
--        });
--        await waitForXtreamWorkspaceReady(first.mainWindow);
--        await openFilms(first.mainWindow);
--        await closeElectronApp(first);
--
--        for (const bare of [
--            false,
--            true,
--            true,
--            false,
--            false,
--            true,
--            true,
--            false,
--            false,
--            true,
--            true,
--            false,
--        ]) {
--            const app = await start(bare);
--            const page = app.mainWindow;
--            const kept = seen[Number(bare)];
--            await page.setViewportSize({ width: 1600, height: 900 });
--            const home = await posters(page, 0);
--            kept.home.push(middle(home));
--            kept.homeMost.push(most(home));
--            kept.homeHole.push(most(await holes(app)));
--
--            const films = await openFilms(page);
--            kept.films.push(films.ms);
--            const asked = await posters(page, films.from);
--            kept.filmsMost.push(most(asked));
--            kept.filmsHole.push(most(await holes(app)));
--
--            const from = await page.evaluate(() => performance.now());
--            await page.mouse.move(800, 600);
--            for (let turn = 0; turn < 12; turn++) {
--                await page.mouse.wheel(0, 500);
--                await page.waitForTimeout(60);
--            }
--            const rolled = await posters(page, from);
--            kept.rollMiddle.push(middle(rolled));
--            kept.rollMost.push(most(rolled));
--            kept.rollHole.push(most(await holes(app)));
--            kept.count = [home.length, films.shown, rolled.length];
--            kept.cut = await app.electronApp.evaluate(
--                () => (globalThis as unknown as { __cut: number }).__cut
--            );
--            await closeElectronApp(app);
--        }
--    } finally {
--        await portal.close();
--    }
--    const said = seen.map((kept, index) => {
--        const each = (values: number[]) =>
--            `${middle(values)} (${values.map(Math.round).join(' ')})`;
--        return (
--            `${index ? 'SANS' : 'AVEC'} coupes ${kept.cut} n ${kept.count.join('/')} ; ` +
--            `ACCUEIL mil ${middle(kept.home)} pire ${each(kept.homeMost)} trou ${each(kept.homeHole)} ; ` +
--            `FILMS ${each(kept.films)} pire ${each(kept.filmsMost)} trou ${each(kept.filmsHole)} ; ` +
--            `MOLETTE mil ${middle(kept.rollMiddle)} pire ${each(kept.rollMost)} trou ${each(kept.rollHole)}`
+-        const file = [`${part}-ceilings-f4.json`];
+-        const only = [`--parties=${part}`];
+-        const r = run(only, {}, file);
+-        assert.deepEqual(r.ran, [`passages-f4-${part}`, `juge-${part}`], r.out);
+-        assert.equal(r.code, 0);
+-        assert.equal(run(only, { [`juge-${part}`]: 1 }, file).code, 1);
+-        assert.equal(run(only, { 'passages-f4': 1 }, file).code, 4);
+-        const mute = run([`--parties=import,${part}`], { import: 5 }, []);
+-        assert.deepEqual(mute.ran, ['import'], mute.out);
+-        assert.equal(mute.code, 5);
+-        assert.match(
+-            mute.out,
+-            new RegExp(`partie ${part} : pas encore de plafonds`)
 -        );
--    });
--    expect(false, said.join(' || ')).toBe(true);
+-    }
 -});
 -
--test('@electron @aurora 150 posters at once, the main process free then busy', async ({
--    dataDir,
--}) => {
--    test.setTimeout(200_000);
--    const portal = await createBigPortal();
--    const app = await launchElectronApp(dataDir);
--    const page = app.mainWindow;
--    const modes = ['today', 'hugo', 'bare'] as const;
--    const took: Record<string, number[]> = {};
--    try {
--        for (let turn = 0; turn < 7; turn++) {
--            for (const mode of modes) {
--                await app.electronApp.evaluate(({ session }, asked) => {
--                    const requests = session.defaultSession.webRequest;
--                    const urls = ['http://*/*', 'https://*/*'];
--                    requests.onBeforeRequest(null);
--                    requests.onBeforeSendHeaders(null);
--                    requests.onCompleted(null);
--                    requests.onErrorOccurred(null);
--                    if (asked === 'bare') return;
--                    requests.onBeforeSendHeaders({ urls }, (details, back) =>
--                        back({ requestHeaders: { ...details.requestHeaders } })
--                    );
--                    requests.onBeforeRequest(
--                        {
--                            urls,
--                            types:
--                                asked === 'hugo'
--                                    ? ['media', 'image']
--                                    : ['media'],
--                        },
--                        (_details, back) => back({})
--                    );
--                    requests.onCompleted({ urls, types: ['media'] }, () => 0);
--                    requests.onErrorOccurred(
--                        { urls, types: ['media'] },
--                        () => 0
--                    );
--                }, mode);
--                for (const busy of [false, true]) {
--                    await app.electronApp.evaluate((_electron, work) => {
--                        const world = globalThis as unknown as {
--                            __busy?: ReturnType<typeof setInterval>;
--                        };
--                        clearInterval(world.__busy);
--                        if (!work) return;
--                        world.__busy = setInterval(() => {
--                            const from = performance.now();
--                            while (performance.now() - from < 40);
--                        }, 50);
--                    }, busy);
--                    const ms = await page.evaluate(
--                        async ([origin, seed]) => {
--                            const from = performance.now();
--                            await Promise.all(
--                                Array.from(
--                                    { length: 150 },
--                                    (_, index) =>
--                                        new Promise((done) => {
--                                            const img = new Image();
--                                            img.onload = img.onerror = done;
--                                            img.src = `${origin}/p/${index}.svg?${seed}`;
--                                        })
--                                )
--                            );
--                            return performance.now() - from;
--                        },
--                        [portal.origin, `${turn}${mode}${busy}`] as const
--                    );
--                    const name = `${mode} ${busy ? 'busy' : 'free'}`;
--                    // The first turn warms the app up.
--                    if (turn > 0) (took[name] ??= []).push(ms);
--                }
--            }
--        }
--    } finally {
--        await closeElectronApp(app);
--        await portal.close();
--    }
--    const said = Object.entries(took).map(
--        ([name, values]) =>
--            `${name} ${middle(values)} (${values.map(Math.round).join(' ')})`
--    );
--    expect(false, `150 AFFICHES : ${said.join(' ; ')}`).toBe(true);
--});
+ test("every suite of the gestures' probe loads from this folder, each with its own gestures", () => {
+     const seen = new Set();
+     for (const suite of ['', '2', '3', '4-f1', '5-f1', 'rouvrir']) {
