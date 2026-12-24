@@ -145,6 +145,7 @@ module.exports = [
 
     // 77 et 78 : au Direct, la liste ne se montre que pendant qu'une chaîne joue (live-stream-layout.component.ts:331-333), et rien ne se lit ici.
     // Favoris › « Chaînes » : la même liste, le même menu. Un clic sur une chaîne la lirait : jamais ici, le clic droit seul.
+    { prepare: 'chaines-au-guide' },
     { va: '.fav-pill[data-pill="live"]', jusqua: CHAINE },
     {
         geste: 'chaine-menu-ouvrir',

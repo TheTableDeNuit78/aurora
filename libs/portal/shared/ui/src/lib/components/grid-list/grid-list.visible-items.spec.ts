@@ -74,6 +74,15 @@ const channels = (count: number): GridListItem[] =>
 const settle = () =>
     new Promise((resolve) => setTimeout(resolve, GRID_VISIBLE_SETTLE_MS + 60));
 
+/**
+ * What follows happens in the same instant, however long a busy machine
+ * takes to render it: past the wait, a new list counts as a still grid.
+ */
+const holdClock = () => {
+    const now = performance.now();
+    jest.spyOn(performance, 'now').mockReturnValue(now);
+};
+
 describe('GridListComponent — the tiles on screen and their programme (C88 A)', () => {
     let fixture: ComponentFixture<GridListComponent>;
     let host: HTMLElement;
@@ -219,6 +228,7 @@ describe('GridListComponent — the tiles on screen and their programme (C88 A)'
             channels(30).slice(3),
             channels(30).slice(6),
         ];
+        holdClock();
         for (const list of lists) {
             fixture.componentRef.setInput('items', list);
             await render();
@@ -310,6 +320,7 @@ describe('GridListComponent — the tiles on screen and their programme (C88 A)'
             // Other cards under the same scroll, right after a new list:
             // measured again.
             await settle();
+            holdClock();
             fixture.componentRef.setInput('items', channels(60).reverse());
             await render();
             expect(ids(reported.at(-1))[0]).toBe(138);
@@ -331,6 +342,7 @@ describe('GridListComponent — the tiles on screen and their programme (C88 A)'
             await settle();
 
             const before = passed.length;
+            holdClock();
             fixture.componentRef.setInput('items', channels(30).reverse());
             await render();
             fixture.componentRef.setInput('items', channels(30).slice(3));

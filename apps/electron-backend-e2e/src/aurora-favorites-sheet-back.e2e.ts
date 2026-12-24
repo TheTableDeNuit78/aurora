@@ -24,6 +24,9 @@ import {
 /** Whether one title is a favourite, asked of the base by its sheet. */
 const IS_FAVORITE = 'DB_IS_FAVORITE';
 
+/** An account's favourites, as their page reads them. */
+const FAVORITES = 'DB_GET_FAVORITES';
+
 const filmCard = (page: Page, rank: number) =>
     page
         .locator('app-grid-list.category-content-grid--showcase mat-card')
@@ -54,6 +57,7 @@ test.describe('Favourites: a star taken off in a sheet (H26 4-R10)', () => {
         await resetMockServers(request, ['xtream']);
         const app = await launchElectronWithChannelHolds(dataDir, [
             IS_FAVORITE,
+            FAVORITES,
         ]);
         const page = app.mainWindow;
         try {
@@ -124,6 +128,39 @@ test.describe('Favourites: a star taken off in a sheet (H26 4-R10)', () => {
                 /\/workspace\/global-favorites(?:\?.*)?$/
             );
             await expect(cover(kept)).toHaveCount(1);
+
+            // 5-FAVORIS-HISTORIQUE-DES-LE-SURVOL-F3 (24 Dec 2026): one star
+            // more, and the list last seen is no longer the saved one: the
+            // page opened grey until the base had answered. The pointer on
+            // its tab asks from now on; the click's own answer is held back.
+            await page.getByTestId('bar-tab-movies').click();
+            const added = await starFilm(page, 2);
+            const playlistId =
+                /\/xtreams\/([^/?]+)/.exec(page.url())?.[1] ?? '';
+            await expect
+                .poll(() =>
+                    page.evaluate(
+                        async (id) =>
+                            (await window.electron.dbGetFavorites(id)).length,
+                        playlistId
+                    )
+                )
+                .toBe(2);
+            const tab = page.getByTestId('bar-tab-favorites');
+            await tab.hover();
+            // Time for the base to answer: nothing on screen tells it.
+            await page.waitForTimeout(1_500);
+            const list = await holdIpcChannel(app, FAVORITES);
+            await tab.click();
+            await list.waitUntilHeld();
+            await page.waitForTimeout(500);
+            await page.screenshot({
+                path: testInfo.outputPath('favourites-before-the-base.png'),
+            });
+            await expect(cover(added)).toBeVisible({ timeout: 2_000 });
+            await expect(cover(kept)).toBeVisible();
+            await list.release();
+            await expect(cover(added)).toHaveCount(1);
         } finally {
             await closeElectronApp(app);
         }

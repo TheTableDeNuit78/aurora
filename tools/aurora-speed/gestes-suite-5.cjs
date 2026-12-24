@@ -143,6 +143,7 @@ module.exports = [
     },
     { geste: 'favoris-trier', ligne: 121, sur: tri(3), change: CHAINE },
     // 78 : un guide lié, gardé pour de vrai ; dans la copie seulement, remise à chaque passage.
+    { prepare: 'chaines-au-guide' },
     { va: CHAINE, par: 'menu', jusqua: MENU },
     { va: `${MENU} [mat-menu-item]`, jusqua: '.epg-mapping-search input' },
     {
