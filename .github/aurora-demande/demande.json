@@ -1,11 +1,11 @@
 {
- "source": "9637bc51ac3700762ef28e9f37bfdbaf76bdd69f",
+ "source": "64ed09e71d85ea5bd9594efae72165b1f8bbf63f",
  "lots": [
   "commit",
   "live-tile-epg.spec.ts",
-  "direct-diag.json"
+  "direct-diag2.json"
  ],
- "base": "5bcacf2b3daa526744070798ab502b9f1ba5e1b4",
+ "base": "1fd5935056a3a0bf3b60bc93cf6034176d34fcf8",
  "copie": null,
  "verts": [
   {
@@ -21,7 +21,9 @@
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-live-tile-epg.e2e.ts"
+   "apps/electron-backend-e2e/src/aurora-live-tile-epg.e2e.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-visible-items.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts"
   ]
  }
 }

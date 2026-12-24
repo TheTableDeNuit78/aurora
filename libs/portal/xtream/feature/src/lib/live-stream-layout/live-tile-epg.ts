@@ -203,7 +203,10 @@ export function injectLiveTileEpg(): LiveTileEpg {
 
     const load = (channels: TileChannel[]): void => {
         const account = playlist();
-        if (!isOn() || !account) return;
+        if (!isOn() || !account) {
+            (globalThis as any).diagNote?.('L-');
+            return;
+        }
         queue.enterAccount(account.id);
         const known = new Map<number, EpgItem[]>();
         const uncached: TileChannel[] = [];
@@ -219,6 +222,7 @@ export function injectLiveTileEpg(): LiveTileEpg {
             }
             if (items) known.set(streamId, items);
         }
+        (globalThis as any).diagNote?.(`Lc${channels.length}k${known.size}u${uncached.length}`);
         show(known);
         request(uncached, channels);
     };
@@ -231,6 +235,7 @@ export function injectLiveTileEpg(): LiveTileEpg {
         items: EpgItem[];
     }): void => {
         if (!isOn()) return;
+        (globalThis as any).diagNote?.(`r${items.length}`);
         const program = pickFor(streamId, items);
         if (program) apply(streamId, program);
     };
@@ -335,6 +340,7 @@ export function injectLiveTileEpg(): LiveTileEpg {
         },
         onPassing(items) {
             onScreen = tileChannels(items);
+            (globalThis as any).diagNote?.(`P${onScreen.length}`);
             thisPcGuide.follow();
         },
     };

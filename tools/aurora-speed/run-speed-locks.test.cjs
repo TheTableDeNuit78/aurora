@@ -104,6 +104,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
                     `[ "\${SPEED_PROBE:-}" = measure-gestes.cjs ] && nom=$nom-gestes\n` +
                     `[ -n "\${GESTES_SUITE:-}" ] && nom=$nom-suite-$GESTES_SUITE\${SPEED_BEFORE_EXE:+-seme}-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}" = measure-pages.cjs ] && nom=$nom-pages-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                    `[ "\${SPEED_PROBE:-}" = gestures-f4/gestes-fiche/measure-fiches.cjs ] && nom=$nom-fiche-$FICHES_SUITE-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}" = measure-direct-guide.cjs ] && nom=$nom-direct\n` +
                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
             );
@@ -111,7 +112,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
         fs.writeFileSync(
             path.join(speed, 'check-speed-locks.mjs'),
             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : /(gestes-.|pages)-ceilings/.test(p) ? 'juge-' + /(gestes-.|pages)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
+                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : /(gestes-.|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-.|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
         );
@@ -307,12 +308,13 @@ test('« fond » : the click made during the background work is judged once the 
     );
 });
 
-test("the other suites of window 1's gestures, and the pages: each its own suite and ceilings; without them, nothing measured", () => {
+test("the other suites of window 1's gestures, the pages and window 4's sheets: each its own suite and ceilings; without them, nothing measured", () => {
     const parts = {
         'gestes-2': ['gestes-2-ceilings-f1.json', 'gestes-suite-2'],
         'gestes-3': ['gestes-3-ceilings-f1.json', 'gestes-suite-3-seme'],
         'gestes-4': ['gestes-4-ceilings-f1.json', 'gestes-suite-4-f1'],
         pages: ['pages-ceilings-f2.json', 'pages'],
+        fiches: ['fiches-ceilings-f4.json', 'fiche-cases'],
     };
     for (const [part, [file, probe]] of Object.entries(parts)) {
         const r = run([`--parties=${part}`], {}, [file]);
@@ -336,7 +338,7 @@ test("the other suites of window 1's gestures, and the pages: each its own suite
         const all = run([], fell, [file]);
         assert.equal(
             all.ran.filter((x) => x.startsWith('juge-gestes')).length,
-            part === 'pages' ? 0 : 1,
+            part.startsWith('gestes') ? 1 : 0,
             all.out
         );
         assert.equal(all.code, 1);
@@ -428,6 +430,54 @@ test("the pages' probe refuses a content already there before the click: it woul
     });
     assert.match(r.erreur, /déjà là avant le clic/);
     assert.equal(clicks, 0);
+});
+
+test("a sheet's gestures (window 4): every one has its ceiling or the reason it has none, and no profile but the bench's own is opened", (t) => {
+    const probe = path.join(
+        __dirname,
+        'gestures-f4',
+        'gestes-fiche',
+        'measure-fiches.cjs'
+    );
+    const played = (args, env) =>
+        spawnSync(process.execPath, [probe, ...args], {
+            encoding: 'utf8',
+            windowsHide: true,
+            env: { ...process.env, FICHES_SUITE: 'cases', ...env },
+        });
+    const list = played(['--liste']);
+    assert.equal(list.status, 0, list.stderr);
+    const gestures = list.stdout
+        .trim()
+        .split('\n')
+        .map((line) => line.trim().split(/\s+/)[1]);
+    const { temoin, verrous, sansPlafond } = JSON.parse(
+        fs.readFileSync(path.join(__dirname, 'fiches-ceilings-f4.json'), 'utf8')
+    );
+    const held = new Set(verrous.map((lock) => lock.ecran));
+    assert.ok(gestures.includes(temoin.ecran), list.stdout);
+    for (const screen of held) assert.ok(gestures.includes(screen), screen);
+    for (const { ecran, raison } of sansPlafond) {
+        assert.ok(gestures.includes(ecran), ecran);
+        assert.ok(raison.length > 40, `${ecran}: no reason`);
+        held.add(ecran);
+    }
+    held.add(temoin.ecran);
+    assert.deepEqual([...held].sort(), [...gestures].sort());
+    assert.equal(played(['--liste'], { FICHES_SUITE: 'case' }).status, 2);
+
+    // A missing copy of the profile, then one still tied to the online backup: refused before any page is touched.
+    const main = fs.mkdtempSync(path.join(os.tmpdir(), 'fiches-f4-'));
+    t.after(() => fs.rmSync(main, { recursive: true, force: true }));
+    const env = { AURORA_MAIN: main, SPEED_WINDOW: 'essai' };
+    const measure = () => played(['1', path.join(main, 'out.json')], env);
+    assert.equal(measure().status, 4);
+    const profile = path.join(main, '.aurora', 'profil-mesure-speed-essai');
+    fs.mkdirSync(profile, { recursive: true });
+    fs.writeFileSync(path.join(profile, 'firebase-backup.json'), '{}');
+    const tied = measure();
+    assert.equal(tied.status, 4, tied.stderr);
+    assert.match(tied.stderr, /REFUS/);
 });
 
 test('an unknown or an empty part runs nothing', () => {

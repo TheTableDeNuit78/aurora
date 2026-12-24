@@ -72,38 +72,53 @@ async function watchTile(
         );
 }
 
-async function diag(page: Page, tiles: string, title: string): Promise<() => Promise<string>> {
+async function diag(
+    page: Page,
+    tiles: string,
+    title: string
+): Promise<() => Promise<string>> {
     await page.evaluate(
         ([selector, wanted]) => {
+            const w = window as any;
+            const gen = (w.diagGen = (w.diagGen ?? 0) + 1);
             const log: string[] = [];
             const start = performance.now();
-            let dom = '-';
-            let painted = '-';
-            let frames = 0;
-            const read = (): string => {
-                const all = document.querySelectorAll(selector);
-                const tile = Array.from(all).find(
-                    (each) => each.getAttribute('title') === wanted
-                );
-                const current = document
-                    .querySelector(
-                        'app-workspace-context-panel .category-item[aria-current="true"]'
-                    )
-                    ?.textContent?.trim()
-                    .slice(0, 12);
-                const text = tile
-                    ?.querySelector('.channel-tile-now-title')
-                    ?.textContent?.trim();
-                const box = tile?.getBoundingClientRect();
-                return `${tile ? (text ?? 'VIDE') : 'pas de tuile'}/${all.length}/${current ?? 'Tout'}/y${box ? Math.round(box.top) : ''}`;
+            let dom = '';
+            let painted = '';
+            const note = (what: string) => {
+                if (w.diagGen === gen)
+                    log.push(`${Math.round(performance.now() - start)}${what}`);
             };
-            const note = (what: string, value: string) =>
-                log.push(
-                    `${what} ${Math.round(performance.now() - start)}ms i${frames} ${value}`
-                );
+            w.diagNote = note;
+            const read = (): string => {
+                const tile = Array.from(
+                    document.querySelectorAll(selector)
+                ).find((each) => each.getAttribute('title') === wanted);
+                if (!tile) return '';
+                return tile
+                    .querySelector('.channel-tile-now-title')
+                    ?.textContent?.trim()
+                    ? 'T'
+                    : 'V';
+            };
+            const later = (task: () => void) => {
+                const channel = new MessageChannel();
+                channel.port1.onmessage = task;
+                channel.port2.postMessage(0);
+            };
+            const between = () => {
+                if (dom !== 'V' || w.diagGen !== gen) return;
+                if (read() === 'V') {
+                    note('|');
+                    setTimeout(between, 0);
+                }
+            };
             new MutationObserver(() => {
                 const now = read();
-                if (now !== dom) note('dom', (dom = now));
+                if (now === dom) return;
+                dom = now;
+                if (now) note(now);
+                if (now === 'V') later(between);
             }).observe(document.body, {
                 attributes: true,
                 characterData: true,
@@ -111,24 +126,27 @@ async function diag(page: Page, tiles: string, title: string): Promise<() => Pro
                 subtree: true,
             });
             const each = () => {
-                const channel = new MessageChannel();
-                channel.port1.onmessage = () => {
-                    frames++;
+                if (w.diagGen !== gen) return;
+                later(() => {
                     const now = read();
-                    if (now !== painted) note('peint', (painted = now));
-                };
-                channel.port2.postMessage(0);
+                    if (now === painted) return;
+                    painted = now;
+                    if (now) note(`p${now}`);
+                });
                 requestAnimationFrame(each);
             };
             requestAnimationFrame(each);
-            Object.assign(window, { diagLog: log });
+            w.diagLog = log;
         },
         [tiles, title]
     );
     return () =>
-        page.evaluate(() =>
-            (window as unknown as { diagLog: string[] }).diagLog.join(' ; ')
-        );
+        page.evaluate(() => {
+            const w = window as any;
+            const log = w.diagLog as string[];
+            w.diagGen++;
+            return log.join(' ');
+        });
 }
 
 /** The page's clock, that much later: no answer of its guide is good any more. */
@@ -161,7 +179,7 @@ async function keepCategory(page: Page, name: string): Promise<void> {
 }
 
 test.describe("Aurora: the programme on air under Direct's tiles", () => {
-    test('in « Tout », in a category and in the Favourites, and nothing with the guide off', async ({
+    for (const late of [0, 6]) test(`${late} minutes`, async ({
         dataDir,
         request,
     }) => {
@@ -259,20 +277,25 @@ test.describe("Aurora: the programme on air under Direct's tiles", () => {
             // Direct again, more than five minutes later (a film, here the
             // Favourites): its tile says it from its first picture too, and
             // came empty, then filled, just the same.
-            const first = await diag(page, DIRECT_TILES, name);
-            await openWorkspaceSection(page, 'Live TV');
-            await expect(tile).toBeVisible({ timeout: 20_000 });
-            await page.waitForTimeout(1500);
-            const good = await first();
-            await openGlobalFavorites(page);
-            await expect(tiles).toHaveCount(0);
-            await letTimePass(page, 6 * 60_000);
-            const second = await diag(page, DIRECT_TILES, name);
-            await openWorkspaceSection(page, 'Live TV');
-            await expect(tile).toBeVisible({ timeout: 20_000 });
-            await page.waitForTimeout(1500);
-            const old = await second();
-            throw new Error(`SANS ATTENDRE ${good} ||| SIX MINUTES ${old}`);
+            const all: string[] = [];
+            for (let round = 0; round < (late ? 4 : 8); round++) {
+                await expect(tiles).toHaveCount(0);
+                if (late) await letTimePass(page, late * 60_000);
+                const done = await diag(page, DIRECT_TILES, name);
+                await openWorkspaceSection(page, 'Live TV');
+                await expect(tile).toBeVisible({ timeout: 20_000 });
+                await page.waitForTimeout(900);
+                all.push(await done());
+                await openGlobalFavorites(page);
+            }
+            // The first in full, the others from the empty tile to its text.
+            const short = all.map((log) => {
+                const steps = log.split(' ');
+                const from = steps.findIndex((step) => /^\d+V$/.test(step));
+                const to = steps.findIndex((step) => /^\d+pT$/.test(step));
+                return from < 0 ? 'jamais V' : steps.slice(from, to + 1).join(' ');
+            });
+            throw new Error(`${all[0].slice(0, 230)} ## ${short.slice(1).join(' / ').slice(0, 330)}`);
             await expect(tiles).toHaveCount(0);
             const direct = await watchTile(page, DIRECT_TILES, name);
             await openWorkspaceSection(page, 'Live TV');

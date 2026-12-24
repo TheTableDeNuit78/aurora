@@ -146,12 +146,16 @@ export function watchGridVisibleItems<T extends object>(
         if (destroyRef.destroyed || !untracked(isOn)) return 'off';
         geometry = measure();
         // Loading (skeletons, no card yet), hidden or empty: nothing to say.
-        if (!geometry) return 'unmeasured';
+        if (!geometry) {
+            (globalThis as any).diagNote?.('gU');
+            return 'unmeasured';
+        }
         const slice = sliceOf(geometry);
         // The same tiles on screen: the caller already asked for them.
         if (last && sameSlice(last, slice)) return 'same';
         last = passed = slice;
         reportedAt = performance.now();
+        (globalThis as any).diagNote?.(`gR${slice.length}`);
         report(slice);
         return 'reported';
     };
@@ -182,6 +186,7 @@ export function watchGridVisibleItems<T extends object>(
     const readFresh = (): void => {
         geometry = null;
         if (performance.now() - reportedAt < GRID_VISIBLE_SETTLE_MS) {
+            (globalThis as any).diagNote?.('gm');
             moved();
             return;
         }
