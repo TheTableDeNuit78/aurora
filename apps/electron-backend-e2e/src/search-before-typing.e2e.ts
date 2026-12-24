@@ -324,11 +324,13 @@ test('@electron @epg @xtream the old global search address leads an M3U list to 
             {
                 name: 'FR - CINÉ RIVAGE HD',
                 tvgId: 'cine-rivage',
+                logo: 'https://example.com/logos/0.svg',
                 url: 'https://example.com/live/cine-rivage.m3u8',
             },
             {
                 name: 'FR - ONDE 7 HEVC',
                 tvgId: 'onde-7',
+                logo: 'https://example.com/logos/1.svg',
                 url: 'https://example.com/live/onde-7.m3u8',
             },
             {
@@ -349,6 +351,18 @@ test('@electron @epg @xtream the old global search address leads an M3U list to 
     const page = app.mainWindow;
     try {
         await page.route('https://example.com/**', (route) => route.abort());
+        const dessins = [
+            '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 128 128"><circle cx="24" cy="84" r="20" fill="#0a84ff"/><text x="82" y="112" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="128" fill="#141414">3</text></svg>',
+            '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 128 128"><text x="64" y="77.68" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="38" fill="#050505">OUEST</text></svg>',
+        ];
+        await page.route('https://example.com/logos/*.svg', (route) =>
+            route.fulfill({
+                contentType: 'image/svg+xml',
+                body: dessins[
+                    Number(/(\d)\.svg/.exec(route.request().url())?.[1])
+                ],
+            })
+        );
         await watchGuideImports(page);
         await importM3uPlaylistFromUrl(page, playlist.resourceUrl);
         await expect
@@ -417,6 +431,15 @@ test('@electron @epg @xtream the old global search address leads an M3U list to 
         await page.screenshot({
             path: test.info().outputPath('recherche-ce-soir-1280.png'),
         });
+        await page.waitForTimeout(800);
+        if (process.env['CAPTURE_DIR'])
+            await page.screenshot({
+                path: `${process.env['CAPTURE_DIR']}/DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-soir-${process.env['CAPTURE_TAG'] ?? 'apres'}.png`,
+            });
+        await expect(rows.locator('.logo-chaine img').first()).toHaveCSS(
+            'filter',
+            /drop-shadow/
+        );
 
         // Idea 57: « tu tapes « Koh-Lanta » dans la Recherche : en plus des
         // films et des séries, « À la télé », avec la chaîne et l'heure. Un

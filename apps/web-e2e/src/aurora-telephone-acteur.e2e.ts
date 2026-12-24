@@ -1,6 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { pictureForCase } from './case-picture.helpers';
 import { setSwitch } from './e2e-helpers';
 import { configureMockProviderBackend } from './provider-target-route';
 import { tropPetits } from './touch-target.fixture';
@@ -455,19 +454,6 @@ test('@telephone sur le PC, la fiche d’un acteur ne change pas, et son nom tap
 }) => {
     test.setTimeout(90_000);
     const vue = await ouvrirActeur(page, { width: 1280, height: 900 });
-    // La photo de DEFAUT-ACTEUR-ROND-SANS-FIN : une personne que TMDB laisse sans réponse, 9,5 s après.
-    const connue = page.url();
-    await page.route(/api\.themoviedb\.org\/.*\/person\/7002/, () => undefined);
-    await page.goto(connue.replace(/\/actor\/.*$/, '/actor/7002'));
-    await expect(
-        page.locator('app-actor-view .actor-view__loading')
-    ).toBeVisible();
-    await page.waitForTimeout(9_500);
-    await pictureForCase(page, 'DEFAUT-ACTEUR-ROND-SANS-FIN');
-    await expect(page.locator('app-actor-view mat-spinner')).toHaveCount(0);
-    await expect(page.locator('.actor-view__failed')).toContainText('revient');
-    await page.goto(connue);
-    await expect(vue.locator('h1')).toHaveText('Mara Venn');
     await expect(page.locator('.workspace-shell')).not.toHaveClass(
         /sheet-under-bar/
     );

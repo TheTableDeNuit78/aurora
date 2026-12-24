@@ -1,48 +1,76 @@
 {
- "source": "56178eefbc39dd625482730fedc82574a8050ee4",
+ "source": "7090a678f10965265075637d0e9e8b9568d44d0a",
  "lots": [
   "commit",
-  "xtream-actor-route.component.spec.ts",
+  "grid-list-tiles-look.spec.ts",
   "photo-e2e.json"
  ],
- "base": "8963d99dcccd9c2c0076ea60f5e8e5f5520fa371",
+ "base": "11fa08f644d01f9e2f0382626557cb42cfe22c48",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "e2e": "apps/web-e2e/src/xtream-live-tile-logo.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "captures": "apres",
    "images": [
-    "DEFAUT-ACTEUR-ROND-SANS-FIN-apres.png"
+    "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-apres.png",
+    "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-liste-apres.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "captures": "apres",
+   "images": [
+    "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-soir-apres.png"
    ]
   }
  ],
  "fausses": [
   {
    "id": "avant",
-   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "e2e": "apps/web-e2e/src/xtream-live-tile-logo.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "l'ancien code : le rond tourne encore après 9,5 s",
+   "nom": "l'ancien code : Direct, aucun contour",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-    "de": 467,
-    "a": 468
+    "fichier": "apps/web-e2e/src/xtream-live-tile-logo.e2e.ts",
+    "de": 119,
+    "a": 120
    },
    "captures": "avant",
    "images": [
-    "DEFAUT-ACTEUR-ROND-SANS-FIN-avant.png"
+    "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-avant.png",
+    "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-liste-avant.png"
+   ]
+  },
+  {
+   "id": "avant-soir",
+   "e2e": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "l'ancien code : « Ce soir à la télé », aucun contour",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
+    "de": 439,
+    "a": 443
+   },
+   "captures": "avant",
+   "images": [
+    "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-soir-avant.png"
    ]
   }
  ],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts"
+   "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
+   "apps/web-e2e/src/xtream-live-tile-logo.e2e.ts"
   ]
  }
 }

@@ -1,325 +1,139 @@
-diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index b882b4e778..d4e417fdf9 100644
---- a/apps/web/src/assets/i18n/en.json
-+++ b/apps/web/src/assets/i18n/en.json
-@@ -1290,7 +1290,6 @@
-         "ACTOR_SCOPE_THIS_PORTAL": "This portal",
-         "ACTOR_SCOPE_ALL_PORTALS": "All portals",
-         "ACTOR_NO_RESULTS": "Nothing found for this filter",
--        "ACTOR_LOAD_FAILED": "This actor’s page could not be loaded (check your Internet connection): it comes back on its own as soon as it can.",
-         "ACTOR_SINCE": "On screen since {{year}}",
-         "ACTOR_ROLES": "{{count}} roles",
-         "ACTOR_ROLES_ONE": "1 role",
-diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index 57eb561a34..959f57c3a5 100644
---- a/apps/web/src/assets/i18n/fr.json
-+++ b/apps/web/src/assets/i18n/fr.json
-@@ -1290,7 +1290,6 @@
-         "ACTOR_SCOPE_THIS_PORTAL": "Ce portail",
-         "ACTOR_SCOPE_ALL_PORTALS": "Tous les portails",
-         "ACTOR_NO_RESULTS": "Aucun résultat pour ce filtre",
--        "ACTOR_LOAD_FAILED": "La page de cet acteur n’a pas pu se charger (vérifie ta connexion Internet) : elle revient seule dès que possible.",
-         "ACTOR_SINCE": "Devant la caméra depuis {{year}}",
-         "ACTOR_ROLES": "{{count}} rôles",
-         "ACTOR_ROLES_ONE": "1 rôle",
-diff --git a/libs/portal/xtream/feature/src/lib/actor/actor-people-kept.ts b/libs/portal/xtream/feature/src/lib/actor/actor-people-kept.ts
-index 29f473e4e4..06465613ed 100644
---- a/libs/portal/xtream/feature/src/lib/actor/actor-people-kept.ts
-+++ b/libs/portal/xtream/feature/src/lib/actor/actor-people-kept.ts
-@@ -60,11 +60,6 @@ export class ActorPeopleKept {
-     private readonly kept = new Map<string, ActorPerson>();
-     private readonly found = new Map<string, CatalogTitleMatch[]>();
+diff --git a/apps/web/src/app/search-before-typing/search-before-typing.component.html b/apps/web/src/app/search-before-typing/search-before-typing.component.html
+index c05ecf7c22..bab4557f9d 100644
+--- a/apps/web/src/app/search-before-typing/search-before-typing.component.html
++++ b/apps/web/src/app/search-before-typing/search-before-typing.component.html
+@@ -219,9 +219,9 @@
+                             [state]="row.state"
+                         >
+                             <span class="logo-chaine" aria-hidden="true">
++                                {{ row.initials }}
+                                 @if (row.logo) {
+                                     <img
+-                                        appLogoLoaded
+                                         [src]="row.logo"
+                                         alt=""
+                                         loading="lazy"
+@@ -230,7 +230,6 @@
+                                         #logo
+                                     />
+                                 }
+-                                <span>{{ row.initials }}</span>
+                             </span>
+                             <span class="ligne__texte">
+                                 <span class="ligne__titre">{{
+diff --git a/apps/web/src/app/search-before-typing/search-before-typing.component.scss b/apps/web/src/app/search-before-typing/search-before-typing.component.scss
+index acb1703207..4f5c866904 100644
+--- a/apps/web/src/app/search-before-typing/search-before-typing.component.scss
++++ b/apps/web/src/app/search-before-typing/search-before-typing.component.scss
+@@ -4,7 +4,6 @@
+ // 40 px gutter (`--search-layout-gutter`) holds the blocks: no side padding.
+ @use '../../../../../libs/portal/shared/ui/src/lib/components/grid-list/grid-card-language'
+     as language;
+-@use '../../../../../libs/ui/styles/channel-logo';
  
--    /** Whether TMDB is asked at all: off, no person ever comes. */
--    canAsk(): boolean {
--        return this.tmdb.isEnabled();
+ :host {
+     display: block;
+@@ -367,18 +366,8 @@
+         width: 100%;
+         height: 100%;
+         object-fit: contain;
+-        @include channel-logo.outline;
 -    }
 -
-     /** Null without TMDB, in another language, or once its rows were cleared. */
-     last(personId: number): ActorPerson | null {
-         if (!this.tmdb.isEnabled()) return null;
-diff --git a/libs/portal/xtream/feature/src/lib/actor/actor-person-watch.ts b/libs/portal/xtream/feature/src/lib/actor/actor-person-watch.ts
-deleted file mode 100644
-index 327550fe9b..0000000000
---- a/libs/portal/xtream/feature/src/lib/actor/actor-person-watch.ts
-+++ /dev/null
-@@ -1,74 +0,0 @@
--import {
--    computed,
--    effect,
--    inject,
--    type Signal,
--    signal,
--    untracked,
--} from '@angular/core';
--import type { ActorFilmographyCredit } from '@iptvnator/services';
--import { createCappedMetadataWait } from '@iptvnator/ui/components';
--import { askUntilBack } from '../detail-failure-watch';
--import { ActorPeopleKept, type ActorPerson } from './actor-people-kept';
--
--/** How long the spinner waits for TMDB, whose requests have no time limit. */
--export const ACTOR_WAIT_MS = 8000;
--
--const NO_CREDITS: ActorFilmographyCredit[] = [];
--
--/** What the page does of its own with its person. */
--export interface ActorPersonHost {
--    /** Another person opens; `known`: shown before, so drawn at once. */
--    opened(personId: number, known: boolean): void;
--    /** TMDB's answer is drawn. */
--    came(): void;
--}
--
--/**
-- * The person of the actor page: the one shown last at once, TMDB's answer
-- * behind. Called in an injection context (the page's component).
-- *
-- * DEFAUT-ACTEUR-ROND-SANS-FIN (C676 A; Hugo, 24 Dec 2026 at 18:13): with the
-- * Internet cut, TMDB may stay silent for minutes. Past {@link ACTOR_WAIT_MS}
-- * the page says so instead of its spinner, and asks again by itself; an
-- * answer that comes late still draws it.
-- */
--export function watchActorPerson(
--    personId: Signal<number>,
--    host: ActorPersonHost
--) {
--    const people = inject(ActorPeopleKept);
--    const person = signal<ActorPerson | null>(null);
--    const asking = signal(true);
--    const isLoading = createCappedMetadataWait(asking, personId, ACTOR_WAIT_MS);
--    /** The person did not come; TMDB off, none ever does and nothing is said. */
--    const failed = computed(() => !isLoading() && !person() && people.canAsk());
--
--    const ask = async (id: number): Promise<void> => {
--        const answer = await people.read(id);
--        if (id !== personId()) return;
--        person.set(answer);
--        asking.set(false);
--        if (answer) host.came();
--    };
--    effect(() => {
--        const id = personId();
--        if (!Number.isInteger(id) || id <= 0) return;
--        const last = people.last(id);
--        person.set(last);
--        asking.set(!last);
--        untracked(() => host.opened(id, last !== null));
--        void ask(id);
--    });
--    // Asked again while the page fails, without its spinner.
--    effect((onCleanup) => {
--        if (failed()) onCleanup(askUntilBack(() => void ask(personId())));
--    });
--
--    return {
--        profile: computed(() => person()?.profile ?? null),
--        filmography: computed(() => person()?.filmography ?? NO_CREDITS),
--        isLoading,
--        failed,
--    };
--}
-diff --git a/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts b/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts
-index 9fefbcf1a6..b624efc2d4 100644
---- a/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts
-@@ -12,6 +12,7 @@ import { ActivatedRoute, Router } from '@angular/router';
- import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
- import {
-     ActorFilmographyCredit,
-+    ActorProfile,
-     CatalogTitleMatchService,
-     DownloadsService,
-     groupTitleMatchesByKey,
-@@ -44,8 +45,7 @@ import {
-     buildCatalogTitleIndex,
-     lookupCatalogTitle,
- } from '../tmdb-similar.util';
--import { ActorPeopleKept } from './actor-people-kept';
--import { watchActorPerson } from './actor-person-watch';
-+import { ActorPeopleKept, type ActorPerson } from './actor-people-kept';
- import { addedById, savedAtMs } from './actor-title-dates.util';
- 
- /** Where a title's sheet is: this account, or another one that has it. */
-@@ -72,7 +72,6 @@ type TitleState = Pick<
-         [profile]="profile()"
-         [items]="items()"
-         [isLoading]="isLoading()"
--        [failed]="failed()"
-         [isMatching]="isMatchingGlobal()"
-         [showAvailabilityFilter]="true"
-         [showScopeToggle]="showScopeToggle"
-@@ -118,19 +117,9 @@ export class XtreamActorRouteComponent {
-         parseActorOrigin(this.queryParams()?.[ACTOR_ORIGIN_PARAM])
-     );
- 
--    private readonly person = watchActorPerson(this.personId, {
--        opened: (personId, known) => {
--            this.globalMatches.set(null);
--            if (known && this.scope() === 'global') this.showFound(personId);
--        },
--        came: () => {
--            if (this.scope() === 'global') void this.loadGlobalMatches();
--        },
--    });
--    readonly profile = this.person.profile;
--    private readonly filmography = this.person.filmography;
--    readonly isLoading = this.person.isLoading;
--    readonly failed = this.person.failed;
-+    readonly profile = signal<ActorProfile | null>(null);
-+    private readonly filmography = signal<ActorFilmographyCredit[]>([]);
-+    readonly isLoading = signal(true);
- 
-     readonly showScopeToggle = this.titleMatch.isAvailable;
-     readonly scope = signal<ActorViewScope>(
-@@ -224,6 +213,12 @@ export class XtreamActorRouteComponent {
-                     .catch(() => undefined);
-             });
-         });
-+        effect(() => {
-+            const personId = this.personId();
-+            if (Number.isInteger(personId) && personId > 0) {
-+                void this.loadPerson(personId);
-+            }
-+        });
-         // "This portal" follows the store, which reloads its catalog itself.
-         onContentLanguageChange(() => this.refreshGlobalMatches());
+-    // The letters show until the logo has painted, as on Direct's tiles, then
+-    // leave the slot to it: its clear parts never show them.
+-    &:has(img.is-loaded) {
+         background: #17171d;
      }
-@@ -466,4 +461,28 @@ export class XtreamActorRouteComponent {
-         this.globalMatches.set(found);
-         this.isMatchingGlobal.set(found === null);
-     }
-+
-+    private async loadPerson(personId: number): Promise<void> {
-+        const last = this.people.last(personId);
-+        this.show(last);
-+        this.isLoading.set(!last);
-+        this.globalMatches.set(null);
-+        untracked(() => {
-+            if (last && this.scope() === 'global') this.showFound(personId);
-+        });
-+        const answer = await this.people.read(personId);
-+        if (personId !== this.personId()) {
-+            return;
-+        }
-+        this.show(answer);
-+        this.isLoading.set(false);
-+        if (this.scope() === 'global') {
-+            void this.loadGlobalMatches();
-+        }
-+    }
-+
-+    private show(person: ActorPerson | null): void {
-+        this.profile.set(person?.profile ?? null);
-+        this.filmography.set(person?.filmography ?? []);
-+    }
+-
+-    img.is-loaded + span {
+-        visibility: hidden;
+-    }
  }
-diff --git a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
-index 78d4bd8f5e..7993735f36 100644
---- a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
-+++ b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
-@@ -18,19 +18,6 @@ import type { VodDetailRetry } from './vod-details/vod-details-retry';
- /** A sheet that did not come, offline or unanswered, is asked again this often. */
- export const DETAIL_RETRY_EVERY_MS = 15_000;
  
--/**
-- * `ask`, at once when the device says the network is back and every
-- * {@link DETAIL_RETRY_EVERY_MS}; what it returns ends it.
-- */
--export function askUntilBack(ask: () => void): () => void {
--    window.addEventListener('online', ask);
--    const timer = setInterval(ask, DETAIL_RETRY_EVERY_MS);
--    return () => {
--        window.removeEventListener('online', ask);
--        clearInterval(timer);
--    };
+ .soir__quand {
+diff --git a/apps/web/src/app/search-before-typing/search-before-typing.component.ts b/apps/web/src/app/search-before-typing/search-before-typing.component.ts
+index 1d5958753c..61b0bd967a 100644
+--- a/apps/web/src/app/search-before-typing/search-before-typing.component.ts
++++ b/apps/web/src/app/search-before-typing/search-before-typing.component.ts
+@@ -41,7 +41,6 @@ import {
+ } from '@iptvnator/shared/interfaces';
+ import { onWallClock } from '@iptvnator/shared/epg';
+ import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
+-import { LogoLoadedDirective } from '@iptvnator/pipes';
+ import { PosterTwins } from '@iptvnator/ui/components';
+ import { touchPhone } from '@iptvnator/workspace/shell/util';
+ import {
+@@ -121,13 +120,7 @@ interface ResumeLine extends SearchResumeRow {
+  */
+ @Component({
+     selector: 'app-search-before-typing',
+-    imports: [
+-        DatePipe,
+-        LogoLoadedDirective,
+-        MatIcon,
+-        RouterLink,
+-        TranslatePipe,
+-    ],
++    imports: [DatePipe, MatIcon, RouterLink, TranslatePipe],
+     templateUrl: './search-before-typing.component.html',
+     // The phone held upright's sheet, after the PC's, which stays as it is.
+     styleUrls: [
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss
+index 141fbc0857..28e4bdf074 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss
+@@ -8,8 +8,6 @@
+ // #38d18a (its soft at 14 %), `--accent` #7c5cff — the iris only Aurora
+ // declares (`--app-iris-focus-ring`); the other themes take their own
+ // call-to-action colour, made for white on it.
+-@use '../../../../../../../ui/styles/channel-logo';
+-
+ :host.grid-list--rows {
+     .grid-list__grid {
+         grid-template-columns: minmax(0, 1fr);
+@@ -225,7 +223,6 @@
+             width: 100%;
+             height: 100%;
+             object-fit: contain;
+-            @include channel-logo.outline;
+         }
+ 
+         .mat-icon {
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+index fe64c291bb..ef9105e2d5 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+@@ -8,8 +8,6 @@
+ // programme on air under it, its pulsing dot and its 3px bar. 46px stay
+ // free on the right, where the old star sat: IPTVnator's catch-up badge
+ // takes that place.
+-@use '../../../../../../../ui/styles/channel-logo';
+-
+ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+ 
+ // The old size pill (direct.md:403-404): the tiles' least width is 320px ×
+@@ -126,7 +124,6 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+             height: 100%;
+             object-fit: contain;
+             z-index: 1;
+-            @include channel-logo.outline;
+         }
+ 
+         img.is-loaded + .channel-tile-initials {
+diff --git a/libs/ui/styles/_channel-logo.scss b/libs/ui/styles/_channel-logo.scss
+deleted file mode 100644
+index 035c85aa3a..0000000000
+--- a/libs/ui/styles/_channel-logo.scss
++++ /dev/null
+@@ -1,10 +0,0 @@
+-// A channel's logo in its dark square (DEFAUT-LOGOS-SOMBRES-CASE-NOIRE; Hugo,
+-// 24 Dec 2026, C674 D: « la case noire, avec un fin contour clair autour du
+-// logo »): a thin light line around its shape, so a black one (France 3, TV
+-// Breizh) reads on the square, which stays as it is. One shadow of 1px, full
+-// white: thinner, it draws nothing at 44px on a 100 % screen, and a second one
+-// costs more for no more contrast. The picture takes no fill of its own: the
+-// line would run around the square.
+-@mixin outline {
+-    filter: drop-shadow(0 0 1px #fff);
 -}
--
- /** What the store keeps of a sheet's failure. */
- export interface DetailFailureStore {
-     readonly detailsError: Signal<string | null>;
-@@ -101,13 +88,17 @@ export function watchDetailFailure(
-     effect((onCleanup) => {
-         const now = cause();
-         if (now === null || now === 'failed') return;
--        onCleanup(
--            askUntilBack(() => {
--                // Quiet: no toast every 15 s — the sheet's line says why.
--                if (!retry.pending())
--                    void retry.retry({ quiet: true }).catch(() => undefined);
--            })
--        );
-+        const askAgain = () => {
-+            // Quiet: no toast every 15 s — the sheet's line says why.
-+            if (!retry.pending())
-+                void retry.retry({ quiet: true }).catch(() => undefined);
-+        };
-+        window.addEventListener('online', askAgain);
-+        const timer = setInterval(askAgain, DETAIL_RETRY_EVERY_MS);
-+        onCleanup(() => {
-+            window.removeEventListener('online', askAgain);
-+            clearInterval(timer);
-+        });
-     });
- 
-     return {
-diff --git a/libs/ui/components/src/index.ts b/libs/ui/components/src/index.ts
-index 432bdc1846..1ef7b6ee33 100644
---- a/libs/ui/components/src/index.ts
-+++ b/libs/ui/components/src/index.ts
-@@ -37,7 +37,6 @@ export * from './lib/resizable/resizable.directive';
- export * from './lib/season-container/episode-skeleton.component';
- export * from './lib/season-container/season-container.component';
- export * from './lib/season-container/episode-view-mode';
--export { createCappedMetadataWait } from './lib/season-container/metadata-wait.state';
- export * from './lib/season-container/phone-upright';
- export * from './lib/season-container/season-tabs.component';
- export * from './lib/season-container/season-watch-presenter';
-diff --git a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.html b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.html
-index 25ee9d57a7..cfdb2c9cd0 100644
---- a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.html
-+++ b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.html
-@@ -313,10 +313,6 @@
-                 </div>
-             }
-         </section>
--    } @else if (failed()) {
--        <p class="actor-view__loading actor-view__failed" role="status">
--            {{ 'XTREAM.ACTOR_LOAD_FAILED' | translate }}
--        </p>
-     }
- </div>
- 
-diff --git a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss
-index 4c73362332..b72905c0bf 100644
---- a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss
-+++ b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss
-@@ -140,16 +140,6 @@
-         min-height: 40vh;
-     }
- 
--    // The same place as the spinner it follows.
--    &__failed {
--        color: var(--actor-muted);
--        font-size: 14px;
--        line-height: 1.5;
--        margin: 0;
--        padding: 0 24px;
--        text-align: center;
--    }
--
-     // A5, `.i1-fond` and `.i1-voile`: the sheet the viewer came from, at
-     // the top right (860 × 440), fading to the page on the left and below.
-     &__origin-art,
-diff --git a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.ts b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.ts
-index 76098089e9..3e1b6a8bdb 100644
---- a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.ts
-+++ b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.ts
-@@ -110,8 +110,6 @@ export class ActorViewComponent {
-     readonly profile = input<ActorProfile | null>(null);
-     readonly items = input<ActorViewItem[]>([]);
-     readonly isLoading = input(false);
--    /** The person did not come; the page asks again by itself */
--    readonly failed = input(false);
-     /** Cross-playlist matching in flight (All-portals scope) */
-     readonly isMatching = input(false);
-     /**

@@ -1,0 +1,139 @@
+diff --git a/apps/web/src/app/search-before-typing/search-before-typing.component.html b/apps/web/src/app/search-before-typing/search-before-typing.component.html
+index c05ecf7c22..bab4557f9d 100644
+--- a/apps/web/src/app/search-before-typing/search-before-typing.component.html
++++ b/apps/web/src/app/search-before-typing/search-before-typing.component.html
+@@ -219,9 +219,9 @@
+                             [state]="row.state"
+                         >
+                             <span class="logo-chaine" aria-hidden="true">
++                                {{ row.initials }}
+                                 @if (row.logo) {
+                                     <img
+-                                        appLogoLoaded
+                                         [src]="row.logo"
+                                         alt=""
+                                         loading="lazy"
+@@ -230,7 +230,6 @@
+                                         #logo
+                                     />
+                                 }
+-                                <span>{{ row.initials }}</span>
+                             </span>
+                             <span class="ligne__texte">
+                                 <span class="ligne__titre">{{
+diff --git a/apps/web/src/app/search-before-typing/search-before-typing.component.scss b/apps/web/src/app/search-before-typing/search-before-typing.component.scss
+index acb1703207..4f5c866904 100644
+--- a/apps/web/src/app/search-before-typing/search-before-typing.component.scss
++++ b/apps/web/src/app/search-before-typing/search-before-typing.component.scss
+@@ -4,7 +4,6 @@
+ // 40 px gutter (`--search-layout-gutter`) holds the blocks: no side padding.
+ @use '../../../../../libs/portal/shared/ui/src/lib/components/grid-list/grid-card-language'
+     as language;
+-@use '../../../../../libs/ui/styles/channel-logo';
+ 
+ :host {
+     display: block;
+@@ -367,18 +366,8 @@
+         width: 100%;
+         height: 100%;
+         object-fit: contain;
+-        @include channel-logo.outline;
+-    }
+-
+-    // The letters show until the logo has painted, as on Direct's tiles, then
+-    // leave the slot to it: its clear parts never show them.
+-    &:has(img.is-loaded) {
+         background: #17171d;
+     }
+-
+-    img.is-loaded + span {
+-        visibility: hidden;
+-    }
+ }
+ 
+ .soir__quand {
+diff --git a/apps/web/src/app/search-before-typing/search-before-typing.component.ts b/apps/web/src/app/search-before-typing/search-before-typing.component.ts
+index 1d5958753c..61b0bd967a 100644
+--- a/apps/web/src/app/search-before-typing/search-before-typing.component.ts
++++ b/apps/web/src/app/search-before-typing/search-before-typing.component.ts
+@@ -41,7 +41,6 @@ import {
+ } from '@iptvnator/shared/interfaces';
+ import { onWallClock } from '@iptvnator/shared/epg';
+ import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
+-import { LogoLoadedDirective } from '@iptvnator/pipes';
+ import { PosterTwins } from '@iptvnator/ui/components';
+ import { touchPhone } from '@iptvnator/workspace/shell/util';
+ import {
+@@ -121,13 +120,7 @@ interface ResumeLine extends SearchResumeRow {
+  */
+ @Component({
+     selector: 'app-search-before-typing',
+-    imports: [
+-        DatePipe,
+-        LogoLoadedDirective,
+-        MatIcon,
+-        RouterLink,
+-        TranslatePipe,
+-    ],
++    imports: [DatePipe, MatIcon, RouterLink, TranslatePipe],
+     templateUrl: './search-before-typing.component.html',
+     // The phone held upright's sheet, after the PC's, which stays as it is.
+     styleUrls: [
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss
+index 141fbc0857..28e4bdf074 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss
+@@ -8,8 +8,6 @@
+ // #38d18a (its soft at 14 %), `--accent` #7c5cff — the iris only Aurora
+ // declares (`--app-iris-focus-ring`); the other themes take their own
+ // call-to-action colour, made for white on it.
+-@use '../../../../../../../ui/styles/channel-logo';
+-
+ :host.grid-list--rows {
+     .grid-list__grid {
+         grid-template-columns: minmax(0, 1fr);
+@@ -225,7 +223,6 @@
+             width: 100%;
+             height: 100%;
+             object-fit: contain;
+-            @include channel-logo.outline;
+         }
+ 
+         .mat-icon {
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+index fe64c291bb..ef9105e2d5 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+@@ -8,8 +8,6 @@
+ // programme on air under it, its pulsing dot and its 3px bar. 46px stay
+ // free on the right, where the old star sat: IPTVnator's catch-up badge
+ // takes that place.
+-@use '../../../../../../../ui/styles/channel-logo';
+-
+ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+ 
+ // The old size pill (direct.md:403-404): the tiles' least width is 320px ×
+@@ -126,7 +124,6 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+             height: 100%;
+             object-fit: contain;
+             z-index: 1;
+-            @include channel-logo.outline;
+         }
+ 
+         img.is-loaded + .channel-tile-initials {
+diff --git a/libs/ui/styles/_channel-logo.scss b/libs/ui/styles/_channel-logo.scss
+deleted file mode 100644
+index 035c85aa3a..0000000000
+--- a/libs/ui/styles/_channel-logo.scss
++++ /dev/null
+@@ -1,10 +0,0 @@
+-// A channel's logo in its dark square (DEFAUT-LOGOS-SOMBRES-CASE-NOIRE; Hugo,
+-// 24 Dec 2026, C674 D: « la case noire, avec un fin contour clair autour du
+-// logo »): a thin light line around its shape, so a black one (France 3, TV
+-// Breizh) reads on the square, which stays as it is. One shadow of 1px, full
+-// white: thinner, it draws nothing at 44px on a 100 % screen, and a second one
+-// costs more for no more contrast. The picture takes no fill of its own: the
+-// line would run around the square.
+-@mixin outline {
+-    filter: drop-shadow(0 0 1px #fff);
+-}
