@@ -17,7 +17,7 @@
 // Codes : 0 tout juste ; 1 un rouge (un essai tombé, un défaut qui passe ou tombe ailleurs) ; 2 une panne (pas bâti, pas joué).
 // Les résultats sont dits en annotations : elles se lisent sans connexion, le journal d'un job non.
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -331,10 +331,13 @@ function jouer(sorte, e2es, { rejeu = false, ligne, fois, workers, captures } = 
 /** Pose un défaut : par l'index, en LF, tiré du commit (l'extraction de Windows met le .patch et les fichiers en CRLF). */
 export function poser(id) {
     git(['apply', '--cached', '-'], git(['show', `HEAD:${DOSSIER}/${id}.patch`]));
-    const fichiers = String(git(['diff', '--cached', '--name-only', '-z'])).split('\0').filter(Boolean);
+    // --no-renames : un fichier renommé se dit sous ses deux noms, l'ancien doit partir aussi
+    const fichiers = String(git(['diff', '--cached', '--name-only', '--no-renames', '-z'])).split('\0').filter(Boolean);
     if (!fichiers.length) throw new Error('le défaut ne change aucun fichier');
     const la = fichiers.filter((f) => String(git(['ls-files', '--', f])).trim());
     if (la.length) git(['checkout-index', '-f', '--', ...la]);
+    // checkout-index ne connaît plus un fichier supprimé : resté sur le disque, le défaut n'y serait pas (la 4, 24 déc. 2026)
+    for (const f of fichiers) if (!la.includes(f)) rmSync(f, { force: true });
     return fichiers;
 }
 

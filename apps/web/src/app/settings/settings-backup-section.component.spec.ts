@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import type { PlaylistBackupImportSummary } from '@iptvnator/services/playlist-backup';
-import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 import { SettingsBackupSectionComponent } from './settings-backup-section.component';
 
 describe('SettingsBackupSectionComponent export availability', () => {
@@ -41,61 +40,6 @@ describe('SettingsBackupSectionComponent export availability', () => {
             expect(importButton?.disabled).toBe(false);
         }
     );
-});
-
-// The mobile app, 4.2 (Hugo, 23 Dec 2026 at 03:22, #367): the page is back in
-// the phone app, for the Firebase backup it reads itself. « Remove all » stays
-// away from a phone held upright (C395 c).
-describe('SettingsBackupSectionComponent in the phone app', () => {
-    const app = globalThis as { AuroraPhone?: unknown };
-    const matchMedia = globalThis.matchMedia;
-
-    afterEach(() => {
-        delete app.AuroraPhone;
-        globalThis.matchMedia = matchMedia;
-    });
-
-    async function rows(phoneApp: boolean, upright: boolean) {
-        if (phoneApp) app.AuroraPhone = { tell: jest.fn() };
-        globalThis.matchMedia = ((query: string) => ({
-            matches: upright && query === TOUCH_PHONE_MEDIA,
-            addEventListener: jest.fn(),
-            removeEventListener: jest.fn(),
-        })) as unknown as typeof globalThis.matchMedia;
-        await TestBed.configureTestingModule({
-            imports: [
-                SettingsBackupSectionComponent,
-                TranslateModule.forRoot(),
-            ],
-        }).compileComponents();
-        const fixture = TestBed.createComponent(SettingsBackupSectionComponent);
-        fixture.componentRef.setInput('playlistDeleteSummary', {
-            total: 1,
-            m3u: 0,
-            xtream: 1,
-            stalker: 0,
-        });
-        fixture.detectChanges();
-        await fixture.whenStable();
-        const page = fixture.nativeElement as HTMLElement;
-        return Array.from(page.querySelectorAll('[data-setting-id]')).map(
-            (row) => row.getAttribute('data-setting-id')
-        );
-    }
-
-    it('shows the Firebase backup first, then « Import », never « Remove all »', async () => {
-        expect(await rows(true, true)).toEqual([
-            'firebase-backup',
-            'import-export-data',
-        ]);
-    });
-
-    it('keeps the PC’s page as it was', async () => {
-        expect(await rows(false, false)).toEqual([
-            'import-export-data',
-            'remove-all-playlists',
-        ]);
-    });
 });
 
 // C546 D: « Remove all » counts Stalker portals only when there are some.

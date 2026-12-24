@@ -4,6 +4,7 @@ import {
     AURORA_HOME_HIDDEN_EVENT,
     AURORA_HOME_HIDDEN_STORAGE_KEY,
     AURORA_LISTS_TAKEN_EVENT,
+    AURORA_LIVE_VERSIONS_STORAGE_KEY,
     AURORA_SHEET_CHOICE_KEY_PREFIX,
     AURORA_WAITED_SEARCHES_STORAGE_KEY,
     type AuroraBackupLists,
@@ -42,6 +43,8 @@ import {
  * window's storage. They leave with the Home list, at its rounds; a PC that
  * had none at the launch takes them whole, one that has its own keeps it.
  *
+ * Idea 44 (23 Dec 2026): the version chosen for a channel, the same way.
+ *
  * 3R-SAUVEGARDE-FICHES-CHOISIES-F1 (22 Dec 2026): the TMDB sheets chosen by
  * hand too, a key each here, one list in the base. « Automatique » takes a key
  * away: once this window held one, none left is handed as an empty list, so a
@@ -53,6 +56,7 @@ export type BackupLists = AuroraBackupLists;
 const OWN_LISTS = [
     ['hiddenTitles', AURORA_HIDDEN_TITLES_STORAGE_KEY],
     ['waitedSearches', AURORA_WAITED_SEARCHES_STORAGE_KEY],
+    ['liveVersions', AURORA_LIVE_VERSIONS_STORAGE_KEY],
 ] as const;
 
 export type BackupListsBridge = Pick<
@@ -164,66 +168,6 @@ export async function mergeHomeHidden(
     return true;
 }
 
-/**
- * The lists of a backup read back, taken by this window: one it already has
- * (`own`, or in its storage) is never replaced, the Home marks are merged.
- * The PC's read-back and the phone's reading of Firebase (the mobile app,
- * 4.2) both come here. True when sheets chosen by hand were taken.
- */
-export function takeBackupLists(
-    host: Pick<BackupListsHost, 'storage' | 'window'>,
-    kept: unknown,
-    own: BackupLists = {},
-    stopped: () => boolean = () => false
-): boolean {
-    if (typeof kept !== 'object' || kept === null) return false;
-    const { storage } = host;
-    const lists = kept as Record<string, unknown>;
-    let taken = false;
-    for (const [name, key] of OWN_LISTS) {
-        const text = lists[name];
-        if (
-            own[name] === undefined &&
-            isListText(text) &&
-            putIfAbsent(storage, key, text)
-        )
-            taken = true;
-    }
-    if (taken) host.window.dispatchEvent(new Event(AURORA_LISTS_TAKEN_EVENT));
-    const { homeHidden, sheetChoices } = lists;
-    let chose = false;
-    if (
-        own.sheetChoices === undefined &&
-        isListText(sheetChoices) &&
-        readSheetChoices(storage) === NO_CHOICE
-    ) {
-        const put = putSheetChoices(storage, sheetChoices);
-        chose = put.length > 0;
-        tellTmdbChoicesTaken(put);
-    }
-    if (!isListText(homeHidden)) return chose;
-    const moved = (): void => {
-        host.window.dispatchEvent(new Event(AURORA_HOME_HIDDEN_EVENT));
-    };
-    if (
-        own.homeHidden === undefined &&
-        putIfAbsent(storage, AURORA_HOME_HIDDEN_STORAGE_KEY, homeHidden)
-    ) {
-        moved();
-        return chose;
-    }
-    void mergeHomeHidden(storage, homeHidden).then(
-        (changed) => {
-            if (changed && !stopped()) moved();
-        },
-        () => {
-            // Not merged (a storage that refuses): the next read-back
-            // tries again.
-        }
-    );
-    return chose;
-}
-
 /** Starts the lists' backup on this window; answers its stop. */
 export function startBackupLists(
     bridge: BackupListsBridge,
@@ -234,6 +178,7 @@ export function startBackupLists(
     if (!keep && !read) return () => undefined;
     const { storage } = host;
     const atLaunch = readWindowLists(storage);
+    const wantsHome = atLaunch.homeHidden === undefined;
     /** This window held a chosen sheet: the launch hand-over sees it first. */
     let chose = false;
     let stopped = false;
@@ -282,11 +227,55 @@ export function startBackupLists(
         );
     };
 
+    const merge = (homeHidden: string): void => {
+        void mergeHomeHidden(storage, homeHidden).then(
+            (moved) => {
+                if (moved && !stopped)
+                    host.window.dispatchEvent(
+                        new Event(AURORA_HOME_HIDDEN_EVENT)
+                    );
+            },
+            () => {
+                // Not merged (a storage that refuses): the next read-back
+                // tries again.
+            }
+        );
+    };
+
     const take = (kept: unknown): void => {
-        if (stopped) return;
-        // A sheet chosen here meanwhile: this window's choices are its own.
-        const own = chose ? { ...atLaunch, sheetChoices: NO_CHOICE } : atLaunch;
-        if (takeBackupLists(host, kept, own, () => stopped)) chose = true;
+        if (stopped || typeof kept !== 'object' || kept === null) return;
+        const lists = kept as Record<string, unknown>;
+        let taken = false;
+        for (const [name, key] of OWN_LISTS) {
+            const text = lists[name];
+            if (
+                atLaunch[name] === undefined &&
+                isListText(text) &&
+                putIfAbsent(storage, key, text)
+            )
+                taken = true;
+        }
+        if (taken)
+            host.window.dispatchEvent(new Event(AURORA_LISTS_TAKEN_EVENT));
+        const { homeHidden, sheetChoices } = lists;
+        if (
+            !chose &&
+            isListText(sheetChoices) &&
+            readSheetChoices(storage) === NO_CHOICE
+        ) {
+            const put = putSheetChoices(storage, sheetChoices);
+            chose = put.length > 0;
+            tellTmdbChoicesTaken(put);
+        }
+        if (!isListText(homeHidden)) return;
+        if (
+            wantsHome &&
+            putIfAbsent(storage, AURORA_HOME_HIDDEN_STORAGE_KEY, homeHidden)
+        ) {
+            host.window.dispatchEvent(new Event(AURORA_HOME_HIDDEN_EVENT));
+            return;
+        }
+        merge(homeHidden);
     };
 
     const readBack = (): void => {

@@ -332,6 +332,21 @@ describe('DashboardPortalLiveEpgService', () => {
         service.sync([entry(1)]);
         await step();
         expect(loadEpgForItems).toHaveBeenCalledTimes(2);
+
+        // Read 10 s before its end: asked again as it ends, floor or not
+        // (5-EMISSION-SUIVANTE-A-L-HEURE-F8).
+        service.sync([entry(2)]);
+        await step();
+        const endMs = Date.now() + 10_000;
+        await settle(
+            'xtream::p::2',
+            program('Nearly over', new Date(endMs).toISOString())
+        );
+        await step();
+        jest.setSystemTime(endMs);
+        service.sync([entry(2)]);
+        await step();
+        expect(loadEpgForItems).toHaveBeenCalledTimes(4);
     });
 
     it('expires an answer with no programme sooner than one with a programme', async () => {

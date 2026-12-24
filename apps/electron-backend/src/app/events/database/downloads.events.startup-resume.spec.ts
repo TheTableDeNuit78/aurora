@@ -3,8 +3,10 @@ import {
     getHandler,
     mockForgetStartupResume,
     mockGetDatabase,
+    mockHasRuntimeDownload,
     mockIsOnline,
     mockRecoverStaleDownloads,
+    mockRemoveLeftPartials,
     mockResumeDownloadRequest,
     mockResumeDownloadsCutByRestart,
     setupDownloadsEventsHarness,
@@ -34,10 +36,16 @@ describe('downloads events — the startup resume', () => {
         mockResumeDownloadsCutByRestart.mockReturnValue(
             new Promise(() => undefined)
         );
+        // Nor for the films' disk, which may be asleep, or gone for long.
+        mockRemoveLeftPartials.mockReturnValue(new Promise(() => undefined));
 
         await startupPass();
 
-        expect(mockRecoverStaleDownloads).toHaveBeenCalledTimes(1);
+        expect(mockRemoveLeftPartials).toHaveBeenCalledTimes(1);
+        // Told which ones run already: his click may come before a slow disk.
+        expect(mockRecoverStaleDownloads.mock.calls).toEqual([
+            [mockHasRuntimeDownload],
+        ]);
         expect(mockResumeDownloadsCutByRestart).toHaveBeenCalledWith(
             [4, 2],
             expect.any(Object)

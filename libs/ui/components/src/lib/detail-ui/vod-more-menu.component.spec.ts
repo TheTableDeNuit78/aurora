@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { TmdbRuntimeService } from '@iptvnator/services';
+import { TmdbApiService, TmdbRuntimeService } from '@iptvnator/services';
 import {
     CdkConnectedOverlay,
     Overlay,
@@ -16,6 +16,7 @@ import { VodMoreMenuComponent } from './vod-more-menu.component';
 import type { VodMoreMenuSection } from './vod-more-menu.model';
 import { LazyMatDialog } from '../lazy-dialog/lazy-mat-dialog';
 import { dialogSize } from '../dialog-shell/dialog-size';
+import { forgetTmdbTitles } from '../tmdb-match-dialog/tmdb-match-titles';
 
 const SECTIONS: VodMoreMenuSection[] = [
     {
@@ -35,8 +36,11 @@ describe('VodMoreMenuComponent', () => {
     let overlay: HTMLElement;
     let openDialog: jest.Mock;
     let resolveDialog: jest.Mock;
+    let searchMovie: jest.Mock;
 
     beforeEach(async () => {
+        forgetTmdbTitles();
+        searchMovie = jest.fn().mockResolvedValue([]);
         openDialog = jest.fn();
         resolveDialog = jest.fn().mockResolvedValue({ open: openDialog });
         await TestBed.configureTestingModule({
@@ -48,8 +52,13 @@ describe('VodMoreMenuComponent', () => {
                 },
                 {
                     provide: TmdbRuntimeService,
-                    useValue: { isEnabled: () => true },
+                    useValue: {
+                        isEnabled: () => true,
+                        appLanguage: () => 'en',
+                        apiKey: () => 'fixture-key',
+                    },
                 },
+                { provide: TmdbApiService, useValue: { searchMovie } },
             ],
         }).compileComponents();
         const translate = TestBed.inject(TranslateService);
@@ -165,12 +174,24 @@ describe('VodMoreMenuComponent', () => {
         );
         trigger().click();
         fixture.detectChanges();
-        overlay
-            .querySelector<HTMLButtonElement>(
-                '[data-test-id="tmdb-match-menu"]'
-            )!
-            .click();
+        // The click comes before the file its row asked for: the dialog asks
+        // for its titles, the row no longer does. Both in one timer: zone.js,
+        // loaded by the tests alone, hands the file over between two listeners
+        // of a click made outside a task, while the menu is still open.
+        setTimeout(() => {
+            fixture.componentInstance.rowReached({
+                id: 'tmdb-match',
+                labelKey: 'TMDB_MATCH.MENU',
+            });
+            overlay
+                .querySelector<HTMLButtonElement>(
+                    '[data-test-id="tmdb-match-menu"]'
+                )!
+                .click();
+        });
         await opened;
+        await new Promise((done) => setTimeout(done));
+        expect(searchMovie).not.toHaveBeenCalled();
         fixture.detectChanges();
         const component =
             await import('../tmdb-match-dialog/tmdb-match-dialog.component');
@@ -185,6 +206,41 @@ describe('VodMoreMenuComponent', () => {
         expect(overlay.querySelector('[role="menu"]')).toBeNull();
         expect(selected).not.toHaveBeenCalled();
     });
+
+    it.each(['pointerenter', 'focus'])(
+        'asks the first titles of the correction once, on %s of its row alone',
+        async (event) => {
+            fixture.componentRef.setInput('tmdbMatch', {
+                title: 'Synthetic Movie Alpha',
+                identity: {
+                    provider: 'stalker',
+                    playlistId: 'synthetic-source',
+                    mediaType: 'movie',
+                    itemId: '42',
+                },
+            });
+            fixture.detectChanges();
+            trigger().click();
+            fixture.detectChanges();
+            const reach = async (testId: string) => {
+                overlay
+                    .querySelector(`[data-test-id="${testId}"]`)!
+                    .dispatchEvent(new Event(event));
+                await import('../tmdb-match-dialog/tmdb-match-titles');
+                await new Promise((done) => setTimeout(done));
+            };
+            await reach('menu-copy');
+            expect(searchMovie).not.toHaveBeenCalled();
+            expect(resolveDialog).not.toHaveBeenCalled();
+            await reach('tmdb-match-menu');
+            await reach('tmdb-match-menu');
+            expect(searchMovie.mock.calls).toEqual([
+                ['Synthetic Movie Alpha', null, 'en-US', 'fixture-key'],
+            ]);
+            expect(resolveDialog).toHaveBeenCalled();
+            expect(openDialog).not.toHaveBeenCalled();
+        }
+    );
 
     it.each(['missing item', 'disabled TMDB'])(
         'ignores a stale correction action with %s',

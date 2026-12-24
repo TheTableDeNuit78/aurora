@@ -1,0 +1,13 @@
+diff --git a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
+index 4611c7b0..4ed8f077 100644
+--- a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
+@@ -398,7 +398,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
+                 .last();
+             await expect(categorie).toBeVisible({ timeout: 10_000 });
+             await categorie.tap();
+-            await expect(categorie).toHaveAttribute('aria-current', 'true');
++            await expect(page).toHaveURL(/\/live\/\d+/);
+ 
+             const chaines = page.locator('app-grid-list#live-channel-tiles');
+             const place = () =>

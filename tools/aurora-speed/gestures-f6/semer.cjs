@@ -36,7 +36,8 @@ function chaines(modele) {
     const vide = vider(modele);
     return Array.from({ length: GROUPES * PAR_GROUPE }, (_, i) => {
         const n = i + 1;
-        const name = `Chaîne ${chiffres(n, 5)}`;
+        // Never in the order of the names: « Nom (A→Z) » would change nothing on the screen (window 2, 24 Dec 2026). 7919 is prime: each number once.
+        const name = `Chaîne ${chiffres(((n * 7919) % (GROUPES * PAR_GROUPE)) + 1, 5)}`;
         const title = `Groupe ${chiffres(Math.floor(i / PAR_GROUPE) + 1, 3)}`;
         const url = `${MORTE}/${n}.ts`;
         return {

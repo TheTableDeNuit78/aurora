@@ -5,11 +5,11 @@ import { xtreamHistoryRecoveryKey } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../../database.types';
 import { setAppState } from '../playlist.operations';
 import { clearRecentlyViewed } from '../recently-viewed.operations';
+import { syncXtreamCatalog } from '../xtream-catalog-sync';
 import {
     readHistoryRecovery,
     replayRecoveredHistory,
 } from '../xtream-history-recovery';
-import { syncXtreamCatalog } from './xtream-catalog-sync-devices';
 import {
     category,
     film,

@@ -41,7 +41,7 @@ import {
 } from '../content-card/content-card-category-names';
 import {
     GridPosterArtwork,
-    drawnCardPoster,
+    tmdbPosterOf,
 } from '../grid-list/grid-poster-artwork';
 import { PosterDrawnDirective } from '../grid-list/poster-drawn.directive';
 import { FavoritesEmptyPill } from './unified-collection-favorites-empty';
@@ -335,13 +335,12 @@ export class UnifiedHistoryDaysComponent {
         const own = live
             ? (item.logo ?? item.posterUrl)
             : (item.posterUrl ?? item.logo);
-        const shown = drawnCardPoster(
-            this.artwork,
-            this.tmdbPosters,
-            { name: item.name },
-            item.contentType,
-            own ?? undefined,
-            live
+        const shown = this.artwork.shown(own ?? undefined, live, () =>
+            tmdbPosterOf(
+                this.tmdbPosters,
+                { name: item.name },
+                item.contentType
+            )
         );
         return shown ?? '';
     }
@@ -427,6 +426,11 @@ export class UnifiedHistoryDaysComponent {
         for (const playlistId of accounts) {
             if (this.askedAccounts.has(playlistId)) continue;
             this.askedAccounts.add(playlistId);
+            // The home read them at launch: « Reprendre » is there with the
+            // list, instead of pushing it down once the storage answers
+            // (5-HISTORIQUE-REPRENDRE-DES-LA-1RE-IMAGE-F3).
+            const known = playback.knownPlaybackPositions?.(playlistId);
+            if (known) this.showPositions(playlistId, known);
             void this.readAccount(playback, playlistId);
         }
     }
@@ -439,11 +443,17 @@ export class UnifiedHistoryDaysComponent {
         try {
             positions = await playback.getAllPlaybackPositions(playlistId);
         } catch {
-            // A failed read leaves this account without cards or bars; the
-            // history itself stays as it is.
+            // A failed read leaves this account's cards and bars as they
+            // are, none if none were known; the history itself stays too.
             return;
         }
-        if (this.destroyed) return;
+        if (!this.destroyed) this.showPositions(playlistId, positions);
+    }
+
+    private showPositions(
+        playlistId: string,
+        positions: readonly PlaybackPositionData[]
+    ): void {
         const index = indexHistoryPositions(positions);
         this.positionIndexes.update((indexes) =>
             new Map(indexes).set(playlistId, index)

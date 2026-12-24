@@ -14,7 +14,6 @@ import {
     linkedSignal,
     output,
     signal,
-    untracked,
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -22,6 +21,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { normalizeDateLocale } from '@iptvnator/pipes';
 import { injectTranslationTick } from '@iptvnator/services';
+import { onWallClock } from '@iptvnator/shared/epg';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -158,6 +158,7 @@ export class EpgTimelineComponent {
         nowMs: () => this.nowMs(),
         viewDayKey: () => this.viewDayKey(),
         commitDay: (dayKey) => this.commitDay(dayKey),
+        channelKey: () => this.archiveContextKey(),
         hasProgramsForDay: (dayKey) =>
             hasProgramsForDateKey(
                 this.programs(),
@@ -304,23 +305,13 @@ export class EpgTimelineComponent {
 
     constructor() {
         effect((onCleanup) => {
-            const intervalId = window.setInterval(
-                () => this.nowMs.set(Date.now()),
-                30_000
-            );
-            onCleanup(() => clearInterval(intervalId));
+            onCleanup(onWallClock(30_000, () => this.nowMs.set(Date.now())));
         });
 
         // Auto-focus the current programme whenever a channel's EPG (re)loads
         // or the ribbon (re)mounts — this is what makes selecting a channel land
-        // on "now" without the user pressing the Now button. Tracked deps are
-        // only `ribbon` + `programs`; the body runs untracked so 30s "now" ticks
-        // and zoom changes never re-trigger a jump.
-        effect(() => {
-            const scroller = this.ribbon()?.nativeElement;
-            const programs = this.programs();
-            untracked(() => this.scroll.maybeAutoFocus(scroller, programs));
-        });
+        // on "now" without the user pressing the Now button.
+        effect(() => this.scroll.followPrograms(this.programs()));
 
         effect((onCleanup) => {
             const scroller = this.ribbon()?.nativeElement;

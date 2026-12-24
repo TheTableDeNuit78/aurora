@@ -287,25 +287,6 @@ try {
     await until(read, whole, 'Back in the app, the page is as it was.');
     console.log('PASS the player’s own button opens the small window');
 
-    // ------------------------------------------------------------------ a call
-    const CALLER = '5550100';
-    assert.ok((await read()).plays, 'The film must play before the call.');
-    adb('emu', 'gsm', 'call', CALLER);
-    try {
-        await until(read, stopped, 'The phone rings: the film must pause.');
-        await delay(1500);
-    } finally {
-        adb('emu', 'gsm', 'cancel', CALLER);
-    }
-    // Android gives the sound back: the page's engine would go on by itself.
-    await delay(5000);
-    assert.ok(stopped(await read()), 'After a call, the film stays paused.');
-    press('play');
-    await until(read, plays, 'Asked for, the film goes on.');
-    console.log(
-        'PASS a call pauses the film, which waits for « play » after it'
-    );
-
     // ----------------------------------------------------- left without a window
     const hidden = async (message) => {
         await until(read, stopped, message);

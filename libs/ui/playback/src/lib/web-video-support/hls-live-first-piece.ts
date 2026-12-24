@@ -17,6 +17,10 @@ export const HLS_LIVE_FIRST_PIECE: Partial<HlsConfig> = {
     progressive: true,
     // Or it would jump forward inside the piece once the piece is all there.
     startOnSegmentBoundary: true,
+    // hls.js's own player of adverts, on even without any: when the list came
+    // before the video was open, it starts the channel again where hls.js
+    // would have, not at the place set below.
+    enableInterstitialPlayback: false,
 };
 
 /**

@@ -481,7 +481,8 @@ test.describe('Aurora: a programme that goes on past the visible lane says Â« â€
                         });
                 }
             }
-            await bringToRightEdge(page, titles[0], 'middle');
+            // The last one: the first is no longer near enough to be drawn.
+            await bringToRightEdge(page, titles[titles.length - 1], 'middle');
             await page.screenshot({
                 path: test.info().outputPath('guide-bord-droit.png'),
             });

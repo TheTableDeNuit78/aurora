@@ -1,0 +1,331 @@
+{
+ "source": "c56b24743ab22740409f1f9e77cb03c45a02921a",
+ "lots": [
+  "commit",
+  "liste-perdue.json",
+  "liste-perdue-ecran.json"
+ ],
+ "base": "845dc6ad2953d05aaed7e1ec693298048912ef45",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-back.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "liste-chaines-accueil-agrandir.png",
+    "liste-chaines-accueil-onglet.png",
+    "liste-chaines-films-agrandir.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "chaines-retour-accueil.png",
+    "chaines-retour-films.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-versions.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
+  }
+ ],
+ "fausses": [
+  {
+   "id": "liste-perdue-avant-pc",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-back.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "liste-chaines-accueil-agrandir.png"
+   ],
+   "nom": "la liste du Direct revient vide de l’Accueil, comme avant",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-back.e2e.ts",
+    "de": 151,
+    "a": 152
+   }
+  },
+  {
+   "id": "liste-perdue-avant-tel",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "chaines-retour-accueil.png"
+   ],
+   "nom": "les chaînes du téléphone repartent en haut, comme avant",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+    "de": 436,
+    "a": 437
+   }
+  },
+  {
+   "id": "liste-perdue-films-tel",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "chaines-retour-accueil.png",
+    "chaines-retour-films.png"
+   ],
+   "nom": "au retour de Films, les chaînes du téléphone s’arrêtent aux 50 premières",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+    "de": 436,
+    "a": 437
+   }
+  }
+ ],
+ "petits": {
+  "verts": [
+   "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-countries.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-labels.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.aurora-cards.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.card-menu.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.category-language.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.eager-logos.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.favorites.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.list-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.poster-twins.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.sort-posters.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.starting.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.tmdb-posters.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.unavailable.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.visible-items.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.window-edges.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.windowing.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-flight.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-initials.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-above.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-title-ids.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-anchor.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-window.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-itv-all-items.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-auto-open.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-epg-preview.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-navigation.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-scrollbar.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout-sheet.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.epg-races.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.favorites-ack.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.playback-session-key.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-refusal.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-session-failures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-start-slow-notice.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-entrance.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.back-step.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.backup-servers.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.external-ownership.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.failed-channels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.slow-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-channel-names.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scopes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.start-over.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-seen-quality.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-stream-failover.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-preview-program.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refill-limiter.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refresh-coordinator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-context-menu/channel-context-menu.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-details-dialog/channel-details-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-details-dialog/channel-details-dialog.look.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-scrollbar.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/epg-enrichment.util.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/favorites-view/favorites-view.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.look.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/groups-rail-reveal.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/recent-view/recent-view.component.spec.ts",
+   "libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "liste-perdue-1",
+    "specs": [
+     "libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.spec.ts"
+    ],
+    "tombe": "is back where it was left when its page comes back",
+    "dit": "la place n’est plus remise au retour"
+   },
+   {
+    "id": "liste-perdue-2",
+    "specs": [
+     "libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.spec.ts"
+    ],
+    "tombe": "is back where it was left when its page comes back",
+    "dit": "un défilement hors de la page efface la place gardée"
+   },
+   {
+    "id": "liste-perdue-3",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "comes back from Home and from Films on the rows it was left at",
+    "dit": "les lignes de la liste ne sont pas refaites"
+   },
+   {
+    "id": "liste-perdue-4",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "comes back from Home and from Films on the rows it was left at",
+    "dit": "Films ouvert vide la liste gardée à côté"
+   },
+   {
+    "id": "liste-perdue-5",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "comes back from Home and from Films on the rows it was left at",
+    "dit": "la même chaîne, au retour, ramène la liste sur elle"
+   },
+   {
+    "id": "liste-perdue-6",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "comes back from Home and from Films on the rows it was left at",
+    "dit": "« Chaîne suivante » du mini : la liste ne revient pas à côté d’elle"
+   },
+   {
+    "id": "liste-perdue-7",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "comes back from Home and from Films on the rows it was left at",
+    "dit": "un film du même numéro passe pour une chaîne"
+   },
+   {
+    "id": "liste-perdue-8",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "is where it was left when its page is put back in the document",
+    "dit": "les tuiles du téléphone repartent en haut"
+   },
+   {
+    "id": "liste-perdue-9",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts"
+    ],
+    "tombe": "comes back from Films on the channel playing, in the category and at the tiles it was left at",
+    "dit": "au retour de Films, les tuiles s’arrêtent aux 50 premières"
+   },
+   {
+    "id": "liste-perdue-10",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts"
+    ],
+    "tombe": "comes back from Films on the channel playing, in the category and at the tiles it was left at",
+    "dit": "la page à côté dessine les films à la place des tuiles"
+   },
+   {
+    "id": "liste-perdue-11",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts"
+    ],
+    "tombe": "comes back from Films on the channel playing, in the category and at the tiles it was left at",
+    "dit": "la catégorie de Films remonte les tuiles en haut"
+   },
+   {
+    "id": "liste-perdue-12",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts"
+    ],
+    "tombe": "comes back from Films on the channel playing, in the category and at the tiles it was left at",
+    "dit": "le chargement de Films cache les tuiles à côté"
+   },
+   {
+    "id": "liste-perdue-13",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts"
+    ],
+    "tombe": "comes back from Films on the channel playing, in the category and at the tiles it was left at",
+    "dit": "la page à côté demande la suite des films"
+   },
+   {
+    "id": "liste-perdue-14",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "comes back from Home and from Films on the rows it was left at",
+    "dit": "avec la 44, une recherche perd ses chaînes tant que Films est ouvert"
+   },
+   {
+    "id": "liste-perdue-15",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "comes back from Home and from Films on the rows it was left at",
+    "dit": "avec la 44, la recherche à côté lit les films"
+   }
+  ],
+  "formes": [
+   "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts"
+  ]
+ }
+}

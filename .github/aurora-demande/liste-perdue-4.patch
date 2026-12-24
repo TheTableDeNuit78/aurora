@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-page-return.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-page-return.ts
+index e83c3d5..8c1aa15 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-page-return.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-page-return.ts
+@@ -33,7 +33,7 @@ export function injectHeldAside<T>(read: () => T): Signal<T> {
+             value: read(),
+         }),
+         computation: (now, before) =>
+-            now.live || !before?.value.live ? now : before.value,
++            now.live || !before?.value.live || true ? now : before.value,
+     });
+     return computed(() => held().value);
+ }

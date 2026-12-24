@@ -6,7 +6,7 @@ import type { AppDatabase } from '../../database.types';
 import { addFavorite } from '../favorites.operations';
 import type { OperationControl } from '../operation-control';
 import { deletePlaylist, getAppState } from '../playlist.operations';
-import { syncXtreamCatalog } from './xtream-catalog-sync-devices';
+import { syncXtreamCatalog } from '../xtream-catalog-sync';
 import { category, film, importCatalog } from './xtream-catalog-sync-fixtures';
 
 /** As the worker's pause between two commits: other requests pass first. */

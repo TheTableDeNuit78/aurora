@@ -116,7 +116,12 @@
     padding: 0 0 16px;
     min-height: 0;
     border-bottom: 0;
-    background: var(--app-hero-page, var(--app-content-bg, #0e0e12));
+    // Its last 5px unpainted: the first row's poster lifts 4px into them
+    // under the mouse, and lost its violet line and its two top corners.
+    background: linear-gradient(
+            var(--app-hero-page, var(--app-content-bg, #0e0e12)) 0 100%
+        )
+        top / 100% calc(100% - 5px) no-repeat;
 
     .category-meta {
         position: relative;

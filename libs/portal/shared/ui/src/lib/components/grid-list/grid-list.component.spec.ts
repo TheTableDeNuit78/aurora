@@ -7,11 +7,8 @@ import { MockComponent, MockPipe } from 'ng-mocks';
 import { SettingsStore } from '@iptvnator/services';
 import { PicturesKept } from '@iptvnator/ui/components';
 import { drawnIcon, iconDrawing } from '@iptvnator/ui/icons/testing';
-import {
-    formatGridRating,
-    GridListComponent,
-    resolveGridRating,
-} from './grid-list.component';
+import { formatGridRating, resolveGridRating } from './grid-card-rating';
+import { GridListComponent } from './grid-list.component';
 import { PlaylistErrorViewComponent } from '../playlist-error-view/playlist-error-view.component';
 
 describe('grid list rating helpers', () => {

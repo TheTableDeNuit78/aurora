@@ -7,15 +7,12 @@ import {
     ScrollingModule,
 } from '@angular/cdk/scrolling';
 import {
-    afterRenderEffect,
-    AfterViewInit,
     ChangeDetectionStrategy,
     ChangeDetectorRef,
     Component,
     computed,
     effect,
     inject,
-    Injector,
     input,
     OnDestroy,
     output,
@@ -28,8 +25,14 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { EMPTY, fromEvent, merge, of, Subscription } from 'rxjs';
-import { catchError, debounceTime, filter, switchMap } from 'rxjs/operators';
+import { EMPTY, fromEvent, merge, of, Subject, Subscription } from 'rxjs';
+import {
+    catchError,
+    debounceTime,
+    filter,
+    switchMap,
+    tap,
+} from 'rxjs/operators';
 import {
     buildXtreamEpgMappingKey,
     EpgItem,
@@ -41,7 +44,6 @@ import {
     ChannelListItemComponent,
     ChannelListSkeletonComponent,
     EpgMappingDialogComponent,
-    openChannelListOnPlaying,
 } from '@iptvnator/ui/components';
 import {
     ClickedStars,
@@ -52,9 +54,13 @@ import {
     sortPortalChannelItems,
 } from '@iptvnator/portal/shared/util';
 import { EpgQueueService } from '@iptvnator/portal/xtream/data-access';
-import { FavoritesService } from '@iptvnator/portal/xtream/data-access';
+import {
+    FavoritesService,
+    XtreamSeenFavorites,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     liveChannelShownName,
+    sameLiveLines,
     sinkStreamingPlatformChannels,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
@@ -78,12 +84,22 @@ import {
     EpgRefreshCoordinator,
     xtreamCredentialsOf,
 } from './epg-refresh-coordinator.service';
+import {
+    injectListedChannels,
+    placeListByChannel,
+} from './portal-channels-list-place';
+import { ThisPcGuide } from './this-pc-guide';
 import { XtreamFavoriteMarksService } from './xtream-favorite-marks.service';
+import {
+    type LiveVersionChoice,
+    LiveVersionMenuComponent,
+} from '../live-stream-layout/live-version-menu.component';
 import {
     prepareLiveChannelSearch,
     searchLiveChannels,
 } from '../live-stream-layout/live-channel-search';
 import { injectSeenQualityText } from '../live-stream-layout/live-seen-quality';
+import { injectHeldAside } from '../live-stream-layout/live-page-return';
 
 export interface XtreamChannelListItem {
     readonly category_id?: string | number;
@@ -109,15 +125,18 @@ export interface XtreamChannelListItem {
         ChannelScrollFocusDirective,
         ChannelListItemComponent,
         ChannelListSkeletonComponent,
+        LiveVersionMenuComponent,
         MatButtonModule,
         MatIcon,
         ScrollingModule,
         TranslatePipe,
     ],
 })
-export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
+export class PortalChannelsListComponent implements OnDestroy {
     readonly playClicked = output<XtreamChannelListItem>();
     readonly playbackRequested = output<XtreamChannelListItem>();
+    /** Another version of a channel, from its menu (idea 44). */
+    readonly versionChosen = output<LiveVersionChoice>();
     readonly sortMode = input<PortalChannelSortMode>('server');
     readonly channelsOverride = input<XtreamChannelListItem[] | null>(null);
     readonly searchTermInput = input('');
@@ -145,6 +164,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
     protected readonly seenQualityText = injectSeenQualityText();
     private readonly favoritesService = inject(FavoritesService);
     private readonly favoriteMarks = inject(XtreamFavoriteMarksService);
+    private readonly seenFavorites = inject(XtreamSeenFavorites);
     private readonly epgQueueService = inject(EpgQueueService);
     private readonly route = inject(ActivatedRoute);
     private readonly runtime = inject(RuntimeCapabilitiesService);
@@ -166,23 +186,73 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
     get channelItemSize(): number {
         return this.supportsProviderEpg ? 68 : 52;
     }
-    readonly isSelectedTypeContentLoading =
-        this.xtreamStore.selectedTypeContentLoading;
+    private readonly listed = injectListedChannels(this.searchTermInput);
+    readonly isSelectedTypeContentLoading = computed(
+        () => this.listed().loading
+    );
     readonly channels = computed(() => {
         const override = this.channelsOverride();
-        if (Array.isArray(override)) {
-            return override;
-        }
-
-        return this.xtreamStore.selectItemsFromSelectedCategory() as XtreamChannelListItem[];
+        return Array.isArray(override) ? override : this.listed().items;
     });
-    readonly sortedChannels = computed(() => {
-        const mode = this.sortMode();
-        const channels = this.channels();
+    private readonly categories = computed(() => this.listed().categories);
+    private readonly term = computed(() => this.listed().term);
+    /**
+     * The store's own lines, which the fullscreen copy is handed too; held
+     * aside, as they are, while Films is open.
+     */
+    private readonly showsStoreList = computed(
+        () => this.channels() === this.listed().items
+    );
+    private readonly versionRows = injectHeldAside(
+        () => this.xtreamStore.liveVersionRows() as XtreamChannelListItem[]
+    );
+    /**
+     * A line stands at its first version's place, whichever it shows, as its
+     * tile does (idea 44): the versions are put in order, never the lines —
+     * the 4K chosen would go last.
+     */
+    readonly sortedChannels = computed(
+        () => {
+            const { oneLine, linesOf } = this.xtreamStore.liveLines();
+            if (!oneLine() || !this.showsStoreList())
+                return this.inOrder(this.channels());
+            if (this.sortMode() === 'server') return this.channels();
+            // Direct's own search may be on while the panel's field is empty.
+            const searched = !!this.xtreamStore.categorySearchTerm().trim();
+            return linesOf(this.searchedChannels(), {
+                searched,
+            }) as XtreamChannelListItem[];
+        },
+        { equal: sameLiveLines }
+    );
+    /**
+     * Idea 44: every version of them, for the search — « canal 4k » finds the
+     * 4K under its line.
+     */
+    private readonly searchedChannels = computed(() =>
+        this.inOrder(
+            this.showsStoreList() ? this.versionRows() : this.channels()
+        )
+    );
+    readonly filteredChannels = computed(() => {
+        const term = this.term();
+        if (!term.trim()) {
+            prepareLiveChannelSearch(this.searchedChannels);
+            return this.sortedChannels();
+        }
+        // The sorted list is folded once, not at each letter (3R-FILTRES-PLI-LENTEUR-F5).
+        return this.xtreamStore
+            .liveLines()
+            .linesOf(searchLiveChannels(this.searchedChannels(), term), {
+                searched: true,
+            }) as XtreamChannelListItem[];
+    });
+
+    private inOrder(channels: XtreamChannelListItem[]) {
         // A-Z reads the name as the row writes it, frames off (idea 7).
         const sorted = sortPortalChannelItems(
             channels,
-            mode,
+            this.sortMode(),
             liveChannelShownName
         );
         // The platforms' channels stay last, as in the grid (C84 A); inside
@@ -190,19 +260,9 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         // store list, so it keeps the same order.
         return sinkStreamingPlatformChannels(
             sorted,
-            this.xtreamStore.getCategoriesBySelectedType()
+            this.categories()
         ) as XtreamChannelListItem[];
-    });
-    readonly filteredChannels = computed(() => {
-        const term = this.searchTermInput();
-        const channels = this.sortedChannels();
-        if (!term.trim()) {
-            prepareLiveChannelSearch(channels);
-            return channels;
-        }
-        // The sorted list is folded once, not at each letter (3R-FILTRES-PLI-LENTEUR-F5).
-        return searchLiveChannels(channels, term) as XtreamChannelListItem[];
-    });
+    }
 
     favorites = new Map<string, boolean>();
     private readonly clickedStars = new ClickedStars();
@@ -222,7 +282,22 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
      */
     private readonly epgRefill = inject(EpgRefillLimiter);
 
+    /** What this PC knows of the rows on screen, before the provider. */
+    private readonly thisPcGuide = new ThisPcGuide<XtreamChannelListItem>({
+        queue: this.epgQueueService,
+        playlistId: () =>
+            this.supportsProviderEpg
+                ? (this.xtreamStore.currentPlaylist()?.id ?? null)
+                : null,
+        onScreen: () => this.visibleChannelsNow(),
+        entryOf: (channel, playlistId) => this.epgEntryFor(channel, playlistId),
+        lacks: (streamId) => this.lacksProgram(streamId),
+        show: (programs) => this.showPrograms(programs),
+        failed: (error) => this.logger.warn('Guide of this PC not read', error),
+    });
+
     readonly viewport = viewChild(CdkVirtualScrollViewport);
+    private readonly pane = viewChild(ChannelScrollFocusDirective);
 
     private subscriptions = new Subscription();
     private readonly settingsStore = inject(SettingsStore);
@@ -259,91 +334,12 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
             untracked(() => this.repickPreviewsForOffsetChange());
         });
 
-        let appliedReveal = -1;
-        // A filtered-out viewport is recreated on reveal. CDK attaches its
-        // scroll strategy in a microtask after rendering; align on the next
-        // frame so scrollToIndex cannot silently run before that attachment.
-        afterRenderEffect((onCleanup) => {
-            const request = this.revealRequest();
-            const viewport = this.viewport();
-            const channels = this.filteredChannels();
-            if (!request || !viewport || appliedReveal === request.sequence)
-                return;
-            const index = channels.findIndex(
-                (item) => item.xtream_id === request.channelId
-            );
-            if (index < 0) return;
-            const frame = requestAnimationFrame(() => {
-                if (
-                    this.revealRequest()?.sequence !== request.sequence ||
-                    this.viewport() !== viewport
-                )
-                    return;
-                appliedReveal = request.sequence;
-                viewport.checkViewportSize();
-                viewport.scrollToIndex(index, 'auto');
-                viewport.elementRef.nativeElement.focus({
-                    preventScroll: true,
-                });
-            });
-            onCleanup(() => cancelAnimationFrame(frame));
-        });
-
-        const selectedChannelId = computed(() =>
-            Number(
-                (
-                    this.xtreamStore.selectedItem() as XtreamChannelListItem | null
-                )?.xtream_id
-            )
-        );
-        const injector = inject(Injector);
-        effect(() => {
-            const selectedId = selectedChannelId();
-            const viewport = this.viewport();
-
-            if (!viewport || !Number.isFinite(selectedId) || selectedId <= 0) {
-                return;
-            }
-
-            const filteredChannels = untracked(() => this.filteredChannels());
-            const selectedIndex = filteredChannels.findIndex(
-                (item) => Number(item.xtream_id) === selectedId
-            );
-            if (selectedIndex < 0) {
-                return;
-            }
-
-            // Just born with the channel, the list is not the CDK's yet: a
-            // `scrollToIndex` would go nowhere. Asked to show the channel, it
-            // opens on that very row, where the reveal above lands next.
-            if (viewport.getRenderedRange().end === 0) {
-                const reveal = untracked(this.revealRequest);
-                const revealing = !!reveal && reveal.sequence !== appliedReveal;
-                openChannelListOnPlaying(
-                    viewport,
-                    {
-                        playing: selectedIndex,
-                        rows: filteredChannels.length,
-                        rowHeight: this.channelItemSize,
-                        rowsAbove: revealing ? 0 : undefined,
-                    },
-                    injector
-                );
-                return;
-            }
-
-            const top = viewport.measureScrollOffset();
-            const rowTop = selectedIndex * this.channelItemSize;
-            if (
-                rowTop >= top &&
-                rowTop + this.channelItemSize <=
-                    top + viewport.getViewportSize()
-            ) {
-                // Even a smooth scroll to the current offset can cancel the
-                // user's first keyboard scroll after a pointer selection.
-                return;
-            }
-            viewport.scrollToIndex(selectedIndex, 'smooth');
+        placeListByChannel({
+            viewport: this.viewport,
+            pane: this.pane,
+            channels: this.filteredChannels,
+            revealRequest: this.revealRequest,
+            rowHeight: () => this.channelItemSize,
         });
 
         effect(() => {
@@ -368,6 +364,8 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
 
             this.applyProgram(selectedItem.xtream_id, program);
         });
+
+        this.followRowsOnScreen();
     }
 
     trackBy(_index: number, item: XtreamChannelListItem | XtreamItem) {
@@ -389,6 +387,11 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
 
         const playlist = this.xtreamStore.currentPlaylist();
         if (playlist) {
+            // The stars known already, in the list's first image
+            // (5-DIRECT-ETOILES-RETOUR-VIDES-F3); the base is read behind.
+            this.seenFavorites
+                .of(playlist.id, 'live')
+                ?.ids.forEach((id) => this.favorites.set(`live:${id}`, true));
             this.subscriptions.add(
                 merge(
                     of(null),
@@ -398,11 +401,21 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
                     )
                 )
                     .pipe(
-                        switchMap(() =>
-                            this.favoritesService
-                                .getFavorites(playlist.id)
-                                .pipe(catchError(() => EMPTY))
-                        )
+                        switchMap(() => {
+                            const stamp = this.seenFavorites.stamp();
+                            return this.favoritesService
+                                .getFavorites(playlist.id, false)
+                                .pipe(
+                                    tap((items) =>
+                                        this.seenFavorites.keepRead(
+                                            playlist.id,
+                                            items,
+                                            stamp
+                                        )
+                                    ),
+                                    catchError(() => EMPTY)
+                                );
+                        })
                     )
                     .subscribe((favorites) => {
                         this.favorites.clear();
@@ -434,7 +447,6 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         }
 
         if (this.runtime.supportsProviderEpg) {
-            this.showCachedProgramsBeforeFirstRender();
             this.subscriptions.add(
                 this.epgQueueService.epgResult$.subscribe(
                     ({ streamId, items }) => {
@@ -462,25 +474,63 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         }
     }
 
-    ngAfterViewInit() {
-        const vp = this.viewport();
-        if (
-            this.runtime.supportsProviderEpg &&
-            vp &&
-            this.xtreamStore.selectedContentType() === 'live'
-        ) {
-            this.subscriptions.add(
-                vp.renderedRangeStream
-                    .pipe(debounceTime(300))
-                    .subscribe((range) => {
-                        const visibleChannels = this.filteredChannels().slice(
-                            range.start,
-                            range.end
-                        );
-                        this.loadEpgForVisibleChannels(visibleChannels);
-                    })
+    /**
+     * The programmes follow the rows as they come on screen: what this PC
+     * knows of them shows at once, and the provider, which bans a client that
+     * asks too much, is asked once the list has stood still for 300 ms. Both
+     * used to wait for that (5-DIRECT-LIGNES-PROGRAMME-300-MS-F6).
+     */
+    private followRowsOnScreen(): void {
+        const moved$ = new Subject<void>();
+        const isLive = () => this.xtreamStore.selectedContentType() === 'live';
+        this.subscriptions.add(() => this.thisPcGuide.stop());
+        this.subscriptions.add(
+            moved$.subscribe(() =>
+                // The move may come from an effect, which must not track it.
+                untracked(() => {
+                    if (isLive()) this.thisPcGuide.follow();
+                })
+            )
+        );
+        this.subscriptions.add(
+            moved$.pipe(debounceTime(300)).subscribe(() => {
+                this.thisPcGuide.rested();
+                if (isLive()) {
+                    this.loadEpgForVisibleChannels(this.visibleChannelsNow());
+                }
+            })
+        );
+        effect((onCleanup) => {
+            // The viewport only speaks when its index range changes: other
+            // channels under the same range, or a viewport born again after a
+            // search with no result, are heard here.
+            this.filteredChannels();
+            const ranges = this.viewport()?.renderedRangeStream.subscribe(() =>
+                moved$.next()
             );
+            moved$.next();
+            onCleanup(() => ranges?.unsubscribe());
+        });
+    }
+
+    /** All of them in one render, and none over a programme still on. */
+    private showPrograms(programs: ReadonlyMap<number, EpgItem[]>): boolean {
+        let changed = false;
+        for (const [streamId, items] of programs) {
+            if (!this.lacksProgram(streamId)) continue;
+            const program = this.pickProgramFor(streamId, items);
+            if (!program) continue;
+            this.setProgram(streamId, program);
+            changed = true;
         }
+        if (changed) this.cdr.markForCheck();
+        return changed;
+    }
+
+    /** Nothing under its row yet, or a programme that is over. */
+    private lacksProgram(streamId: number): boolean {
+        const shown = this.epgPrograms.get(streamId);
+        return !shown || hasEpgProgramEnded(shown, this.epgClockMs());
     }
 
     /**
@@ -559,47 +609,12 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
                 continue;
             }
 
-            if (!this.epgPrograms.has(channel.xtream_id)) {
+            if (this.lacksProgram(channel.xtream_id)) {
                 uncachedChannels.push(channel);
             }
         }
 
         this.requestEpgFor(uncachedChannels, channels);
-    }
-
-    /**
-     * A list born next to a channel that has just started (the Live sidebar
-     * only exists while a stream plays, `live-stream-layout.component.ts`)
-     * renders its rows with the programme the EPG queue already holds. Until
-     * now they stayed bare until the range debounce of `ngAfterViewInit`
-     * (300 ms) reached `loadEpgForVisibleChannels`, which then redrew each of
-     * them — so how much of that redraw landed before the video played hung
-     * on the machine's speed (5-10, J3).
-     *
-     * Cache reads only: `getCached` is a synchronous map lookup, so nothing
-     * is requested here; the rows with no cached guide still wait for that
-     * debounce, as before. Called from `ngOnInit`, before the first render,
-     * so the rows are created with their programme instead of redrawn.
-     */
-    private showCachedProgramsBeforeFirstRender(): void {
-        if (
-            !this.supportsProviderEpg ||
-            !this.xtreamStore.currentPlaylist() ||
-            this.xtreamStore.selectedContentType() !== 'live'
-        ) {
-            return;
-        }
-
-        const now = this.epgClockMs();
-        for (const channel of this.filteredChannels()) {
-            if (this.epgPrograms.has(channel.xtream_id)) continue;
-            const cached = this.epgQueueService.getCached(channel.xtream_id);
-            if (cached === null) continue;
-            const previewProgram = pickEpgPreviewItem(cached, now);
-            if (previewProgram) {
-                this.setProgram(channel.xtream_id, previewProgram);
-            }
-        }
     }
 
     /**
@@ -609,13 +624,13 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
      * re-entered.
      *
      * A programme that is still on air only has its progress bar moved: no
-     * cache read, no request. Once it ends the row is re-picked from the
-     * queue's cache, and a cache holding nothing on air or upcoming is
-     * dropped so the next fetch can refill it. A finished programme is never
-     * re-applied — it would keep presenting itself as current, and the
-     * earliest-item fallback used for a first paint could even move the row
-     * backwards. What is on screen stays there until a replacement arrives,
-     * so a refreshing row never blanks out.
+     * cache read, no request. Once it ends the row is re-picked from what
+     * the queue heard last, however old, and a cache holding nothing on air
+     * or upcoming is dropped so the next fetch can refill it. A finished
+     * programme is never re-applied — it would keep presenting itself as
+     * current, and the earliest-item fallback used for a first paint could
+     * even move the row backwards. What is on screen stays there until a
+     * replacement arrives, so a refreshing row never blanks out.
      *
      * Deciding all this costs nothing but local state, so every mounted list
      * does it for itself; what it cannot do alone is ASK, which is why the
@@ -643,16 +658,16 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
             }
 
             const cached = this.epgQueueService.getCached(streamId);
+            const replacement = pickAiringOrUpcomingEpgItem(
+                cached ?? this.epgQueueService.recall(streamId) ?? [],
+                now
+            );
+            if (replacement) this.applyProgram(streamId, replacement);
             if (cached === null) {
                 staleChannels.push(channel);
                 continue;
             }
-
-            const replacement = pickAiringOrUpcomingEpgItem(cached, now);
-            if (replacement) {
-                this.applyProgram(streamId, replacement);
-                continue;
-            }
+            if (replacement) continue;
 
             if (cached.length === 0) {
                 // The provider has nothing for this channel and said so; that
@@ -689,7 +704,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
             // anything outside the visible set it was last handed.
             visibleStreamIds: channels.map((channel) => channel.xtream_id),
             staleEntries: staleChannels.map((channel) =>
-                epgQueueEntryFor(channel, playlist.id)
+                this.epgEntryFor(channel, playlist.id)
             ),
         };
     }
@@ -705,12 +720,19 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         visibleChannels: XtreamChannelListItem[]
     ): void {
         const playlist = this.xtreamStore.currentPlaylist();
-        if (!playlist || channels.length === 0) return;
+        if (!playlist) return;
+        // A row this PC's guide already serves still wants its provider's.
+        const wanted =
+            channels.length > 0 ||
+            visibleChannels.some(({ xtream_id }) =>
+                this.epgQueueService.awaitsProvider(xtream_id)
+            );
+        if (!wanted) return;
 
         this.epgQueueService
             .enqueue(
                 channels.map((channel) =>
-                    epgQueueEntryFor(channel, playlist.id)
+                    this.epgEntryFor(channel, playlist.id)
                 ),
                 new Set(visibleChannels.map((channel) => channel.xtream_id)),
                 xtreamCredentialsOf(playlist)
@@ -720,6 +742,15 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
                 // of the username and password.
                 this.logger.warn('EPG enqueue failed', error);
             });
+    }
+
+    /** Idea 44: a version without a guide asks for its sister's. */
+    private epgEntryFor(channel: XtreamChannelListItem, playlistId: string) {
+        return epgQueueEntryFor(
+            channel,
+            playlistId,
+            this.xtreamStore.liveLines().guideLenderOf(channel)
+        );
     }
 
     private updateProgramProgress(streamId: number, program: EpgProgram) {
@@ -732,7 +763,18 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         this.currentProgramsProgress.set(streamId, progress);
     }
 
-    toggleFavorite(event: Event, item: XtreamChannelListItem) {
+    /** « FHD », the button of the row's versions; null for a single one. */
+    protected versionOf(item: XtreamChannelListItem): string | null {
+        return this.xtreamStore.liveLines().qualityOf(item);
+    }
+
+    /** A line's star is the one of its version that has it (idea 44). */
+    private starredOf(line: XtreamChannelListItem): XtreamChannelListItem {
+        return this.xtreamStore.liveLines().starredOf(line);
+    }
+
+    toggleFavorite(event: Event, line: XtreamChannelListItem) {
+        const item = this.starredOf(line);
         event.stopPropagation();
         const playlistId = this.xtreamStore.currentPlaylist()?.id;
         if (!playlistId) {
@@ -741,7 +783,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
 
         const favoriteKey = this.favoriteKeyFor(item);
         const contentType = this.getContentTypeForItem(item);
-        const starred = !this.isFavoriteShown(item);
+        const starred = !this.isFavorite(item);
         const over = this.clickedStars.click(favoriteKey, starred);
 
         void this.xtreamStore
@@ -771,7 +813,11 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
             .catch(() => undefined);
     }
 
-    protected isFavoriteShown(item: XtreamChannelListItem): boolean {
+    protected isFavoriteShown(line: XtreamChannelListItem): boolean {
+        return this.isFavorite(this.starredOf(line));
+    }
+
+    private isFavorite(item: XtreamChannelListItem): boolean {
         const key = this.favoriteKeyFor(item);
         return this.clickedStars.shown(key) ?? this.favorites.get(key) ?? false;
     }

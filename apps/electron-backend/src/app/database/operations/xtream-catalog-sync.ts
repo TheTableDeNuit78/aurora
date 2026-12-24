@@ -2,11 +2,14 @@ import { and, eq, inArray } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import type { XtreamCatalogSyncResult } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
+import { CONTENT_ROWS_PER_TRANSACTION } from './catalog-deletion';
 import { insertCategoriesWithChoices } from './category-visibility';
 import {
     normalizeXtreamCategories,
     type XtreamCategoryInput,
 } from './category.operations';
+import { contentPatchWriter, type ContentPatch } from './content-patch-writer';
+import { toXtreamContentValue } from './content.operations';
 import {
     reconcileCompletedFavoriteCatalog,
     reconcileFavoriteIdentity,
@@ -18,12 +21,7 @@ import {
 } from './operation-control';
 import { getAppState } from './playlist.operations';
 import {
-    titlesInMemory,
-    type SyncType,
-    type XtreamIncomingTitles,
-} from './xtream-catalog-difference';
-import {
-    importTitlesFirst,
+    importXtreamCatalogFirst,
     isNeverImportedStatus,
 } from './xtream-catalog-first-import';
 import { emptyResult, newestAddedIds } from './xtream-catalog-sync-result';
@@ -34,6 +32,13 @@ import {
     followReplacedTitles,
     planReplacedTitles,
 } from './xtream-replaced-titles';
+import {
+    normalizeXtreamContentValues,
+    writeXtreamContentValues,
+    type XtreamContentValue,
+} from './xtream-content-operation-steps';
+
+type SyncType = 'live' | 'movie' | 'series';
 
 /**
  * R5 (C207 b, Hugo, 29 Nov 2026): the catalog updated by difference, never
@@ -48,8 +53,128 @@ export const XTREAM_SYNC_MIN_KEPT_SHARE = 0.8;
 /** Below this many rows, a smaller list is applied as it is. */
 export const XTREAM_SYNC_SHRINK_FLOOR = 50;
 
+/** The columns the provider's lists give, compared and written. */
+const providerColumns = {
+    id: schema.content.id,
+    categoryId: schema.content.categoryId,
+    xtreamId: schema.content.xtreamId,
+    title: schema.content.title,
+    rating: schema.content.rating,
+    added: schema.content.added,
+    posterUrl: schema.content.posterUrl,
+    backdropUrl: schema.content.backdropUrl,
+    epgChannelId: schema.content.epgChannelId,
+    tvArchive: schema.content.tvArchive,
+    tvArchiveDuration: schema.content.tvArchiveDuration,
+    directSource: schema.content.directSource,
+};
+
+type KeptRow = {
+    id: number;
+    categoryId: number;
+    xtreamId: number;
+    title: string;
+    rating: string | null;
+    added: string | null;
+    posterUrl: string | null;
+    backdropUrl: string | null;
+    epgChannelId: string | null;
+    tvArchive: number | null;
+    tvArchiveDuration: number | null;
+    directSource: string | null;
+};
+
 // Moved out for the file's length (3B-COMPTE-NEUF-PREPARE), still given here.
 export { emptyResult };
+
+/**
+ * What the provider's row changes in the kept one, or null. A new title may
+ * name another work (C145 d1): what was resolved for the old one (its TMDB
+ * id, year, original title and a film's backdrop) is dropped with it, to be
+ * resolved again when its sheet opens.
+ */
+export function xtreamProviderPatch(
+    row: KeptRow,
+    value: XtreamContentValue,
+    type: SyncType
+): ContentPatch | null {
+    const patch: ContentPatch = {};
+    if (row.categoryId !== value.categoryId)
+        patch.categoryId = value.categoryId;
+    if (row.title !== value.title) {
+        patch.title = value.title;
+        patch.tmdbId = null;
+        patch.releaseYear = null;
+        patch.originalTitle = null;
+        if (type === 'movie') patch.backdropUrl = null;
+    }
+    if ((row.rating ?? '') !== value.rating) patch.rating = value.rating;
+    if ((row.added ?? '') !== value.added) patch.added = value.added;
+    if ((row.posterUrl ?? '') !== value.posterUrl)
+        patch.posterUrl = value.posterUrl;
+    // A series' list backdrop (H26 4-8); without one, the account's fill keeps its own.
+    if (
+        type === 'series' &&
+        value.backdropUrl &&
+        row.backdropUrl !== value.backdropUrl
+    )
+        patch.backdropUrl = value.backdropUrl;
+    if (type === 'live') {
+        if (row.epgChannelId !== (value.epgChannelId ?? null))
+            patch.epgChannelId = value.epgChannelId ?? null;
+        if (row.tvArchive !== (value.tvArchive ?? null))
+            patch.tvArchive = value.tvArchive ?? null;
+        if (row.tvArchiveDuration !== (value.tvArchiveDuration ?? null))
+            patch.tvArchiveDuration = value.tvArchiveDuration ?? null;
+        if (row.directSource !== (value.directSource ?? null))
+            patch.directSource = value.directSource ?? null;
+    }
+    return Object.keys(patch).length > 0 ? patch : null;
+}
+
+/**
+ * Pairs the provider's rows with the kept ones: first on their category and
+ * id, then, for what is left, on the id alone (a film moved to another
+ * category keeps its row). A provider id listed twice in one category counts
+ * once, as the import keeps it.
+ */
+export function pairXtreamRows(kept: KeptRow[], values: XtreamContentValue[]) {
+    const keyOf = (categoryId: number, xtreamId: number) =>
+        `${categoryId}:${xtreamId}`;
+    const keptByKey = new Map(
+        kept.map((row) => [keyOf(row.categoryId, row.xtreamId), row])
+    );
+    const incoming = new Map<string, XtreamContentValue>();
+    for (const value of values) {
+        const key = keyOf(value.categoryId, value.xtreamId);
+        if (!incoming.has(key)) incoming.set(key, value);
+    }
+    const pairs: Array<{ row: KeptRow; value: XtreamContentValue }> = [];
+    const unpaired: XtreamContentValue[] = [];
+    for (const [key, value] of incoming) {
+        const row = keptByKey.get(key);
+        if (row) {
+            pairs.push({ row, value });
+            keptByKey.delete(key);
+        } else {
+            unpaired.push(value);
+        }
+    }
+    const leftByXtreamId = new Map<number, KeptRow[]>();
+    for (const row of keptByKey.values()) {
+        const rows = leftByXtreamId.get(row.xtreamId) ?? [];
+        rows.push(row);
+        leftByXtreamId.set(row.xtreamId, rows);
+    }
+    const added: XtreamContentValue[] = [];
+    for (const value of unpaired) {
+        const row = leftByXtreamId.get(value.xtreamId)?.shift();
+        if (row) pairs.push({ row, value });
+        else added.push(value);
+    }
+    const removed = [...leftByXtreamId.values()].flat();
+    return { pairs, added, removed, incomingCount: incoming.size };
+}
 
 /**
  * The daily update of one content type of one Xtream account (R5). Nothing is
@@ -63,15 +188,19 @@ export { emptyResult };
  * `acceptShrunk` (C221 c, Hugo, 30 Nov 2026: « Fais-le c. »): Hugo clicked
  * « Appliquer quand même » in the refusal of « Rafraîchir »; the short list
  * applies. Only that guard is lifted: an empty list still changes nothing.
+ *
+ * `apart` (5-ACTUALISER-CATALOGUE-A-PART-F3): run beside the app's worker, in
+ * one of its own. A first import never is: its single transaction would keep
+ * a star or a position waiting past SQLite's patience.
  */
-export async function applyXtreamCatalog(
+export async function syncXtreamCatalog(
     db: AppDatabase,
     playlistId: string,
     type: SyncType,
     categories: XtreamCategoryInput[],
-    titles: XtreamIncomingTitles,
+    streams: Array<Record<string, unknown>>,
     control?: OperationControl,
-    options: { readonly acceptShrunk?: boolean } = {}
+    options: { readonly acceptShrunk?: boolean; readonly apart?: boolean } = {}
 ): Promise<XtreamCatalogSyncResult> {
     const dbType = type === 'movie' ? 'movies' : type;
     const status = await getAppState(
@@ -95,25 +224,45 @@ export async function applyXtreamCatalog(
             )
         )
         .all();
+    const kept = db
+        .select(providerColumns)
+        .from(schema.content)
+        .innerJoin(
+            schema.categories,
+            eq(schema.content.categoryId, schema.categories.id)
+        )
+        .where(
+            and(
+                eq(schema.categories.playlistId, playlistId),
+                eq(schema.categories.type, dbType),
+                eq(schema.content.type, type)
+            )
+        )
+        .all() as KeptRow[];
     // 3B-COMPTE-NEUF-PREPARE: a catalog no import ever filled — an account
     // restored by its backup, added by the phone, or taken back from a copy
     // with the titles of his favorites alone — is written whole, here.
     if (
         isNeverImportedStatus(status) &&
-        !(await hasCatalogTitles(db, playlistId, type))
+        (kept.length === 0 || !(await hasCatalogTitles(db, playlistId, type)))
     ) {
-        const written = await importTitlesFirst(
+        // Emptied since `canSyncCatalogApart`: the next update imports it.
+        if (options.apart) return emptyResult('not-imported');
+        const written = await importXtreamCatalogFirst(
             db,
             playlistId,
             type,
             categories,
-            titles,
+            streams,
             control
         );
         return written
             ? { ...emptyResult(), ...written }
             : emptyResult('not-imported');
     }
+    if (keptCategories.length === 0 || kept.length === 0)
+        return emptyResult('not-imported');
+
     // In the provider's order; a category listed twice counts once, the first.
     const incomingCategories = new Map<
         number,
@@ -126,27 +275,42 @@ export async function applyXtreamCatalog(
     ))
         if (!incomingCategories.has(category.xtreamId))
             incomingCategories.set(category.xtreamId, category);
+    if (incomingCategories.size === 0 || !streams?.length)
+        return emptyResult('empty');
+
+    // New categories get a stand-in id until they are written.
     const keptByXtreamId = new Map(
         keptCategories.map((category) => [category.xtreamId, category])
     );
     const newCategories = [...incomingCategories.values()].filter(
         (category) => !keptByXtreamId.has(category.xtreamId)
     );
-    const difference = titles.compare(
-        [...incomingCategories.keys()].map((xtreamId) => ({
-            id: keptByXtreamId.get(xtreamId)?.id,
-            xtreamId,
-        }))
+    const standIn = new Map(
+        newCategories.map((category, at) => [category.xtreamId, -(at + 1)])
     );
-    if (!difference) return emptyResult('not-imported');
-    const { keptCount, incomingCount, removed } = difference;
-    if (incomingCount === 0) return emptyResult('empty');
+    const categoryIds = [...incomingCategories.values()].map((category) => ({
+        id:
+            keptByXtreamId.get(category.xtreamId)?.id ??
+            (standIn.get(category.xtreamId) as number),
+        xtreamId: category.xtreamId,
+    }));
+    const values = normalizeXtreamContentValues(
+        streams,
+        type,
+        categoryIds,
+        toXtreamContentValue
+    );
+    const { pairs, added, removed, incomingCount } = pairXtreamRows(
+        kept,
+        values
+    );
     if (
-        !options.acceptShrunk &&
-        keptCount >= XTREAM_SYNC_SHRINK_FLOOR &&
-        incomingCount < keptCount * XTREAM_SYNC_MIN_KEPT_SHARE
+        incomingCount === 0 ||
+        (!options.acceptShrunk &&
+            kept.length >= XTREAM_SYNC_SHRINK_FLOOR &&
+            incomingCount < kept.length * XTREAM_SYNC_MIN_KEPT_SHARE)
     )
-        return emptyResult('shrunk');
+        return emptyResult(incomingCount === 0 ? 'empty' : 'shrunk');
 
     const result = emptyResult();
     const favoritesOfType = and(
@@ -157,13 +321,7 @@ export async function applyXtreamCatalog(
     reconcileFavoriteIdentity(db, favoritesOfType);
     // Idea 126: his titles the provider now has under another number, while
     // the kept rows still name them.
-    const replaced = planReplacedTitles(
-        db,
-        playlistId,
-        type,
-        difference.kept,
-        difference.incoming
-    );
+    const replaced = planReplacedTitles(db, playlistId, type, kept, values);
 
     // 1. Categories: the new ones (their hidden choice kept), then names.
     if (newCategories.length > 0) {
@@ -171,7 +329,7 @@ export async function applyXtreamCatalog(
         db.transaction((tx) =>
             insertCategoriesWithChoices(tx, playlistId, [...newCategories])
         );
-        difference.placeNewCategories(
+        const written = new Map(
             db
                 .select({
                     id: schema.categories.id,
@@ -189,7 +347,17 @@ export async function applyXtreamCatalog(
                     )
                 )
                 .all()
+                .map((category) => [category.xtreamId, category.id])
         );
+        const realId = new Map(
+            [...standIn].map(([xtreamId, id]) => [
+                id,
+                written.get(xtreamId) as number,
+            ])
+        );
+        for (const value of values)
+            if (value.categoryId < 0)
+                value.categoryId = realId.get(value.categoryId) as number;
         result.categoriesAdded = newCategories.length;
     }
     const renamed = keptCategories.filter((category) => {
@@ -241,13 +409,28 @@ export async function applyXtreamCatalog(
     result.removed = removed.length;
     if (historyKept > 0) result.historyKept = historyKept;
 
-    // 3. The rows changed: the provider's columns only.
-    const { updated, renamed: renamedTitles } =
-        await difference.writeChanged(control);
-    result.updated = updated;
+    // 3. The rows changed: the provider's columns only, one prepared
+    // statement per set of columns (3R-ACTUALISER-PREPARE-PAR-LIGNE-REGRESSION-F1).
+    const renamedTitles: number[] = [];
+    const patches = pairs.flatMap(({ row, value }) => {
+        const patch = xtreamProviderPatch(row, value, type);
+        if (patch?.title !== undefined) renamedTitles.push(row.xtreamId);
+        return patch ? [{ id: row.id, patch }] : [];
+    });
+    const writePatch = contentPatchWriter(db);
+    for (const chunk of chunkValues(
+        patches,
+        control?.rowsPerTransaction ?? CONTENT_ROWS_PER_TRANSACTION
+    )) {
+        await checkpointOperation(control);
+        db.transaction(() => {
+            for (const { id, patch } of chunk) writePatch(id, patch);
+        });
+    }
+    result.updated = patches.length;
 
     // 4. The new rows, as an import writes them.
-    const added = await difference.writeAdded(control);
+    if (added.length > 0) await writeXtreamContentValues(db, added, control);
     result.added = added.length;
     // The « Nouveautés » page reads them (3R-NOUVEAUTES-ECRAN); a channel never.
     if (type !== 'live' && added.length > 0)
@@ -283,25 +466,4 @@ export async function applyXtreamCatalog(
         'completed'
     );
     return result;
-}
-
-/** From the provider's list whole in memory, as the PC reads it. */
-export function syncXtreamCatalog(
-    db: AppDatabase,
-    playlistId: string,
-    type: SyncType,
-    categories: XtreamCategoryInput[],
-    streams: Array<Record<string, unknown>>,
-    control?: OperationControl,
-    options: { readonly acceptShrunk?: boolean } = {}
-): Promise<XtreamCatalogSyncResult> {
-    return applyXtreamCatalog(
-        db,
-        playlistId,
-        type,
-        categories,
-        titlesInMemory(db, playlistId, type, streams),
-        control,
-        options
-    );
 }

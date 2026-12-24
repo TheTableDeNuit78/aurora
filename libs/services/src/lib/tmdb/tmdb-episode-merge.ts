@@ -4,6 +4,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { episodeOwnName } from '@iptvnator/shared/m3u-utils';
 import { tmdbStillUrl } from './tmdb-config';
+import { shownOverview } from './tmdb-overview-merge';
 import { TmdbEpisode } from './tmdb.types';
 import { isGenericEpisodeTitle } from '@iptvnator/shared/tmdb';
 
@@ -87,7 +88,9 @@ export function mergeEpisodesWithTmdb(
                     : episode.title,
             info: {
                 ...info,
-                ...(tmdb.overview?.trim() ? { plot: tmdb.overview } : {}),
+                ...(tmdb.overview?.trim()
+                    ? { plot: shownOverview(tmdb, info.plot ?? '') }
+                    : {}),
                 ...(still ? { movie_image: still } : {}),
                 releasedate: info.releasedate || (tmdb.air_date ?? ''),
                 // Most Stalker portals send no runtime; TMDB's fills the

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/channel-scroll-focus/detour-scroll.ts b/libs/ui/components/src/lib/channel-scroll-focus/detour-scroll.ts
+index f26eaeb..8a04590 100644
+--- a/libs/ui/components/src/lib/channel-scroll-focus/detour-scroll.ts
++++ b/libs/ui/components/src/lib/channel-scroll-focus/detour-scroll.ts
+@@ -39,7 +39,6 @@ export function keepScrollThroughDetour(
+             left: () => (aside = true),
+             returned: () => {
+                 aside = false;
+-                pane.scrollTop = top;
+                 back();
+             },
+         });

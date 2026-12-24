@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts b/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts
+index 82ed123..4271132 100644
+--- a/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts
++++ b/libs/ui/components/src/lib/channel-scroll-focus/channel-scroll-focus.directive.ts
+@@ -102,7 +102,7 @@ export class ChannelScrollFocusDirective {
+      * list. Its height is read again too: a window resized meanwhile had none.
+      */
+     readonly detour = keepScrollThroughDetour(this.host.nativeElement, () =>
+-        this.rows?.checkViewportSize()
++        undefined
+     );
+ 
+     constructor() {

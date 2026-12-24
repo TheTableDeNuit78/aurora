@@ -634,8 +634,9 @@ describe('VodDetailsRouteComponent', () => {
         };
 
         fixture.detectChanges();
-        expect(button('vod-download-start')?.textContent).toContain(
-            'DOWNLOADS.TO_PC'
+        // Its name whole under its round: the long one is its tooltip.
+        expect(button('vod-download-start')?.textContent?.trim()).toBe(
+            'DOWNLOADS.TO_PC_SHORT'
         );
         await press('vod-download-start');
         await press('vod-download-start');
@@ -655,10 +656,17 @@ describe('VodDetailsRouteComponent', () => {
         comes('downloading', 43);
         expect(chip()).toBe('DOWNLOADS.PC_DOWNLOADING');
         expect(button('vod-download-start')).toBeNull();
+        // A round with its name, as the row's others; no ring of its own.
+        const named = () =>
+            button('vod-download-progress')?.textContent?.trim();
+        expect(host.querySelector('.download-ring')).toBeNull();
+        expect(named()).toBe('DOWNLOADS.PAUSE');
         await press('vod-download-progress');
         expect(pause.mock.calls).toEqual([[18]]);
         comes('paused', 43);
         expect(chip()).toBe('DOWNLOADS.PC_PAUSED');
+        // Never « Reprendre »: the big button beside it may say it already.
+        expect(named()).toBe('DOWNLOADS.TO_PC_SHORT');
         await press('vod-download-progress');
         // Failed: the button is back, and goes on from where it stopped.
         comes('failed', 43);
@@ -846,6 +854,10 @@ describe('VodDetailsRouteComponent', () => {
             '6.3 Mb/s',
             '.mkv',
         ]);
+        // Kinopoisk's, under the buttons, is written as the « ★ » is.
+        expect(
+            host.querySelector('.details__meta-item .value')?.textContent
+        ).toBe('7.5');
     });
 
     // Window 4's « Tu regardes » (idea 24, c938a8c80): the pause screen

@@ -17,12 +17,11 @@ import {
 } from '@angular/core';
 import Hls from 'hls.js';
 import mpegts from 'mpegts.js';
+import { type Channel, createDevLogger } from '@iptvnator/shared/interfaces';
 import {
-    type Channel,
-    createDevLogger,
-    phoneFilmAddress,
-} from '@iptvnator/shared/interfaces';
-import { releaseVideoPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
+    holdsPictureInPicture,
+    releaseVideoPictureInPicture,
+} from '../player-controls/web-video-picture-in-picture-lifecycle';
 import {
     InlinePlaybackPlayer,
     PlaybackDiagnostic,
@@ -370,10 +369,12 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                 this.bindControlsSource({ kind: 'native' });
                 // C329 a: a sound announced as dropped goes to the relay first.
                 if (relay.openBeforeLoad()) return;
-                const video = this.videoPlayer.nativeElement;
-                const address = phoneFilmAddress(url, this.audioCodec());
-                setNativeVideoSource(video, address, mimeType);
-                video.load();
+                setNativeVideoSource(
+                    this.videoPlayer.nativeElement,
+                    url,
+                    mimeType
+                );
+                this.videoPlayer.nativeElement.load();
                 this.handlePlayOperation();
             }
         }
@@ -451,6 +452,13 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.hls.stop();
         this.shakaSession?.destroy();
         this.shakaSession = null;
+        // DEFAUT-FILM-FERME-GARDE-LA-PLACE: a film read as it is kept its
+        // connection until the element was collected (17.7 s, measured), and
+        // cut there by a parent's channel, Chromium asked for it again.
+        const video = this.videoPlayer?.nativeElement;
+        if (!video || holdsPictureInPicture(video)) return;
+        clearNativeVideoSources(video);
+        video.load();
     }
 
     private getVideoSession(): HtmlVideoElementSession {

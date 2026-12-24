@@ -2,11 +2,13 @@ import {
     ChangeDetectionStrategy,
     Component,
     effect,
+    inject,
     input,
     signal,
 } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { formatPhoneCode } from './phone-code';
+import { SettingsLastStatus } from './settings-last-status.service';
 
 /**
  * 3R-TEL-CODE6 (Hugo, 1 Dec 2026: 14:58 « le jeton est trop grand et trop
@@ -84,15 +86,19 @@ import { formatPhoneCode } from './phone-code';
 export class SettingsHostedPhoneCodeComponent {
     /** The PC's server is running: its code is read once, then shown. */
     readonly running = input(false);
-    /** The code; `null` while it is read (its place kept), `''` for none. */
+    /**
+     * The code, as read at the last visit until read again; `null` before any
+     * (its place kept), `''` for none.
+     */
     readonly code = signal<string | null>('');
+    private readonly last = inject(SettingsLastStatus);
     private reading = 0;
 
     constructor() {
         effect(() => {
             const turn = ++this.reading;
             if (this.running()) {
-                this.code.set(null);
+                this.code.set(this.last.phoneCode);
                 void this.read(turn);
             } else this.code.set('');
         });
@@ -106,6 +112,8 @@ export class SettingsHostedPhoneCodeComponent {
         } catch {
             // The card already says when the code cannot be read.
         }
-        if (turn === this.reading) this.code.set(code);
+        if (turn !== this.reading) return;
+        this.last.phoneCode = code || null;
+        this.code.set(code);
     }
 }

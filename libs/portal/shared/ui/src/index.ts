@@ -3,7 +3,6 @@ export * from './lib/components/content-card/content-card.component';
 export * from './lib/cover-titles/cover-titles.service';
 export * from './lib/components/global-favorites-list/global-favorites-list.component';
 export * from './lib/components/grid-list/grid-list.component';
-export { isTouchPage } from './lib/components/grid-list/grid-near-rows';
 export { layOutRowsAbove } from './lib/components/grid-list/grid-rows-above';
 export { gridTopLine } from './lib/components/grid-list/grid-top-title';
 export {
@@ -19,6 +18,7 @@ export * from './lib/components/unified-collection/unified-collection-page.compo
 export * from './lib/components/unified-collection/unified-collection-detail.directive';
 export * from './lib/components/unified-collection/unified-live-tab.component';
 export * from './lib/components/unified-collection/unified-collection-detail-navigation';
+export { TILE_PASSING_GAP_MS } from './lib/components/grid-list/grid-visible-items';
 export * from './lib/live-page/live-catalog-showcase';
 export * from './lib/live-page/live-list-search.component';
 export * from './lib/live-page/live-page-header.component';

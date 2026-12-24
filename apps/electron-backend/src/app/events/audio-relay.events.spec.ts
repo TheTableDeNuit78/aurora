@@ -46,6 +46,7 @@ function fakeRelay(
         }),
         open: jest.fn().mockResolvedValue(opened),
         close: jest.fn(),
+        forget: jest.fn(),
         closeOwner: jest.fn(),
         shutdown: jest.fn(),
         readSubtitles: jest.fn().mockReturnValue({
@@ -142,7 +143,7 @@ describe('openAudioRelay', () => {
     });
 
     it.each(['no-audio', 'unsupported-video'])(
-        'opens nothing when the tracks say %s: the film plays as it is',
+        'opens nothing when the tracks say %s: the film plays as it is, nothing of it kept',
         async (verdict) => {
             const relay = fakeRelay(undefined, verdict);
 
@@ -161,6 +162,10 @@ describe('openAudioRelay', () => {
                 })
             );
             expect(relay.open).not.toHaveBeenCalled();
+            // Opened again, its provider gone: the listing must hear of it.
+            expect(relay.forget).toHaveBeenCalledWith(
+                relay.inspectDetails.mock.calls[0][0]
+            );
         }
     );
 
@@ -175,6 +180,8 @@ describe('openAudioRelay', () => {
             )
         ).resolves.toMatchObject({ ok: true, token: 'tok' });
         expect(relay.open).toHaveBeenCalledTimes(1);
+        // Relayed: what its listing kept is for its start.
+        expect(relay.forget).not.toHaveBeenCalled();
         // Its subtitle tracks unread: the relay's first request lists them.
         expect(relay.open).toHaveBeenCalledWith(
             expect.objectContaining({ url: 'http://10.0.0.2/movie.mkv' }),

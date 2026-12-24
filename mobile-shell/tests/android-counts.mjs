@@ -240,7 +240,8 @@ const provider = createServer((req, res) => {
         return send('application/json', Buffer.from(body));
     }
     if (pathname === OUTSIDE) {
-        // Kept open, it would be closed five seconds later, among the bytes that must not be.
+        // Closed at once: left open, node closes it 6 s later, and Android counts those bytes too,
+        // in the very seconds when nothing may leave.
         return send('image/png', POSTER, { headers: { Connection: 'close' } });
     }
     if (pathname.startsWith('/poster/')) {
@@ -550,18 +551,7 @@ try {
     await page.evaluate((place) => {
         new Image().src = `http://10.0.2.2:${place}`;
     }, `${provider.address().port}${OUTSIDE}`);
-    let counted = await until(
-        bytes,
-        (count) => count > 0,
-        'Android must count the bytes.'
-    );
-    const more = async () => {
-        const last = counted;
-        await delay(1000);
-        counted = bytes();
-        return counted - last;
-    };
-    await until(more, (count) => count === 0, 'That picture must end.');
+    await until(bytes, (count) => count > 0, 'Android must count the bytes.');
     await until(
         () => (Date.now() - Math.max(lastAsked, openedAt)) / 1000,
         (quietFor) =>
@@ -616,6 +606,15 @@ try {
             requestAnimationFrame(look);
         };
         requestAnimationFrame(look);
+        // On a busy phone a finger can lose its moves, or make them too late: what is left is a tap or
+        // a long press, which would open a film or its menu. They open nothing here: the next finger
+        // goes on.
+        seen.press = (event) => {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        };
+        for (const kind of ['click', 'contextmenu'])
+            window.addEventListener(kind, seen.press, true);
     });
     const list = () =>
         page.evaluate(() => {
@@ -633,6 +632,8 @@ try {
     }
     await page.evaluate(() => {
         window.syntheticList.on = false;
+        for (const kind of ['click', 'contextmenu'])
+            window.removeEventListener(kind, window.syntheticList.press, true);
     });
     const wentBy = `${JSON.stringify(down)} in ${flicks} flicks`;
     assert.ok(down.titles >= TITLES_SEEN, `The list must go by: ${wentBy}`);

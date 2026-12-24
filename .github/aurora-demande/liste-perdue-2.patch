@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/channel-scroll-focus/detour-scroll.ts b/libs/ui/components/src/lib/channel-scroll-focus/detour-scroll.ts
+index f26eaeb..1ea7aff 100644
+--- a/libs/ui/components/src/lib/channel-scroll-focus/detour-scroll.ts
++++ b/libs/ui/components/src/lib/channel-scroll-focus/detour-scroll.ts
+@@ -29,7 +29,7 @@ export function keepScrollThroughDetour(
+     let top = 0;
+     const asideTop = () => (aside || !pane.isConnected ? top : null);
+     const keepTop = (): void => {
+-        if (asideTop() === null) top = pane.scrollTop;
++        top = pane.scrollTop;
+     };
+     pane.addEventListener('scroll', keepTop, { passive: true });
+     let stopWatching = (): void => undefined;

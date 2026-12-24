@@ -267,13 +267,10 @@ services:
     turns. The day's update at launch stays silent. Such an import starts with
     the open page's type, looked up again at each turn
     (`with-content.feature.ts`), where a first import keeps the order its
-    screen lists. A full refresh sends the import statuses back to `idle`
+    screen lists, each next list downloaded while the one before is written.
+    A full refresh sends the import statuses back to `idle`
     before it imports again: `SourceActivityService.markCatalogEmptied()`
     remembers for the session that the account had a catalog.
-
-    A phone held upright has its own sheet (`aurora-loading-screen-phone.scss`),
-    loaded after the PC's. The screen offers to stop the import on the PC and
-    in the phone app (`canCancelXtreamImport`), never in a browser.
 
 When adding shell behavior, prefer placing it in the service that owns the
 nearest existing state. Keep `WorkspaceShellFacade` as a stable re-export layer

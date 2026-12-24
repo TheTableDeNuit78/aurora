@@ -8,7 +8,6 @@ import {
     ElementRef,
     inject,
     Injector,
-    linkedSignal,
     signal,
     untracked,
     viewChild,
@@ -36,11 +35,7 @@ import {
     ContentCardComponent,
 } from '@iptvnator/portal/shared/ui';
 import { SearchLayoutComponent } from '@iptvnator/portal/shared/ui';
-import {
-    UnifiedFavoritesDataService,
-    UnifiedRecentDataService,
-    WorkspaceBackNavigationService,
-} from '@iptvnator/portal/shared/data-access';
+import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import {
     buildXtreamNavigationTarget,
     injectAccountSearchStart,
@@ -66,9 +61,14 @@ import {
 import { phoneUpright } from '@iptvnator/ui/components';
 
 import { type SearchCard, type SearchExtraCard } from './search-card';
+import {
+    IN_PORTAL_RESULTS_CHUNK,
+    injectDrawnResults,
+} from './search-drawn-results';
 import { injectHeldAnswer, withoutUntickedTypes } from './search-held-answer';
 import { orderedForPhone, searchPhoneGroups } from './search-phone';
 import { injectSearchOnTv } from './search-on-tv';
+import { injectSearchOriginRows } from './search-origin-rows';
 import { injectSearchPeople } from './search-people';
 import { SearchWaitComponent } from './search-wait.component';
 
@@ -108,13 +108,6 @@ const GROUP_TITLE_KEYS: Record<SearchExtraGroup['kind'], string> = {
     recent: 'PORTALS.SEARCH_VIEW.GROUP_RECENT',
     sources: 'PORTALS.SEARCH_VIEW.GROUP_SOURCES',
 };
-
-/**
- * Render window for the account's search, which receives its complete result
- * set in one response. The window grows via the layout's `nearEnd` scroll
- * hook.
- */
-const IN_PORTAL_RESULTS_CHUNK = 60;
 
 /**
  * The account's search: the loupe's page, `/workspace/xtreams/<id>/search`.
@@ -238,12 +231,8 @@ export class SearchResultsComponent implements AfterViewInit {
         'depuis',
         parseSearchOrigin
     );
-    /** The favorites (or history) rows, read when opened from their page. */
-    private readonly collectionRows = signal<{
-        readonly origin: SearchOrigin;
-        readonly items: readonly UnifiedCollectionItem[];
-    } | null>(null);
-    private collectionRowsVersion = 0;
+    /** The favorites (or history) rows, when opened from their page. */
+    private readonly collectionRows = injectSearchOriginRows(this.searchOrigin);
 
     /**
      * C200 (Hugo, 29 Nov 2026 at 18:05: « ça recherche dans les 4 écrans.
@@ -437,11 +426,11 @@ export class SearchResultsComponent implements AfterViewInit {
         excludeHidden: this.excludeHidden,
     });
 
-    /** Resets to the first chunk whenever a new result set replaces the old. */
-    private readonly inPortalVisibleCount = linkedSignal({
-        source: () => this.shownSearchResults(),
-        computation: () => IN_PORTAL_RESULTS_CHUNK,
-    });
+    /** Back to the first chunk at each question asked, never at its answers. */
+    private readonly inPortalVisibleCount = injectDrawnResults(
+        () => this.searchResetIdentity(),
+        () => this.layoutElement()?.nativeElement
+    );
 
     /**
      * A phone held upright: the results by type, Films, Séries, TV en direct
@@ -622,13 +611,6 @@ export class SearchResultsComponent implements AfterViewInit {
                 this.executeSearch();
             }
         });
-
-        // C200: opened from Favoris (or Historique once Hugo says yes to
-        // Q1), its rows are read once; the term filters them on screen.
-        effect(() => {
-            const origin = this.searchOrigin();
-            untracked(() => void this.loadCollectionRows(origin));
-        });
     }
 
     /**
@@ -659,39 +641,6 @@ export class SearchResultsComponent implements AfterViewInit {
                     item.categoryId
                 )
         );
-    }
-
-    private async loadCollectionRows(
-        origin: SearchOrigin | null
-    ): Promise<void> {
-        const version = ++this.collectionRowsVersion;
-        const reader =
-            origin === 'global-favorites'
-                ? () =>
-                      this.injector
-                          .get(UnifiedFavoritesDataService)
-                          .getFavorites('all')
-                : origin === 'global-recent'
-                  ? () =>
-                        this.injector
-                            .get(UnifiedRecentDataService)
-                            .getRecentItems('all')
-                  : null;
-        if (!origin || !reader) {
-            this.collectionRows.set(null);
-            return;
-        }
-        try {
-            const items = await reader();
-            if (version === this.collectionRowsVersion) {
-                this.collectionRows.set({ origin, items });
-            }
-        } catch (error) {
-            this.logger.error('Error reading the search origin rows', error);
-            if (version === this.collectionRowsVersion) {
-                this.collectionRows.set(null);
-            }
-        }
     }
 
     /** A finished file opens as on the Downloads page (its offline sheet). */

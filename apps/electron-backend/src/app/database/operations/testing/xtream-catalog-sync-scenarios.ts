@@ -6,16 +6,15 @@ import type { AppDatabase } from '../../database.types';
 import { updateCategoryVisibility } from '../category.operations';
 import { addFavorite, getFavorites } from '../favorites.operations';
 import { getAppState, setAppState } from '../playlist.operations';
-import {
-    syncXtreamCatalog,
-    syncXtreamCatalogAnswers,
-} from './xtream-catalog-sync-devices';
+import { syncXtreamCatalogAnswers } from '../xtream-catalog-answers';
+import { syncXtreamCatalog } from '../xtream-catalog-sync';
 import {
     category,
     film,
     importCatalog,
     rows,
 } from './xtream-catalog-sync-fixtures';
+import { apart } from './xtream-catalog-sync-apart-scenario';
 import { deleted } from './xtream-catalog-sync-deletion-scenario';
 import { history } from './xtream-catalog-sync-history-scenario';
 import { replaced } from './xtream-catalog-sync-replaced-scenario';
@@ -23,7 +22,6 @@ import {
     importPrepares,
     prepares,
 } from './xtream-catalog-sync-prepare-scenario';
-import { same } from './xtream-catalog-sync-same-scenario';
 import {
     SERIES_BACKDROP_FILL_DONE,
     seriesBackdropFillKey,
@@ -358,7 +356,7 @@ async function accepted(db: AppDatabase) {
             bytes(categories),
             bytes(streams),
             undefined,
-            acceptShrunk
+            { acceptShrunk }
         );
 
     assert.equal((await send(films.slice(0, 47), false)).skipped, 'shrunk');
@@ -401,9 +399,9 @@ const scenarios: Record<string, (db: AppDatabase) => Promise<void>> = {
     history,
     replaced,
     deleted,
+    apart,
     prepares,
     importPrepares,
-    same,
 };
 
 async function main() {

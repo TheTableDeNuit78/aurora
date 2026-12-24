@@ -132,6 +132,7 @@ const BACKGROUND = {
     temoin: { maxMs: 25 },
     choix: { maxMs: 30 },
     pistes: { maxMs: 25 },
+    noms: { maxMs: 25 },
     relecture: { maxMs: 35 },
     lot: { maxMs: 22 },
 };
@@ -139,6 +140,7 @@ const HOLDS = {
     alone: same(4),
     choix: [10, 30, 900],
     pistes: same(5),
+    noms: same(6),
     relecture: same(15),
     lot: same(2),
 };
@@ -150,6 +152,7 @@ test('a click during the background work: each work judged on the median of its 
         temoin: 4,
         choix: 30,
         pistes: 5,
+        noms: 6,
         relecture: 15,
         lot: 2,
     });
@@ -157,8 +160,9 @@ test('a click during the background work: each work judged on the median of its 
         judged.ligne,
         'passe : un clic pendant le choix des titres à écouter 30,0 ms pour 30 ms ; ' +
             'un clic pendant le choix des fichiers à lire 5,0 ms pour 25 ms ; ' +
+            'un clic pendant le choix des titres à nommer 6,0 ms pour 25 ms ; ' +
             'un clic pendant la relecture des titres écoutés 15,0 ms pour 35 ms ; ' +
-            'un lot de 25 titres écoutés 2,0 ms pour 22 ms (sans travail de fond 4,0 ms pour 25 ms)'
+            'dix lots de 25 titres écoutés 2,0 ms pour 22 ms (sans travail de fond 4,0 ms pour 25 ms)'
     );
 });
 
@@ -189,4 +193,68 @@ test('the background work: a loaded machine says so whatever the works, and a mi
             () => judgeBackgroundClicks(HOLDS, { ...BACKGROUND, [key]: {} }),
             new RegExp(`${key} without maxMs`)
         );
+});
+
+const SHIPPED_BACKGROUND = JSON.parse(
+    readFileSync(
+        new URL('./background-click-ceilings-f3.json', import.meta.url),
+        'utf8'
+    )
+);
+
+test('the shipped ceilings of the background work: tight on their own measure, and each way before falls on its own', () => {
+    const { temoin } = SHIPPED_BACKGROUND;
+    const works = Object.keys(WORKS);
+    for (const key of ['temoin', ...works]) {
+        const { maxMs, mediane, mesure_du } = SHIPPED_BACKGROUND[key];
+        assert.ok(maxMs > mediane, key);
+        // A sixth over the measure, 20 ms at least: a ceiling raised without a new measure falls here.
+        assert.ok(
+            maxMs <= Math.ceil(mediane + Math.max(20, mediane / 6)) + 1,
+            key
+        );
+        assert.match(mesure_du, /\d+ déc\. 2026/);
+    }
+    const calm = Object.fromEntries(
+        works.map((key) => [key, same(SHIPPED_BACKGROUND[key].mediane)])
+    );
+    const judged = (times) =>
+        judgeBackgroundClicks(
+            { alone: same(temoin.mediane), ...calm, ...times },
+            SHIPPED_BACKGROUND
+        ).code;
+    assert.equal(judged({}), 0);
+    for (const key of works)
+        assert.equal(
+            judged({ [key]: same(SHIPPED_BACKGROUND[key].avant_mesure) }),
+            1,
+            key
+        );
+});
+
+const SHIPPED_CLICK = JSON.parse(
+    readFileSync(
+        new URL('./refresh-click-ceilings-f3.json', import.meta.url),
+        'utf8'
+    )
+);
+
+test('the shipped ceilings of the click: tight on their own measure, and the way before falls on them', () => {
+    for (const { maxMs, mediane, mesure_du } of [
+        SHIPPED_CLICK.clic,
+        SHIPPED_CLICK.temoin,
+    ]) {
+        assert.ok(maxMs > mediane);
+        // A sixth over the measure, 20 ms at least: a ceiling raised without a new measure falls here.
+        assert.ok(maxMs <= Math.ceil(mediane + Math.max(20, mediane / 6)) + 1);
+        assert.match(mesure_du, /\d+ déc\. 2026/);
+    }
+    const { clic, temoin } = SHIPPED_CLICK;
+    assert.ok(clic.avant_mesure > 2 * clic.maxMs);
+    const judged = (during) =>
+        judgeClickDuringRefresh(
+            { during: same(during), alone: same(temoin.mediane) },
+            SHIPPED_CLICK
+        ).code;
+    assert.deepEqual([judged(clic.mediane), judged(clic.avant_mesure)], [0, 1]);
 });

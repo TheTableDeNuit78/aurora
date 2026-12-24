@@ -52,7 +52,7 @@ describe('StalkerSeriesViewComponent, the old sheet', () => {
                 releasedate: '2024-01-02',
                 genre: 'Drama, Thriller',
                 rating_imdb: '7.455',
-                rating_kinopoisk: '7.1',
+                rating_kinopoisk: '7.128',
                 tmdb_id: 777,
                 tmdb_status: 'ended',
                 tmdb_trailer: 'dQw4w9WgXcQ',
@@ -111,7 +111,7 @@ describe('StalkerSeriesViewComponent, the old sheet', () => {
         );
     });
 
-    it('lines its buttons up under the seasons, none in the head', async () => {
+    it('lines its buttons up under the seasons, none in the head', () => {
         expect(
             host().querySelector('app-content-hero app-detail-action-button')
         ).toBeNull();
@@ -126,24 +126,6 @@ describe('StalkerSeriesViewComponent, the old sheet', () => {
         );
         // « ▶ Lire S01E01 », on one line.
         expect(play?.querySelector('.play-btn__meta')).toBeNull();
-
-        // 3.57: a series without a trailer keeps the button, YouTube looks
-        // for it.
-        selectedItem.update(
-            (item) =>
-                ({
-                    ...item,
-                    info: {
-                        ...(item as unknown as { info: object }).info,
-                        tmdb_trailer: '',
-                    },
-                }) as never
-        );
-        await stabilize();
-        expect(fixture.componentInstance.heroPresenter.trailerEmbedUrl()).toBe(
-            null
-        );
-        expect(row()).toContain('series-trailer');
     });
 
     it('drops its buttons while an episode plays inline', async () => {

@@ -1,3 +1,4 @@
+import { onWallClock } from '@iptvnator/shared/epg';
 import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
 import {
     ChangeDetectionStrategy,
@@ -321,12 +322,12 @@ export class UnifiedLiveTabComponent
             void this.selection.activate(matchedItem, true);
         });
 
-        const tickInterval = setInterval(
-            () => this.progressTick.update((tick) => tick + 1),
-            30_000
-        );
+        const stopTicks = onWallClock(30_000, () => {
+            this.progressTick.update((tick) => tick + 1);
+            this.epgPrograms.refreshEnded();
+        });
         this.destroyRef.onDestroy(() => {
-            clearInterval(tickInterval);
+            stopTicks();
             this.selection.dispose();
         });
     }
