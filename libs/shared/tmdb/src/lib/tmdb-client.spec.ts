@@ -114,6 +114,70 @@ it('recovers dead provider IDs, caches confident searches and reuses detail meta
         '/3/movie/603',
     ]);
 });
+// 5-TMDB-UNE-SEULE-DEMANDE-F6: the sheet waited for a second page. Now only
+// when no trailer came with the first: the title's own page, asked as ever,
+// has some TMDB lists under no language of it (here an English one, Korean).
+it.each([
+    ['movie', 'en', ['en'], ['fr-FR']],
+    ['tv', 'en', ['en'], ['fr-FR']],
+    ['movie', 'ko', ['its own page'], ['fr-FR', 'ko']],
+    ['tv', 'ko', ['its own page'], ['fr-FR', 'ko']],
+] as const)(
+    'shows a %s made in "%s" without a French trailer: %j, asked in %j',
+    async (kind, original_language, trailers, languages) => {
+        const requests: URL[] = [];
+        jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+            const url = new URL(String(input));
+            requests.push(url);
+            const listed = url.searchParams.has('include_video_language');
+            return Response.json({
+                ...movie,
+                original_language,
+                name: movie.title,
+                first_air_date: movie.release_date,
+                content_ratings: { results: [] },
+                videos: {
+                    results: (listed ? ['de', 'en'] : ['its own page']).map(
+                        (key) => ({
+                            site: 'YouTube',
+                            type: 'Trailer',
+                            key,
+                            iso_639_1: listed ? key : 'en',
+                        })
+                    ),
+                },
+            });
+        });
+        const french = { ...runtime, language: () => 'fr-FR' };
+        const api = new TmdbApiClient();
+        const cache = new TmdbMemoryCache();
+        const metadata = new TmdbMetadataClient(
+            french,
+            api,
+            cache,
+            new TmdbIdResolver(french, api, cache)
+        );
+        const query = { tmdbId: 603, title: 'The Matrix', year: 1999 };
+        const open = () =>
+            kind === 'movie'
+                ? metadata.enrichMovie(query)
+                : metadata.enrichTv(query);
+        for (const details of [await open(), await open()]) {
+            expect(details?.videos?.results?.map(({ key }) => key)).toEqual(
+                trailers
+            );
+        }
+        expect(
+            requests.map(({ pathname, searchParams }) => [
+                pathname,
+                searchParams.get('language'),
+            ])
+        ).toEqual(languages.map((language) => [`/3/${kind}/603`, language]));
+        expect(requests[0].searchParams.get('include_video_language')).toMatch(
+            /^fr,en,/
+        );
+    }
+);
 it('does not replace a provider ID after an authentication or rate-limit failure', async () => {
     const fetch = jest
         .spyOn(globalThis, 'fetch')

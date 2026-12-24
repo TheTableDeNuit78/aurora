@@ -742,7 +742,18 @@ async function mesurer(port, sortie, sansAnimations) {
     process.exit();
 }
 
-module.exports = { SUITE, GESTES, NOMS, TEMOIN };
+module.exports = {
+    SUITE,
+    GESTES,
+    NOMS,
+    TEMOIN,
+    T,
+    aller,
+    connecter,
+    icone,
+    onglet,
+    pause,
+};
 
 if (require.main === module) {
     const [port, sortie, option] = process.argv.slice(2);

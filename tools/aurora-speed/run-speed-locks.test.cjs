@@ -19,6 +19,7 @@ const BENCHES = {
     'pass.sh': 'passage',
     'audio-relay-start.sh': 'son',
     'lecteur-passages.sh': 'passages-lecteur',
+    'fiches-rouvertes-passages.sh': 'passages-rouvertes',
     'chaine-passages.sh': 'passages-chaine',
     'defile-passages.sh': 'passages-defile',
     'chargement-passages.sh': 'passages-chargement',
@@ -39,6 +40,7 @@ const SIX_PASSES = Array(6).fill('passage');
 const THREE_PASSES = Array(3).fill('passage-series');
 const PLAYER = ['passages-lecteur', 'juge-lecteur'];
 const GESTURES = [...Array(6).fill('passage-gestes'), 'juge-gestes'];
+const REOPENED = ['passages-rouvertes', 'juge-rouvertes'];
 const DIRECT = [...Array(6).fill('passage-direct'), 'juge-direct'];
 const CHANNEL = ['passages-chaine', 'juge-chaine'];
 const SCROLLED = ['passages-defile', 'juge-defile'];
@@ -58,6 +60,7 @@ const EVERYTHING = [
     'clic',
     'guide',
     ...GESTURES,
+    ...REOPENED,
     ...DIRECT,
     ...CHANNEL,
     ...SCROLLED,
@@ -74,6 +77,7 @@ const CEILINGS = [
     'card-titles-ceilings-f5.json',
     'phone-page-ceilings-f4.json',
     'lecteur-ceilings-f5.json',
+    'fiches-rouvertes-ceilings-f2.json',
     'chaine-ceilings-f5.json',
     'engine-ceilings-f5.json',
     'base-ceilings-f6.json',
@@ -119,7 +123,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
         fs.writeFileSync(
             path.join(speed, 'check-speed-locks.mjs'),
             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
+                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
         );
@@ -164,6 +168,8 @@ test('with --parties, only the parts asked for run', () => {
     assert.deepEqual(ecrans.ran, [...SIX_PASSES, 'juge-ecrans'], ecrans.out);
     const gestes = run(['--parties=gestes']);
     assert.deepEqual(gestes.ran, GESTURES, gestes.out);
+    const rouvertes = run(['--parties=fiches-rouvertes']);
+    assert.deepEqual(rouvertes.ran, REOPENED, rouvertes.out);
     const direct = run(['--parties=direct']);
     assert.deepEqual(direct.ran, DIRECT, direct.out);
     const chaine = run(['--parties=chaine']);
@@ -180,6 +186,11 @@ test('the code of a part that fell comes out, alone or among all', () => {
     assert.equal(run(['--parties=series'], { 'juge-series': 3 }).code, 3);
     assert.equal(run([], { 'juge-ecrans': 1, guide: 5 }).code, 1);
     assert.equal(run([], { 'juge-gestes': 1 }).code, 1);
+    assert.equal(run([], { 'juge-rouvertes': 1 }).code, 1);
+    assert.equal(
+        run(['--parties=fiches-rouvertes'], { 'passages-rouvertes': 1 }).code,
+        4
+    );
     assert.equal(run([], { 'juge-direct': 1 }).code, 1);
     assert.equal(run([], { 'juge-chaine': 1 }).code, 1);
     assert.equal(run(['--parties=chaine'], { 'passages-chaine': 1 }).code, 4);
@@ -204,6 +215,7 @@ test('the code of a part that fell comes out, alone or among all', () => {
 test('a part without its ceilings says so, measures nothing and holds no other part back', () => {
     for (const part of [
         'gestes',
+        'fiches-rouvertes',
         'direct',
         'chaine',
         'noms',

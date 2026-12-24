@@ -1,0 +1,432 @@
+// La 2, 24 déc. 2026 (5-FICHE-FILM-JOUE-ICI-REPRENDRE-TARD-F3) — un film ou un épisode joué, fermé, puis sa fiche ROUVERTE, de l'Accueil et de la grille, dans
+// L'EXE, sur le bureau caché, avec la copie du profil branchée sur le faux fournisseur de ce PC (lecteur-serveur.cjs) : rien ne part chez le vrai.
+// Le chiffre du verrou n'est pas l'ouverture (measure.cjs, « fiche ») : c'est le temps pendant lequel la fiche, déjà à l'écran, montre une AUTRE place que la bonne.
+//   « barreTard », « boutonTard », « saisonTard »  de la 1re image de la fiche à la 1re où ce repère dit la bonne place, pour de bon ;
+//   « contenu »   le plus long des trois ;   « fausses »   les images peintes avec un repère encore faux, au pire.
+// Les corrections tenues : d613d79a78 (le film joué ici), 58273a055f (l'épisode joué ici), 634dbaac20 (la série commencée, sa saison à la 1re image).
+// Le témoin : la page Général des Réglages (measure-lecteur.cjs), que rien de tout cela ne touche.
+//   SPEED_PROVIDER_PORT=<port> node measure-fiches-rouvertes.cjs <port de l'exe> <sortie.json> [--sans-animations]
+// Code 0 : mesuré ; 1 : un geste raté, dit.
+'use strict';
+const fs = require('node:fs');
+const {
+    TEMOIN,
+    T,
+    aller,
+    connecter,
+    icone,
+    onglet,
+    pause,
+} = require('./measure-lecteur.cjs');
+const {
+    gesteDansLaPage,
+    revelerDansLaPage,
+} = require('./lecteur-dans-la-page.cjs');
+const { rouvrirDansLaPage } = require('./fiches-rouvertes-dans-la-page.cjs');
+
+const ACCUEIL = T('bar-brand');
+const CARTE = 'app-grid-list mat-card:not(.grid-card--tile)';
+const LECTEUR = 'app-web-player-view video';
+const FERMER = `.player-shell__actions button:has(${icone('close')})`;
+const LIRE = T('vod-primary-action');
+const EPISODE = T('episode-play-target');
+const REPRENDRE = T('series-quick-start');
+const RANGEE =
+    '[data-test-id="dashboard-continue-watching-rail"] a.rail__card-link';
+const SAISON = '.season-tabs__pill[aria-selected="true"]';
+const AUTRE_SAISON = '.season-tabs__pill[aria-selected="false"]';
+const FICHE = 'app-content-hero';
+/** Le titre que la fiche montre : la rangée « Reprendre » ouvre par /workspace/global-recent, une adresse sans aucun numéro. */
+const TITRE = `${FICHE} .details__title`;
+
+/**
+ * L'app n'écrit un titre dans l'historique qu'après 2 s d'avancée, relevée quatre fois par seconde (playback-progress-confirmation.ts) :
+ * à 2 s juste, il y entre ou non, par chance, et la rangée « Reprendre » montre alors le titre d'avant.
+ */
+const LUE = 3.5;
+/** Le film de ce PC dure 300 s : 120 s, c'est 40 % ; 200 s, 67 %. `placer` laisse passer LUE, et la fermeture un peu plus. */
+const DUREE = 300;
+const PLACES = { un: 120, deux: 200 };
+const attenduDe = (seconde) => [
+    Math.floor((seconde / DUREE) * 100),
+    Math.ceil(((seconde + 12) / DUREE) * 100),
+];
+
+const FILM = [
+    { nom: 'barre', sel: T('detail-progress'), lire: 'aria-valuenow' },
+    { nom: 'bouton', sel: LIRE, lire: 'texte' },
+];
+const SERIE = [
+    { nom: 'saison', sel: SAISON, lire: 'texte' },
+    { nom: 'bouton', sel: REPRENDRE, lire: 'texte' },
+    {
+        nom: 'barre',
+        sel: '.episode-item__progress i, .episode-item__inline-progress i',
+        lire: 'largeur',
+    },
+];
+/** `place` : celle que la fiche doit montrer à la fin ; `saison` : la deuxième, où l'épisode a été joué. */
+const GESTES = [
+    { geste: 'film-accueil', marques: FILM, place: PLACES.un },
+    { geste: 'film-grille', marques: FILM, place: PLACES.deux },
+    { geste: 'serie-accueil', marques: SERIE, place: PLACES.un, saison: /2/ },
+    { geste: 'serie-grille', marques: SERIE, place: PLACES.deux, saison: /2/ },
+];
+
+/** Ce que la fiche montre à la fin doit être la place laissée : sinon la mesure compare deux choses fausses. */
+function juger(g, r) {
+    if (r.erreur) return r;
+    const montre = (nom) => r.marques[nom]?.valeur ?? null;
+    const manque = g.marques.find((m) => montre(m.nom) === null);
+    if (manque)
+        return {
+            ...r,
+            erreur: `la fiche finit sans rien dire : ${manque.nom}`,
+        };
+    const [min, max] = attenduDe(g.place);
+    const barre = Number.parseFloat(montre('barre'));
+    if (!(barre >= min && barre <= max))
+        return {
+            ...r,
+            erreur: `la fiche finit à ${montre('barre')}, attendu de ${min} à ${max} %`,
+        };
+    if (g.saison && !g.saison.test(montre('saison')))
+        return {
+            ...r,
+            erreur: `la fiche finit sur « ${montre('saison')} », attendu la 2e saison`,
+        };
+    return r;
+}
+
+/** Ce que le juge des plafonds lit (check-speed-locks.mjs) : un nombre par repère, et le pire. Un geste raté n'en a aucun. */
+function resumer(r) {
+    if (r.erreur) return r;
+    const marques = Object.entries(r.marques);
+    return {
+        ...r,
+        ...Object.fromEntries(
+            marques.map(([nom, m]) => [`${nom}Tard`, m.tard])
+        ),
+        contenu: Math.max(...marques.map(([, m]) => m.tard)),
+        fausses: Math.max(...marques.map(([, m]) => m.fausses)),
+    };
+}
+
+/** Le même titre, avec ou sans son année : la grille et la rangée ne l'écrivent pas pareil. Jamais deux titres vides. */
+const titreNet = (t) =>
+    String(t ?? '')
+        .replace(/\s+/g, ' ')
+        .replace(/\s*\(\d{4}\)\s*$/, '')
+        .trim()
+        .toLowerCase();
+const memeTitre = (a, b) => titreNet(a) !== '' && titreNet(a) === titreNet(b);
+
+/** La grille et la rangée portent le même numéro, celui de la base ; la rangée : « recent-<numéro>-<compte>-<heure> ». */
+const numeroDansLaRangee = (id) => /^recent-(\d+)-/.exec(id ?? '')?.[1] ?? null;
+const rangDe = (ids, cle) =>
+    ids.findIndex((id) => numeroDansLaRangee(id) === String(cle));
+
+/** Le numéro de la n-ième carte visible de la grille, lu avant de l'ouvrir. */
+async function numeroDeLaGrille(page, n) {
+    const cle = await page.evaluate(
+        ({ s, n }) =>
+            [...document.querySelectorAll(s)].filter(
+                (e) => e.getBoundingClientRect().width > 0
+            )[n]?.dataset.catalogFocusKey ?? null,
+        { s: CARTE, n }
+    );
+    if (!cle) throw new Error('la carte de la grille ne dit pas son numéro');
+    return cle;
+}
+
+/** La place de ce titre dans la rangée « Reprendre », attendue 5 s : 0, le dernier joué est devant. */
+async function dansLaRangee(page, cle) {
+    await page
+        .locator(RANGEE)
+        .first()
+        .waitFor({ state: 'visible', timeout: 25000 });
+    let ids = [];
+    for (let i = 0; i < 25; i++) {
+        ids = await page.evaluate(
+            (s) =>
+                [...document.querySelectorAll(s)]
+                    .filter((e) => e.getBoundingClientRect().width > 0)
+                    .map(
+                        (e) =>
+                            e.closest('[data-card-id]')?.dataset.cardId ?? null
+                    ),
+            RANGEE
+        );
+        const rang = rangDe(ids, cle);
+        if (rang >= 0) return rang;
+        await pause(200);
+    }
+    throw new Error(
+        `le titre joué (${cle}) n’est pas dans « Reprendre » après 5 s : ${ids.map(numeroDansLaRangee).join(', ')}`
+    );
+}
+
+const titreDe = (page) =>
+    page.evaluate(
+        (s) =>
+            [...document.querySelectorAll(s)].find(
+                (e) => e.getBoundingClientRect().width > 0
+            )?.textContent ?? null,
+        TITRE
+    );
+
+/** Le titre une fois calme : le même à deux lectures de suite. */
+async function titreCalme(page) {
+    let avant = null;
+    for (let i = 0; i < 20; i++) {
+        const t = await titreDe(page);
+        if (t && t === avant) return t;
+        avant = t;
+        await pause(400);
+    }
+    throw new Error('la fiche ne dit pas son titre');
+}
+
+/** La vidéo amenée à cette seconde, puis LUE secondes de lecture : la place que l'app garde. */
+async function placer(page, seconde) {
+    await page
+        .waitForFunction(
+            ({ s, a, lue }) => {
+                const v = document.querySelector(s);
+                if (!v || v.readyState < 2 || v.seeking) return false;
+                if (v.currentTime < a) v.currentTime = a;
+                return v.currentTime > a + lue;
+            },
+            { s: LECTEUR, a: seconde, lue: LUE },
+            { timeout: 25000, polling: 250 }
+        )
+        .catch(() => {
+            throw new Error(`la vidéo n’avance pas après ${seconde} s`);
+        });
+}
+
+async function fermer(page) {
+    if (!(await page.evaluate(revelerDansLaPage))) await pause(150);
+    await pause(350);
+    await page.evaluate((s) => {
+        const e = [...document.querySelectorAll(s)].find(
+            (x) => x.getBoundingClientRect().width > 0
+        );
+        if (!e) throw new Error('pas de bouton pour fermer le lecteur');
+        e.click();
+    }, FERMER);
+    await page
+        .waitForFunction((s) => !document.querySelector(s), LECTEUR, {
+            timeout: 15000,
+        })
+        .catch(() => {
+            throw new Error('le lecteur ne se ferme pas');
+        });
+    await pause(1000);
+}
+
+async function etapes(page, sortie, noter, garder) {
+    const image = (nom) =>
+        page
+            .screenshot({ path: sortie.replace(/\.json$/, `-${nom}.png`) })
+            .catch(() => undefined);
+    const temoin = async (tour) => {
+        await aller(
+            page,
+            T('bar-settings'),
+            '[data-test-id="settings-overview-summary"]'
+        );
+        const r = await page.evaluate(gesteDansLaPage, TEMOIN);
+        noter({ ...r, tour });
+        if (r.erreur) throw new Error(`${TEMOIN.geste} : ${r.erreur}`);
+    };
+    /** La souris se pose sur la carte comme une vraie main (l'app lit la place au survol), puis le clic se mesure. */
+    const rouvrir = async (geste, tour, sur, n, titre, rang) => {
+        garder();
+        const g = GESTES.find((x) => x.geste === geste);
+        const carte = page.locator(sur).nth(n);
+        await carte
+            .scrollIntoViewIfNeeded({ timeout: 10000 })
+            .catch(() => undefined);
+        await pause(400);
+        await carte.hover({ timeout: 10000 }).catch(() => undefined);
+        await pause(300);
+        let r = await page
+            .evaluate(rouvrirDansLaPage, {
+                geste,
+                sur,
+                n,
+                fiche: FICHE,
+                marques: g.marques,
+            })
+            .catch((x) => ({
+                ecran: geste,
+                erreur: String(x.message).split('\n')[0].slice(0, 200),
+            }));
+        if (!r.erreur) {
+            const vu = await titreDe(page);
+            if (!memeTitre(vu, titre))
+                r.erreur = `une autre fiche s’est ouverte : « ${titreNet(vu) || 'aucun titre'} », attendu « ${titreNet(titre)} »`;
+        }
+        r = resumer(juger(g, r));
+        noter({ ...r, tour, ...(rang === undefined ? {} : { rang }) });
+        if (tour === 1 || r.erreur) await image(geste);
+        if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);
+    };
+    const jouerPuisFermer = async (bouton, seconde) => {
+        garder();
+        await aller(page, bouton, LECTEUR);
+        await placer(page, seconde);
+        await fermer(page);
+        await aller(page, ACCUEIL, '.rails-page');
+    };
+
+    for (const tour of [1, 2]) {
+        await temoin(tour);
+        for (const [sorte, onglets, bouton] of [
+            ['film', 'movies', LIRE],
+            ['serie', 'series', EPISODE],
+        ]) {
+            // Un titre neuf à chaque tour : rejoué, le premier aurait déjà sa place.
+            const n = tour - 1;
+            await aller(page, ACCUEIL, '.rails-page');
+            await aller(page, onglet(onglets), CARTE);
+            const cle = await numeroDeLaGrille(page, n);
+            await aller(page, CARTE, bouton, n);
+            const titre = await titreCalme(page);
+            // La 2e saison : une fiche qui ne sait rien s'ouvre sur la 1re, et la différence se voit.
+            if (sorte === 'serie')
+                await aller(
+                    page,
+                    AUTRE_SAISON,
+                    '.season-tabs__pill[aria-selected="true"]:not(:first-child)'
+                );
+            await jouerPuisFermer(bouton, PLACES.un);
+            const rang = await dansLaRangee(page, cle);
+            await rouvrir(`${sorte}-accueil`, tour, RANGEE, rang, titre, rang);
+            await jouerPuisFermer(
+                sorte === 'film' ? LIRE : REPRENDRE,
+                PLACES.deux
+            );
+            await aller(page, onglet(onglets), CARTE);
+            await rouvrir(`${sorte}-grille`, tour, CARTE, n, titre);
+        }
+    }
+    garder();
+}
+
+async function mesurer(port, sortie, sansAnimations) {
+    const base = `http://127.0.0.1:${process.env.SPEED_PROVIDER_PORT}/`;
+    const nav = await connecter(port);
+    const resultat = { port, debut: new Date().toISOString(), etapes: [] };
+    const noter = (r) => {
+        resultat.etapes.push(r);
+        console.log(JSON.stringify(r));
+    };
+    let code = 1;
+    let page = null;
+    try {
+        for (let i = 0; i < 240 && !page; i++) {
+            page = nav
+                .contexts()[0]
+                ?.pages()
+                .find((p) => p.url().startsWith('file://'));
+            if (!page) await pause(250);
+        }
+        if (!page) throw new Error('aucune page file:// de l’app');
+        if (sansAnimations)
+            await page.emulateMedia({ reducedMotion: 'reduce' });
+        // Deuxième sûreté : un film demandé ailleurs que sur ce PC arrête tout. Son adresse ne s'écrit pas.
+        let dehors = 0;
+        const cdp = await page.context().newCDPSession(page);
+        cdp.on('Network.requestWillBeSent', (e) => {
+            if (
+                /\/(movie|live|series)\/[^/]+\/[^/]+\/\d+\./.test(
+                    e.request.url
+                ) &&
+                !e.request.url.startsWith(base)
+            )
+                dehors++;
+        });
+        await cdp.send('Network.enable');
+        await page.waitForFunction(
+            (s) =>
+                document.querySelector(s) &&
+                !document.querySelector('.aurora-intro'),
+            '[data-test-id="bar-brand"]',
+            { timeout: 60000 }
+        );
+        await pause(4000);
+        resultat.vue = await page.evaluate(() => ({
+            largeur: innerWidth,
+            hauteur: innerHeight,
+            dpr: devicePixelRatio,
+        }));
+        await etapes(page, sortie, noter, () => {
+            if (dehors)
+                throw new Error(
+                    'REFUS : un film est demandé hors de ce PC ; la mesure s’arrête'
+                );
+        });
+        code = 0;
+    } catch (x) {
+        // Une étape perdue rend fausses toutes celles d'après : le passage s'arrête là, et se dit raté.
+        const erreur = String(x.message).split('\n')[0].slice(0, 240);
+        resultat.etapes.push({ ecran: 'arrêt', tour: 0, erreur });
+        console.error('ERREUR', erreur);
+        await page
+            ?.screenshot({ path: sortie.replace(/\.json$/, '-arret.png') })
+            .catch(() => undefined);
+    }
+    resultat.fin = new Date().toISOString();
+    fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
+    // Le code AVANT de fermer : la connexion coupée laisse la promesse sans réponse, et node rendrait 0.
+    process.exitCode = code;
+    await (
+        await nav.newBrowserCDPSession()
+    )
+        .send('Browser.close')
+        .catch(() => undefined);
+    process.exit();
+}
+
+module.exports = {
+    GESTES,
+    PLACES,
+    attenduDe,
+    juger,
+    memeTitre,
+    numeroDansLaRangee,
+    rangDe,
+    resumer,
+    titreNet,
+};
+
+if (require.main === module) {
+    const [port, sortie, option] = process.argv.slice(2);
+    if (
+        !port ||
+        !sortie ||
+        !/^\d+$/.test(process.env.SPEED_PROVIDER_PORT ?? '')
+    ) {
+        console.error(
+            'usage : SPEED_PROVIDER_PORT=<port du faux fournisseur> node measure-fiches-rouvertes.cjs <port> <sortie.json> [--sans-animations]'
+        );
+        process.exit(2);
+    }
+    mesurer(port, sortie, option === '--sans-animations').catch(async (e) => {
+        console.error('ERREUR', e.message);
+        process.exitCode = 1;
+        // L'exe resté ouvert ferait attendre pass.sh 60 s, puis refuser le passage d'après.
+        const nav = await require('@playwright/test')
+            .chromium.connectOverCDP(`http://127.0.0.1:${port}`)
+            .catch(() => null);
+        if (nav)
+            await (
+                await nav.newBrowserCDPSession()
+            )
+                .send('Browser.close')
+                .catch(() => undefined);
+        process.exit(1);
+    });
+}
