@@ -1,5 +1,5 @@
 {
-    "_lire": "Les plafonds en ms de neuf gestes sans écran (5-PLAFONDS-DU-MOTEUR-F5, écrit par la fenêtre 5, posé par la 2 ; les trois derniers, et « en-ce-moment » resserré, par la 1, le 24 déc. 2026). Médiane de 15 tours (engine-speed.mts, lancé par engine-speed.sh), jugée par engine-ceiling.mjs. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "_lire": "Les plafonds en ms de douze gestes sans écran (5-PLAFONDS-DU-MOTEUR-F5, écrit par la fenêtre 5, posé par la 2 ; la sauvegarde, la couverture et les liens du guide, et « en-ce-moment » resserré, par la 1, le 24 déc. 2026 ; les trois derniers par la 4, le 24 déc. 2026). Médiane de 15 tours (engine-speed.mts, lancé par engine-speed.sh), jugée par engine-ceiling.mjs. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
     "temoin": {
         "nom": "le guide d’une chaîne écrit en JSON et relu 20 fois, sans le code de l’app",
         "max": 11,
@@ -95,6 +95,36 @@
             "commit": "5-LIENS-DU-GUIDE-TOUTES-LES-CHAINES-F1 (epg-mapping.operations.ts)",
             "mesure_du": "au calme, le 24 déc. 2026 à 08:31, une série de 15 tours, médiane de 1,1 ms ; cherchés par la clé de chaque chaîne (--avant), 58,2 ms ; 2 autres séries, machine un peu chargée (témoin à 11,2 et 11,1 ms), ne comptent pas mais le confirment : 1,1 et 1,2 ms, l’ancien code 62 et 67,4",
             "raison": "posé le 24 déc. 2026 : 1,1 plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; cherchés par la clé de chaque chaîne (58,2), il tombe"
+        },
+        {
+            "nom": "5-SOURCES-DU-GUIDE-TOUTES-LES-EMISSIONS-F4 de quels guides ce PC garde quelque chose, demandé dix fois, 144 000 émissions",
+            "geste": "sources-du-guide",
+            "max": 22,
+            "mesure": 1.5,
+            "avant": 54.7,
+            "commit": "5-SOURCES-DU-GUIDE-TOUTES-LES-EMISSIONS-F4 (epg-source-urls.operations.ts)",
+            "mesure_du": "au calme, le 24 déc. 2026 à 23:40, copie dddddddddd, 3 séries de 15 tours : médianes de 1,5, 1,5, 1,5 ms ; toutes les émissions lues pour trouver leurs guides (--avant), 54,7, 54,7, 54,7 ms",
+            "raison": "posé le 24 déc. 2026 : 1,5 plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; toutes les émissions lues pour trouver leurs guides (54,7), il tombe"
+        },
+        {
+            "nom": "5-TELECHARGEMENTS-DISQUE-LENT-F4 la liste de 100 films téléchargés, leur disque endormi (dont les 200 ms laissées au disque)",
+            "geste": "liste-disque-endormi",
+            "max": 235,
+            "mesure": 201,
+            "avant": 1002,
+            "commit": "5-TELECHARGEMENTS-DISQUE-LENT-F4 (download-file-availability.ts)",
+            "mesure_du": "au calme, le 24 déc. 2026 à 23:40, copie dddddddddd, 3 séries de 15 tours : médianes de 201, 201, 201 ms ; une seconde laissée au disque (--avant), 1002, 1002, 1002 ms",
+            "raison": "posé le 24 déc. 2026 : 201 plus un sixième (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; une seconde laissée au disque (1002), il tombe"
+        },
+        {
+            "nom": "5-DISQUE-ENDORMI-BLOQUE-LE-MOTEUR-F4 le plus long moment où l'app est figée au lancement, un téléchargement coupé sur un disque qui met 300 ms à se réveiller",
+            "geste": "disque-endormi-moteur",
+            "max": 29,
+            "mesure": 8.8,
+            "avant": 303,
+            "commit": "5-DISQUE-ENDORMI-BLOQUE-LE-MOTEUR-F4 (download-disk-asleep.ts, download-recovery.ts)",
+            "mesure_du": "au calme, le 24 déc. 2026 à 23:40, copie dddddddddd, 3 séries de 15 tours : médianes de 8,8, 8,8, 8,8 ms ; le disque demandé d'un seul trait (--avant), 303, 303, 303 ms",
+            "raison": "posé le 24 déc. 2026 : 8,8 plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; le disque demandé d'un seul trait (303), il tombe"
         }
     ]
 }

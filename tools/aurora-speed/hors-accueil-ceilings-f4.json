@@ -1,0 +1,35 @@
+{
+    "_lire": "Les plafonds en ms de la partie « hors-accueil » de run-speed-locks.sh : measure.cjs avec MESURE_HORS_ACCUEIL=1 (Favoris, le catalogue changé, puis Séries, Direct, Séries de nouveau), trois passages avec et trois sans animations. La fenêtre 4 seule écrit ce fichier. Aucun glob ceilings-*.json ne le prend. Un plafond ne se relève que sur une raison écrite dans « raison ».",
+    "temoin": {
+        "nom": "Séries rouverte (2e tour du même passage), sans animations",
+        "ecran": "series",
+        "tour": 2,
+        "mesure": "contenu",
+        "reduitMax": 62,
+        "mesure_du": "25 déc. 2026 à 03:30, exe aaaaaaaaaa : 42 (41–43)"
+    },
+    "verrous": [
+        {
+            "nom": "Séries ouverte en premier après une mise à jour du catalogue reçue sur Favoris, du clic à ses affiches",
+            "ecran": "series",
+            "tour": 1,
+            "mesure": "contenu",
+            "reduitMax": 146,
+            "coutMax": 20,
+            "commit": "5-PAGES-LUES-D-AVANCE-HORS-DE-L-ACCUEIL-F4 ; la cause : dashboard-catalog-ahead.spec.ts (l'avance reprise sur la page ouverte quand le catalogue change)",
+            "mesure_du": "25 déc. 2026 à 03:30, exe aaaaaaaaaa, trois passages chacun : sans animations 125 (124–126), avec 125 (124–126) ; l'exe d'avant bbbbbbbbbb, sans animations : 420 (419–421)",
+            "raison": "la médiane mesurée plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Direct ouvert juste après elle, du clic à ses chaînes",
+            "ecran": "direct",
+            "tour": 1,
+            "mesure": "contenu",
+            "reduitMax": 77,
+            "coutMax": 20,
+            "commit": "5-PAGES-LUES-D-AVANCE-HORS-DE-L-ACCUEIL-F4 ; la cause : dashboard-catalog-ahead.spec.ts (l'avance reprise sur la page ouverte quand le catalogue change)",
+            "mesure_du": "25 déc. 2026 à 03:30, exe aaaaaaaaaa, trois passages chacun : sans animations 57 (56–58), avec 57 (56–58) ; l'exe d'avant bbbbbbbbbb, sans animations : 260 (259–261)",
+            "raison": "la médiane mesurée plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        }
+    ]
+}

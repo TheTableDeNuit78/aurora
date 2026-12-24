@@ -178,46 +178,6 @@
             "reduitMax": 146,
             "commit": "5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (c4bfe41d6a)",
             "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 20:46 : l'exe a1a5051a3 748 (748–759), l'exe 437f7b2a2 125 (122–125) (avant-1224-2026, apres-1224-2043)"
-        },
-        {
-            "nom": "Fiche d’une série rendue à sa 2e saison, rouverte : l’image du prochain épisode est là dès l’ouverture (1er titre)",
-            "ligne": 1,
-            "ecran": "serie-suivante",
-            "tour": 1,
-            "mesure": "imageTard",
-            "reduitMax": 20,
-            "commit": "5-FICHES-SAISON-OUVERTE-AVANT-F4 (5aa9e2f2b4)",
-            "mesure_du": "sans animations, 3 passages chacun, TMDB répond en 1 s, 24 déc. 2026, 10:52 : l'exe edfa57931 1499 (1499–1507), l'exe bd39e9139 0 (0–0) (saison-suivante/avant-1224-1047, apres-1224-1045)"
-        },
-        {
-            "nom": "Fiche d’une série rendue à sa 2e saison, rouverte : le résumé du prochain épisode est là dès l’ouverture (1er titre)",
-            "ligne": 1,
-            "ecran": "serie-suivante",
-            "tour": 1,
-            "mesure": "resumeTard",
-            "reduitMax": 20,
-            "commit": "5-FICHES-SAISON-OUVERTE-AVANT-F4 (5aa9e2f2b4)",
-            "mesure_du": "sans animations, 3 passages chacun, TMDB répond en 1 s, 24 déc. 2026, 10:52 : l'exe edfa57931 1499 (1499–1507), l'exe bd39e9139 0 (0–0) (saison-suivante/avant-1224-1047, apres-1224-1045)"
-        },
-        {
-            "nom": "Fiche d’une série rendue à sa 2e saison, rouverte : l’image du prochain épisode est là dès l’ouverture (2e titre)",
-            "ligne": 1,
-            "ecran": "serie-suivante",
-            "tour": 2,
-            "mesure": "imageTard",
-            "reduitMax": 20,
-            "commit": "5-FICHES-SAISON-OUVERTE-AVANT-F4 (5aa9e2f2b4)",
-            "mesure_du": "sans animations, 3 passages chacun, TMDB répond en 1 s, 24 déc. 2026, 10:52 : l'exe edfa57931 1472 (1448–1485), l'exe bd39e9139 0 (0–0) (saison-suivante/avant-1224-1047, apres-1224-1045)"
-        },
-        {
-            "nom": "Fiche d’une série rendue à sa 2e saison, rouverte : le résumé du prochain épisode est là dès l’ouverture (2e titre)",
-            "ligne": 1,
-            "ecran": "serie-suivante",
-            "tour": 2,
-            "mesure": "resumeTard",
-            "reduitMax": 20,
-            "commit": "5-FICHES-SAISON-OUVERTE-AVANT-F4 (5aa9e2f2b4)",
-            "mesure_du": "sans animations, 3 passages chacun, TMDB répond en 1 s, 24 déc. 2026, 10:52 : l'exe edfa57931 1472 (1448–1485), l'exe bd39e9139 0 (0–0) (saison-suivante/avant-1224-1047, apres-1224-1045)"
         }
     ]
 }

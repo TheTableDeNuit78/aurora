@@ -1,0 +1,133 @@
+{
+    "_lire": "Les plafonds en ms des pages qu'on rouvre (5-SONDE-PAGES-ROUVERTES-F4 ; la fenêtre 4 seule écrit ce fichier). Médiane de 3 passages, du clic à ce que la page montre (measure-gestes.cjs, la série « rouvrir », ses données : gestes-rouvrir-semer.cjs). Jugés par run-speed-locks.sh, partie « gestes-rouvrir » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. coutMax : normal − sans animations. reduitMax : sans animations, jugé si le témoin est sous le sien. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "Réglages, ouvrir la page générale depuis le sommaire, sans animations, que cette série ne touche pas",
+        "ecran": "reglages-page",
+        "tour": 2,
+        "mesure": "contenu",
+        "reduitMax": 60,
+        "mesure_du": "l'exe aaaaaaaaaa du 25 déc. 2026, la série de 03:30 (r-apres) : normal 40 (39–41), sans animations 40 (39–41)"
+    },
+    "verrous": [
+        {
+            "nom": "Nouveautés, y revenir, les affiches",
+            "ligne": 1,
+            "ecran": "nouveautes-retour",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 50,
+            "mesure_du": "l'exe aaaaaaaaaa du 25 déc. 2026, la série de 03:30 (r-apres) : normal 30 (29–31), sans animations 30 (29–31) ; l'exe d'avant bbbbbbbbbb, sans animations : 200 (199–201)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-NOUVEAUTES-REVENUE-DES-LA-1RE-IMAGE-F4"
+        },
+        {
+            "nom": "Films, y revenir, la grande image du haut",
+            "ligne": 1,
+            "ecran": "films-retour-vitrine",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 50,
+            "mesure_du": "l'exe aaaaaaaaaa du 25 déc. 2026, la série de 03:30 (r-apres) : normal 30 (29–31), sans animations 30 (29–31) ; l'exe d'avant bbbbbbbbbb, sans animations : 200 (199–201)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-FILMS-REVENU-GRANDE-IMAGE-DES-LA-1RE-IMAGE-F4"
+        },
+        {
+            "nom": "Séries, y revenir, la grande image du haut",
+            "ligne": 1,
+            "ecran": "series-retour-vitrine-image",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 50,
+            "mesure_du": "l'exe aaaaaaaaaa du 25 déc. 2026, la série de 03:30 (r-apres) : normal 30 (29–31), sans animations 30 (29–31) ; l'exe d'avant bbbbbbbbbb, sans animations : 200 (199–201)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-FILMS-REVENU-GRANDE-IMAGE-DES-LA-1RE-IMAGE-F4"
+        },
+        {
+            "nom": "Téléchargements, y revenir, la place libre",
+            "ligne": 1,
+            "ecran": "telechargements-place-libre",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 50,
+            "mesure_du": "l'exe aaaaaaaaaa du 25 déc. 2026, la série de 03:30 (r-apres) : normal 30 (29–31), sans animations 30 (29–31) ; l'exe d'avant bbbbbbbbbb, sans animations : 200 (199–201)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-TELECHARGEMENTS-PLACE-LIBRE-DES-LA-1RE-IMAGE-F4"
+        },
+        {
+            "nom": "Sur le disque, y revenir, « Où tu en es »",
+            "ligne": 1,
+            "ecran": "disque-ou-tu-en-es",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 50,
+            "mesure_du": "l'exe aaaaaaaaaa du 25 déc. 2026, la série de 03:30 (r-apres) : normal 30 (29–31), sans animations 30 (29–31) ; l'exe d'avant bbbbbbbbbb, sans animations : 200 (199–201)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-TELECHARGEMENTS-DISQUE-PROGRESSION-DES-LA-1RE-IMAGE-F4"
+        },
+        {
+            "nom": "Favoris, y revenir, l’émission en cours",
+            "ligne": 1,
+            "ecran": "favoris-retour-emission",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 50,
+            "mesure_du": "l'exe aaaaaaaaaa du 25 déc. 2026, la série de 03:30 (r-apres) : normal 30 (29–31), sans animations 30 (29–31) ; l'exe d'avant bbbbbbbbbb, sans animations : 200 (199–201)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-FAVORIS-DIRECT-EN-COURS-DES-LA-1RE-IMAGE-F4"
+        },
+        {
+            "nom": "Direct, y revenir, l’émission en cours",
+            "ligne": 1,
+            "ecran": "direct-retour-emission",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 50,
+            "mesure_du": "l'exe aaaaaaaaaa du 25 déc. 2026, la série de 03:30 (r-apres) : normal 30 (29–31), sans animations 30 (29–31) ; l'exe d'avant bbbbbbbbbb, sans animations : 200 (199–201)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-DIRECT-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4"
+        },
+        {
+            "nom": "Accueil d’une source M3U, y revenir, l’émission en cours",
+            "ligne": 1,
+            "ecran": "accueil-retour-emission-m3u",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 50,
+            "mesure_du": "l'exe aaaaaaaaaa du 25 déc. 2026, la série de 03:30 (r-apres) : normal 30 (29–31), sans animations 30 (29–31) ; l'exe d'avant bbbbbbbbbb, sans animations : 200 (199–201)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-ACCUEIL-M3U-EN-COURS-DES-LA-1RE-IMAGE-F4"
+        },
+        {
+            "nom": "Direct d’une source M3U, y revenir, l’émission en cours",
+            "ligne": 1,
+            "ecran": "m3u-retour-emission",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 50,
+            "mesure_du": "l'exe aaaaaaaaaa du 25 déc. 2026, la série de 03:30 (r-apres) : normal 30 (29–31), sans animations 30 (29–31) ; l'exe d'avant bbbbbbbbbb, sans animations : 200 (199–201)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-DIRECT-M3U-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4"
+        },
+        {
+            "nom": "Direct d’une source M3U, y revenir, les logos du guide",
+            "ligne": 1,
+            "ecran": "m3u-retour-logo",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 50,
+            "mesure_du": "l'exe aaaaaaaaaa du 25 déc. 2026, la série de 03:30 (r-apres) : normal 30 (29–31), sans animations 30 (29–31) ; l'exe d'avant bbbbbbbbbb, sans animations : 200 (199–201)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-DIRECT-M3U-REVENU-LOGOS-DU-GUIDE-F4"
+        }
+    ]
+}

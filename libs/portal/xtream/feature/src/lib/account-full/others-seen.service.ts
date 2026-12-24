@@ -1,16 +1,14 @@
 import { inject, Injectable } from '@angular/core';
 import {
+    AURORA_OTHERS_SEEN_MS,
     AURORA_PLAYING_STOPPED_MS,
     xtreamAccountOfStream,
     type StreamAccount,
 } from '@iptvnator/shared/interfaces';
-import { PlayingStreamsService } from '@iptvnator/ui/playback';
-
-/** The `localStorage` key: `{ "<user name>": <when, in ms> }`. */
-export const OTHERS_SEEN_KEY = 'aurora-others-seen';
-
-/** How long somebody seen on the account may still come back (C655 = 3). */
-export const OTHERS_SEEN_MS = 3 * 60 * 60_000;
+import {
+    PlayingStreamsService,
+    SeenThisEveningService,
+} from '@iptvnator/ui/playback';
 
 /**
  * A stream of his that stopped this lately is the place counted, whoever was
@@ -21,6 +19,9 @@ export const JUST_STOPPED_MS = 10_000;
 
 /** The account, told by its user name: its password is never written. */
 type SeenAccount = { readonly username: string };
+
+/** The `localStorage` key: `{ "<user name>": { since, at } }`. */
+export const OTHERS_SEEN_DOUBTS_KEY = 'aurora-others-seen-doubts';
 
 /** `since`: the cut it comes from; `at`: when somebody was last counted. */
 type SeenInDoubt = { readonly since: number; readonly at: number };
@@ -35,19 +36,21 @@ type SeenInDoubt = { readonly since: number; readonly at: number };
  *
  * Right after a cut, the place counted may still be his own dead connection
  * (his internet went): that is a doubt, kept apart from what is sure. It
- * counts at once — nobody is cut —, and {@link nobody} takes it back for six
- * minutes: a parent who took the place is counted longer than that, whatever
- * they do next. Not taken back, it is sure.
+ * counts at once — nobody is cut —, and is never sure by itself: his PC
+ * asleep or Aurora closed, nothing asked again five minutes later. The next
+ * answer tells: {@link nobody}, or {@link somebody}, counted longer than a
+ * dead connection is.
  *
- * On disk, the doubts with the rest: Aurora closed and opened again is the
- * same evening.
+ * What is sure is kept by {@link SeenThisEveningService}, which his phone and
+ * his PC say to each other; a doubt is never said. On disk, the doubts too,
+ * apart: Aurora closed and opened again is the same evening.
  */
 @Injectable({ providedIn: 'root' })
 export class OthersSeenService {
     private readonly streams = inject(PlayingStreamsService);
-    /** For sure, by user name. */
-    private readonly seen = readSeen();
-    private readonly doubts = new Map<string, SeenInDoubt>();
+    /** For sure, by this app or by his others. */
+    private readonly sure = inject(SeenThisEveningService);
+    private readonly doubts = readDoubts();
 
     /**
      * Somebody has a place there. `cut`: said of a film of his just cut. The
@@ -59,42 +62,44 @@ export class OthersSeenService {
         nowMs = Date.now()
     ): number | null {
         const { username } = account;
-        this.settle(nowMs);
-        // Cut twice, it is his last dead connection that is still counted.
+        const known = this.doubts.get(username)?.since ?? 0;
+        // Cut twice, it is his last dead connection that is still counted; one
+        // older than six minutes is not.
         const since =
             this.lastLoss(account, nowMs) ??
-            this.doubts.get(username)?.since ??
+            (nowMs - known < AURORA_PLAYING_STOPPED_MS ? known : null) ??
             (cut ? nowMs : null);
-        if (since === null) this.seen.set(username, nowMs);
-        else this.doubts.set(username, { since, at: nowMs });
-        this.write();
+        if (since !== null) this.doubts.set(username, { since, at: nowMs });
+        else {
+            this.doubts.delete(username);
+            this.sure.note(account, nowMs);
+        }
+        this.keepDoubts();
         return since;
     }
 
-    /** Nobody else was there: the doubt goes, what was sure before stays. */
-    nobody({ username }: SeenAccount, nowMs = Date.now()): void {
-        this.settle(nowMs);
-        if (this.doubts.delete(username)) this.write();
+    /** Counted longer than his own dead connection is: no doubt any more. */
+    somebody(account: SeenAccount): void {
+        if (!this.doubts.delete(account.username)) return;
+        this.keepDoubts();
+        this.sure.note(account);
     }
 
-    inDoubt({ username }: SeenAccount, nowMs = Date.now()): boolean {
-        this.settle(nowMs);
+    /** Nobody else was there: the doubt goes, what was sure before stays. */
+    nobody({ username }: SeenAccount): void {
+        if (this.doubts.delete(username)) this.keepDoubts();
+    }
+
+    inDoubt({ username }: SeenAccount): boolean {
         return this.doubts.has(username);
     }
 
-    lately({ username }: SeenAccount, nowMs = Date.now()): boolean {
-        const at = this.doubts.get(username)?.at ?? this.seen.get(username);
-        // The PC's clock went back: seen just now, at the latest.
-        return at !== undefined && nowMs - Math.min(at, nowMs) < OTHERS_SEEN_MS;
-    }
-
-    /** The doubts nothing took back in time are sure. */
-    private settle(nowMs: number): void {
-        this.doubts.forEach(({ since, at }, username) => {
-            if (nowMs - since < AURORA_PLAYING_STOPPED_MS) return;
-            this.doubts.delete(username);
-            this.seen.set(username, at);
-        });
+    lately(account: SeenAccount, nowMs = Date.now()): boolean {
+        const doubt = this.doubts.get(account.username);
+        return (
+            (!!doubt && nowMs - doubt.at < AURORA_OTHERS_SEEN_MS) ||
+            this.sure.lately(account, nowMs)
+        );
     }
 
     /** When a stream of his last lost its place there, minutes ago at most. */
@@ -113,14 +118,13 @@ export class OthersSeenService {
         return there.length ? Math.max(...there) : undefined;
     }
 
-    private write(): void {
+    private keepDoubts(): void {
         // No Object.fromEntries: the app's compile target lacks it.
-        const kept: Record<string, number> = {};
-        this.seen.forEach((at, name) => (kept[name] = at));
-        this.doubts.forEach(({ at }, name) => (kept[name] = at));
+        const kept: Record<string, SeenInDoubt> = {};
+        this.doubts.forEach((doubt, username) => (kept[username] = doubt));
         try {
             globalThis.localStorage.setItem(
-                OTHERS_SEEN_KEY,
+                OTHERS_SEEN_DOUBTS_KEY,
                 JSON.stringify(kept)
             );
         } catch {
@@ -129,18 +133,20 @@ export class OthersSeenService {
     }
 }
 
-function readSeen(): Map<string, number> {
+/** The doubts Aurora was closed on. */
+function readDoubts(): Map<string, SeenInDoubt> {
+    const doubts = new Map<string, SeenInDoubt>();
     try {
         const kept: unknown = JSON.parse(
-            globalThis.localStorage.getItem(OTHERS_SEEN_KEY) ?? '{}'
+            globalThis.localStorage.getItem(OTHERS_SEEN_DOUBTS_KEY) ?? '{}'
         );
-        return new Map(
-            Object.entries(kept ?? {}).filter(
-                (entry): entry is [string, number] =>
-                    typeof entry[1] === 'number' && Number.isFinite(entry[1])
-            )
-        );
+        Object.entries(kept ?? {}).forEach(([username, doubt]) => {
+            const { since, at } = (doubt ?? {}) as Partial<SeenInDoubt>;
+            if (typeof since === 'number' && typeof at === 'number')
+                doubts.set(username, { since, at });
+        });
     } catch {
-        return new Map();
+        // Nothing readable: none.
     }
+    return doubts;
 }
