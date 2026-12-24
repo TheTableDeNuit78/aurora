@@ -1,20 +1,48 @@
 {
- "source": "89a978736b02ef96efc5e71426555b9073637bb1",
+ "source": "c1c43a9c512ca758aa3c6c520329b91674ba6d4b",
  "lots": [
   "commit",
-  "main.spec.ts"
+  "vod-details-route.component.spec.ts",
+  "photo-e2e.json"
  ],
- "base": "3dc83dd496fae8b92916da9fe33eddcce3b8ffc8",
+ "base": "3aaef6e5b4d1dc724f65f86a2b6c5d7799e7fd1a",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "captures": "apres",
+   "images": [
+    "DEFAUT-NOTE-KINOPOISK-apres.png"
+   ]
+  }
+ ],
+ "fausses": [
+  {
+   "id": "note-avant",
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "l'ancien code : « 7.455 »",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+    "de": 903,
+    "a": 904
+   },
+   "captures": "avant",
+   "images": [
+    "DEFAUT-NOTE-KINOPOISK-avant.png"
+   ]
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/main.spec.ts"
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend/src/main.spec.ts"
+   "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts"
   ]
  }
 }

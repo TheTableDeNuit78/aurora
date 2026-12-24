@@ -555,6 +555,35 @@ test(
             assert.deepEqual(served(5, seven), [6, 'profil-copie']);
             write(copy('profil-copie-gen7'), base, sqliteBase(7));
             assert.deepEqual(served(6, ''), [6, 'profil-copie']);
+            // SPEED_COPY (window 1, 24 Dec 2026): the copy it names, and nothing but a copy that is safe to open.
+            const big = copy('profil-copie-sienne');
+            write(big, base, sqliteBase(7));
+            write(big, 'config/config.json', '{"b":2}');
+            write(copy('profil-case-f1'), base, sqliteBase(7));
+            const named = (n, SPEED_COPY) => {
+                write(s.t, 'exe/resources/aurora-commit.txt', `${seven}\r\n`);
+                return s.pass(n, { SPEED_COPY });
+            };
+            const p7 = named(7, 'profil-copie-sienne');
+            assert.equal(p7.code, 0, p7.out);
+            assert.match(p7.out, /de profil-copie-sienne /);
+            const left = snapshot(big);
+            assert.deepEqual(snapshot(s.profil), left);
+            const refused = (n, name, why) => {
+                const p = named(n, name);
+                assert.equal(p.code, 4, `${name}: ${p.out}`);
+                assert.match(p.out, why);
+                assert.ok(
+                    !fs.existsSync(path.join(s.t, `out/passage-${n}.json`))
+                );
+                assert.deepEqual(snapshot(s.profil), left);
+            };
+            refused(8, 'profil-case-f1', /seulement une copie/);
+            refused(8, '../profil-copie-sienne', /pas un chemin/);
+            refused(8, 'profil-copie-absente', /aucun dossier/);
+            refused(8, 'profil-copie', /génération 6, l'exe à la 7/);
+            write(big, 'firebase-backup.json', '{}');
+            refused(8, 'profil-copie-sienne', /sauvegarde en ligne/);
         } finally {
             s.done();
         }

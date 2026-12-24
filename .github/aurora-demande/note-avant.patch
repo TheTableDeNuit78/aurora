@@ -1,0 +1,96 @@
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.ts b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.ts
+index a28554f25f..fc41cb2e56 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.ts
+@@ -103,11 +103,6 @@ export class StalkerSeriesHeroPresenter {
+         ratingChipLabel(this.info()?.rating_imdb)
+     );
+ 
+-    /** Kinopoisk's own, written as the « ★ » is: never « 7.455 ». */
+-    readonly kinopoiskRating = computed(() =>
+-        ratingChipLabel(this.info()?.rating_kinopoisk)
+-    );
+-
+     /**
+      * The old sheet's « 3 saison(s) »: the seasons that have episodes, a lazy
+      * series' seasons still to load included. Null while the list is on its
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.html b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.html
+index 38e33ad682..164f2b1493 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.html
++++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.html
+@@ -92,8 +92,10 @@
+             @for (country of hero.countryChips(); track country.label) {
+                 <app-meta-chip>{{ country.label }}</app-meta-chip>
+             }
+-            @if (heroPresenter.kinopoiskRating(); as kinopoisk) {
+-                <app-meta-chip>KP {{ kinopoisk }}</app-meta-chip>
++            @if (serial.info.rating_kinopoisk) {
++                <app-meta-chip
++                    >KP {{ serial.info.rating_kinopoisk }}</app-meta-chip
++                >
+             }
+         </ng-template>
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.ts
+index 0ee3086599..4a4a52fca6 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.ts
+@@ -206,11 +206,6 @@ export class VodDetailsHeroPresenter {
+         );
+     });
+ 
+-    /** Kinopoisk's own, written as the « ★ » is: never « 7.455 ». */
+-    readonly kinopoiskRating = computed(() =>
+-        ratingChipLabel(this.info()?.rating_kinopoisk)
+-    );
+-
+     /**
+      * Idea 5: the file's real quality, from the provider's scan — « 4K »,
+      * « H.265 », « 8.2 Mb/s », « 23.98 i/s » — or null when it scanned
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+index 22c07201f6..7a09f11bf4 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+@@ -265,7 +265,7 @@
+             }
+         </p>
+     }
+-    @if (hero.kinopoiskRating(); as kinopoisk) {
++    @if (selectedVodInfo()?.rating_kinopoisk; as kinopoisk) {
+         <div class="details__meta-item">
+             <span class="label">{{
+                 'XTREAM.KINOPOISK_RATING' | translate
+diff --git a/libs/ui/playback/src/lib/vod-details/vod-details-hero.state.ts b/libs/ui/playback/src/lib/vod-details/vod-details-hero.state.ts
+index a643353edd..a54bdb05e3 100644
+--- a/libs/ui/playback/src/lib/vod-details/vod-details-hero.state.ts
++++ b/libs/ui/playback/src/lib/vod-details/vod-details-hero.state.ts
+@@ -85,10 +85,6 @@ export function createVodDetailsHeroState(deps: VodDetailsHeroStateDeps) {
+         }),
+         /** The old sheet's « ★ 7.4 » chip: one decimal, none for a zero. */
+         ratingChip: computed(() => ratingChipLabel(deps.meta().ratingImdb)),
+-        /** Kinopoisk's own, written as the « ★ » is: never « 7.455 ». */
+-        kinopoiskRating: computed(() =>
+-            ratingChipLabel(deps.meta().ratingKinopoisk)
+-        ),
+         durationSeconds,
+         durationLabel,
+         genreChips: computed(() => {
+diff --git a/libs/ui/playback/src/lib/vod-details/vod-details.component.html b/libs/ui/playback/src/lib/vod-details/vod-details.component.html
+index 26b6e53615..9788597ba9 100644
+--- a/libs/ui/playback/src/lib/vod-details/vod-details.component.html
++++ b/libs/ui/playback/src/lib/vod-details/vod-details.component.html
+@@ -78,12 +78,12 @@
+     </ng-template>
+ 
+     <ng-template appDetailMeta>
+-        @if (hero.kinopoiskRating(); as kinopoisk) {
++        @if (meta.ratingKinopoisk) {
+             <div class="details__meta-item">
+                 <span class="label">{{
+                     'XTREAM.KINOPOISK_RATING' | translate
+                 }}</span>
+-                <span class="value">{{ kinopoisk }}</span>
++                <span class="value">{{ meta.ratingKinopoisk }}</span>
+             </div>
+         }
+     </ng-template>

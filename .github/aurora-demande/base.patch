@@ -1,54 +1,34 @@
-diff --git a/apps/electron-backend/src/main.spec.ts b/apps/electron-backend/src/main.spec.ts
-index 77f38670..4e135a57 100644
---- a/apps/electron-backend/src/main.spec.ts
-+++ b/apps/electron-backend/src/main.spec.ts
-@@ -7,9 +7,8 @@
-  * `@iptvnator/shared/database` for one path, the phone's server for its
-  * start —, and nothing on the screen would say it.
-  */
--import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
--import { tmpdir } from 'node:os';
--import { dirname, join, relative, resolve } from 'node:path';
-+import { readFileSync } from 'node:fs';
-+import { join, relative, resolve } from 'node:path';
- import * as ts from 'typescript';
- 
- const ROOT = resolve(__dirname, '../../..');
-@@ -100,37 +99,4 @@ describe('what Aurora loads before its window', () => {
-             join(ROOT, 'libs/shared/interfaces/src/index.ts')
-         );
-     });
--
--    it('reads its settings without the schema checker, asked for a schema alone', () => {
--        // 5-LANCEMENT-AJV-POUR-RIEN-F4: electron-conf read all of `ajv` before
--        // the window, for a schema our settings do not have. Its patch
--        // (patches/electron-conf@1.3.0.patch) asks for it when there is one.
--        const settings = require.resolve('electron-conf/main');
--        const checker = require.resolve('ajv', { paths: [dirname(settings)] });
--        const asked = jest.fn(() => jest.requireActual(checker));
--        const dir = mkdtempSync(join(tmpdir(), 'aurora-settings-'));
--        try {
--            jest.isolateModules(() => {
--                jest.doMock('electron', () => ({}));
--                jest.doMock(checker, asked);
--                const { Conf } =
--                    jest.requireActual<typeof import('electron-conf/main')>(
--                        settings
--                    );
--                new Conf({ dir }).set('width', 'wide');
--                expect(new Conf({ dir }).get('width')).toBe('wide');
--                expect(asked).not.toHaveBeenCalled();
--
--                const properties = { width: { type: 'number' } };
--                const schema = { type: 'object', properties } as never;
--                expect(() => new Conf({ dir, schema })).toThrow(
--                    'Config schema violation: /width must be number'
--                );
--                expect(asked).toHaveBeenCalledTimes(1);
+diff --git a/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts b/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
+index 6f936749..6dc14081 100644
+--- a/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
+@@ -878,29 +878,7 @@ test.describe('@telephone la fiche sur le PC', () => {
+         test.setTimeout(120_000);
+         await page.setViewportSize({ width: 1440, height: 900 });
+         const base = await ajouterCompte(page);
+-        // La photo de DEFAUT-NOTE-KINOPOISK : la note comme un vrai fournisseur la donne.
+-        await page.route('**/localhost:3000/xtream**', async (route) => {
+-            const original = new URL(route.request().url());
+-            if (original.searchParams.get('action') !== 'get_vod_info') {
+-                await route.fallback();
+-                return;
+-            }
+-            const mockUrl = new URL(`${MOCK_SERVER}/xtream`);
+-            original.searchParams.forEach((value, key) => {
+-                if (key !== 'targetId') mockUrl.searchParams.set(key, value);
 -            });
--        } finally {
--            jest.dontMock('electron').dontMock(checker);
--            rmSync(dir, { recursive: true, force: true });
--        }
--    });
- });
+-            const response = await route.fetch({ url: mockUrl.toString() });
+-            const body = await response.json();
+-            body.payload.info.rating_kinopoisk = '7.455';
+-            await route.fulfill({ response, json: body });
+-        });
+         const fiche = await ouvrirFiche(page, base);
+-        await waitForSheetHeadSettled(page);
+-        await toutPose(page);
+-        const note = fiche.locator('.details__meta');
+-        await expect(note).toBeVisible();
+-        await pictureForCase(page, 'DEFAUT-NOTE-KINOPOISK');
+-        await expect(note).toContainText('7.5');
+ 
+         await test.step('la tête de la fiche ne change pas : ses boutons en ligne', async () => {
+             const tete = fiche;

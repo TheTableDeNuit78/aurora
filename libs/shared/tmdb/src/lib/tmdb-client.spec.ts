@@ -32,6 +32,17 @@ function client(signal?: AbortSignal) {
         new TmdbIdResolver(runtime, api, cache)
     );
 }
+function frenchClient() {
+    const french = { ...runtime, language: () => 'fr-FR' };
+    const api = new TmdbApiClient();
+    const cache = new TmdbMemoryCache();
+    return new TmdbMetadataClient(
+        french,
+        api,
+        cache,
+        new TmdbIdResolver(french, api, cache)
+    );
+}
 afterEach(() => jest.restoreAllMocks());
 
 it('retries an English provider title in English when localized and original names cannot corroborate it', async () => {
@@ -115,13 +126,15 @@ it('recovers dead provider IDs, caches confident searches and reuses detail meta
     ]);
 });
 // 5-TMDB-UNE-SEULE-DEMANDE-F6: the sheet waited for a second page. Now only
-// when no trailer came with the first: the title's own page, asked as ever,
-// has some TMDB lists under no language of it (here an English one, Korean).
+// for a trailer in a language the first could not bring (Croatian), never for
+// one it asked and TMDB has none of (Korean, 5-TMDB-ENCORE-DEUX-DEMANDES-F1).
 it.each([
     ['movie', 'en', ['en'], ['fr-FR']],
     ['tv', 'en', ['en'], ['fr-FR']],
-    ['movie', 'ko', ['its own page'], ['fr-FR', 'ko']],
-    ['tv', 'ko', ['its own page'], ['fr-FR', 'ko']],
+    ['movie', 'ko', [], ['fr-FR']],
+    ['tv', 'ko', [], ['fr-FR']],
+    ['movie', 'hr', ['its own page'], ['fr-FR', 'hr']],
+    ['tv', 'hr', ['its own page'], ['fr-FR', 'hr']],
 ] as const)(
     'shows a %s made in "%s" without a French trailer: %j, asked in %j',
     async (kind, original_language, trailers, languages) => {
@@ -148,15 +161,7 @@ it.each([
                 },
             });
         });
-        const french = { ...runtime, language: () => 'fr-FR' };
-        const api = new TmdbApiClient();
-        const cache = new TmdbMemoryCache();
-        const metadata = new TmdbMetadataClient(
-            french,
-            api,
-            cache,
-            new TmdbIdResolver(french, api, cache)
-        );
+        const metadata = frenchClient();
         const query = { tmdbId: 603, title: 'The Matrix', year: 1999 };
         const open = () =>
             kind === 'movie'
@@ -176,6 +181,75 @@ it.each([
         expect(requests[0].searchParams.get('include_video_language')).toMatch(
             /^fr,en,/
         );
+    }
+);
+// 5-TMDB-ENCORE-DEUX-DEMANDES-F1: the overview of its own language came with a
+// second page. Now with the first, where it is sure to be the same text: the
+// one of the region TMDB answers for (a Spanish series told in Mexico alone has
+// none on its own page, the provider's shows).
+it.each([
+    ['movie', 'en', '', ['en-GB', 'es-US', 'en-US'], 'en-US', ['fr-FR']],
+    ['movie', 'es', '', ['es-MX', 'es-ES'], 'es-ES', ['fr-FR']],
+    ['tv', 'ko', '', ['en-US', 'ko-KR'], 'ko-KR', ['fr-FR']],
+    ['tv', 'ja', '', ['ja-JP'], 'ja-JP', ['fr-FR']],
+    ['tv', 'en', 'Résumé', ['en-US'], 'Résumé', ['fr-FR']],
+    ['movie', 'fr', '', ['fr-CA', 'en-US'], '', ['fr-FR']],
+    ['tv', 'es', '', ['es-MX'], 'its own', ['fr-FR', 'es alone']],
+    ['tv', 'hr', '', ['hr-HR'], 'its own', ['fr-FR', 'hr alone']],
+    ['tv', 'en', '', ['en-GB'], 'its own', ['fr-FR', 'en alone']],
+    ['tv', 'ko', '', ['en-US'], 'its own', ['fr-FR', 'ko alone']],
+] as const)(
+    'tells a %s made in "%s" (French: "%s", told in %j): "%s", asked in %j',
+    async (kind, original_language, french, told, overview, languages) => {
+        const asked: string[] = [];
+        jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+            const { searchParams } = new URL(String(input));
+            const language = searchParams.get('language');
+            const translated = searchParams
+                .get('append_to_response')
+                ?.endsWith(',translations');
+            asked.push(`${language}${translated ? '' : ' alone'}`);
+            return Response.json({
+                ...movie,
+                original_language,
+                name: movie.title,
+                first_air_date: movie.release_date,
+                content_ratings: { results: [] },
+                overview: language === 'fr-FR' ? french : 'its own',
+                videos: {
+                    results: [
+                        {
+                            site: 'YouTube',
+                            type: 'Trailer',
+                            key: 'fr',
+                            iso_639_1: 'fr',
+                        },
+                    ],
+                },
+                ...(translated
+                    ? {
+                          translations: {
+                              translations: told.map((region) => ({
+                                  iso_639_1: region.slice(0, 2),
+                                  iso_3166_1: region.slice(3),
+                                  data: { overview: region },
+                              })),
+                          },
+                      }
+                    : {}),
+            });
+        });
+        const metadata = frenchClient();
+        const query = { tmdbId: 603, title: 'The Matrix', year: 1999 };
+        const open = () =>
+            kind === 'movie'
+                ? metadata.enrichMovie(query)
+                : metadata.enrichTv(query);
+        for (const details of [await open(), await open()]) {
+            expect(details?.overview).toBe(overview);
+            expect(details).not.toHaveProperty('translations');
+        }
+        expect(asked).toEqual(languages);
     }
 );
 it('does not replace a provider ID after an authentication or rate-limit failure', async () => {

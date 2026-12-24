@@ -92,10 +92,8 @@
             @for (country of hero.countryChips(); track country.label) {
                 <app-meta-chip>{{ country.label }}</app-meta-chip>
             }
-            @if (serial.info.rating_kinopoisk) {
-                <app-meta-chip
-                    >KP {{ serial.info.rating_kinopoisk }}</app-meta-chip
-                >
+            @if (heroPresenter.kinopoiskRating(); as kinopoisk) {
+                <app-meta-chip>KP {{ kinopoisk }}</app-meta-chip>
             }
         </ng-template>
 

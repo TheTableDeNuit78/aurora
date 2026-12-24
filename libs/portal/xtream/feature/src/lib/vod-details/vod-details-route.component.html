@@ -265,7 +265,7 @@
             }
         </p>
     }
-    @if (selectedVodInfo()?.rating_kinopoisk; as kinopoisk) {
+    @if (hero.kinopoiskRating(); as kinopoisk) {
         <div class="details__meta-item">
             <span class="label">{{
                 'XTREAM.KINOPOISK_RATING' | translate

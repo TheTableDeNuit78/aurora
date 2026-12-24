@@ -137,6 +137,12 @@ interface TmdbDetailsBase {
      * than two. Absent on payloads cached before it existed.
      */
     textless_backdrop_path_2?: string | null;
+    /**
+     * Ours, never TMDB's: the page brought the trailers of the app's language
+     * and of the original one, and there were none (`withShownVideos`).
+     * Absent on payloads cached before it existed: those are asked again.
+     */
+    aurora_no_trailer?: true;
     credits?: TmdbCredits;
     videos?: { results?: TmdbVideo[] };
     recommendations?: { results?: TmdbSearchResult[] };

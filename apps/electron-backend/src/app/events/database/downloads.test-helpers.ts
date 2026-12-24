@@ -22,6 +22,8 @@ export const mockRecordArchiveCleanupPath = jest.fn();
 export const mockRemoveJournaledPartial = jest.fn();
 export const mockBroadcastDownloadUpdate = jest.fn();
 export const mockRemovePartialDownloadFile = jest.fn();
+/** The `.part` of this path is another unfinished download's. */
+export const mockIsPartialClaimed = jest.fn();
 export const mockPauseDownload = jest.fn();
 export const mockRedownloadMissingRequest = jest.fn();
 export const mockResumeDownloadRequest = jest.fn();
@@ -78,6 +80,7 @@ export async function setupDownloadsEventsHarness(): Promise<void> {
     mockRemoveJournaledPartial.mockReset();
     mockBroadcastDownloadUpdate.mockReset();
     mockRemovePartialDownloadFile.mockReset();
+    mockIsPartialClaimed.mockReset().mockResolvedValue(false);
     mockPauseDownload.mockReset();
     mockRedownloadMissingRequest.mockReset();
     mockResumeDownloadRequest.mockReset();
@@ -140,6 +143,12 @@ export async function setupDownloadsEventsHarness(): Promise<void> {
     jest.doMock('./download-file-path', () => ({
         getPartialDownloadPath: (filePath: string) => `${filePath}.part`,
         removePartialDownloadFile: mockRemovePartialDownloadFile,
+    }));
+    jest.doMock('./download-path-claimed', () => ({
+        ...jest.requireActual<typeof import('./download-path-claimed')>(
+            './download-path-claimed'
+        ),
+        isPartialClaimed: mockIsPartialClaimed,
     }));
     jest.doMock('./download-redownload', () => ({
         redownloadMissingRequest: mockRedownloadMissingRequest,

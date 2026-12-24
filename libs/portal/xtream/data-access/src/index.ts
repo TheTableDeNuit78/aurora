@@ -14,3 +14,4 @@ export * from './lib/xtream-state';
 export * from './lib/streaming-platforms.util';
 export * from './lib/live-twin-channels.util';
 export * from './lib/live-section-titles.util';
+export * from './lib/merge-duplicates-saved.util';
