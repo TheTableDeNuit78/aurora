@@ -2,8 +2,11 @@
 // L'EXE, sur le bureau caché, avec la copie du profil branchée sur le faux fournisseur de ce PC (lecteur-serveur.cjs) : rien ne part chez le vrai.
 // Le chiffre du verrou n'est pas l'ouverture (measure.cjs, « fiche ») : c'est le temps pendant lequel la fiche, déjà à l'écran, montre une AUTRE place que la bonne.
 //   « barreTard », « boutonTard », « saisonTard »  de la 1re image de la fiche à la 1re où ce repère dit la bonne place, pour de bon ;
-//   « contenu »   le plus long des trois ;   « fausses »   les images peintes avec un repère encore faux, au pire.
-// Les corrections tenues : d613d79a78 (le film joué ici), 58273a055f (l'épisode joué ici), 634dbaac20 (la série commencée, sa saison à la 1re image).
+//   « barreTrompeur », « boutonTrompeur », « saisonTrompeur »  les ms où ce repère, DESSINÉ, dit une autre place : ce que les plafonds tiennent, à 0 ;
+//   « contenu »   le plus long des trois retards ;   « fausses »   les images peintes avec un repère encore faux ou pas dessiné, au pire.
+// Le retard ne tient rien : il compte aussi le temps où la fiche n'a pas encore ses boutons (30 à 60 ms) et sa liste d'épisodes, bâtie exprès après
+// elle, sous le bas de l'écran (270 à 460 ms). Il est le même avant et après ces corrections (24 déc. 2026, 10:10).
+// Les corrections tenues : d613d79a78 (le film joué ici), ccae3bd99e (la série commencée, sa saison à la 1re image).
 // Le témoin : la page Général des Réglages (measure-lecteur.cjs), que rien de tout cela ne touche.
 //   SPEED_PROVIDER_PORT=<port> node measure-fiches-rouvertes.cjs <port de l'exe> <sortie.json> [--sans-animations]
 // Code 0 : mesuré ; 1 : un geste raté, dit.
@@ -98,6 +101,16 @@ function juger(g, r) {
     return r;
 }
 
+/** Les ms où le repère, dessiné, dit une autre place que la dernière. Pas encore dessiné (null), il ne trompe personne. */
+const trompeur = (suite) =>
+    suite
+        .slice(0, -1)
+        .reduce(
+            (somme, [t, valeur], i) =>
+                valeur === null ? somme : somme + suite[i + 1][0] - t,
+            0
+        );
+
 /** Ce que le juge des plafonds lit (check-speed-locks.mjs) : un nombre par repère, et le pire. Un geste raté n'en a aucun. */
 function resumer(r) {
     if (r.erreur) return r;
@@ -105,7 +118,10 @@ function resumer(r) {
     return {
         ...r,
         ...Object.fromEntries(
-            marques.map(([nom, m]) => [`${nom}Tard`, m.tard])
+            marques.flatMap(([nom, m]) => [
+                [`${nom}Tard`, m.tard],
+                [`${nom}Trompeur`, trompeur(m.suite)],
+            ])
         ),
         contenu: Math.max(...marques.map(([, m]) => m.tard)),
         fausses: Math.max(...marques.map(([, m]) => m.fausses)),

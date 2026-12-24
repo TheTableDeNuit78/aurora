@@ -195,7 +195,7 @@ describe('ElectronXtreamDataSource (delegation)', () => {
         });
 
         /** What a visit asks, and how many times it read the database. */
-        const visit = async (type: 'movie' | 'series') => {
+        const visit = async (type: 'movie' | 'series' | 'live') => {
             const { getXtreamCategories, getXtreamContent } = harness.dbService;
             getXtreamCategories.mockClear();
             getXtreamContent.mockClear();
@@ -212,7 +212,7 @@ describe('ElectronXtreamDataSource (delegation)', () => {
             return { shown, reads };
         };
 
-        it.each(['movie', 'series'] as const)(
+        it.each(['movie', 'series', 'live'] as const)(
             'opens %s without a read, once',
             async (type) => {
                 await harness.dataSource.readAhead(playlistId, type);

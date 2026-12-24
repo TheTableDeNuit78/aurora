@@ -1,5 +1,9 @@
 import { TMDB_API_BASE_URL } from './tmdb-config';
 import { videoLanguages, withShownVideos } from './tmdb-language-fallback';
+import {
+    type TmdbDetailsWithTranslations,
+    withOriginalOverview,
+} from './tmdb-original-overview';
 import type { TmdbPersonWithBiography } from './tmdb-person';
 import {
     personAppends,
@@ -120,10 +124,10 @@ export class TmdbApiClient {
     }
 
     /**
-     * A title's page. In the app's language it brings the trailers of the
-     * original one too. The `original` page is asked only when neither had
-     * one: without a list of languages, or TMDB keeps back the trailers it
-     * would fall back to, and shown as it comes.
+     * A title's page. In the app's language it brings the trailers and the
+     * overview of the original one too. The `original` page is asked only
+     * when that could not settle them (`detailsFallbackLanguage`): without a
+     * list of languages nor translations, and shown as it comes.
      */
     private async detailsPage<T extends TmdbDetails>(
         path: string,
@@ -133,11 +137,15 @@ export class TmdbApiClient {
         original: boolean
     ): Promise<T> {
         const details = withTextlessBackdrop(
-            await this.request<TmdbDetailsWithImages<T>>(
+            await this.request<
+                TmdbDetailsWithImages<TmdbDetailsWithTranslations<T>>
+            >(
                 path,
                 {
                     language,
-                    append_to_response: append,
+                    append_to_response: original
+                        ? append
+                        : `${append},translations`,
                     // Only the images with no text on them ("null" language).
                     include_image_language: 'null',
                     ...(original
@@ -147,7 +155,9 @@ export class TmdbApiClient {
                 apiKey
             )
         );
-        return original ? details : withShownVideos(details, language);
+        return original
+            ? details
+            : withShownVideos(withOriginalOverview<T>(details), language);
     }
 
     /**

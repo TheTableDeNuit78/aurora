@@ -75,10 +75,13 @@ describe('the trailers of both languages in one page (5-TMDB-UNE-SEULE-DEMANDE-F
         };
     };
 
-    it('asks for the app language first, each language once', () => {
-        const asked = videoLanguages('fr-FR').split(',');
-        expect(asked.slice(0, 2)).toEqual(['fr', 'en']);
-        expect(new Set(asked).size).toBe(asked.length);
+    // 5-TMDB-ENCORE-DEUX-DEMANDES-F1: TMDB reads five, and drops the others.
+    it.each([
+        ['fr-FR', 'fr,en,ja,ko,es'],
+        ['en-US', 'en,fr,ja,ko,es'],
+        ['de-DE', 'de,en,fr,ja,ko'],
+    ])('asks "%s" for five languages, its own first: %s', (app, asked) => {
+        expect(videoLanguages(app)).toBe(asked);
     });
 
     it('keeps the ones in the app language when a trailer is among them', () => {
@@ -93,10 +96,10 @@ describe('the trailers of both languages in one page (5-TMDB-UNE-SEULE-DEMANDE-F
         ).toEqual({ keys: ['ko-Trailer'], asksAgain: null });
     });
 
-    it("asks the title's own page when neither language has one", () => {
+    it('asks no second page for a trailer neither language has', () => {
         expect(shown(page('ko', [video('en'), video('fr', 'Clip')]))).toEqual({
             keys: ['fr-Clip'],
-            asksAgain: 'ko',
+            asksAgain: null,
         });
     });
 

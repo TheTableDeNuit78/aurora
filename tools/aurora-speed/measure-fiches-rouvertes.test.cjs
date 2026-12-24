@@ -121,9 +121,14 @@ test('une fiche jamais venue, déjà là, ou aucune carte : rien n’est mesuré
 const geste = (nom) => GESTES.find((g) => g.geste === nom);
 const vu = (valeurs) => ({
     marques: Object.fromEntries(
-        Object.entries(valeurs).map(([nom, [valeur, tard]]) => [
+        Object.entries(valeurs).map(([nom, [valeur, tard, suite]]) => [
             nom,
-            { valeur, tard, fausses: tard ? 3 : 0 },
+            {
+                valeur,
+                tard,
+                fausses: tard ? 3 : 0,
+                suite: suite ?? [[0, valeur]],
+            },
         ])
     ),
 });
@@ -164,6 +169,40 @@ test('un nombre par repère pour le juge des plafonds, et le pire ; un geste rat
     assert.deepEqual(
         [r.saisonTard, r.boutonTard, r.barreTard, r.contenu, r.fausses],
         [60, 0, 330, 330, 3]
+    );
+    const lu = resumer(
+        vu({
+            saison: [
+                'Saison 2',
+                70,
+                [
+                    [0, null],
+                    [59, 'Saison 1'],
+                    [70, 'Saison 2'],
+                ],
+            ],
+            bouton: [
+                'Reprendre',
+                9,
+                [
+                    [0, 'Lire'],
+                    [9, 'Reprendre'],
+                ],
+            ],
+            barre: [
+                '41%',
+                330,
+                [
+                    [0, null],
+                    [330, '41%'],
+                ],
+            ],
+        })
+    );
+    assert.deepEqual(
+        [lu.saisonTrompeur, lu.boutonTrompeur, lu.barreTrompeur],
+        [11, 9, 0],
+        'pas encore dessiné, un repère ne trompe personne'
     );
     assert.equal(
         resumer({ ...vu({ barre: ['41', 5] }), erreur: 'raté' }).contenu,
