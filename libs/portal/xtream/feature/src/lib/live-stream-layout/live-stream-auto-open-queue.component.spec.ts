@@ -83,11 +83,7 @@ describe('Xtream live auto-open playback queue', () => {
         }),
     };
 
-    const accountFull = {
-        holds: jest.fn(),
-        confirmStart: jest.fn(),
-        askChannelAhead: jest.fn(),
-    };
+    const accountFull = { holds: jest.fn(), confirmStart: jest.fn() };
 
     beforeEach(async () => {
         accountFull.holds.mockReset().mockReturnValue(true);

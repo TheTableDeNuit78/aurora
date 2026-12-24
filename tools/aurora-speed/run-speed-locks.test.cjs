@@ -30,7 +30,7 @@ const BENCHES = {
     'refresh-click-speed.sh': 'clic',
     'epg-refresh-speed.sh': 'guide',
     'card-titles-speed.sh': 'noms',
-    'engine-speed.sh': 'moteur',
+    'phone-page-speed.sh': 'ouverture',
 };
 const SIX_PASSES = Array(6).fill('passage');
 const THREE_PASSES = Array(3).fill('passage-series');
@@ -58,16 +58,16 @@ const EVERYTHING = [
     ...CHANNEL,
     ...SCROLLED,
     'noms',
-    'moteur',
+    'ouverture',
 ];
 
 const CEILINGS = [
     'gestes-ceilings-f1.json',
     'direct-guide-ceilings-f5.json',
     'card-titles-ceilings-f5.json',
+    'phone-page-ceilings-f4.json',
     'lecteur-ceilings-f5.json',
     'chaine-ceilings-f5.json',
-    'engine-ceilings-f5.json',
     'defile-ceilings-f3.json',
     'refresh-click-ceilings-f3.json',
     'background-click-ceilings-f3.json',
@@ -94,13 +94,11 @@ function run(args, codes = {}, ceilings = CEILINGS) {
         for (const [file, name] of Object.entries(BENCHES)) {
             fs.writeFileSync(
                 path.join(speed, file),
-                `nom=${name}\n[ -n "\${PASS_MALGRE:-}" ] || nom=$nom-qui-s-arrete\n[ -n "\${MESURE_SERIES_D_ABORD:-}" ] && nom=$nom-series\n` +
+                `nom=${name}\n[ -n "\${MESURE_SERIES_D_ABORD:-}" ] && nom=$nom-series\n` +
                     `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = measure-m3u.cjssemer-m3u.cjs ] && nom=$nom-m3u-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = gestures-f6/measure-suite-4.cjsgestures-f6/semer.cjs ] && nom=$nom-cadre-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = gestures-f6/measure-suite-5.cjs ] && nom=$nom-colonne-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}" = measure-gestes.cjs ] && nom=$nom-gestes\n` +
-                    `[ -n "\${GESTES_SUITE:-}" ] && nom=$nom-suite-$GESTES_SUITE\${SPEED_BEFORE_EXE:+-seme}-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
-                    `[ "\${SPEED_PROBE:-}" = measure-pages.cjs ] && nom=$nom-pages-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}" = measure-direct-guide.cjs ] && nom=$nom-direct\n` +
                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
             );
@@ -108,7 +106,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
         fs.writeFileSync(
             path.join(speed, 'check-speed-locks.mjs'),
             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : /(gestes-.|pages)-ceilings/.test(p) ? 'juge-' + /(gestes-.|pages)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
+                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p ? 'juge-series' : 'juge-ecrans';\n` +
                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
         );
@@ -173,7 +171,8 @@ test('the code of a part that fell comes out, alone or among all', () => {
     assert.equal(run([], { 'juge-defile': 1 }).code, 1);
     assert.equal(run(['--parties=defile'], { 'passages-defile': 1 }).code, 4);
     assert.equal(run([], { noms: 1 }).code, 1);
-    assert.equal(run([], { moteur: 1 }).code, 1);
+    assert.equal(run([], { ouverture: 1 }).code, 1);
+    assert.equal(run(['--parties=ouverture'], { ouverture: 3 }).code, 3);
     assert.equal(run([], { 'juge-lecteur': 1 }).code, 1);
     assert.equal(run(['--parties=lecteur'], { 'passages-lecteur': 1 }).code, 4);
     assert.equal(run(['--parties=ecrans'], { passage: 6 }).code, 4);
@@ -184,10 +183,10 @@ test('a part without its ceilings says so, measures nothing and holds no other p
         'gestes',
         'direct',
         'chaine',
+        'defile',
         'noms',
         'lecteur',
-        'moteur',
-        'defile',
+        'ouverture',
     ]) {
         const r = run([`--parties=import,${part}`], { import: 1 }, []);
         assert.deepEqual(r.ran, ['import'], r.out);
@@ -299,129 +298,6 @@ test('« fond » : the click made during the background work is judged once the 
         none.out,
         /un clic pendant les travaux de fond : pas encore de plafonds/
     );
-});
-
-test("the other suites of window 1's gestures, and the pages: each its own suite and ceilings; without them, nothing measured", () => {
-    const parts = {
-        'gestes-2': ['gestes-2-ceilings-f1.json', 'gestes-suite-2'],
-        'gestes-3': ['gestes-3-ceilings-f1.json', 'gestes-suite-3-seme'],
-        'gestes-4': ['gestes-4-ceilings-f1.json', 'gestes-suite-4-f1'],
-        pages: ['pages-ceilings-f2.json', 'pages'],
-    };
-    for (const [part, [file, probe]] of Object.entries(parts)) {
-        const r = run([`--parties=${part}`], {}, [file]);
-        const both = [
-            `passage-${probe}-0-${part}-normal`,
-            `passage-${probe}-1-${part}-reduit`,
-        ];
-        assert.deepEqual(
-            r.ran,
-            [...both, ...both, ...both, `juge-${part}`],
-            r.out
-        );
-        assert.equal(r.code, 0);
-        const fell = { [`juge-${part}`]: 1 };
-        assert.equal(run([`--parties=import,${part}`], fell, [file]).code, 1);
-        assert.equal(
-            run([`--parties=${part}`], { passage: 4 }, [file]).code,
-            4
-        );
-        // Among all of them, its ceilings alone: the gestures' own part stays mute
-        const all = run([], fell, [file]);
-        assert.equal(
-            all.ran.filter((x) => x.startsWith('juge-gestes')).length,
-            part === 'pages' ? 0 : 1,
-            all.out
-        );
-        assert.equal(all.code, 1);
-        const mute = run([`--parties=import,${part}`], { import: 5 }, []);
-        assert.deepEqual(mute.ran, ['import'], mute.out);
-        assert.equal(mute.code, 5);
-        assert.match(
-            mute.out,
-            new RegExp(`partie ${part} : pas encore de plafonds`)
-        );
-    }
-});
-
-test("every suite of the gestures' probe loads from this folder, each with its own gestures", () => {
-    const seen = new Set();
-    for (const suite of ['', '2', '3', '4-f1']) {
-        const r = spawnSync(
-            process.execPath,
-            [path.join(__dirname, 'measure-gestes.cjs'), '--liste'],
-            {
-                encoding: 'utf8',
-                windowsHide: true,
-                env: { ...process.env, GESTES_SUITE: suite },
-            }
-        );
-        assert.equal(r.status, 0, r.stderr);
-        // The witness opens every suite; the rest of the list is the suite's own
-        const [witness, ...own] = r.stdout.trim().split('\n');
-        assert.match(witness, /reglages-page$/);
-        assert.ok(own.length >= 5, r.stdout);
-        assert.equal(seen.has(own.join()), false, `suite ${suite}`);
-        seen.add(own.join());
-    }
-    assert.equal(typeof require('./gestes-semer.cjs').preparer, 'function');
-    // Kept in tools/, the probe looks for the pass's copy of the profile in the main folder, like pass.sh; none there: refused, nothing opened
-    const { mainFolder } = require('./main-folder.cjs');
-    const lost = spawnSync(
-        process.execPath,
-        [path.join(__dirname, 'measure-gestes.cjs'), '1', 'none.json'],
-        {
-            encoding: 'utf8',
-            windowsHide: true,
-            env: { ...process.env, SPEED_WINDOW: 'no-such-copy' },
-        }
-    );
-    const copy = path.join(
-        mainFolder(path.resolve(__dirname, '../..')),
-        '.aurora',
-        'profil-mesure-speed-no-such-copy'
-    );
-    assert.equal(lost.status, 4, lost.stderr);
-    assert.ok(lost.stderr.includes(`REFUS : ${copy} absent`), lost.stderr);
-});
-
-test("the pages' probe refuses a content already there before the click: it would read 2 ms", async (t) => {
-    const { etapeDansLaPage } = require('./measure-pages.cjs');
-    let clicks = 0;
-    const seen = {
-        isConnected: true,
-        parentElement: null,
-        getBoundingClientRect: () => ({
-            width: 9,
-            height: 9,
-            top: 0,
-            left: 0,
-            bottom: 9,
-            right: 9,
-        }),
-        click: () => clicks++,
-    };
-    const page = {
-        document: { body: null, querySelectorAll: () => [seen] },
-        getComputedStyle: () => ({
-            visibility: 'visible',
-            display: 'block',
-            opacity: '1',
-        }),
-        innerWidth: 100,
-        innerHeight: 100,
-    };
-    Object.assign(globalThis, page);
-    t.after(() => {
-        for (const name of Object.keys(page)) delete globalThis[name];
-    });
-    const r = await etapeDansLaPage({
-        ecran: 'comptes',
-        cible: 'a',
-        contenu: 'b',
-    });
-    assert.match(r.erreur, /déjà là avant le clic/);
-    assert.equal(clicks, 0);
 });
 
 test('an unknown or an empty part runs nothing', () => {

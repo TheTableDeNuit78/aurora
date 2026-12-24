@@ -363,34 +363,30 @@ describe('EpgTimelineComponent', () => {
         expect(component.scale()).toBe(3.4);
     });
 
-    /** Turned over the ribbon, as the mouse does. */
     function wheel(init: WheelEventInit): WheelEvent {
-        const event = new WheelEvent('wheel', { cancelable: true, ...init });
-        fixture.nativeElement
-            .querySelector('.epg-timeline__ribbon')
-            .dispatchEvent(event);
-        return event;
+        return new WheelEvent('wheel', { cancelable: true, ...init });
     }
 
     it('zooms the ribbon with Ctrl/⌘ + wheel and blocks page zoom', () => {
         setInputs({ programs: [programAt(-60, 120, 'Wide')] });
-        fixture.detectChanges();
         const before = component.scale();
 
         const zoomIn = wheel({ deltaY: -100, ctrlKey: true });
+        component.onRibbonWheel(zoomIn);
         expect(zoomIn.defaultPrevented).toBe(true);
         expect(component.scale()).toBeGreaterThan(before);
 
-        wheel({ deltaY: 300, metaKey: true });
+        const zoomOut = wheel({ deltaY: 300, metaKey: true });
+        component.onRibbonWheel(zoomOut);
         expect(component.scale()).toBeLessThan(before);
         expect(component.scale()).toBeGreaterThanOrEqual(TIMELINE_ZOOM_MIN);
     });
 
     it('leaves a plain wheel to native scrolling', () => {
         setInputs({ programs: [programAt(-60, 120, 'Wide')] });
-        fixture.detectChanges();
         const before = component.scale();
         const plain = wheel({ deltaY: -100 });
+        component.onRibbonWheel(plain);
         expect(plain.defaultPrevented).toBe(false);
         expect(component.scale()).toBe(before);
     });

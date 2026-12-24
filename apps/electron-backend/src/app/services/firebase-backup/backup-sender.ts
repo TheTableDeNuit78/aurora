@@ -34,7 +34,6 @@
  * `<branch>/<hash of its key>`, its value sealed with its key inside; an
  * `account` one as a favorite.
  */
-import { BACKUP_HASH_PREFIX } from '@iptvnator/shared/firebase-backup';
 import { createHash } from 'node:crypto';
 import { backupKindModule } from '@iptvnator/shared/database';
 import type { BackupCoreKind, BackupMark } from '@iptvnator/shared/database';
@@ -68,6 +67,8 @@ const USER_ROOT_BYTES = '/users/'.length + 128;
 const VALUE_ROOM_BYTES = 128;
 /** What a place under `users/<uid>` (`<branch>/…`) may take, at most. */
 const PLACE_BYTES = MAX_PATH_BYTES - USER_ROOT_BYTES - VALUE_ROOM_BYTES;
+/** `firebaseKey` escapes `%` itself and only writes `%XX` (upper-case hex) or `%uXXXX`. */
+const HASH_PREFIX = '%h';
 /** `BACKUP_KEY_SEPARATOR` of `backup-outbox.ts`: keep both equal. */
 const KEY_SEPARATOR = String.fromCharCode(0x1f);
 
@@ -247,10 +248,7 @@ export function needsSignIn(code: BackupSendErrorCode): boolean {
  * the same segment.
  */
 export function hashedSegment(raw: string): string {
-    return (
-        BACKUP_HASH_PREFIX +
-        createHash('sha256').update(raw, 'utf8').digest('hex')
-    );
+    return HASH_PREFIX + createHash('sha256').update(raw, 'utf8').digest('hex');
 }
 
 /** A place's length as Firebase's SDKs count it: a « / » and each segment's bytes. */

@@ -10,7 +10,6 @@ import {
     XtreamDetailAnswerWrite,
     PlaybackPositionData,
     XtreamPendingRestoreState,
-    VodSourceCandidateRow,
     XtreamCategory,
     XtreamLiveStream,
     XtreamSerieItem,
@@ -594,14 +593,6 @@ export interface IXtreamDataSource {
     clearSessionCache(playlistId: string): void;
 
     /**
-     * The other copies of a film, in the lists the phone app keeps (4.34).
-     * Absent on the PC, whose database answers.
-     */
-    findFilmSources?(
-        request: FilmSourcesRequest
-    ): Promise<VodSourceCandidateRow[]>;
-
-    /**
      * C145 d1: the playlist's recently opened sheets kept on disk, the most
      * recent first, so one opened again after a restart is drawn whole at
      * once. Absent where nothing is kept across restarts (the PWA).
@@ -626,18 +617,6 @@ export interface IXtreamDataSource {
         restoreState: XtreamPendingRestoreState,
         options?: XtreamOperationOptions
     ): Promise<void>;
-}
-
-/** The film whose other copies « Sources » offers. */
-export interface FilmSourcesRequest {
-    readonly title: string;
-    readonly year?: number | null;
-    /** The account open. */
-    readonly currentPlaylistId: string;
-    /** The film open in it. */
-    readonly currentContentId?: number | null;
-    /** A copy to keep there whatever its name: the one he pinned. */
-    readonly keepContentId?: number | null;
 }
 
 /**

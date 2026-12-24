@@ -1,37 +1,12 @@
 import { Injectable, signal } from '@angular/core';
 import {
-    phoneApp,
     TmdbCacheEntry,
     TmdbCacheMediaType,
     TmdbCacheStats,
 } from '@iptvnator/shared/interfaces';
-import type { TmdbRows } from './phone-tmdb-sheets';
 
 /** PWA in-memory cache ceiling — details payloads are a few KB each */
 const MEMORY_CACHE_MAX_ENTRIES = 300;
-
-/**
- * What the phone app keeps, by the PC's own calls (`PhoneTmdbSheets`): its
- * file loads with the first of them. One that does not load is tried again.
- */
-function phoneRows(): TmdbRows {
-    type Rows = Record<string, (...given: unknown[]) => Promise<unknown>>;
-    let rows: Promise<Rows> | null = null;
-    return new Proxy({} as TmdbRows, {
-        get:
-            (_, call: string) =>
-            async (...given: unknown[]) => {
-                rows ??= import('./phone-tmdb-sheets').then(
-                    (module) => new module.PhoneTmdbSheets() as unknown as Rows,
-                    (error) => {
-                        rows = null;
-                        throw error;
-                    }
-                );
-                return (await rows)[call](...given);
-            },
-    });
-}
 
 /**
  * Environment-aware cache for TMDB lookups.
@@ -39,8 +14,6 @@ function phoneRows(): TmdbRows {
  * - Electron: persists via the `tmdb_metadata` SQLite table (IPC bridge)
  * - PWA: session-scoped in-memory LRU map capped at
  *   {@link MEMORY_CACHE_MAX_ENTRIES} entries
- * - Phone app: as Electron, over what the phone keeps from one opening to
- *   the next ({@link phoneRows})
  *
  * Freshness (TTL) is decided by the caller via {@link isFresh} so different
  * row kinds (details vs. negative match) can use different TTLs.
@@ -48,9 +21,6 @@ function phoneRows(): TmdbRows {
 @Injectable({ providedIn: 'root' })
 export class TmdbCacheService {
     private readonly memoryCache = new Map<string, TmdbCacheEntry>();
-
-    /** Null anywhere but in the phone app. */
-    private readonly phone = phoneApp() ? phoneRows() : null;
 
     /**
      * Electron writes that have not landed yet. {@link clear} waits for
@@ -71,20 +41,19 @@ export class TmdbCacheService {
     private clearInFlight: Promise<unknown> | null = null;
 
     /**
-     * One more each time the rows kept by the PC or by the phone app are gone
-     * (C144 a): the cards' French names went with them, and their service
-     * forgets them at once.
+     * One more each time the SQLite rows are gone (C144 a): the cards' French
+     * names went with them, and their service forgets them at once.
      */
     readonly clears = signal(0);
 
-    private get bridge(): TmdbRows | null {
+    private get bridge() {
         // typeof checks guard against version skew: an older Electron shell
         // may not expose the TMDB cache methods yet
         return typeof window !== 'undefined' &&
             typeof window.electron?.dbGetTmdbMetadata === 'function' &&
             typeof window.electron?.dbSetTmdbMetadata === 'function'
             ? window.electron
-            : this.phone;
+            : null;
     }
 
     async get(

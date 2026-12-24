@@ -283,23 +283,6 @@ describe('HtmlVideoPlayerComponent', () => {
             return { video, load };
         };
 
-        it('is asked at the address the phone app gives, by its sound', () => {
-            const app = globalThis as { AuroraPhone?: unknown };
-            app.AuroraPhone = {
-                tell: jest.fn(),
-                film: (url: string, sound: string | null) =>
-                    `http://127.0.0.1:43330/film?u=${url}&of=${sound}`,
-            };
-            try {
-                const { video } = playEpisode('vorbis');
-                expect(video.querySelector('source')?.getAttribute('src')).toBe(
-                    `http://127.0.0.1:43330/film?u=${EPISODE}&of=vorbis`
-                );
-            } finally {
-                delete app.AuroraPhone;
-            }
-        });
-
         it("goes to the PC's relay before the file loads", async () => {
             const relayed: AudioRelayOpenResult = {
                 ok: true,
@@ -383,7 +366,7 @@ describe('HtmlVideoPlayerComponent', () => {
             it('C1: hands the known length to the relay and the controls: the film can seek', async () => {
                 const openAudioRelay = relayWithoutLength();
                 fixture.componentRef.setInput('knownDurationSeconds', 10690);
-                fixture.componentRef.setInput('startTime', () => 14);
+                fixture.componentRef.setInput('startTime', 14);
 
                 const { video } = playEpisode('eac3');
                 await flush();
@@ -410,7 +393,7 @@ describe('HtmlVideoPlayerComponent', () => {
 
             it('C2: without it (the evening of 5 Dec), the film cannot seek', async () => {
                 relayWithoutLength();
-                fixture.componentRef.setInput('startTime', () => 14);
+                fixture.componentRef.setInput('startTime', 14);
 
                 playEpisode('eac3');
                 await flush();
@@ -432,7 +415,7 @@ describe('HtmlVideoPlayerComponent', () => {
             it('C3: the next episode, given with its channel in the same pass, never keeps the last length', async () => {
                 const openAudioRelay = relayWithoutLength();
                 fixture.componentRef.setInput('knownDurationSeconds', 10690);
-                fixture.componentRef.setInput('startTime', () => 14);
+                fixture.componentRef.setInput('startTime', 14);
                 playEpisode('eac3');
                 await flush();
                 expect(
@@ -445,7 +428,7 @@ describe('HtmlVideoPlayerComponent', () => {
                 // offset and the place show the relay reopened for it.
                 const NEXT = 'https://stream.example/series/u/p/s01e02.mkv';
                 fixture.componentRef.setInput('knownDurationSeconds', null);
-                fixture.componentRef.setInput('startTime', () => 30);
+                fixture.componentRef.setInput('startTime', 30);
                 fixture.componentRef.setInput('channel', {
                     ...TEST_CHANNEL,
                     url: NEXT,
@@ -477,7 +460,7 @@ describe('HtmlVideoPlayerComponent', () => {
             it('a burst of jumps reaches the shared controls: loading, then paused by Play/Pause', async () => {
                 relayWithoutLength();
                 fixture.componentRef.setInput('knownDurationSeconds', 10690);
-                fixture.componentRef.setInput('startTime', () => 14);
+                fixture.componentRef.setInput('startTime', 14);
                 playEpisode('eac3');
                 await flush();
 
@@ -510,7 +493,7 @@ describe('HtmlVideoPlayerComponent', () => {
             it('a cut on an account is told to the view, which starts the relay again', async () => {
                 const openAudioRelay = relayWithoutLength();
                 fixture.componentRef.setInput('knownDurationSeconds', 10690);
-                fixture.componentRef.setInput('startTime', () => 14);
+                fixture.componentRef.setInput('startTime', 14);
                 const { video } = playEpisode('eac3');
                 await flush();
                 const issues: unknown[] = [];
@@ -549,11 +532,11 @@ describe('HtmlVideoPlayerComponent', () => {
             it('a jump through the controls tells the new second at once', async () => {
                 relayWithoutLength();
                 fixture.componentRef.setInput('knownDurationSeconds', 10690);
-                fixture.componentRef.setInput('startTime', () => 14);
+                fixture.componentRef.setInput('startTime', 14);
                 playEpisode('eac3');
                 await flush();
                 const heard: unknown[] = [];
-                fixture.componentRef.setInput('hearTime', (value: unknown) =>
+                const subscription = component.timeUpdate.subscribe((value) =>
                     heard.push(value)
                 );
 
@@ -564,6 +547,7 @@ describe('HtmlVideoPlayerComponent', () => {
                     { currentTime: 100, duration: 10690, playing: false },
                     { currentTime: 105, duration: 10690, playing: false },
                 ]);
+                subscription.unsubscribe();
             });
         });
 
@@ -719,7 +703,7 @@ describe('HtmlVideoPlayerComponent', () => {
         const issues: unknown[] = [];
         const video = component.videoPlayer.nativeElement;
         component.channel = TEST_CHANNEL;
-        component.startTime = () => 1601;
+        component.startTime = 1601;
         component.playbackIssue.subscribe((issue) => issues.push(issue));
         Object.defineProperty(video, 'error', {
             configurable: true,

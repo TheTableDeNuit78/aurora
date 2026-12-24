@@ -26,13 +26,6 @@
     }
 }
 
-// Two rows' buttons never answer for one another.
-@media (hover: none) and (pointer: coarse) {
-    .copy-row {
-        min-height: 48px;
-    }
-}
-
 .copy-row__main {
     flex: 1;
     min-width: 0;

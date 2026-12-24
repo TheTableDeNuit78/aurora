@@ -40,10 +40,6 @@ export interface XtreamGuideSearch {
         program: EpgProgram
     ) => EpgGuideSearchHit;
     readonly report?: (update: EpgGuideSearchUpdate) => void;
-    /** Resolves once the typing pauses: no channel is read before. */
-    readonly typed?: Promise<void>;
-    /** The reading of the guide on this PC under way, from one search to the next. */
-    readonly turn: { reading: Promise<void> | null };
 }
 
 /** A programme the guide on this PC gave, and every channel it is on. */
@@ -96,11 +92,6 @@ function channelPicker(rows: Channels) {
  * Idea 57: what the guide already on this PC finds, by its word index — on
  * now first, then to come. `null` where there is no such guide to ask. An
  * error finds nothing: the channels are read all the same.
- *
- * The app's database runs its queries in line and never drops one: a letter
- * every 30 ms (Backspace held) against 9 to 118 ms a query would leave the
- * last word behind all the others. So one is sent at a time, and of the
- * letters typed meanwhile only the last is asked, as in the Search.
  */
 function searchThisPc({
     playlistId,
@@ -109,28 +100,17 @@ function searchThisPc({
     scoped,
     looksAtAll,
     items,
-    reader,
-    turn,
 }: XtreamGuideSearch): Promise<FoundHere[]> | null {
     const search = window.electron?.dbSearchProgrammes;
     if (!search || !playlistId) return null;
-    const free = () => {
-        turn.reading = null;
-    };
     const read = async () => {
-        while (turn.reading) {
-            await turn.reading;
-            reader.checkCurrent();
-        }
-        const asked = search({
+        const answers = await search({
             playlistId,
             term: query,
             nowMs,
             excludeHidden: true,
             ahead: looksAtAll ? [] : scoped.map(({ xtream_id }) => xtream_id),
         });
-        turn.reading = asked.then(free, free);
-        const answers = await asked;
         if (answers.length === 0) return [];
         const inScope = channelPicker(scoped);
         const anywhere = channelPicker(items);
@@ -155,11 +135,10 @@ function searchThisPc({
 
 /**
  * The programme search of an account's guide. The guide on this PC answers
- * first, at each letter and for every channel it knows. Then, the typing
- * paused and the list not full, the channels are read one by one, as before
- * it, for what it does not give: a word's middle, a description, a programme
- * gone by, a channel it does not know — most of an account's, the provider
- * asked for each.
+ * first, at once and for every channel it knows. Then the channels are read
+ * one by one, as before it, for what it does not give: a word's middle, a
+ * description, a programme gone by, a channel it does not know — most of an
+ * account's, the provider asked for each.
  *
  * What is looked at keeps its place: its channels are read to the last, or to
  * the limit, whatever was found elsewhere. The lines on screen never move
@@ -169,9 +148,23 @@ function searchThisPc({
 export async function searchXtreamGuide(
     search: XtreamGuideSearch
 ): Promise<EpgGuideSearchHit[]> {
-    const { query, scoped, items, reader, hitOf, report, typed } = search;
+    const { query, scoped, items, reader, hitOf, report } = search;
     const { order, read, checkCurrent } = reader;
     const asked = searchThisPc(search);
+    const catalog = new Map<
+        string,
+        { channel: XtreamLiveChannelItem; isScoped: boolean }
+    >();
+    // In each, this PC's channels first.
+    for (const rows of [scoped, items]) {
+        const listed = rows.filter((item) => !catalog.has(scheduleKey(item)));
+        const ordered = order(listed, (item) => item);
+        for (const channel of ordered ? await ordered : listed) {
+            const key = scheduleKey(channel);
+            if (!catalog.has(key))
+                catalog.set(key, { channel, isScoped: rows === scoped });
+        }
+    }
 
     const hits: EpgGuideSearchHit[] = [];
     /** For each line of `hits`, whether its channel is one looked at. */
@@ -197,32 +190,8 @@ export async function searchXtreamGuide(
     if (asked) checkCurrent();
     for (const { channel, program, isScoped } of here)
         add(channel, program, isScoped);
-    if (hits.length > 0) {
-        const { size } = new Set([...scoped, ...items].map(scheduleKey));
-        report?.({ matches: hits.slice(), checked: 0, total: size });
-    }
-    // Full: no channel has a line to add.
-    if (isFull(scoped.length > 0)) return hits;
-    if (typed) {
-        await typed;
-        checkCurrent();
-    }
-
-    const catalog = new Map<
-        string,
-        { channel: XtreamLiveChannelItem; isScoped: boolean }
-    >();
-    // In each, this PC's channels first.
-    for (const rows of [scoped, items]) {
-        const listed = rows.filter((item) => !catalog.has(scheduleKey(item)));
-        const ordered = order(listed, (item) => item);
-        for (const channel of ordered ? await ordered : listed) {
-            const key = scheduleKey(channel);
-            if (!catalog.has(key))
-                catalog.set(key, { channel, isScoped: rows === scoped });
-        }
-    }
-
+    if (hits.length > 0)
+        report?.({ matches: hits.slice(), checked: 0, total: catalog.size });
     /** Read again on another channel of the same programme: said already. */
     const isSaid = (channel: XtreamLiveChannelItem, program: EpgProgram) =>
         here.some(

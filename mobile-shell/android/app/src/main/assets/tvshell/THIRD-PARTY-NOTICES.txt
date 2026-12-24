@@ -67,11 +67,9 @@ OF THE POSSIBILITY OF SUCH DAMAGE.
 - Media3 ExoPlayer 1.11.0 (androidx.media3:media3-exoplayer)
 - Media3 ExoPlayer HLS 1.11.0 (androidx.media3:media3-exoplayer-hls)
 - Media3 Session 1.11.0 (androidx.media3:media3-session)
-- SQLite Bundled 2.7.1 (androidx.sqlite:sqlite-bundled)
 - WebKit 1.18.0 (androidx.webkit:webkit)
 
 They and their AndroidX dependencies are from the Android Open Source Project,
-SQLite itself is in the public domain (https://sqlite.org/copyright.html),
 the Kotlin standard library and coroutines they use from JetBrains s.r.o. and the
 Kotlin contributors, Guava from Google, the JSpecify annotations from the JSpecify
 authors. The license text ships alongside this notice in APACHE-2.0.txt.

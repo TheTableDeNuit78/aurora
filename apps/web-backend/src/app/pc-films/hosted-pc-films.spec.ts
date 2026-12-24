@@ -6,7 +6,6 @@ import {
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type {
-    AuroraPcDownload,
     AuroraPcFilm,
     HostedAudioRelayAnswer,
 } from '@iptvnator/shared/interfaces';
@@ -24,14 +23,6 @@ const FILM: AuroraPcFilm = {
     xtreamId: 11,
     categoryId: 101,
     title: 'Synthetic Film',
-};
-const COMING: AuroraPcDownload = {
-    id: 18,
-    playlistId: 'remote-1',
-    contentType: 'vod',
-    xtreamId: 12,
-    status: 'downloading',
-    percent: 43,
 };
 
 let servers: Server[] = [];
@@ -103,25 +94,13 @@ type Answer = (
     disk: Awaited<ReturnType<typeof fakeDisk>>
 ) => HostedAudioRelayAnswer | null;
 
-/** The PC as it is most days: a film there to be opened, one coming down. */
-const pcAnswers: Answer = (ask, disk) => {
-    switch (ask.kind) {
-        case 'films':
-            return { id: 1, kind: 'films', films: [FILM] };
-        case 'film':
-            return { id: 1, kind: 'film', url: disk.url(ask.film) };
-        case 'downloads':
-            return { id: 1, kind: 'downloads', downloads: [COMING] };
-        case 'download':
-            return {
-                id: 1,
-                kind: 'download',
-                result: { success: false, reason: 'already-in-progress' },
-            };
-        default:
-            return null;
-    }
-};
+/** The PC as it is most days: one film downloaded, there to be opened. */
+const pcAnswers: Answer = (ask, disk) =>
+    ask.kind === 'films'
+        ? { id: 1, kind: 'films', films: [FILM] }
+        : ask.kind === 'film'
+          ? { id: 1, kind: 'film', url: disk.url(ask.film) }
+          : null;
 
 async function setUp(answer: Answer = pcAnswers) {
     const disk = await fakeDisk();
@@ -137,27 +116,10 @@ async function setUp(answer: Answer = pcAnswers) {
         fetch(`${api}/v1/aurora/pc-films`, { headers });
     const open = (id = FILM.id, headers: Record<string, string> = AUTH) =>
         fetch(`${api}/v1/aurora/pc-films/${id}`, { headers, method: 'POST' });
-    const downloads = (headers: Record<string, string> = AUTH) =>
-        fetch(`${api}/v1/aurora/pc-downloads`, { headers });
-    const press = (asked: unknown, headers: Record<string, string> = AUTH) =>
-        fetch(`${api}/v1/aurora/pc-downloads`, {
-            body: JSON.stringify(asked),
-            headers: { ...headers, 'Content-Type': 'application/json' },
-            method: 'POST',
-        });
     /** Where the phone's player reads the film it just opened. */
     const opened = async (id = FILM.id) =>
         `${api}${((await (await open(id)).json()) as { path: string }).path}`;
-    return {
-        ask,
-        disk,
-        downloads,
-        link: films.link,
-        list,
-        open,
-        opened,
-        press,
-    };
+    return { ask, disk, link: films.link, list, open, opened };
 }
 
 /** From another machine of the network (here 127.0.0.2). */
@@ -222,62 +184,11 @@ describe("the PC's downloads for its phone (idea 137)", () => {
         ]);
     });
 
-    it("says what comes down on the PC, and hands it its phone's press as asked, without a place on its disk (idea 143)", async () => {
-        const { ask, downloads, press } = await setUp();
-        const order = {
-            playlistId: 'remote-1',
-            xtreamId: 12,
-            contentType: 'vod',
-            title: 'Synthetic Film',
-            url: 'http://synthetic.invalid/movie/u/p/12.mkv',
-            subtitles: [],
-            headers: { userAgent: 'VLC/3.0' },
-        };
-
-        expect((await downloads({})).status).toBe(401);
-        expect((await press({ action: 'pause', id: 18 }, {})).status).toBe(401);
-        for (const broken of [
-            [],
-            { action: 'cancel', id: 18 },
-            { action: 'pause' },
-            { action: 'start' },
-            { action: 'start', order: { ...order, url: '' } },
-            { action: 'start', order: { ...order, contentType: 'catchup' } },
-            // An episode of no series would show on no sheet.
-            { action: 'start', order: { ...order, contentType: 'episode' } },
-        ])
-            expect((await press(broken)).status).toBe(400);
-        expect(ask).not.toHaveBeenCalled();
-
-        const answer = await downloads();
-        expect(answer.headers.get('cache-control')).toBe('no-store');
-        expect(await answer.json()).toEqual([COMING]);
-        const pressed = await press({
-            action: 'start',
-            order: { ...order, downloadFolder: 'C:/elsewhere' },
-        });
-        expect(await pressed.json()).toEqual({
-            success: false,
-            reason: 'already-in-progress',
-        });
-        expect(ask.mock.calls).toEqual([
-            [{ kind: 'downloads' }],
-            [{ kind: 'download', asked: { action: 'start', order } }],
-        ]);
-    });
-
     it('says the PC does not answer: the phone plays its film as before', async () => {
-        const { downloads, list, open, press } = await setUp((ask) =>
-            // Its database is busy: the phone keeps the list it had.
-            ask.kind === 'downloads'
-                ? { id: 1, kind: 'downloads', downloads: null }
-                : null
-        );
+        const { list, open } = await setUp(() => null);
 
         expect((await list()).status).toBe(503);
         expect((await open()).status).toBe(503);
-        expect((await downloads()).status).toBe(503);
-        expect((await press({ action: 'resume', id: 18 })).status).toBe(503);
     });
 
     it.each([

@@ -1,4 +1,5 @@
 import { Clipboard } from '@angular/cdk/clipboard';
+import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
@@ -11,7 +12,6 @@ import {
     InlinePlayerPhone,
     readPhoneChrome,
 } from './inline-player-phone';
-import { StubWebPlayerViewComponent } from './portal-inline-player.spec-stubs';
 
 // The fiches' player on a phone (T-TEL-LECTEUR; Hugo, 7 Dec 2026 at 21:10,
 // #2184: « termine aussi toute la maquette du téléphone »): the whole black
@@ -603,6 +603,31 @@ function setMatchMedia(value: typeof window.matchMedia | undefined): void {
     });
 }
 
+@Component({
+    selector: 'app-web-player-view',
+    template: '',
+})
+class StubWebPlayerViewComponent {
+    readonly playbackSessionKey = input<unknown>();
+    readonly streamUrl = input<unknown>();
+    readonly title = input<unknown>();
+    readonly mediaTitle = input<unknown>();
+    readonly upNext = input<unknown>();
+    readonly playback = input<unknown>();
+    readonly volume = input<unknown>();
+    readonly startTime = input<unknown>();
+    readonly seriesNavigation = input<unknown>();
+    readonly alternativeSources = input<unknown>();
+    readonly providerSilent = input(false);
+    readonly alternativeSourceRequested = output<string>();
+    readonly sourceCheckRequested = output<string>();
+    readonly playbackFailed = output<unknown>();
+    readonly timeUpdate = output<unknown>();
+    readonly playbackEnded = output<void>();
+    readonly previousEpisodeRequested = output<void>();
+    readonly nextEpisodeRequested = output<void>();
+}
+
 const PLAYBACK: ResolvedPortalPlayback = {
     streamUrl: 'https://example.test/movie/7.mp4',
     title: 'Allen',
@@ -682,13 +707,6 @@ describe('the fiches’ player on a phone: ‹', () => {
 
         const shell = host.querySelector('.player-shell');
         expect(shell?.classList.contains('player-shell--phone')).toBe(true);
-        // Already there when its first film opens: Android's player takes a
-        // film only through that box (`PhoneVideoWindow.canOpen`, 4.19).
-        expect(
-            host.querySelector<HTMLElement>('app-web-player-view')?.dataset[
-                'bornInPhoneBox'
-            ]
-        ).toBe('true');
         expect(host.querySelector('.player-shell__header')).toBeNull();
         expect(
             host.querySelector('.player-shell__phone-title-primary')

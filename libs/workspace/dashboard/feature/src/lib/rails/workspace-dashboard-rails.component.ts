@@ -26,7 +26,7 @@ import {
     WORKSPACE_SHELL_ACTIONS,
     WorkspacePlaylistType,
 } from '@iptvnator/workspace/shell/util';
-import { DialogService, keepPictures } from '@iptvnator/ui/components';
+import { DialogService } from '@iptvnator/ui/components';
 import { provideWorkspaceSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
 import {
     dashboardBrowseMoviesLink,
@@ -72,6 +72,7 @@ import { injectDashboardUpcoming } from './dashboard-upcoming';
 import { connectDashboardRecentlyAdded } from './dashboard-recently-added-reload';
 import { injectNewTitlesLink } from './dashboard-new-titles-link';
 import { connectDashboardSeenPositions } from './dashboard-rail-seen';
+import { keepDashboardPictures } from './dashboard-pictures-kept';
 import { DashboardRailComponent } from './dashboard-rail.component';
 import { DashboardRailSkeletonComponent } from './dashboard-rail-skeleton.component';
 import type {
@@ -448,7 +449,7 @@ export class WorkspaceDashboardRailsComponent {
 
         // Its pictures stay loaded once he leaves: back here, they draw in
         // the first frame (3R-ACCUEIL-SERIES-LENTEUR-HORS-VITRINE-F2).
-        keepPictures(() => 'home');
+        keepDashboardPictures();
 
         this.liveEpg.connect(this.enabledLiveCards);
 

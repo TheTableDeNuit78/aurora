@@ -90,14 +90,6 @@ export interface PortalCatalogPlatforms {
     retry(): void;
 }
 
-/** What a list is narrowed to and sorted by, beside its category and search. */
-export interface PortalCatalogRefinements {
-    readonly sort: PortalCatalogSortMode;
-    readonly watch: PortalWatchStateFilter;
-    /** The platform's key. */
-    readonly platform: string | null;
-}
-
 /** A title hidden by hand: its screen and its name as the provider lists it. */
 export interface PortalCatalogHiddenTitle {
     readonly type: 'vod' | 'series';
@@ -235,13 +227,6 @@ export interface PortalCatalogFacade<
     readonly positionsLoad?: PortalCatalogPositionsLoad;
     readonly mergeDuplicates?: PortalCatalogMergeDuplicates;
     readonly platforms?: PortalCatalogPlatforms;
-    /**
-     * Optional (APK-MOBILE.md, 4.46): the phone app keeps them, and puts them
-     * back in the page it opens after Android closed it. An order put back is
-     * for that page only: never written as the user's own.
-     */
-    readonly refinements?: Signal<PortalCatalogRefinements>;
-    restoreRefinements?(kept: PortalCatalogRefinements): void;
     /** Where else an empty search in a category finds its words. */
     readonly searchElsewhere?: Signal<
         readonly PortalCatalogSearchElsewhere[] | null

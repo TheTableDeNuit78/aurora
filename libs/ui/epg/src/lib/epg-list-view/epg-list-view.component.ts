@@ -329,6 +329,10 @@ export class EpgListViewComponent {
             });
     }
 
+    onListScroll(): void {
+        this.scroll.updateNowStrip();
+    }
+
     private commitDay(dayKey: string): void {
         if (dayKey === this.viewDayKey()) {
             return;

@@ -60,23 +60,6 @@ export function resolveDashboardPortalLiveEpgProgram(
     return key ? (epgMap.get(key) ?? null) : null;
 }
 
-/** Nothing a card shows tells the two apart: it needs no redraw. */
-export function sameDashboardPortalLiveEpgProgram(
-    a: EpgProgram | null | undefined,
-    b: EpgProgram | null
-): boolean {
-    if (!a || !b) {
-        return a === b;
-    }
-    return (
-        a.title === b.title &&
-        a.start === b.start &&
-        a.stop === b.stop &&
-        (a.desc ?? null) === (b.desc ?? null) &&
-        (a.category ?? null) === (b.category ?? null)
-    );
-}
-
 /**
  * When the programme on air ends, in wall-clock milliseconds; `null` when the
  * row states no usable end. Reads the pre-computed unix-seconds field first,
@@ -115,7 +98,6 @@ function buildXtreamEntry(
             playlistName: item.playlist_name ?? 'Xtream',
             logo: item.poster_url ?? null,
             xtreamId,
-            epgChannelId: item.epg_channel_id,
             tvgId: String(xtreamId),
             categoryId: item.category_id,
         },

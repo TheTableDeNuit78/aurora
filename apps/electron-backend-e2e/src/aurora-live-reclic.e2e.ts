@@ -32,8 +32,6 @@ const credentials = { username: 'epg', password: 'epg' };
 const LIVE_STREAM = /^\/live\/epg\/epg\/(\d+)\.(?:ts|m3u8)$/;
 const GUIDE = 'app-live-stream-layout .epg-content';
 const PLAYER_VIDEO = 'app-live-stream-layout .video-player video';
-/** The file of the worker hls.js cuts a channel up in. */
-const HLS_WORKER = '/assets/hls.worker.js';
 
 test('@electron @xtream a click on the channel playing starts nothing again (3R-LIVE-RECLIC-RECHARGE-GUIDE-F2)', async ({
     dataDir,
@@ -72,16 +70,6 @@ test('@electron @xtream a click on the channel playing starts nothing again (3R-
             1
         );
         expect(opened).toContain(String(first.stream_id));
-        // 5-DIRECT-DECOUPE-HORS-DE-L-AFFICHAGE-F3: hls.js cuts the channel
-        // up in its own worker, off the thread that draws the page. The
-        // packaged app is a `file:` page, which only Electron itself shows.
-        const cutters = () =>
-            page
-                .workers()
-                .filter((worker) => worker.url().includes(HLS_WORKER));
-        const [cutter, ...others] = cutters();
-        expect(cutter?.url()).toContain(HLS_WORKER);
-        expect(others).toHaveLength(0);
         // Its guide shown, then each skeleton (expanded) or « Loading »
         // (collapsed) it would draw again, counted.
         await expect(page.locator(GUIDE)).toContainText(
@@ -147,20 +135,12 @@ test('@electron @xtream a click on the channel playing starts nothing again (3R-
 
         // Another channel: started, its stream opened.
         const afterPause = opened.length;
-        await startAndConfirmPlayback(
-            page,
-            () =>
-                channelItemByTitle(page, second.name ?? '')
-                    .first()
-                    .click(),
-            1
-        );
-        expect(opened.slice(afterPause)).toContain(String(second.stream_id));
-        // Cut up by the first channel's own worker, not a cold one: each
-        // channel has a player of its own, which ended it with itself.
-        const after = cutters();
-        expect(after).toHaveLength(1);
-        expect(after[0] === cutter).toBe(true);
+        await channelItemByTitle(page, second.name ?? '')
+            .first()
+            .click();
+        await expect
+            .poll(() => opened.slice(afterPause), { timeout: 10_000 })
+            .toContain(String(second.stream_id));
     } finally {
         await closeElectronApp(app);
     }

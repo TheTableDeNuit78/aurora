@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name">Aurora</string>
     <string name="file_picker_unavailable">This phone has no app to pick a file.</string>
-    <string name="file_not_saved">Your phone ran out of memory: the file was not saved. Try again.</string>
     <string name="loading">Aurora is opening</string>
     <string name="load_error_title">Aurora could not open</string>
     <string name="load_error">Error: %1$s (code %2$s)</string>
@@ -34,7 +33,7 @@
     <string name="update_download">Download</string>
     <string name="update_later">Later</string>
     <string name="playback_channel">Now playing</string>
-    <string name="touch_to_resume">Paused. Touch to open Aurora again and go on.</string>
+    <string name="touch_to_resume">Touch here to resume</string>
     <string name="small_window_blocked">Your phone does not allow Aurora’s small window: change it in the phone’s settings.</string>
     <string name="last_end">Last closed: %1$s, %2$s</string>
     <string name="last_end_memory">(Aurora was using %1$d MB)</string>

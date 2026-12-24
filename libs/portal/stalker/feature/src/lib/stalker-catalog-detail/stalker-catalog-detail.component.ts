@@ -330,13 +330,12 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
         },
     });
 
-    /** A function of its own: the player's `hearTime` is handed it. */
-    readonly handleInlineTimeUpdate = (event: {
+    handleInlineTimeUpdate(event: {
         currentTime: number;
         duration: number;
-    }): void => {
+    }): void {
         this.positionWriter.handleTimeUpdate(event);
-    };
+    }
 
     closeInlinePlayer(): void {
         this.playbackRequestId += 1;

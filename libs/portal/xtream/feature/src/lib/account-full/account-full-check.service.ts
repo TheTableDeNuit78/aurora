@@ -92,24 +92,13 @@ export class AccountFullCheckService {
      * while a player of this app reads from it: its start asks nothing.
      */
     askAhead(playlist: AccountFullPlaylist | null | undefined): void {
-        if (playlist && this.askChannelAhead(playlist)) {
-            this.connection.open(playlist.serverUrl);
-        }
-    }
-
-    /**
-     * 5-DIRECT-1RE-CHAINE-PLACE-AVANT-F4: the same before a channel, whose
-     * engine opens its own connection ({@link ConnectionAhead}). `false`:
-     * its start asks nothing either.
-     */
-    askChannelAhead(playlist: AccountFullPlaylist | null | undefined): boolean {
-        if (!playlist) return false;
+        if (!playlist) return;
         const account = { ...playlist, _id: playlist.id };
-        if (this.holds(account)) return false;
+        if (this.holds(account)) return;
+        this.connection.open(account.serverUrl);
         this.ahead.ask(accountKey(account), this.heldKey(account), () =>
             this.read(account)
         );
-        return true;
     }
 
     /**

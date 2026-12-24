@@ -210,8 +210,7 @@ Each enabled request gets a fresh event-loop-delay histogram and records:
 
 Histogram arming waits until the histogram has a sample; flushing waits for its
 sample count to advance after work ends. Both waits use condition-based timer
-polling, and read the histogram once the timers of the turn have all run.
-Arming permits the two poll turns that `monitorEventLoopDelay()` needs
+polling. Arming permits the two poll turns that `monitorEventLoopDelay()` needs
 before its first sample, then applies the 50 ms elapsed deadline; it always
 stops by the 50-poll ceiling. Flushing has no poll floor and stops after 50 ms
 or 50 polls. The waits have separate caps, and timer scheduling may overshoot
@@ -596,11 +595,9 @@ boundary if a handler becomes heavy enough to block the main process.
 2. `DB_GET_CONTENT`
 3. `DB_SAVE_CONTENT`
 4. `DB_GET_CONTENT_BY_XTREAM_ID`
-5. `DB_GET_CONTENT_BY_XTREAM_IDS`: several titles of one kind in one request,
-   each the row the previous one gives (« Nouveautés », the update's message)
-6. `DB_SEARCH_CONTENT`
-7. `DB_GET_GLOBAL_RECENTLY_ADDED`
-8. `DB_SEARCH_PROGRAMMES`
+5. `DB_SEARCH_CONTENT`
+6. `DB_GET_GLOBAL_RECENTLY_ADDED`
+7. `DB_SEARCH_PROGRAMMES`
 
 `DB_SEARCH_PROGRAMMES` (idea 57, « À la télé » in the search page) reads the
 guide's titles by their word index (`epg_programs_fts`), from the first
@@ -897,42 +894,6 @@ The worker build also aliases:
 These aliases avoid importing the shared database barrel from inside the worker,
 which would otherwise pull in runtime code that assumes the main Electron
 process environment.
-
-### The phone's worker
-
-`node apps/electron-backend/build-phone-worker.js`, which
-`mobile-shell/scripts/bundle-pwa.sh` runs for the app, builds the same
-`database.worker.ts` for the page of the phone's app, into
-`dist/apps/phone-worker/phone-base.worker.js`, with the handlers of seven files
-of `events/database/` in front of it (`phone-worker.ts`). The page posts
-`{ id, channel, args }` — the name and the arguments of `ipcRenderer.invoke` —
-and hears `{ id, result }`, `{ id, error }` or, for a long operation,
-`{ event }` (`PhoneDatabaseMessage`). The channel comes from the bridge's name
-by rule: `databaseChannel('dbGetContent')` is `DB_GET_CONTENT`.
-
-The handlers, the operations and the schema are the PC's, unchanged; what they
-take from the PC is given by `src/app/workers/phone/`:
-
-1. `database.worker-connection` → `phone-worker-connection.ts`: each statement
-   is a synchronous request to the app (`POST /api/base`), which holds the
-   database. The schema is set up only when `user_version` is not
-   `SCHEMA_GENERATION`; a base of a higher generation is refused.
-2. `crypto`, `perf_hooks`, `v8`, `worker_threads` → `phone-node.ts`;
-   `process`, `setImmediate` and Node's timers (`unref`, `refresh`) →
-   `phone-node-globals.ts`.
-3. `electron`, `database-worker-client` and `database/connection` →
-   `phone-main-process.ts`: the handlers and the worker are one thread.
-4. What only the PC has (the checks of the file on disk, the read-back of the
-   titles heard, the accounts of the Aurora before this one) or has not come to
-   the phone yet (the provider's lists) → `phone-pc-only.ts`, which refuses.
-
-Any other module of Node reached from `database.worker.ts` stops this build,
-never the PC's: give its piece in `build-phone-worker.js`.
-`phone-worker.spec.ts` asks the built worker and the PC's the same things and
-compares the answers and the tables, and holds `PHONE_DATABASE_REQUESTS` to what
-it answers. `openPhoneDatabase()` (`libs/services`, `phone-database.ts`) is the
-page's side: the names of the PC's bridge, a worker started by the first
-request, and another after one that fell. Nothing opens it yet.
 
 ### Worker path resolution
 

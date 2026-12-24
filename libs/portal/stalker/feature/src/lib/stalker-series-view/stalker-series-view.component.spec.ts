@@ -785,9 +785,6 @@ describe('StalkerSeriesViewComponent', () => {
             canNext: true,
             autoplayEnabled: true,
         });
-        expect(inlinePlayer.hearTime()).toBe(
-            fixture.componentInstance.handleInlineTimeUpdate
-        );
         const firstEpisodeKey = inlinePlayer.playbackSessionKey();
         expect(firstEpisodeKey).not.toBe('');
 

@@ -110,10 +110,8 @@
     }
 }
 
-// The channel's letters (TF1, DA1) centred in the slot when it has no logo, or
-// while its logo is on its way.
-.channel-logo-fallback,
-.channel-logo-waiting {
+// The channel's letters (TF1, DA1) centred in the slot when it has no logo.
+.channel-logo-fallback {
     position: absolute;
     inset: 0;
     display: grid;
@@ -127,27 +125,6 @@
 
     .compact & {
         font-size: 12px;
-    }
-}
-
-// After 300 ms, as a poster's letters: a logo already on the disk comes before,
-// and nothing flashes while the list scrolls. By `visibility`, not `opacity`:
-// each new row would take a layer of its own for that time.
-.channel-logo-waiting {
-    animation: channel-logo-waiting-in 0s 300ms both;
-
-    &::before {
-        content: attr(data-initials);
-    }
-
-    .channel-logo.is-loaded + & {
-        display: none;
-    }
-}
-
-@keyframes channel-logo-waiting-in {
-    from {
-        visibility: hidden;
     }
 }
 

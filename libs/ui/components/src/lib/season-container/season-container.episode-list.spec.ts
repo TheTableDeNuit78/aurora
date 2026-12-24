@@ -5,7 +5,6 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { MatIconRegistry } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -419,15 +418,8 @@ describe('SeasonContainerComponent episode list', () => {
         component.episodeRestartRequested.subscribe((episode) =>
             restarted.push(episode)
         );
-        // The menu is built at the click: a season built one per episode.
-        const icons = jest.spyOn(
-            TestBed.inject(MatIconRegistry),
-            'getNamedSvgIcon'
-        );
         setRequiredInputs({ '1': [createEpisode()] });
         fixture.detectChanges();
-        expect(icons).toHaveBeenCalledWith('more_horiz', '');
-        expect(icons).not.toHaveBeenCalledWith('info_outline', '');
 
         (
             fixture.nativeElement.querySelector(
@@ -435,7 +427,6 @@ describe('SeasonContainerComponent episode list', () => {
             ) as HTMLButtonElement
         ).click();
         fixture.detectChanges();
-        expect(icons).toHaveBeenCalledWith('info_outline', '');
         (
             document.querySelector(
                 '[data-testid="episode-play-from-beginning"]'

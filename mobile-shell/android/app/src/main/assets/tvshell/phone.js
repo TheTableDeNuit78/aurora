@@ -5,9 +5,6 @@
  * only there: `window.AuroraPhone` is also how the page knows it is in the app.
  *
  *   AuroraPhone.tell(order, ...args)   page → app (TvShellBridge.java, then each PhonePart.onOrder)
- *   AuroraPhone.film(url, sound)       where the player asks for a film (TvShellServer.java, /film)
- *   AuroraPhone.player                 the app plays films itself, under the page (FilmPlayer.java)
- *   AuroraPhone.small                  the page is in Android's small window
  *   window 'aurora:app' event          app → page, detail { order, args } (MainActivity.tell)
  *                                      preventDefault(): the page has carried the order out
  *   window 'aurora:leave' event        the app is hidden: detail.waitUntil(promise) keeps the page
@@ -22,8 +19,6 @@
     var bridge = window.TvShell;
     var hidden = false;
     var playing = false;
-    /** What is held in pause, and the `play` put on it for that (`hold`). */
-    var holds = new WeakMap();
     // What another player may open where ours cannot; a lost connection would fail there too.
     var UNREADABLE = [
         'unsupported-codec',
@@ -72,7 +67,8 @@
         function (event) {
             if (!isMedia(event.target)) return;
             // A player that starts late, the app already hidden; or one held in pause.
-            if (hidden || isHeld(event.target)) event.target.pause();
+            if (hidden || event.target.hasOwnProperty('play'))
+                event.target.pause();
             follow(event.target);
         },
         true
@@ -88,39 +84,6 @@
                 media.addEventListener(type, onStopped);
             });
             syncPlaying(true);
-        },
-        true
-    );
-
-    /**
-     * How many pauses the page asked for, and has not heard of yet. Any other is the browser's own: an
-     * alarm rings, another app takes the sound. Android gives it back, and the browser would go on by
-     * itself: held, as after a call (4.44). A film of Android's has a `pause` of its own, and does the
-     * same (FilmPlayer).
-     */
-    var pauses = new WeakMap();
-    var pause = HTMLMediaElement.prototype.pause;
-    function pauseIt() {
-        if (!this.paused) pauses.set(this, (pauses.get(this) || 0) + 1);
-        return pause.apply(this, arguments);
-    }
-    HTMLMediaElement.prototype.pause = pauseIt;
-    document.addEventListener(
-        'pause',
-        function (event) {
-            var media = event.target;
-            if (!isMedia(media) || media.pause !== pauseIt) return;
-            var asked = pauses.get(media) || 0;
-            if (asked) pauses.set(media, asked - 1);
-            else if (!media.ended) receive('pause', []);
-        },
-        true
-    );
-    // Another film in it: the pauses of the one before are never heard of.
-    document.addEventListener(
-        'emptied',
-        function (event) {
-            pauses.delete(event.target);
         },
         true
     );
@@ -189,8 +152,6 @@
         }
     );
     window.addEventListener('resize', pictureLater);
-    // The small player moved, over a film of Android's (phone-video-window.ts).
-    window.addEventListener('aurora:place', pictureLater);
 
     function follow(media) {
         if (media !== current) {
@@ -341,11 +302,6 @@
     var shrunk = null;
 
     function shrink() {
-        // Android fills the window with its own picture (FilmPlayer.java): nothing over it.
-        if (current && current.hasAttribute('data-phone-film-glass')) {
-            grow();
-            return;
-        }
         if (!small || shrunk === current) return;
         grow();
         // Itself in full screen, it is alone already.
@@ -378,8 +334,6 @@
 
     function onSmallWindow(on) {
         small = on;
-        // Kept here for the page’s code (html-video-phone.ts).
-        window.AuroraPhone.small = on;
         if (on) shrink();
         else grow();
         pictureLater();
@@ -407,38 +361,21 @@
     }
 
     /**
-     * Only the page plays these again. A call or an alarm over, Android gives the sound back and the browser
-     * goes on by itself with what it cut: Hugo wants it paused (C643). The browser does not go through
+     * Only the page plays these again. A call over, Android gives the sound back and the browser goes on
+     * by itself with what the call cut: Hugo wants it paused (C643). The browser does not go through
      * `play`, the page always does; another film in the same element is free.
      */
     function hold() {
         allMedia().forEach(function (media) {
-            if (isHeld(media)) return;
-            // A film of Android's has a `play` of its own (phone-video.ts): it is given back.
-            var before = Object.getOwnPropertyDescriptor(media, 'play');
-            function play() {
+            function free() {
+                delete media.play;
+            }
+            media.play = function () {
                 free();
                 return media.play();
-            }
-            function free() {
-                if (holds.get(media) !== play) return;
-                var held = isHeld(media);
-                holds.delete(media);
-                if (!held) return;
-                if (before) Object.defineProperty(media, 'play', before);
-                else delete media.play;
-            }
-            holds.set(media, play);
-            Object.defineProperty(media, 'play', {
-                configurable: true,
-                value: play,
-            });
+            };
             media.addEventListener('emptied', free, { once: true });
         });
-    }
-
-    function isHeld(media) {
-        return holds.has(media) && media.play === holds.get(media);
     }
 
     /** « Everything is cut, everything is written »: the app stops the page's timers on `quiet`. */
@@ -491,7 +428,7 @@
     function receive(order, args) {
         if (order === 'leave') leave(args[0]);
         else if (order === 'back') hidden = false;
-        // The headphones just went, the phone or an alarm rings: nothing goes on, now or after.
+        // The headphones just went, or the phone rings: nothing goes on, now or after.
         else if (order === 'pause') {
             cut();
             hold();
@@ -514,12 +451,7 @@
     document.addEventListener('iptvnator:playback-issue', function (event) {
         var issue = event.detail || {};
         if (issue.url && UNREADABLE.indexOf(issue.code) >= 0)
-            tell(
-                'onPlaybackError',
-                issue.url,
-                issue.title || '',
-                issue.startTime || 0
-            );
+            tell('onPlaybackError', issue.url, issue.title || '');
     });
 
     // ---------------------------------------------------- an address copied
@@ -555,18 +487,6 @@
         };
     }
 
-    // --------------------------------------------------- a film by the app
-    /**
-     * Chrome 161 no longer knows how long a piece of Vorbis sound lasts, and throws away those whose
-     * film does not say it: read through the app, it does (VorbisLength.java). Said here, not in the
-     * page's code: a newer page may run over an older app.
-     */
-    function film(url, sound) {
-        return /^vorbis$/i.test(sound) && /^https?:/i.test(url)
-            ? location.origin + '/film?u=' + encodeURIComponent(url)
-            : url;
-    }
-
     // -------------------------------------------------------------- opening
     // No opening animation on the phone (Hugo, 8 Dec 2026): intro-gate.ts reads this.
     try {
@@ -598,14 +518,7 @@
         observer.observe(document.body, { childList: true });
     }
 
-    window.AuroraPhone = {
-        tell: tell,
-        receive: receive,
-        calm: false,
-        small: false,
-        // Films played by Android, under the page (FilmPlayer.java; html-video-phone.ts).
-        player: true,
-    };
+    window.AuroraPhone = { tell: tell, receive: receive, calm: false };
     // A page read again: what the one before it had asked of Android is void, its player gone.
     tell('player', false);
     tell('lock', false);
@@ -613,8 +526,6 @@
     tell('keepEdges');
     tell('media', null);
     tell('video', null);
-    tell('engine', 'reset');
-    window.AuroraPhone.film = film;
     if (document.body) init();
     else document.addEventListener('DOMContentLoaded', init);
 })();

@@ -406,10 +406,6 @@ without re-exporting its runtime functions from the eager shared/services
 barrels. Asynchronous metadata lookups load it through their local matcher loader;
 lightweight title helpers remain direct shared-interface imports.
 
-`@iptvnator/services/pc-films` holds the two services of the PC's films on its
-phone (ideas 137 and 143). Only the sheets and the Home's rows use them: left in
-the services barrel, they were read at every start.
-
 The web app's root shell (`app.component.ts`, `app.config.ts` and the services
 they construct) is on the renderer's initial path, where a barrel costs its
 whole library: esbuild keeps every Angular component module a barrel

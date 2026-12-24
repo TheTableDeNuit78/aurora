@@ -71,7 +71,7 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
     let routerEvents: Subject<unknown>;
     /** What brings the page: a click, or a Back. */
     let trigger: 'imperative' | 'popstate';
-    let getContentByXtreamIds: jest.Mock;
+    let getContentByXtreamId: jest.Mock;
     /** The language rule per account (C372); null: every title. */
     let rule: jest.Mock;
 
@@ -99,8 +99,8 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
             registered.push(target);
             return () => undefined;
         });
-        getContentByXtreamIds = jest.fn(async (ids: readonly number[]) =>
-            ids.map((id) => rows[id] ?? null)
+        getContentByXtreamId = jest.fn(
+            async (xtreamId: number) => rows[xtreamId] ?? null
         );
         TestBed.configureTestingModule({
             providers: [
@@ -113,7 +113,7 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
                 {
                     provide: DatabaseService,
                     useValue: {
-                        getContentByXtreamIds,
+                        getContentByXtreamId,
                         getXtreamCategories: jest
                             .fn()
                             .mockResolvedValue([
@@ -302,7 +302,7 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
 
     it('without a list, or with every title gone since: the empty page, its two ways in, and Back', async () => {
         const none = await render(null);
-        expect(getContentByXtreamIds).not.toHaveBeenCalled();
+        expect(getContentByXtreamId).not.toHaveBeenCalled();
         expect(none.find('new-titles-empty')).not.toBeNull();
         expect(none.find('new-titles-subtitle')).toBeNull();
         expect(none.grids()).toEqual([]);

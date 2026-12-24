@@ -1,9 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import {
-    ContentHeroComponent,
-    TrailerDialogService,
-} from '@iptvnator/ui/components';
+import { ContentHeroComponent } from '@iptvnator/ui/components';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
 import {
     configureVodDetailsRouteTestBed,
@@ -112,14 +109,12 @@ describe('VodDetailsRouteComponent — the head drawn from the list (C141 a)', (
         ).toBeNull();
     });
 
-    it('greys Télécharger, the trailer, ✓ and « ⋯ » meanwhile, the star kept', () => {
+    it('greys Télécharger, ✓ and « ⋯ » meanwhile, the star kept', () => {
         stubs.downloadsAvailable.set(true);
         fixture.detectChanges();
 
         expect(byTestId('vod-primary-action')?.disabled).toBe(false);
         expect(byTestId('vod-download-start')?.disabled).toBe(true);
-        // 3.57: the detail on its way may bring the trailer.
-        expect(byTestId('vod-trailer')?.disabled).toBe(true);
         expect(byTestId('vod-watched-toggle')?.disabled).toBe(true);
         expect(byTestId('vod-favorite-toggle')?.disabled).toBe(false);
         const rows = () =>
@@ -130,7 +125,6 @@ describe('VodDetailsRouteComponent — the head drawn from the list (C141 a)', (
         fixture.detectChanges();
 
         expect(byTestId('vod-download-start')?.disabled).toBe(false);
-        expect(byTestId('vod-trailer')?.disabled).toBe(false);
         expect(rows().some((row) => !row.disabled)).toBe(true);
     });
 
@@ -199,18 +193,6 @@ describe('VodDetailsRouteComponent — the head drawn from the list (C141 a)', (
                 byTestId('vod-detail-failure-text')?.textContent?.trim()
             ).toBe('PORTALS.DETAIL.LOAD_FAILED');
             expect(byTestId('vod-primary-action')?.disabled).toBe(true);
-
-            // 3.57: no detail will bring the trailer: YouTube looks for it,
-            // by the title and the year the sheet shows.
-            const show = jest
-                .spyOn(TestBed.inject(TrailerDialogService), 'show')
-                .mockImplementation();
-            byTestId('vod-trailer')?.click();
-            expect(show).toHaveBeenCalledWith({
-                embedUrl: null,
-                title: 'The Odyssey',
-                year: '2026',
-            });
         });
 
         it('says « Pas de connexion Internet » offline, and « Réessayer » asks the film again in place', () => {

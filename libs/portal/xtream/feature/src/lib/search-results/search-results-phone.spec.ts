@@ -294,7 +294,7 @@ describe('SearchResultsComponent on a phone held upright', () => {
                 },
                 {
                     provide: DownloadsService,
-                    useValue: { settledDownloads: signal([]) },
+                    useValue: { downloads: signal([]) },
                 },
                 {
                     provide: RuntimeCapabilitiesService,

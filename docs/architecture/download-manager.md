@@ -510,9 +510,8 @@ available after restart and after the source archive expires.
 ## Watched on the phone (idea 137)
 
 - The page the PC serves to its phone lists the PC's finished films and
-  episodes (`PcFilmsService`, `@iptvnator/services/pc-films`): a row of the
-  Home, a chip on their sheets. The sheet's own « Play » takes that copy; when
-  it does not open, the provider's.
+  episodes (`PcFilmsService`): a row of the Home, a chip on their sheets. The
+  sheet's own « Play » takes that copy; when it does not open, the provider's.
 - Nothing is pushed nor kept: `GET /v1/aurora/pc-films` asks the PC there and
   then, over the sound relay's channel (`films`, `film`). The PC leaves out a
   file gone from the disk, a format its player does not read, an account its
@@ -523,23 +522,6 @@ available after restart and after the source archive expires.
 - The sound relay and the probe are given the film's address on the PC in
   place of the phone's (`HostedPcFilms.link`): their routers do not know of it.
 - A PC that stops sending it is named (`pcSilent`), never the provider.
-
-## Asked from the phone (idea 143)
-
-- On that same page, a film's « Télécharger » and the line of an episode's
-  « ⋯ » are the PC's (`PcDownloadsService`): ask, pause, go on. The sheet
-  says how far it is, every 3 s while something comes down, a sheet shows it
-  and the page is looked at.
-- `GET /v1/aurora/pc-downloads` lists what is on its way or failed; `POST`
-  sends what the PC's own button would, or a press. The PC answers there and
-  then, or the phone says it does not: nothing waits anywhere.
-- `doPcDownload` calls the functions of the PC's own buttons, with the PC's
-  folder. It takes only an address of the account itself (its server or one
-  of its others, its name, its password, a film or an episode): a phone cannot
-  have the PC fetch anything else. A title whose provider gives a direct
-  address of its own is therefore refused.
-- A finished film is read among the PC's before it leaves this list, so that
-  its button does not come back in between.
 
 ## Focused offline details
 

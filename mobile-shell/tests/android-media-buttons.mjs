@@ -1,17 +1,14 @@
 /** The headset's and the locked screen's buttons, and the small window, on a test emulator with the
- * app installed (MediaButtons.java, SmallWindow.java, SpareMemory.java, phone.js). Requires ffmpeg-static.
+ * app installed (MediaButtons.java, SmallWindow.java, SpareMemory.java, phone.js):
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-media-buttons.mjs emulator-5554
  * SHOTS=/a/folder keeps an image of the card and of the small window.
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { _android } from '@playwright/test';
-import sharp from 'sharp';
 
 const serial = process.argv[2];
 assert.ok(
@@ -83,50 +80,6 @@ function written() {
     return [...screen.matchAll(/ text="([^"]+)"/g)].map(([, word]) => word);
 }
 
-/** A film in colours, from one side to the other: of a plain one, an empty window would look the same. */
-function colouredClip() {
-    const folder = mkdtempSync(join(tmpdir(), 'buttons-'));
-    try {
-        const file = join(folder, 'clip.webm');
-        execFileSync(createRequire(import.meta.url)('ffmpeg-static'), [
-            ...['-hide_banner', '-loglevel', 'error'],
-            ...['-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=25'],
-            ...['-c:v', 'libvpx', '-deadline', 'realtime', '-b:v', '1M'],
-            ...['-t', '5', file],
-        ]);
-        return readFileSync(file).toString('base64');
-    } finally {
-        rmSync(folder, { recursive: true, force: true });
-    }
-}
-/** How many kinds of colours Android's small window has: the film has many, an empty window one or two. */
-async function coloursInSmallWindow() {
-    const said = adb('shell', 'dumpsys', 'activity', 'activities');
-    const place =
-        /mode=pinned[\s\S]*?[bB]ounds=(?:Rect\()?\[?(\d+), ?(\d+)(?: - |\]\[)(\d+), ?(\d+)/.exec(
-            said
-        );
-    assert.ok(place, 'Android does not say where its small window is.');
-    const [left, top, right, bottom] = place.slice(1).map(Number);
-    // Its edges are round, and Android's shadow is around it.
-    const edge = 20;
-    const dots = await sharp(run(['exec-out', 'screencap', '-p']))
-        .extract({
-            left: left + edge,
-            top: top + edge,
-            width: right - left - 2 * edge,
-            height: bottom - top - 2 * edge,
-        })
-        .resize(32, 18, { fit: 'fill' })
-        .removeAlpha()
-        .raw()
-        .toBuffer();
-    const kinds = new Set();
-    for (let at = 0; at < dots.length; at += 3)
-        kinds.add([...dots.subarray(at, at + 3)].map((one) => one >> 6).join());
-    return kinds.size;
-}
-
 let device;
 try {
     open();
@@ -143,7 +96,9 @@ try {
 
     // A player as ours is to the page: a video, and the media session's buttons
     // (controls-media-keys.ts). With a sound, silent: Android gives the sound to one app at a time.
-    const clip = colouredClip();
+    const clip = readFileSync(
+        new URL('../devserver/clip.webm', import.meta.url)
+    ).toString('base64');
     await page.evaluate(async (base64) => {
         const bytes = Uint8Array.from(atob(base64), (letter) =>
             letter.charCodeAt(0)
@@ -315,9 +270,6 @@ try {
     assert.equal((await read()).cuts, cuts, 'It must not be cut meanwhile.');
     console.log('PASS the page gives its memory back under the small window');
     shot('petite fenetre');
-    const kinds = await coloursInSmallWindow();
-    assert.ok(kinds >= 6, `No picture in the small window: ${kinds} colours.`);
-    console.log(`PASS the small window shows the film: ${kinds} colours`);
     press('pause');
     await until(read, stopped, 'Its buttons must pause it.');
     press('play');
@@ -352,50 +304,6 @@ try {
     await until(read, plays, 'Asked for, the film goes on.');
     console.log(
         'PASS a call pauses the film, which waits for « play » after it'
-    );
-
-    // --------------------------------------------------------------- an alarm
-    // The phone's own clock: it takes the sound without a word to the app, then gives it back.
-    const SET_TIMER = 'android.intent.action.SET_TIMER';
-    const extra = 'android.intent.extra.alarm';
-    const clock = adb(
-        ...['shell', 'cmd', 'package', 'resolve-activity', '--brief'],
-        ...['-a', SET_TIMER]
-    )
-        .trim()
-        .split(/\s+/)
-        .at(-1)
-        .split('/')[0];
-    assert.ok(/clock/i.test(clock), `This phone has no clock: ${clock}`);
-    /** Who holds the sound, as Android lists them. */
-    const rings = () =>
-        /USAGE_ALARM/.test(
-            /Audio Focus stack entries[\s\S]*?\n\s*\n/.exec(
-                adb('shell', 'dumpsys', 'audio')
-            )?.[0] ?? ''
-        );
-    try {
-        adb(
-            ...['shell', 'am', 'start', '-a', SET_TIMER],
-            ...['--ei', `${extra}.LENGTH`, '8'],
-            ...['--ez', `${extra}.SKIP_UI`, 'true']
-        );
-        open();
-        press('play');
-        await until(read, plays, 'The film must play before the alarm.');
-        await until(rings, (yes) => yes, 'The alarm must ring.', 120);
-        await until(read, stopped, 'The alarm rings: the film must pause.');
-        await delay(1500);
-    } finally {
-        adb('shell', 'am', 'force-stop', clock);
-    }
-    await until(rings, (yes) => !yes, 'The alarm must stop.');
-    await delay(5000);
-    assert.ok(stopped(await read()), 'After an alarm, the film stays paused.');
-    press('play');
-    await until(read, plays, 'Asked for, the film goes on.');
-    console.log(
-        'PASS an alarm pauses the film, which waits for « play » after it'
     );
 
     // ----------------------------------------------------- left without a window

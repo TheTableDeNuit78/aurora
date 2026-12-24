@@ -98,18 +98,6 @@ interface EpgLoadClock {
     nowMs: number;
 }
 
-/** An Xtream row, and what this PC's guide has on air for it. */
-interface XtreamGuideRow {
-    readonly key: string;
-    readonly streamId: number;
-    readonly onThisPc: EpgProgram | null;
-    /** Found through a channel mapped by hand: it needs no provider. */
-    readonly mapped: boolean;
-}
-
-/** Hears one part of a guide load, by row key, as soon as it is known. */
-export type KnownProgramsListener = (known: Map<string, EpgProgram>) => void;
-
 @Injectable({ providedIn: 'root' })
 export class StreamResolverService {
     private readonly playlistsService = inject(PlaylistsService);
@@ -170,11 +158,6 @@ export class StreamResolverService {
         return (
             this.epgPreferences.enabled() && this.runtime.supportsProviderEpg
         );
-    }
-
-    /** « Prefer the uploaded guide »: what this PC knows is not asked for. */
-    private get prefersUploadedEpg(): boolean {
-        return this.settingsStore.preferUploadedEpgOverXtream?.() ?? false;
     }
 
     private async getElectronPlaylist(
@@ -250,15 +233,8 @@ export class StreamResolverService {
         );
     }
 
-    /**
-     * What is on now for each live row. No row waits for the slowest answer:
-     * `onKnown` hears this PC's guide first, in one question per playlist,
-     * then each provider answer, which keeps the last word like in Live TV
-     * (5-FAVORIS-EN-COURS-SANS-TOUT-LE-PROGRAMME-F7).
-     */
     async loadEpgForItems(
-        items: UnifiedCollectionItem[],
-        onKnown?: KnownProgramsListener
+        items: UnifiedCollectionItem[]
     ): Promise<Map<string, EpgProgram | null>> {
         const epgMap = new Map<string, EpgProgram | null>();
         if (!this.epgPreferences.enabled()) return epgMap;
@@ -274,6 +250,7 @@ export class StreamResolverService {
         // The rows stay raw and the list shifts them for display; every
         // decision below is made against this one snapshot.
         const clock = this.epgLoadClock();
+        const now = clock.nowMs;
         const xtreamByPlaylist = new Map<string, UnifiedCollectionItem[]>();
         const stalkerByPlaylist = new Map<string, UnifiedCollectionItem[]>();
 
@@ -303,10 +280,14 @@ export class StreamResolverService {
 
         const tasks: Promise<void>[] = [];
 
-        if (loadsM3u) {
-            tasks.push(
-                this.loadM3uEpgBatch(items, epgMap, clock.nowMs, onKnown)
-            );
+        for (const item of items) {
+            if (
+                loadsM3u &&
+                item.sourceType === 'm3u' &&
+                item.contentType === 'live'
+            ) {
+                tasks.push(this.loadM3uEpg(item, epgMap, now));
+            }
         }
 
         for (const [playlistId, playlistItems] of xtreamByPlaylist.entries()) {
@@ -315,8 +296,7 @@ export class StreamResolverService {
                     playlistId,
                     playlistItems,
                     epgMap,
-                    clock,
-                    onKnown
+                    clock
                 )
             );
         }
@@ -327,52 +307,13 @@ export class StreamResolverService {
                     playlistId,
                     playlistItems,
                     epgMap,
-                    clock,
-                    onKnown
+                    clock
                 )
             );
         }
 
         await Promise.all(tasks.map((task) => task.catch(() => null)));
         return epgMap;
-    }
-
-    /**
-     * What this PC's guide has on air for Xtream rows, in one question per
-     * playlist and nothing asked of the provider: what the Home shows while
-     * its cards wait their turn there (5-ACCUEIL-EN-COURS-GUIDE-DU-PC-F7).
-     */
-    async loadEpgOnThisPc(
-        items: UnifiedCollectionItem[]
-    ): Promise<Map<string, EpgProgram>> {
-        const known = new Map<string, EpgProgram>();
-        const { nowMs } = this.epgLoadClock();
-        const byPlaylist = new Map<string, UnifiedCollectionItem[]>();
-        for (const item of items) {
-            if (
-                item.sourceType !== 'xtream' ||
-                item.contentType !== 'live' ||
-                isCatalogUnavailable(item)
-            ) {
-                continue;
-            }
-            const list = byPlaylist.get(item.playlistId) ?? [];
-            list.push(item);
-            byPlaylist.set(item.playlistId, list);
-        }
-        await Promise.all(
-            [...byPlaylist].map(async ([playlistId, channels]) => {
-                const rows = await this.xtreamRowsOnThisPc(
-                    playlistId,
-                    channels,
-                    nowMs
-                );
-                for (const { key, onThisPc } of rows) {
-                    if (onThisPc) known.set(key, onThisPc);
-                }
-            })
-        );
-        return known;
     }
 
     private async resolveXtreamDetail(
@@ -763,30 +704,36 @@ export class StreamResolverService {
                 return [];
             }
 
-            // 1) The channel mapped by hand (playlist-scoped Xtream key →
-            // epgChannelId).
-            const mapping = this.supportsProgramLookup
-                ? await this.epgBridge
-                      .getEpgMapping(
-                          buildXtreamEpgMappingKey(
-                              item.playlistId,
-                              item.xtreamId
-                          )
-                      )
-                      .catch(() => null)
-                : null;
-            const mapped = await this.programsOnThisPc(mapping?.epgChannelId);
-            if (mapped.length > 0) {
-                return mapped;
+            // 1) Check uploaded XMLTV EPG via the provider's epg_channel_id.
+            // The field is populated at runtime from the content table's
+            // epg_channel_id column but is not declared on the TS interface.
+            const epgKey = (
+                item as unknown as Record<string, string | undefined | null>
+            )['epgChannelId']?.trim();
+            if (this.supportsProgramLookup && epgKey) {
+                const uploaded = await this.epgBridge
+                    .getChannelPrograms(epgKey)
+                    .catch(() => null);
+                if (uploaded && uploaded.length > 0) {
+                    return this.mapProgramsToEpgItems(uploaded);
+                }
             }
 
-            // 2) This PC's guide goes before the provider only when the user
-            // prefers it, as in Live TV; else it answers last (4).
-            const prefersUploaded = this.prefersUploadedEpg;
-            if (prefersUploaded) {
-                const uploaded = await this.programsOnThisPc(item.epgChannelId);
-                if (uploaded.length > 0) {
-                    return uploaded;
+            // 2) Fall back to the manual mapping table (playlist-scoped
+            // Xtream key → epgChannelId).
+            if (this.supportsProgramLookup && item.xtreamId) {
+                const mapping = await this.epgBridge
+                    .getEpgMapping(
+                        buildXtreamEpgMappingKey(item.playlistId, item.xtreamId)
+                    )
+                    .catch(() => null);
+                if (mapping?.epgChannelId) {
+                    const mapped = await this.epgBridge
+                        .getChannelPrograms(mapping.epgChannelId)
+                        .catch(() => null);
+                    if (mapped && mapped.length > 0) {
+                        return this.mapProgramsToEpgItems(mapped);
+                    }
                 }
             }
 
@@ -807,17 +754,12 @@ export class StreamResolverService {
             }
 
             // Fall back to the short-EPG endpoint with a generous limit.
-            const shortEpg = await this.fetchXtreamEpgItems(
+            return await this.fetchXtreamEpgItems(
                 item.playlistId,
                 creds,
                 item.xtreamId,
                 50
             );
-
-            // 4) A provider with nothing to say leaves this PC's guide.
-            return shortEpg.length > 0 || prefersUploaded
-                ? shortEpg
-                : await this.programsOnThisPc(item.epgChannelId);
         } catch {
             return [];
         }
@@ -851,9 +793,13 @@ export class StreamResolverService {
                     buildStalkerEpgMappingKey(item.playlistId, channelId)
                 )
                 .catch(() => null);
-            const mapped = await this.programsOnThisPc(mapping?.epgChannelId);
-            if (mapped.length > 0) {
-                return mapped;
+            if (mapping?.epgChannelId) {
+                const mapped = await this.epgBridge
+                    .getChannelPrograms(mapping.epgChannelId)
+                    .catch(() => null);
+                if (mapped && mapped.length > 0) {
+                    return this.mapProgramsToEpgItems(mapped);
+                }
             }
         }
 
@@ -919,31 +865,18 @@ export class StreamResolverService {
         }
     }
 
-    /** M3U rows only have this PC's guide: one question for them all. */
-    private async loadM3uEpgBatch(
-        items: UnifiedCollectionItem[],
+    private async loadM3uEpg(
+        item: UnifiedCollectionItem,
         epgMap: Map<string, EpgProgram | null>,
-        nowMs: number,
-        onKnown?: KnownProgramsListener
+        now: number
     ): Promise<void> {
-        const keys = new Set<string>();
-        for (const item of items) {
-            const key =
-                item.sourceType === 'm3u' && item.contentType === 'live'
-                    ? collectionEpgKey(item)
-                    : null;
-            if (key) keys.add(key);
+        const epgLookupKey = collectionEpgKey(item);
+        if (!epgLookupKey) {
+            return;
         }
 
-        const known = await this.withFallbackTimeout(
-            this.currentOnThisPc(keys, nowMs),
-            this.m3uEpgTimeoutMs,
-            new Map<string, EpgProgram>()
-        );
-        for (const key of keys) {
-            epgMap.set(key, known.get(key) ?? null);
-        }
-        if (known.size > 0) onKnown?.(known);
+        const programs = await this.fetchM3uPrograms(epgLookupKey);
+        epgMap.set(epgLookupKey, this.findCurrentProgram(programs, now));
     }
 
     private async buildM3uDetail(
@@ -1024,89 +957,14 @@ export class StreamResolverService {
         playlistId: string,
         channels: UnifiedCollectionItem[],
         epgMap: Map<string, EpgProgram | null>,
-        clock: EpgLoadClock,
-        onKnown?: KnownProgramsListener
+        clock: EpgLoadClock
     ): Promise<void> {
-        const nowSeconds = Math.floor(clock.nowMs / 1000);
-        // This PC's guide first, for every row at once.
-        const [creds, rows] = await Promise.all([
-            this.getXtreamCredentials(playlistId),
-            this.xtreamRowsOnThisPc(playlistId, channels, clock.nowMs),
-        ]);
+        const now = clock.nowMs;
+        const creds = await this.getXtreamCredentials(playlistId);
         if (!creds) {
             return;
         }
 
-        const known = new Map<string, EpgProgram>();
-        const unanswered: XtreamGuideRow[] = [];
-        const toConfirm: XtreamGuideRow[] = [];
-        for (const row of rows) {
-            if (!row.onThisPc) {
-                unanswered.push(row);
-                continue;
-            }
-            known.set(row.key, row.onThisPc);
-            if (!row.mapped && !this.prefersUploadedEpg) toConfirm.push(row);
-        }
-        for (const [key, program] of known) epgMap.set(key, program);
-        if (known.size > 0) onKnown?.(known);
-
-        // Then the provider, for the rows with nothing to show first. Limit
-        // concurrency to avoid overwhelming it with simultaneous EPG
-        // requests when loading a large channel list.
-        const concurrency = 3;
-        const pending: Promise<void>[] = [];
-        const queue = [...unanswered, ...toConfirm].values();
-
-        const askNext = async (): Promise<void> => {
-            for (const { key, streamId } of queue) {
-                let program: EpgProgram | null;
-                try {
-                    const items = await this.fetchXtreamEpgItems(
-                        playlistId,
-                        creds,
-                        streamId,
-                        5,
-                        clock
-                    );
-                    const current = items.find(
-                        (item) =>
-                            Number(item.start_timestamp) <= nowSeconds &&
-                            nowSeconds < Number(item.stop_timestamp)
-                    );
-                    program = current
-                        ? this.toXtreamProgram(current, streamId)
-                        : null;
-                } catch {
-                    program = null;
-                }
-
-                const shown = epgMap.get(key) ?? null;
-                // A provider with nothing to say leaves this PC's guide.
-                epgMap.set(key, program ?? shown);
-                if (program && !isSameAiring(shown, program)) {
-                    onKnown?.(new Map([[key, program]]));
-                }
-            }
-        };
-
-        // Start limited concurrent workers.
-        for (let i = 0; i < concurrency; i++) {
-            pending.push(askNext());
-        }
-        await Promise.all(pending);
-    }
-
-    /**
-     * Every row of a playlist with what this PC's guide has on air for it, in
-     * one question: the channel mapped by hand, then the one the provider
-     * names.
-     */
-    private async xtreamRowsOnThisPc(
-        playlistId: string,
-        channels: UnifiedCollectionItem[],
-        nowMs: number
-    ): Promise<XtreamGuideRow[]> {
         // Prefetch manual EPG mappings for the whole batch in one IPC
         // round-trip — a per-channel lookup would issue O(N × candidates)
         // IPC calls on every list load.
@@ -1114,52 +972,111 @@ export class StreamResolverService {
             playlistId,
             channels
         );
-        const rows: {
-            readonly key: string;
-            readonly streamId: number;
-            readonly mappedIds: string[];
-            readonly guideId: string;
-        }[] = [];
-        for (const channel of channels) {
-            const key = collectionEpgKey(channel);
-            if (!channel.xtreamId || !key) continue;
-            rows.push({
-                key,
-                streamId: channel.xtreamId,
-                mappedIds: this.mappedGuideIds(
-                    playlistId,
-                    channel,
-                    mappingByKey
-                ),
-                guideId: channel.epgChannelId?.trim() ?? '',
-            });
-        }
 
-        const guideIds: string[] = [];
-        for (const row of rows) guideIds.push(...row.mappedIds, row.guideId);
-        const onThisPc = await this.currentOnThisPc(guideIds, nowMs);
-        return rows.map(({ key, streamId, mappedIds, guideId }) => {
-            const mappedId = mappedIds.find((id) => onThisPc.has(id));
-            const program = onThisPc.get(mappedId ?? guideId);
-            const [item] = this.mapProgramsToEpgItems(program ? [program] : []);
-            return {
-                key,
-                streamId,
-                onThisPc: item ? this.toXtreamProgram(item, streamId) : null,
-                mapped: mappedId !== undefined,
-            };
-        });
-    }
+        // Limit concurrency to avoid overwhelming the provider with
+        // simultaneous EPG requests when loading a large channel list.
+        const concurrency = 3;
+        const pending: Promise<void>[] = [];
+        const iterator = channels.entries();
 
-    private toXtreamProgram(item: EpgItem, streamId: number): EpgProgram {
-        return {
-            start: new Date(Number(item.start_timestamp) * 1000).toISOString(),
-            stop: new Date(Number(item.stop_timestamp) * 1000).toISOString(),
-            channel: String(streamId),
-            title: item.title,
-            desc: item.description ?? null,
-            category: null,
+        const enqueueNext = async (): Promise<void> => {
+            for (;;) {
+                const entry = iterator.next();
+                if (entry.done) return;
+                const [, channel] = entry.value;
+                if (!channel.xtreamId) continue;
+
+                try {
+                    const nowSeconds = Math.floor(now / 1000);
+                    let currentItem: EpgItem | null = null;
+
+                    // 1) Try uploaded XMLTV EPG via the provider's epg_channel_id.
+                    const epgChannelKey = (
+                        channel as unknown as Record<
+                            string,
+                            string | undefined | null
+                        >
+                    )['epgChannelId']?.trim();
+                    if (this.supportsProgramLookup && epgChannelKey) {
+                        currentItem = await this.findCurrentInXmltv(
+                            epgChannelKey,
+                            nowSeconds
+                        );
+                    }
+
+                    // 2) Fall back to manual mapping (epg_channel_mappings
+                    // table), using the batch-prefetched map. Candidate key
+                    // order matches how mappings can be saved: the
+                    // playlist-scoped Xtream key (portal/favorites dialogs),
+                    // then tvgId and name (M3U dialogs).
+                    if (!currentItem && this.supportsProgramLookup) {
+                        for (const key of this.mappingCandidateKeys(
+                            playlistId,
+                            channel
+                        )) {
+                            const mappedId = mappingByKey.get(key);
+                            if (!mappedId) continue;
+                            currentItem = await this.findCurrentInXmltv(
+                                mappedId,
+                                nowSeconds
+                            );
+                            if (currentItem) break;
+                        }
+                    }
+
+                    if (!currentItem) {
+                        const items = await this.fetchXtreamEpgItems(
+                            playlistId,
+                            creds,
+                            channel.xtreamId,
+                            5,
+                            clock
+                        );
+                        currentItem =
+                            items.find(
+                                (item) =>
+                                    Number(item.start_timestamp) <=
+                                        nowSeconds &&
+                                    nowSeconds < Number(item.stop_timestamp)
+                            ) ?? null;
+                    }
+                    const epgKey = collectionEpgKey(channel);
+
+                    if (!epgKey) {
+                        continue;
+                    }
+
+                    epgMap.set(
+                        epgKey,
+                        currentItem
+                            ? {
+                                  start: new Date(
+                                      Number(currentItem.start_timestamp) * 1000
+                                  ).toISOString(),
+                                  stop: new Date(
+                                      Number(currentItem.stop_timestamp) * 1000
+                                  ).toISOString(),
+                                  channel: String(channel.xtreamId),
+                                  title: currentItem.title,
+                                  desc: currentItem.description ?? null,
+                                  category: null,
+                              }
+                            : null
+                    );
+                } catch {
+                    const epgKey = collectionEpgKey(channel);
+                    if (epgKey) {
+                        epgMap.set(epgKey, null);
+                    }
+                }
+            }
         };
+
+        // Start limited concurrent workers.
+        for (let i = 0; i < concurrency; i++) {
+            pending.push(enqueueNext());
+        }
+        await Promise.all(pending);
     }
 
     private getXtreamEpgCacheKey(
@@ -1275,8 +1192,7 @@ export class StreamResolverService {
         playlistId: string,
         channels: UnifiedCollectionItem[],
         epgMap: Map<string, EpgProgram | null>,
-        clock: EpgLoadClock,
-        onKnown?: KnownProgramsListener
+        clock: EpgLoadClock
     ): Promise<void> {
         const now = clock.nowMs;
         const playlist = (await firstValueFrom(
@@ -1293,7 +1209,7 @@ export class StreamResolverService {
             playlistId,
             channels
         );
-        const onThisPc = await this.currentOnThisPc(mappingByKey.values(), now);
+        const nowSeconds = Math.floor(now / 1000);
 
         await Promise.all(
             channels.map(async (channel) => {
@@ -1305,23 +1221,38 @@ export class StreamResolverService {
                 }
 
                 try {
-                    const mappedId = this.mappedGuideIds(
+                    for (const key of this.mappingCandidateKeys(
                         playlistId,
-                        channel,
-                        mappingByKey
-                    ).find((id) => onThisPc.has(id));
-                    const mapped = mappedId ? onThisPc.get(mappedId) : null;
+                        channel
+                    )) {
+                        const mappedId = mappingByKey.get(key);
+                        if (!mappedId) continue;
+                        const mappedItem = await this.findCurrentInXmltv(
+                            mappedId,
+                            nowSeconds
+                        );
+                        if (mappedItem) {
+                            epgMap.set(
+                                epgKey,
+                                this.toPreviewProgram(
+                                    mappedItem,
+                                    channelId,
+                                    now
+                                )
+                            );
+                            return;
+                        }
+                    }
+
                     // The short EPG starts at the portal's own "now"; under a
                     // negative display offset the programme on air lies
                     // further ahead, so the window is widened and the entry
                     // covering the provider clock is picked, not the first.
-                    const items = mapped
-                        ? this.mapProgramsToEpgItems([mapped])
-                        : await this.fetchStalkerShortEpg(
-                              playlist,
-                              channelId,
-                              shortEpgWindowSize(clock.offsetMinutes, 1)
-                          );
+                    const items = await this.fetchStalkerShortEpg(
+                        playlist,
+                        channelId,
+                        shortEpgWindowSize(clock.offsetMinutes, 1)
+                    );
                     let preview: EpgProgram | null = null;
                     for (const item of items) {
                         preview = this.toPreviewProgram(item, channelId, now);
@@ -1330,7 +1261,6 @@ export class StreamResolverService {
                         }
                     }
                     epgMap.set(epgKey, preview);
-                    if (preview) onKnown?.(new Map([[epgKey, preview]]));
                 } catch {
                     epgMap.set(epgKey, null);
                 }
@@ -1531,17 +1461,6 @@ export class StreamResolverService {
         ].filter((key): key is string => Boolean(key));
     }
 
-    /** The guide channels mapped by hand to this row, the closest key first. */
-    private mappedGuideIds(
-        playlistId: string,
-        channel: UnifiedCollectionItem,
-        mappingByKey: ReadonlyMap<string, string>
-    ): string[] {
-        return this.mappingCandidateKeys(playlistId, channel)
-            .map((key) => mappingByKey.get(key))
-            .filter((id): id is string => Boolean(id));
-    }
-
     /**
      * Resolve the manual EPG mappings for every candidate key in the batch
      * with a single IPC call. Returns an empty map when program lookup or
@@ -1584,49 +1503,25 @@ export class StreamResolverService {
         return result;
     }
 
-    /** What this PC's guide has on air for these guide channels, in one question. */
-    private async currentOnThisPc(
-        guideIds: Iterable<string>,
-        nowMs: number
-    ): Promise<Map<string, EpgProgram>> {
-        const current = new Map<string, EpgProgram>();
-        const ids = [...new Set(guideIds)].filter((id) => id.length > 0);
-        if (!this.supportsProgramLookup || ids.length === 0) return current;
-
-        const rows = await this.epgBridge
-            .getCurrentProgramsBatch(ids, { nowMs })
-            .catch(() => null);
-        for (const id of ids) {
-            const program = rows?.[id];
-            // The guide still counts a programme in its very last second.
-            if (program && this.findCurrentProgram([program], nowMs)) {
-                current.set(id, program);
-            }
-        }
-        return current;
-    }
-
-    /** The whole schedule this PC has for a guide channel; empty when none. */
-    private async programsOnThisPc(
-        guideId: string | null | undefined
-    ): Promise<EpgItem[]> {
-        const id = guideId?.trim();
-        if (!this.supportsProgramLookup || !id) return [];
+    /** Look up the current program for an EPG channel ID from uploaded XMLTV. */
+    private async findCurrentInXmltv(
+        epgChannelId: string,
+        nowSeconds: number
+    ): Promise<EpgItem | null> {
+        if (!this.supportsProgramLookup || !epgChannelId) return null;
         const programs = await this.epgBridge
-            .getChannelPrograms(id)
+            .getChannelPrograms(epgChannelId)
             .catch(() => null);
-        return this.mapProgramsToEpgItems(programs ?? []);
+        if (!programs || programs.length === 0) return null;
+        const items = this.mapProgramsToEpgItems(programs);
+        return (
+            items.find(
+                (item) =>
+                    Number(item.start_timestamp) <= nowSeconds &&
+                    nowSeconds < Number(item.stop_timestamp)
+            ) ?? null
+        );
     }
-}
-
-/** The same programme on screen: its title and both its ends. */
-function isSameAiring(shown: EpgProgram | null, next: EpgProgram): boolean {
-    return (
-        shown !== null &&
-        shown.title === next.title &&
-        shown.start === next.start &&
-        shown.stop === next.stop
-    );
 }
 
 /** Epoch ms of a portal EPG boundary: unix seconds when present, else the ISO text. */

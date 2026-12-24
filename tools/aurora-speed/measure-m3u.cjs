@@ -25,23 +25,6 @@ const MES_GESTES = [
         va: '.source-row',
         jusqua: 'app-grid-list [data-test-id="channel-tile-title"]',
     },
-    // La barre du haut filtre les tuiles à chaque lettre (5-M3U-CHAQUE-LETTRE-F8) ; avant, 0,3 s après la dernière. Dix chaînes portent ce mot.
-    {
-        geste: 'm3u-chercher',
-        ligne: 80,
-        sur: '#workspace-shell-search-input',
-        par: 'ecrire',
-        texte: 'Chaîne 0500',
-        compte: 'app-grid-list [data-test-id="channel-tile-title"]',
-    },
-    {
-        geste: 'm3u-chercher-vider',
-        ligne: 80,
-        sur: '#workspace-shell-search-input',
-        par: 'ecrire',
-        texte: '',
-        compte: 'app-grid-list [data-test-id="channel-tile-title"]',
-    },
     {
         va: 'app-grid-list [data-test-id="channel-tile-title"]',
         jusqua: 'app-epg-timeline .epg-timeline__heading > b, app-epg-list-view .g-collapse b',

@@ -148,7 +148,7 @@
                 [episodeMetadata]="player.episodeMetadata()"
                 [seriesTitle]="offlineDetail.kind === 'series' ? title() : null"
                 [seriesNavigation]="player.navigation()"
-                [hearTime]="player.timeUpdate"
+                (timeUpdate)="player.timeUpdate($event)"
                 (closed)="player.close()"
                 (playbackEnded)="playEpisode(player.ended())"
                 (previousEpisodeRequested)="

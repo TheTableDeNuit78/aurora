@@ -149,8 +149,9 @@ export class XtreamActorRouteComponent {
     );
 
     readonly items = computed<ActorViewItem[]>(() => {
-        // « Sur le disque » follows the downloads through `isDownloaded`: one
-        // that ends shows at once, one that advances changes nothing here.
+        // Read so a finished download shows at once (the lookups below
+        // are plain reads of it).
+        this.downloads.downloads();
         const now = Date.now();
         if (this.scope() === 'global') {
             return this.filmography().map((credit) => {

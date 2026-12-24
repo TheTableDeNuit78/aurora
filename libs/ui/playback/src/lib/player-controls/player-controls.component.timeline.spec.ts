@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { buildCatchupTimelineSegments } from './catchup-timeline-segments';
 import { formatEndTime } from './controls-end-time';
-import { HIDE_CONTROLS_DELAY_MS } from './controls-visibility';
 import {
     DEFAULT_PLAYER_CAPABILITIES,
     createEmptyControlsState,
@@ -231,64 +230,6 @@ describe('PlayerControlsComponent timeline scrubbing', () => {
 
         expect(fake.commands.seekTo).not.toHaveBeenCalled();
         expect(currentTimeText()).toBe('0:30');
-    });
-
-    // 4.49: each change here had a phone draw its whole page again.
-    it.each([
-        ['stands still on a phone', true, '0:30'],
-        ['goes on at the PC, for a screen reader', false, '0:32'],
-    ])('hidden while it plays, %s', (_what, onPhone, whileHidden) => {
-        jest.useFakeTimers();
-        Object.defineProperty(window, 'matchMedia', {
-            configurable: true,
-            value: () => ({
-                matches: onPhone,
-                addEventListener: () => undefined,
-                removeEventListener: () => undefined,
-            }),
-        });
-        const playsAt = (positionSeconds: number) => {
-            setState({
-                status: 'playing',
-                canSeek: true,
-                durationSeconds: 600,
-                positionSeconds,
-            });
-            fixture.detectChanges();
-        };
-        try {
-            fixture.destroy();
-            fixture = TestBed.createComponent(PlayerControlsComponent);
-            fixture.componentRef.setInput('controller', fake.controller);
-            playsAt(30);
-            jest.advanceTimersByTime(HIDE_CONTROLS_DELAY_MS);
-            fixture.detectChanges();
-            const root = fixture.nativeElement as HTMLElement;
-            expect(
-                root.querySelector('.player-controls__bar--visible')
-            ).toBeNull();
-
-            const drawn = new MutationObserver(() => undefined);
-            drawn.observe(root, {
-                attributes: true,
-                characterData: true,
-                childList: true,
-                subtree: true,
-            });
-            playsAt(32);
-            expect(currentTimeText()).toBe(whileHidden);
-            expect(drawn.takeRecords().length === 0).toBe(onPhone);
-            drawn.disconnect();
-
-            // Shown again: up to date at once.
-            fixture.componentInstance.reveal();
-            fixture.detectChanges();
-            expect(currentTimeText()).toBe('0:32');
-            expect(slider().value).toBe('32');
-        } finally {
-            jest.useRealTimers();
-            delete (window as unknown as { matchMedia?: unknown }).matchMedia;
-        }
     });
 });
 

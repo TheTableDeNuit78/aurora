@@ -9,12 +9,6 @@ import { DownloadWaits } from './download-waits';
 import { updateDownloadMetadata } from './downloads-metadata-update';
 import type { DownloadItem, DownloadStartInput } from './downloads.models';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
-import {
-    hasAvailableCompletedFile,
-    rowOf,
-    sameSettledDownloads,
-    type SettledDownload,
-} from './settled-downloads';
 
 export type {
     DownloadItem,
@@ -34,16 +28,6 @@ export class DownloadsService implements OnDestroy {
 
     /** Signal for the list of downloads */
     readonly downloads = signal<DownloadItem[]>([]);
-
-    /**
-     * The same list, left as it is while only the bytes move (twice a second
-     * for each running download): a page that shows no progress reads this
-     * one, or it is worked out again all along a download.
-     */
-    readonly settledDownloads = computed<readonly SettledDownload[]>(
-        () => this.downloads(),
-        { equal: sameSettledDownloads }
-    );
 
     /** Whether the download list is currently being loaded */
     readonly isLoadingDownloads = this.downloadListLoadState.isLoading;
@@ -460,21 +444,28 @@ export class DownloadsService implements OnDestroy {
         playlistId: string,
         contentType: 'vod' | 'episode'
     ): DownloadItem | undefined {
-        return rowOf(this.downloads(), xtreamId, playlistId, contentType);
+        return this.downloads().find(
+            (d) =>
+                d.xtreamId === xtreamId &&
+                d.playlistId === playlistId &&
+                d.contentType === contentType
+        );
     }
 
     /**
-     * Check if content is downloaded (completed status): the progress of
-     * another download changes nothing to it (`settledDownloads`)
+     * Check if content is downloaded (completed status)
      */
     isDownloaded(
         xtreamId: number,
         playlistId: string,
         contentType: 'vod' | 'episode'
     ): boolean {
-        return hasAvailableCompletedFile(
-            rowOf(this.settledDownloads(), xtreamId, playlistId, contentType)
+        const download = this.getDownloadByContent(
+            xtreamId,
+            playlistId,
+            contentType
         );
+        return this.hasAvailableCompletedFile(download);
     }
 
     /**
@@ -545,10 +536,20 @@ export class DownloadsService implements OnDestroy {
             playlistId,
             contentType
         );
-        if (hasAvailableCompletedFile(download)) {
+        if (this.hasAvailableCompletedFile(download)) {
             return download.filePath;
         }
         return undefined;
+    }
+
+    private hasAvailableCompletedFile(
+        item: DownloadItem | undefined
+    ): item is DownloadItem & { filePath: string } {
+        return (
+            item?.status === 'completed' &&
+            !!item.filePath &&
+            item.fileAvailability !== 'missing'
+        );
     }
 }
 

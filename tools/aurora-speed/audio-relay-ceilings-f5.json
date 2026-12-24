@@ -32,33 +32,6 @@
             "commit": "H26-5-5 (-frag_duration 250000), qui fait 5-6",
             "mesure_du": "cinq rejeux des 21, 22 et 23 déc. 2026 (02:46, 09:39, 23:04, 00:59, 05:34 ; .aurora/speed-locks) : médianes de 363, 368, 360, 361, 379 ms. Avant : au calme, 27 nov. 2026, audio-relay-start.cjs, 3 passages par série : avec le fragment de 0,25 s, 375 (373–381) ms à 04:45:48 ; sans (--old-args), 1 066 (1 063–1 067) à 04:45:02",
             "raison": "resserré le 23 déc. 2026 à 12:16, 550 → 424 : 363 plus un sixième (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. »). Avant : posé le 27 nov. 2026 à 04:46 : 375 plus 175 ms de marge pour la charge, comme « depuis 0 » ; sans le fragment (1 066), il tombe"
-        },
-        {
-            "nom": "5-LECTEUR-GESTES-F5 avancer de 10 s dans un film au son converti (la seconde est déjà gardée par le PC)",
-            "chaine": "jump_10_kept",
-            "mesure": "sound",
-            "max": 121,
-            "commit": "5-LECTEUR-GESTES-F5 (audio-relay-kept.ts)",
-            "mesure_du": "au calme, le 23/12/2026 à 14:24, une série de 3 passages (témoin 146 ms) : 80 (79–111) ms ; la série 1, écartée, machine chargée (témoin 181) : 80 (64–112) ; rien de gardé (--old-args), 1477 (1466–1505)",
-            "raison": "posé le 23 déc. 2026 : 111, le plus long passage au calme, plus 10 ms (80 plus 20 ms ferait 100 : il tomberait à tort) (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; rien de gardé (1477), il tombe"
-        },
-        {
-            "nom": "5-LECTEUR-GESTES-F5 le départ d'un film à l'image convertie (l'image et le son prêts)",
-            "chaine": "convert_from_0",
-            "mesure": "playing",
-            "max": 683,
-            "commit": "C367 C (convertVideo), H26-5-5 (-frag_duration 250000)",
-            "mesure_du": "au calme, le 23/12/2026 à 14:24, une série de 3 passages (témoin 146 ms) : 585 (582–597) ms ; la série 1, écartée, machine chargée (témoin 181) : 602 (588–619) ; sans le fragment de 0,25 s (--old-args), 903 (873–1238)",
-            "raison": "posé le 23 déc. 2026 : 585 plus un sixième (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; sans le fragment de 0,25 s (903), il tombe"
-        },
-        {
-            "nom": "5-LECTEUR-GESTES-F5 avancer de 10 s dans un film à l'image convertie (la seconde est déjà gardée par le PC)",
-            "chaine": "convert_jump_10",
-            "mesure": "sound",
-            "max": 133,
-            "commit": "5-LECTEUR-GESTES-F5 (audio-relay-kept.ts, une image clé toutes les 2 s)",
-            "mesure_du": "au calme, le 23/12/2026 à 14:24, une série de 3 passages (témoin 146 ms) : 113 (98–116) ms ; la série 1, écartée, machine chargée (témoin 181) : 101 (98–111) ; rien de gardé (--old-args), 1626 (1621–1644)",
-            "raison": "posé le 23 déc. 2026 : 113 plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; rien de gardé (1626), il tombe"
         }
     ]
 }

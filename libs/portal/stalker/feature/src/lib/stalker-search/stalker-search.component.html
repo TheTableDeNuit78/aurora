@@ -36,7 +36,7 @@
             [similarSearchReturn]="similarSearchReturn"
             (playClicked)="onVodPlay($event)"
             (resumeClicked)="onVodResume($event)"
-            [hearInlineTime]="handleInlineTimeUpdate"
+            (inlineTimeUpdated)="handleInlineTimeUpdate($event)"
             (inlinePlaybackClosed)="closeInlinePlayer()"
             (streamUrlCopied)="showCopyNotification()"
             (favoriteToggled)="onVodFavoriteToggled($event)"
