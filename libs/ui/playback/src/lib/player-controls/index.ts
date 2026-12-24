@@ -10,6 +10,8 @@ export * from './controls-help-subtitles';
 export * from './preferred-language';
 export * from './player-start-over';
 export * from './controls-waiting-round';
+export * from './player-coming-film.component';
+export * from './player-download';
 export * from './player-controls-defaults';
 export * from './subtitle-style';
 export * from './player-controls.component';

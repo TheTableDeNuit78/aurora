@@ -39,6 +39,9 @@
             "@iptvnator/shared/tmdb/matcher": [
                 "libs/shared/tmdb/src/lib/tmdb-matcher.ts"
             ],
+            "@iptvnator/shared/tmdb/people-and-platforms": [
+                "libs/shared/tmdb/src/lib/tmdb-people-and-platforms.ts"
+            ],
             "@iptvnator/shared/epg": ["libs/shared/epg/src/index.ts"],
             "@iptvnator/portal/catalog/feature": [
                 "libs/portal/catalog/feature/src/index.ts"
@@ -166,6 +169,9 @@
                 "libs/shared/testing/src/lib/runtime-coverage.ts"
             ],
             "@iptvnator/shared/logging": ["libs/shared/logging/src/index.ts"],
+            "@iptvnator/shared/logging/describe-for-report": [
+                "libs/shared/logging/src/lib/describe-for-report.ts"
+            ],
             "@iptvnator/shared/host-health": [
                 "libs/shared/host-health/src/index.ts"
             ],

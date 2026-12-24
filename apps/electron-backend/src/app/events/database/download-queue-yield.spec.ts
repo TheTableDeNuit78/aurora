@@ -135,6 +135,13 @@ async function loadRuntime(options: {
         createWriteStream: jest.fn(() => new PassThrough()),
         existsSync: jest.fn(() => false),
     }));
+    // A disk that cannot tell its room, at once: the real answer comes from
+    // the machine, later than the turns counted here when it is busy (GitHub,
+    // 23 Dec 2026: a download still held after its case).
+    jest.doMock('node:fs/promises', () => ({
+        ...jest.requireActual('node:fs/promises'),
+        statfs: jest.fn().mockRejectedValue(new Error('ENOSYS: statfs')),
+    }));
     jest.doMock('./download-file-path', () => ({
         getPartialDownloadPath: (filePath: string) => `${filePath}.part`,
         getPartialDownloadSize: jest.fn(
@@ -461,6 +468,35 @@ describe('a download waits while somebody has its account’s place', () => {
             queueOrder: async () => [42],
         });
         runtime.enqueueDownload(film(42));
+        await waitUntil(() => urls().length === 1);
+    });
+
+    // Idea 146, « Télécharger » in the player: just after an episode followed
+    // another, the account counts one stream and one has just stopped.
+    it('leaves its place to the episode Hugo watches, the one before it stopped a second ago', async () => {
+        let taken = 1;
+        const { askedAgain, runtime, statuses, urls } = await loadRuntime({
+            headers: RESUMABLE,
+            queueOrder: async () => [42],
+            taken: () => taken,
+        });
+        const { noteReading } = await import('../../services/streams-let-go');
+        await closedHisFilm(1_000);
+        noteReading('pc', [film(8).url]);
+        runtime.enqueueDownload(film(42));
+        await waitUntil(() => statuses().includes('queued'));
+        await askedAgain();
+        expect(urls()).toEqual([]);
+
+        // Nor when the provider has not counted it yet, on the phone too.
+        taken = 0;
+        noteReading('pc', []);
+        noteReading('phone', [film(8).url]);
+        await askedAgain();
+        expect(urls()).toEqual([]);
+
+        // Another account's film holds nothing here.
+        noteReading('phone', ['http://panel.example/movie/a/b/8.mkv']);
         await waitUntil(() => urls().length === 1);
     });
 

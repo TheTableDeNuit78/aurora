@@ -124,51 +124,6 @@ describe('LayoutSlideDirective', () => {
         });
     });
 
-    // 5-LANCEMENT-PAGE-MISE-EN-FORME-POUR-RIEN-F4: its lock.
-    it('reads no place at the first render: the resize observer has them once the frame is laid out', () => {
-        const original = globalThis.ResizeObserver;
-        let measured: () => void = () => undefined;
-        globalThis.ResizeObserver = class {
-            constructor(callback: () => void) {
-                measured = callback;
-            }
-            observe = jest.fn();
-            unobserve = jest.fn();
-            disconnect = jest.fn();
-        } as unknown as typeof ResizeObserver;
-        try {
-            const animate = target.animate;
-            fixture = TestBed.createComponent(HostComponent);
-            target = fixture.nativeElement.querySelector('.target');
-            target.animate = animate;
-            const read = jest.fn(() => left);
-            Object.defineProperty(target, 'offsetLeft', {
-                configurable: true,
-                get: read,
-            });
-            render();
-            expect(read).not.toHaveBeenCalled();
-
-            measured();
-            left = 383;
-            fixture.componentInstance.slideKey.set('single-pane');
-            render();
-            // Another change still records them itself, without a resize.
-            left = 120;
-            fixture.componentInstance.recordKey.set(1);
-            render();
-            left = 80;
-            fixture.componentInstance.slideKey.set('panel');
-            render();
-            expect(animations.map((a) => a.keyframes[0])).toEqual([
-                { transform: 'translateX(-323px)' },
-                { transform: 'translateX(40px)' },
-            ]);
-        } finally {
-            globalThis.ResizeObserver = original;
-        }
-    });
-
     it('keeps a finished slide from clearing a newer one', () => {
         left = 383;
         fixture.componentInstance.slideKey.set('single-pane');

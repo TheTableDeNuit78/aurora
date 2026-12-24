@@ -471,7 +471,7 @@ describe('SettingsSearchService', () => {
         const inPhoneApp = SETTINGS_SEARCH_ENTRIES.filter(
             ({ section }) => section === 'phone-app'
         );
-        expect(inPhoneApp).toHaveLength(7);
+        expect(inPhoneApp).toHaveLength(8);
         expect(entries.length).toBe(
             SETTINGS_SEARCH_ENTRIES.length - 2 - inPhoneApp.length
         );

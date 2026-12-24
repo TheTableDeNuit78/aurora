@@ -10,6 +10,7 @@ import {
 import type {
     ElectronBridgeFavoriteReorderUpdate,
     HeardFrenchEntry,
+    ProgrammeSearchRequest,
     SoundTracksOfTitle,
     XtreamFavoriteRemovalRef,
 } from '@iptvnator/shared/interfaces';
@@ -28,6 +29,7 @@ import {
     setFrenchContentOnlyFilter,
 } from '../database/content-language-filter';
 import type {
+    AccountTakeoverChoice,
     ContentMetadataPatch,
     VodSourcePin,
     XtreamBackupFavoriteItem,
@@ -79,6 +81,8 @@ import {
     type PhoneCatalogText,
 } from '../database/operations/phone-catalog-text';
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
+import { pictureSitesOfAccounts } from '../database/operations/picture-sites.operations';
+import { searchProgrammes } from '../database/operations/programme-search.operations';
 import { titlesToldApartByCountryInPlaylist } from '../database/operations/title-countries.operations';
 import {
     replaceAllPlaybackPositions,
@@ -136,6 +140,10 @@ import {
     removeRecentItem,
     removeRecentItemsBatch,
 } from '../database/operations/recently-viewed.operations';
+import {
+    applyAccountTakeover,
+    previewAccountTakeover,
+} from '../database/operations/account-takeover.operations';
 import { matchTitles } from '../database/operations/title-match.operations';
 import {
     findTitleSources,
@@ -599,6 +607,12 @@ async function executeRequest(
             return titlesToldApartByCountryInPlaylist(db, payload.playlistId);
         }
 
+        case 'DB_SEARCH_PROGRAMMES':
+            return searchProgrammes(
+                db,
+                message.payload as ProgrammeSearchRequest
+            );
+
         case 'DB_GET_CONTENT': {
             const payload = message.payload as {
                 playlistId: string;
@@ -806,6 +820,7 @@ async function executeRequest(
                 searchTerm: string;
                 types: string[];
                 excludeHidden?: boolean;
+                nearly?: boolean;
             };
             const capturePhase =
                 createWorkerPerformancePhaseAdapter(performanceCapture);
@@ -815,7 +830,8 @@ async function executeRequest(
                 payload.searchTerm,
                 payload.types,
                 payload.excludeHidden,
-                capturePhase
+                capturePhase,
+                payload.nearly
             );
         }
 
@@ -1028,6 +1044,10 @@ async function executeRequest(
             );
         }
 
+        // Idea 55, asked to a worker of its own (`moved-pictures.instance.ts`).
+        case 'DB_PICTURE_SITES':
+            return pictureSitesOfAccounts(db);
+
         // The phone's catalog, asked to a worker of its own
         // (`hosted-catalog-push.ts`): every row, each marked `fr`, as text.
         case 'DB_PHONE_CATALOG': {
@@ -1233,6 +1253,24 @@ async function executeRequest(
                 request: FindTitleSourcesRequest;
             };
             return findTitleSources(db, payload.request);
+        }
+
+        // Idea 159: the new account's whole catalog is read, by slices; the
+        // clicks asked meanwhile are answered in between.
+        case 'DB_PREVIEW_ACCOUNT_TAKEOVER':
+        case 'DB_APPLY_ACCOUNT_TAKEOVER': {
+            const { from, to, choices } = message.payload as {
+                from: string;
+                to: string;
+                choices?: AccountTakeoverChoice[];
+            };
+            const { control } = createOperationController({
+                operation: message.operation,
+                requestId: message.requestId,
+            });
+            return message.operation === 'DB_PREVIEW_ACCOUNT_TAKEOVER'
+                ? previewAccountTakeover(db, from, to, control)
+                : applyAccountTakeover(db, from, to, choices ?? [], control);
         }
 
         case 'DB_GET_VOD_SOURCE_PIN': {
@@ -1517,6 +1555,7 @@ async function executeRequest(
                     episodeNumber?: number;
                     positionSeconds: number;
                     durationSeconds?: number;
+                    audioCodec?: string | null;
                     playlistType?:
                         | 'xtream'
                         | 'stalker'
@@ -1608,6 +1647,7 @@ async function executeRequest(
                     episodeNumber?: number;
                     positionSeconds: number;
                     durationSeconds?: number;
+                    audioCodec?: string | null;
                     playlistType?:
                         | 'xtream'
                         | 'stalker'

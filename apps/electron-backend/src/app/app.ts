@@ -17,6 +17,7 @@ import {
 } from './services/main-window-first-show';
 import { attachMainWindowPerformanceCounters } from './services/performance-counters';
 import {
+    MINI_FLOAT_KEPT_WIDTH,
     NATIVE_THEME_MODE,
     STARTUP_WINDOW_MODE,
     store,
@@ -491,6 +492,7 @@ export default class App {
                 areas: screen
                     .getAllDisplays()
                     .map((display) => display.workArea),
+                width: store.get(MINI_FLOAT_KEPT_WIDTH),
             }));
             if (float) {
                 return float;
@@ -500,7 +502,10 @@ export default class App {
             }
             return { action: 'deny' };
         });
-        attachMiniFloat(mainWindow);
+        attachMiniFloat(mainWindow, {
+            keepWidth: (width) => store.set(MINI_FLOAT_KEPT_WIDTH, width),
+            pointer: () => screen.getCursorScreenPoint(),
+        });
 
         App.mainWindow.webContents.on(
             'will-navigate',
@@ -588,8 +593,10 @@ export default class App {
             }
             await loadPromise;
         } else {
-            await clearElectronServiceWorkerStorage();
             await mainWindow.loadFile(getPackagedRendererIndexPath());
+            // After the page, and waited for by nothing: a file:// page never
+            // has a service worker, so what an old one left cannot reach it.
+            void clearElectronServiceWorkerStorage();
         }
     }
 

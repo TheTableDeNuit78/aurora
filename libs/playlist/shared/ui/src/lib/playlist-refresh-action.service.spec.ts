@@ -33,6 +33,7 @@ import {
 } from '@iptvnator/shared/logging';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { PlaylistRefreshActionService } from './playlist-refresh-action.service';
+import { XtreamRefreshFlowService } from './xtream-refresh-flow.service';
 
 const performanceHookSymbol = Symbol.for(RENDERER_PERFORMANCE_PHASE_HOOK_KEY);
 
@@ -408,6 +409,7 @@ describe('PlaylistRefreshActionService', () => {
         const activity = TestBed.inject(SourceActivityService);
         service.refresh(playlist);
         expect(service.isSourceBusy('busy')).toBe(true);
+        expect(service.isWorking()).toBe(true);
         expect(service.isSourceBusy('other')).toBe(false);
         // One refresh at a time: no other source is offered meanwhile.
         const other = createPlaylistMeta({
@@ -424,6 +426,7 @@ describe('PlaylistRefreshActionService', () => {
         await Promise.resolve();
         await Promise.resolve();
         expect(service.isSourceBusy('busy')).toBe(false);
+        expect(service.isWorking()).toBe(false);
         expect(activity.isBusy('busy')).toBe(false);
         expect(service.canRefresh(other)).toBe(true);
     });
@@ -1026,6 +1029,28 @@ describe('PlaylistRefreshActionService', () => {
         ]);
         expect(service.isRefreshing()).toBe(false);
         expect(service.canRefresh(item)).toBe(true);
+
+        // Idea 111: the accounts page's own refresh never blocks this button,
+        // but the bar's ring says it too.
+        const elsewhere = createDeferred<unknown>();
+        dailyRefresh.updateAccount.mockReturnValue(elsewhere.promise);
+        const run = TestBed.inject(XtreamRefreshFlowService).refresh(item, {
+            isBusy: () => false,
+            begin: jest.fn(),
+            report: jest.fn(),
+            end: jest.fn(),
+        });
+        expect(service.isRefreshing()).toBe(false);
+        expect(service.isWorking()).toBe(true);
+        elsewhere.resolve({
+            status: 'done',
+            outcome: { types: [] },
+            updateDate: 78,
+            shrunk: [],
+            changed: false,
+        });
+        await run;
+        expect(service.isWorking()).toBe(false);
     });
 
     it("stays blocked while the day's update runs from the launch", () => {

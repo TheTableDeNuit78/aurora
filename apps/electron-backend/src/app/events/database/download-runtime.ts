@@ -176,6 +176,11 @@ export function hasRuntimeDownload(downloadId: number): boolean {
     );
 }
 
+/** Idea 131: the download writing `filePath` right now. */
+export function runningDownloadOf(filePath: string): DownloadTask | null {
+    return activeDownload?.filePath === filePath ? activeDownload : null;
+}
+
 export function isDownloadCommitting(downloadId: number): boolean {
     return (
         activeDownload?.id === downloadId &&

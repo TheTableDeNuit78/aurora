@@ -54,6 +54,7 @@ import {
     XtreamPlaylistData,
 } from './xtream-data-source.interface';
 
+import type { PreparedLists } from './provider-catalog-now';
 import {
     CollectionKey,
     type CollectionIdentity,
@@ -753,10 +754,12 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden?: boolean
+        excludeHidden?: boolean,
+        nearly?: boolean
     ): Promise<XtreamContentItem[]> {
         void excludeHidden;
-        const { searchTitles } = await import('./pwa-title-search');
+        const { rankTwoLetters, searchTitles } =
+            await import('./pwa-title-search');
         let found: XtreamCachedContentItem[] = [];
         // One list, then the next: the screen is drawn in between.
         for (const type of types) {
@@ -769,7 +772,21 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 await this.contentUnderBox(playlistId, type, held)
             );
         }
-        return found as XtreamContentItem[];
+        found = rankTwoLetters(found, searchTerm);
+        if (found.length > 0 || !nearly) {
+            return found as XtreamContentItem[];
+        }
+        // Idea 115, its rule loaded by the first search that finds nothing.
+        const { findNearTitles } = await import('./pwa-near-titles');
+        return (await findNearTitles<XtreamCachedContentItem>(
+            types.map((type) => ({
+                rows:
+                    this.contentCache.get(`${playlistId}-${type}-content`) ??
+                    [],
+                listed: (rows) => this.contentUnderBox(playlistId, type, rows),
+            })),
+            searchTerm
+        )) as XtreamContentItem[];
     }
 
     /** Folds the titles of the lists read so far, page idle (`pwa-title-search`). */
@@ -1507,6 +1524,25 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             return lists.countProviderLists(this, store, playlistId);
         });
         return counts ?? null;
+    }
+
+    /**
+     * 4.15: « Préparer » in the phone app, the provider asked at once
+     * (`provider-catalog-now`). `null`: it could not be. Never throws.
+     */
+    async prepareKeptLists(
+        playlistId: string,
+        types: readonly AuroraCatalogType[]
+    ): Promise<PreparedLists | null> {
+        const prepared = await this.withKeptLists(async (_, store) => {
+            const now = await import('./provider-catalog-now');
+            return now.prepareProviderLists(this, store, playlistId, types);
+        });
+        // « None kept », found before they came, is no longer true.
+        for (const type of types)
+            if (!this.contentCache.has(`${playlistId}-${type}-content`))
+                this.catalogOpens.delete(`${playlistId}-${type}`);
+        return prepared ?? null;
     }
 
     /** Their code loads with the first list, never at startup; never throws. */

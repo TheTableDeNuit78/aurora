@@ -39,6 +39,13 @@ Each runtime owns its instance:
   `WebBackendAppOptions.hostGuard`, alongside `now` and `guid`, so specs drive
   it with a clock they own.
 
+- **Phone app** — `HostGuard.java` (`mobile-shell/android/backend`) is the same
+  breaker in Java, on the same two routes of the server inside the app. It keeps
+  the numbers and rules above and adds two: another network forgets everything
+  (the phone's network is read at each request, `AndroidHttpFetcher.network()`),
+  and a failure older than ten minutes no longer holds requests behind a single
+  trial. `HostGuardTest.java` plays the cases of `host-connectivity-guard.spec.ts`.
+
 ### Request timeouts are the precondition
 
 A breaker keyed on "the endpoint did not answer" is only useful once _not
@@ -115,14 +122,14 @@ handled by monotonic admission ids (#1438).
 Being wrong here means refusing to talk to a portal that works, so every rule
 errs towards contacting the host:
 
-|             |                                                                        |
-| ----------- | ---------------------------------------------------------------------- |
-| Trip        | 2 consecutive host-level failures within an inclusive 120 s window     |
-| Open for    | 30 s (`OPEN_DURATION_MS`), matching the repo's other cooldowns         |
-| Half-open   | exactly ONE trial request; the rest keep fast-failing until it settles |
+|             |                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------ |
+| Trip        | 2 consecutive host-level failures within an inclusive 120 s window                                           |
+| Open for    | 30 s (`OPEN_DURATION_MS`), matching the repo's other cooldowns                                               |
+| Half-open   | exactly ONE trial request; the rest keep fast-failing until it settles                                       |
 | Reset       | any HTTP response — 200, 404, even 502; an accepted TCP connection clears the streak but not an open breaker |
-| Key         | `URL.origin` — scheme, host **and** port (see below)                   |
-| Kill switch | `IPTVNATOR_DISABLE_CONNECTIVITY_GUARD=1` (read per call)               |
+| Key         | `URL.origin` — scheme, host **and** port (see below)                                                         |
+| Kill switch | `IPTVNATOR_DISABLE_CONNECTIVITY_GUARD=1` (read per call)                                                     |
 
 **Host-level failure** means an error with no HTTP response whose code is one of
 `ETIMEDOUT`, `ECONNABORTED`, `ENOTFOUND`, `EAI_AGAIN`, `ECONNREFUSED`,

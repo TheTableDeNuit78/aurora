@@ -290,7 +290,12 @@ describe('the magnifier on a phone held upright', () => {
         const host = await render({
             searchOpensPage: true,
             showContextDrawerToggle: true,
+            workRing: { percent: 37, label: 'Enregistrement…' },
         });
+        // A phone has no loading screen for the PC's ring to open.
+        expect(
+            host.querySelector('[data-test-id="workspace-work-ring"]')
+        ).toBeNull();
 
         const loupe = host.querySelector<HTMLButtonElement>(
             'button.search-loupe'

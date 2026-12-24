@@ -178,6 +178,14 @@ describe('SeasonContainerComponent', () => {
         fixture.componentRef.setInput('isLoading', isLoading);
     };
 
+    /** The rows under the window come with the first image (`season-first-rows.ts`). */
+    const drawFirstImage = async () => {
+        await new Promise<void>((drawn) =>
+            requestAnimationFrame(() => setTimeout(drawn))
+        );
+        fixture.detectChanges();
+    };
+
     const enableDownloads = (
         adapter: SeasonEpisodeDownloadAdapter | null = downloadAdapter
     ) => {
@@ -508,9 +516,10 @@ describe('SeasonContainerComponent', () => {
             )
         );
 
-        it('leads to the episode the series goes on from, at once', () => {
+        it('leads to the episode the series goes on from, at once', async () => {
             // Numbered through the series: its 15th row is episode 143.
             open({ '1': longSeason(1, 129) }, played(1015, 500));
+            await drawFirstImage();
             const button = goTo();
             expect(button?.textContent?.trim()).toBe('Go to episode 143');
             const row = fixture.nativeElement.querySelector(
@@ -1004,6 +1013,7 @@ describe('SeasonContainerComponent', () => {
             setRequiredInputs({ '1': episodes });
             component.setViewMode(viewMode);
             fixture.detectChanges();
+            await drawFirstImage();
             episodeAction(101).click();
             fixture.detectChanges();
 
@@ -1140,6 +1150,25 @@ describe('SeasonContainerComponent', () => {
         expect(snackBarOpen).toHaveBeenCalledWith('Action failed', undefined, {
             duration: 5000,
         });
+
+        // Idea 130: the sheet's own player first, Windows when it cannot.
+        const turn = () => new Promise((resolve) => setTimeout(resolve));
+        const playHere = jest
+            .fn()
+            .mockResolvedValueOnce(true)
+            .mockResolvedValueOnce(false);
+        downloadAdapter.playHere = playHere;
+        downloadsServiceStub.playDownload.mockClear();
+        episodeAction(102).click();
+        await turn();
+        expect(playHere).toHaveBeenCalledWith(
+            expect.objectContaining({ id: '102' }),
+            '/authorized/downloads/local.mp4'
+        );
+        expect(downloadsServiceStub.playDownload).not.toHaveBeenCalled();
+        episodeAction(102).click();
+        await turn();
+        expect(downloadsServiceStub.playDownload).toHaveBeenCalledTimes(1);
     });
 
     it('dispatches one submission for rapid duplicate episode clicks without success feedback', async () => {

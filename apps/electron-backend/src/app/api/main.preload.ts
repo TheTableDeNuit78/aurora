@@ -8,6 +8,7 @@ import {
     HOSTED_SERVER_TMDB_KEY,
     type HostedMirrorIncoming,
     type HostedMirrorWatchedChanged,
+    type ProgrammeSearchRequest,
 } from '@iptvnator/shared/interfaces';
 import { createAppMenuListener } from './app-menu-listener';
 import { firebaseBackupPasswordPorts } from './firebase-backup-password.preload';
@@ -15,6 +16,7 @@ import { firebaseBackupCancelPorts } from './firebase-backup-cancel.preload';
 import { firebaseBackupFilePorts } from './firebase-backup-file.preload';
 import { firebaseBackupAppliedPorts } from './firebase-backup-applied.preload';
 import type {
+    AccountTakeoverChoice,
     FirebaseBackupSignIn,
     FirebaseBackupStatus,
     ElectronBridgeFavoriteReorderUpdate,
@@ -36,6 +38,7 @@ import {
     WINDOW_BACK_REQUESTED,
     WINDOW_FOCUS_APP,
     WINDOW_MINI_FLOAT_ON_TOP,
+    WINDOW_MINI_FLOAT_POINTER,
     WINDOW_SET_NATIVE_THEME,
     FIREBASE_BACKUP_CONNECT,
     FIREBASE_BACKUP_DISCONNECT,
@@ -67,6 +70,7 @@ import type {
     ElectronBridgeDbOperationEvent,
     ElectronBridgeDownloadStartPayload,
     ElectronDownloadMovePlacement,
+    ElectronDownloadRelocationProgress,
     ElectronBridgeCurrentProgramsOptions,
     ElectronBridgeEpgGuideWindow,
     ElectronBridgeEpgLookupOptions,
@@ -96,6 +100,7 @@ import type {
     CastPlaybackStatus,
     CastStartPayload,
     VodSourcePin,
+    DownloadNotice,
     WaitedArrivalNotice,
     XtreamCatalogUpdateRequest,
     XtreamCategory,
@@ -123,10 +128,13 @@ const WINDOW_HIDDEN_TO_TRAY = 'WINDOW:HIDDEN_TO_TRAY';
 const WAITED_ARRIVAL_NOTICE_SHOW = 'WAITED_ARRIVAL:NOTICE_SHOW';
 const WAITED_ARRIVAL_NOTICE_CLOSE = 'WAITED_ARRIVAL:NOTICE_CLOSE';
 const WAITED_ARRIVAL_NOTICE_CLICKED = 'WAITED_ARRIVAL:NOTICE_CLICKED';
+const DOWNLOAD_NOTICE_SHOW = 'DOWNLOADS:NOTICE_SHOW';
+const DOWNLOAD_NOTICE_CLICKED = 'DOWNLOADS:NOTICE_CLICKED';
 const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
 const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
 const PLAYBACK_REDEMAND_ASKED = 'PLAYBACK:REDEMAND_ASKED';
 const PLAYBACK_REDEMAND_ANSWERED = 'PLAYBACK:REDEMAND_ANSWERED';
+const PLAYBACK_FILMS_RESTED = 'PLAYBACK:FILMS_RESTED';
 
 // Always answered: before any player is there, nothing holds a request back.
 type FilmMayGoOn = (url: string, cut: boolean) => Promise<boolean>;
@@ -330,8 +338,8 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke(HOSTED_SERVER_TMDB_KEY, key),
     // C407 D: the PC's own stops, kept in memory for its phone; and what it
     // reads now, when it reads (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1).
-    hostedServerPcStops: (stops, ...more) =>
-        ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops, ...more),
+    hostedServerPcStops: (...said) =>
+        ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, ...said),
     // T3 (C245 b): the phone's accounts, written by the PC page.
     onHostedMirrorIncoming: (callback) => {
         const handler = (
@@ -501,6 +509,12 @@ const electronApi: ElectronBridgeApi = {
     focusAppWindow: () => ipcRenderer.invoke(WINDOW_FOCUS_APP),
     setMiniFloatOnTop: (onTop: boolean) =>
         ipcRenderer.invoke(WINDOW_MINI_FLOAT_ON_TOP, onTop === true),
+    onMiniFloatPointer: (callback: (over: boolean) => void) => {
+        const handler = (_event: Electron.IpcRendererEvent, over: unknown) =>
+            callback(over === true);
+        ipcRenderer.on(WINDOW_MINI_FLOAT_POINTER, handler);
+        return () => ipcRenderer.off(WINDOW_MINI_FLOAT_POINTER, handler);
+    },
     toggleFullScreenWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_FULLSCREEN),
     databaseCheckRunning: () => ipcRenderer.invoke(DATABASE_CHECK_RUNNING),
     onWindowBackRequested: (
@@ -548,6 +562,21 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.on(WAITED_ARRIVAL_NOTICE_CLICKED, handler);
         return () => ipcRenderer.off(WAITED_ARRIVAL_NOTICE_CLICKED, handler);
     },
+    showDownloadNotice: (notice: DownloadNotice) =>
+        ipcRenderer.invoke(DOWNLOAD_NOTICE_SHOW, {
+            title: String(notice?.title ?? ''),
+            body: String(notice?.body ?? ''),
+            actions: (notice?.actions ?? []).map(({ label, front }) => ({
+                label: String(label),
+                front: front === true,
+            })),
+        }),
+    onDownloadNoticeClicked: (callback: (action: number | null) => void) => {
+        const handler = (_event: unknown, action: number | null) =>
+            callback(action);
+        ipcRenderer.on(DOWNLOAD_NOTICE_CLICKED, handler);
+        return () => ipcRenderer.off(DOWNLOAD_NOTICE_CLICKED, handler);
+    },
     setPlaybackKeepAwake: (active: boolean) =>
         ipcRenderer.invoke(PLAYBACK_SET_KEEP_AWAKE, active === true),
     notePlaybackCut: (cut: PlaybackCut) =>
@@ -555,6 +584,8 @@ const electronApi: ElectronBridgeApi = {
     onFilmRedemand: (mayGoOn: FilmMayGoOn) => {
         filmMayGoOn = mayGoOn;
     },
+    filmsRested: (urls: readonly string[]) =>
+        ipcRenderer.send(PLAYBACK_FILMS_RESTED, urls),
     fetchPlaylistByUrl: (
         url: string,
         title?: string,
@@ -689,6 +720,7 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('CONNECTIVITY_GUARD_RESET', { url }),
     resetAllHostConnectivityGuards: () =>
         ipcRenderer.invoke('CONNECTIVITY_GUARD_RESET', { all: true }),
+    copyErrorReport: () => ipcRenderer.invoke('ERROR_REPORT:COPY'),
     xtreamRequest: (payload: {
         userAgent?: string;
         probe?: SourceProbeContext;
@@ -858,6 +890,8 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_COUNT_CONTENT_BY_TYPE', playlistId),
     dbTitlesToldApartByCountry: (playlistId: string) =>
         ipcRenderer.invoke('DB_TITLES_TOLD_APART_BY_COUNTRY', playlistId),
+    dbSearchProgrammes: (request: ProgrammeSearchRequest) =>
+        ipcRenderer.invoke('DB_SEARCH_PROGRAMMES', request),
     dbGetContent: (playlistId: string, type: string, form?: 'columns') =>
         ipcRenderer.invoke(
             'DB_GET_CONTENT',
@@ -891,14 +925,16 @@ const electronApi: ElectronBridgeApi = {
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden?: boolean
+        excludeHidden?: boolean,
+        nearly?: boolean
     ) =>
         ipcRenderer.invoke(
             'DB_SEARCH_CONTENT',
             playlistId,
             searchTerm,
             types,
-            excludeHidden
+            excludeHidden,
+            nearly
         ),
     dbGetGlobalRecentlyAdded: (
         kind: 'all' | 'vod' | 'series',
@@ -1095,6 +1131,14 @@ const electronApi: ElectronBridgeApi = {
         keepContentId?: number | null;
         currentContentId?: number | null;
     }) => ipcRenderer.invoke('DB_FIND_TITLE_SOURCES', request),
+    // Idea 159: what one account has goes on on another one
+    dbPreviewAccountTakeover: (from: string, to: string) =>
+        ipcRenderer.invoke('DB_PREVIEW_ACCOUNT_TAKEOVER', from, to),
+    dbApplyAccountTakeover: (
+        from: string,
+        to: string,
+        choices: readonly AccountTakeoverChoice[]
+    ) => ipcRenderer.invoke('DB_APPLY_ACCOUNT_TAKEOVER', from, to, choices),
     dbGetVodSourcePin: (matchKeys: string[]) =>
         ipcRenderer.invoke('DB_GET_VOD_SOURCE_PIN', matchKeys),
     dbListVodSourcePins: (playlistId: string) =>
@@ -1222,6 +1266,22 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DOWNLOADS_SPEED_TEST_CANCEL'),
     downloadsDeleteFiles: (downloadIds: number[]) =>
         ipcRenderer.invoke('DOWNLOADS_DELETE_FILES', downloadIds),
+    downloadsRelocateFiles: (downloadIds: number[]) =>
+        ipcRenderer.invoke('DOWNLOADS_RELOCATE_FILES', downloadIds),
+    downloadsStopRelocation: () =>
+        ipcRenderer.invoke('DOWNLOADS_STOP_RELOCATION'),
+    downloadsFindFile: (downloadId: number) =>
+        ipcRenderer.invoke('DOWNLOADS_FIND_FILE', downloadId),
+    onDownloadsRelocateProgress: (
+        callback: (progress: ElectronDownloadRelocationProgress) => void
+    ) => {
+        const handler = (
+            _event: unknown,
+            progress: ElectronDownloadRelocationProgress
+        ) => callback(progress);
+        ipcRenderer.on('DOWNLOADS_RELOCATE_PROGRESS', handler);
+        return () => ipcRenderer.off('DOWNLOADS_RELOCATE_PROGRESS', handler);
+    },
     downloadsRemoveFile: (downloadId: number, mode: 'trash' | 'permanent') =>
         ipcRenderer.invoke('DOWNLOADS_REMOVE_FILE', downloadId, mode),
     downloadsRedownloadFile: (downloadId: number) =>
@@ -1241,12 +1301,15 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DOWNLOADS_GET_DEFAULT_FOLDER'),
     downloadsFolderExists: (folder: string) =>
         ipcRenderer.invoke('DOWNLOADS_FOLDER_EXISTS', folder),
+    downloadsDiskSpace: () => ipcRenderer.invoke('DOWNLOADS_DISK_SPACE'),
     downloadsSelectFolder: (defaultPath?: string) =>
         ipcRenderer.invoke('DOWNLOADS_SELECT_FOLDER', defaultPath),
     downloadsRevealFile: (filePath: string) =>
         ipcRenderer.invoke('DOWNLOADS_REVEAL_FILE', filePath),
     downloadsPlayFile: (filePath: string) =>
         ipcRenderer.invoke('DOWNLOADS_PLAY_FILE', filePath),
+    downloadsOpenFileHere: (filePath: string) =>
+        ipcRenderer.invoke('DOWNLOADS_OPEN_FILE_HERE', filePath),
     downloadsClearCompleted: (playlistId?: string) =>
         ipcRenderer.invoke('DOWNLOADS_CLEAR_COMPLETED', playlistId),
     onDownloadsUpdate: (callback: () => void) => {

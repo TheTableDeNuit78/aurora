@@ -17,6 +17,8 @@ export * from './lib/channel-frames.util';
 export * from './lib/content-metadata.interface';
 export * from './lib/dev-logger.util';
 export * from './lib/download-metadata.interface';
+export * from './lib/download-relocation.interface';
+export * from './lib/download-space-wait';
 export * from './lib/subtitle-style.util';
 export * from './lib/electron-api.interface';
 export * from './lib/firebase-backup-password.interface';
@@ -44,6 +46,7 @@ export * from './lib/radio-station.util';
 export * from './lib/portal-account-playlist.utils';
 export * from './lib/language-display-names';
 export * from './lib/preferred-track-language';
+export * from './lib/start-picture-format';
 export * from './lib/preload-performance-marker.interface';
 export * from './lib/playlist-recently-viewed.interface';
 export * from './lib/playlist-recently-viewed.utils';
@@ -54,6 +57,7 @@ export * from './lib/portal-activity-item.interface';
 export * from './lib/portal-debug.interface';
 export * from './lib/playlist-display-label.util';
 export * from './lib/portal-playback.interface';
+export * from './lib/programme-search.interface';
 export type {
     ProviderImportCandidate,
     ProviderImportConfidence,
@@ -74,8 +78,11 @@ export * from './lib/stream-format.enum';
 export * from './lib/catalog-title-match.interface';
 export * from './lib/season-marker.util';
 export * from './lib/duplicate-title-key.util';
+export * from './lib/film-copy.util';
 export * from './lib/search-text-fold.util';
+export * from './lib/short-search-term.util';
 export * from './lib/folded-text-filter.util';
+export * from './lib/near-title.util';
 export * from './lib/title-normalization.util';
 export * from './lib/tmdb.interface';
 export * from './lib/vod-source.interface';
@@ -89,6 +96,7 @@ export * from './lib/xtream-item.interface';
 export * from './lib/xtream-live-stream.interface';
 export * from './lib/xtream-portal.utils';
 export * from './lib/account-end.util';
+export * from './lib/account-takeover.interface';
 export * from './lib/xtream-backup-servers';
 export * from './lib/xtream-restore-state.util';
 export * from './lib/xtream-favorite.interface';
@@ -133,9 +141,11 @@ export * from './lib/hosted-server.interface';
 // the startup path (3R-OCTETS-DEMARRAGE-DEPASSE).
 export * from './lib/aurora-sync-keys';
 export * from './lib/aurora-list-keys';
+export * from './lib/aurora-pc-films';
 export * from './lib/aurora-playing';
 export * from './lib/playback-cut';
 export * from './lib/account-stream.util';
+export * from './lib/local-film.util';
 export * from './lib/aurora-catalog';
 export * from './lib/aurora-recent';
 export * from './lib/shared-app-settings';
@@ -144,6 +154,7 @@ export * from './lib/phone-app';
 export * from './lib/phone-app-back';
 export * from './lib/phone-app-film';
 export * from './lib/phone-app-place';
+export * from './lib/phone-network';
 
 export * from './lib/playlist-source-identity.util';
 

@@ -347,6 +347,19 @@ describe('EpgGuideNowPlayingComponent, the picked programme (C65 A (4))', () => 
         }
     });
 
+    // Idea 57: the guide opens on a programme found in the search; its sheet
+    // came after it, and the dialog took its place.
+    it('is tall from its first drawing, before the observer says it', () => {
+        const styles = jest.spyOn(window, 'getComputedStyle').mockReturnValue({
+            getPropertyValue: () => ' 1',
+        } as unknown as CSSStyleDeclaration);
+        try {
+            expect(playing().sheet.available()).toBe(true);
+        } finally {
+            styles.mockRestore();
+        }
+    });
+
     it('shows the picked programme instead of the playing one, then the playing one again once it is watched', () => {
         const { component, host, fixture, sheet } = playing();
         component.setTallSheet(true);

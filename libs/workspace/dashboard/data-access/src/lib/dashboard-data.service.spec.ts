@@ -28,6 +28,10 @@ import {
     getOpenCollectionDetailItemState,
 } from '@iptvnator/portal/shared/util';
 import {
+    NEW_EPISODES_STORAGE_KEY,
+    NewEpisodesService,
+} from '@iptvnator/portal/shared/data-access';
+import {
     HIDDEN_TITLES_STORAGE_KEY,
     XTREAM_DATA_SOURCE,
     XtreamHiddenTitlesService,
@@ -3051,6 +3055,59 @@ describe('DashboardDataService', () => {
 
                 expect(titles()).toEqual([]);
                 expect(service.globalRecentVodItems()).toHaveLength(1);
+            });
+
+            it('comes back for the episode the provider added since, its card saying so until he starts it (idea 76)', async () => {
+                answerEpisodes(200, [201, 202, 203, 204]);
+                await loadDashboard();
+                expect(titles()).toEqual([]);
+                expect(
+                    seriesEpisodesMock.request.mock.calls[0][0][0]
+                ).not.toHaveProperty('refresh');
+
+                const followed = TestBed.inject(NewEpisodesService);
+                followed.follow({
+                    playlistId: PLAYLIST,
+                    seriesId: 200,
+                    changed: 1,
+                    arrived: {
+                        season: 1,
+                        number: 5,
+                        at: Date.now(),
+                        title: 'The Penguin',
+                        count: 1,
+                    },
+                    said: true,
+                });
+                answerEpisodes(200, [201, 202, 203, 204, 205]);
+                TestBed.tick();
+
+                expect(seriesEpisodesMock.request).toHaveBeenCalledWith(
+                    [expect.objectContaining({ seriesId: 200, refresh: true })],
+                    expect.any(Number)
+                );
+                expect(titles()).toEqual(['The Penguin']);
+                const [card] = service.continueWatchingItems();
+                expect(service.hasNewEpisode(card)).toBe(true);
+                expect(
+                    service.hasNewEpisode({ ...card, source: 'stalker' })
+                ).toBe(false);
+
+                playbackPositionsMock.getAllPlaybackPositions.mockResolvedValue(
+                    [
+                        episodePosition(
+                            205,
+                            200,
+                            60,
+                            3552,
+                            '2026-10-06T08:00:00Z'
+                        ),
+                    ]
+                );
+                await service.reloadPlaybackPositions();
+                expect(titles()).toEqual(['The Penguin']);
+                expect(service.hasNewEpisode(card)).toBe(false);
+                localStorage.removeItem(NEW_EPISODES_STORAGE_KEY);
             });
 
             it('keeps to the run when an extra left unfinished is the newest activity', async () => {

@@ -17,6 +17,16 @@ describe('playback-offline.util (4-27)', () => {
         );
         expect(readsOverNetwork('C:/Users/me/Videos/Brothers.mkv')).toBe(false);
         expect(readsOverNetwork('file:///C:/Videos/Brothers.mkv')).toBe(false);
+        // Idea 130: a downloaded film, by this PC's own address; never a
+        // server of this PC.
+        expect(
+            readsOverNetwork(
+                'http://127.0.0.1:50000/film/AAAAAAAAAAAAAAAAAAAAAAAA/film.mkv'
+            )
+        ).toBe(false);
+        expect(readsOverNetwork('http://127.0.0.1:3211/movie/7.mkv')).toBe(
+            true
+        );
         expect(readsOverNetwork('')).toBe(false);
         expect(readsOverNetwork(undefined)).toBe(false);
     });

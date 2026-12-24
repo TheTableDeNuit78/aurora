@@ -11,7 +11,7 @@ import {
     parseAuroraPlayingUrls,
     type AuroraElsewhereStop,
 } from '@iptvnator/shared/interfaces';
-import { noteStops } from './streams-let-go';
+import { noteReading, noteStops } from './streams-let-go';
 
 /**
  * T3, step 5 (« le téléphone lit »), the PC's side: when the phone tells its
@@ -168,6 +168,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
         if (!session?.instanceId) {
             schedule(null);
             knownUntil = 0;
+            noteReading('phone', []);
             await show([], [], gen);
             return;
         }
@@ -178,6 +179,11 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
             });
             if (gen !== generation) return;
             noteStops('phone', state.stops);
+            // Cut there for somebody else, a film holds no place.
+            noteReading(
+                'phone',
+                state.urls.filter((url) => !state.lost.includes(url))
+            );
             knownUntil =
                 state.expiresInMs === null ? 0 : now() + state.expiresInMs;
             await show(state.urls, state.stops, gen, state.lost);
@@ -193,8 +199,11 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
             );
             // What was read stays until it would have expired anyway; the
             // stops too, the page judging their age (C407 D).
-            if (now() >= knownUntil && shown.length)
-                await show([], shownStops, gen).catch(() => undefined);
+            if (now() >= knownUntil) {
+                noteReading('phone', []);
+                if (shown.length)
+                    await show([], shownStops, gen).catch(() => undefined);
+            }
             schedule(PLAYING_RELAY_RETRY_MS);
         }
     };
@@ -222,6 +231,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
             again = false;
             schedule(null);
             knownUntil = 0;
+            noteReading('phone', []);
             const gen = generation;
             await show([], [], gen).catch(() => undefined);
         },

@@ -237,6 +237,22 @@ test.describe('Library list: « Où vous en êtes » (C66 2 B)', () => {
                     .info()
                     .outputPath('bibliotheque-ou-vous-en-etes.png'),
             });
+
+            // Idea 140 (Hugo's pick): what was watched to the end, ticked in
+            // one click, from the posters too; the bar says what it frees.
+            await page.getByTestId('downloads-disk-view-posters').click();
+            await page.getByTestId('downloads-disk-finished').click();
+            await expect(page.getByTestId('library-list-chosen')).toContainText(
+                '1 chosen'
+            );
+            await expect(
+                page.getByRole('checkbox', { name: 'Choose Les Cartographes' })
+            ).toBeChecked();
+            await page.screenshot({
+                path: test
+                    .info()
+                    .outputPath('telechargements-disque-choisir-fini.png'),
+            });
         } finally {
             await closeElectronApp(app);
             await file.close();

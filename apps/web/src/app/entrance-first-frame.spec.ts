@@ -77,9 +77,11 @@ const WITHOUT_END: Record<string, string> = {
     'epg-timeline-shimmer': 'the guide is',
     'epg-list-shimmer': 'the same',
     'catalog-toolbar-spin': 'a catalogue is read again',
+    'header-work-ring-turn': 'the same, said in the bar',
     'vod-source-spin': 'a film’s other sources are looked for',
     'speed-test-spin': 'the speed is measured',
     'download-ring-spin': 'a film is being downloaded',
+    'player-download-turn': 'the same, in the player’s bar',
     'throughput-monte': 'the same, its speed',
     'play-btn-launch': 'another player starts',
 };

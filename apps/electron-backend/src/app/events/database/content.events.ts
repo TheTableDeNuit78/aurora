@@ -20,6 +20,7 @@ import {
 } from '../../services/xtream-catalog-update';
 import type {
     ContentMetadataPatch,
+    ProgrammeSearchRequest,
     XtreamCatalogSyncResult,
     XtreamCatalogUpdateRequest,
     XtreamCatalogUpdateTypeOutcome,
@@ -42,6 +43,12 @@ handleWorkerRequest('DB_COUNT_CONTENT_BY_TYPE', (playlistId: string) => ({
 handleWorkerRequest(
     'DB_TITLES_TOLD_APART_BY_COUNTRY',
     (playlistId: string) => ({ playlistId })
+);
+
+// Idea 57: « À la télé », under the search page's titles.
+handleWorkerRequest(
+    'DB_SEARCH_PROGRAMMES',
+    (request: ProgrammeSearchRequest) => request
 );
 
 handleWorkerRequest(
@@ -215,11 +222,13 @@ handleWorkerRequest(
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden = false
+        excludeHidden = false,
+        nearly = false
     ) => ({
         playlistId,
         searchTerm,
         types,
         excludeHidden,
+        nearly,
     })
 );

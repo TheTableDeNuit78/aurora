@@ -303,7 +303,11 @@ export class TmdbApiClient {
         }
     }
 
-    private async request<T>(
+    /**
+     * Asks one path of TMDB. Public for what is asked off startup
+     * (`tmdb-people-and-platforms.ts`).
+     */
+    async request<T>(
         path: string,
         params: Record<string, string>,
         apiKey: string,

@@ -127,10 +127,36 @@
                         ('DOWNLOADS.MORE_ACTIONS' | translate) + ': ' + title()
                     "
                     [sections]="movieMenu()"
-                    (selected)="runFileAction('reveal', offlineDetail.item)"
+                    (selected)="
+                        runFileAction(
+                            $event === 'play-outside'
+                                ? 'play-outside'
+                                : 'reveal',
+                            offlineDetail.item
+                        )
+                    "
                 />
             }
         </ng-template>
+
+        @if (player.playback(); as playback) {
+            <app-portal-inline-player
+                detail-player
+                [playbackSessionKey]="playback.streamUrl"
+                [playback]="playback"
+                [overview]="description() ?? null"
+                [episodeMetadata]="player.episodeMetadata()"
+                [seriesTitle]="offlineDetail.kind === 'series' ? title() : null"
+                [seriesNavigation]="player.navigation()"
+                (timeUpdate)="player.timeUpdate($event)"
+                (closed)="player.close()"
+                (playbackEnded)="playEpisode(player.ended())"
+                (previousEpisodeRequested)="
+                    playEpisode(player.neighbour('previous'))
+                "
+                (nextEpisodeRequested)="playEpisode(player.neighbour('next'))"
+            />
+        }
 
         @if (offlineDetail.kind === 'series') {
             <section
@@ -369,6 +395,36 @@
                                         #episodeMenu="matMenu"
                                         xPosition="before"
                                     >
+                                        @if (
+                                            playsInApp(episode.item.filePath)
+                                        ) {
+                                            <button
+                                                mat-menu-item
+                                                type="button"
+                                                [attr.data-testid]="
+                                                    'episode-play-outside-' +
+                                                    episode.item.id
+                                                "
+                                                [disabled]="
+                                                    isPending(episode.item)
+                                                "
+                                                (click)="
+                                                    runFileAction(
+                                                        'play-outside',
+                                                        episode.item
+                                                    )
+                                                "
+                                            >
+                                                <mat-icon
+                                                    aria-hidden="true"
+                                                    svgIcon="open_in_new"
+                                                />
+                                                <span>{{
+                                                    'DOWNLOADS.OPEN_IN_SYSTEM'
+                                                        | translate
+                                                }}</span>
+                                            </button>
+                                        }
                                         <button
                                             mat-menu-item
                                             type="button"

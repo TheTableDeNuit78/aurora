@@ -334,6 +334,46 @@ describe('PlayingStreamsService (compte plein)', () => {
         expect(streams.stoppedWithin(60_000, 4_000)).toEqual([film]);
     });
 
+    // IDEE-160: a film asleep in a long pause closed its connection itself.
+    it('takes a film asleep for a place lost when it closed, until he plays it', () => {
+        jest.useFakeTimers({ now: 100_000 });
+        try {
+            const streams = TestBed.inject(PlayingStreamsService);
+            const film = 'http://x/movie/u/p/42.mkv';
+            const channel = 'http://x/live/a/b/3.ts';
+            const after = 'http://x/movie/u/p/2.mp4';
+            streams.begin('http://x/movie/u/p/1.mp4', () => 50_000)();
+            streams.begin(after, () => 90_000)();
+            const close = streams.begin(film);
+            streams.begin(channel);
+            expect(streams.connectedNow()).toEqual([film, channel]);
+
+            streams.placeRested(film, 80_000);
+            // Still on screen, without a connection nor a place.
+            expect(streams.playingNow()).toEqual([film, channel]);
+            expect(streams.connectedNow()).toEqual([channel]);
+            expect(streams.placesHeld()).toEqual([channel]);
+            expect(streams.withoutPlaceNow()).toEqual([film]);
+            // Never a stop of ours: somebody may have come in his pause.
+            expect(streams.stoppedWithin(600_000, 100_000)).toEqual([after]);
+
+            streams.placeBack(film);
+            expect(streams.connectedNow()).toEqual([film, channel]);
+            expect(streams.placesHeld()).toEqual([film, channel]);
+
+            // A film cut keeps its line in both: it opens again by itself.
+            streams.placeLost(film);
+            expect(streams.connectedNow()).toEqual([film, channel]);
+
+            streams.placeRested(film, 100_000);
+            close();
+            expect(streams.connectedNow()).toEqual([channel]);
+            expect(streams.stoppedWithin(600_000, 100_000)).toEqual([]);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     // 3R-PLACE-PERDUE-ARRETS-D-AVANT-F1: the provider keeps the newest
     // connection, so what it counts after a cut is whoever took the place.
     it('forgets what an account let go before a place was lost there, and nothing else', () => {
@@ -936,6 +976,23 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
             [{ url: channel, at: T + 2 * PC_STOPS_SEND_MS }],
         ]);
         expect(send).toHaveBeenCalledTimes(3);
+
+        // Refused, lost or taken back once it was said: said again, or a
+        // download would wait behind a film without a place (idea 146).
+        // A place lost is said with the rest, and stays known.
+        const lost = [{ url: FILM, at: T + 6 * PC_STOPS_SEND_MS }];
+        for (const [happens, said] of [
+            [() => streams.begin(channel), [[channel]]],
+            [() => streams.refused(channel), []],
+            [() => streams.begin(FILM), [[FILM]]],
+            [() => streams.placeLost(FILM), [[], lost]],
+            [() => streams.placeBack(FILM), [[FILM], lost]],
+        ] as const) {
+            happens();
+            TestBed.tick();
+            jest.advanceTimersByTime(PC_STOPS_SEND_MS);
+            expect(send.mock.lastCall?.slice(1)).toEqual(said);
+        }
     });
 
     it('gives its downloads running with what its players read, each address once — none queued, paused or done, their progress waking nothing (4-IDEE-13 téléchargements)', () => {
@@ -957,7 +1014,8 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
         TestBed.tick();
         jest.advanceTimersByTime(PC_STOPS_SEND_MS);
         // A download alone wakes it: the phone hears « ton PC » for it too.
-        expect(send.mock.calls[1]).toEqual([[], [pulled]]);
+        // Its players apart, none here (idea 146).
+        expect(send.mock.calls[1]).toEqual([[], [pulled], [], []]);
 
         // Its progress: a new list, the same addresses — nothing sent.
         downloads.set([
@@ -973,7 +1031,8 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
         const stopFilm = streams.begin(FILM);
         TestBed.tick();
         jest.advanceTimersByTime(PC_STOPS_SEND_MS);
-        expect(send.mock.calls[2]).toEqual([[], [pulled, FILM]]);
+        const both = [pulled, FILM];
+        expect(send.mock.calls[2]).toEqual([[], both, [], both]);
 
         // The players stopped, the download done: the stops alone.
         stopPulled();

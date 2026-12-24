@@ -80,6 +80,14 @@ export interface InlinePlaybackPositionWriterConfig {
     throttleMs?: number;
 }
 
+/** What the player reports of the film: `PlayerTimeUpdate`'s, as kept. */
+export interface InlinePlaybackTime {
+    readonly currentTime: number;
+    readonly duration: number;
+    /** 5-FILM-SON-RETENU: the sound the relay read, kept with the position. */
+    readonly audioCodec?: string;
+}
+
 export interface InlinePlaybackPositionWriter {
     /**
      * @returns whether `currentTime` can be believed yet — false while the
@@ -87,7 +95,7 @@ export interface InlinePlaybackPositionWriter {
      * the same answer to carry a timecode across, and one latch has to serve
      * both or the two disagree about where playback is.
      */
-    handleTimeUpdate(event: { currentTime: number; duration: number }): boolean;
+    handleTimeUpdate(event: InlinePlaybackTime): boolean;
     /**
      * Writes the last believed position the throttle held back, under the key
      * it was seen with (the playback may already be cleared). Call it before
@@ -228,6 +236,7 @@ export function createInlinePlaybackPositionWriter(
                 ...playback.contentInfo,
                 positionSeconds: Math.floor(event.currentTime),
                 durationSeconds: Math.floor(event.duration),
+                ...(event.audioCodec ? { audioCodec: event.audioCodec } : {}),
             };
             const playlistId = playback.contentInfo.playlistId;
 

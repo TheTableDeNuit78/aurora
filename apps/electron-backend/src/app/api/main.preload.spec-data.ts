@@ -27,6 +27,12 @@ const soundTracks = {
     tracks: [{ language: 'fre', title: 'VFF' }],
     complete: false,
 };
+const programmeSearch = {
+    playlistId,
+    term: 'koh lanta',
+    nowMs: 1_766_520_000_000,
+    excludeHidden: true,
+};
 const epgUrls = ['https://example.com/guide.xml'];
 const trustOptions = {
     trustedPrivateNetworkEpgUrls: ['http://192.168.1.20/guide.xml'],
@@ -224,6 +230,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
+        method: 'dbSearchProgrammes',
+        args: [programmeSearch],
+        channel: 'DB_SEARCH_PROGRAMMES',
+        forwardedArgs: [programmeSearch],
+    },
+    {
         method: 'dbGetContent',
         args: [playlistId, 'movie'],
         channel: 'DB_GET_CONTENT',
@@ -271,9 +283,9 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
     },
     {
         method: 'dbSearchContent',
-        args: [playlistId, 'matrix', ['movie'], true],
+        args: [playlistId, 'matrix', ['movie'], true, true],
         channel: 'DB_SEARCH_CONTENT',
-        forwardedArgs: [playlistId, 'matrix', ['movie'], true],
+        forwardedArgs: [playlistId, 'matrix', ['movie'], true, true],
     },
     {
         method: 'dbGetGlobalRecentlyAdded',
@@ -563,6 +575,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [soundTracks],
     },
     {
+        method: 'copyErrorReport',
+        args: [],
+        channel: 'ERROR_REPORT:COPY',
+        forwardedArgs: [],
+    },
+    {
         method: 'readSoundTracks',
         args: [],
         channel: 'SOUND_TRACKS_READ',
@@ -653,6 +671,26 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [vodSourceRequest],
         channel: 'DB_FIND_TITLE_SOURCES',
         forwardedArgs: [vodSourceRequest],
+    },
+    {
+        method: 'dbPreviewAccountTakeover',
+        args: ['old-account', 'new-account'],
+        channel: 'DB_PREVIEW_ACCOUNT_TAKEOVER',
+        forwardedArgs: ['old-account', 'new-account'],
+    },
+    {
+        method: 'dbApplyAccountTakeover',
+        args: [
+            'old-account',
+            'new-account',
+            [{ type: 'movie', from: 11, to: 501 }],
+        ],
+        channel: 'DB_APPLY_ACCOUNT_TAKEOVER',
+        forwardedArgs: [
+            'old-account',
+            'new-account',
+            [{ type: 'movie', from: 11, to: 501 }],
+        ],
     },
     {
         method: 'dbGetVodSourcePin',

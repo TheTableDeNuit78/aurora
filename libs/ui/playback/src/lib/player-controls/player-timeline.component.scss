@@ -85,7 +85,17 @@
     background: var(--pc-timeline-separator);
 }
 
+// Idea 131: under the fill, the part of the film already on the disk.
+.player-controls__timeline-arrived {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    background: var(--pc-timeline-arrived);
+}
+
 .player-controls__timeline-fill {
+    position: relative;
     height: 100%;
     background: var(--pc-progress);
     border-radius: inherit;
@@ -148,7 +158,8 @@
     left: clamp(28px, var(--anchor-x), calc(100% - 28px));
     transform: translateX(-50%);
     display: flex;
-    align-items: baseline;
+    flex-direction: column;
+    align-items: center;
     box-sizing: border-box;
     width: max-content;
     // The player's width less `TIMELINE_LABEL_EDGE_PX` on each side.
@@ -162,6 +173,21 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     pointer-events: none;
+}
+
+// Idea 36: the film at that moment, above its time.
+.player-controls__timeline-picture {
+    flex: none;
+    margin: 0 -3px 5px;
+    overflow: hidden;
+    background: #000000;
+    border-radius: 4px;
+}
+
+.player-controls__timeline-label-text {
+    display: flex;
+    align-items: baseline;
+    max-width: 100%;
 }
 
 .player-controls__timeline-label-title {
