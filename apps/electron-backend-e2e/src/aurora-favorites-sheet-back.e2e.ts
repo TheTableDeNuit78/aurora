@@ -9,6 +9,7 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
+import { brightestPoint, hoveredCard } from './card-hover.helpers';
 import {
     holdIpcChannel,
     launchElectronWithChannelHolds,
@@ -104,6 +105,36 @@ test.describe('Favourites: a star taken off in a sheet (H26 4-R10)', () => {
                     .filter({ hasText: title });
             await expect(cover(kept)).toHaveCount(1, { timeout: 30_000 });
             await expect(cover(taken)).toHaveCount(1);
+
+            // DEFAUT-FAVORIS-TITRE-NOIRCI-SOURIS (choice C677 B, 24 Dec 2026):
+            // neither the veil nor the shadow darkens the name of the film
+            // pointed at; the round stays at the card's middle.
+            const name = cover(taken).locator('.card-info h3');
+            const inkAtRest = await brightestPoint(name);
+            await cover(taken).hover();
+            await expect(cover(taken).locator('.content-card__veil')).toHaveCSS(
+                'opacity',
+                '1'
+            );
+            await page.waitForTimeout(300);
+            await page.screenshot({
+                path: testInfo.outputPath('favoris-sous-la-souris.png'),
+            });
+            expect(await brightestPoint(name)).toBeGreaterThan(
+                inkAtRest * 0.95
+            );
+            // The card, not its grid cell: that one is as tall as a neighbour
+            // whose name takes two lines.
+            const pointed = await hoveredCard(
+                cover(taken).locator('.content-card'),
+                {
+                    veil: '.content-card__veil',
+                    poster: '.thumbnail-wrapper',
+                    round: '.content-card__play',
+                }
+            );
+            expect(pointed.veil).toEqual(pointed.poster);
+            expect(pointed.round).toEqual([0, 0]);
 
             // The sheet opens over the page, at the same address
             // (`global-collection-route.component.ts`): the list stays alive.
