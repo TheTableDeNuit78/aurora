@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-auto-select.state.ts b/libs/ui/components/src/lib/season-container/season-auto-select.state.ts
+index 9661605c..55ed95e5 100644
+--- a/libs/ui/components/src/lib/season-container/season-auto-select.state.ts
++++ b/libs/ui/components/src/lib/season-container/season-auto-select.state.ts
+@@ -85,7 +85,7 @@ export function createSeasonAutoSelectState(
+         () =>
+             `${sources.seriesId()}::${sources.sortedSeasonKeys().join('|')}::${
+                 sources.playbackPositions().size > 0 ? '1' : '0'
+-            }::${sources.positionsRead() ? '1' : '0'}`
++            }`
+     );
+     let lastAutoSelectKey: string | null = null;
+     let lastAutoSelectSeasonSet: string | null = null;

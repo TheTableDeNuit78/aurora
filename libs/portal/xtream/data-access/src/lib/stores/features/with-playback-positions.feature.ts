@@ -181,6 +181,21 @@ export function withPlaybackPositions() {
                     return (store.seriesPositions().get(id)?.length ?? 0) > 0;
                 },
                 /**
+                 * A series' rows held in memory, for its sheet's first image
+                 * (5-FICHE-SERIE-PROGRESSION-DES-LA-1RE-IMAGE-F4); undefined
+                 * while this playlist's are not read. The player writes to
+                 * storage alone: the sheet's own read has the last word.
+                 */
+                seriesRowsKnown(
+                    playlistId: string,
+                    seriesId: number
+                ): readonly PlaybackPositionData[] | undefined {
+                    return store.positionsPlaylistId() === playlistId &&
+                        positionsKnown(store.positionsLoadState())
+                        ? (store.seriesPositions().get(seriesId) ?? [])
+                        : undefined;
+                },
+                /**
                  * A series' stored positions, for what is asked ahead of its
                  * sheet (5-FICHES-SAISON-OUVERTE-AVANT-F4): those in memory
                  * when they are this playlist's, else one local read — a card

@@ -57,6 +57,7 @@ import {
     offlineMovieMenu,
     offlinePeopleAsCast,
     offlinePositiveFinite,
+    offlineRatingLabel,
     offlineSeasonTestId,
     offlineStillNumber,
     type OfflineDetailItem,
@@ -275,6 +276,9 @@ export class DownloadOfflineDetailComponent {
     });
     readonly durationLabel = computed(() =>
         offlineDurationLabel(this.metadata()?.durationMinutes)
+    );
+    readonly ratingLabel = computed(() =>
+        offlineRatingLabel(this.metadata()?.rating)
     );
     readonly playsInApp = playsInApp;
     readonly seasonTestId = offlineSeasonTestId;

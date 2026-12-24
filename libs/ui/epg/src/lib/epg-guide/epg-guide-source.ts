@@ -94,6 +94,14 @@ export interface EpgGuideSource {
     setScope(id: string): void;
     /** Programmes overlapping the window, keyed by `EpgGuideChannel.id`. */
     loadPrograms(range: EpgGuideWindow): Promise<Map<string, EpgProgram[]>>;
+    /**
+     * What the host already read of a row, there without waiting: drawn with
+     * the row itself, and read again behind once `programsExpireAt` is past.
+     */
+    knownPrograms?(
+        channelId: string,
+        window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+    ): readonly EpgProgram[] | undefined;
     /** An already fetched schedule for the active row when its own read failed. */
     recoveredPrograms?(
         window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>

@@ -48,6 +48,7 @@ import {
 } from '../xtream-recent-history';
 import { SerialDetailsLocalEpisodes } from './serial-details-local-episodes';
 import { XTREAM_SERIES_RESUME_TARGET } from './serial-details-resume-target.token';
+import { injectKnownSeriesRows } from './serial-details-known-rows';
 import { SerialDetailsPlaybackPositionState } from './serial-details-playback-position-state';
 import {
     SerialDetailsSeasonWatchService,
@@ -129,7 +130,10 @@ export class SerialDetailsPlaybackService {
         () => this.xtreamStore.currentPlaylist()?.id ?? ''
     );
     private readonly playbackPositionState =
-        new SerialDetailsPlaybackPositionState(() => this.selectedItem());
+        new SerialDetailsPlaybackPositionState(
+            () => this.selectedItem(),
+            injectKnownSeriesRows()
+        );
     private readonly watchToggles = new SerialDetailsWatchToggles({
         playbackPositions: this.playbackPositions,
         seasonWatch: this.seasonWatch,
@@ -167,6 +171,7 @@ export class SerialDetailsPlaybackService {
     /** Its playback, once « Compte plein » let it through: its first picture ends the mark. */
     private startingPlayback: ResolvedPortalPlayback | null = null;
     readonly episodePlaybackPositions = this.playbackPositionState.positions;
+    readonly episodePositionsRead = this.playbackPositionState.answered;
     readonly seasonWatchBatchRunning = this.seasonWatch.batchRunning;
 
     readonly quickStartAction = computed(() => {

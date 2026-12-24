@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-auto-select.state.ts b/libs/ui/components/src/lib/season-container/season-auto-select.state.ts
+index 9661605c..ff54e6ca 100644
+--- a/libs/ui/components/src/lib/season-container/season-auto-select.state.ts
++++ b/libs/ui/components/src/lib/season-container/season-auto-select.state.ts
+@@ -125,7 +125,6 @@ export function createSeasonAutoSelectState(
+         if (series !== lastSeries) {
+             lastSeries = series;
+             lastAutoSelectSeasonSet = null;
+-            hasLocalWatchedMutation = false;
+         }
+         const seasonSet = untracked(() => sources.sortedSeasonKeys().join('|'));
+         const seasonSetUnchanged = seasonSet === lastAutoSelectSeasonSet;

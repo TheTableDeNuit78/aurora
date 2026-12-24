@@ -1,30 +1,61 @@
 {
- "source": "30f20b6c62cfcd48a6a63645ca41c6e01e3cf4a5",
+ "source": "c421e6682f3a7b6fbfa14b5f6e6ecc56fa20f6c9",
  "lots": [
   "commit",
-  "controls-timeline-picture.spec.ts",
-  "noire-e2e.json"
+  "fausses.cjs"
  ],
- "base": "93622405d5f82a970229b29257236c6df577acc5",
+ "base": "0c1cd0b61726e641361c6b2af84a9ead8caee690",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "image-au-dessus-de-la-barre.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
+   "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "saison-vu-1",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts"
+    ],
+    "tombe": "opens on the positions known and moves once when storage says more",
+    "dit": "la saison reste sur la vieille quand la base en dit plus"
+   },
+   {
+    "id": "saison-vu-2",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts"
+    ],
+    "tombe": "opens on the positions known and moves once when storage says more",
+    "dit": "la saison cliquée est quittée quand la base répond"
+   },
+   {
+    "id": "saison-vu-3",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts"
+    ],
+    "tombe": "opens on the positions known and moves once when storage says more",
+    "dit": "la saison cliquée dans une série reste dans la suivante"
+   },
+   {
+    "id": "saison-vu-4",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts"
+    ],
+    "tombe": "opens on the positions known and moves once when storage says more",
+    "dit": "un « Vu » dans une série bloque la suivante"
+   },
+   {
+    "id": "saison-vu-5",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts"
+    ],
+    "tombe": "opens on the positions known and moves once when storage says more",
+    "dit": "deux séries jamais commencées aux mêmes saisons passent pour une seule"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts"
+   "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts"
   ]
  }
 }

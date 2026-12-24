@@ -249,13 +249,24 @@ describe('withPlaybackPositions', () => {
         expect(store.hasSeriesProgress(7)).toBe(true);
     });
 
-    it("gives a series' rows from memory, else by one read of its playlist, else none (5-FICHES-SAISON-OUVERTE-AVANT-F4)", async () => {
+    it("gives a series' rows from memory, at once when they are read, else by one read of its playlist, else none (5-FICHES-SAISON-OUVERTE-AVANT-F4)", async () => {
         const own = position(11, 'playlist-a');
         const other = position(22, 'playlist-b');
         getAllPlaybackPositions.mockResolvedValue([own]);
         getSeriesPlaybackPositions.mockResolvedValueOnce([other]);
         const store = createStore();
-        await store.loadAllPositions('playlist-a');
+        expect(store.seriesRowsKnown('playlist-a', 7)).toBeUndefined();
+        const reading = store.loadAllPositions('playlist-a');
+        expect(store.seriesRowsKnown('playlist-a', 7)).toBeUndefined();
+        await reading;
+
+        expect(store.seriesRowsKnown('playlist-a', 7)).toEqual([own]);
+        expect(store.seriesRowsKnown('playlist-a', 8)).toEqual([]);
+        expect(store.seriesRowsKnown('playlist-b', 7)).toBeUndefined();
+        // Read again, as each time the catalog shows: still there meanwhile.
+        const again = store.loadAllPositions('playlist-a');
+        expect(store.seriesRowsKnown('playlist-a', 7)).toEqual([own]);
+        await again;
 
         expect(await store.seriesRowsAhead('playlist-a', 7)).toEqual([own]);
         expect(await store.seriesRowsAhead('playlist-a', 8)).toEqual([]);

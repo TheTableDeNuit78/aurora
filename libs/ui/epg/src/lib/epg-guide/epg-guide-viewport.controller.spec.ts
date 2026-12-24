@@ -112,6 +112,7 @@ function harness(rowCount = 100): Harness {
         channelColumnPx: () => CHANNEL_COLUMN_PX,
         blocksFor: () => [block(0, 100), block(2000, 300)],
         activeRow: () => 40,
+        nowLeftPx: () => null,
         ensureLoaded,
         setScrollLeft,
         setLaneWidth,
@@ -388,6 +389,8 @@ describe('EpgGuideViewportController', () => {
             behavior: 'smooth',
         });
         expect(test.scrollToIndex).not.toHaveBeenCalled();
+        // A smooth scroll reports its own way there.
+        expect(test.setScrollLeft).not.toHaveBeenCalled();
 
         test.scrollTo.mockClear();
         test.controller.scrollToNow(null, false);
@@ -397,20 +400,28 @@ describe('EpgGuideViewportController', () => {
     it('scrolls only the lane to now when no channel is playing', () => {
         const test = harness();
         test.host.activeRow = () => -1;
+        test.scrollTo.mockImplementation(({ left }: { left: number }) => {
+            test.element.scrollLeft = left;
+        });
         test.controller.scrollToNow(900, false);
         expect(test.scrollTo).toHaveBeenCalledWith({
             left: 900 - 800 / 3,
             behavior: 'auto',
         });
+        // Said at once: the scroll event comes an image later, and the rows
+        // draw only what is near the lane.
+        expect(test.setScrollLeft.mock.calls).toEqual([[900 - 800 / 3]]);
     });
 
-    it('waits for the first rendered rows before the initial jump, once', () => {
+    it('waits for the first rendered rows before the initial jump, once, and has them drawn where it lands', () => {
         const test = harness();
+        test.host.nowLeftPx = () => 900;
         const callback = jest.fn();
         TestBed.runInInjectionContext(() =>
             test.controller.follow(test.destroyRef, callback)
         );
         TestBed.tick();
+        expect(test.setScrollLeft.mock.calls).toEqual([[900 - 800 / 3]]);
 
         // The CDK reports an empty range before it has measured itself.
         test.renderedRange$.next({ start: 0, end: 0 });

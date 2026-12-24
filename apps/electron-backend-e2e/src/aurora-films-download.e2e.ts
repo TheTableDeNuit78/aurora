@@ -224,7 +224,7 @@ test.describe("Films' showcase download round", () => {
             await expect(label).toContainText('0:02');
             await expect(picture).toBeVisible();
             // The very first one too, the pointer still: never a black square.
-            await expect.soft.poll(() => coloursOf(picture)).toBeGreaterThan(1);
+            await expect.poll(() => coloursOf(picture)).toBeGreaterThan(1);
             await pointAt(bar, 0.915);
             await expect(label).toContainText('0:27');
             await expect(picture).toHaveCount(0);
@@ -246,63 +246,6 @@ test.describe("Films' showcase download round", () => {
             await page.screenshot({
                 path: test.info().outputPath('image-au-dessus-de-la-barre.png'),
             });
-            const report = await video.evaluate(
-                async (playing: HTMLVideoElement) => {
-                    const lines: string[] = [];
-                    for (let round = 0; round < 12; round++) {
-                        const film = document.createElement('video');
-                        film.muted = true;
-                        film.preload = 'auto';
-                        const start = performance.now();
-                        const said: string[] = [];
-                        const note = (what: string) => {
-                            const canvas = document.createElement('canvas');
-                            [canvas.width, canvas.height] = [48, 27];
-                            const context = canvas.getContext('2d');
-                            context?.drawImage(film, 0, 0, 48, 27);
-                            const pixels =
-                                context?.getImageData(0, 0, 48, 27).data ?? [];
-                            const colours = new Set<string>();
-                            for (let i = 0; i < pixels.length; i += 4) {
-                                colours.add(pixels.slice(i, i + 4).join());
-                            }
-                            const at = Math.round(performance.now() - start);
-                            said.push(
-                                `${what} ${at}ms r${film.readyState} ${colours.size}c a${pixels[3]}`
-                            );
-                        };
-                        await new Promise<void>((done) => {
-                            setTimeout(done, 1500);
-                            film.addEventListener('loadedmetadata', () => {
-                                film.currentTime = 2 + round;
-                            });
-                            film.addEventListener('seeked', () => {
-                                note('seeked');
-                                requestAnimationFrame(() => note('raf'));
-                                setTimeout(() => note('+300'), 300);
-                            });
-                            const onFrame = (
-                                _now: number,
-                                frame: VideoFrameCallbackMetadata
-                            ) => {
-                                note(`frame(${frame.mediaTime.toFixed(2)})`);
-                                film.requestVideoFrameCallback(onFrame);
-                            };
-                            film.requestVideoFrameCallback(onFrame);
-                            const source = document.createElement('source');
-                            source.src = playing.currentSrc;
-                            film.append(source);
-                            film.load();
-                        });
-                        film.replaceChildren();
-                        film.load();
-                        lines.push(said.join(' | '));
-                    }
-                    return lines;
-                }
-            );
-            // The probe's answer, read in the failure it makes.
-            expect(report).toEqual(['read me']);
             expect(portal.mediaRanges).toEqual(asked);
         } finally {
             portal.release();

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-auto-select.state.ts b/libs/ui/components/src/lib/season-container/season-auto-select.state.ts
+index 9661605c..9a2f842d 100644
+--- a/libs/ui/components/src/lib/season-container/season-auto-select.state.ts
++++ b/libs/ui/components/src/lib/season-container/season-auto-select.state.ts
+@@ -136,7 +136,7 @@ export function createSeasonAutoSelectState(
+         // (or a season-set change) re-resolves the season — never over the
+         // one the viewer clicked meanwhile.
+         const chosen = untracked(sources.selectedSeason) !== autoSelected;
+-        if (seasonSetUnchanged && (hasLocalWatchedMutation || chosen)) {
++        if (seasonSetUnchanged && hasLocalWatchedMutation) {
+             return;
+         }
+         autoSelected = untracked(() => resolveAutoSeason());

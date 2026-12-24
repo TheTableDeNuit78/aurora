@@ -119,6 +119,8 @@ export function createSerialDetailsStubs() {
         clearPlaybackPositionsBatch: jest.fn(),
         loadAllPositions: jest.fn(),
         getSeriesPlaybackPositions: jest.fn().mockResolvedValue([]),
+        /** The catalog's rows of a series: none read unless a test says so. */
+        seriesRowsKnown: jest.fn(),
         seriesResumeTarget: signal<SeriesResumeTarget | null>(null),
         routeParams: new BehaviorSubject({
             categoryId: '3',
@@ -168,6 +170,7 @@ export function resetSerialDetailsStubs(stubs: SerialDetailsStubs): void {
     stubs.positionUpdates.callback = null;
     stubs.getSeriesPlaybackPositions.mockClear();
     stubs.getSeriesPlaybackPositions.mockResolvedValue([]);
+    stubs.seriesRowsKnown.mockReset();
     stubs.seriesResumeTarget.set(null);
     stubs.routeParams.next({ categoryId: '3', serialId: '103' });
 }
@@ -218,6 +221,7 @@ export async function configureSerialDetailsTestBed(
                     addRecentItem: stubs.addRecentItem,
                     backfillContentMetadata: jest.fn(),
                     loadAllPositions: stubs.loadAllPositions,
+                    seriesRowsKnown: stubs.seriesRowsKnown,
                     recentItems: signal([]),
                     // The account's series the sheet's title is compared
                     // with (D798): none read here, the name as written.
