@@ -1,0 +1,13 @@
+diff --git a/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts b/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts
+index 8aa0c20..b700c18 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts
+@@ -130,7 +130,7 @@ export class TmdbMetadataClient {
+         sure: () => boolean
+     ): Promise<TmdbDetails | null> {
+         const searchedId = await this.searchId(mediaType, query);
+-        if (searchedId === null || sure()) return null;
++        if (searchedId === null) return null;
+         if (mediaType === 'tv') query.onShowMatched?.(searchedId);
+         return this.getDetails(mediaType, searchedId);
+     }

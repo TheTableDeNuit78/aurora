@@ -1,0 +1,13 @@
+diff --git a/libs/shared/tmdb/src/lib/tmdb-matcher.ts b/libs/shared/tmdb/src/lib/tmdb-matcher.ts
+index 69b6052..0463aae 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-matcher.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-matcher.ts
+@@ -315,7 +315,7 @@ export function isShowAsked(
+     const year = query.year ?? releaseTagYear(query.title);
+     return (
+         year !== null &&
+-        extractYear(details.first_air_date) === year &&
++        (extractYear(details.first_air_date) ?? 9999) <= year &&
+         buildSearchTitleVariants(query.title, query.originalTitle).length > 0 &&
+         detailsMatchProviderTitle(details, query)
+     );

@@ -1,0 +1,12 @@
+diff --git a/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts b/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts
+index 8aa0c20..2beacee 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts
+@@ -114,6 +114,7 @@ export class TmdbMetadataClient {
+             const searched = this.searched(mediaType, query, () => sure);
+             // Its failure counts only once the sheet waits for it, below.
+             searched.catch(() => undefined);
++            await searched.catch(() => undefined);
+             const show = await own;
+             sure = show !== null;
+             return show ?? (await searched);

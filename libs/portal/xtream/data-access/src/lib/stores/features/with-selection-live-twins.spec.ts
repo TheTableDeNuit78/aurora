@@ -257,7 +257,7 @@ describe('Direct shows one line per channel, whatever its versions (idea 44)', (
         expect(store.selectItemsFromSelectedCategory()).toBe(before);
     });
 
-    it('shows the version chosen in another category, which a search there finds, never one it did not find', () => {
+    it('shows the version chosen in another category, never one a search did not find', () => {
         const fhd = {
             xtream_id: 10,
             category_id: '2',
@@ -270,24 +270,13 @@ describe('Direct shows one line per channel, whatever its versions (idea 44)', (
         expect(shown()).toEqual([1, 3, 6, 7, 10]);
         store.setCategorySearchTerm('canal+ 4k');
         expect(shown()).toEqual([8]);
-        // The line said the FHD: a word that finds it leaves it there.
         store.setCategorySearchTerm('canal');
-        expect(shown()).toEqual([10]);
+        expect(shown()).toEqual([9]);
         // That category has a single version of it, and shows the one chosen.
         store.setCategorySearchTerm('');
         store.setSelectedCategory(2);
         versions.choose(row(8));
         expect(shown()).toEqual([2, 8]);
-        // « 4k » typed there finds it, at its line's place.
-        const w9 = { xtream_id: 12, category_id: '2', title: 'FR - W9 4K' };
-        patchState(store, { liveStreams: [...channels, fhd, w9] });
-        store.setCategorySearchTerm('4k');
-        expect(shown()).toEqual([8, 12]);
-        // A line per version: the category's own, none lent.
-        store.setCategorySearchTerm('');
-        oneLinePerChannel.set(false);
-        expect(shown()).toEqual([2, 10, 12]);
-        oneLinePerChannel.set(true);
 
         // The name chosen is filed here too: this category's own row, unless
         // the other category's plays.

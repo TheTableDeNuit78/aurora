@@ -1,0 +1,13 @@
+diff --git a/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts b/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts
+index 8aa0c20..80d16f4 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts
+@@ -150,8 +150,6 @@ export class TmdbMetadataClient {
+         const id = parseProviderTmdbId(query.providerShowId);
+         if (id === null) return null;
+         try {
+-            if (await this.idResolver.isKnownBadProviderId('tv', id))
+-                return null;
+             query.onShowMatched?.(id);
+             const page = await this.getDetails('tv', id);
+             return page && isShowAsked(page, query) ? page : null;
