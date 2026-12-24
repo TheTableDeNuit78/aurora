@@ -1,3 +1,4 @@
+import { accountTitlesToldApart } from '@iptvnator/shared/interfaces';
 import {
     ElectronXtreamDataSourceHarness,
     setupElectronXtreamDataSource,
@@ -223,6 +224,28 @@ describe('ElectronXtreamDataSource (delegation)', () => {
                 expect((await visit(type)).reads).toBe(2);
             }
         );
+
+        it('hands the visit its titles already worked out (5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3)', async () => {
+            let reads = 0;
+            const row = {
+                get title() {
+                    reads++;
+                    return 'FR - Synthetic film (US)';
+                },
+            };
+            harness.dbService.getXtreamContent.mockResolvedValue([row]);
+            await harness.dataSource.readAhead(playlistId, 'movie');
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            expect(reads).toBeGreaterThan(0);
+            reads = 0;
+            accountTitlesToldApart(
+                (await harness.dataSource.getCachedContent(
+                    playlistId,
+                    'movie'
+                )) as object[]
+            );
+            expect(reads).toBe(0);
+        });
 
         it('reads nothing the store already holds, until it leaves', async () => {
             const { getXtreamContent } = harness.dbService;

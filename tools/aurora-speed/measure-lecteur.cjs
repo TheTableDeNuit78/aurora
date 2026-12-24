@@ -12,6 +12,7 @@
 const fs = require('node:fs');
 const {
     revelerDansLaPage,
+    amenerDansLaPage,
     gesteDansLaPage,
     fichierDansLaPage,
 } = require('./lecteur-dans-la-page.cjs');
@@ -549,6 +550,17 @@ async function aller(page, va, jusqua, n = 0) {
     await pause(1000);
 }
 
+/** Avant le temps mesuré : les commandes montrées, puis ce qu'on va toucher amené à l'écran. */
+async function preparer(page, e) {
+    if (!e.libre && !e.va) e.reveler = true;
+    if (e.reveler) {
+        if (!(await page.evaluate(revelerDansLaPage))) await pause(150);
+        await pause(350);
+    }
+    if (e.sur && (await page.evaluate(amenerDansLaPage, e.sur)))
+        await pause(400);
+}
+
 async function mesurer(port, sortie, sansAnimations) {
     const base = `http://127.0.0.1:${process.env.SPEED_PROVIDER_PORT}`;
     const serveur = async (extension = '') =>
@@ -661,12 +673,7 @@ async function mesurer(port, sortie, sansAnimations) {
                     await pause(500);
                     continue;
                 }
-                if (!e.libre && !e.va) e.reveler = true;
-                if (e.reveler) {
-                    if (!(await page.evaluate(revelerDansLaPage)))
-                        await pause(150);
-                    await pause(350);
-                }
+                await preparer(page, e);
                 if (e.va) {
                     await aller(page, e.va, e.jusqua);
                     continue;
@@ -753,6 +760,7 @@ module.exports = {
     icone,
     onglet,
     pause,
+    preparer,
 };
 
 if (require.main === module) {
