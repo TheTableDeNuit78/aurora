@@ -954,6 +954,20 @@ export interface ElectronBridgeApi
         lost?: import('./aurora-playing').AuroraElsewhereStop[],
         players?: string[]
     ) => Promise<import('./aurora-playing').AuroraElsewhereStop[]>;
+    /**
+     * Idea 174: the film or episode the PC's player plays (null: none), kept
+     * in memory by the main process for its server's phone.
+     */
+    hostedServerPcFilm?: (
+        film: import('./aurora-playing-film').AuroraPlayingFilm | null
+    ) => Promise<void>;
+    /**
+     * Idea 174, the other way: this phone closes its player and gives its
+     * film (null: it plays none any more). Null: the phone does not answer.
+     */
+    hostedServerTakePhoneFilm?: (device: string) => Promise<{
+        film: import('./phone-app-film').PhoneAppFilm | null;
+    } | null>;
     /** T3 (C245 b): accounts the phone added or changed on the PC's server. */
     onHostedMirrorIncoming?: (
         callback: (

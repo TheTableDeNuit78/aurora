@@ -18,7 +18,9 @@ import {
     HOSTED_MIRROR_HEADER,
     HOSTED_MIRROR_INCOMING,
     HOSTED_SERVER_ACCESS_CODE,
+    HOSTED_SERVER_PC_FILM,
     HOSTED_SERVER_PC_STOPS,
+    HOSTED_SERVER_TAKE_PHONE_FILM,
     HOSTED_SERVER_TMDB_KEY,
     HOSTED_SERVER_CONTROL,
     HOSTED_SERVER_PORT,
@@ -935,6 +937,21 @@ describe('desktop hosted server lifecycle', () => {
                 { url: cut, at: now },
                 { url: ended, at: now },
             ]);
+            // Idea 174: the film it plays, from its main page alone; null
+            // once closed.
+            expect(() =>
+                invoke(
+                    HOSTED_SERVER_PC_FILM,
+                    { title: 'Le film' },
+                    { sender: webContents, senderFrame: {} }
+                )
+            ).toThrow('Invalid hosted server request');
+            invoke(HOSTED_SERVER_PC_FILM, { title: 'Le film' });
+            invoke(HOSTED_SERVER_PC_FILM, null);
+            expect(posted.slice(-2)).toEqual([
+                { pcFilm: { title: 'Le film' } },
+                { pcFilm: null },
+            ]);
             // Never in the store, never in the server's environment.
             expect(JSON.stringify([...settings.values()])).not.toContain(FILM);
             expect(
@@ -958,12 +975,14 @@ describe('desktop hosted server lifecycle', () => {
                 { ...event, sender: { mainFrame } }
             )
         ).toThrow('Invalid hosted server request');
-        expect(() =>
-            invoke(HOSTED_SERVER_ACCESS_CODE, undefined, {
-                ...event,
-                senderFrame: {},
-            })
-        ).toThrow('Invalid hosted server request');
+        for (const asked of [
+            HOSTED_SERVER_ACCESS_CODE,
+            // Idea 174: a phone's film, closed there.
+            HOSTED_SERVER_TAKE_PHONE_FILM,
+        ])
+            expect(() =>
+                invoke(asked, undefined, { ...event, senderFrame: {} })
+            ).toThrow('Invalid hosted server request');
         expect(() => control('restart')).toThrow(
             'Invalid hosted server command'
         );

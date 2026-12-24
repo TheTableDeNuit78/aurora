@@ -56,6 +56,7 @@ export interface OfflinePlaybackState {
     readonly button: (testId: string) => HTMLButtonElement;
     readonly downloads: { readonly downloads: WritableSignal<DownloadItem[]> };
     readonly fixture: ComponentFixture<DownloadOfflineDetailComponent>;
+    readonly navigation: { readonly resolveProviderTarget: jest.Mock };
     readonly render: (items: DownloadItem[]) => Promise<void>;
     readonly router: object;
 }
@@ -142,6 +143,8 @@ export function registerOfflinePlaybackCases(
                         playlistId: 'playlist-a',
                     },
                     localFile: '/downloads/17.mp4',
+                    // Idea 174: where its phone goes on with it.
+                    sheetUrl: '/workspace/xtreams/playlist-a/vod/7/1017',
                     startTime: 120,
                     streamUrl: here('/downloads/17.mp4'),
                 })
@@ -160,6 +163,33 @@ export function registerOfflinePlaybackCases(
             player()?.closed.emit();
             await settle();
             expect(player()).toBeUndefined();
+        });
+
+        it('plays all the same when no other device has its sheet, and says so (idea 174)', async () => {
+            const { resolveProviderTarget } = state().navigation;
+            const sheets = [
+                // Its account is gone; it cannot be read; a Stalker one.
+                () => Promise.resolve(null),
+                () => Promise.reject(new Error('unreadable')),
+                () =>
+                    Promise.resolve({
+                        link: ['/workspace', 'stalker', 'playlist-a', 'vod'],
+                    }),
+            ];
+            await open([download(17)]);
+            for (const sheet of sheets) {
+                resolveProviderTarget.mockImplementation(sheet);
+                await press('offline-play');
+                expect(player()?.playback()).toEqual(
+                    expect.objectContaining({
+                        sheetUrl: null,
+                        streamUrl: here('/downloads/17.mp4'),
+                    })
+                );
+                player()?.closed.emit();
+                await settle();
+                expect(player()).toBeUndefined();
+            }
         });
 
         it('leaves to Windows what the app does not read, and any film on demand', async () => {

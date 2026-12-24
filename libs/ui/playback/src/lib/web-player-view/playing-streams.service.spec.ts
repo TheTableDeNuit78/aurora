@@ -898,6 +898,25 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
         expect(send).toHaveBeenLastCalledWith([], [], [lost]);
     });
 
+    it('gives them at once for its phone to go on with the film, never twice; nothing on a phone (idea 174)', async () => {
+        const streams = start();
+        jest.advanceTimersByTime(PC_STOPS_SEND_MS);
+        streams.begin(FILM)();
+        TestBed.tick();
+        await streams.tellStopsNow();
+        expect(send).toHaveBeenCalledTimes(2);
+        expect(send).toHaveBeenLastCalledWith([
+            { url: FILM, at: T + PC_STOPS_SEND_MS },
+        ]);
+        jest.advanceTimersByTime(5 * PC_STOPS_SEND_MS);
+        expect(send).toHaveBeenCalledTimes(2);
+
+        TestBed.resetTestingModule();
+        delete host.electron;
+        await start().tellStopsNow();
+        expect(send).toHaveBeenCalledTimes(2);
+    });
+
     it('sends the stops of the last six minutes, the 64 most recent', () => {
         const streams = start();
         const edge = T + PC_STOPS_SEND_MS - AURORA_PLAYING_STOPPED_MS;

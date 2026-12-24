@@ -1,3 +1,5 @@
+import type { AuroraPlayingFilm, AuroraPhoneFilm } from './aurora-playing-film';
+
 /**
  * T3, step 5 (« le téléphone lit »): Hugo's plan has one place, and a phone's
  * video goes to the provider without passing by the PC's server — so the PC
@@ -33,6 +35,11 @@ export interface AuroraPlayingReport {
      * refused them. Absent: each holds one, or an older phone.
      */
     lost?: string[];
+    /**
+     * Idea 174, the other way: the film or episode its player holds open,
+     * read or not, for its PC's Home. Absent: none, or an older phone.
+     */
+    film?: AuroraPlayingFilm;
 }
 
 /** A stream a device said it stopped, this long ago (the server's clock). */
@@ -70,6 +77,18 @@ export interface AuroraPlayingState {
      * itself. Absent: none, or an older server.
      */
     pcLost?: AuroraPlayingStop[];
+    /**
+     * Idea 174: the film or episode the PC plays now, for its phone's Home
+     * (« Sur ton PC »); never to the PC itself. Absent: none, or an older
+     * server.
+     */
+    pcFilm?: AuroraPlayingFilm;
+    /**
+     * Idea 174, the other way: the film a phone plays, the last one started
+     * of several, for the PC's Home (« Sur ton téléphone »); to the PC alone
+     * (`?except=pc`). Absent: none, or an older server.
+     */
+    phoneFilm?: AuroraPhoneFilm;
 }
 
 /**

@@ -12,6 +12,7 @@ import { closeGracefully } from './app/graceful-shutdown';
 import { createHostedPcFilms } from './app/pc-films/hosted-pc-films';
 import { createWebBackendApp } from './app/web-backend-app';
 import { createParentTmdbKey } from './app/tmdb-proxy/parent-tmdb-key';
+import { createParentPcFilm } from './app/storage/parent-pc-film';
 import { createParentPcStops } from './app/storage/parent-pc-stops';
 import {
     readServerStorageConfig,
@@ -67,6 +68,9 @@ async function start(): Promise<void> {
     // C407 D: the PC's own stops, sent by the PC (memory only), for its phone;
     // and what it reads (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2).
     const pcStops = createParentPcStops();
+    // Idea 174: the film the PC plays, sent by the PC (memory only).
+    const pcFilm = createParentPcFilm();
+    const stopping = new AbortController();
     const app = createWebBackendApp({
         storage,
         accessToken: config.accessToken,
@@ -75,6 +79,8 @@ async function start(): Promise<void> {
         pcStops: pcStops.stops,
         pcPlaying: pcStops.playing,
         pcLost: pcStops.lost,
+        pcFilm: pcFilm.film,
+        stopping: stopping.signal,
     });
     if (hostedAssets) {
         if (!storage || !config.accessToken) {
@@ -87,7 +93,6 @@ async function start(): Promise<void> {
         const relayLink = createParentAudioRelayLink((message) =>
             parentPort!.postMessage(message)
         );
-        let stopping = false;
         try {
             // Idea 137: what is downloaded on the PC, watched on its phone.
             const pcFilms = createHostedPcFilms({
@@ -121,11 +126,12 @@ async function start(): Promise<void> {
                 if (
                     relayLink.receive(data) ||
                     tmdbKey.receive(data) ||
-                    pcStops.receive(data)
+                    pcStops.receive(data) ||
+                    pcFilm.receive(data)
                 )
                     return;
-                if (data === 'stop' && !stopping) {
-                    stopping = true;
+                if (data === 'stop' && !stopping.signal.aborted) {
+                    stopping.abort();
                     relayLink.stop();
                     void Promise.all(
                         listeners.map((listener) => closeGracefully(listener))

@@ -4,7 +4,9 @@ import {
     HOSTED_MIRROR_WATCHED_CHANGED,
     HOSTED_SERVER_ACCESS_CODE,
     HOSTED_SERVER_CONTROL,
+    HOSTED_SERVER_PC_FILM,
     HOSTED_SERVER_PC_STOPS,
+    HOSTED_SERVER_TAKE_PHONE_FILM,
     HOSTED_SERVER_TMDB_KEY,
     type HostedMirrorIncoming,
     type HostedMirrorWatchedChanged,
@@ -341,6 +343,12 @@ const electronApi: ElectronBridgeApi = {
     // reads now, when it reads (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1).
     hostedServerPcStops: (...said) =>
         ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, ...said),
+    // Idea 174: the film the PC plays, for its phone's « Sur ton PC ».
+    hostedServerPcFilm: (film) =>
+        ipcRenderer.invoke(HOSTED_SERVER_PC_FILM, film),
+    // The other way: « Continuer ici », the film its phone plays.
+    hostedServerTakePhoneFilm: (device) =>
+        ipcRenderer.invoke(HOSTED_SERVER_TAKE_PHONE_FILM, device),
     // T3 (C245 b): the phone's accounts, written by the PC page.
     onHostedMirrorIncoming: (callback) => {
         const handler = (

@@ -240,6 +240,9 @@
             "@iptvnator/shared/interfaces/aurora-categories": [
                 "libs/shared/interfaces/src/lib/aurora-categories.ts"
             ],
+            "@iptvnator/shared/interfaces/aurora-playing-film": [
+                "libs/shared/interfaces/src/lib/aurora-playing-film.ts"
+            ],
             "@iptvnator/shared/interfaces/ipc-commands": [
                 "libs/shared/interfaces/src/lib/ipc-commands.ts"
             ],
