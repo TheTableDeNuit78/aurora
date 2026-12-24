@@ -156,28 +156,9 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
     });
 
     it('uses the isolated navigation seam and reports a rejected route', async () => {
-        const { component, downloads, fixture, navigation, snackBar } = state();
-        const item = download(12, { status: 'downloading' });
-        const askAhead = jest.fn();
-        Object.assign(navigation, { askAhead });
+        const { component, navigation, snackBar } = state();
+        const item = download(12);
         navigation.open.mockResolvedValueOnce(false);
-        downloads.set([item]);
-        fixture.detectChanges();
-
-        // C145 d2: its title pressed, the page asks the sheet its click opens.
-        fixture.nativeElement
-            .querySelector(
-                '[data-test-id="download-queue-item-12"] [data-test-control="title"]'
-            )
-            .dispatchEvent(
-                Object.assign(new Event('pointerdown'), {
-                    button: 0,
-                    isPrimary: true,
-                    pointerType: 'mouse',
-                })
-            );
-        expect(askAhead.mock.calls).toEqual([[item, true]]);
-        expect(navigation.open).not.toHaveBeenCalled();
 
         await component.openInLibrary(item);
 

@@ -10,7 +10,6 @@ import {
     ElementRef,
     HostListener,
     inject,
-    Injector,
     NgZone,
     signal,
     untracked,
@@ -263,7 +262,7 @@ export class WorkspaceShellComponent {
         if (showcase) {
             warmPlayerChunk(router, showcase);
         }
-        warmBarPages(router, inject(Injector));
+        warmBarPages(router);
 
         // The pages scroll in this shell's scroller, which stays from one page
         // to the next: a Back to a page that asks for it puts it where it was

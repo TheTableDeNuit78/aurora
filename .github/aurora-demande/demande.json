@@ -1,0 +1,18 @@
+{
+ "source": "28c8cf483ad58a208bd36a3d84707d5f6686c7de",
+ "lots": [
+  "commit",
+  "sheet-row-extras.spec.ts"
+ ],
+ "base": "26316cd68af7a325119689969198cd809d9ad4cd",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts"
+  ],
+  "fausses": [],
+  "formes": []
+ }
+}
