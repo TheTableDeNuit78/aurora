@@ -809,8 +809,14 @@ const electronApi: ElectronBridgeApi = {
     dbGetAppPlaylists: () => ipcRenderer.invoke('DB_GET_APP_PLAYLISTS'),
     dbGetAppPlaylistMetas: () =>
         ipcRenderer.invoke('DB_GET_APP_PLAYLIST_METAS'),
-    dbGetAppPlaylist: (playlistId: string, _operationId?: string) =>
-        ipcRenderer.invoke('DB_GET_APP_PLAYLIST', playlistId),
+    dbGetAppPlaylist: (
+        playlistId: string,
+        _operationId?: string,
+        asStored?: boolean
+    ) =>
+        asStored
+            ? ipcRenderer.invoke('DB_GET_APP_PLAYLIST', playlistId, true)
+            : ipcRenderer.invoke('DB_GET_APP_PLAYLIST', playlistId),
     dbGetAppPlaylistFavoriteChannels: (playlistId: string) =>
         ipcRenderer.invoke('DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS', playlistId),
     dbUpdatePlaylist: (
@@ -888,6 +894,7 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_HAS_CONTENT', playlistId, type),
     dbCountContentByType: (playlistId: string) =>
         ipcRenderer.invoke('DB_COUNT_CONTENT_BY_TYPE', playlistId),
+    dbGetCatalogRevision: () => ipcRenderer.invoke('DB_GET_CATALOG_REVISION'),
     dbTitlesToldApartByCountry: (playlistId: string) =>
         ipcRenderer.invoke('DB_TITLES_TOLD_APART_BY_COUNTRY', playlistId),
     dbSearchProgrammes: (request: ProgrammeSearchRequest) =>

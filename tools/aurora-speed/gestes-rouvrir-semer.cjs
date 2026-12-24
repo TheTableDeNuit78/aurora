@@ -8,12 +8,11 @@
 'use strict';
 const path = require('node:path');
 const { semer: semerTelechargements } = require('./gestes-semer.cjs');
-const { sow: semerListe, TOTAL } = require('./semer-m3u.cjs');
+const { sow: semerListe, TOTAL, GUIDE } = require('./semer-m3u.cjs');
 const COMMENCES = 12;
 const FAVORIS = 6;
 const EMISSIONS = 3;
 const HEURE = 3600000;
-const SOURCE = 'mesure';
 const LOGO =
     'data:image/svg+xml,' +
     encodeURIComponent(
@@ -52,14 +51,14 @@ function semerGuide(db, chaines, maintenant) {
         new Date(maintenant + 4 * (i - EMISSIONS / 2) * HEURE).toISOString()
     );
     for (const { name } of chaines) {
-        chaine.run(name, name, LOGO, SOURCE);
+        chaine.run(name, name, LOGO, GUIDE);
         for (let i = 0; i < EMISSIONS; i++)
             emission.run(
                 name,
                 bornes[i],
                 bornes[i + 1],
                 `Émission ${i + 1} de ${name}`,
-                SOURCE
+                GUIDE
             );
     }
 }
