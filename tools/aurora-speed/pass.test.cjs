@@ -133,17 +133,13 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
                 : 0;
         },
         // exe: the exe dir as given to pass.sh (relative to cwd if it is not whole)
-        pass(
-            n,
-            env = {},
-            { exe = slash(path.join(t, 'exe')), cwd, out = 'out' } = {}
-        ) {
+        pass(n, env = {}, { exe = slash(path.join(t, 'exe')), cwd } = {}) {
             const p = spawnSync(
                 'bash',
                 [
                     slash(path.join(speed, 'pass.sh')),
                     String(n),
-                    slash(path.join(t, out)),
+                    slash(path.join(t, env.STANDIN_OUT || 'out')),
                     exe,
                 ],
                 {
@@ -648,17 +644,14 @@ test('given its ceilings, a third pass is played only when it can still change w
             })
         );
         const third = (dir, env = {}) =>
-            s.pass(
-                3,
-                {
-                    STANDIN_AURORA: '1',
-                    SPEED_CEILINGS: 'geste-ceilings-f1.json',
-                    SANS_ANIMATIONS: dir.endsWith('-normal') ? '0' : '1',
-                    TROIS_PASSAGES: '',
-                    ...env,
-                },
-                { out: `out/${dir}` }
-            );
+            s.pass(3, {
+                STANDIN_AURORA: '1',
+                STANDIN_OUT: `out/${dir}`,
+                SPEED_CEILINGS: 'geste-ceilings-f1.json',
+                SANS_ANIMATIONS: dir.endsWith('-normal') ? '0' : '1',
+                TROIS_PASSAGES: '',
+                ...env,
+            });
         const leftOut = (dir) => {
             const p = third(dir);
             assert.equal(p.code, 0, p.out);

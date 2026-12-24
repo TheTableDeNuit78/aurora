@@ -250,7 +250,7 @@ index 4d53f3730..136f3dea8 100644
      echo "un Aurora.exe tourne déjà : pas de mesure"; exit 3
  fi
 diff --git a/tools/aurora-speed/pass.test.cjs b/tools/aurora-speed/pass.test.cjs
-index 8fdd7f92f..ca211d0a8 100644
+index 20ef0e68f..ca211d0a8 100644
 --- a/tools/aurora-speed/pass.test.cjs
 +++ b/tools/aurora-speed/pass.test.cjs
 @@ -96,12 +96,10 @@ function setup() {
@@ -274,27 +274,16 @@ index 8fdd7f92f..ca211d0a8 100644
          profil: path.join(main, '.aurora/profil-mesure-speed-test'),
          compte: path.join(t, 'standin/compte'),
          lectures() {
-@@ -133,17 +130,13 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
-                 : 0;
-         },
-         // exe: the exe dir as given to pass.sh (relative to cwd if it is not whole)
--        pass(
--            n,
--            env = {},
--            { exe = slash(path.join(t, 'exe')), cwd, out = 'out' } = {}
--        ) {
-+        pass(n, env = {}, { exe = slash(path.join(t, 'exe')), cwd } = {}) {
-             const p = spawnSync(
-                 'bash',
+@@ -139,7 +136,7 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
                  [
                      slash(path.join(speed, 'pass.sh')),
                      String(n),
--                    slash(path.join(t, out)),
+-                    slash(path.join(t, env.STANDIN_OUT || 'out')),
 +                    slash(path.join(t, 'out')),
                      exe,
                  ],
                  {
-@@ -619,89 +612,3 @@ test(
+@@ -615,86 +612,3 @@ test(
          }
      }
  );
@@ -327,17 +316,14 @@ index 8fdd7f92f..ca211d0a8 100644
 -            })
 -        );
 -        const third = (dir, env = {}) =>
--            s.pass(
--                3,
--                {
--                    STANDIN_AURORA: '1',
--                    SPEED_CEILINGS: 'geste-ceilings-f1.json',
--                    SANS_ANIMATIONS: dir.endsWith('-normal') ? '0' : '1',
--                    TROIS_PASSAGES: '',
--                    ...env,
--                },
--                { out: `out/${dir}` }
--            );
+-            s.pass(3, {
+-                STANDIN_AURORA: '1',
+-                STANDIN_OUT: `out/${dir}`,
+-                SPEED_CEILINGS: 'geste-ceilings-f1.json',
+-                SANS_ANIMATIONS: dir.endsWith('-normal') ? '0' : '1',
+-                TROIS_PASSAGES: '',
+-                ...env,
+-            });
 -        const leftOut = (dir) => {
 -            const p = third(dir);
 -            assert.equal(p.code, 0, p.out);
