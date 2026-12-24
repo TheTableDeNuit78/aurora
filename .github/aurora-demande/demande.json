@@ -1,70 +1,91 @@
 {
- "source": "058826ac87b56eebfe8ee434f84aecc941451237",
+ "source": "68f9d926db57ee1dd2096c7f98e23ca418d62416",
  "lots": [
   "commit",
-  "warm-player-chunk.spec.ts",
-  "sonde-e2e.json"
+  "hugo-joue.test.cjs",
+  "pass.test.cjs",
+  "fausses.cjs"
  ],
- "base": "a76ffa3d659fed93d3e3c02b62a64ba2019556df",
+ "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-code-garde-un.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-code-garde-deux.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-code-garde-trois.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-code-garde-vrai-un.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-code-garde-vrai-deux.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+   "tools/aurora-speed/hugo-joue.test.cjs",
+   "tools/aurora-speed/pass.test.cjs"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "une-lecture-1",
+    "specs": [
+     "tools/aurora-speed/hugo-joue.test.cjs"
+    ],
+    "tombe": "the read after the first serves the second, once",
+    "dit": "la note jamais ôtée : elle sert à deux passages"
+   },
+   {
+    "id": "une-lecture-2",
+    "specs": [
+     "tools/aurora-speed/hugo-joue.test.cjs"
+    ],
+    "tombe": "the read after the first serves the second, once",
+    "dit": "joue écrit la note : un banc très court sauterait sa lecture d’après"
+   },
+   {
+    "id": "une-lecture-3",
+    "specs": [
+     "tools/aurora-speed/hugo-joue.test.cjs"
+    ],
+    "tombe": "the read after the first serves the second, once",
+    "dit": "il jouait pendant le passage, et le suivant part sans regarder"
+   },
+   {
+    "id": "une-lecture-4",
+    "specs": [
+     "tools/aurora-speed/hugo-joue.test.cjs"
+    ],
+    "tombe": "a note older than 5 s, ahead of the clock or unreadable",
+    "dit": "une vieille note sert encore"
+   },
+   {
+    "id": "une-lecture-5",
+    "specs": [
+     "tools/aurora-speed/hugo-joue.test.cjs"
+    ],
+    "tombe": "a note older than 5 s, ahead of the clock or unreadable",
+    "dit": "une note en avance sur l’horloge, ou illisible, sert"
+   },
+   {
+    "id": "une-lecture-6",
+    "specs": [
+     "tools/aurora-speed/hugo-joue.test.cjs"
+    ],
+    "tombe": "a note older than 5 s, ahead of the clock or unreadable",
+    "dit": "le jeu vu entre-temps par une autre fenêtre, pas relu"
+   },
+   {
+    "id": "une-lecture-7",
+    "specs": [
+     "tools/aurora-speed/pass.test.cjs"
+    ],
+    "tombe": "joue is read before, between and after",
+    "dit": "le passage relit le jeu tout de suite après l’autre"
+   },
+   {
+    "id": "une-lecture-8",
+    "specs": [
+     "tools/aurora-speed/pass.test.cjs"
+    ],
+    "tombe": "joue is read before, between and after",
+    "dit": "la lecture d’après ne laisse rien au passage suivant"
+   }
+  ],
+  "formes": [
+   "tools/aurora-speed/hugo-joue.sh",
+   "tools/aurora-speed/hugo-joue.test.cjs",
+   "tools/aurora-speed/pass.sh",
+   "tools/aurora-speed/pass.test.cjs"
+  ]
  }
 }

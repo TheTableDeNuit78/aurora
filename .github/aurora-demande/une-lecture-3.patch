@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/hugo-joue.sh b/tools/aurora-speed/hugo-joue.sh
+index 50822aa7..0b3ec3f4 100644
+--- a/tools/aurora-speed/hugo-joue.sh
++++ b/tools/aurora-speed/hugo-joue.sh
+@@ -43,7 +43,7 @@ joue() {
+ HUGO_JOUE_LIBRE=$MAIN/.aurora/joue-libre-${SPEED_WINDOW:-main}
+ joue_apres() {
+     rm -f "$HUGO_JOUE_LIBRE"
+-    joue && return 0
++    joue && { date +%s > "$HUGO_JOUE_LIBRE"; return 0; }
+     date +%s 2>/dev/null > "$HUGO_JOUE_LIBRE"
+     return 1
+ }

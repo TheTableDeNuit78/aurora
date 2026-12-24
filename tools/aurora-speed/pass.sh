@@ -17,7 +17,8 @@
 # in a 24 s pass: `joue` 4.2 s before and 4.2 s after, the copy 1.2 s, the wait for the exe up to 1 s):
 #   - the profile comes back by mirror-profile.cjs (0.5 s): byte-identical to profil-copie, only what the previous pass changed rewritten;
 #   - the closing exe is looked at every 0.1 s instead of every second.
-# `joue` is still read before and after every pass (Hugo's rule: every pass reads mode-jeu just before; window 1 at 20:51: not loosened).
+# `joue` is still read before and after every pass (Hugo's rule: every pass reads mode-jeu just before; window 1 at 20:51: not loosened):
+# between two passes in a row, the read after the first, 5 s old at most, is the read before the second (hugo-joue.sh; window 7, 25 Dec 2026).
 # PASS_ANCIEN=1: the old way for both (whole copy, 1 s steps) — to compare, or if a doubt comes back.
 set -u
 N=${1:?pass number}
@@ -59,8 +60,8 @@ if [ "$N" != 1 ] && [ -z "${PASS_MALGRE:-}" ] && [ -f "$OUT/passage-1.json" ]; t
 fi
 # joue: past the full-power note and an incomplete read, and the pause for the short commands that wait (hugo-joue.sh). Without it, `if joue`
 # would be false and the pass would measure (window 4, 27 Nov 2026 at 18:05): no measure.
-. "$HERE/hugo-joue.sh" || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
-if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
+. "$HERE/hugo-joue.sh" && declare -F joue_avant joue_apres > /dev/null || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
+if joue_avant; then echo "Hugo joue : pas de mesure"; exit 5; fi
 # The copy at the exe's own schema generation, when one is kept beside (window 4, 23 Dec 2026): the exe of 12:14 (generation 7) threw
 # every pass away on the copy at 6, and an exe before it refuses a base at 7 — one copy cannot serve a « before » and its « after ».
 COPIE_DE=$MAIN/.aurora/profil-copie
@@ -141,7 +142,7 @@ else
     for i in $(seq 1 600); do kill -0 $EXE 2>/dev/null || break; sleep 0.1; done
 fi
 kill -0 $EXE 2>/dev/null && echo "l'exe ne s'est pas fermé en 60 s"
-if joue; then echo "Hugo a joué pendant le passage $N : jeté"; rm -f "$OUT/passage-$N.json"; exit 6; fi
+if joue_apres; then echo "Hugo a joué pendant le passage $N : jeté"; rm -f "$OUT/passage-$N.json"; exit 6; fi
 # An exe newer than the copy migrates it during the pass: the pass then measured that migration, not the app (21 Dec 2026: the copy at
 # generation 0, start-up 3815 ms instead of 528, taken for a regression for hours). Thrown away; two numbers, or nothing is judged.
 GEN_APRES=$(node "$HERE/schema-generation.cjs" "$PROFIL" 2>/dev/null)

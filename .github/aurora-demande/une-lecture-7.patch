@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/pass.sh b/tools/aurora-speed/pass.sh
+index 489599d2..3e79e2ad 100644
+--- a/tools/aurora-speed/pass.sh
++++ b/tools/aurora-speed/pass.sh
+@@ -61,7 +61,7 @@ fi
+ # joue: past the full-power note and an incomplete read, and the pause for the short commands that wait (hugo-joue.sh). Without it, `if joue`
+ # would be false and the pass would measure (window 4, 27 Nov 2026 at 18:05): no measure.
+ . "$HERE/hugo-joue.sh" && declare -F joue_avant joue_apres > /dev/null || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
+-if joue_avant; then echo "Hugo joue : pas de mesure"; exit 5; fi
++if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
+ # The copy at the exe's own schema generation, when one is kept beside (window 4, 23 Dec 2026): the exe of 12:14 (generation 7) threw
+ # every pass away on the copy at 6, and an exe before it refuses a base at 7 — one copy cannot serve a « before » and its « after ».
+ COPIE_DE=$MAIN/.aurora/profil-copie
