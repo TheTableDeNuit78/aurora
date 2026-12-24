@@ -800,7 +800,21 @@ describe('DownloadQueueComponent', () => {
             }),
             sourceName: '   ',
         });
-        render([], [detailed, noSource]);
+        // Not started: the database says `null`, whatever the type says.
+        const notStarted = createRow(23, 'queued', {
+            item: createItem(23, 'queued', {
+                bytesDownloaded: 0,
+                totalBytes: null as unknown as undefined,
+            }),
+        });
+        render([notStarted], [detailed, noSource]);
+
+        expect(
+            row(23)
+                .querySelector('.download-queue__bytes')
+                ?.textContent?.replace(/\s+/g, ' ')
+                .trim()
+        ).toBe('0 B');
 
         expect(
             row(21)

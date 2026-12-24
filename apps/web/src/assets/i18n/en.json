@@ -1290,6 +1290,7 @@
         "ACTOR_SCOPE_THIS_PORTAL": "This portal",
         "ACTOR_SCOPE_ALL_PORTALS": "All portals",
         "ACTOR_NO_RESULTS": "Nothing found for this filter",
+        "ACTOR_LOAD_FAILED": "This actor’s page could not be loaded (check your Internet connection): it comes back on its own as soon as it can.",
         "ACTOR_SINCE": "On screen since {{year}}",
         "ACTOR_ROLES": "{{count}} roles",
         "ACTOR_ROLES_ONE": "1 role",

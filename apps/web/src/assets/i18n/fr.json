@@ -1290,6 +1290,7 @@
         "ACTOR_SCOPE_THIS_PORTAL": "Ce portail",
         "ACTOR_SCOPE_ALL_PORTALS": "Tous les portails",
         "ACTOR_NO_RESULTS": "Aucun résultat pour ce filtre",
+        "ACTOR_LOAD_FAILED": "La page de cet acteur n’a pas pu se charger (vérifie ta connexion Internet) : elle revient seule dès que possible.",
         "ACTOR_SINCE": "Devant la caméra depuis {{year}}",
         "ACTOR_ROLES": "{{count}} rôles",
         "ACTOR_ROLES_ONE": "1 rôle",

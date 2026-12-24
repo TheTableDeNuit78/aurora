@@ -21,7 +21,9 @@ import {
 } from '@iptvnator/services';
 import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import { ActorPagePlaces } from '@iptvnator/ui/shared-portals';
+import { DETAIL_RETRY_EVERY_MS } from '../detail-failure-watch';
 import { ActorPeopleKept } from './actor-people-kept';
+import { ACTOR_WAIT_MS } from './actor-person-watch';
 import { XtreamActorRouteComponent } from './xtream-actor-route.component';
 
 const person = {
@@ -822,6 +824,69 @@ describe('XtreamActorRouteComponent', () => {
             for (const id of [1, 2, 3, 4, 287, 5]) await people.read(id);
             const kept = [287, 1, 2].map((id) => people.last(id) !== null);
             expect(kept).toEqual([true, false, true]);
+        });
+    });
+
+    // DEFAUT-ACTEUR-ROND-SANS-FIN (C676 A; Hugo, 24 Dec 2026 at 18:13): the
+    // Internet cut, the spinner could turn for minutes.
+    describe('without an answer', () => {
+        const pass = async (ms: number) => {
+            await jest.advanceTimersByTimeAsync(ms);
+            TestBed.tick();
+        };
+        const seen = (page: XtreamActorRouteComponent) => [
+            page.isLoading(),
+            page.failed(),
+            page.profile()?.name,
+        ];
+        const spins = [true, false, undefined];
+        const says = [false, true, undefined];
+        const drawn = [false, false, 'Test Actor'];
+
+        beforeEach(() => jest.useFakeTimers());
+        afterEach(() => jest.useRealTimers());
+
+        it('ends its spinner, says so, and draws an answer that comes late', async () => {
+            let land: (person: object) => void = () => undefined;
+            const page = create(new Promise((resolve) => (land = resolve)));
+            await pass(ACTOR_WAIT_MS - 1);
+            expect(seen(page)).toEqual(spins);
+            await pass(1);
+            expect(seen(page)).toEqual(says);
+
+            land(person);
+            await pass(0);
+            expect(seen(page)).toEqual(drawn);
+        });
+
+        it('asks again by itself, without the spinner, until the person comes', async () => {
+            const page = create(null as unknown as object);
+            const { getPersonDetails } = TestBed.inject(TmdbEnrichmentService);
+            const asked = getPersonDetails as jest.Mock;
+            await pass(0);
+            expect(seen(page)).toEqual(says);
+
+            window.dispatchEvent(new Event('online'));
+            TestBed.tick();
+            expect(seen(page)).toEqual(says);
+            await pass(0);
+            expect(asked).toHaveBeenCalledTimes(2);
+
+            asked.mockResolvedValue(person);
+            await pass(DETAIL_RETRY_EVERY_MS);
+            expect(seen(page)).toEqual(drawn);
+            window.dispatchEvent(new Event('online'));
+            await pass(DETAIL_RETRY_EVERY_MS);
+            expect(asked).toHaveBeenCalledTimes(3);
+        });
+
+        it('says nothing while TMDB is off', async () => {
+            const page = create(null as unknown as object);
+            Object.assign(TestBed.inject(TmdbEnrichmentService), {
+                isEnabled: () => false,
+            });
+            await pass(0);
+            expect(seen(page)).toEqual([false, false, undefined]);
         });
     });
 

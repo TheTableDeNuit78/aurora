@@ -236,6 +236,37 @@ test('@downloads @electron the two tabs: where the files are, read again, and «
         await onlyFilms.click();
         await filter.fill('Escale');
         await expect(keptCard).toHaveCount(0);
+        await page.screenshot({
+            path: test.info().outputPath('champ-sur-le-disque.png'),
+            animations: 'disabled',
+        });
+        // DEFAUT-DISQUE-CHAMP-CONTOUR-COUPE (24 Dec 2026): the field's ring is
+        // whole, no box around it cuts one of its sides.
+        const ring = await filter.evaluate((input) => {
+            const field = input.closest(
+                '.downloads-disk__filter'
+            ) as HTMLElement;
+            const drawn = getComputedStyle(field);
+            const width =
+                parseFloat(drawn.outlineWidth) +
+                parseFloat(drawn.outlineOffset);
+            const at = field.getBoundingClientRect();
+            const cutBy: string[] = [];
+            for (let box = field.parentElement; box; box = box.parentElement) {
+                if (getComputedStyle(box).overflow === 'visible') continue;
+                const edge = box.getBoundingClientRect();
+                if (
+                    edge.top > at.top - width ||
+                    edge.right < at.right + width ||
+                    edge.bottom < at.bottom + width ||
+                    edge.left > at.left - width
+                ) {
+                    cutBy.push(box.className);
+                }
+            }
+            return { style: drawn.outlineStyle, width, cutBy };
+        });
+        expect(ring).toEqual({ style: 'solid', width: 4, cutBy: [] });
         const disk = {
             box: '.downloads-disk__content',
             title: '.download-library__artwork-button',
