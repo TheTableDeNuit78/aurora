@@ -277,20 +277,6 @@
     cursor: pointer;
 }
 
-// Nor does its unseen thumb keep any room: 16px wide by default, it took half
-// of that off each end of the bar, and away from the middle a click left for
-// another time than the label's (35 s at the end of an hour).
-.player-controls__slider--timeline::-webkit-slider-thumb {
-    appearance: none;
-    -webkit-appearance: none;
-    width: 0;
-}
-
-.player-controls__slider--timeline::-moz-range-thumb {
-    width: 0;
-    border: 0;
-}
-
 .player-controls__slider--timeline:disabled {
     cursor: default;
 }

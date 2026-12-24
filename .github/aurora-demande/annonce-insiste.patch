@@ -1,0 +1,11 @@
+diff --git a/libs/ui/components/src/lib/detail-ui/trailer-frame-ahead.ts b/libs/ui/components/src/lib/detail-ui/trailer-frame-ahead.ts
+--- a/libs/ui/components/src/lib/detail-ui/trailer-frame-ahead.ts
++++ b/libs/ui/components/src/lib/detail-ui/trailer-frame-ahead.ts
+@@ -159,7 +159,6 @@ function isOver(data: unknown): boolean {
+         const said = JSON.parse(String(data));
+         return (
+             said?.event === 'onError' ||
+-            STARTED.includes(said?.info?.playerState) ||
+             (said?.event === 'onStateChange' && STARTED.includes(said.info))
+         );
+     } catch {

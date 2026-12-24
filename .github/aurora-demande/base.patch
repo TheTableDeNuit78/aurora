@@ -1,0 +1,886 @@
+diff --git a/apps/web-e2e/src/stalker-similar.e2e.ts b/apps/web-e2e/src/stalker-similar.e2e.ts
+index f4bbd97a..bfd5794c 100644
+--- a/apps/web-e2e/src/stalker-similar.e2e.ts
++++ b/apps/web-e2e/src/stalker-similar.e2e.ts
+@@ -215,20 +215,12 @@ test('@stalker shows a trailer and opens a similar title, from a paged catalog (
+             },
+         });
+     });
+-    // A player that says, on its page, that it was asked to play.
+-    let trailerLoads = 0;
+-    await page.route('https://www.youtube-nocookie.com/**', (route) => {
+-        trailerLoads++;
+-        return route.fulfill({
++    await page.route('https://www.youtube-nocookie.com/**', (route) =>
++        route.fulfill({
+             contentType: 'text/html',
+-            body: `<title>Fictional trailer</title><script>
+-                addEventListener('message', ({ data }) => {
+-                    if (String(data).includes('playVideo'))
+-                        document.documentElement.dataset.asked = 'play';
+-                });
+-            </script>`,
+-        });
+-    });
++            body: '<title>Fictional trailer</title>',
++        })
++    );
+ 
+     await page.goto('/workspace/settings/tmdb');
+     await setSwitch(
+@@ -294,25 +286,6 @@ test('@stalker shows a trailer and opens a similar title, from a paged catalog (
+             const trailer = page.getByTestId(
+                 media === 'movie' ? 'vod-trailer' : 'series-trailer'
+             );
+-            // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026): the player loads
+-            // while the pointer rests on the button; the modal takes it as it
+-            // is, never loaded again, and asks it to play.
+-            trailerLoads = 0;
+-            await trailer.hover();
+-            await expect.poll(() => trailerLoads).toBe(1);
+-            await expect(page.getByRole('dialog')).toBeHidden();
+-            await trailer.click();
+-            await expect(
+-                page
+-                    .getByRole('dialog')
+-                    .locator('iframe')
+-                    .contentFrame()
+-                    .locator('html')
+-            ).toHaveAttribute('data-asked', 'play');
+-            expect(trailerLoads).toBe(1);
+-            await page.keyboard.press('Escape');
+-            await expect(page.getByRole('dialog')).toBeHidden();
+-
+             // WebKit does not give a button keyboard focus on pointer click.
+             await trailer.focus();
+             await trailer.press('Enter');
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.spec.ts b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.spec.ts
+index a1f30f34..69f64aa6 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.spec.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.spec.ts
+@@ -16,7 +16,6 @@ describe('StalkerSeriesHeroPresenter', () => {
+     // TMDB trailer behind a Stalker series hero; the Trailer button keeps it.
+     it('plays the series trailer behind the hero only while its setting is on', () => {
+         const backdrop = signal<boolean | undefined>(undefined);
+-        const dialog = { open: jest.fn(), prepare: jest.fn() };
+         TestBed.configureTestingModule({
+             imports: [TranslateModule.forRoot()],
+             providers: [
+@@ -31,7 +30,7 @@ describe('StalkerSeriesHeroPresenter', () => {
+                 },
+                 {
+                     provide: TrailerDialogService,
+-                    useValue: dialog,
++                    useValue: { open: jest.fn() },
+                 },
+             ],
+         });
+@@ -61,13 +60,5 @@ describe('StalkerSeriesHeroPresenter', () => {
+         backdrop.set(false);
+         expect(presenter.trailerBackdropUrl()).toBeNull();
+         expect(presenter.trailerEmbedUrl()).toBe(trailer);
+-
+-        // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026): the trailer made
+-        // ready is the one the button opens.
+-        presenter.prepareTrailer();
+-        presenter.openTrailer();
+-        const asked = [[{ embedUrl: trailer, title: 'Kaamelott' }]];
+-        expect(dialog.prepare.mock.calls).toEqual(asked);
+-        expect(dialog.open.mock.calls).toEqual(asked);
+     });
+ });
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.ts b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.ts
+index a93be166..a28554f2 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.ts
+@@ -22,7 +22,6 @@ import {
+     createSeriesHeroState,
+     DETAIL_SIMILAR_SOURCE,
+     mergeSimilarRailItems,
+-    type TrailerDialogData,
+     TrailerDialogService,
+     type SeriesHeroQuickStart,
+     type SimilarRailItem,
+@@ -178,24 +177,11 @@ export class StalkerSeriesHeroPresenter {
+             : null
+     );
+ 
+-    /**
+-     * The pointer rests on the trailer's button (5-BANDE-ANNONCE-DES-LE-SURVOL-F3).
+-     * Pressed at once, nothing is prepared: the modal's own player starts by itself.
+-     */
+-    prepareTrailer(): void {
+-        const trailer = this.trailer();
+-        if (trailer) this.trailerDialog.prepare(trailer);
+-    }
+-
+     openTrailer(): void {
+-        const trailer = this.trailer();
+-        if (trailer) this.trailerDialog.open(trailer);
+-    }
+-
+-    private trailer(): TrailerDialogData | null {
+         const embedUrl = this.trailerEmbedUrl();
+-        if (!embedUrl) return null;
+-        return { embedUrl, title: this.hero.title() };
++        if (embedUrl) {
++            this.trailerDialog.open({ embedUrl, title: this.hero.title() });
++        }
+     }
+ 
+     openSimilarRailItem(item: SimilarRailItem): void {
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.html b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.html
+index e57b1ab7..38e33ad6 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.html
++++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.html
+@@ -192,11 +192,6 @@
+                                 icon="smart_display"
+                                 [label]="'PORTALS.DETAIL.TRAILER' | translate"
+                                 testId="series-trailer"
+-                                appSheetPrefetch
+-                                (sheetPrefetch)="
+-                                    $event.urgent ||
+-                                        heroPresenter.prepareTrailer()
+-                                "
+                                 (pressed)="heroPresenter.openTrailer()"
+                             />
+                         }
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.ts b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.ts
+index aae25c21..79a7a186 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.ts
+@@ -39,7 +39,6 @@ import {
+     SeasonContainerPlaybackToggleRequest,
+     SeasonContainerSeasonPlaybackToggleRequest,
+     SeasonContainerSeriesPlaybackToggleRequest,
+-    SheetPrefetchDirective,
+     SimilarRailComponent,
+     VodMoreMenuComponent,
+ } from '@iptvnator/ui/components';
+@@ -148,7 +147,6 @@ interface StalkerSeriesPlaybackRequestContext {
+         MetaChipComponent,
+         NextEpisodeLineComponent,
+         PortalDetailShellComponent,
+-        SheetPrefetchDirective,
+         SimilarRailComponent,
+         VodMoreMenuComponent,
+         PortalInlinePlayerComponent,
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts
+index dea4778d..c6a39e32 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts
+@@ -19,7 +19,6 @@ describe('SerialDetailsHeroPresenter', () => {
+     // series trailer behind the hero; the Trailer button keeps it either way.
+     it('plays the series trailer behind the hero only while its setting is on', () => {
+         const backdrop = signal<boolean | undefined>(undefined);
+-        const dialog = { open: jest.fn(), prepare: jest.fn() };
+         TestBed.configureTestingModule({
+             imports: [TranslateModule.forRoot()],
+             providers: [
+@@ -38,7 +37,7 @@ describe('SerialDetailsHeroPresenter', () => {
+                 },
+                 {
+                     provide: TrailerDialogService,
+-                    useValue: dialog,
++                    useValue: { open: jest.fn() },
+                 },
+             ],
+         });
+@@ -70,14 +69,6 @@ describe('SerialDetailsHeroPresenter', () => {
+         backdrop.set(false);
+         expect(presenter.trailerBackdropUrl()).toBeNull();
+         expect(presenter.trailerEmbedUrl()).toBe(trailer);
+-
+-        // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026): the trailer made
+-        // ready is the one the button opens.
+-        presenter.prepareTrailer();
+-        presenter.openTrailer();
+-        const asked = [[{ embedUrl: trailer, title: 'Kaamelott' }]];
+-        expect(dialog.prepare.mock.calls).toEqual(asked);
+-        expect(dialog.open.mock.calls).toEqual(asked);
+     });
+ 
+     // C145 d2 (Hugo, 25 Nov 2026 at 21:00: « C145 fait le meilleur possible
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.ts
+index 8c3c3cc0..7c55cc69 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.ts
+@@ -13,7 +13,6 @@ import type { CrossPortalSimilarItem } from '@iptvnator/services';
+ import { youtubeEmbedUrl } from '@iptvnator/shared/interfaces';
+ import {
+     createSeriesHeroState,
+-    type TrailerDialogData,
+     TrailerDialogService,
+     type SeriesHeroQuickStart,
+     type SimilarRailItem,
+@@ -236,24 +235,11 @@ export class SerialDetailsHeroPresenter {
+             : null
+     );
+ 
+-    /**
+-     * The pointer rests on the trailer's button (5-BANDE-ANNONCE-DES-LE-SURVOL-F3).
+-     * Pressed at once, nothing is prepared: the modal's own player starts by itself.
+-     */
+-    prepareTrailer(): void {
+-        const trailer = this.trailer();
+-        if (trailer) this.trailerDialog.prepare(trailer);
+-    }
+-
+     openTrailer(): void {
+-        const trailer = this.trailer();
+-        if (trailer) this.trailerDialog.open(trailer);
+-    }
+-
+-    private trailer(): TrailerDialogData | null {
+         const embedUrl = this.trailerEmbedUrl();
+-        if (!embedUrl) return null;
+-        return { embedUrl, title: this.hero.title() };
++        if (embedUrl) {
++            this.trailerDialog.open({ embedUrl, title: this.hero.title() });
++        }
+     }
+ 
+     openSimilarRailItem(item: SimilarRailItem): void {
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
+index 751f97b9..572a4a38 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
+@@ -247,11 +247,6 @@
+                                         'PORTALS.DETAIL.TRAILER' | translate
+                                     "
+                                     testId="series-trailer"
+-                                    appSheetPrefetch
+-                                    (sheetPrefetch)="
+-                                        $event.urgent ||
+-                                            heroPresenter.prepareTrailer()
+-                                    "
+                                     (pressed)="heroPresenter.openTrailer()"
+                                 />
+                             }
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts
+index a66419e1..5b80577b 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts
+@@ -30,7 +30,6 @@ import {
+     SeasonContainerPlaybackToggleRequest,
+     SeasonContainerSeasonPlaybackToggleRequest,
+     SeasonContainerSeriesPlaybackToggleRequest,
+-    SheetPrefetchDirective,
+     SimilarRailComponent,
+     VodMoreMenuComponent,
+     openingEpisodeViewMode,
+@@ -117,7 +116,6 @@ import { providerEpisodes } from '@iptvnator/shared/tmdb';
+         PortalInlinePlayerComponent,
+         SeasonContainerComponent,
+         SheetCategoryLineComponent,
+-        SheetPrefetchDirective,
+         SimilarRailComponent,
+         TranslatePipe,
+         VodMoreMenuComponent,
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts
+index 835801c9..a3cca020 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts
+@@ -626,7 +626,6 @@ describe('VodDetailsHeroPresenter', () => {
+     // trailer behind the hero; the Trailer button keeps it either way.
+     it('plays the trailer behind the hero only while its setting is on', () => {
+         const backdrop = signal<boolean | undefined>(undefined);
+-        const dialog = { open: jest.fn(), prepare: jest.fn() };
+         TestBed.configureTestingModule({
+             imports: [TranslateModule.forRoot()],
+             providers: [
+@@ -642,7 +641,7 @@ describe('VodDetailsHeroPresenter', () => {
+                 },
+                 {
+                     provide: TrailerDialogService,
+-                    useValue: dialog,
++                    useValue: { open: jest.fn() },
+                 },
+             ],
+         });
+@@ -675,13 +674,5 @@ describe('VodDetailsHeroPresenter', () => {
+         backdrop.set(false);
+         expect(presenter.trailerBackdropUrl()).toBeNull();
+         expect(presenter.trailerEmbedUrl()).toBe(trailer);
+-
+-        // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026): the trailer made
+-        // ready is the one the button opens.
+-        presenter.prepareTrailer();
+-        presenter.openTrailer();
+-        const asked = [[{ embedUrl: trailer, title: 'Le Prénom' }]];
+-        expect(dialog.prepare.mock.calls).toEqual(asked);
+-        expect(dialog.open.mock.calls).toEqual(asked);
+     });
+ });
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.ts
+index 6f34505b..0ee30865 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.ts
+@@ -31,7 +31,6 @@ import type { CrossPortalSimilarItem } from '@iptvnator/services';
+ import {
+     castMembersFromNames,
+     splitPeopleNames,
+-    type TrailerDialogData,
+     TrailerDialogService,
+     type DetailActionButtonState,
+     type SimilarRailItem,
+@@ -428,24 +427,12 @@ export class VodDetailsHeroPresenter {
+             : null
+     );
+ 
+-    /**
+-     * The pointer rests on the trailer's button (5-BANDE-ANNONCE-DES-LE-SURVOL-F3).
+-     * Pressed at once, nothing is prepared: the modal's own player starts by itself.
+-     */
+-    prepareTrailer(): void {
+-        const trailer = this.trailer();
+-        if (trailer) this.trailerDialog.prepare(trailer);
+-    }
+-
+     openTrailer(): void {
+-        const trailer = this.trailer();
+-        if (trailer) this.trailerDialog.open(trailer);
+-    }
+-
+-    private trailer(): TrailerDialogData | null {
+         const embedUrl = this.trailerEmbedUrl();
+-        if (!embedUrl) return null;
+-        return { embedUrl, title: this.info()?.name ?? '' };
++        const title = this.info()?.name;
++        if (embedUrl) {
++            this.trailerDialog.open({ embedUrl, title: title ?? '' });
++        }
+     }
+ 
+     openSimilarRailItem(item: SimilarRailItem): void {
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
+index 31913195..45517841 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
+@@ -34,7 +34,6 @@ import {
+ } from '@iptvnator/shared/interfaces';
+ import {
+     CastCrewRowComponent,
+-    TrailerDialogService,
+     VOD_SOURCE_AHEAD,
+ } from '@iptvnator/ui/components';
+ import { PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
+@@ -499,50 +498,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
+         expect(hears).toHaveBeenCalledTimes(3);
+         expect(checks).toBe(0);
+     });
+-    // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026).
+-    it('makes the trailer ready once the pointer rests on its button', async () => {
+-        const item = richItem();
+-        selectedItem.set({
+-            ...item,
+-            info: {
+-                ...item.info,
+-                name: 'Le Prénom',
+-                youtube_trailer: 'dQw4w9WgXcQ',
+-            },
+-        } as unknown as XtreamVodDetails);
+-        fixture.detectChanges();
+-        const prepare = jest
+-            .spyOn(TestBed.inject(TrailerDialogService), 'prepare')
+-            .mockImplementation();
+-        const button = (fixture.nativeElement as HTMLElement)
+-            .querySelector('[data-testid="vod-trailer"]')
+-            ?.closest('app-detail-action-button') as HTMLElement;
+-        const rest = () => new Promise((resolve) => setTimeout(resolve, 200));
+-        const press = () =>
+-            button.dispatchEvent(
+-                Object.assign(new Event('pointerdown'), {
+-                    button: 0,
+-                    isPrimary: true,
+-                    pointerType: 'mouse',
+-                })
+-            );
+-        // Pressed at once: the modal's own player starts by itself.
+-        button.dispatchEvent(new Event('pointerenter'));
+-        press();
+-        await rest();
+-        expect(prepare).not.toHaveBeenCalled();
+-        button.dispatchEvent(new Event('pointerleave'));
+-
+-        button.dispatchEvent(new Event('pointerenter'));
+-        expect(prepare).not.toHaveBeenCalled();
+-        await rest();
+-        press();
+-        expect(prepare).toHaveBeenCalledTimes(1);
+-        expect(prepare).toHaveBeenCalledWith({
+-            embedUrl: expect.stringContaining('dQw4w9WgXcQ'),
+-            title: 'Le Prénom',
+-        });
+-    });
+     // The old sheet's row (fiche-film.md « La rangée des boutons »): Lire ·
+     // Télécharger · ☆ · ⋯ — IPTVnator's « watched » toggle kept before ⋯.
+     // « Télécharger » is a text button; the favourite is the old star.
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+index 0134a1c7..22c07201 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+@@ -40,8 +40,6 @@
+                 icon="smart_display"
+                 [label]="'PORTALS.DETAIL.TRAILER' | translate"
+                 testId="vod-trailer"
+-                appSheetPrefetch
+-                (sheetPrefetch)="$event.urgent || prepareTrailer()"
+                 (pressed)="openTrailer()"
+             />
+         }
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
+index 687ed639..592721d7 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
+@@ -498,10 +498,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
+         this.hero.openSimilarRailItem(item);
+     }
+ 
+-    prepareTrailer(): void {
+-        this.hero.prepareTrailer();
+-    }
+-
+     openTrailer(): void {
+         this.hero.openTrailer();
+     }
+diff --git a/libs/ui/components/src/lib/detail-ui/trailer-dialog.component.spec.ts b/libs/ui/components/src/lib/detail-ui/trailer-dialog.component.spec.ts
+index 58065187..098208f9 100644
+--- a/libs/ui/components/src/lib/detail-ui/trailer-dialog.component.spec.ts
++++ b/libs/ui/components/src/lib/detail-ui/trailer-dialog.component.spec.ts
+@@ -2,13 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+ import { TranslateModule, TranslateService } from '@ngx-translate/core';
+ import { TrailerDialogComponent } from './trailer-dialog.component';
+-import {
+-    TRAILER_AHEAD_KEPT_MS,
+-    TrailerFrameAhead,
+-} from './trailer-frame-ahead';
+ 
+ const YOUTUBE = 'https://www.youtube-nocookie.com';
+-const TRAILER = `${YOUTUBE}/embed/abc123def`;
+ 
+ describe('TrailerDialogComponent', () => {
+     const page = globalThis as { AuroraPhone?: unknown };
+@@ -18,15 +13,24 @@ describe('TrailerDialogComponent', () => {
+     const youtube = { postMessage: jest.fn() };
+     let fixture: ComponentFixture<TrailerDialogComponent>;
+ 
+-    beforeEach(() => {
+-        jest.useFakeTimers();
++    beforeEach(() => jest.useFakeTimers());
++
++    afterEach(() => {
++        fixture.destroy();
++        delete page.AuroraPhone;
++        jest.useRealTimers();
++        jest.clearAllMocks();
++    });
++
++    /** Opens the modal; returns the address its frame asks for. */
++    function open(): URL {
+         TestBed.configureTestingModule({
+             imports: [TrailerDialogComponent, TranslateModule.forRoot()],
+             providers: [
+                 {
+                     provide: MAT_DIALOG_DATA,
+                     useValue: {
+-                        embedUrl: TRAILER,
++                        embedUrl: `${YOUTUBE}/embed/abc123def`,
+                         title: 'Black Harbor',
+                     },
+                 },
+@@ -38,17 +42,6 @@ describe('TrailerDialogComponent', () => {
+             PORTALS: { DETAIL: { TRAILER_OF: '{{title}} · Bande-annonce' } },
+         });
+         translate.use('fr');
+-    });
+-
+-    afterEach(() => {
+-        fixture?.destroy();
+-        delete page.AuroraPhone;
+-        jest.useRealTimers();
+-        jest.clearAllMocks();
+-    });
+-
+-    /** Opens the modal; returns the address its frame asks for. */
+-    function open(): URL {
+         fixture = TestBed.createComponent(TrailerDialogComponent);
+         fixture.detectChanges();
+         const frame = (fixture.nativeElement as HTMLElement).querySelector(
+@@ -135,137 +128,4 @@ describe('TrailerDialogComponent', () => {
+         expect(youtube.postMessage).not.toHaveBeenCalled();
+         expect(tell).not.toHaveBeenCalled();
+     });
+-
+-    /** 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026). */
+-    describe('with a player made ready while the pointer rested on the button', () => {
+-        const prototype = HTMLElement.prototype as unknown as {
+-            moveBefore?: (node: Node, child: Node | null) => void;
+-        };
+-        const orders = () =>
+-            youtube.postMessage.mock.calls
+-                .map(([order]) => JSON.parse(order))
+-                .filter(({ func }) => func === 'playVideo').length;
+-        const frames = () => [...document.querySelectorAll('iframe')];
+-
+-        beforeEach(() => {
+-            // jsdom has no moveBefore.
+-            prototype.moveBefore = function (this: Node, node, child) {
+-                this.insertBefore(node, child);
+-            };
+-        });
+-
+-        afterEach(() => {
+-            jest.advanceTimersByTime(TRAILER_AHEAD_KEPT_MS);
+-            delete prototype.moveBefore;
+-        });
+-
+-        function prepared(embedUrl = TRAILER): HTMLIFrameElement {
+-            TestBed.inject(TrailerFrameAhead).prepare(embedUrl, 'Black Harbor');
+-            const [frame] = frames();
+-            Object.defineProperty(frame, 'contentWindow', { value: youtube });
+-            return frame;
+-        }
+-
+-        /** Closed, the modal leaves the page with its overlay. */
+-        function leave() {
+-            fixture.destroy();
+-            fixture.nativeElement.remove();
+-        }
+-
+-        it('loads the player without playing it, and the modal takes that one', () => {
+-            const frame = prepared();
+-            const { searchParams } = new URL(frame.src);
+-            expect(searchParams.get('enablejsapi')).toBe('1');
+-            expect(searchParams.has('autoplay')).toBe(false);
+-            expect(frame.parentElement?.inert).toBe(true);
+-            expect(frame.parentElement?.style.opacity).toBe('0');
+-            expect(orders()).toBe(0);
+-
+-            open();
+-            // The same frame, and no other: YouTube is asked once.
+-            expect(frames()).toEqual([frame]);
+-            expect(fixture.nativeElement.querySelector('.trailer__frame')).toBe(
+-                frame.parentElement
+-            );
+-            expect(orders()).toBe(1);
+-            leave();
+-        });
+-
+-        it('asks it to play until it says it does, or he clicks in it', () => {
+-            const frame = prepared();
+-            open();
+-            jest.advanceTimersByTime(300);
+-            hear({ event: 'infoDelivery', info: { playerState: -1 } });
+-            hear({ event: 'onStateChange', info: 1 }, 'https://example.com');
+-            jest.advanceTimersByTime(100);
+-            expect(orders()).toBe(5);
+-            hear({ event: 'infoDelivery', info: { playerState: 3 } });
+-            // Paused at once by him: it stays so.
+-            hear({ event: 'onStateChange', info: 2 });
+-            jest.advanceTimersByTime(5000);
+-            expect(orders()).toBe(5);
+-            leave();
+-            expect(frame.isConnected).toBe(false);
+-
+-            const other = prepared();
+-            open();
+-            window.dispatchEvent(new Event('blur'));
+-            jest.advanceTimersByTime(100);
+-            expect(orders()).toBe(7);
+-            other.focus();
+-            window.dispatchEvent(new Event('blur'));
+-            jest.advanceTimersByTime(5000);
+-            expect(orders()).toBe(7);
+-            leave();
+-        });
+-
+-        it('stops asking once the modal is closed', () => {
+-            prepared();
+-            open();
+-            leave();
+-            jest.advanceTimersByTime(5000);
+-            expect(orders()).toBe(1);
+-        });
+-
+-        it('lets a trailer he does not open go, and keeps one at a time', () => {
+-            const frame = prepared();
+-            jest.advanceTimersByTime(TRAILER_AHEAD_KEPT_MS - 1);
+-            // Back on the same button: the same frame, for as long again.
+-            TestBed.inject(TrailerFrameAhead).prepare(TRAILER, 'Black Harbor');
+-            jest.advanceTimersByTime(TRAILER_AHEAD_KEPT_MS - 1);
+-            expect(frames()).toEqual([frame]);
+-
+-            TestBed.inject(TrailerFrameAhead).prepare(
+-                `${YOUTUBE}/embed/other`,
+-                ''
+-            );
+-            expect(frames()).toHaveLength(1);
+-            expect(frame.isConnected).toBe(false);
+-
+-            // Another trailer opened: its own frame, playing by itself.
+-            open();
+-            expect(frames().map(({ src }) => src)).toEqual([
+-                `${TRAILER}?autoplay=1`,
+-            ]);
+-            leave();
+-
+-            prepared();
+-            jest.advanceTimersByTime(TRAILER_AHEAD_KEPT_MS);
+-            expect(frames()).toEqual([]);
+-        });
+-
+-        it('makes nothing ready in the phone app, nor where moving loads again', () => {
+-            const ahead = TestBed.inject(TrailerFrameAhead);
+-            page.AuroraPhone = { tell: jest.fn() };
+-            ahead.prepare(TRAILER, '');
+-            expect(frames()).toEqual([]);
+-            delete page.AuroraPhone;
+-            delete prototype.moveBefore;
+-            ahead.prepare(TRAILER, '');
+-            expect(frames()).toEqual([]);
+-            prototype.moveBefore = jest.fn();
+-            ahead.prepare('not an address', '');
+-            expect(frames()).toEqual([]);
+-        });
+-    });
+ });
+diff --git a/libs/ui/components/src/lib/detail-ui/trailer-dialog.component.ts b/libs/ui/components/src/lib/detail-ui/trailer-dialog.component.ts
+index 77dd5c33..405fe655 100644
+--- a/libs/ui/components/src/lib/detail-ui/trailer-dialog.component.ts
++++ b/libs/ui/components/src/lib/detail-ui/trailer-dialog.component.ts
+@@ -18,7 +18,6 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+ import { phoneApp } from '@iptvnator/shared/interfaces';
+ import { DialogShellComponent } from '../dialog-shell/dialog-shell.component';
+ import { DialogFooterDirective } from '../dialog-shell/dialog-shell.directives';
+-import { TrailerFrameAhead } from './trailer-frame-ahead';
+ import {
+     answeringEmbedUrl,
+     onTrailerRefused,
+@@ -37,9 +36,7 @@ export interface TrailerDialogData {
+  * in the dialog shell: the heading names it, the frame fills the body and
+  * the footer keeps a Close beside the header's. In the phone app, a trailer
+  * YouTube refuses to a page closes the modal: the app opens it on YouTube, or
+- * the title's other trailers when YouTube does not play it either. A player
+- * made ready while the pointer rested on the button (`TrailerFrameAhead`)
+- * takes the frame's place.
++ * the title's other trailers when YouTube does not play it either.
+  */
+ @Component({
+     selector: 'app-trailer-dialog',
+@@ -56,18 +53,16 @@ export interface TrailerDialogData {
+                 'PORTALS.DETAIL.TRAILER_OF' | translate: { title: data.title }
+             "
+         >
+-            <div #place class="trailer__frame">
+-                @if (!ahead) {
+-                    <iframe
+-                        #frame
+-                        class="trailer__iframe"
+-                        [src]="embedUrl"
+-                        [title]="data.title"
+-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+-                        referrerpolicy="strict-origin-when-cross-origin"
+-                        allowfullscreen
+-                    ></iframe>
+-                }
++            <div class="trailer__frame">
++                <iframe
++                    #frame
++                    class="trailer__iframe"
++                    [src]="embedUrl"
++                    [title]="data.title"
++                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
++                    referrerpolicy="strict-origin-when-cross-origin"
++                    allowfullscreen
++                ></iframe>
+             </div>
+             <div appDialogFooter>
+                 <button
+@@ -119,28 +114,16 @@ export class TrailerDialogComponent {
+                 : this.data.embedUrl
+         )
+     );
+-    protected readonly ahead = inject(TrailerFrameAhead).take(
+-        this.data.embedUrl
+-    );
+-    private readonly place =
+-        viewChild.required<ElementRef<HTMLElement>>('place');
+     private readonly frame =
+         viewChild.required<ElementRef<HTMLIFrameElement>>('frame');
+ 
+     constructor() {
+-        const destroyRef = inject(DestroyRef);
+-        const ahead = this.ahead;
+-        if (ahead) {
+-            afterNextRender(() =>
+-                destroyRef.onDestroy(ahead.placeIn(this.place().nativeElement))
+-            );
+-            return;
+-        }
+         const app = this.app;
+         if (!app) {
+             return;
+         }
+         const dialog = inject(MatDialogRef);
++        const destroyRef = inject(DestroyRef);
+         const translate = inject(TranslateService);
+         afterNextRender(() => {
+             const { embedUrl, title } = this.data;
+diff --git a/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts b/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts
+index 08226b75..4248f3e0 100644
+--- a/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts
++++ b/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts
+@@ -6,7 +6,6 @@ import {
+     TrailerDialogComponent,
+     type TrailerDialogData,
+ } from './trailer-dialog.component';
+-import { TrailerFrameAhead } from './trailer-frame-ahead';
+ 
+ export const TRAILER_DIALOG_PANEL_CLASS = 'app-trailer-dialog-panel';
+ 
+@@ -15,12 +14,6 @@ export const TRAILER_DIALOG_PANEL_CLASS = 'app-trailer-dialog-panel';
+ export class TrailerDialogService {
+     private readonly dialog = inject(MatDialog);
+     private readonly state = inject(TrailerDialogState);
+-    private readonly ahead = inject(TrailerFrameAhead);
+-
+-    /** The pointer rests on the button: the player loads, without playing. */
+-    prepare({ embedUrl, title }: TrailerDialogData): void {
+-        this.ahead.prepare(embedUrl, title);
+-    }
+ 
+     open(data: TrailerDialogData): MatDialogRef<TrailerDialogComponent> {
+         const ref = this.dialog.open(TrailerDialogComponent, {
+diff --git a/libs/ui/playback/src/lib/vod-details/vod-details.component.html b/libs/ui/playback/src/lib/vod-details/vod-details.component.html
+index 59efa2ba..26b6e536 100644
+--- a/libs/ui/playback/src/lib/vod-details/vod-details.component.html
++++ b/libs/ui/playback/src/lib/vod-details/vod-details.component.html
+@@ -108,8 +108,6 @@
+                 icon="smart_display"
+                 [label]="'PORTALS.DETAIL.TRAILER' | translate"
+                 testId="vod-trailer"
+-                appSheetPrefetch
+-                (sheetPrefetch)="$event.urgent || prepareTrailer()"
+                 (pressed)="openTrailer()"
+             />
+         }
+diff --git a/libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts b/libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts
+index d5a06749..cfd38ab7 100644
+--- a/libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts
++++ b/libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts
+@@ -21,9 +21,7 @@ import {
+     DetailTitleSuffixTemplateDirective,
+     MetaChipComponent,
+     PortalDetailShellComponent,
+-    SheetPrefetchDirective,
+     SimilarRailComponent,
+-    TrailerDialogService,
+     VodMoreMenuComponent,
+ } from '@iptvnator/ui/components';
+ import {
+@@ -360,7 +358,6 @@ describe('VodDetailsComponent offline playback', () => {
+                         DetailTitleSuffixTemplateDirective,
+                         MetaChipComponent,
+                         PortalDetailShellComponent,
+-                        SheetPrefetchDirective,
+                         SimilarRailComponent,
+                         VodMoreMenuComponent,
+                         StubPortalInlinePlayerComponent,
+@@ -467,40 +464,6 @@ describe('VodDetailsComponent offline playback', () => {
+         trailerBackdrop.set(false);
+         expect(hero.trailerBackdropUrl()).toBeNull();
+         expect(hero.trailerEmbedUrl()).toBe(trailer);
+-
+-        // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026): ready once the
+-        // pointer rests on its button.
+-        const prepare = jest
+-            .spyOn(TestBed.inject(TrailerDialogService), 'prepare')
+-            .mockImplementation();
+-        const button = byTestId('vod-trailer')?.closest(
+-            'app-detail-action-button'
+-        ) as HTMLElement;
+-        const rest = () => new Promise((resolve) => setTimeout(resolve, 200));
+-        const press = () =>
+-            button.dispatchEvent(
+-                Object.assign(new Event('pointerdown'), {
+-                    button: 0,
+-                    isPrimary: true,
+-                    pointerType: 'mouse',
+-                })
+-            );
+-        // Pressed at once: the modal's own player starts by itself.
+-        button.dispatchEvent(new Event('pointerenter'));
+-        press();
+-        await rest();
+-        expect(prepare).not.toHaveBeenCalled();
+-        button.dispatchEvent(new Event('pointerleave'));
+-
+-        button.dispatchEvent(new Event('pointerenter'));
+-        expect(prepare).not.toHaveBeenCalled();
+-        await rest();
+-        press();
+-        expect(prepare).toHaveBeenCalledTimes(1);
+-        expect(prepare).toHaveBeenCalledWith({
+-            embedUrl: expect.stringContaining('dQw4w9WgXcQ'),
+-            title: 'Le Prénom',
+-        });
+     });
+ 
+     it('scopes embedded Stalker series corrections as TV even before enrichment', async () => {
+diff --git a/libs/ui/playback/src/lib/vod-details/vod-details.component.ts b/libs/ui/playback/src/lib/vod-details/vod-details.component.ts
+index 64b23e72..2fa5abd3 100644
+--- a/libs/ui/playback/src/lib/vod-details/vod-details.component.ts
++++ b/libs/ui/playback/src/lib/vod-details/vod-details.component.ts
+@@ -20,11 +20,9 @@ import {
+     DetailTitleSuffixTemplateDirective,
+     MetaChipComponent,
+     PortalDetailShellComponent,
+-    SheetPrefetchDirective,
+     SimilarRailComponent,
+     DETAIL_SIMILAR_SOURCE,
+     mergeSimilarRailItems,
+-    type TrailerDialogData,
+     TrailerDialogService,
+     VOD_DISK_ACTION,
+     VodDiskActionsService,
+@@ -99,7 +97,6 @@ import type { HearPlayerTime } from '../playback-history/player-time-update';
+         DetailTitleSuffixTemplateDirective,
+         MetaChipComponent,
+         PortalDetailShellComponent,
+-        SheetPrefetchDirective,
+         SimilarRailComponent,
+         VodMoreMenuComponent,
+         PortalInlinePlayerComponent,
+@@ -309,24 +306,14 @@ export class VodDetailsComponent {
+         }
+     }
+ 
+-    /**
+-     * The pointer rests on the trailer's button (5-BANDE-ANNONCE-DES-LE-SURVOL-F3).
+-     * Pressed at once, nothing is prepared: the modal's own player starts by itself.
+-     */
+-    prepareTrailer(): void {
+-        const trailer = this.trailer();
+-        if (trailer) this.trailerDialog.prepare(trailer);
+-    }
+-
+     openTrailer(): void {
+-        const trailer = this.trailer();
+-        if (trailer) this.trailerDialog.open(trailer);
+-    }
+-
+-    private trailer(): TrailerDialogData | null {
+         const embedUrl = this.trailerEmbedUrl();
+-        if (!embedUrl) return null;
+-        return { embedUrl, title: this.normalizedMeta().title ?? '' };
++        if (embedUrl) {
++            this.trailerDialog.open({
++                embedUrl,
++                title: this.normalizedMeta().title ?? '',
++            });
++        }
+     }
+ 
+     readonly scrollToCast = scrollToCastCrewRow;

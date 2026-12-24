@@ -498,6 +498,10 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         this.hero.openSimilarRailItem(item);
     }
 
+    prepareTrailer(): void {
+        this.hero.prepareTrailer();
+    }
+
     openTrailer(): void {
         this.hero.openTrailer();
     }

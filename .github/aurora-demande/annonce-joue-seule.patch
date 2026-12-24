@@ -1,0 +1,11 @@
+diff --git a/libs/ui/components/src/lib/detail-ui/trailer-frame-ahead.ts b/libs/ui/components/src/lib/detail-ui/trailer-frame-ahead.ts
+--- a/libs/ui/components/src/lib/detail-ui/trailer-frame-ahead.ts
++++ b/libs/ui/components/src/lib/detail-ui/trailer-frame-ahead.ts
+@@ -106,6 +106,7 @@ function answering(embedUrl: string): string | null {
+     try {
+         const url = new URL(embedUrl);
+         url.searchParams.set('enablejsapi', '1');
++        url.searchParams.set('autoplay', '1');
+         return url.toString();
+     } catch {
+         return null;
