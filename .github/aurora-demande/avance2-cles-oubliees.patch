@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts
+@@ -28,7 +28,7 @@ export function workOutRowsAhead(
+     }
+     const screen = type === 'movie' ? 'vod' : 'series';
+     const countriesMade = prepareAccountTitlesToldApart(rows);
+-    let row = mergeDuplicatesSaved(screen) ? 0 : rows.length;
++    let row = mergeDuplicatesSaved(screen) ? rows.length : rows.length;
+     const slice = (idle: { timeRemaining(): number }): void => {
+         const timeLeft = () => idle.timeRemaining();
+         while (row < rows.length) {

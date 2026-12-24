@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts
+@@ -32,7 +32,7 @@ export function workOutRowsAhead(
+     const slice = (idle: { timeRemaining(): number }): void => {
+         const timeLeft = () => idle.timeRemaining();
+         while (row < rows.length) {
+-            if (timeLeft() <= 2) {
++            if (timeLeft() < 0) {
+                 whenIdle(slice);
+                 return;
+             }

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+@@ -520,8 +520,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
+             {
+                 key: `${playlistId}:content:${type}`,
+                 read: () => this.dbService.getXtreamContent(playlistId, type),
+-                ready: (rows) =>
+-                    workOutRowsAhead(type, rows as readonly object[]),
++                ready: () => void workOutRowsAhead,
+             },
+         ]);
+     }

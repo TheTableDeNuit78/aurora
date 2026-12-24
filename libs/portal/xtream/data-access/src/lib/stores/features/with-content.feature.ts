@@ -50,7 +50,6 @@ import {
 } from '../../xtream-state';
 import { readChannelNamesAhead } from '../../streaming-platforms.util';
 import { lacksAlsoInFrenchCategory } from './also-in-french-after-import';
-import { keepUnchangedRows } from './keep-unchanged-rows.util';
 import { readWithOneRetry } from './xtream-read-with-one-retry';
 
 /** The log line of a failed `reloadCachedContent` read, per type. */
@@ -2144,19 +2143,10 @@ export function withContent() {
                     if (!lists || !shouldPublish()) return;
                     const [live, vod, series] = lists;
                     patchState(store, {
-                        liveCategories: keepUnchangedRows(
-                            store.liveCategories(),
-                            live
-                        ),
-                        vodCategories: keepUnchangedRows(
-                            store.vodCategories(),
-                            vod
-                        ),
+                        liveCategories: live,
+                        vodCategories: vod,
                         vodCategoriesPlaylistId: ctx.playlistId,
-                        serialCategories: keepUnchangedRows(
-                            store.serialCategories(),
-                            series
-                        ),
+                        serialCategories: series,
                     });
                 },
 
@@ -2165,8 +2155,7 @@ export function withContent() {
                  * from the data source cache without touching the import
                  * bookkeeping. Used by the reload deferred past the initial
                  * hydration, the daily refresh, "French only", the Firebase
-                 * restore and the web catalog update. Rows read as they were
-                 * stay the ones shown (keepUnchangedRows). A failed read keeps the
+                 * restore and the web catalog update. A failed read keeps the
                  * type's rows on screen and its `ready` state, never rejects
                  * the promise, and is tried once more after
                  * RELOAD_RETRY_MS unless the account changed, is
@@ -2229,26 +2218,17 @@ export function withContent() {
                             return;
                         if (!rows || !isReady(type)) continue;
                         if (type === 'live') {
-                            const live = keepUnchangedRows(
-                                store.liveStreams(),
-                                rows as XtreamLiveStream[]
-                            );
+                            const live = rows as XtreamLiveStream[];
                             patchState(store, { liveStreams: live });
                             readChannelNamesAhead(live);
                         } else if (type === 'vod') {
                             patchState(store, {
-                                vodStreams: keepUnchangedRows(
-                                    store.vodStreams(),
-                                    rows as XtreamVodStream[]
-                                ),
+                                vodStreams: rows as XtreamVodStream[],
                                 vodStreamsPlaylistId: ctx.playlistId,
                             });
                         } else {
                             patchState(store, {
-                                serialStreams: keepUnchangedRows(
-                                    store.serialStreams(),
-                                    rows as XtreamSerieItem[]
-                                ),
+                                serialStreams: rows as XtreamSerieItem[],
                                 serialStreamsPlaylistId: ctx.playlistId,
                             });
                         }

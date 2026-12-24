@@ -1,26 +1,20 @@
 {
- "source": "51ecb9e0a3819bde05bde06b3e80b3333e606ffa",
+ "source": "5a980c0edba65eff9a5a0d249475247103559d8f",
  "lots": [
   "commit",
-  "with-content-live-read-ahead.spec.ts",
-  "with-content.completion.spec.ts",
-  "with-content.feature.connectivity-guard.spec.ts",
-  "with-content.feature.disabled-scope.spec.ts",
-  "with-content.feature.favorites.spec.ts",
-  "with-content.feature.import-phase.spec.ts",
-  "with-content.feature.leaving.spec.ts",
-  "with-content.feature.reload.spec.ts",
-  "with-content.feature.retry-kept.spec.ts",
-  "with-content.feature.spec.ts",
-  "with-content.feature.warm-reads.spec.ts",
-  "with-content.feature.warm-status.spec.ts",
-  "with-content.import-lifecycle.spec.ts",
-  "with-content.selection.spec.ts",
-  "xtream.store.spec.ts",
-  "pwa-xtream-catalog-cache.spec.ts",
-  "provider-catalog-now.spec.ts",
-  "xtream-daily-refresh.service.spec.ts",
-  "lot-relus.json"
+  "catalog-read-ahead.spec.ts",
+  "electron-xtream-data-source.delegation.spec.ts",
+  "electron-xtream-data-source.spec.ts",
+  "with-selection-merge-duplicates.spec.ts",
+  "streaming-platforms.util.spec.ts",
+  "with-selection-live-twins.spec.ts",
+  "content-title-display.util.spec.ts",
+  "trailing-country.util.spec.ts",
+  "xtream-merge-duplicates.spec.ts",
+  "xtream-catalog-facade.service.spec.ts",
+  "xtream-sheet-countries.spec.ts",
+  "dashboard-catalog-ahead.spec.ts",
+  "lot-avance2.json"
  ],
  "base": "cd726afb990067df3211892a840cbe0cb7eab505",
  "copie": null,
@@ -28,87 +22,98 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content-live-read-ahead.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.completion.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.connectivity-guard.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.disabled-scope.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.favorites.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.leaving.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.import-lifecycle.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.selection.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts",
-   "libs/services/src/lib/xtream-daily-refresh.service.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/streaming-platforms.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-sheet-countries.spec.ts",
+   "libs/shared/interfaces/src/lib/content-title-display.util.spec.ts",
+   "libs/shared/interfaces/src/lib/trailing-country.util.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts"
   ],
   "fausses": [
    {
-    "id": "relus-rien-garde",
+    "id": "avance2-pas-donnees",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
     ],
-    "tombe": "drops reads whose guard says no and publishes the others",
+    "tombe": "hands the visit its titles already worked out",
     "dit": ""
    },
    {
-    "id": "relus-titre-perime",
+    "id": "avance2-direct-oublie",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
     ],
-    "tombe": "drops reads whose guard says no and publishes the others",
+    "tombe": "leaves the click no title to read, and the same page",
     "dit": ""
    },
    {
-    "id": "relus-liste-plus-courte",
+    "id": "avance2-cles-oubliees",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
     ],
-    "tombe": "drops reads whose guard says no and publishes the others",
+    "tombe": "leaves the click no title to read, and the same page",
     "dit": ""
    },
    {
-    "id": "relus-decalee",
+    "id": "avance2-cles-toujours",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
     ],
-    "tombe": "drops reads whose guard says no and publishes the others",
+    "tombe": "reads no duplicate key for a screen that keeps them all",
     "dit": ""
    },
    {
-    "id": "relus-liste-neuve",
+    "id": "avance2-d-un-trait",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
     ],
-    "tombe": "drops reads whose guard says no and publishes the others",
+    "tombe": "gives the page back between two slices",
     "dit": ""
    },
    {
-    "id": "relus-films-republies",
+    "id": "avance2-pays-oublies",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
     ],
-    "tombe": "drops reads whose guard says no and publishes the others",
+    "tombe": "leaves the click no title to read, and the same page",
     "dit": ""
    },
    {
-    "id": "relus-categories-republiees",
+    "id": "avance2-pays-refaits",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts"
+     "libs/shared/interfaces/src/lib/content-title-display.util.spec.ts"
     ],
-    "tombe": "drops reads whose guard says no and publishes the others",
+    "tombe": "is the same set made ahead by slices",
+    "dit": ""
+   },
+   {
+    "id": "avance2-rien-donne-quand-meme",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+    ],
+    "tombe": "hands its rows over once read, never those it did not read",
     "dit": ""
    }
   ],
   "formes": [
-   "libs/portal/xtream/data-access/src/lib/stores/features/keep-unchanged-rows.util.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts"
+   "libs/portal/xtream/data-access/src/index.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts",
+   "libs/portal/xtream/data-access/src/lib/merge-duplicates-saved.util.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.ts",
+   "libs/shared/interfaces/src/lib/content-title-display.util.spec.ts",
+   "libs/shared/interfaces/src/lib/content-title-display.util.ts",
+   "libs/shared/interfaces/src/lib/trailing-country.util.ts"
   ]
  }
 }
