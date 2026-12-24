@@ -18,6 +18,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { phoneApp } from '@iptvnator/shared/interfaces';
 import { DialogShellComponent } from '../dialog-shell/dialog-shell.component';
 import { DialogFooterDirective } from '../dialog-shell/dialog-shell.directives';
+import { TrailerFrameAhead } from './trailer-frame-ahead';
 import {
     answeringEmbedUrl,
     onTrailerRefused,
@@ -36,7 +37,9 @@ export interface TrailerDialogData {
  * in the dialog shell: the heading names it, the frame fills the body and
  * the footer keeps a Close beside the header's. In the phone app, a trailer
  * YouTube refuses to a page closes the modal: the app opens it on YouTube, or
- * the title's other trailers when YouTube does not play it either.
+ * the title's other trailers when YouTube does not play it either. A player
+ * made ready while the pointer rested on the button (`TrailerFrameAhead`)
+ * takes the frame's place.
  */
 @Component({
     selector: 'app-trailer-dialog',
@@ -53,16 +56,18 @@ export interface TrailerDialogData {
                 'PORTALS.DETAIL.TRAILER_OF' | translate: { title: data.title }
             "
         >
-            <div class="trailer__frame">
-                <iframe
-                    #frame
-                    class="trailer__iframe"
-                    [src]="embedUrl"
-                    [title]="data.title"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    referrerpolicy="strict-origin-when-cross-origin"
-                    allowfullscreen
-                ></iframe>
+            <div #place class="trailer__frame">
+                @if (!ahead) {
+                    <iframe
+                        #frame
+                        class="trailer__iframe"
+                        [src]="embedUrl"
+                        [title]="data.title"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        referrerpolicy="strict-origin-when-cross-origin"
+                        allowfullscreen
+                    ></iframe>
+                }
             </div>
             <div appDialogFooter>
                 <button
@@ -114,16 +119,28 @@ export class TrailerDialogComponent {
                 : this.data.embedUrl
         )
     );
+    protected readonly ahead = inject(TrailerFrameAhead).take(
+        this.data.embedUrl
+    );
+    private readonly place =
+        viewChild.required<ElementRef<HTMLElement>>('place');
     private readonly frame =
         viewChild.required<ElementRef<HTMLIFrameElement>>('frame');
 
     constructor() {
+        const destroyRef = inject(DestroyRef);
+        const ahead = this.ahead;
+        if (ahead) {
+            afterNextRender(() =>
+                destroyRef.onDestroy(ahead.placeIn(this.place().nativeElement))
+            );
+            return;
+        }
         const app = this.app;
         if (!app) {
             return;
         }
         const dialog = inject(MatDialogRef);
-        const destroyRef = inject(DestroyRef);
         const translate = inject(TranslateService);
         afterNextRender(() => {
             const { embedUrl, title } = this.data;

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts
+index 7fa7d5b..9806949 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts
+@@ -194,7 +194,6 @@ export function followPcCatalogsUntil(
+     following.add(followed);
+     const stop = followPcCatalogs(async () => {
+         await refreshFollowedCatalogs(source, followed.values());
+-        await askMissingCatalogs(source, followed.values());
+     }, view);
+     try {
+         destroyRef.onDestroy(stop);

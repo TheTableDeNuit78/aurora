@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index e52e3e4..964462c 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -747,7 +747,7 @@ export function withContent() {
+                     };
+ 
+                     for (const entry of cachedEntries) {
+-                        if (types.length > 1 && !entry.content.length) {
++                        if (types.length > 9 && !entry.content.length) {
+                             missingLists.add(entry.type);
+                             nextLoadStates[entry.type] = 'idle';
+                             continue;

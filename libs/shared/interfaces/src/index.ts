@@ -14,6 +14,7 @@ export * from './lib/content-title-display.util';
 export * from './lib/card-title-translation.util';
 export * from './lib/trailing-country.util';
 export * from './lib/channel-frames.util';
+export * from './lib/channel-quality.util';
 export * from './lib/content-metadata.interface';
 export * from './lib/dev-logger.util';
 export * from './lib/download-metadata.interface';
@@ -156,6 +157,7 @@ export * from './lib/phone-app';
 export * from './lib/phone-app-back';
 export * from './lib/phone-app-film';
 export * from './lib/phone-app-place';
+export * from './lib/keep-scroll-on-back';
 export * from './lib/phone-network';
 
 export * from './lib/playlist-source-identity.util';

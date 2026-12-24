@@ -38,6 +38,17 @@ describe('mergeStalkerInfoWithTmdb', () => {
         },
     };
 
+    it("keeps the portal's text ahead of one in the title's own language only", () => {
+        const read = (description: string) =>
+            mergeStalkerInfoWithTmdb(
+                { ...providerStalkerInfo, description },
+                { ...tmdbMovieRu, aurora_original_overview: true },
+                'movie'
+            ).description;
+        expect(read('Le texte du portail')).toBe('Le texte du portail');
+        expect(read('')).toBe('Описание из TMDB');
+    });
+
     it('prefers TMDB editorial fields and attaches cast/backdrop', () => {
         const merged = mergeStalkerInfoWithTmdb(
             providerStalkerInfo,

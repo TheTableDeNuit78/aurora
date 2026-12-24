@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts
+index 7fa7d5b..e257f32 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts
+@@ -128,7 +128,7 @@ export async function askMissingCatalogs(
+         for (const store of lacking()) {
+             if (
+                 store.playlistId() === account &&
+-                (asksCatalogAgain(store) || hasListOnScreen(source, store))
++                true
+             ) {
+                 void store.retryContentInitialization?.();
+             }

@@ -269,7 +269,14 @@ describe('SearchResultsComponent in-portal result window', () => {
         component.onResultsNearEnd();
         expect(component.visibleInPortalResults()).toHaveLength(130);
 
-        // A replaced result set resets the window to the first chunk.
+        // The same question answered again (Back, the catalog refreshed)
+        // keeps the window: the list never shortens under the reader
+        // (DEFAUT-RECHERCHE-PLACE).
+        store.searchResults.set([...items]);
+        expect(component.visibleInPortalResults()).toHaveLength(130);
+
+        // Another question's answer resets it to the first chunk.
+        store.searchTerm.set('item');
         store.searchResults.set(items.slice(0, 90));
         expect(component.visibleInPortalResults()).toHaveLength(60);
         expect(component.hasMoreSearchResults()).toBe(true);

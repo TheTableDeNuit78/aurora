@@ -87,6 +87,15 @@ class Provider {
     });
 }
 
+/** A panel that answers a film's address by a redirect to `place`. */
+function leadTo(place: string): Provider['instead'] {
+    return (req, res) => {
+        if (req.url !== '/film.mkv') return false;
+        res.writeHead(302, { Location: place }).end();
+        return true;
+    };
+}
+
 interface Answer {
     readonly status: number;
     readonly headers: IncomingHttpHeaders;
@@ -214,24 +223,92 @@ describe('what a relayed film keeps of its two ends', () => {
             expect(provider.asked.map((asked) => asked.beside)).toEqual([0, 0]);
         });
 
-        it('follows a redirect once for a run, again for the next', async () => {
-            provider.instead = (req, res) => {
-                if (req.url !== '/film.mkv') return false;
-                res.writeHead(302, { Location: '/token/film.mkv' }).end();
-                return true;
-            };
-            const paths = () => provider.asked.map((asked) => asked.path);
+        /** A start of ffmpeg at `from`: the addresses it asked the provider. */
+        async function startAt(from: number): Promise<string[]> {
+            provider.asked = [];
+            const road = base + sources.road(filmUrl).path;
+            const { body } = await read(road, { Range: `bytes=${from}-` }, 999);
+            const same = provider.film.subarray(from, from + body.length);
+            expect(body.equals(same)).toBe(true);
+            return provider.asked.map((asked) => asked.path);
+        }
+
+        it('follows a redirect once for a film, again once it is forgotten', async () => {
+            provider.instead = leadTo('/token/film.mkv');
             const road = base + sources.road(filmUrl).path;
             await read(road, { Range: 'bytes=300000-' }, 1000);
             await read(road, { Range: 'bytes=200000-' }, 1000);
-            expect(paths()).toEqual([
+            expect(provider.asked.map((asked) => asked.path)).toEqual([
                 '/film.mkv',
                 '/token/film.mkv',
                 '/token/film.mkv',
             ]);
-            const next = base + sources.road(filmUrl).path;
-            await read(next, { Range: 'bytes=100000-' }, 1000);
-            expect(paths().slice(3)).toEqual(['/film.mkv', '/token/film.mkv']);
+            expect(await startAt(100_000)).toEqual(['/token/film.mkv']);
+            sources.forget(filmUrl);
+            const again = ['/film.mkv', '/token/film.mkv'];
+            expect(await startAt(100_000)).toEqual(again);
+        });
+
+        it.each<[string, (res: ServerResponse) => unknown]>([
+            ['refuses', (res) => res.writeHead(403).end('no')],
+            ['says nothing', () => undefined],
+            [
+                'gives another film',
+                (res) =>
+                    res
+                        .writeHead(206, {
+                            'Content-Range': 'bytes 200000-699999/700000',
+                        })
+                        .end('another'),
+            ],
+        ])(
+            "asks the film's address again, for good, when the one it led to %s",
+            async (_what, gone) => {
+                sources = new RelaySources(undefined, 0, [10, 20], 200);
+                provider.instead = leadTo('/token/film.mkv');
+                await startAt(300_000);
+                const elsewhere = leadTo('/other/film.mkv');
+                provider.instead = (req, res) => {
+                    if (req.url !== '/token/film.mkv')
+                        return elsewhere(req, res);
+                    gone(res);
+                    return true;
+                };
+                const again = ['/film.mkv', '/other/film.mkv'];
+                const met = await startAt(200_000);
+                expect(met).toEqual(['/token/film.mkv', ...again]);
+                expect(provider.asked[2].beside).toBe(0);
+                expect(await startAt(100_000)).toEqual(again);
+            }
+        );
+
+        it('keeps where the film is when ffmpeg leaves before the answer', async () => {
+            const led = leadTo('/token/film.mkv');
+            provider.instead = led;
+            await startAt(300_000);
+            const left = new Promise((closed) => {
+                provider.instead = (_req, res) => !!res.once('close', closed);
+            });
+            provider.asked = [];
+            const leaving = get(base + sources.road(filmUrl).path, {
+                headers: { Range: 'bytes=200000-' },
+                agent: false,
+            }).on('error', () => undefined);
+            while (provider.asked.length === 0)
+                await new Promise((wait) => setTimeout(wait, 5));
+            leaving.destroy();
+            await left;
+            provider.instead = led;
+            expect(await startAt(100_000)).toEqual(['/token/film.mkv']);
+        });
+
+        it("asks the film's address each time while its length is unknown", async () => {
+            const led = leadTo('/token/film.mkv');
+            provider.instead = (req, res) =>
+                led(req, res) || !!res.writeHead(200).end(provider.film);
+            const each = ['/film.mkv', '/token/film.mkv'];
+            expect(await startAt(0)).toEqual(each);
+            expect(await startAt(0)).toEqual(each);
         });
 
         it('hands on a refusal as it is, and keeps nothing of it', async () => {
@@ -414,14 +491,17 @@ describe('what a relayed film keeps of its two ends', () => {
             if (folder) rmSync(folder, { recursive: true, force: true });
         });
 
+        /** Long enough, on any machine, for ffmpeg to jump and a film to answer. */
+        const unhurried = () =>
+            new RelaySources(undefined, 3000, undefined, 9000);
+
         /** The listing, then each start: what each asked, and its bytes. */
         async function play(url: string, starts: number[], kept: boolean) {
             provider.film = url.endsWith('.mp4') ? mp4 : film;
             const relay = new AudioRelayServer({
                 binary: () => FFMPEG,
                 everyAudioTrack: true,
-                // Long enough for ffmpeg to jump first, on any machine.
-                ...(kept ? { sources: new RelaySources(undefined, 3000) } : {}),
+                ...(kept ? { sources: unhurried() } : {}),
             });
             const asked: number[][] = [];
             const bodies: Buffer[] = [];
@@ -458,6 +538,17 @@ describe('what a relayed film keeps of its two ends', () => {
             expect(before.asked[1].length).toBeGreaterThanOrEqual(3);
             expect(now.asked.map((from) => from.length)).toEqual([
                 before.asked[0].length,
+                2,
+                1,
+            ]);
+            // A panel that leads elsewhere is asked where once, at the listing.
+            provider.instead = leadTo('/token/film.mkv');
+            const led = await play(filmUrl, [40, 20], true);
+            led.bodies.forEach((body, run) =>
+                expect(body.equals(before.bodies[run])).toBe(true)
+            );
+            expect(led.asked.map((from) => from.length)).toEqual([
+                before.asked[0].length + 1,
                 2,
                 1,
             ]);

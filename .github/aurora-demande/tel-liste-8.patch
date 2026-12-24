@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index e52e3e4..7ef2869 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -1173,7 +1173,7 @@ export function withContent() {
+                     importTypes.filter(
+                         (type) =>
+                             isReady(type) &&
+-                            (initialized ||
++                            (false ||
+                                 (failure?.playlistId === ctx.playlistId &&
+                                     failure.types.has(type)))
+                     )

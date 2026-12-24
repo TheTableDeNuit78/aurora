@@ -1,287 +1,1513 @@
-diff --git a/tools/aurora-speed/measure-defile.cjs b/tools/aurora-speed/measure-defile.cjs
-index bafaac81..075c69d4 100644
---- a/tools/aurora-speed/measure-defile.cjs
-+++ b/tools/aurora-speed/measure-defile.cjs
-@@ -217,11 +217,10 @@ async function etapes(page, sortie) {
-     await page
-         .screenshot({ path: sortie.replace(/\.json$/, '.png') })
-         .catch(() => undefined);
--    return [{ ecran: ECRAN, tour: 1, ...r }];
-+    return r;
- }
- 
--/** L'exe ouvert par pass.sh, l'intro finie : `faire` rend ses étapes, écrites pour check-speed-locks.mjs ; puis l'exe se ferme. */
--async function mesurer(port, sortie, sansAnimations, faire, ecran) {
-+async function mesurer(port, sortie, sansAnimations) {
-     const { chromium } = require('@playwright/test');
-     let nav = null;
-     for (let i = 0; i < 240 && !nav; i++)
-@@ -238,7 +237,7 @@ async function mesurer(port, sortie, sansAnimations, faire, ecran) {
-         if (!page) await pause(250);
-     }
-     const resultat = { debut: new Date().toISOString(), etapes: [] };
--    let lues;
-+    let r;
-     try {
-         if (!page) throw new Error('aucune page file:// de l’app');
-         if (sansAnimations)
-@@ -256,50 +255,36 @@ async function mesurer(port, sortie, sansAnimations, faire, ecran) {
-             hauteur: innerHeight,
-             dpr: devicePixelRatio,
-         }));
--        lues = await faire(page, sortie);
-+        r = await etapes(page, sortie);
-     } catch (e) {
--        const erreur = String(e.message).split('\n')[0].slice(0, 200);
--        lues = [{ ecran, tour: 1, erreur }];
-+        r = { erreur: String(e.message).split('\n')[0].slice(0, 200) };
-         await page
-             ?.screenshot({ path: sortie.replace(/\.json$/, '-arret.png') })
-             .catch(() => undefined);
-     }
--    resultat.etapes = lues;
--    for (const e of lues) console.log(JSON.stringify(e));
-+    resultat.etapes.push({ ecran: ECRAN, tour: 1, ...r });
-+    console.log(JSON.stringify(resultat.etapes[0]));
-     resultat.fin = new Date().toISOString();
-     fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
-     // Le code AVANT de fermer : la connexion coupée laisse la promesse sans réponse, et node rendrait 0.
--    process.exitCode = lues.some((e) => e.erreur) ? 1 : 0;
-+    process.exitCode = r.erreur ? 1 : 0;
-     const cdp = await nav.newBrowserCDPSession();
-     await cdp.send('Browser.close').catch(() => undefined);
-     process.exit();
- }
- 
--/** La ligne de commande d'une sonde bâtie sur cette charpente (measure-premier-clic.cjs aussi). */
--function lancer(faire, ecran) {
-+module.exports = { ECRAN, MORCEAUX_AU_MOINS, compterLesTravaux, resumer };
-+
-+if (require.main === module) {
-     const [port, sortie, option] = process.argv.slice(2);
-     if (!port || !sortie) {
-         console.error(
--            'usage : node <la sonde> <port> <sortie.json> [--sans-animations]'
-+            'usage : node measure-defile.cjs <port> <sortie.json> [--sans-animations]'
-         );
-         process.exit(2);
-     }
--    const sansAnimations = option === '--sans-animations';
--    mesurer(port, sortie, sansAnimations, faire, ecran).catch((e) => {
-+    mesurer(port, sortie, option === '--sans-animations').catch((e) => {
-         console.error('ERREUR', e.message);
-         process.exit(1);
-     });
- }
--
--module.exports = {
--    ECRAN,
--    MORCEAUX_AU_MOINS,
--    auDixieme,
--    compterLesTravaux,
--    lancer,
--    milieu,
--    pause,
--    resumer,
+diff --git a/apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts b/apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts
+index 45942aec..aa87521b 100644
+--- a/apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts
+@@ -23,14 +23,10 @@ import { MOCK_SERVER } from './xtream-series-playback.fixture';
+  * aurora-telephone-categories-gerer.e2e.ts. Données synthétiques.
+  */
+ const PORTAL = { id: 'phone-portal-down', title: 'Phone portal down' };
+-/** Le même, dont le PC n'a encore posé aucune liste. */
+-const SANS_LISTE = {
+-    id: 'phone-portal-down-late',
+-    title: 'Phone portal down, lists late',
 -};
--
--if (require.main === module) lancer(etapes, ECRAN);
-diff --git a/tools/aurora-speed/measure-defile.test.cjs b/tools/aurora-speed/measure-defile.test.cjs
-index a57c2254..5f18e84a 100644
---- a/tools/aurora-speed/measure-defile.test.cjs
-+++ b/tools/aurora-speed/measure-defile.test.cjs
-@@ -6,10 +6,6 @@ const assert = require('node:assert/strict');
- const path = require('node:path');
- const test = require('node:test');
- const { resumer, MORCEAUX_AU_MOINS } = require('./measure-defile.cjs');
--const {
--    resumerClic,
--    resumerRelectures,
--} = require('./measure-premier-clic.cjs');
- const {
-     FLUX,
-     MORCEAUX,
-@@ -72,47 +68,6 @@ test('une chaîne arrêtée en route est une erreur, pas un bon temps', () => {
+ const ACCOUNT = { username: 'user1', password: 'pass1' };
+ const CODE = 'phone-portal-down-code';
+ const TELEPHONE = { width: 390, height: 844 };
++const CATALOG = `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/catalog/${PORTAL.id}`;
+ const PORT = new URL(AURORA_STORAGE_BACKEND_URL).port;
+ /** Ce que le PC répond quand le fournisseur ne laisse entrer personne. */
+ const PANNE = {
+@@ -43,11 +39,7 @@ const CHAINES = ['Synthetic News', 'Synthetic Sport'];
+ const FILMS = ['Synthetic Film A', 'Synthetic Film B'];
+ 
+ /** Un catalogue comme le PC le pose : ses ids, une catégorie, ses titres. */
+-function pcCatalog(
+-    type: 'live' | 'movie',
+-    titles: readonly string[],
+-    portal: typeof PORTAL
+-) {
++function pcCatalog(type: 'live' | 'movie', titles: readonly string[]) {
+     return {
+         version: `down-${type}`,
+         type,
+@@ -55,7 +47,7 @@ function pcCatalog(
+             {
+                 id: 7,
+                 name: type === 'live' ? 'FR | Infos' : 'FR | Action',
+-                playlist_id: portal.id,
++                playlist_id: PORTAL.id,
+                 type: type === 'live' ? 'live' : 'movies',
+                 xtream_id: 301,
+                 hidden: false,
+@@ -85,45 +77,33 @@ function pcCatalog(
+ async function putCatalog(
+     request: APIRequestContext,
+     type: 'live' | 'movie',
+-    titles: readonly string[],
+-    portal = PORTAL
++    titles: readonly string[]
+ ): Promise<void> {
+     const { instanceId } = await (
+         await request.get(`${AURORA_STORAGE_BACKEND_URL}/v1/instance`)
+     ).json();
+-    const catalog = `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/catalog/${portal.id}`;
+-    const put = await request.put(`${catalog}/${type}`, {
++    const put = await request.put(`${CATALOG}/${type}`, {
+         headers: {
+             'x-aurora-mirror': '1',
+             'x-iptvnator-instance-id': instanceId,
+             'content-type': 'application/json',
+             'content-encoding': 'gzip',
+         },
+-        data: gzipSync(JSON.stringify(pcCatalog(type, titles, portal))),
++        data: gzipSync(JSON.stringify(pcCatalog(type, titles))),
+     });
+     expect(put.status()).toBe(204);
+ }
+ 
+-async function seedPortal(
+-    request: APIRequestContext,
+-    portal = PORTAL
+-): Promise<void> {
++async function seedPortal(request: APIRequestContext): Promise<void> {
+     await request.delete(
+-        `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${portal.id}`
+-    );
+-    // Le PC oublie les listes d'un compte effacé quand on les redemande
+-    // (`aurora-catalog-router.ts`) : sinon un essai rejoué retrouve celles
+-    // du premier passage.
+-    const oubliees = await request.get(
+-        `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/catalog/${portal.id}`
++        `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
      );
+-    expect(oubliees.status()).toBe(404);
+     const created = await request.put(
+-        `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${portal.id}`,
++        `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`,
+         {
+             data: {
+-                _id: portal.id,
+-                title: portal.title,
++                _id: PORTAL.id,
++                title: PORTAL.title,
+                 serverUrl: MOCK_SERVER,
+                 ...ACCOUNT,
+             },
+@@ -136,11 +116,9 @@ async function seedPortal(
+  * Un téléphone servi par le PC ; le fournisseur en panne : chaque requête
+  * Xtream reçoit la réponse du PC qui le dit. Les requêtes vues sont comptées.
+  */
+-async function newPhoneProviderDown(browser: Browser): Promise<{
+-    page: Page;
+-    xtream: string[];
+-    fournisseur: { enPanne: boolean };
+-}> {
++async function newPhoneProviderDown(
++    browser: Browser
++): Promise<{ page: Page; xtream: string[] }> {
+     const context = await browser.newContext({
+         serviceWorkers: 'block',
+         viewport: TELEPHONE,
+@@ -158,21 +136,18 @@ async function newPhoneProviderDown(browser: Browser): Promise<{
+     // Rien vers Internet : ni TMDB ni affiches.
+     await page.route('https://**', (route) => route.abort());
+     const xtream: string[] = [];
+-    const fournisseur = { enPanne: true };
+     await page.route(
+         (url) => url.port === PORT && url.pathname === '/xtream',
+         (route) => {
+             xtream.push(
+                 new URL(route.request().url()).searchParams.get('action') ?? ''
+             );
+-            return fournisseur.enPanne
+-                ? route.fulfill({ json: PANNE })
+-                : route.continue();
++            return route.fulfill({ json: PANNE });
+         }
+     );
+     await page.goto(`/#c=${CODE}`);
+     await expect.poll(() => new URL(page.url()).hash).toBe('');
+-    return { page, xtream, fournisseur };
++    return { page, xtream };
+ }
+ 
+ /** L'écran tel quel ; une page déjà fermée ne fait pas tomber l'essai. */
+@@ -302,96 +277,4 @@ test.describe('@telephone le portail indisponible : le catalogue du PC reste aff
+             await page.context().close();
+         }
+     });
+-
+-    /**
+-     * DEFAUT-TEL-LISTE-DU-PC-JAMAIS-REPRISE-F3 (24 déc. 2026) : le fournisseur
+-     * en panne et rien encore du PC, le téléphone montre son erreur ; la liste
+-     * du PC arrive ensuite. Avant, « rien » était gardé toute la séance :
+-     * l'erreur restait, « Réessayer » compris.
+-     */
+-    test('la liste du PC arrivée après l’erreur est prise toute seule, dans Direct puis dans Films', async ({
+-        browser,
+-        request,
+-    }) => {
+-        test.setTimeout(150_000);
+-        await seedPortal(request, SANS_LISTE);
+-        const { page, xtream, fournisseur } =
+-            await newPhoneProviderDown(browser);
+-        const tuiles = page.locator(
+-            'app-grid-list#live-channel-tiles mat-card.grid-card--tile'
+-        );
+-        const cartes = page.locator(
+-            'app-grid-list .grid-list__grid > mat-card'
+-        );
+-        try {
+-            await test.step('sans liste, Direct dit que le portail est indisponible', async () => {
+-                await page.goto(`/workspace/xtreams/${SANS_LISTE.id}/live`);
+-                await expect(
+-                    page.locator('app-playlist-error-view')
+-                ).toContainText('Portal unavailable', { timeout: 30_000 });
+-                await capture(page, 'direct-sans-liste.png');
+-            });
+-
+-            await test.step('la liste de Direct arrive : ses chaînes viennent seules', async () => {
+-                await putCatalog(request, 'live', CHAINES, SANS_LISTE);
+-                try {
+-                    // Un passage toutes les 15 s, puis l'état du fournisseur.
+-                    await expect(tuiles).toHaveCount(CHAINES.length, {
+-                        timeout: 25_000,
+-                    });
+-                } finally {
+-                    await capture(page, 'direct-liste-arrivee.png');
+-                }
+-                await expect(
+-                    page.locator('app-playlist-error-view')
+-                ).toHaveCount(0);
+-            });
+-
+-            await test.step('Films, encore sans liste, prend la sienne de même', async () => {
+-                await page.getByTestId('bottom-tab-movies').tap();
+-                await expect(page).toHaveURL(/\/vod/);
+-                await expect(tuiles).toHaveCount(0);
+-                await expect(cartes).toHaveCount(0);
+-                await capture(page, 'films-sans-liste.png');
+-                await putCatalog(request, 'movie', FILMS, SANS_LISTE);
+-                try {
+-                    await expect(cartes).toHaveCount(FILMS.length, {
+-                        timeout: 25_000,
+-                    });
+-                } finally {
+-                    await capture(page, 'films-liste-arrivee.png');
+-                }
+-            });
+-            // Tout vient du PC : aucune liste demandée au fournisseur.
+-            expect(
+-                xtream.filter((action) => /_streams|_categories/.test(action))
+-            ).toEqual([]);
+-
+-            // DEFAUT-FILMS-VIDE-AU-RETOUR-D-INTERNET-F3 : une section jamais
+-            // lue restait vide, le fournisseur revenu et « Check again » dit.
+-            await test.step('le fournisseur revenu, Séries se charge', async () => {
+-                const bandeau = page.getByTestId('xtream-offline-warning');
+-                await page.getByTestId('bottom-tab-series').tap();
+-                await expect(page).toHaveURL(/\/series/);
+-                await expect(bandeau).toBeVisible();
+-                await expect(cartes).toHaveCount(0);
+-                fournisseur.enPanne = false;
+-                await bandeau.getByRole('button').tap();
+-                await expect(bandeau).toHaveCount(0);
+-                try {
+-                    await expect(cartes.first()).toBeVisible({
+-                        timeout: 25_000,
+-                    });
+-                } finally {
+-                    await capture(page, 'series-fournisseur-revenu.png');
+-                }
+-                expect(xtream).toContain('get_series');
+-                // Ce que le PC a donné reste, sans être redemandé.
+-                expect(xtream).not.toContain('get_live_streams');
+-                expect(xtream).not.toContain('get_vod_streams');
+-            });
+-        } finally {
+-            await page.context().close();
+-        }
+-    });
+ });
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts
+index cdb4ea59..6df3401a 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts
+@@ -1,5 +1,4 @@
+ import type { DestroyRef } from '@angular/core';
+-import type { XtreamOpenCatalog } from '@iptvnator/services';
+ import type {
+     AuroraCatalog,
+     AuroraCatalogType,
+@@ -7,7 +6,6 @@ import type {
+ } from '@iptvnator/shared/interfaces';
+ import { toPwaCatalogLists } from './pwa-catalog-cache';
+ import {
+-    askMissingCatalogs,
+     followPcCatalogs,
+     followPcCatalogsUntil,
+     PWA_CATALOG_FOLLOW_GAP_MS,
+@@ -51,11 +49,6 @@ interface FakeSource extends PcCatalogFollowSource {
+         Promise<void>,
+         [string, AuroraCatalogType, string, string]
+     >;
+-    readonly forgetMissingLists: jest.Mock<void, [string]>;
+-    readonly openAuroraCatalog: jest.Mock<
+-        Promise<boolean>,
+-        [string, AuroraCatalogType, string]
+-    >;
+ }
+ 
+ function fakeSource(): FakeSource {
+@@ -65,13 +58,6 @@ function fakeSource(): FakeSource {
+             Promise<void>,
+             [string, AuroraCatalogType, string, string]
+         >(() => Promise.resolve()),
+-        contentCache: new Map(),
+-        openCatalogs: new Set<XtreamOpenCatalog>(),
+-        forgetMissingLists: jest.fn<void, [string]>(),
+-        openAuroraCatalog: jest.fn<
+-            Promise<boolean>,
+-            [string, AuroraCatalogType, string]
+-        >(() => Promise.resolve(false)),
+     };
+ }
+ 
+@@ -87,7 +73,7 @@ const followedOf = (
+ 
+ /** Lets the pass in flight settle (its `finally`). */
+ async function settle(): Promise<void> {
+-    for (let turn = 0; turn < 20; turn++) await Promise.resolve();
++    for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+ }
+ 
+ describe('refreshFollowedCatalogs', () => {
+@@ -154,218 +140,6 @@ describe('refreshFollowedCatalogs', () => {
+     });
  });
  
--// La sonde du premier clic sur Films (measure-premier-clic.cjs), bâtie sur la même charpente.
--test('le premier clic : la 1re affiche, les cinq, et les images de la page vide', () => {
--    const image = (t, films, cartes, cinqAffiches) => ({
--        t,
--        films,
--        cartes,
--        cinqAffiches,
--    });
--    const images = [
--        image(8, false, false, false),
--        image(60, true, false, false),
--        image(100, true, false, false),
--        image(140.4, true, true, false),
--        image(171.6, true, true, true),
--    ];
--    assert.deepEqual(resumerClic(images), {
--        contenu: 140,
--        complet: 172,
--        vides: 2,
--    });
--    assert.match(resumerClic(images.slice(0, 4)).erreur, /jamais cinq/);
--    assert.match(resumerClic(images.slice(0, 3)).erreur, /jamais cinq/);
--});
+-/**
+- * DEFAUT-TEL-LISTE-DU-PC-JAMAIS-REPRISE-F3 (24 Dec 2026): the provider down
+- * and nothing from the PC yet, the phone kept its error for the session, the
+- * PC's lists come in between included.
+- */
+-describe('askMissingCatalogs', () => {
+-    interface PageState {
+-        account: string | null;
+-        blocked: boolean;
+-        reason: string | null;
+-        initialized: boolean;
+-        portal: string;
+-        section: 'live' | 'vod' | 'series' | 'search' | null;
+-        states: Record<'live' | 'vod' | 'series', string>;
+-    }
 -
--test('une liste relue : le milieu des relectures, et jamais celle qui n’a pas eu lieu', () => {
--    const repos = { image: 6.94, travail: 60 };
--    const relues = [84, 71, 70, 72].map((ms) => ({ image: ms, travail: 270 }));
--    assert.deepEqual(resumerRelectures([repos, ...relues]), {
--        image: 71.5,
--        repos: 6.9,
--        chacune: [84, 71, 70, 72],
--        travail: 270,
--    });
--    const morte = { image: 7, travail: 62 };
--    assert.match(
--        resumerRelectures([repos, ...relues.slice(1), morte]).erreur,
--        /3 relectures vues sur 4/
+-    /** An open page; blocked by a provider out of reach unless told. */
+-    function page(over: Partial<PageState> = {}) {
+-        const state: PageState = {
+-            account: 'acc-1',
+-            blocked: true,
+-            reason: 'unavailable',
+-            initialized: false,
+-            portal: 'unavailable',
+-            section: 'live',
+-            states: { live: 'idle', vod: 'idle', series: 'idle' },
+-            ...over,
+-        };
+-        const retry = jest.fn(() => Promise.resolve());
+-        const store: XtreamOpenCatalog = {
+-            playlistId: () => state.account,
+-            updatePlaylist: jest.fn(),
+-            reloadCategories: jest.fn(() => Promise.resolve()),
+-            reloadCachedContent: jest.fn(() => Promise.resolve()),
+-            isContentBlocked: () => state.blocked,
+-            contentInitBlockReason: () => state.reason,
+-            retryContentInitialization: retry,
+-            isContentInitialized: () => state.initialized,
+-            portalStatus: () => state.portal,
+-            openScope: () => state.section,
+-            contentLoadStateByType: () => state.states,
+-        };
+-        return { state, retry, store };
+-    }
+-
+-    function sourceWith(...pages: { store: XtreamOpenCatalog }[]): FakeSource {
+-        const source = fakeSource();
+-        for (const { store } of pages) source.openCatalogs.add(store);
+-        return source;
+-    }
+-
+-    it.each(['error', 'unavailable', null])(
+-        'the page blocked (%s) and two lists come: looked for anew, then one try again',
+-        async (reason) => {
+-            const open = page({ reason });
+-            const source = sourceWith(open);
+-            source.openAuroraCatalog.mockResolvedValue(true);
+-
+-            await askMissingCatalogs(
+-                source,
+-                followedOf('live', 'movie').values()
+-            );
+-
+-            expect(source.forgetMissingLists.mock.calls).toEqual([['acc-1']]);
+-            expect(source.openAuroraCatalog.mock.calls).toEqual([
+-                ['acc-1', 'live', URL_OF('live')],
+-                ['acc-1', 'movie', URL_OF('movie')],
+-            ]);
+-            // Forgotten first: else « nothing » is what is read again.
+-            expect(
+-                source.forgetMissingLists.mock.invocationCallOrder[0]
+-            ).toBeLessThan(
+-                source.openAuroraCatalog.mock.invocationCallOrder[0]
+-            );
+-            expect(open.retry).toHaveBeenCalledTimes(1);
+-        }
 -    );
--    assert.match(resumerRelectures([repos]).erreur, /0 relectures vues sur 0/);
+-
+-    it('nothing came: the PC asked, the provider left alone', async () => {
+-        const open = page();
+-        const source = sourceWith(open);
+-
+-        await askMissingCatalogs(source, followedOf('live').values());
+-
+-        expect(source.openAuroraCatalog).toHaveBeenCalledTimes(1);
+-        expect(open.retry).not.toHaveBeenCalled();
+-    });
+-
+-    it('only the lists missing, only of the account that lacks them', async () => {
+-        const open = page();
+-        const other = page({ account: 'acc-2', blocked: false });
+-        const source = sourceWith(open, other);
+-        source.contentCache.set('acc-1-live-content', []);
+-        source.openAuroraCatalog.mockResolvedValue(true);
+-        const followed = followedOf('live', 'movie');
+-        followed.set('acc-2-movie', {
+-            playlistId: 'acc-2',
+-            type: 'movie',
+-            url: 'http://pc.test:4334/api/v1/aurora/catalog/acc-2/movie',
+-        });
+-
+-        await askMissingCatalogs(source, followed.values());
+-
+-        expect(source.openAuroraCatalog.mock.calls).toEqual([
+-            ['acc-1', 'movie', URL_OF('movie')],
+-        ]);
+-        expect(open.retry).toHaveBeenCalledTimes(1);
+-        expect(other.retry).not.toHaveBeenCalled();
+-    });
+-
+-    it.each<[string, Partial<PageState>]>([
+-        ['an expired account', { reason: 'expired' }],
+-        ['an import cancelled', { reason: 'cancelled' }],
+-        ['a load on its way', { blocked: false }],
+-        [
+-            'its section shown',
+-            {
+-                blocked: false,
+-                initialized: true,
+-                states: { live: 'ready', vod: 'idle', series: 'idle' },
+-            },
+-        ],
+-        [
+-            'a provider that answers',
+-            { blocked: false, initialized: true, portal: 'active' },
+-        ],
+-        ['no account', { account: null }],
+-    ])('%s: nothing asked', async (_, over) => {
+-        const open = page(over);
+-        const source = sourceWith(open);
+-        source.openAuroraCatalog.mockResolvedValue(true);
+-
+-        await askMissingCatalogs(source, followedOf('live', 'movie').values());
+-
+-        expect(source.forgetMissingLists).not.toHaveBeenCalled();
+-        expect(source.openAuroraCatalog).not.toHaveBeenCalled();
+-        expect(open.retry).not.toHaveBeenCalled();
+-    });
+-
+-    it("Direct shown from the PC's list, Films still without its own: tried once it comes, never for another", async () => {
+-        const open = page({
+-            blocked: false,
+-            reason: null,
+-            initialized: true,
+-            section: 'vod',
+-            states: { live: 'ready', vod: 'loading', series: 'idle' },
+-        });
+-        const source = sourceWith(open);
+-        const onThePc = new Set<AuroraCatalogType>(['series']);
+-        source.openAuroraCatalog.mockImplementation((account, type) => {
+-            if (!onThePc.has(type)) return Promise.resolve(false);
+-            source.contentCache.set(`${account}-${type}-content`, []);
+-            return Promise.resolve(true);
+-        });
+-        const followed = followedOf('movie', 'series');
+-
+-        // Séries alone: a try would find no film, and block Direct too.
+-        await askMissingCatalogs(source, followed.values());
+-        expect(source.openAuroraCatalog).toHaveBeenCalledTimes(2);
+-        expect(open.retry).not.toHaveBeenCalled();
+-
+-        onThePc.add('movie');
+-        await askMissingCatalogs(source, followed.values());
+-        expect(open.retry).toHaveBeenCalledTimes(1);
+-    });
+-
+-    it.each(['search', null] as const)(
+-        'a page that reads every list (%s): tried once for the one that comes, then left alone',
+-        async (section) => {
+-            const open = page({
+-                blocked: false,
+-                reason: null,
+-                initialized: true,
+-                section,
+-                states: { live: 'ready', vod: 'idle', series: 'idle' },
+-            });
+-            const source = sourceWith(open);
+-            source.openAuroraCatalog.mockImplementation((account, type) => {
+-                if (type !== 'movie') return Promise.resolve(false);
+-                source.contentCache.set(`${account}-movie-content`, []);
+-                return Promise.resolve(true);
+-            });
+-            open.retry.mockImplementation(() => {
+-                open.state.states = { ...open.state.states, vod: 'ready' };
+-                return Promise.resolve();
+-            });
+-            const followed = followedOf('movie', 'series');
+-
+-            await askMissingCatalogs(source, followed.values());
+-            expect(open.retry).toHaveBeenCalledTimes(1);
+-            await askMissingCatalogs(source, followed.values());
+-            expect(open.retry).toHaveBeenCalledTimes(1);
+-        }
+-    );
+-
+-    it.each<[string, (state: PageState) => void]>([
+-        ['the account left', (state) => (state.account = 'acc-2')],
+-        ['its lists shown', (state) => (state.blocked = false)],
+-    ])('%s while the PC answered: no try again', async (_, change) => {
+-        const open = page();
+-        const source = sourceWith(open);
+-        source.openAuroraCatalog.mockImplementation(() => {
+-            change(open.state);
+-            return Promise.resolve(true);
+-        });
+-
+-        await askMissingCatalogs(source, followedOf('live').values());
+-
+-        expect(open.retry).not.toHaveBeenCalled();
+-    });
 -});
 -
- test('la liste d’une chaîne : trois morceaux à l’ouverture, puis elle glisse', () => {
-     const morceaux = (age) => listeDe(age, '12').match(/^m-.*$/gm);
-     assert.deepEqual(morceaux(0), [
-diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
-index 7b5aff14..6faace13 100644
---- a/tools/aurora-speed/run-speed-locks.sh
-+++ b/tools/aurora-speed/run-speed-locks.sh
-@@ -13,7 +13,7 @@
- # 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
- # Nouveautés at its end). One heavy command at a time.
- # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
--# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, fiches, direct, chaine, defile, premier-clic, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
-+# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, fiches, direct, chaine, defile, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
- # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
- # Usage: bash tools/aurora-speed/run-speed-locks.sh [--parties=<a,b,…>] [exe dir] [name]   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-<name>/
- # Exit: check-speed-locks.mjs's (0 pass, 1 a lock fell, 3 machine loaded or the window changed between passes: run again), on the screens then on Series first, else the sound's when the screens held (1 a
-@@ -23,7 +23,7 @@
- # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
- # (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
- set -u
--ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,fiches,direct,chaine,defile,premier-clic,chargement,noms,moteur,base,ouverture
-+ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,fiches,direct,chaine,defile,chargement,noms,moteur,base,ouverture
- PARTS=$ALL_PARTS
- case "${1:-}" in
-     --parties=*)
-@@ -51,7 +51,7 @@ mkdir -p "$OUT"
- export PASS_MALGRE=1
- echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
- failed=0
--code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 fiches=0 direct=0 chaine=0 defile=0 premierclic=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
-+code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 fiches=0 direct=0 chaine=0 defile=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
- if wanted ecrans; then
-     for n in 1 2 3; do
-         bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
-@@ -293,20 +293,6 @@ elif wanted defile; then
-         tee "$OUT/defile.txt"
-     defile=${PIPESTATUS[0]}
- fi
--# The first click on Movies, the pointer on its tab first, then Movies open while its lists are read again (window 3's
--# 5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3, 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3 and 5-FILMS-DOUBLONS-RELUS-LISTE-NEUVE-F3, 24 Dec 2026). No stream.
--# Without its ceilings (set on the first measure) the part says so and measures nothing.
--if wanted premier-clic && [ ! -f "$HERE/premier-clic-ceilings-f3.json" ]; then
--    echo "partie premier-clic : pas encore de plafonds (premier-clic-ceilings-f3.json) — rien mesuré"
--elif wanted premier-clic; then
--    for n in 1 2 3; do
--        SPEED_PROBE=measure-premier-clic.cjs bash "$HERE/pass.sh" $n "$OUT/premier-clic-normal" "$EXE" || failed=1
--        SPEED_PROBE=measure-premier-clic.cjs SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/premier-clic-reduit" "$EXE" || failed=1
--    done
--    node "$HERE/check-speed-locks.mjs" "$OUT/premier-clic-normal" "$OUT/premier-clic-reduit" "$HERE/premier-clic-ceilings-f3.json" |
--        tee "$OUT/premier-clic.txt"
--    premierclic=${PIPESTATUS[0]}
--fi
- # The first loading of a new account as big as Hugo's (window 1's 5-PREMIER-CHARGEMENT-LISTES-A-LA-SUITE-F6, 24 Dec 2026): what the app keeps
- # waiting by itself, and how long after a list is received the next one is asked for. The provider is this PC's (chargement-serveur.cjs).
- # Three passes without animations, about a minute each: the same directory is given twice, like Series first — no cost lock there. Without its
-@@ -378,7 +364,6 @@ fi
- [ "$code" = 0 ] && code=$direct
- [ "$code" = 0 ] && code=$chaine
- [ "$code" = 0 ] && code=$defile
--[ "$code" = 0 ] && code=$premierclic
- [ "$code" = 0 ] && code=$chargement
- [ "$code" = 0 ] && code=$noms
- [ "$code" = 0 ] && code=$moteur
-diff --git a/tools/aurora-speed/run-speed-locks.test.cjs b/tools/aurora-speed/run-speed-locks.test.cjs
-index a78d3d60..c19d7b04 100644
---- a/tools/aurora-speed/run-speed-locks.test.cjs
-+++ b/tools/aurora-speed/run-speed-locks.test.cjs
-@@ -42,13 +42,6 @@ const GESTURES = [...Array(6).fill('passage-gestes'), 'juge-gestes'];
- const DIRECT = [...Array(6).fill('passage-direct'), 'juge-direct'];
- const CHANNEL = ['passages-chaine', 'juge-chaine'];
- const SCROLLED = ['passages-defile', 'juge-defile'];
--const CLICKED = [
--    ...Array(3)
--        .fill(['normal', 'reduit'])
--        .flat()
--        .map((how, n) => `passage-premier-clic-${n % 2}-premier-clic-${how}`),
--    'juge-premier-clic',
--];
- const LOADED = ['passages-chargement', 'juge-chargement'];
- const EVERYTHING = [
-     ...SIX_PASSES,
-@@ -68,7 +61,6 @@ const EVERYTHING = [
-     ...DIRECT,
-     ...CHANNEL,
-     ...SCROLLED,
--    ...CLICKED,
-     ...LOADED,
-     'noms',
-     'moteur',
-@@ -86,7 +78,6 @@ const CEILINGS = [
-     'engine-ceilings-f5.json',
-     'base-ceilings-f6.json',
-     'defile-ceilings-f3.json',
--    'premier-clic-ceilings-f3.json',
-     'chargement-ceilings-f1.json',
-     'refresh-click-ceilings-f3.json',
-     'background-click-ceilings-f3.json',
-@@ -122,14 +113,13 @@ function run(args, codes = {}, ceilings = CEILINGS) {
-                     `[ "\${SPEED_PROBE:-}" = measure-pages.cjs ] && nom=$nom-pages-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
-                     `[ "\${SPEED_PROBE:-}" = gestures-f4/gestes-fiche/measure-fiches.cjs ] && nom=$nom-fiche-$FICHES_SUITE-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
-                     `[ "\${SPEED_PROBE:-}" = measure-direct-guide.cjs ] && nom=$nom-direct\n` +
--                    `[ "\${SPEED_PROBE:-}" = measure-premier-clic.cjs ] && nom=$nom-premier-clic-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
-                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
-             );
-         }
-         fs.writeFileSync(
-             path.join(speed, 'check-speed-locks.mjs'),
-             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
--                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('premier-clic-ceilings-f3.json') ? 'juge-premier-clic' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
-+                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
-                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
-                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
+ describe('followPcCatalogs', () => {
+     let hidden: boolean;
+     let clock: number;
+@@ -547,27 +321,6 @@ describe('followPcCatalogsUntil', () => {
+             'v1'
          );
-@@ -180,8 +170,6 @@ test('with --parties, only the parts asked for run', () => {
-     assert.deepEqual(chaine.ran, CHANNEL, chaine.out);
-     const defile = run(['--parties=defile']);
-     assert.deepEqual(defile.ran, SCROLLED, defile.out);
--    const clic = run(['--parties=premier-clic']);
--    assert.deepEqual(clic.ran, CLICKED, clic.out);
-     const chargement = run(['--parties=chargement']);
-     assert.deepEqual(chargement.ran, LOADED, chargement.out);
+ 
+-        // A page left without its lists: the same pass looks for them.
+-        await settle();
+-        followed.set('acc-1-live', {
+-            playlistId: 'acc-1',
+-            type: 'live',
+-            url: URL_OF('live'),
+-        });
+-        source.contentCache.set('acc-1-movie-content', []);
+-        source.openCatalogs.add({
+-            playlistId: () => 'acc-1',
+-            updatePlaylist: jest.fn(),
+-            reloadCategories: jest.fn(() => Promise.resolve()),
+-            reloadCachedContent: jest.fn(() => Promise.resolve()),
+-            isContentBlocked: () => true,
+-        });
+-        jest.advanceTimersByTime(PWA_CATALOG_FOLLOW_MS);
+-        await settle();
+-        expect(source.openAuroraCatalog.mock.calls).toEqual([
+-            ['acc-1', 'live', URL_OF('live')],
+-        ]);
+-
+         ref.destroy();
+         expect(jest.getTimerCount()).toBe(0);
+     });
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts
+index 7fa7d5bc..7729ba41 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts
+@@ -1,5 +1,4 @@
+ import type { DestroyRef } from '@angular/core';
+-import { asksCatalogAgain, type XtreamOpenCatalog } from '@iptvnator/services';
+ import type { AuroraCatalogType } from '@iptvnator/shared/interfaces';
+ import { pwaCatalogListsOf } from './pwa-catalog-cache';
+ import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
+@@ -31,12 +30,7 @@ export interface FollowedPcCatalog {
+ /** What a pass reads of the data source. */
+ export type PcCatalogFollowSource = Pick<
+     PwaXtreamDataSource,
+-    | 'categoryCache'
+-    | 'contentCache'
+-    | 'forgetMissingLists'
+-    | 'openAuroraCatalog'
+-    | 'openCatalogs'
+-    | 'refreshAuroraCatalog'
++    'categoryCache' | 'refreshAuroraCatalog'
+ >;
+ 
+ /**
+@@ -59,83 +53,6 @@ export async function refreshFollowedCatalogs(
+     }
+ }
+ 
+-/** The page's lists not shown yet; the search and the home read all three. */
+-function listsNotShown(store: XtreamOpenCatalog): AuroraCatalogType[] {
+-    const scope = store.openScope?.();
+-    const states = store.contentLoadStateByType?.();
+-    const read: readonly ('live' | 'vod' | 'series')[] =
+-        scope === 'live' || scope === 'vod' || scope === 'series'
+-            ? [scope]
+-            : ['live', 'vod', 'series'];
+-    return read
+-        .filter((section) => states?.[section] !== 'ready')
+-        .map((section) => (section === 'vod' ? 'movie' : section));
+-}
+-
+-/**
+- * The page lacks a list: its load failed or its provider is out of reach
+- * (`asksCatalogAgain`) — or the provider is, and the PC gave another
+- * section's lists but not this one's. A load on its way is neither.
+- */
+-function lacksItsLists(store: XtreamOpenCatalog): boolean {
+-    if (asksCatalogAgain(store)) return true;
+-    return (
+-        !!store.isContentInitialized?.() &&
+-        store.portalStatus?.() === 'unavailable' &&
+-        listsNotShown(store).length > 0
+-    );
+-}
+-
+-/** Whether this session has a list the page on screen does not show. */
+-function hasListOnScreen(
+-    source: PcCatalogFollowSource,
+-    store: XtreamOpenCatalog
+-): boolean {
+-    return listsNotShown(store).some((type) =>
+-        source.contentCache.has(`${store.playlistId()}-${type}-content`)
+-    );
+-}
+-
+-/**
+- * DEFAUT-TEL-LISTE-DU-PC-JAMAIS-REPRISE-F3 (24 Dec 2026): the provider down
+- * and nothing from the PC yet, the phone showed its error — and kept it once
+- * the PC had the lists: « nothing » was kept for the session. An account
+- * whose page lacks its lists asks the PC again for those it looked for; when
+- * one came, the page tries again, once. Nothing new: nothing tried, or the
+- * provider would be asked at every pass. Beside a section that has its lists,
+- * only the page's own is worth a try: a try that finds nothing blocks the
+- * whole account, the section shown included.
+- */
+-export async function askMissingCatalogs(
+-    source: PcCatalogFollowSource,
+-    followed: Iterable<FollowedPcCatalog>
+-): Promise<void> {
+-    const lacking = () => [...source.openCatalogs].filter(lacksItsLists);
+-    for (const account of new Set(lacking().map((it) => it.playlistId()))) {
+-        if (!account) continue;
+-        source.forgetMissingLists(account);
+-        let came = false;
+-        for (const { playlistId, type, url } of [...followed]) {
+-            if (
+-                playlistId === account &&
+-                !source.contentCache.has(`${playlistId}-${type}-content`) &&
+-                (await source.openAuroraCatalog(playlistId, type, url))
+-            ) {
+-                came = true;
+-            }
+-        }
+-        if (!came) continue;
+-        for (const store of lacking()) {
+-            if (
+-                store.playlistId() === account &&
+-                (asksCatalogAgain(store) || hasListOnScreen(source, store))
+-            ) {
+-                void store.retryContentInitialization?.();
+-            }
+-        }
+-    }
+-}
+-
+ /**
+  * Runs `pass` when the page comes back (shown again, focused, online) and
+  * every `everyMs` while it is shown; never while hidden, never two at once,
+@@ -192,10 +109,10 @@ export function followPcCatalogsUntil(
+ ): void {
+     if (following.has(followed)) return;
+     following.add(followed);
+-    const stop = followPcCatalogs(async () => {
+-        await refreshFollowedCatalogs(source, followed.values());
+-        await askMissingCatalogs(source, followed.values());
+-    }, view);
++    const stop = followPcCatalogs(
++        () => refreshFollowedCatalogs(source, followed.values()),
++        view
++    );
+     try {
+         destroyRef.onDestroy(stop);
+     } catch {
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+index 347f7c5a..b3a0d15d 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+@@ -156,8 +156,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+     private readonly catalogStore = inject(PWA_CATALOG_STORE);
+     /** @internal Also the provider's kept lists'. */
+     readonly catalogReloadGate = inject(PWA_CATALOG_RELOAD_GATE);
+-    /** @internal Also the catalogs followed (`pwa-catalog-follow`). */
+-    readonly openCatalogs = inject(XTREAM_OPEN_CATALOGS);
++    private readonly openCatalogs = inject(XTREAM_OPEN_CATALOGS);
+     /** `<playlist>-<type>`: this session's first read, shared by its lists. */
+     private readonly catalogOpens = new Map<string, Promise<boolean>>();
+     /** `<playlist>-<type>`: the one `GET` of a type in flight. */
+@@ -1540,17 +1539,10 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+             return now.prepareProviderLists(this, store, playlistId, types);
+         });
+         // « None kept », found before they came, is no longer true.
+-        this.forgetMissingLists(playlistId, types);
+-        return prepared ?? null;
+-    }
+-
+-    forgetMissingLists(
+-        playlistId: string,
+-        types: readonly AuroraCatalogType[] = XTREAM_CONTENT_TYPES
+-    ): void {
+         for (const type of types)
+             if (!this.contentCache.has(`${playlistId}-${type}-content`))
+                 this.catalogOpens.delete(`${playlistId}-${type}`);
++        return prepared ?? null;
+     }
+ 
+     /** Their code loads with the first list, never at startup; never throws. */
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-saved-catalog.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-saved-catalog.spec.ts
+index a2350b69..32618eb9 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-saved-catalog.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-saved-catalog.spec.ts
+@@ -300,32 +300,6 @@ describe('PwaXtreamDataSource: the saved catalog while the portal does not answe
+         );
+         expect(apiService.getStreams).not.toHaveBeenCalled();
+         expect(apiService.getCategories).not.toHaveBeenCalled();
+-
+-        // Each opening of a section looks: the PC is not asked each time.
+-        await expect(dataSource.hasContent(ACCOUNT, 'live')).resolves.toBe(
+-            false
+-        );
+-        http.verify();
+-
+-        // DEFAUT-TEL-LISTE-DU-PC-JAMAIS-REPRISE-F3 (24 Dec 2026): « nothing »
+-        // was kept for the session, « Réessayer » included. Forgotten, the
+-        // PC is asked again; the lists it gave are not.
+-        dataSource.forgetMissingLists(ACCOUNT);
+-        const again = dataSource.hasContent(ACCOUNT, 'live');
+-        await settle();
+-        http.expectOne(catalogUrl('live')).flush(
+-            pcCatalog('live', ['Chaîne A'])
+-        );
+-        await expect(again).resolves.toBe(true);
+-        dataSource.forgetMissingLists(ACCOUNT);
+-        await expect(
+-            dataSource.openAuroraCatalog(ACCOUNT, 'live', catalogUrl('live'))
+-        ).resolves.toBe(true);
+-        await settle();
+-        http.verify();
+-        expect(
+-            titles(await dataSource.getCachedContent(ACCOUNT, 'live'))
+-        ).toEqual(['Chaîne A']);
+     });
+ 
+     it('no PC to ask (a page not served by the PC): nothing saved, no request', async () => {
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+index e0b67053..47fb80ae 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+@@ -344,13 +344,6 @@ export interface IXtreamDataSource {
+         type: 'live' | 'movie' | 'series'
+     ): Promise<boolean>;
+ 
+-    /**
+-     * « Réessayer »: the lists of a type this session looked for and did not
+-     * find — on the PC, or on this phone — are looked for again. Those it has
+-     * stay. Only the phone's data source remembers that it found none.
+-     */
+-    forgetMissingLists?(playlistId: string): void;
+-
+     /**
+      * Get content/streams for a playlist and type
+      * @param onProgress - Optional callback for import progress (count)
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts
+index d4c2891f..40c269b1 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts
+@@ -50,7 +50,6 @@ describe('withContent retry of a load that failed after some types', () => {
+         getCachedContent: jest.Mock;
+         hasCategories: jest.Mock;
+         hasContent: jest.Mock;
+-        forgetMissingLists: jest.Mock;
+         restoreUserData: jest.Mock;
+     };
+     let pendingRestoreService: ReturnType<
+@@ -107,7 +106,6 @@ describe('withContent retry of a load that failed after some types', () => {
+             getCachedContent: jest.fn().mockResolvedValue([]),
+             hasCategories: jest.fn().mockResolvedValue(false),
+             hasContent: jest.fn().mockResolvedValue(false),
+-            forgetMissingLists: jest.fn(),
+             restoreUserData: jest.fn().mockResolvedValue(undefined),
+         };
+         pendingRestoreService = createPendingRestoreServiceMock();
+@@ -293,73 +291,6 @@ describe('withContent retry of a load that failed after some types', () => {
+         expect(askedContent()).toEqual(['live', 'movie', 'series']);
+     });
+ 
+-    // DEFAUT-FILMS-VIDE-AU-RETOUR-D-INTERNET-F3 (24 Dec 2026).
+-    it('loads the sections never read once the provider answers, beside the one shown', async () => {
+-        // Opened without the network: Direct's saved lists alone were read.
+-        dataSource.getCachedContent.mockImplementation(
+-            (_playlistId: string, type: StreamType) =>
+-                Promise.resolve(ROWS[type])
+-        );
+-        await store.hydrateCachedContent('live');
+-        expect(store.isContentInitialized()).toBe(true);
+-        expect(store.contentLoadStateByType().vod).toBe('idle');
+-        seriesFails = false;
+-        const films = createDeferred<unknown[]>();
+-        dataSource.getContent.mockImplementation(
+-            (_playlistId: string, _credentials: unknown, type: StreamType) =>
+-                type === 'movie' ? films.promise : Promise.resolve(ROWS[type])
+-        );
+-
+-        // The provider is back and Films opens (the route's own call).
+-        const load = store.initializeContent();
+-        await waitForCondition(() => askedContent().includes('movie'));
+-        expect(store.contentLoadStateByType()).toEqual({
+-            live: 'ready',
+-            vod: 'loading',
+-            series: 'loading',
+-        });
+-        expect(store.liveStreams()).toEqual(LIVE);
+-        expect(store.isContentInitialized()).toBe(false);
+-        films.resolve(MOVIES);
+-        await load;
+-
+-        expect(store.vodStreams()).toEqual(MOVIES);
+-        expect(store.serialStreams()).toEqual(SERIES);
+-        expect(store.isContentInitialized()).toBe(true);
+-        expect(askedContent()).toEqual(['movie', 'series']);
+-
+-        // Every section has its lists: opening another asks nothing.
+-        await store.initializeContent();
+-        expect(askedContent()).toEqual(['movie', 'series']);
+-    });
+-
+-    // DEFAUT-TEL-LISTE-DU-PC-JAMAIS-REPRISE-F3: the provider still down, the
+-    // PC's lists come since the error: the button takes them.
+-    it('looks again for the lists not found, the provider still out of reach', async () => {
+-        checkPortalStatusMock.mockResolvedValue('unavailable');
+-        store.setContentInitBlockReason('unavailable');
+-        await store.retryContentInitialization();
+-        expect(store.contentInitBlockReason()).toBe('unavailable');
+-
+-        dataSource.forgetMissingLists.mockClear();
+-        dataSource.forgetMissingLists.mockImplementation(() => {
+-            dataSource.hasContent.mockResolvedValue(true);
+-            dataSource.hasCategories.mockResolvedValue(true);
+-            dataSource.getCachedContent.mockImplementation(
+-                (_playlistId: string, type: StreamType) =>
+-                    Promise.resolve(ROWS[type])
+-            );
+-        });
+-        await store.retryContentInitialization();
+-
+-        expect(dataSource.forgetMissingLists.mock.calls).toEqual([
+-            ['playlist-1'],
+-        ]);
+-        expect(store.contentInitBlockReason()).toBeNull();
+-        expect(store.vodStreams()).toEqual(MOVIES);
+-        expect(askedContent()).toEqual([]);
+-    });
+-
+     it('asks again for every type after a load that read a parked restore', async () => {
+         pendingRestoreService.getOrThrow.mockReturnValue(PENDING_RESTORE_STATE);
+         await store.initializeContent();
+@@ -419,36 +350,6 @@ describe('withContent retry of a load that failed after some types', () => {
+             }
+         );
+ 
+-        // DEFAUT-FILMS-VIDE-AU-RETOUR-D-INTERNET-F3: no click either.
+-        it('beside saved lists, asks the provider, then loads what is missing', async () => {
+-            dataSource.getCachedContent.mockResolvedValue(LIVE);
+-            await store.hydrateCachedContent('live');
+-            checkPortalStatusMock.mockResolvedValue('unavailable');
+-            await store.checkPortalStatus();
+-            seriesFails = false;
+-
+-            // Still out of reach: the lists shown stay, nothing is blocked.
+-            online();
+-            await new Promise((resolve) => setTimeout(resolve, 0));
+-            expect(checkPortalStatusMock).toHaveBeenCalledTimes(2);
+-            expect(store.contentInitBlockReason()).toBeNull();
+-            expect(store.contentLoadStateByType().live).toBe('ready');
+-            expect(askedContent()).toEqual([]);
+-
+-            checkPortalStatusMock.mockResolvedValue('active');
+-            online();
+-            await waitForCondition(
+-                () => store.contentLoadStateByType().series === 'ready'
+-            );
+-            expect(askedContent()).toEqual(['movie', 'series']);
+-            expect(store.vodStreams()).toEqual(MOVIES);
+-
+-            // It answers: the next time the network blinks asks nothing.
+-            online();
+-            await new Promise((resolve) => setTimeout(resolve, 0));
+-            expect(checkPortalStatusMock).toHaveBeenCalledTimes(3);
+-        });
+-
+         it('asks nothing while nothing failed', async () => {
+             online();
+             await new Promise((resolve) => setTimeout(resolve, 0));
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec-helpers.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec-helpers.ts
+index b8ae891b..83a56b6d 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec-helpers.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec-helpers.ts
+@@ -16,7 +16,7 @@ import {
+     XtreamPlaylistData,
+ } from '../../data-sources/xtream-data-source.interface';
+ import { XtreamApiService } from '../../services/xtream-api.service';
+-import type { PortalStatusType } from '../../xtream-state';
++import type { ContentType, PortalStatusType } from '../../xtream-state';
+ import { withContent } from './with-content.feature';
+ 
+ export const TEST_PLAYLIST: XtreamPlaylistData = {
+@@ -107,6 +107,7 @@ export function createContentTestStore(
+             playlistId: TEST_PLAYLIST.id,
+             currentPlaylist: TEST_PLAYLIST,
+             portalStatus: 'active' as PortalStatusType,
++            selectedContentType: 'vod' as ContentType,
+         }),
+         withMethods((store) => ({
+             async checkPortalStatus(): Promise<PortalStatusType> {
+@@ -118,6 +119,10 @@ export function createContentTestStore(
+             switchPlaylist(playlistId: string): void {
+                 patchState(store, { playlistId });
+             },
++            /** Simulates the user opening that type's page. */
++            openPage(selectedContentType: ContentType): void {
++                patchState(store, { selectedContentType });
++            },
+         })),
+         withContent()
+     );
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
+index 96d83b4d..03a1c343 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
+@@ -889,15 +889,15 @@ describe('withContent import state', () => {
+         expect(store.serialStreams()).toHaveLength(1);
+     });
+ 
+-    it('counts an aggregate cached scope as read when lists are empty, none of them ready', async () => {
++    it('marks aggregate cached hydration scopes ready even when some types are empty', async () => {
+         await store.hydrateCachedContent('search');
+ 
+         expect(dataSource.getCachedCategories).toHaveBeenCalledTimes(3);
+         expect(dataSource.getCachedContent).toHaveBeenCalledTimes(3);
+         expect(store.contentLoadStateByType()).toEqual({
+-            live: 'idle',
+-            vod: 'idle',
+-            series: 'idle',
++            live: 'ready',
++            vod: 'ready',
++            series: 'ready',
+         });
+         expect(store.isCachedContentScopeReady('search')).toBe(true);
+         expect(store.isContentInitialized()).toBe(true);
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index e52e3e43..8af1c4d3 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -21,7 +21,6 @@ import {
+ } from '@iptvnator/shared/logging';
+ import { createLogger } from '@iptvnator/portal/shared/util/logger';
+ import {
+-    asksCatalogAgain,
+     DataService,
+     DatabaseService,
+     DbOperationEvent,
+@@ -199,6 +198,7 @@ export function withContent() {
+         playlistId?: () => string | null;
+         portalStatus?: () => PortalStatusType;
+         checkPortalStatus?: () => Promise<PortalStatusType>;
++        selectedContentType?: () => ContentType | undefined;
+     };
+ 
+     return signalStoreFeature(
+@@ -309,14 +309,6 @@ export function withContent() {
+             // initialization that follows neither reads nor shows it again.
+             let shownWarm: { playlistId: string; type: ContentType } | null =
+                 null;
+-            // DEFAUT-TEL-LISTE-DU-PC-JAMAIS-REPRISE-F3 (24 Dec 2026): the page
+-            // open, told by the route (`setOpenScope`). `withSelection` joins
+-            // the store after this feature, which never sees its type: read
+-            // here it was always undefined, and a retry took the three lists.
+-            let openScope: XtreamCachedContentScope | null = null;
+-            // The lists a read of several found nowhere: not « ready », or
+-            // their page stays empty once they come, nor read at each page.
+-            const missingLists = new Set<ContentType>();
+             const takeWarmContentRead = (
+                 playlistId: string,
+                 type: ContentType
+@@ -621,13 +613,7 @@ export function withContent() {
+             ): boolean => {
+                 const types = getTypesForCacheScope(scope);
+                 const loadStates = store.contentLoadStateByType();
+-                return types.every(
+-                    (type) =>
+-                        loadStates[type] === 'ready' ||
+-                        (types.length > 1 &&
+-                            loadStates[type] === 'idle' &&
+-                            missingLists.has(type))
+-                );
++                return types.every((type) => loadStates[type] === 'ready');
+             };
+ 
+             const blockCacheForPendingRestore = (
+@@ -747,11 +733,6 @@ export function withContent() {
+                     };
+ 
+                     for (const entry of cachedEntries) {
+-                        if (types.length > 1 && !entry.content.length) {
+-                            missingLists.add(entry.type);
+-                            nextLoadStates[entry.type] = 'idle';
+-                            continue;
+-                        }
+                         nextLoadStates[entry.type] = 'ready';
+ 
+                         switch (entry.type) {
+@@ -1142,19 +1123,10 @@ export function withContent() {
+                 // already running. The workspace session currently syncs from
+                 // multiple entry points during bootstrap, and without this guard
+                 // Electron can duplicate the same Xtream load work.
+-                // DEFAUT-FILMS-VIDE-AU-RETOUR-D-INTERNET-F3 (24 Dec 2026):
+-                // opened without the network, the saved lists of the section
+-                // on screen said « initialized » for all three; the network
+-                // back, Films and Séries stayed empty. Done is every type
+-                // 'ready': the others load now, beside those shown.
+-                const initialized = store.isContentInitialized();
+-                const isReady = (type: ContentType): boolean =>
+-                    store.contentLoadStateByType()[type] === 'ready';
+                 if (
+                     (!ignoreBlockedState && store.contentInitBlockReason()) ||
+                     store.isCancellingImport() ||
+-                    (initialized &&
+-                        importTypes.filter(isEnabled).every(isReady)) ||
++                    store.isContentInitialized() ||
+                     store.activeImportSessionId()
+                 ) {
+                     return;
+@@ -1170,13 +1142,14 @@ export function withContent() {
+                 const failure = typesLoadedBeforeFailure;
+                 typesLoadedBeforeFailure = null;
+                 const keptTypes = new Set<ContentType>(
+-                    importTypes.filter(
+-                        (type) =>
+-                            isReady(type) &&
+-                            (initialized ||
+-                                (failure?.playlistId === ctx.playlistId &&
+-                                    failure.types.has(type)))
+-                    )
++                    failure?.playlistId === ctx.playlistId
++                        ? importTypes.filter(
++                              (type) =>
++                                  failure.types.has(type) &&
++                                  store.contentLoadStateByType()[type] ===
++                                      'ready'
++                          )
++                        : []
+                 );
+                 // The page shown while the provider answered is kept the same
+                 // way; only its completion mark is still rewritten.
+@@ -1203,7 +1176,6 @@ export function withContent() {
+                 activeImportAbortController = importController;
+                 sessionRemoteWorkTypes.clear();
+                 patchState(store, {
+-                    isContentInitialized: false,
+                     isImporting: false,
+                     isCancellingImport: false,
+                     importCount: 0,
+@@ -1773,7 +1745,10 @@ export function withContent() {
+                         while (pending.length) {
+                             throwIfImportCancelled(options?.importSessionId);
+                             const openPage = openPageFirst
+-                                ? pending.indexOf(openScope as ContentType)
++                                ? pending.indexOf(
++                                      getPortalStore().selectedContentType?.() ??
++                                          pending[0]
++                                  )
+                                 : 0;
+                             const [type] = pending.splice(
+                                 Math.max(openPage, 0),
+@@ -1905,13 +1880,6 @@ export function withContent() {
+                     return isBlocked;
+                 },
+ 
+-                /** The page open, null for one that reads no list. */
+-                openScope: (): XtreamCachedContentScope | null => openScope,
+-
+-                setOpenScope(scope: XtreamCachedContentScope | null): void {
+-                    openScope = scope;
+-                },
+-
+                 async hasUsableOfflineCache(
+                     scope?: XtreamCachedContentScope | null
+                 ): Promise<boolean> {
+@@ -2141,9 +2109,8 @@ export function withContent() {
+                         'unavailable';
+                     const blockReason = resolveInitBlockReason(portalStatus);
+                     const ctx = getCredentialsFromStore();
+-                    const cacheScope = openScope;
+-                    missingLists.clear();
+-                    if (ctx) dataSource.forgetMissingLists?.(ctx.playlistId);
++                    const cacheScope =
++                        getPortalStore().selectedContentType?.() ?? null;
+ 
+                     if (blockReason) {
+                         if (
+@@ -2179,34 +2146,6 @@ export function withContent() {
+                     await runContentInitialization(true);
+                 },
+ 
+-                /**
+-                 * Saved lists show, the provider was out of reach, the network
+-                 * is back: asked again. It answers: the sections left without
+-                 * their lists load. Else nothing moves, where a retry would
+-                 * block the account, the lists shown included.
+-                 */
+-                async recheckPortal(): Promise<void> {
+-                    const portal = getPortalStore();
+-                    const ctx = getCredentialsFromStore();
+-                    if (
+-                        !ctx ||
+-                        !store.isContentInitialized() ||
+-                        portal.portalStatus?.() !== 'unavailable'
+-                    ) {
+-                        return;
+-                    }
+-                    await resetHostConnectivityGuard(
+-                        dataService,
+-                        ctx.credentials.serverUrl
+-                    );
+-                    if (
+-                        (await portal.checkPortalStatus?.()) === 'active' &&
+-                        getCredentialsFromStore()?.playlistId === ctx.playlistId
+-                    ) {
+-                        await runContentInitialization();
+-                    }
+-                },
+-
+                 async cancelImport(): Promise<void> {
+                     const activeImportSessionId = store.activeImportSessionId();
+                     const activeImportOperationIds =
+@@ -2433,7 +2372,6 @@ export function withContent() {
+                     warmContentPrefetch = null;
+                     shownWarm = null;
+                     typesLoadedBeforeFailure = null;
+-                    missingLists.clear();
+                     patchState(store, initialContentState);
+                 },
+             };
+@@ -2448,15 +2386,17 @@ export function withContent() {
+          * reach — asks again once by itself, wherever the user is: on Films
+          * while only Séries failed, or away from the account. Lived in the
+          * content gate, which saw it only from the section showing the error
+-         * (3R-HORS-LIGNE-PENDANT-LE-CHARGEMENT-F1).
++         * (3R-HORS-LIGNE-PENDANT-LE-CHARGEMENT-F1). Never for a verdict of the
++         * provider (expired, inactive, too large) nor a cancelled import.
+          */
+         withHooks((store) => ({
+             onInit() {
+                 if (typeof window === 'undefined') return;
+                 const askAgain = (): void => {
+-                    void (asksCatalogAgain(store)
+-                        ? store.retryContentInitialization()
+-                        : store.recheckPortal());
++                    if (!store.isContentBlocked()) return;
++                    const reason = store.contentInitBlockReason() ?? 'error';
++                    if (reason !== 'error' && reason !== 'unavailable') return;
++                    void store.retryContentInitialization();
+                 };
+                 window.addEventListener('online', askAgain);
+                 inject(DestroyRef).onDestroy(() =>
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
+index ab31850f..c7d262a9 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
+@@ -230,7 +230,7 @@ describe('withContent warm start reads the saved catalogs together', () => {
+             async (_playlistId: string, type: StreamType) =>
+                 type === 'series' ? 'idle' : 'completed'
+         );
+-        store.setOpenScope('live');
++        store.openPage('live');
+         const loading: boolean[] = [];
+         dataSource.getContent.mockImplementation(
+             (_playlistId: string, _credentials: unknown, type: StreamType) => {
+@@ -249,7 +249,7 @@ describe('withContent warm start reads the saved catalogs together', () => {
+         expect(typesOf(dataSource.getContent, 2)).toEqual(['live']);
+         expect(dataSource.getCachedContent).not.toHaveBeenCalled();
+ 
+-        store.setOpenScope('series');
++        store.openPage('series');
+         liveGate.resolve(LIVE);
+         await initialization;
+ 
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.selection.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.selection.spec.ts
+index b3a0fbec..f7c1e4ca 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.selection.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.selection.spec.ts
+@@ -48,6 +48,7 @@ describe('catalog selection runtime compatibility', () => {
+                         xtreamContentTypes: selected,
+                     },
+                     portalStatus: 'active' as const,
++                    selectedContentType: 'vod' as const,
+                 }),
+                 withMethods(() => ({
+                     checkPortalStatus: async () => 'active' as const,
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts
+index 5167d20e..ea015502 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts
+@@ -6,10 +6,7 @@ import { ActionsSubject } from '@ngrx/store';
+ import { PlaylistActions } from '@iptvnator/m3u-state';
+ import {
+     announceContentLanguageChange,
+-    DatabaseService,
+-    SourceActivityService,
+     XTREAM_OPEN_CATALOGS,
+-    XtreamPendingRestoreService,
+ } from '@iptvnator/services';
+ import { TmdbMatchService } from '@iptvnator/services/tmdb-match';
+ import { tellOpenCatalogs } from '@iptvnator/services/xtream-daily-refresh';
+@@ -239,144 +236,6 @@ describe('XtreamStore lets a deleted account go', () => {
+     });
  });
-@@ -197,8 +185,6 @@ test('the code of a part that fell comes out, alone or among all', () => {
-     assert.equal(run(['--parties=chaine'], { 'passages-chaine': 1 }).code, 4);
-     assert.equal(run([], { 'juge-defile': 1 }).code, 1);
-     assert.equal(run(['--parties=defile'], { 'passages-defile': 1 }).code, 4);
--    assert.equal(run([], { 'juge-premier-clic': 1 }).code, 1);
--    assert.equal(run(['--parties=premier-clic'], { passage: 1 }).code, 4);
-     assert.equal(run([], { 'juge-chargement': 1 }).code, 1);
-     assert.equal(
-         run(['--parties=chargement'], { 'passages-chargement': 1 }).code,
-@@ -225,7 +211,6 @@ test('a part without its ceilings says so, measures nothing and holds no other p
-         'moteur',
-         'base',
-         'defile',
--        'premier-clic',
-         'chargement',
-         'ouverture',
-     ]) {
+ 
+-// DEFAUT-TEL-LISTE-DU-PC-JAMAIS-REPRISE-F3 (24 Dec 2026): the selection joins
+-// the store after the lists, which never saw the section on screen. Only the
+-// real store shows it: a test store of the lists alone was given one.
+-describe('XtreamStore knows the open page while its lists load', () => {
+-    const ROWS = {
+-        live: [{ stream_id: 1, name: 'Chaîne' }],
+-        movie: [{ stream_id: 2, name: 'Film' }],
+-        series: [{ series_id: 3, name: 'Série' }],
+-    };
+-    type Stream = keyof typeof ROWS;
+-    let error: jest.SpyInstance;
+-
+-    beforeEach(() => {
+-        error = jest
+-            .spyOn(console, 'error')
+-            .mockImplementation(() => undefined);
+-    });
+-
+-    afterEach(() => {
+-        error.mockRestore();
+-        TestBed.resetTestingModule();
+-    });
+-
+-    /** The provider out of reach; the PC has the lists in `onThePc`. */
+-    function phone(...had: Stream[]) {
+-        const onThePc = new Set<Stream>(had);
+-        TestBed.overrideProvider(XtreamPendingRestoreService, {
+-            useValue: {
+-                getOrThrow: () => null,
+-                getSnapshotOrThrow: () => null,
+-            },
+-        });
+-        TestBed.overrideProvider(DatabaseService, {
+-            useValue: {
+-                createOperationId: () => 'operation',
+-                supportsDbOperationCancellation: () => false,
+-            },
+-        });
+-        const xtreamApi = {
+-            getVodInfo: jest.fn(),
+-            getVodStream: jest.fn(),
+-            getAccountInfo: jest.fn().mockRejectedValue(new Error('down')),
+-        };
+-        const dataSource = {
+-            getAllCategories: jest.fn().mockResolvedValue([]),
+-            getCategories: jest.fn().mockResolvedValue([{ id: 1 }]),
+-            getCachedCategories: jest.fn().mockResolvedValue([{ id: 1 }]),
+-            hasCategories: jest.fn().mockResolvedValue(true),
+-            hasContent: jest.fn(async (_account: string, type: Stream) =>
+-                onThePc.has(type)
+-            ),
+-            getCachedContent: jest.fn(async (_account: string, type: Stream) =>
+-                onThePc.has(type) ? ROWS[type] : []
+-            ),
+-            getContent: jest.fn(
+-                async (_account: string, _login: unknown, type: Stream) =>
+-                    ROWS[type]
+-            ),
+-            forgetMissingLists: jest.fn(),
+-        };
+-        const store = configureStore(xtreamApi, dataSource);
+-        store.setPlaylistId(PLAYLIST.id);
+-        return { store, dataSource, onThePc };
+-    }
+-
+-    it('a retry takes the list of the page open, another page its own once it comes', async () => {
+-        const { store, onThePc } = phone('live');
+-        store.setOpenScope('live');
+-        await store.retryContentInitialization();
+-        expect(store.liveStreams()).toEqual(ROWS.live);
+-        expect(store.contentLoadStateByType()).toEqual({
+-            live: 'ready',
+-            vod: 'idle',
+-            series: 'idle',
+-        });
+-
+-        store.setOpenScope('vod');
+-        onThePc.add('movie');
+-        await store.retryContentInitialization();
+-        expect(store.vodStreams()).toEqual(ROWS.movie);
+-        expect(store.contentInitBlockReason()).toBeNull();
+-        expect(store.contentLoadStateByType()).toEqual({
+-            live: 'ready',
+-            vod: 'ready',
+-            series: 'idle',
+-        });
+-    });
+-
+-    it("Films open, Direct's list alone on the PC: the error stays, never an empty page", async () => {
+-        const { store } = phone('live');
+-        store.setOpenScope('vod');
+-        await store.retryContentInitialization();
+-        expect(store.contentInitBlockReason()).toBe('unavailable');
+-        expect(store.isContentInitialized()).toBe(false);
+-        expect(store.contentLoadStateByType().vod).not.toBe('ready');
+-    });
+-
+-    it('the search shows what came, reads it once, and takes the list that comes later', async () => {
+-        const { store, dataSource, onThePc } = phone('live');
+-        store.setOpenScope('search');
+-        await store.retryContentInitialization();
+-        expect(store.liveStreams()).toEqual(ROWS.live);
+-        expect(store.isCachedContentScopeReady('search')).toBe(true);
+-        // Films has nothing to show: its page must look for its list.
+-        expect(store.isCachedContentScopeReady('vod')).toBe(false);
+-        dataSource.getCachedContent.mockClear();
+-        await store.hydrateCachedContent('search');
+-        expect(dataSource.getCachedContent).not.toHaveBeenCalled();
+-
+-        // Left: what this account lacked says nothing of the next one.
+-        store.resetContent();
+-        await store.hydrateCachedContent('live');
+-        expect(store.isCachedContentScopeReady('search')).toBe(false);
+-        await store.hydrateCachedContent('search');
+-        expect(store.isCachedContentScopeReady('search')).toBe(true);
+-
+-        onThePc.add('movie');
+-        await store.retryContentInitialization();
+-        expect(store.vodStreams()).toEqual(ROWS.movie);
+-        expect(store.contentLoadStateByType()).toEqual({
+-            live: 'ready',
+-            vod: 'ready',
+-            series: 'idle',
+-        });
+-    });
+-
+-    it('idea 111: an account imported again fills the page open first', async () => {
+-        const { store, dataSource } = phone();
+-        TestBed.inject(SourceActivityService).markCatalogEmptied(PLAYLIST.id);
+-        store.setOpenScope('series');
+-        await store.initializeContent();
+-        expect(
+-            dataSource.getContent.mock.calls.map(([, , type]) => type)
+-        ).toEqual(['series', 'live', 'movie']);
+-        expect(store.serialStreams()).toEqual(ROWS.series);
+-    });
+-});
+-
+ describe('XtreamStore VOD details recovery', () => {
+     afterEach(() => TestBed.resetTestingModule());
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts
+index 0d632a87..eb704f9a 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts
+@@ -19,7 +19,6 @@ describe('Xtream cached catalog status strip', () => {
+     const blocked = signal<XtreamContentInitBlockReason | null>(null);
+     const playlist = signal<XtreamPlaylistData | null>(null);
+     const checkPortalStatus = jest.fn<Promise<PortalStatusType>, []>();
+-    const initializeContent = jest.fn<Promise<void>, []>();
+     const sendIpcEvent = jest.fn();
+ 
+     beforeEach(async () => {
+@@ -35,7 +34,6 @@ describe('Xtream cached catalog status strip', () => {
+             password: 'password',
+         });
+         checkPortalStatus.mockReset().mockResolvedValue('unavailable');
+-        initializeContent.mockReset().mockResolvedValue(undefined);
+         sendIpcEvent.mockReset().mockResolvedValue(undefined);
+         await TestBed.configureTestingModule({
+             imports: [XtreamCachedOfflineNoticeComponent],
+@@ -50,7 +48,6 @@ describe('Xtream cached catalog status strip', () => {
+                         contentInitBlockReason: blocked,
+                         currentPlaylist: playlist,
+                         checkPortalStatus,
+-                        initializeContent,
+                     },
+                 },
+             ],
+@@ -152,7 +149,6 @@ describe('Xtream cached catalog status strip', () => {
+             checkPortalStatus.mock.invocationCallOrder[0]
+         );
+         expect(checkPortalStatus).toHaveBeenCalledTimes(1);
+-        expect(initializeContent).not.toHaveBeenCalled();
+         expect(initialized()).toBe(true);
+     });
+ 
+@@ -187,18 +183,6 @@ describe('Xtream cached catalog status strip', () => {
+         fixture.detectChanges();
+         expect(strip()).toBeNull();
+         expect(fixture.componentInstance.isChecking()).toBe(false);
+-        // The page open and empty loads without being left.
+-        expect(initializeContent).toHaveBeenCalledTimes(1);
+-    });
+-
+-    it('answers for the account asked about, not for one opened since', async () => {
+-        checkPortalStatus.mockImplementation(() => {
+-            const asked = playlist();
+-            if (asked) playlist.set({ ...asked, id: 'source-2' });
+-            return Promise.resolve('active');
+-        });
+-        await fixture.componentInstance.checkAgain();
+-        expect(initializeContent).not.toHaveBeenCalled();
+     });
+ 
+     it('allows another attempt after failure', async () => {
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.ts b/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.ts
+index f9ecd261..e111fe79 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.ts
+@@ -125,15 +125,7 @@ export class XtreamCachedOfflineNoticeComponent {
+             );
+             // A source switch/edit during the reset must not check a new account.
+             if (this.xtreamStore.currentPlaylist() !== playlist) return;
+-            const status = await this.xtreamStore.checkPortalStatus();
+-            // The sections the outage left without their lists load now, the
+-            // page on screen first of all; nothing when each has its own.
+-            if (
+-                status === 'active' &&
+-                this.xtreamStore.currentPlaylist()?.id === playlist.id
+-            ) {
+-                void this.xtreamStore.initializeContent();
+-            }
++            await this.xtreamStore.checkPortalStatus();
+         } finally {
+             this.isChecking.set(false);
+         }
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts
+index 6ec36b75..a1c20cb4 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts
+@@ -208,7 +208,6 @@ describe('XtreamWorkspaceRouteSession', () => {
+                 contentInitBlockReason.set(reason);
+             }
+         ),
+-        setOpenScope: jest.fn(),
+         prefetchWarmContent: jest.fn().mockResolvedValue(undefined),
+         publishWarmContent: jest.fn().mockResolvedValue(undefined),
+         releaseWarmContentPrefetch: jest.fn(),
+@@ -260,7 +259,6 @@ describe('XtreamWorkspaceRouteSession', () => {
+         xtreamStore.hydrateCachedContent.mockClear();
+         xtreamStore.prepareContentLoading.mockClear();
+         xtreamStore.setSelectedContentType.mockClear();
+-        xtreamStore.setOpenScope.mockClear();
+         xtreamStore.setSelectedCategory.mockClear();
+         xtreamStore.setContentInitBlockReason.mockClear();
+         xtreamStore.prefetchWarmContent
+@@ -616,20 +614,9 @@ describe('XtreamWorkspaceRouteSession', () => {
+         await flushEffects();
+         expect(xtreamStore.resetStore).not.toHaveBeenCalled();
+         expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
+-        expect(xtreamStore.setOpenScope).toHaveBeenLastCalledWith('vod');
+-
+-        // Each page is told at once, still waiting: the load on its way fills
+-        // it first (idea 111). One without lists is none of them.
+-        for (const [section, scope] of [
+-            ['search', 'search'],
+-            ['favorites', null],
+-            ['live', 'live'],
+-        ] as const) {
+-            router.url = `/workspace/xtreams/${PLAYLIST_ID}/${section}`;
+-            routerEvents.next(new NavigationEnd(1, router.url, router.url));
+-            expect(xtreamStore.setOpenScope).toHaveBeenLastCalledWith(scope);
+-        }
+-        expect(xtreamStore.setSelectedContentType).not.toHaveBeenCalled();
++
++        router.url = `/workspace/xtreams/${PLAYLIST_ID}/live`;
++        routerEvents.next(new NavigationEnd(1, router.url, router.url));
+         finishEdit();
+         await flushEffects();
+         await flushEffects();
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts b/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts
+index f7d80603..fdefa451 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts
+@@ -222,11 +222,6 @@ export class XtreamWorkspaceRouteSession {
+ 
+     private scheduleSyncRouteContext(): void {
+         this.holdRoutedSource();
+-        // Told at once, a load on its way included: it fills the open page
+-        // first (idea 111), and a retry asks for that page's lists.
+-        this.xtreamStore.setOpenScope(
+-            toCachedContentScope(getXtreamRouteTarget(this.router.url).section)
+-        );
+         if (this.syncInFlight) {
+             this.syncPending = true;
+             this.sectionWaits.set(true);
+diff --git a/libs/services/src/lib/xtream-open-catalogs.ts b/libs/services/src/lib/xtream-open-catalogs.ts
+index d783362c..1e5481c6 100644
+--- a/libs/services/src/lib/xtream-open-catalogs.ts
++++ b/libs/services/src/lib/xtream-open-catalogs.ts
+@@ -7,32 +7,6 @@ export interface XtreamOpenCatalog {
+     updatePlaylist(updates: { updateDate: number }): void;
+     reloadCategories(): Promise<void>;
+     reloadCachedContent(): Promise<void>;
+-    /** Its lists did not load (`withContent`): an error shows instead. */
+-    isContentBlocked?(): boolean;
+-    contentInitBlockReason?(): string | null;
+-    /** As « Réessayer » does. */
+-    retryContentInitialization?(): Promise<void>;
+-    isContentInitialized?(): boolean;
+-    portalStatus?(): string;
+-    /** The page on screen (null: no list), and what became of each list. */
+-    openScope?(): 'live' | 'vod' | 'series' | 'search' | null;
+-    contentLoadStateByType?(): Record<'live' | 'vod' | 'series', string>;
+-}
+-
+-/**
+- * Whether a store whose lists did not load asks again by itself: a load that
+- * failed, or a provider out of reach. Never for a verdict of the provider
+- * (expired, inactive, too large) nor a cancelled import.
+- */
+-export function asksCatalogAgain(
+-    store: Pick<
+-        XtreamOpenCatalog,
+-        'isContentBlocked' | 'contentInitBlockReason'
+-    >
+-): boolean {
+-    if (!store.isContentBlocked?.()) return false;
+-    const reason = store.contentInitBlockReason?.() ?? 'error';
+-    return reason === 'error' || reason === 'unavailable';
+ }
+ 
+ /**

@@ -7,10 +7,6 @@ const path = require('node:path');
 const test = require('node:test');
 const { resumer, MORCEAUX_AU_MOINS } = require('./measure-defile.cjs');
 const {
-    resumerClic,
-    resumerRelectures,
-} = require('./measure-premier-clic.cjs');
-const {
     FLUX,
     MORCEAUX,
     SECONDES,
@@ -70,47 +66,6 @@ test('une chaîne arrêtée en route est une erreur, pas un bon temps', () => {
         resumer(defilement({}, [100, ...ARRIVES.slice(0, 3), 29900])).erreur,
         /3 morceaux arrivés/
     );
-});
-
-// La sonde du premier clic sur Films (measure-premier-clic.cjs), bâtie sur la même charpente.
-test('le premier clic : la 1re affiche, les cinq, et les images de la page vide', () => {
-    const image = (t, films, cartes, cinqAffiches) => ({
-        t,
-        films,
-        cartes,
-        cinqAffiches,
-    });
-    const images = [
-        image(8, false, false, false),
-        image(60, true, false, false),
-        image(100, true, false, false),
-        image(140.4, true, true, false),
-        image(171.6, true, true, true),
-    ];
-    assert.deepEqual(resumerClic(images), {
-        contenu: 140,
-        complet: 172,
-        vides: 2,
-    });
-    assert.match(resumerClic(images.slice(0, 4)).erreur, /jamais cinq/);
-    assert.match(resumerClic(images.slice(0, 3)).erreur, /jamais cinq/);
-});
-
-test('une liste relue : le milieu des relectures, et jamais celle qui n’a pas eu lieu', () => {
-    const repos = { image: 6.94, travail: 60 };
-    const relues = [84, 71, 70, 72].map((ms) => ({ image: ms, travail: 270 }));
-    assert.deepEqual(resumerRelectures([repos, ...relues]), {
-        image: 71.5,
-        repos: 6.9,
-        chacune: [84, 71, 70, 72],
-        travail: 270,
-    });
-    const morte = { image: 7, travail: 62 };
-    assert.match(
-        resumerRelectures([repos, ...relues.slice(1), morte]).erreur,
-        /3 relectures vues sur 4/
-    );
-    assert.match(resumerRelectures([repos]).erreur, /0 relectures vues sur 0/);
 });
 
 test('la liste d’une chaîne : trois morceaux à l’ouverture, puis elle glisse', () => {

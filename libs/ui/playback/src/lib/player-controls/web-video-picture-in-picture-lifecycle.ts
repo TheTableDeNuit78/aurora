@@ -79,6 +79,11 @@ export function holdPictureInPicture(host: Element): void {
     );
 }
 
+/** Its small window waits for the next video: emptied, it would close it. */
+export function holdsPictureInPicture(video: HTMLVideoElement): boolean {
+    return video === held;
+}
+
 /** The new `<video>` has its first metadata: the window held is its own. */
 export async function takeHeldPictureInPicture(
     video: HTMLVideoElement

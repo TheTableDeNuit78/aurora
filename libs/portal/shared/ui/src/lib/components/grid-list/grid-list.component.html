@@ -44,6 +44,8 @@
                 [style.height.px]="middle.px"
             ></div>
         }
+        @let versionHint =
+            channelVersion() ? ('CHANNELS.CHOOSE_VERSION' | translate) : '';
         @for (
             cell of gridWindow.rendered();
             track gridWindow.trackKey($index, cell);
@@ -192,6 +194,28 @@
                                     data-test-id="channel-row-4k"
                                     aria-hidden="true"
                                     >4K</span
+                                >
+                            }
+                            <!-- Idea 44: its version, and the menu of the others.
+                                 A click target never focusable, as the star. -->
+                            @if (tile.version !== null) {
+                                &ngsp;<span
+                                    role="button"
+                                    class="channel-version"
+                                    data-test-id="channel-version"
+                                    aria-haspopup="menu"
+                                    [attr.aria-label]="
+                                        versionHint +
+                                        (tile.version
+                                            ? ' · ' + tile.version
+                                            : '')
+                                    "
+                                    [attr.title]="versionHint"
+                                    (click)="onVersionClick($event, item)"
+                                    (dblclick)="$event.stopPropagation()"
+                                    (keydown.enter)="$event.stopPropagation()"
+                                    (keydown.space)="$event.stopPropagation()"
+                                    >{{ tile.version }}</span
                                 >
                             }
                             @if (seen) {
@@ -377,6 +401,28 @@
                                     data-test-id="channel-tile-4k"
                                     aria-hidden="true"
                                     >4K</span
+                                >
+                            }
+                            <!-- Idea 44: its version, and the menu of the others.
+                                 A click target never focusable, as the star. -->
+                            @if (tile.version !== null) {
+                                &ngsp;<span
+                                    role="button"
+                                    class="channel-version"
+                                    data-test-id="channel-version"
+                                    aria-haspopup="menu"
+                                    [attr.aria-label]="
+                                        versionHint +
+                                        (tile.version
+                                            ? ' · ' + tile.version
+                                            : '')
+                                    "
+                                    [attr.title]="versionHint"
+                                    (click)="onVersionClick($event, item)"
+                                    (dblclick)="$event.stopPropagation()"
+                                    (keydown.enter)="$event.stopPropagation()"
+                                    (keydown.space)="$event.stopPropagation()"
+                                    >{{ tile.version }}</span
                                 >
                             }
                             @if (unavailable) {
@@ -747,13 +793,14 @@
                          it (axe « label-content-name-mismatch », 20 Nov
                          2026): a card is read title first, as its name
                          says it. All of them sit absolutely on the card,
-                         and the title is not positioned, so neither their
-                         place nor their stacking moves. -->
+                         above the title, so neither their place nor their
+                         stacking moves. -->
                     @if (labels) {
                         <!-- On the card, as the old ones (they stay put while
-                         the poster lifts): the hover veil and its round
-                         "open" button, « VU » or « NOUVEAU » top left, the
-                         quality tags top right, under IPTVnator's rating. -->
+                         the poster lifts, but for the veil): the round "open"
+                         button on its hover veil, « VU » or « NOUVEAU » top
+                         left, the quality tags top right, under IPTVnator's
+                         rating. -->
                         <!-- The chevron is the icon font alone, with
                          MatIcon's own classes: one component per card
                          cost 260 DOM mutations before Films' first page

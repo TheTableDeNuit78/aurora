@@ -110,6 +110,8 @@ export class ActorViewComponent {
     readonly profile = input<ActorProfile | null>(null);
     readonly items = input<ActorViewItem[]>([]);
     readonly isLoading = input(false);
+    /** The person did not come; the page asks again by itself */
+    readonly failed = input(false);
     /** Cross-playlist matching in flight (All-portals scope) */
     readonly isMatching = input(false);
     /**

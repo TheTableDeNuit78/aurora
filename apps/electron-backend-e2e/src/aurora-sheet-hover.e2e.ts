@@ -158,6 +158,9 @@ async function startCountingPortal(
     const asked: string[] = [];
     const titles = new Map<string, string>();
     const tmdbIds = new Map<string, number>();
+    // A silent provider is asked again (askAgainWhileSilent): while one is on
+    // its way, the same detail counts once — what the page asked.
+    const onTheWay = new Map<string, number>();
     const server = createServer((request, response) => {
         const url = new URL(request.url ?? '/', 'http://proxy.invalid');
         const action = url.searchParams.get('action') ?? '';
@@ -169,8 +172,13 @@ async function startCountingPortal(
         const idParam = action === 'get_vod_info' ? 'vod_id' : 'series_id';
         const key = `${action}:${url.searchParams.get(idParam)}`;
         if (detail) {
-            asked.push(key);
-            trace(`provider ${key}`);
+            const already = onTheWay.get(key) ?? 0;
+            onTheWay.set(key, already + 1);
+            response.once('close', () =>
+                onTheWay.set(key, (onTheWay.get(key) ?? 1) - 1)
+            );
+            if (!already) asked.push(key);
+            trace(`provider ${key}${already ? ' (again)' : ''}`);
         }
         const headers = { ...request.headers, host: upstream.host };
         if (detail || renamed) delete headers['accept-encoding'];

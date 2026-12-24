@@ -17,6 +17,9 @@ const FAVORI = `app-unified-favorites-families mat-card.grid-card--tile:not(${DE
 const DIRECT =
     'body:not(:has(app-m3u-live-tiles)) app-grid-list .channel-tile-now-title';
 const ACCUEIL_M3U = `${T('dashboard-live-favorites-rail-card')}${DE_LA_LISTE} .rail__channel-time`;
+// L'heure de l'émission est dans la page, jamais montrée au PC (dashboard-rail.component.scss, .rail__channel-progress-row) : comptée, elle se lit ;
+// attendue à l'œil, elle ne vient jamais. Ce qui se voit, c'est le titre, sur la carte qui a son heure.
+const ACCUEIL_M3U_VU = `${T('dashboard-live-favorites-rail-card')}${DE_LA_LISTE}:has(.rail__channel-time) .rail__channel-now`;
 const M3U = 'app-m3u-live-tiles .channel-tile-now-title';
 const M3U_LOGO = 'app-m3u-live-tiles .channel-tile-logo img';
 const SOURCE = '.source-row';
@@ -122,7 +125,7 @@ module.exports = [
     },
 
     // 24 (5-ACCUEIL-M3U-EN-COURS-DES-LA-1RE-IMAGE-F4) : l'émission en cours d'une chaîne M3U en favori. La rangée peut être sous l'écran : comptée.
-    { va: T('bar-brand'), jusqua: ACCUEIL_M3U },
+    { va: T('bar-brand'), jusqua: ACCUEIL_M3U_VU },
     AILLEURS,
     { prepare: plusTard },
     {

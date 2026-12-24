@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.ts b/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.ts
+index f9ecd26..b6823ac 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.ts
+@@ -132,7 +132,6 @@ export class XtreamCachedOfflineNoticeComponent {
+                 status === 'active' &&
+                 this.xtreamStore.currentPlaylist()?.id === playlist.id
+             ) {
+-                void this.xtreamStore.initializeContent();
+             }
+         } finally {
+             this.isChecking.set(false);

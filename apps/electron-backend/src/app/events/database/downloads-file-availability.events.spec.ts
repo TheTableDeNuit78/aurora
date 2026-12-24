@@ -236,14 +236,15 @@ describe('downloads events: file availability', () => {
                 'available',
                 'available',
             ]);
-            await jest.advanceTimersByTimeAsync(2_000);
+            // Two at once: the third is asked for when the first has answered.
+            await jest.advanceTimersByTimeAsync(3_000);
             expect(told).not.toHaveBeenCalled();
             await jest.advanceTimersByTimeAsync(1_000);
             expect(told).toHaveBeenCalledTimes(1);
 
             // Asleep again: what it said last is shown, and stays right.
             expect(await shown()).toEqual(['missing', 'missing', 'available']);
-            await jest.advanceTimersByTimeAsync(3_000);
+            await jest.advanceTimersByTimeAsync(4_000);
             expect(told).toHaveBeenCalledTimes(1);
         } finally {
             jest.useRealTimers();
@@ -267,7 +268,7 @@ describe('downloads events: file availability', () => {
             mockLstat.mockImplementation(
                 () =>
                     new Promise(() => {
-                        // Keep all four shared filesystem slots occupied.
+                        // Keep both shared filesystem slots occupied.
                     })
             );
 
@@ -281,13 +282,14 @@ describe('downloads events: file availability', () => {
                     fileAvailability: 'available',
                 }))
             );
-            expect(mockLstat).toHaveBeenCalledTimes(4);
+            expect(mockLstat).toHaveBeenCalledTimes(2);
         } finally {
             jest.useRealTimers();
         }
     }, 500);
 
-    it('starts at most four completed-file probes concurrently', async () => {
+    // Never Node's four threads at once: the servers' names wait for them too.
+    it('starts at most two completed-file probes concurrently', async () => {
         const rows = Array.from({ length: 6 }, (_, index) => ({
             filePath: `/downloads/network/movie-${index}.mp4`,
             id: index + 1,
@@ -310,13 +312,11 @@ describe('downloads events: file availability', () => {
         );
 
         const response = getHandler('DOWNLOADS_GET_LIST')(null);
-        await nextEventLoopTurn();
-
-        expect(mockLstat).toHaveBeenCalledTimes(4);
-        finishProbes.slice(0, 4).forEach((finish) => finish(regularFile()));
-        await nextEventLoopTurn();
-        expect(mockLstat).toHaveBeenCalledTimes(6);
-        finishProbes.slice(4).forEach((finish) => finish(regularFile()));
+        for (const started of [2, 4, 6]) {
+            await nextEventLoopTurn();
+            expect(mockLstat).toHaveBeenCalledTimes(started);
+            finishProbes.splice(0).forEach((finish) => finish(regularFile()));
+        }
         await expect(response).resolves.toHaveLength(6);
     });
 

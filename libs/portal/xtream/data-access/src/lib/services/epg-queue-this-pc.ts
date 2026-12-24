@@ -15,6 +15,12 @@ export interface EpgQueueEntry {
     epgChannelId?: string | null;
     /** Owning playlist — required to resolve manual EPG mappings. */
     playlistId?: string | null;
+    /**
+     * Idea 44: the version of the channel whose guide this one shows, having
+     * none of its own; the provider is asked for that stream's instead. A
+     * guide tied by hand to the channel itself goes first.
+     */
+    guideStreamId?: number | null;
 }
 
 const logger = createLogger('EpgQueueService');
@@ -96,6 +102,7 @@ export async function resolveManualMappings(
                     `Mapped stream ${entry.streamId}: ${entry.epgChannelId ?? '(none)'} → ${mapped}`
                 );
                 entry.epgChannelId = mapped;
+                entry.guideStreamId = null;
             }
         }
     } catch {

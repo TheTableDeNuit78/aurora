@@ -13,6 +13,8 @@
 //   - "pending" (window 4, 22 Dec 2026, 5-SONDE-FICHE-TETE-OU-ENTIERE-F4; the "fiche" tours only): which sheet "contenu" saw — true, the
 //     head alone, its detail still asked (the grey chip of content-hero.component.html); false, the whole sheet at once, its detail
 //     kept by the app from an earlier opening. The whole one draws more: its ms are not the head's (check-speed-locks.mjs, « fiche »).
+// "demarrage.avantLaPage" (window 1, 24 Dec 2026, 5-LANCEMENT-AVANT-LA-PAGE-SANS-CHIFFRE-F1): what the main process held before opening its
+// page, that no time of the page can see (before-page.cjs); null when it cannot be read.
 // "Visible" means no ancestor hidden or under 5 % opacity, so a fade that starts from 0 counts until it shows.
 // Over 15 s: null.
 // Then three sheets opened as Hugo opens them (window 4, 27 Nov 2026, H26 4-2 and 4-9): the pointer 1 s on a card never opened
@@ -27,6 +29,12 @@
 // desktop's screen and the window's place —, so that check-speed-locks.mjs can tell a slower app from a bigger window.
 // MESURE_SERIES_D_ABORD=1 (window 1, 27 Nov 2026, #11 A): a short pass instead — Series first (its 1st visit, before Movies has
 // read anything), Live, then Series again (the witness: a warm visit that A does not touch). The other tours never see it.
+// MESURE_DIRECT_D_ABORD=1 (window 4, 24 Dec 2026, 5-DIRECT-1RE-VISITE-LUE-D-AVANCE-F4): the same with Live first — nothing else opened
+// before it, so its categories and channels are read at the click unless the home page read them —, Movies, then Live again (the witness).
+// MESURE_HORS_ACCUEIL=1 (window 4, 24 Dec 2026, 5-PAGES-LUES-D-AVANCE-HORS-DE-L-ACCUEIL-F4): the tours of « Series first », but after the
+// catalog changed while another page than Home was open: Favorites opened, the catalog's number raised in the pass's copy (no provider
+// asked), 4 s, then Series — read again at the click unless the app read it ahead there. "prepare": that number, before and after.
+// MESURE_DEMARRAGE_SEUL=1 (window 1, 24 Dec 2026): the launch and nothing else, "etapes" left empty — about 10 s a pass.
 // MESURE_CODE=1 (window 4, 27 Nov 2026, 4-R5): the "fiche" tours also list the scripts asked from the click to the address
 // ("codeAvantAdresse") and to the content ("codeAvantContenu"), read from CDP's Network domain (code-du-clic.cjs), and every
 // script asked in the 1.5 s after the click ("codeApresClic": what the listening heard, so that an empty list before the address
@@ -34,7 +42,9 @@
 // Usage: node measure.cjs <port> <out.json> [--sans-animations]   (--sans-animations: prefers-reduced-motion, every fade off)
 const fs = require('fs');
 const { chromium } = require('@playwright/test');
+const { beforePage, portFile } = require('./before-page.cjs');
 const { codeEntre } = require('./code-du-clic.cjs');
+const { ECRANS } = require('./measure-pages.cjs');
 const CODE_APRES_CLIC_MS = 1500;
 const [port, sortie, option] = process.argv.slice(2);
 if (!port || !sortie) {
@@ -242,7 +252,10 @@ function etapeDansLaPage({ ecran, cible }) {
 }
 
 // Le démarrage : depuis l'origine de la page, la fin de l'intro et l'Accueil (contenu, complet). Si tout est déjà là au
-// premier regard, le temps est celui du premier regard (« au plus »).
+// premier regard, le temps est celui du premier regard (« au plus »). L'intro ne finit qu'une fois vue (la 1, 24 déc. 2026,
+// 5-LANCEMENT-INTRO-PART-TARD-F1) : la sonde se branche parfois avant qu'elle paraisse, et lisait sa fin à 270 ou 324 ms. Pas vue 5 s
+// après le premier regard : `introFinie` reste vide, et son verrou tombe (« rien mesuré »). Son départ (`introPartie`) : la première
+// image où elle bouge, sa scène chauffée (startup-intro.ts, `is-ready` sans `is-warming`).
 function demarrageDansLaPage() {
     const vis = (e) => {
         if (!e || !e.isConnected) return false;
@@ -263,23 +276,33 @@ function demarrageDansLaPage() {
         const premierRegard = Math.round(performance.now());
         const r = {
             premierRegard,
+            introPartie: null,
             introFinie: null,
             accueilContenu: null,
             accueilComplet: null,
         };
+        let introVue = false;
         const tour = () => {
             const t = Math.round(performance.now());
-            if (
-                r.introFinie === null &&
-                !document.querySelector('.aurora-intro')
-            )
-                r.introFinie = t;
+            const intro = document.querySelector('.aurora-intro');
+            if (intro) {
+                introVue = true;
+                if (
+                    r.introPartie === null &&
+                    intro.classList.contains('is-ready') &&
+                    !intro.classList.contains('is-warming')
+                )
+                    r.introPartie = t;
+            } else if (introVue && r.introFinie === null) r.introFinie = t;
+            const introDite =
+                r.introFinie !== null ||
+                (!introVue && t - premierRegard > 5000);
             if (r.accueilContenu === null && images(60) >= 1)
                 r.accueilContenu = t;
             if (r.accueilComplet === null && images(60) >= 5)
                 r.accueilComplet = t;
             if (
-                (r.introFinie !== null &&
+                (introDite &&
                     r.accueilContenu !== null &&
                     r.accueilComplet !== null) ||
                 t - premierRegard > 30000
@@ -510,6 +533,38 @@ async function ficheSurvol(page, ecran) {
     };
 }
 
+// Le catalogue change pendant que Favoris est ouvert, comme une mise à jour de l'heure : une écriture de la base qui monte son numéro,
+// puis l'annonce que l'app se fait à elle-même. La clé ne sert à rien d'autre, et ne vit que dans la copie du profil de ce passage.
+const AVANCE_MS = 4000;
+async function changerLeCatalogueHorsAccueil(page) {
+    // L'Accueil finit d'abord de lire d'avance : c'est cette lecture-là que le changement périme.
+    await pause(AVANCE_MS);
+    await page
+        .locator('[data-test-id="bar-tab-favorites"]')
+        .evaluate((onglet) => onglet.click());
+    await page
+        .locator(ECRANS.favoris.contenu)
+        .first()
+        .waitFor({ state: 'visible', timeout: 15000 });
+    await pause(2000);
+    const prepare = await page.evaluate(async () => {
+        const avant = await window.electron.dbGetCatalogRevision();
+        await window.electron.dbSetAppState(
+            'aurora-mesure-hors-accueil',
+            String(Date.now())
+        );
+        const apres = await window.electron.dbGetCatalogRevision();
+        window.dispatchEvent(new CustomEvent('aurora-xtream-catalog-changed'));
+        return { avant, apres, page: location.href.replace(/^.*?#/, '#') };
+    });
+    if (!(prepare.apres > prepare.avant))
+        throw new Error(
+            `le numéro du catalogue n'a pas monté : ${JSON.stringify(prepare)}`
+        );
+    await pause(AVANCE_MS);
+    return prepare;
+}
+
 (async () => {
     const nav = await connecter();
     let page = null;
@@ -532,8 +587,13 @@ async function ficheSurvol(page, ecran) {
         vue: await page.evaluate(vueDansLaPage),
         etapes: [],
     };
+    resultat.demarrage.avantLaPage = beforePage(
+        await page.evaluate(() => performance.timeOrigin),
+        portFile()
+    );
     console.log('vue', JSON.stringify(resultat.vue));
-    await pause(2000);
+    const demarrageSeul = process.env.MESURE_DEMARRAGE_SEUL === '1';
+    if (!demarrageSeul) await pause(2000);
     const tousLesTours = [
         ['films', '/vod$', 1],
         ['fiche', 'carte', 1],
@@ -563,8 +623,21 @@ async function ficheSurvol(page, ecran) {
         ['direct', '/live$', 1],
         ['series', '/series$', 2],
     ];
-    const tours =
-        process.env.MESURE_SERIES_D_ABORD === '1' ? seriesDAbord : tousLesTours;
+    const directDAbord = [
+        ['direct', '/live$', 1],
+        ['films', '/vod$', 1],
+        ['direct', '/live$', 2],
+    ];
+    const horsAccueil = process.env.MESURE_HORS_ACCUEIL === '1';
+    if (horsAccueil)
+        resultat.prepare = await changerLeCatalogueHorsAccueil(page);
+    const tours = demarrageSeul
+        ? []
+        : process.env.MESURE_SERIES_D_ABORD === '1' || horsAccueil
+          ? seriesDAbord
+          : process.env.MESURE_DIRECT_D_ABORD === '1'
+            ? directDAbord
+            : tousLesTours;
     // 4-R5 (la 4, 27 nov. 2026) : MESURE_CODE=1 relève les scripts demandés pendant un tour « fiche », lus dans le domaine
     // Network de CDP, allumé pendant ce tour seulement. Sans lui, rien ne change : les plafonds restent mesurés comme avant.
     const reseau =

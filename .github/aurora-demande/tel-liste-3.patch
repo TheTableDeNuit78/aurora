@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts
+index 7fa7d5b..daab0b1 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts
+@@ -81,7 +81,7 @@ function lacksItsLists(store: XtreamOpenCatalog): boolean {
+     if (asksCatalogAgain(store)) return true;
+     return (
+         !!store.isContentInitialized?.() &&
+-        store.portalStatus?.() === 'unavailable' &&
++        false &&
+         listsNotShown(store).length > 0
+     );
+ }

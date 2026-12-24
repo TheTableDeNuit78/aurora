@@ -137,7 +137,22 @@ describe('hosted web backend worker', () => {
                 instanceId: database?.instanceId,
             });
         }
+        // Idea 174: a phone keeps a request open while its film plays;
+        // the stop answers it at once, never held back nor cut by it.
+        const { port } = servers[0].address() as AddressInfo;
+        const kept = once(servers[0], 'request');
+        const listening = fetch(
+            `http://127.0.0.1:${port}/api/v1/aurora/playing/take?device=tel`,
+            {
+                headers: {
+                    Authorization: 'Bearer synthetic-access-code',
+                    'x-iptvnator-instance-id': `${database?.instanceId}`,
+                },
+            }
+        );
+        await kept;
         parent.emit('message', { data: 'stop' });
+        expect(await (await listening).json()).toEqual({ take: false });
         expect(await exited).toBe(0);
         expect(servers.every((server) => !server.listening)).toBe(true);
         expect(database?.sqlite.open).toBe(false);

@@ -505,10 +505,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         );
     }
 
-    async readAhead(
-        playlistId: string,
-        type: 'movie' | 'series'
-    ): Promise<void> {
+    async readAhead(playlistId: string, type: StreamType): Promise<void> {
         if (!(await this.isEnabled(playlistId, type))) return;
         const dbType = type === 'movie' ? 'movies' : type;
         await this.ahead.start([

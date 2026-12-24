@@ -1,5 +1,5 @@
 {
-    "_lire": "Les plafonds en ms de six demandes de la base (5-DEUX-VERROUS-CONTROLE-F1, mesurés par le banc de la fenêtre 6, posés par la 2). Médiane de 7 tours (base-speed.mts, lancé par base-speed.sh), jugée par base-ceiling.mjs. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "_lire": "Les plafonds en ms de sept demandes de la base (5-DEUX-VERROUS-CONTROLE-F1, mesurés par le banc de la fenêtre 6, posés par la 2). Médiane de 7 tours (base-speed.mts, lancé par base-speed.sh), jugée par base-ceiling.mjs. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
     "temoin": {
         "nom": "une table simple de 100 000 lignes lue en entier, sans le code de l’app",
         "maxMs": 30,
@@ -51,12 +51,21 @@
         "raison": "posé le 24 déc. 2026 : 1 plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; tous ses titres comptés (27), il tombe"
     },
     "titres": {
-        "nom": "5-TITRES-TMDB-FILTRE-PESE-A-CHAQUE-TITRE-F6 200 titres de TMDB cherchés dans ses comptes",
-        "maxMs": 567,
-        "mesure": 485.8,
-        "avant": 579.2,
-        "commit": "5-TITRES-TMDB-FILTRE-PESE-A-CHAQUE-TITRE-F6 (title-match.operations.ts)",
-        "mesure_du": "au calme, le 24 déc. 2026 à 04:10, deux séries de 7 tours : médianes de 477,7 et 500,9 ms ; le filtre du français pesé à chaque titre, 584,9 et 552,3 ms ; en alternance dans un seul processus, 648,7 puis 471,3 ms, le neuf plus court 12 tours sur 12",
-        "raison": "posé le 24 déc. 2026 : 485,8 plus un sixième (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; le filtre du français pesé à chaque titre (579,2), il tombe au milieu des deux séries, mais l’une d’elles (552,3) passe dessous : le gain est petit, la cause est tenue par title-match.operations.spec.ts"
+        "nom": "5-TITRES-TMDB-UN-PAR-UN-F1 200 titres de TMDB cherchés dans ses comptes (et 5-TITRES-TMDB-FILTRE-PESE-A-CHAQUE-TITRE-F6)",
+        "maxMs": 115,
+        "mesure": 95.2,
+        "avant": 447.2,
+        "commit": "5-TITRES-TMDB-UN-PAR-UN-F1 (title-match.operations.ts)",
+        "mesure_du": "au calme, le 24 déc. 2026 à 08:43, deux séries de 7 tours : médianes de 92,8 et 99,3 ms ; la recherche d’avant, 488,3 et 421 ms",
+        "raison": "rebaissé le 24 déc. 2026, de 567 à 115 : 95,2 plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; la recherche d’avant (447,2), il tombe ; le filtre du français pesé à chaque titre (579,2 avant 5-TITRES-TMDB-FILTRE-PESE-A-CHAQUE-TITRE-F6), il tombe aussi"
+    },
+    "filtre": {
+        "nom": "5-FILTRE-FRANCAIS-REDEMANDE-A-CHAQUE-LECTURE-F1 « N’afficher que le français » posé sur 100 lectures",
+        "maxMs": 22,
+        "mesure": 1.9,
+        "avant": 69.8,
+        "commit": "5-FILTRE-FRANCAIS-REDEMANDE-A-CHAQUE-LECTURE-F1 (heard-french-left-out.ts)",
+        "mesure_du": "au calme, le 24 déc. 2026 à 08:43, deux séries de 7 tours : médianes de 1,9 et 1,6 ms ; la base redemandée à chaque lecture, 74,8 et 64,9 ms",
+        "raison": "posé le 24 déc. 2026 : 1,9 plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; la base redemandée à chaque lecture (69,8), il tombe"
     }
 }

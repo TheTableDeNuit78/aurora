@@ -5,6 +5,7 @@ import {
     noteCatalogChange,
     trackCatalogRevision,
 } from './catalog-revision';
+import { DB_WORKER_OPERATIONS } from './database-worker.types';
 
 describe('the saved catalogs’ revision', () => {
     const settled = async (): Promise<number> => {
@@ -27,6 +28,23 @@ describe('the saved catalogs’ revision', () => {
             await trackCatalogRevision(operation, async () => undefined);
         }
         expect(catalogRevision()).toBe(before);
+    });
+
+    // 5-NUMERO-DU-CATALOGUE-LECTURE-COMPTEE-F4: a read left out of the list
+    // shows nothing wrong, it only throws away what was read ahead — the new
+    // titles' message did, after each update of the catalog.
+    it('stays the same through every read, one added later included', async () => {
+        const reads = DB_WORKER_OPERATIONS.filter((operation) =>
+            /^DB_(GET|HAS|IS|COUNT|LIST|SEARCH|FIND)_/.test(operation)
+        );
+        expect(reads).toContain('DB_GET_CONTENT_BY_XTREAM_IDS');
+        const counted: string[] = [];
+        for (const operation of reads) {
+            const before = await settled();
+            await trackCatalogRevision(operation, async () => undefined);
+            if (catalogRevision() !== before) counted.push(operation);
+        }
+        expect(counted).toEqual([]);
     });
 
     it.each([

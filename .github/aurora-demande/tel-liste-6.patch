@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index e52e3e4..ee3798f 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -2143,7 +2143,6 @@ export function withContent() {
+                     const ctx = getCredentialsFromStore();
+                     const cacheScope = openScope;
+                     missingLists.clear();
+-                    if (ctx) dataSource.forgetMissingLists?.(ctx.playlistId);
+ 
+                     if (blockReason) {
+                         if (
