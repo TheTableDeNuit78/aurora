@@ -374,7 +374,9 @@ module.exports = [
         defiler: true,
         bascule: 'aria-checked',
     },
-    page('backup', 150, '[data-setting-id="import-export-data"]'),
+    // Jusqu'à l'état de la sauvegarde, et jusqu'à la carte du serveur (la 3, 24 déc. 2026, 5-REGLAGES-SAUVEGARDE-ET-TELEPHONE-VIDES-D-ABORD-F3) :
+    // avant elle, les deux attendaient la réponse du moteur, la première sous des champs de connexion.
+    page('backup', 150, '#firebase-backup [data-test="state"]'),
     page('server', 152, '[data-setting-id="hosted-server"]'),
     // Partir avec des réglages changés : la fenêtre qui le demande, puis « Ne pas enregistrer » ; l'Accueil revient.
     {

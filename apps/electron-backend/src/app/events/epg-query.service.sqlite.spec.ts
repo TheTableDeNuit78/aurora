@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import * as shared from '@iptvnator/shared/database';
 import { getEpgMappingsBatch } from '../database/operations/epg-mapping.operations';
+import { EpgGuideQueryService } from './epg-guide-query.service';
 import { EpgQueryService } from './epg-query.service';
 
 const SOURCE_URL = 'https://guide.example.com/epg.xml';
@@ -257,6 +258,79 @@ describe('EpgQueryService against a real SQLite database', () => {
             );
         }
         seed.close();
+    });
+
+    // 5-GUIDE-M3U-COUVERTURE-TOUT-LU-F1: a DISTINCT read every programme of
+    // every channel for a yes or a no.
+    it('says which channels have a programme that day from the first one found', async () => {
+        const hour = (hours: number) =>
+            new Date(nowMs + hours * 3_600_000).toISOString();
+        const kept: Record<string, [start: string, stop: string][]> = {
+            // Ten days of programmes, an hour each, that day in their middle.
+            'busy.channel': Array.from({ length: 240 }, (_, i) => [
+                hour(i - 120.5),
+                hour(i - 119.5),
+            ]),
+            // 23:00 and 11:30 UTC that day, written with the two furthest
+            // offsets: as plain strings, they begin after it and before it.
+            'east.channel': [
+                ['2026-06-22T13:00:00+14:00', '2026-06-22T14:00:00+14:00'],
+            ],
+            'west.channel': [
+                ['2026-06-20T23:30:00-12:00', '2026-06-21T00:30:00-12:00'],
+            ],
+            // Begun five days before, still on.
+            'long.channel': [[hour(-120), hour(0.75)]],
+            'before.channel': [[hour(-14), hour(-13)]],
+            'after.channel': [[hour(13), hour(14)]],
+        };
+        const channels = Object.keys(kept);
+        const seed = new Database(shared.getDatabasePath());
+        for (const channel of channels) {
+            seed.prepare(
+                'INSERT INTO epg_channels (id, display_name, source_url) VALUES (?, ?, ?)'
+            ).run(channel, channel, SOURCE_URL);
+            for (const programme of kept[channel]) {
+                seed.prepare(
+                    'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
+                ).run(channel, ...programme, channel, SOURCE_URL);
+            }
+        }
+        seed.close();
+        // Each hour the app's own connection works out, as SQLite does it.
+        const workedOut: string[] = [];
+        (db as unknown as { $client: Database.Database }).$client.function(
+            'datetime',
+            (text: string) => {
+                workedOut.push(text);
+                return new Date(text)
+                    .toISOString()
+                    .slice(0, 19)
+                    .replace('T', ' ');
+            }
+        );
+
+        const covered = await new EpgGuideQueryService(
+            service,
+            '[Test EPG]'
+        ).getProgramCoverage({
+            channelIds: channels,
+            fromMs: Date.parse('2026-06-21T00:00:00.000Z'),
+            toMs: Date.parse('2026-06-22T00:00:00.000Z'),
+        });
+
+        expect(covered).toEqual([
+            'busy.channel',
+            'east.channel',
+            'west.channel',
+            'long.channel',
+        ]);
+        // Its last programme of that day answers for the 240 it keeps.
+        const busy = new Set(kept['busy.channel'].flat());
+        expect(workedOut.filter((text) => busy.has(text))).toEqual([
+            hour(11.5),
+            hour(12.5),
+        ]);
     });
 
     it('returns manual mappings from every chunk of a large key list', async () => {
