@@ -1,191 +1,82 @@
 {
- "source": "4a4372b5aa9e37cc025976118e354694104b03e0",
+ "source": "2ac8a40212d498d4b03242e629e0e557c86b73e3",
  "lots": [
   "commit",
-  "lot-suite.json",
-  "app.routes.spec.ts",
-  "global-collection-ahead.spec.ts",
-  "catalog-read-ahead.spec.ts",
-  "electron-xtream-data-source.delegation.spec.ts",
-  "with-content.feature.warm-reads.spec.ts",
-  "workspace-shell-rail.top-bar.spec.ts",
-  "electron-xtream-data-source.spec.ts",
-  "with-content.feature.spec.ts",
-  "with-content.feature.warm-status.spec.ts",
-  "xtream-workspace-route-session.service.spec.ts",
-  "dashboard-catalog-ahead.spec.ts"
+  "lot-clic.json"
  ],
- "base": "35597acef5c5c7f444f85a6cb95a943edbabc962",
+ "base": "35f43519e4f0fea170143edd0def241d8f68e735",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/app.routes.spec.ts",
-   "apps/web/src/app/global-collection-ahead.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts"
+   "tools/aurora-speed/measure-defile.test.cjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [
    {
-    "id": "suite-numero-redemande",
+    "id": "clic-vides-oubliees",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+     "tools/aurora-speed/measure-defile.test.cjs"
     ],
-    "tombe": "gives the list without asking, and says after",
+    "tombe": "le premier clic : la 1re affiche",
     "dit": ""
    },
    {
-    "id": "suite-jamais-verifie",
+    "id": "clic-jamais-complet",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+     "tools/aurora-speed/measure-defile.test.cjs"
     ],
-    "tombe": "hears of a change come since",
+    "tombe": "le premier clic : la 1re affiche",
     "dit": ""
    },
    {
-    "id": "suite-reponse-resservie",
+    "id": "clic-relecture-morte",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+     "tools/aurora-speed/measure-defile.test.cjs"
     ],
-    "tombe": "hears of a change come since",
+    "tombe": "une liste relue : le milieu des relectures",
     "dit": ""
    },
    {
-    "id": "suite-reponse-trop-vieille",
+    "id": "clic-la-pire-seule",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+     "tools/aurora-speed/measure-defile.test.cjs"
     ],
-    "tombe": "asks again once late, or when a change was under way",
+    "tombe": "une liste relue : le milieu des relectures",
     "dit": ""
    },
    {
-    "id": "suite-source-sourde",
+    "id": "clic-sans-plafond-mesure",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "opens on the answer asked at the tab, checked after",
+    "tombe": "a part without its ceilings says so",
     "dit": ""
    },
    {
-    "id": "suite-imports-redemandes",
+    "id": "clic-tombe-sans-le-dire",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "shows the films with no question left, still true",
+    "tombe": "the code of a part that fell comes out",
     "dit": ""
    },
    {
-    "id": "suite-changement-ignore",
+    "id": "clic-animations-partout",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "shows the films with no question left, still true: false",
-    "dit": ""
-   },
-   {
-    "id": "suite-sans-page-jamais-verifiee",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
-    ],
-    "tombe": "checks the lists of a page that shows none ahead, once all are read",
-    "dit": ""
-   },
-   {
-    "id": "suite-verifie-trop-tot",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
-    ],
-    "tombe": "checks the lists of a page that shows none ahead, once all are read",
-    "dit": ""
-   },
-   {
-    "id": "suite-restauration-ignoree",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
-    ],
-    "tombe": "asks nothing for the account already on screen",
-    "dit": ""
-   },
-   {
-    "id": "suite-autre-compte",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
-    ],
-    "tombe": "asks them again for another account, once late, and the next time",
-    "dit": ""
-   },
-   {
-    "id": "suite-servie-deux-fois",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
-    ],
-    "tombe": "asks them again for another account, once late, and the next time",
-    "dit": ""
-   },
-   {
-    "id": "suite-deja-a-l-ecran",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
-    ],
-    "tombe": "asks nothing for the account already on screen",
-    "dit": ""
-   },
-   {
-    "id": "suite-menu-muet",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts"
-    ],
-    "tombe": "asks for Favoris and Historique as the pointer or the keyboard reaches their tab",
-    "dit": ""
-   },
-   {
-    "id": "suite-appui-oublie",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts"
-    ],
-    "tombe": "asks for Favoris and Historique as the pointer or the keyboard reaches their tab",
-    "dit": ""
-   },
-   {
-    "id": "suite-route-coupee",
-    "specs": [
-     "apps/web/src/app/app.routes.spec.ts"
-    ],
-    "tombe": "reads Favoris and Historique ahead in the desktop app alone",
-    "dit": ""
-   },
-   {
-    "id": "suite-m3u-aussi",
-    "specs": [
-     "apps/web/src/app/global-collection-ahead.spec.ts"
-    ],
-    "tombe": "asks what a catalog’s click will ask with an M3U source open",
+    "tombe": "with --parties, only the parts asked for run",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/web/src/app/app.routes.spec.ts",
-   "apps/web/src/app/app.routes.ts",
-   "apps/web/src/app/catalog-tab-ahead.ts",
-   "apps/web/src/app/global-collection-ahead.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/rail-tab-ahead.directive.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts",
-   "libs/workspace/shell/util/src/lib/bar-page-ahead.ts"
+   "tools/aurora-speed/measure-defile.cjs",
+   "tools/aurora-speed/measure-defile.test.cjs",
+   "tools/aurora-speed/measure-premier-clic.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ]
  }
 }

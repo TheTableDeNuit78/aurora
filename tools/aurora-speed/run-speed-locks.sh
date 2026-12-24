@@ -13,7 +13,7 @@
 # 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
 # Nouveautés at its end). One heavy command at a time.
 # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
-# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, fiches, direct, chaine, defile, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
+# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, fiches, direct, chaine, defile, premier-clic, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
 # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
 # Usage: bash tools/aurora-speed/run-speed-locks.sh [--parties=<a,b,…>] [exe dir] [name]   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-<name>/
 # Exit: check-speed-locks.mjs's (0 pass, 1 a lock fell, 3 machine loaded or the window changed between passes: run again), on the screens then on Series first, else the sound's when the screens held (1 a
@@ -23,7 +23,7 @@
 # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
 # (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
 set -u
-ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,fiches,direct,chaine,defile,chargement,noms,moteur,base,ouverture
+ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,fiches,direct,chaine,defile,premier-clic,chargement,noms,moteur,base,ouverture
 PARTS=$ALL_PARTS
 case "${1:-}" in
     --parties=*)
@@ -51,7 +51,7 @@ mkdir -p "$OUT"
 export PASS_MALGRE=1
 echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
 failed=0
-code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 fiches=0 direct=0 chaine=0 defile=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
+code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 fiches=0 direct=0 chaine=0 defile=0 premierclic=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
 if wanted ecrans; then
     for n in 1 2 3; do
         bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
@@ -293,6 +293,20 @@ elif wanted defile; then
         tee "$OUT/defile.txt"
     defile=${PIPESTATUS[0]}
 fi
+# The first click on Movies, the pointer on its tab first, then Movies open while its lists are read again (window 3's
+# 5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3, 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3 and 5-FILMS-DOUBLONS-RELUS-LISTE-NEUVE-F3, 24 Dec 2026). No stream.
+# Without its ceilings (set on the first measure) the part says so and measures nothing.
+if wanted premier-clic && [ ! -f "$HERE/premier-clic-ceilings-f3.json" ]; then
+    echo "partie premier-clic : pas encore de plafonds (premier-clic-ceilings-f3.json) — rien mesuré"
+elif wanted premier-clic; then
+    for n in 1 2 3; do
+        SPEED_PROBE=measure-premier-clic.cjs bash "$HERE/pass.sh" $n "$OUT/premier-clic-normal" "$EXE" || failed=1
+        SPEED_PROBE=measure-premier-clic.cjs SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/premier-clic-reduit" "$EXE" || failed=1
+    done
+    node "$HERE/check-speed-locks.mjs" "$OUT/premier-clic-normal" "$OUT/premier-clic-reduit" "$HERE/premier-clic-ceilings-f3.json" |
+        tee "$OUT/premier-clic.txt"
+    premierclic=${PIPESTATUS[0]}
+fi
 # The first loading of a new account as big as Hugo's (window 1's 5-PREMIER-CHARGEMENT-LISTES-A-LA-SUITE-F6, 24 Dec 2026): what the app keeps
 # waiting by itself, and how long after a list is received the next one is asked for. The provider is this PC's (chargement-serveur.cjs).
 # Three passes without animations, about a minute each: the same directory is given twice, like Series first — no cost lock there. Without its
@@ -364,6 +378,7 @@ fi
 [ "$code" = 0 ] && code=$direct
 [ "$code" = 0 ] && code=$chaine
 [ "$code" = 0 ] && code=$defile
+[ "$code" = 0 ] && code=$premierclic
 [ "$code" = 0 ] && code=$chargement
 [ "$code" = 0 ] && code=$noms
 [ "$code" = 0 ] && code=$moteur

@@ -42,6 +42,13 @@ const GESTURES = [...Array(6).fill('passage-gestes'), 'juge-gestes'];
 const DIRECT = [...Array(6).fill('passage-direct'), 'juge-direct'];
 const CHANNEL = ['passages-chaine', 'juge-chaine'];
 const SCROLLED = ['passages-defile', 'juge-defile'];
+const CLICKED = [
+    ...Array(3)
+        .fill(['normal', 'reduit'])
+        .flat()
+        .map((how, n) => `passage-premier-clic-${n % 2}-premier-clic-${how}`),
+    'juge-premier-clic',
+];
 const LOADED = ['passages-chargement', 'juge-chargement'];
 const EVERYTHING = [
     ...SIX_PASSES,
@@ -61,6 +68,7 @@ const EVERYTHING = [
     ...DIRECT,
     ...CHANNEL,
     ...SCROLLED,
+    ...CLICKED,
     ...LOADED,
     'noms',
     'moteur',
@@ -78,6 +86,7 @@ const CEILINGS = [
     'engine-ceilings-f5.json',
     'base-ceilings-f6.json',
     'defile-ceilings-f3.json',
+    'premier-clic-ceilings-f3.json',
     'chargement-ceilings-f1.json',
     'refresh-click-ceilings-f3.json',
     'background-click-ceilings-f3.json',
@@ -113,13 +122,14 @@ function run(args, codes = {}, ceilings = CEILINGS) {
                     `[ "\${SPEED_PROBE:-}" = measure-pages.cjs ] && nom=$nom-pages-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}" = gestures-f4/gestes-fiche/measure-fiches.cjs ] && nom=$nom-fiche-$FICHES_SUITE-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}" = measure-direct-guide.cjs ] && nom=$nom-direct\n` +
+                    `[ "\${SPEED_PROBE:-}" = measure-premier-clic.cjs ] && nom=$nom-premier-clic-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
             );
         }
         fs.writeFileSync(
             path.join(speed, 'check-speed-locks.mjs'),
             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
+                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('premier-clic-ceilings-f3.json') ? 'juge-premier-clic' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
         );
@@ -170,6 +180,8 @@ test('with --parties, only the parts asked for run', () => {
     assert.deepEqual(chaine.ran, CHANNEL, chaine.out);
     const defile = run(['--parties=defile']);
     assert.deepEqual(defile.ran, SCROLLED, defile.out);
+    const clic = run(['--parties=premier-clic']);
+    assert.deepEqual(clic.ran, CLICKED, clic.out);
     const chargement = run(['--parties=chargement']);
     assert.deepEqual(chargement.ran, LOADED, chargement.out);
 });
@@ -185,6 +197,8 @@ test('the code of a part that fell comes out, alone or among all', () => {
     assert.equal(run(['--parties=chaine'], { 'passages-chaine': 1 }).code, 4);
     assert.equal(run([], { 'juge-defile': 1 }).code, 1);
     assert.equal(run(['--parties=defile'], { 'passages-defile': 1 }).code, 4);
+    assert.equal(run([], { 'juge-premier-clic': 1 }).code, 1);
+    assert.equal(run(['--parties=premier-clic'], { passage: 1 }).code, 4);
     assert.equal(run([], { 'juge-chargement': 1 }).code, 1);
     assert.equal(
         run(['--parties=chargement'], { 'passages-chargement': 1 }).code,
@@ -211,6 +225,7 @@ test('a part without its ceilings says so, measures nothing and holds no other p
         'moteur',
         'base',
         'defile',
+        'premier-clic',
         'chargement',
         'ouverture',
     ]) {

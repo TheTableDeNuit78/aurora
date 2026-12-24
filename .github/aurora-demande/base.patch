@@ -1,604 +1,287 @@
-diff --git a/apps/web/src/app/app.routes.spec.ts b/apps/web/src/app/app.routes.spec.ts
-index 5748747d..6e13d7ad 100644
---- a/apps/web/src/app/app.routes.spec.ts
-+++ b/apps/web/src/app/app.routes.spec.ts
-@@ -322,19 +322,6 @@ describe('app routes', () => {
-             providers: [{ provide: GlobalCollectionAhead, useValue: { ask } }],
-         });
-         const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
--        // 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3.
--        const { CatalogTabAhead } = await import('./catalog-tab-ahead');
--        const askCatalog = jest.fn(async () => undefined);
--        resolveBarPageAhead(
--            { supportsPortalActivityStorage: true },
--            Injector.create({
--                providers: [
--                    { provide: CatalogTabAhead, useValue: { ask: askCatalog } },
--                ],
--            })
--        )('catalog');
--        await settled();
--        expect(askCatalog).toHaveBeenCalledTimes(1);
- 
-         const elsewhere = resolveBarPageAhead(
-             { supportsPortalActivityStorage: false },
-diff --git a/apps/web/src/app/app.routes.ts b/apps/web/src/app/app.routes.ts
-index e3b90aca..4f1832a1 100644
---- a/apps/web/src/app/app.routes.ts
-+++ b/apps/web/src/app/app.routes.ts
-@@ -140,12 +140,6 @@ export function resolveBarPageAhead(
-     const unheard = () => undefined;
-     if (!runtime.supportsPortalActivityStorage) return unheard;
-     return (page) => {
--        if (page === 'catalog') {
--            import('./catalog-tab-ahead')
--                .then((c) => injector.get(c.CatalogTabAhead).ask())
--                .catch(unheard);
--            return;
--        }
-         import('./global-collection-route.component').catch(unheard);
-         import('./global-collection-ahead')
-             .then((c) => injector.get(c.GlobalCollectionAhead).ask(page))
-diff --git a/apps/web/src/app/global-collection-ahead.spec.ts b/apps/web/src/app/global-collection-ahead.spec.ts
-index 51664bdc..055d5f8d 100644
---- a/apps/web/src/app/global-collection-ahead.spec.ts
-+++ b/apps/web/src/app/global-collection-ahead.spec.ts
-@@ -16,8 +16,6 @@ import type {
-     UnifiedCollectionItem,
- } from '@iptvnator/portal/shared/util';
- import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
--import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
--import { CatalogTabAhead } from './catalog-tab-ahead';
- import { GlobalCollectionAhead } from './global-collection-ahead';
- 
- const XTREAM = { _id: 'xtream', serverUrl: 'http://one.example' };
-@@ -114,24 +112,6 @@ describe('GlobalCollectionAhead', () => {
-         ).toEqual([film]);
-     });
- 
--    // 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3: Films, Séries and Direct.
--    it.each([
--        ['an Xtream account open', XTREAM, 'xtreams', [['xtream']]],
--        ['an M3U source open', M3U, 'playlists', []],
--        ['none open', null, null, []],
--    ] as Array<[string, object | null, PortalProvider | null, string[][]]>)(
--        'asks what a catalog’s click will ask with %s',
--        async (_case, open, provider, asked) => {
--            const askWarmContentAhead = jest.fn(async () => undefined);
--            TestBed.overrideProvider(XtreamStore, {
--                useValue: { askWarmContentAhead },
--            });
--            ahead([XTREAM, M3U], open, provider);
--            await TestBed.inject(CatalogTabAhead).ask();
--            expect(askWarmContentAhead.mock.calls).toEqual(asked);
--        }
--    );
--
-     // An M3U list is a whole file, a Stalker one its portal: the click reads
-     // them, never the pointer passing by.
-     it.each([
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts
-index d72026de..777a9b39 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts
-@@ -3,7 +3,7 @@ import { MERGE_DUPLICATES_STORAGE_PREFIX } from '../merge-duplicates-saved.util'
- import { mergeWhenOn } from '../stores/features/with-selection-content.util';
- import type { XtreamSelectionItem } from '../stores/features/with-selection.models';
- import { channelNamesRead } from '../streaming-platforms.util';
--import { ASKED_MS, CatalogReadAhead } from './catalog-read-ahead';
-+import { CatalogReadAhead } from './catalog-read-ahead';
- import { workOutRowsAhead } from './catalog-rows-ahead';
- 
- describe('the lists read ahead of a first visit', () => {
-@@ -122,58 +122,6 @@ describe('the lists read ahead of a first visit', () => {
-         expect(await taken).toBeUndefined();
-     });
- 
--    // 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3: the click waited for this answer.
--    describe('asked as the pointer reaches its tab', () => {
--        let asks: number;
--
--        beforeEach(async () => {
--            asks = 0;
--            ahead = new CatalogReadAhead(async () => {
--                asks++;
--                return revision;
--            });
--            await start('a:movie', async () => ['film']);
--            await ahead.ask();
--            asks = 0;
--        });
--        afterEach(() => jest.restoreAllMocks());
--
--        it('gives the list without asking, and says after whether it is still true', async () => {
--            expect(await ahead.take('a:movie')).toEqual(['film']);
--            expect(asks).toBe(0);
--            expect(await ahead.stillTrue()).toBe(true);
--            expect(asks).toBe(1);
--            // Said once: nothing else was given on that answer.
--            expect(await ahead.stillTrue()).toBe(true);
--            expect(asks).toBe(1);
--        });
--
--        it('hears of a change come since', async () => {
--            revision = 8;
--            expect(await ahead.take('a:movie')).toEqual(['film']);
--            expect(await ahead.stillTrue()).toBe(false);
--            // That answer is never used again.
--            await start('b:movie', async () => ['other film']);
--            expect(await ahead.take('b:movie')).toEqual(['other film']);
--        });
--
--        it('asks again once late, or when a change was under way', async () => {
--            const late = Date.now() + ASKED_MS + 1;
--            const clock = jest.spyOn(Date, 'now').mockReturnValue(late);
--            expect(await ahead.take('a:movie')).toEqual(['film']);
--            expect(asks).toBe(1);
--            clock.mockRestore();
--
--            await start('b:movie', async () => ['other film']);
--            revision = null;
--            await ahead.ask();
--            revision = 7;
--            asks = 0;
--            expect(await ahead.take('b:movie')).toEqual(['other film']);
--            expect(asks).toBe(1);
--        });
--    });
--
-     it('hands its rows over once read, never those it did not read', async () => {
-         const ready = jest.fn();
-         const rows = ['film'];
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
-index fae6b56e..b1794239 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
-@@ -4,9 +4,6 @@ interface ListAhead {
-     readonly rows: Promise<unknown[] | null>;
+diff --git a/tools/aurora-speed/measure-defile.cjs b/tools/aurora-speed/measure-defile.cjs
+index bafaac81..075c69d4 100644
+--- a/tools/aurora-speed/measure-defile.cjs
++++ b/tools/aurora-speed/measure-defile.cjs
+@@ -217,11 +217,10 @@ async function etapes(page, sortie) {
+     await page
+         .screenshot({ path: sortie.replace(/\.json$/, '.png') })
+         .catch(() => undefined);
+-    return [{ ecran: ECRAN, tour: 1, ...r }];
++    return r;
  }
  
--/** How long what the pointer asked at a tab may answer its click. */
--export const ASKED_MS = 2000;
--
- export interface ListToRead {
-     /** Its account first: `forget` lets go of an account's keys. */
-     readonly key: string;
-@@ -26,11 +23,6 @@ export class CatalogReadAhead {
-     private readonly lists = new Map<string, ListAhead>();
-     /** The store holds these until it leaves their account: no more reads. */
-     private readonly taken = new Set<string>();
--    /** The revision answered as the pointer reached a tab. */
--    private asked: { readonly at: number; readonly revision: number } | null =
--        null;
--    /** The one a list was given on, not asked again since. */
--    private trusted: number | null = null;
- 
-     constructor(private readonly revision: () => Promise<number | null>) {}
- 
-@@ -57,23 +49,6 @@ export class CatalogReadAhead {
-         await before;
+-/** L'exe ouvert par pass.sh, l'intro finie : `faire` rend ses étapes, écrites pour check-speed-locks.mjs ; puis l'exe se ferme. */
+-async function mesurer(port, sortie, sansAnimations, faire, ecran) {
++async function mesurer(port, sortie, sansAnimations) {
+     const { chromium } = require('@playwright/test');
+     let nav = null;
+     for (let i = 0; i < 240 && !nav; i++)
+@@ -238,7 +237,7 @@ async function mesurer(port, sortie, sansAnimations, faire, ecran) {
+         if (!page) await pause(250);
      }
- 
--    /** The pointer reaches a tab: its click then waits for no answer. */
--    async ask(): Promise<void> {
--        if (this.lists.size === 0) return;
--        const at = Date.now();
--        const revision = await this.revisionOrNull();
--        this.asked = revision === null ? null : { at, revision };
--    }
--
--    /** Whether the lists given on an answer asked before are true now. */
--    async stillTrue(): Promise<boolean> {
--        const given = this.trusted;
--        if (given === null) return true;
--        // One click's answer: the next list asks again.
--        this.trusted = this.asked = null;
--        return (await this.revisionOrNull()) === given;
--    }
--
-     /** The list read ahead, if it is still true; undefined: read it. */
-     async take<T>(key: string): Promise<T[] | undefined> {
-         const ahead = this.lists.get(key);
-@@ -89,9 +64,10 @@ export class CatalogReadAhead {
-                 return undefined;
-             }
-             // After the rows, never beside them: a change between the two
--            // answers would go unseen. Asked at the tab: `stillTrue` sees it.
--            const now = this.askedAtTheTab() ?? (await this.revision());
--            return now === (await ahead.revision) ? (rows as T[]) : undefined;
-+            // answers would go unseen.
-+            return (await this.revision()) === (await ahead.revision)
-+                ? (rows as T[])
-+                : undefined;
-         } catch {
-             return undefined;
-         }
-@@ -106,11 +82,6 @@ export class CatalogReadAhead {
-         }
+     const resultat = { debut: new Date().toISOString(), etapes: [] };
+-    let lues;
++    let r;
+     try {
+         if (!page) throw new Error('aucune page file:// de l’app');
+         if (sansAnimations)
+@@ -256,50 +255,36 @@ async function mesurer(port, sortie, sansAnimations, faire, ecran) {
+             hauteur: innerHeight,
+             dpr: devicePixelRatio,
+         }));
+-        lues = await faire(page, sortie);
++        r = await etapes(page, sortie);
+     } catch (e) {
+-        const erreur = String(e.message).split('\n')[0].slice(0, 200);
+-        lues = [{ ecran, tour: 1, erreur }];
++        r = { erreur: String(e.message).split('\n')[0].slice(0, 200) };
+         await page
+             ?.screenshot({ path: sortie.replace(/\.json$/, '-arret.png') })
+             .catch(() => undefined);
      }
+-    resultat.etapes = lues;
+-    for (const e of lues) console.log(JSON.stringify(e));
++    resultat.etapes.push({ ecran: ECRAN, tour: 1, ...r });
++    console.log(JSON.stringify(resultat.etapes[0]));
+     resultat.fin = new Date().toISOString();
+     fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
+     // Le code AVANT de fermer : la connexion coupée laisse la promesse sans réponse, et node rendrait 0.
+-    process.exitCode = lues.some((e) => e.erreur) ? 1 : 0;
++    process.exitCode = r.erreur ? 1 : 0;
+     const cdp = await nav.newBrowserCDPSession();
+     await cdp.send('Browser.close').catch(() => undefined);
+     process.exit();
+ }
  
--    private askedAtTheTab(): number | null {
--        if (!this.asked || Date.now() - this.asked.at > ASKED_MS) return null;
--        return (this.trusted = this.asked.revision);
--    }
--
-     /** The rows already held while they are still true, else a new read. */
-     private async rowsOf(
-         asked: Promise<number | null>,
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
-index 714f69ab..d1997541 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
-@@ -247,17 +247,6 @@ describe('ElectronXtreamDataSource (delegation)', () => {
-             expect(reads).toBe(0);
-         });
- 
--        it('opens on the answer asked at the tab, checked after (5-FILMS-1ER-CLIC-DESSIN-VIDE-F3)', async () => {
--            const { getCatalogRevision } = harness.dbService;
--            await harness.dataSource.readAhead(playlistId, 'movie');
--            await harness.dataSource.askAhead();
--            getCatalogRevision.mockClear();
--            expect((await visit('movie')).reads).toBe(0);
--            expect(getCatalogRevision).not.toHaveBeenCalled();
--            getCatalogRevision.mockResolvedValue(2);
--            expect(await harness.dataSource.aheadStillTrue()).toBe(false);
--        });
--
-         it('reads nothing the store already holds, until it leaves', async () => {
-             const { getXtreamContent } = harness.dbService;
-             await visit('movie');
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
-index d6d8d9b5..8a4434a9 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
-@@ -526,14 +526,6 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
-         ]);
+-/** La ligne de commande d'une sonde bâtie sur cette charpente (measure-premier-clic.cjs aussi). */
+-function lancer(faire, ecran) {
++module.exports = { ECRAN, MORCEAUX_AU_MOINS, compterLesTravaux, resumer };
++
++if (require.main === module) {
+     const [port, sortie, option] = process.argv.slice(2);
+     if (!port || !sortie) {
+         console.error(
+-            'usage : node <la sonde> <port> <sortie.json> [--sans-animations]'
++            'usage : node measure-defile.cjs <port> <sortie.json> [--sans-animations]'
+         );
+         process.exit(2);
      }
- 
--    askAhead(): Promise<void> {
--        return this.ahead.ask();
--    }
--
--    aheadStillTrue(): Promise<boolean> {
--        return this.ahead.stillTrue();
--    }
--
-     // =========================================================================
-     // Search Operations
-     // =========================================================================
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
-index f61126dc..d4509f23 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
-@@ -379,15 +379,6 @@ export interface IXtreamDataSource {
-      */
-     readAhead?(playlistId: string, type: 'movie' | 'series'): Promise<void>;
- 
--    /**
--     * The pointer reaches a page's tab: whether the lists read ahead are
--     * still true is asked now, its click then waits for no answer.
--     */
--    askAhead?(): Promise<void>;
--
--    /** Whether the lists given on that answer are true now. */
--    aheadStillTrue?(): Promise<boolean>;
--
-     // =========================================================================
-     // Search Operations
-     // =========================================================================
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
-index 8af1c4d3..4cdbb175 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
-@@ -36,7 +36,6 @@ import {
-     XTREAM_DATA_SOURCE,
-     XtreamCategoryFromDb,
- } from '../../data-sources/xtream-data-source.interface';
--import { ASKED_MS } from '../../data-sources/catalog-read-ahead';
- import {
-     XtreamApiService,
-     XtreamCredentials,
-@@ -297,13 +296,6 @@ export function withContent() {
-                  */
-                 statuses: ReturnType<typeof readCatalogStatuses> | null;
-             } | null = null;
--            // The import statuses asked as the pointer reached a tab of an
--            // account not open yet: its click takes them once, for a moment.
--            let statusesAsked: {
--                readonly playlistId: string;
--                readonly at: number;
--                readonly byType: ReadonlyMap<ContentType, XtreamImportStatus>;
--            } | null = null;
-             // 5-FILMS-F3 (fenêtre 3, 22 Dec 2026): the type
-             // `publishWarmContent` showed before the provider answered. The
-             // initialization that follows neither reads nor shows it again.
-@@ -972,47 +964,6 @@ export function withContent() {
-                 }
-             };
- 
--            /** The same, asked at the tab: null once late or for another. */
--            const takeStatusesAsked = (
--                playlistId: string
--            ): ReturnType<typeof readCatalogStatuses> | null => {
--                const asked = statusesAsked;
--                statusesAsked = null;
--                if (
--                    asked?.playlistId !== playlistId ||
--                    Date.now() - asked.at > ASKED_MS
--                ) {
--                    return null;
--                }
--                return Promise.resolve(
--                    importTypes
--                        .filter(isEnabled)
--                        .map((type) => asked.byType.get(type) ?? 'idle')
--                );
--            };
--
--            /**
--             * Lists given on an answer asked at the tab, shown or not: changed
--             * since, they are read again, as after any change.
--             */
--            const reloadIfChangedSinceAsked = async (
--                playlistId: string,
--                given: readonly Promise<unknown>[]
--            ): Promise<void> => {
--                if (!dataSource.aheadStillTrue) return;
--                await Promise.all(
--                    given.map((read) => read.catch(() => undefined))
--                );
--                if (
--                    (await dataSource.aheadStillTrue()) ||
--                    getCredentialsFromStore()?.playlistId !== playlistId
--                ) {
--                    return;
--                }
--                await methods.reloadCategories();
--                await methods.reloadCachedContent();
--            };
--
-             /**
-              * Every enabled catalog finished its import, so a saved read that
-              * returns rows is exactly what `loadContent` (Electron data
-@@ -1914,45 +1865,6 @@ export function withContent() {
-                     await hydrateCachedContentForScope(scope);
-                 },
- 
--                /**
--                 * The pointer reaches the tab of an account not open yet: what
--                 * its click asks the database before showing the list read
--                 * ahead — whole, and still true — is asked now. The page then
--                 * opens on its titles, never on an empty image first.
--                 */
--                async askWarmContentAhead(playlistId: string): Promise<void> {
--                    if (
--                        !usesSqlite ||
--                        !dataSource.askAhead ||
--                        (store.isContentInitialized() &&
--                            getPortalStore().playlistId?.() === playlistId) ||
--                        store.activeImportSessionId() ||
--                        hasPendingRestoreOrReadFailure(playlistId) ||
--                        hasCancelledPlaylistInitializationLock(playlistId)
--                    ) {
--                        return;
--                    }
--                    const at = Date.now();
--                    const [statuses] = await Promise.all([
--                        Promise.all(
--                            importTypes.map((type) =>
--                                databaseService.getXtreamImportStatus(
--                                    playlistId,
--                                    toStreamType(type)
--                                )
--                            )
--                        ),
--                        dataSource.askAhead(),
--                    ]);
--                    statusesAsked = {
--                        playlistId,
--                        at,
--                        byType: new Map(
--                            importTypes.map((type, i) => [type, statuses[i]])
--                        ),
--                    };
--                },
--
-                 /**
-                  * Starts reading the scope's saved catalogs while the route
-                  * waits for the provider status, when every catalog finished
-@@ -1980,9 +1892,7 @@ export function withContent() {
-                     }
-                     // Asked before the rows, answered with them: a catalog
-                     // that is not whole drops what was read.
--                    const statuses =
--                        takeStatusesAsked(ctx.playlistId) ??
--                        readCatalogStatuses(ctx.playlistId);
-+                    const statuses = readCatalogStatuses(ctx.playlistId);
- 
-                     // The page's categories first: the database answers one
-                     // read at a time, and the page waits for both.
-@@ -2021,10 +1931,6 @@ export function withContent() {
-                     // Set before that answer: what drops it meanwhile (a
-                     // reset, its categories read again) drops it for good.
-                     warmContentPrefetch = prefetch;
--                    void reloadIfChangedSinceAsked(ctx.playlistId, [
--                        ...(page ? [page.categories] : []),
--                        ...reads.values(),
--                    ]);
-                     const whole = areAllCompleted(await statuses);
-                     if (!whole && warmContentPrefetch === prefetch) {
-                         warmContentPrefetch = null;
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
-index c7d262a9..85826a61 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
-@@ -520,99 +520,6 @@ describe('withContent warm start reads the saved catalogs together', () => {
-             expect(store.contentLoadStateByType().vod).not.toBe('ready');
-         });
- 
--        // 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3: these questions left the page empty
--        // for one image, its films already in memory.
--        describe('its questions asked as the pointer reaches the tab', () => {
--            let still: ReturnType<typeof createDeferred<boolean>>;
--            let aheadStillTrue: jest.Mock;
--            const statuses = () =>
--                databaseService.getXtreamImportStatus.mock.calls.length;
--
--            beforeEach(async () => {
--                still = createDeferred<boolean>();
--                aheadStillTrue = jest.fn(() => still.promise);
--                Object.assign(dataSource, {
--                    askAhead: jest.fn().mockResolvedValue(undefined),
--                    aheadStillTrue,
--                });
--                await store.askWarmContentAhead('playlist-1');
--                expect(statuses()).toBe(3);
--                databaseService.getXtreamImportStatus.mockClear();
--            });
--            afterEach(() => jest.restoreAllMocks());
--
--            it.each([true, false])(
--                'shows the films with no question left, still true: %s',
--                async (same) => {
--                    await store.prefetchWarmContent('vod');
--                    await store.publishWarmContent();
--                    expect(store.vodStreams()).toEqual(MOVIES);
--                    expect(statuses()).toBe(0);
--
--                    liveGate.resolve(LIVE);
--                    await store.initializeContent();
--                    const changed = [{ stream_id: 9, name: 'Film changé' }];
--                    dataSource.getContent.mockImplementation(
--                        async (_id: string, _to: unknown, type: StreamType) =>
--                            type === 'movie' ? changed : ROWS[type]
--                    );
--                    still.resolve(same);
--                    await flush();
--                    expect(store.vodStreams()).toEqual(same ? MOVIES : changed);
--                }
--            );
--
--            it('checks the lists of a page that shows none ahead, once all are read', async () => {
--                await store.prefetchWarmContent('search');
--                await flush();
--                expect(aheadStillTrue).not.toHaveBeenCalled();
--                liveGate.resolve(LIVE);
--                await flush();
--                expect(aheadStillTrue).toHaveBeenCalledTimes(1);
--            });
--
--            it('asks them again for another account, once late, and the next time', async () => {
--                const clock = jest.spyOn(Date, 'now');
--                clock.mockReturnValue(Date.now() + 60_000);
--                await store.prefetchWarmContent('vod');
--                expect(statuses()).toBe(3);
--                clock.mockRestore();
--
--                await store.askWarmContentAhead('playlist-2');
--                databaseService.getXtreamImportStatus.mockClear();
--                await store.prefetchWarmContent('vod');
--                expect(statuses()).toBe(3);
--
--                await store.askWarmContentAhead('playlist-1');
--                await store.prefetchWarmContent('vod');
--                databaseService.getXtreamImportStatus.mockClear();
--                await store.prefetchWarmContent('vod');
--                expect(statuses()).toBe(3);
--            });
--
--            it('shows nothing ahead of an import left halfway', async () => {
--                databaseService.getXtreamImportStatus.mockResolvedValue('idle');
--                await store.askWarmContentAhead('playlist-1');
--                await store.prefetchWarmContent('vod');
--                await store.publishWarmContent();
--                expect(store.vodStreams()).toEqual([]);
--            });
--
--            it('asks nothing for the account already on screen, nor before a restore', async () => {
--                pendingRestoreService.getOrThrow.mockReturnValueOnce(
--                    PENDING_RESTORE_STATE
--                );
--                await store.askWarmContentAhead('playlist-1');
--                expect(statuses()).toBe(0);
--
--                liveGate.resolve(LIVE);
--                await store.initializeContent();
--                databaseService.getXtreamImportStatus.mockClear();
--                await store.askWarmContentAhead('playlist-1');
--                expect(statuses()).toBe(0);
--            });
--        });
--
-         it('reads the shown section again when a restore arrived since', async () => {
-             await store.prefetchWarmContent('vod');
-             await store.publishWarmContent();
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/rail-tab-ahead.directive.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/rail-tab-ahead.directive.ts
-index ccfadb59..c201dafe 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/rail-tab-ahead.directive.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/rail-tab-ahead.directive.ts
-@@ -12,9 +12,6 @@ import {
- import type { WorkspaceBarTabKey } from '../../services/helpers/workspace-bar-tabs';
- 
- const PAGES_AHEAD: Partial<Record<WorkspaceBarTabKey, BarPageAhead>> = {
--    movies: 'catalog',
--    series: 'catalog',
--    live: 'catalog',
-     favorites: 'favorites',
-     history: 'recent',
- };
-@@ -45,18 +42,10 @@ export class RailTabAheadDirective {
-         const focused = () => {
-             if (link.matches(':focus-visible')) reached();
-         };
--        // What a catalog's tab asks is good for a moment: once more as the
--        // button goes down, a pointer may have rested there.
--        const pressed = () => {
--            const key = this.appRailTabAhead();
--            if (key && PAGES_AHEAD[key] === 'catalog') ask('catalog');
--        };
-         link.addEventListener('pointerenter', reached);
--        link.addEventListener('pointerdown', pressed);
-         link.addEventListener('focus', focused);
-         inject(DestroyRef).onDestroy(() => {
-             link.removeEventListener('pointerenter', reached);
--            link.removeEventListener('pointerdown', pressed);
-             link.removeEventListener('focus', focused);
-         });
-     }
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts
-index d9554a3d..b8bb38ac 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts
-@@ -312,19 +312,6 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
-         fixture.detectChanges();
-         reach(tab('favorites'));
-         expect(asked).toHaveBeenCalledTimes(4);
--
--        // 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3: what a catalog's tab asks is good for
--        // a moment, so once more as the button goes down; a list, never.
--        asked.mockClear();
--        fixture.componentRef.setInput('tabs', [
--            TABS[3],
--            { ...TABS[0], key: 'movies' },
--        ]);
--        fixture.detectChanges();
--        reach(tab('movies'));
--        reach(tab('movies'), 'pointerdown');
--        reach(tab('history'), 'pointerdown');
--        expect(asked.mock.calls).toEqual([['catalog'], ['catalog']]);
+-    const sansAnimations = option === '--sans-animations';
+-    mesurer(port, sortie, sansAnimations, faire, ecran).catch((e) => {
++    mesurer(port, sortie, option === '--sans-animations').catch((e) => {
+         console.error('ERREUR', e.message);
+         process.exit(1);
      });
+ }
+-
+-module.exports = {
+-    ECRAN,
+-    MORCEAUX_AU_MOINS,
+-    auDixieme,
+-    compterLesTravaux,
+-    lancer,
+-    milieu,
+-    pause,
+-    resumer,
+-};
+-
+-if (require.main === module) lancer(etapes, ECRAN);
+diff --git a/tools/aurora-speed/measure-defile.test.cjs b/tools/aurora-speed/measure-defile.test.cjs
+index a57c2254..5f18e84a 100644
+--- a/tools/aurora-speed/measure-defile.test.cjs
++++ b/tools/aurora-speed/measure-defile.test.cjs
+@@ -6,10 +6,6 @@ const assert = require('node:assert/strict');
+ const path = require('node:path');
+ const test = require('node:test');
+ const { resumer, MORCEAUX_AU_MOINS } = require('./measure-defile.cjs');
+-const {
+-    resumerClic,
+-    resumerRelectures,
+-} = require('./measure-premier-clic.cjs');
+ const {
+     FLUX,
+     MORCEAUX,
+@@ -72,47 +68,6 @@ test('une chaîne arrêtée en route est une erreur, pas un bon temps', () => {
+     );
+ });
  
-     it('moves the downloads count onto More with its tab', async () => {
-diff --git a/libs/workspace/shell/util/src/lib/bar-page-ahead.ts b/libs/workspace/shell/util/src/lib/bar-page-ahead.ts
-index d234248c..e31f4bfe 100644
---- a/libs/workspace/shell/util/src/lib/bar-page-ahead.ts
-+++ b/libs/workspace/shell/util/src/lib/bar-page-ahead.ts
-@@ -1,7 +1,7 @@
- import { InjectionToken } from '@angular/core';
- 
- /** The bar's pages whose list can be read before they open. */
--export type BarPageAhead = 'favorites' | 'recent' | 'catalog';
-+export type BarPageAhead = 'favorites' | 'recent';
- 
- /**
-  * Asked by the bar when the pointer or the keyboard reaches a page's tab,
+-// La sonde du premier clic sur Films (measure-premier-clic.cjs), bâtie sur la même charpente.
+-test('le premier clic : la 1re affiche, les cinq, et les images de la page vide', () => {
+-    const image = (t, films, cartes, cinqAffiches) => ({
+-        t,
+-        films,
+-        cartes,
+-        cinqAffiches,
+-    });
+-    const images = [
+-        image(8, false, false, false),
+-        image(60, true, false, false),
+-        image(100, true, false, false),
+-        image(140.4, true, true, false),
+-        image(171.6, true, true, true),
+-    ];
+-    assert.deepEqual(resumerClic(images), {
+-        contenu: 140,
+-        complet: 172,
+-        vides: 2,
+-    });
+-    assert.match(resumerClic(images.slice(0, 4)).erreur, /jamais cinq/);
+-    assert.match(resumerClic(images.slice(0, 3)).erreur, /jamais cinq/);
+-});
+-
+-test('une liste relue : le milieu des relectures, et jamais celle qui n’a pas eu lieu', () => {
+-    const repos = { image: 6.94, travail: 60 };
+-    const relues = [84, 71, 70, 72].map((ms) => ({ image: ms, travail: 270 }));
+-    assert.deepEqual(resumerRelectures([repos, ...relues]), {
+-        image: 71.5,
+-        repos: 6.9,
+-        chacune: [84, 71, 70, 72],
+-        travail: 270,
+-    });
+-    const morte = { image: 7, travail: 62 };
+-    assert.match(
+-        resumerRelectures([repos, ...relues.slice(1), morte]).erreur,
+-        /3 relectures vues sur 4/
+-    );
+-    assert.match(resumerRelectures([repos]).erreur, /0 relectures vues sur 0/);
+-});
+-
+ test('la liste d’une chaîne : trois morceaux à l’ouverture, puis elle glisse', () => {
+     const morceaux = (age) => listeDe(age, '12').match(/^m-.*$/gm);
+     assert.deepEqual(morceaux(0), [
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index 7b5aff14..6faace13 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -13,7 +13,7 @@
+ # 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
+ # Nouveautés at its end). One heavy command at a time.
+ # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
+-# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, fiches, direct, chaine, defile, premier-clic, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
++# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, fiches, direct, chaine, defile, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
+ # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
+ # Usage: bash tools/aurora-speed/run-speed-locks.sh [--parties=<a,b,…>] [exe dir] [name]   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-<name>/
+ # Exit: check-speed-locks.mjs's (0 pass, 1 a lock fell, 3 machine loaded or the window changed between passes: run again), on the screens then on Series first, else the sound's when the screens held (1 a
+@@ -23,7 +23,7 @@
+ # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
+ # (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
+ set -u
+-ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,fiches,direct,chaine,defile,premier-clic,chargement,noms,moteur,base,ouverture
++ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,fiches,direct,chaine,defile,chargement,noms,moteur,base,ouverture
+ PARTS=$ALL_PARTS
+ case "${1:-}" in
+     --parties=*)
+@@ -51,7 +51,7 @@ mkdir -p "$OUT"
+ export PASS_MALGRE=1
+ echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
+ failed=0
+-code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 fiches=0 direct=0 chaine=0 defile=0 premierclic=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
++code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 fiches=0 direct=0 chaine=0 defile=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
+ if wanted ecrans; then
+     for n in 1 2 3; do
+         bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
+@@ -293,20 +293,6 @@ elif wanted defile; then
+         tee "$OUT/defile.txt"
+     defile=${PIPESTATUS[0]}
+ fi
+-# The first click on Movies, the pointer on its tab first, then Movies open while its lists are read again (window 3's
+-# 5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3, 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3 and 5-FILMS-DOUBLONS-RELUS-LISTE-NEUVE-F3, 24 Dec 2026). No stream.
+-# Without its ceilings (set on the first measure) the part says so and measures nothing.
+-if wanted premier-clic && [ ! -f "$HERE/premier-clic-ceilings-f3.json" ]; then
+-    echo "partie premier-clic : pas encore de plafonds (premier-clic-ceilings-f3.json) — rien mesuré"
+-elif wanted premier-clic; then
+-    for n in 1 2 3; do
+-        SPEED_PROBE=measure-premier-clic.cjs bash "$HERE/pass.sh" $n "$OUT/premier-clic-normal" "$EXE" || failed=1
+-        SPEED_PROBE=measure-premier-clic.cjs SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/premier-clic-reduit" "$EXE" || failed=1
+-    done
+-    node "$HERE/check-speed-locks.mjs" "$OUT/premier-clic-normal" "$OUT/premier-clic-reduit" "$HERE/premier-clic-ceilings-f3.json" |
+-        tee "$OUT/premier-clic.txt"
+-    premierclic=${PIPESTATUS[0]}
+-fi
+ # The first loading of a new account as big as Hugo's (window 1's 5-PREMIER-CHARGEMENT-LISTES-A-LA-SUITE-F6, 24 Dec 2026): what the app keeps
+ # waiting by itself, and how long after a list is received the next one is asked for. The provider is this PC's (chargement-serveur.cjs).
+ # Three passes without animations, about a minute each: the same directory is given twice, like Series first — no cost lock there. Without its
+@@ -378,7 +364,6 @@ fi
+ [ "$code" = 0 ] && code=$direct
+ [ "$code" = 0 ] && code=$chaine
+ [ "$code" = 0 ] && code=$defile
+-[ "$code" = 0 ] && code=$premierclic
+ [ "$code" = 0 ] && code=$chargement
+ [ "$code" = 0 ] && code=$noms
+ [ "$code" = 0 ] && code=$moteur
+diff --git a/tools/aurora-speed/run-speed-locks.test.cjs b/tools/aurora-speed/run-speed-locks.test.cjs
+index a78d3d60..c19d7b04 100644
+--- a/tools/aurora-speed/run-speed-locks.test.cjs
++++ b/tools/aurora-speed/run-speed-locks.test.cjs
+@@ -42,13 +42,6 @@ const GESTURES = [...Array(6).fill('passage-gestes'), 'juge-gestes'];
+ const DIRECT = [...Array(6).fill('passage-direct'), 'juge-direct'];
+ const CHANNEL = ['passages-chaine', 'juge-chaine'];
+ const SCROLLED = ['passages-defile', 'juge-defile'];
+-const CLICKED = [
+-    ...Array(3)
+-        .fill(['normal', 'reduit'])
+-        .flat()
+-        .map((how, n) => `passage-premier-clic-${n % 2}-premier-clic-${how}`),
+-    'juge-premier-clic',
+-];
+ const LOADED = ['passages-chargement', 'juge-chargement'];
+ const EVERYTHING = [
+     ...SIX_PASSES,
+@@ -68,7 +61,6 @@ const EVERYTHING = [
+     ...DIRECT,
+     ...CHANNEL,
+     ...SCROLLED,
+-    ...CLICKED,
+     ...LOADED,
+     'noms',
+     'moteur',
+@@ -86,7 +78,6 @@ const CEILINGS = [
+     'engine-ceilings-f5.json',
+     'base-ceilings-f6.json',
+     'defile-ceilings-f3.json',
+-    'premier-clic-ceilings-f3.json',
+     'chargement-ceilings-f1.json',
+     'refresh-click-ceilings-f3.json',
+     'background-click-ceilings-f3.json',
+@@ -122,14 +113,13 @@ function run(args, codes = {}, ceilings = CEILINGS) {
+                     `[ "\${SPEED_PROBE:-}" = measure-pages.cjs ] && nom=$nom-pages-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                     `[ "\${SPEED_PROBE:-}" = gestures-f4/gestes-fiche/measure-fiches.cjs ] && nom=$nom-fiche-$FICHES_SUITE-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                     `[ "\${SPEED_PROBE:-}" = measure-direct-guide.cjs ] && nom=$nom-direct\n` +
+-                    `[ "\${SPEED_PROBE:-}" = measure-premier-clic.cjs ] && nom=$nom-premier-clic-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
+             );
+         }
+         fs.writeFileSync(
+             path.join(speed, 'check-speed-locks.mjs'),
+             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
+-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('premier-clic-ceilings-f3.json') ? 'juge-premier-clic' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
++                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
+                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
+                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
+         );
+@@ -180,8 +170,6 @@ test('with --parties, only the parts asked for run', () => {
+     assert.deepEqual(chaine.ran, CHANNEL, chaine.out);
+     const defile = run(['--parties=defile']);
+     assert.deepEqual(defile.ran, SCROLLED, defile.out);
+-    const clic = run(['--parties=premier-clic']);
+-    assert.deepEqual(clic.ran, CLICKED, clic.out);
+     const chargement = run(['--parties=chargement']);
+     assert.deepEqual(chargement.ran, LOADED, chargement.out);
+ });
+@@ -197,8 +185,6 @@ test('the code of a part that fell comes out, alone or among all', () => {
+     assert.equal(run(['--parties=chaine'], { 'passages-chaine': 1 }).code, 4);
+     assert.equal(run([], { 'juge-defile': 1 }).code, 1);
+     assert.equal(run(['--parties=defile'], { 'passages-defile': 1 }).code, 4);
+-    assert.equal(run([], { 'juge-premier-clic': 1 }).code, 1);
+-    assert.equal(run(['--parties=premier-clic'], { passage: 1 }).code, 4);
+     assert.equal(run([], { 'juge-chargement': 1 }).code, 1);
+     assert.equal(
+         run(['--parties=chargement'], { 'passages-chargement': 1 }).code,
+@@ -225,7 +211,6 @@ test('a part without its ceilings says so, measures nothing and holds no other p
+         'moteur',
+         'base',
+         'defile',
+-        'premier-clic',
+         'chargement',
+         'ouverture',
+     ]) {
