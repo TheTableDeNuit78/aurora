@@ -32,13 +32,12 @@ SA classe, sans toucher `MainActivity` ni `TvShellBridge` :
 - `MediaButtons` (et son `MediaButtonsService`) : les boutons d'un casque et de l'écran verrouillé ; `SmallWindow` : la petite
   fenêtre par-dessus les autres apps ;
 - `Reopen` : où la page se rouvre ; `SettingsCopy` : la copie des réglages hors de la page ; `CrashScreen` : pourquoi l'app
-  s'est fermée ; `Vault` : le coffre ;
+  s'est fermée ;
 - `AppPage` : la page « L'app » des Réglages ;
 - `AppUpdate` : une version plus neuve, de la page ou de l'app ; `CalmMode` : la page calmée quand le téléphone chauffe ou se vide ;
 - `PhoneNetwork` : le réseau du téléphone, le seul endroit qui le connaît ;
 - `PosterCache` : la place des affiches gardées (100 Mo, dès la version 151 de la page d'Android) ;
 - `TextSize` : la taille des caractères du téléphone, suivie jusqu'à 130 % (le texte seul, jamais les cadres ni les icônes) ;
-- `SaveFile` : un fichier de la page, écrit où on veut par la fenêtre « Enregistrer » d'Android (la sauvegarde, `phone-save-file.ts`) ;
 - `WebLinks` : une adresse hors de l'app (un lien touché, ou « openLink ») ; « openTrailer », une bande-annonce que YouTube
   refuse à la page : elle s'ouvre chez lui, ou la recherche des autres quand il ne la lit pas non plus (`YouTubeVideo`).
 
@@ -87,18 +86,11 @@ lieu de tout effacer. « clearData » efface tout, après une question posée pa
 vivante, elle les réécrirait. L'écran d'erreur a le même bouton : quand la page ne s'ouvre plus, « Gérer l'espace » n'y mène pas.
 
 **Android peut vider la page** quand la place manque, d'un bloc et sans le dire, et une page dans une app n'a pas le droit de
-demander à garder ses données. L'app en tient donc une copie dans ses fichiers, scellée par le coffre (`SettingsCopy`, `Vault`,
-`phone-copy.ts`) : les comptes, les réglages, les favoris, l'historique ; le catalogue et les fiches TMDB se redemandent, et une liste de chaînes trop grosse pour un message (4 Mo) n'y est
+demander à garder ses données. L'app en tient donc une copie dans ses fichiers (`SettingsCopy`, `phone-copy.ts`) : les comptes, les
+réglages, les favoris, l'historique ; le catalogue se retélécharge, et une liste de chaînes trop grosse pour un message (4 Mo) n'y est
 pas. Elle est refaite chaque fois que l'app est cachée (« keepCopy »). La page qui s'ouvre sans ce qu'elle avait la demande
 (« askCopy »), remet ce qui manque avant de démarrer, et recommence ; une copie qu'elle n'a pas pu lire n'est jamais écrasée.
 Sur un port de secours, la page se remplit de la copie, sans y écrire. « Effacer les données » l'efface avec le reste.
-
-**La connexion à la sauvegarde Firebase reste dans le coffre d'Android** (`Vault`, `phone-vault.ts`), jamais son mot de passe :
-un seul fichier, scellé par une clé qu'Android garde et ne donne à personne, pas même à l'app. La clé d'Android n'en scelle
-jamais qu'une autre, faite pour ce fichier : la puce est lente, et la copie de la page peut peser 4 Mo. La page le remplit (« keepVault »,
-l'app répond « vaultKept » une fois qu'elle l'a relu) et le redemande au démarrage (« askVault », réponse « vault »). Sur de rares
-téléphones, Android perd cette clé : l'app répond qu'il n'y a rien, et les Réglages disent « Reconnecte ta sauvegarde » ; les
-comptes, eux, sont toujours là. « Effacer les données » vide le coffre et jette sa clé.
 
 **Une adresse porte le mot de passe du compte** (`Secrets`) : copiée dans la page, elle passe par l'app (« copySecret »), qui la
 marque « sensible » ; la bulle d'Android montre des points. Dans les récentes, l'image de l'app est vide sur Comptes et sur
@@ -113,21 +105,9 @@ plein écran se couche d'elle-même. L'heure se voit partout sauf dans le grand 
 le lecteur couché (`_phone-notch.scss`) ; celle du bas et du clavier est à la page. Un moteur de page d'avant le 144 ne lui en dit
 rien : l'app garde alors tout elle-même.
 
-**Une liste du fournisseur est gardée une seule fois** (la plus grosse de Hugo : 106 623 films, 44 Mo) : dans les morceaux où
-elle est arrivée, vérifiée au passage (`JsonCheck`), servie à la page depuis eux. Chacune a droit au quart de la mémoire de
-l'app ; une liste M3U, lue comme un texte, au huitième. La page qui n'attend plus (« Arrêter la synchronisation ») ferme sa
-connexion : le téléchargement s'arrête aussi chez le fournisseur (`Caller`).
-
 **Le petit serveur ne répond qu'à sa page** : toute app du téléphone peut joindre `127.0.0.1`. Un code neuf à chaque
 lancement (`PageKey`) est posé en cookie juste avant d'ouvrir la page (`MainActivity.show()`) ; sans lui, tout est refusé (403),
 les fichiers de la page compris. Un essai qui parle au serveur passe donc par la page.
-
-**Un film au son Vorbis passe par le petit serveur** (`/film`, `FilmRelay` et `VorbisLength`) : Chrome 161 ne sait plus combien
-dure un morceau de ce son, et jette ceux dont le film ne le dit pas (sept sur huit dans un film de mkvmerge). L'app écrit cette
-durée au début du film, dans la place vide qui suit ses pistes ; le reste passe tel quel, sur une seule connexion à la fois.
-
-**Pourquoi un titre ne se lit pas** : après un échec, et seulement là, la page le demande au petit serveur, qui demande au
-fournisseur (`StreamProbe`, sans le PC) : personne ne laisse entrer, un refus, un film sans un octet, ou rien de su.
 
 **Une version plus neuve** (`AppUpdate`, et `PageStore` dans `android/backend`) : dix secondes après l'ouverture, puis une fois
 par heure au plus, l'app lit `aurora.json` sur GitHub, signé par la clé de l'app ; signé par une autre, il est refusé
@@ -145,24 +125,14 @@ pas changé de forme : le jour où `libs/shared/interfaces/src/lib/indexed-db.co
 seconde. L'app en fait la carte d'Android : `PagePlayer` y tient la place de la vidéo, sans jamais demander le son à Android ; la
 page le tient déjà, et le film s'arrêterait et repartirait sans fin. En pause, la carte reste 10 minutes au plus. Cachée, l'app ne
 peut pas s'ouvrir d'elle-même (Android l'interdit) : la carte n'a plus de bouton, la toucher ouvre l'app et relance le film.
-Des écouteurs débranchés, le téléphone qui sonne ou un appel qui commence : « pause ». L'appel fini, Android rend le son et le
-moteur de la page relancerait le film seul ; `phone.js` n'accepte alors que les départs demandés par la page (C643).
 La petite fenêtre rétrécit l'app entière ; la page y montre sa vidéo seule, sans la déplacer (elle se rechargerait) : un `popover`
 la dessine par-dessus. « smallWindow » l'ouvre ; « smallWindowAuto » dit si elle s'ouvre seule quand on quitte l'app.
-
-**Un film que la page ne sait pas lire est joué par Android** (`FilmPlayer`, `PhoneFilm` ; dans la page, `phone-player/`) : un son
-DTS ou TrueHD, une image qu'elle refuse. L'image d'Android est une fenêtre à part, SOUS la page, à la place du `<video>` ; la page
-devient transparente là, et ses boutons, ses menus et ses sous-titres restent au-dessus. La page numérote ses films et ses ordres
-(« engine ») ; l'app répond par tout ce qu'elle sait. Media3 ne redemande jamais un film de lui-même : la page demande d'abord si
-la place est libre. Il lit par le moteur réseau d'Android (`HttpEngine`) : un film quitté rend sa connexion aussitôt, même quand
-son fournisseur ne dit plus rien.
 
 **Une chaîne rend sa connexion dès que l'app est cachée** (`phone-live-connection.ts`) : en pause, son moteur téléchargerait
 encore, et un compte n'a souvent qu'une connexion. Au retour, celle qui jouait repart au direct ; celle en pause attend
 « Lecture ». Dans les deux cas, le compte est demandé avant : quelqu'un a pu prendre la place, et une 2e lecture couperait
 la sienne. Nos propres arrêts des 6 dernières minutes, que le fournisseur compte encore, sont ôtés du compte. Un film garde
-sa source et sa place. Un appel pris sans quitter l'app, ou des écouteurs débranchés, font la même chose au bout de 30 secondes :
-« Lecture » demande le compte, puis la chaîne repart à son présent ; une pause voulue garde ce qui est déjà reçu.
+sa source et sa place.
 
 **Le mode calme** (`CalmMode`) : 10 % de batterie ou moins sans chargeur, « Économie d'énergie », ou le téléphone chaud. Une page
 n'en sait rien : l'app le lui dit (« calm ») quand ça change, et à chaque page neuve. La page le lit dans `PHONE_CALM`, ses
@@ -170,11 +140,8 @@ feuilles dans la classe `phone-calm` : plus de flou, la vitrine à l'arrêt, auc
 
 **Le réseau** (`PhoneNetwork`) : la page sait seulement qu'il y en a un. L'app lui dit (« network »), quand ça change et à chaque
 page neuve : s'il mène à Internet (`none`, `signIn` pour un Wi-Fi d'hôtel pas encore ouvert, `unproven`, `internet`), s'il est
-compté, si c'est celui d'un autre pays, si « Économiseur de données » est allumé, et si les gros envois attendent (`waits`). Un VPN
-sur un Wi-Fi n'est pas compté, une 5G illimitée non plus. La page le lit par `heavyWaits()` et `savesData()` (`phone-network.ts`),
-jamais « Wi-Fi ou pas ». « Mettre à jour en Wi-Fi seulement » (Réglages, L'app ; allumé d'origine) fait attendre les listes du
-catalogue et une page neuve sur un réseau compté ; éteint, elles n'attendent plus qu'à l'étranger et sous l'économiseur. Ce que Hugo
-demande lui-même (un film, « Préparer », la première ouverture d'un compte) n'attend jamais.
+compté, si c'est celui d'un autre pays, si « Économiseur de données » est allumé. Un VPN sur un Wi-Fi n'est pas compté, une 5G
+illimitée non plus. La page le lit par `onCountedNetwork()` et `savesData()` (`phone-network.ts`), jamais « Wi-Fi ou pas ».
 
 Un second processus (`android:process`) relancerait `ShellApp`, donc un second serveur, sur un autre port, sans les données.
 
@@ -182,8 +149,7 @@ Un second processus (`android:process`) relancerait `ShellApp`, donc un second s
 
 - `android/app` : la page, l'écran, les réglages ; `android/backend` : le serveur, en Java pur, essayé sans Android.
 - `android/decodertest` : l'écran d'essai du lecteur de Google (Media3) : ce que le téléphone sait lire, puis un film ou une
-  chaîne, qui décode l'image et le son, et chaque saut à son heure (`Skips.java`, essayé dans `backend`), gardé
-  d'une ouverture à l'autre (appui long sur l'icône d'Aurora) ; `android/decoders` : le décodeur des sons qu'un téléphone n'a pas.
+  chaîne, et qui décode l'image et le son (appui long sur l'icône d'Aurora) ; `android/decoders` : le décodeur des sons qu'un téléphone n'a pas.
 - `devserver` : le même serveur en Node et un faux fournisseur ; `tests` : les essais ; `tools`, `scripts` : ce qui
   fabrique les listes d'essai, et copie la page dans l'app.
 
@@ -203,7 +169,7 @@ faut la vraie clé, par quatre variables : `TVSHELL_KEYSTORE_PATH`, `TVSHELL_KEY
 une base de données (`ScreenThread.java`) : un essai la voit alors tomber, et sa panne dit où. L'app vise Android 16, accepte Android 14 et plus, pour une
 seule puce (`arm64-v8a`).
 
-- `./gradlew :backend:check` : les suites du serveur (`TestMain`).
+- `./gradlew :backend:check` : les quatorze suites du serveur.
 - `node mobile-shell/tests/release-key.mjs` : la fabrication refuse sans la clé.
 - `node mobile-shell/tools/check-apk.mjs <app.apk>` : lit l'app construite et la refuse si elle demande un accord ou
   porte un service qui n'est pas dans `tools/apk-rights.json`, si elle dit ou montre « IPTVnator », s'il manque une

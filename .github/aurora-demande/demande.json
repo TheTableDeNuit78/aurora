@@ -1,63 +1,51 @@
 {
- "source": "71233b67f6aa919f8f1a14d2c11c6f685ee315d3",
+ "source": "c34017152faf5a23846e84256cee7d8db54a9888",
  "lots": [
   "commit",
-  "mpegts-loader-abort.test.mjs",
-  "mpegts-clock-restart.test.mjs",
-  "html-video-player.component.mpegts-recovery.spec.ts",
-  "mpegts-live-recovery.spec.ts",
-  "tampon-plein-e2e.json"
+  "coches-master-3.json"
  ],
- "base": "33eda3fedb3cf6332740b235ccc5a233bc71e2c1",
+ "base": "6463e8ddd9ea84b48e6ccd2551733c949ded712f",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [
-    "mpegts-live-full-buffer.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/mpegts-clock-restart.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/mpegts-stalled-stream.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": []
-  }
- ],
- "fausses": [
-  {
-   "id": "tampon-plein-muet",
-   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "nom": "le tampon plein pas dit à l’app (l’état d’avant) : « Lecture » use le reste, rien n’est redemandé",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
-    "de": 364,
-    "a": 367
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts",
-   "tools/dependencies/mpegts-clock-restart.test.mjs",
-   "tools/dependencies/mpegts-loader-abort.test.mjs"
+   "apps/electron-backend/src/app/database/operations/playback-position-replacement.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server-activity-db.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server-activity-mirror.spec.ts",
+   "apps/web-backend/src/app/audio-relay/hosted-audio-relay-router.spec.ts",
+   "apps/web/src/app/services/activity-local-only-positions.spec.ts",
+   "libs/epg/data-access/src/lib/epg-runtime-bridge.service.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts",
+   "libs/portal/shared/util/src/lib/inline-playback-position-writer.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-build-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
+   "libs/services/src/lib/activity-sync/activity-native-nullables.sqlite.spec.ts",
+   "libs/services/src/lib/activity-sync/activity-sync-client.spec.ts",
+   "libs/services/src/lib/hosted-audio-relay-bridge.spec.ts",
+   "libs/shared/database/src/lib/connection.spec.ts",
+   "libs/shared/interfaces/src/lib/activity-sync/activity-sync.spec.ts",
+   "libs/shared/interfaces/src/lib/activity-sync/activity-sync.wire.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity.spec.ts"
   ],
   "fausses": [],
-  "formes": [
-   "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
-   "tools/dependencies/mpegts-loader-abort.test.mjs"
-  ]
+  "formes": []
  }
 }

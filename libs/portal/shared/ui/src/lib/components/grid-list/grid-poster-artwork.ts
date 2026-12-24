@@ -2,20 +2,6 @@ import { signal } from '@angular/core';
 import type { TmdbCardPostersService } from '@iptvnator/services';
 import type { PosterTwins } from '@iptvnator/ui/components';
 
-interface NamedItem {
-    readonly title?: string;
-    readonly o_name?: string;
-    readonly name?: string;
-}
-
-const kindOf = (type: string) =>
-    type === 'series'
-        ? 'series'
-        : type === 'vod' || type === 'movie'
-          ? 'movie'
-          : undefined;
-const nameOf = (item: NamedItem) => item.title ?? item.o_name ?? item.name;
-
 /**
  * C161 c: a film's or a series' TMDB poster, by its provider's name; none in
  * a channels' grid. Out of the component, whose lines are counted (eslint
@@ -23,29 +9,18 @@ const nameOf = (item: NamedItem) => item.title ?? item.o_name ?? item.name;
  */
 export function tmdbPosterOf(
     posters: Pick<TmdbCardPostersService, 'posterOf'>,
-    item: NamedItem,
+    item: { title?: string; o_name?: string; name?: string },
     type: string
 ): string | undefined {
-    const kind = kindOf(type);
-    return kind ? posters.posterOf(nameOf(item), kind) : undefined;
-}
-
-/**
- * The address a card draws ({@link GridPosterArtwork.shown}), its TMDB poster
- * last. The phone app names the films and series it draws (4.32): told here,
- * where every card goes through.
- */
-export function drawnCardPoster(
-    artwork: GridPosterArtwork,
-    posters: Pick<TmdbCardPostersService, 'posterOf' | 'drawn'>,
-    item: NamedItem,
-    type: string,
-    own: string | undefined,
-    ownOnly: boolean
-): string | undefined {
-    const kind = kindOf(type);
-    if (kind) posters.drawn(nameOf(item), kind, own);
-    return artwork.shown(own, ownOnly, () => tmdbPosterOf(posters, item, type));
+    const kind =
+        type === 'series'
+            ? 'series'
+            : type === 'vod' || type === 'movie'
+              ? 'movie'
+              : undefined;
+    return kind
+        ? posters.posterOf(item.title ?? item.o_name ?? item.name, kind)
+        : undefined;
 }
 
 /**
