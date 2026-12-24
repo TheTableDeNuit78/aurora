@@ -1,8 +1,8 @@
 {
- "source": "c1c94fcb40c08e745321ed16dc49fdeb73a7407f",
+ "source": "2933a954b22eb2464dfb1c4308e286ce548f1f9b",
  "lots": [
   "commit",
-  "geste-a-part.json"
+  "survol-page.json"
  ],
  "base": "e9807074e5347af97652c5a941ba3f2038f1a715",
  "copie": null,
@@ -10,32 +10,20 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/measure-gestes.test.cjs",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "geste-a-part-compte",
+    "id": "survol-page-debranche",
     "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
+     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
     ],
-    "tombe": "a new gesture that fails is told apart: no time of its own, and the pass of the others stays good",
-    "dit": ""
-   },
-   {
-    "id": "geste-a-part-joue-quand-meme",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "a new gesture that fails is told apart: no time of its own, and the pass of the others stays good",
+    "tombe": "uses the isolated navigation seam and reports a rejected route",
     "dit": ""
    }
   ],
   "formes": [
-   "tools/aurora-speed/gestes-rouvrir-semer.cjs",
-   "tools/aurora-speed/gestes-rouvrir.cjs",
-   "tools/aurora-speed/measure-gestes.cjs",
-   "tools/aurora-speed/measure-gestes.test.cjs"
+   "libs/portal/downloads/feature/src/lib/testing/downloads-opening.cases.ts"
   ]
  }
 }

@@ -23,8 +23,6 @@ const ACCUEIL_M3U_VU = `${T('dashboard-live-favorites-rail-card')}${DE_LA_LISTE}
 const M3U = 'app-m3u-live-tiles .channel-tile-now-title';
 const M3U_LOGO = 'app-m3u-live-tiles .channel-tile-logo img';
 const SOURCE = '.source-row';
-const LOUPE = '#workspace-shell-search-input';
-const CE_SOIR = T('search-tonight-row');
 
 const AILLEURS = {
     va: onglet('movies'),
@@ -38,15 +36,6 @@ const plusTard = (page) =>
     page.evaluate(() => {
         const avant = Date.now.bind(Date);
         Date.now = () => avant() + 6 * 60000;
-    });
-
-/** « Ce soir » s'arrête à minuit, et la page l'oublie : à moins d'une demi-heure, elle passe d'abord au lendemain. La dernière émission semée commence
- * à 23:45 : elle est encore à venir six minutes plus tard. */
-const loinDeMinuit = (page) =>
-    page.evaluate(() => {
-        const avant = Date.now.bind(Date);
-        const reste = new Date(avant()).setHours(24, 0, 0, 0) - avant();
-        if (reste < 30 * 60000) Date.now = () => avant() + reste + 60000;
     });
 
 /** Amener à l'écran ce que l'étape d'après touche. */
@@ -157,24 +146,4 @@ module.exports = [
     SOURCES,
     { prepare: plusTard },
     { geste: 'm3u-retour-logo', ligne: 80, sur: SOURCE, vu: M3U_LOGO },
-
-    // 62 (la 8, pour 5-RECHERCHE-CE-SOIR-REVENUE-VIDE-F3) : de Films, Entrée dans la loupe vide, jusqu'à la première ligne de « Ce soir à la télé ».
-    // Films d'abord : la liste M3U est le compte ouvert, et sa loupe n'a pas cette page. Un mot sans résultat, puis effacé, la remplit une première fois.
-    // Neuf : s'il rate, il le dit, et les gestes d'au-dessus gardent leurs passages (measure-gestes.cjs, jouer).
-    ...[
-        AILLEURS,
-        { prepare: loinDeMinuit },
-        { va: LOUPE, mot: 'zzqqzz', jusqua: T('search-wait-ask') },
-        { va: LOUPE, mot: '', jusqua: CE_SOIR },
-        AILLEURS,
-        { prepare: plusTard },
-        {
-            geste: 'recherche-rouvrir-ce-soir',
-            ligne: 62,
-            sur: LOUPE,
-            par: 'Entree',
-            vu: CE_SOIR,
-            reseau: true,
-        },
-    ].map((etape) => ({ ...etape, neuf: true })),
 ];
