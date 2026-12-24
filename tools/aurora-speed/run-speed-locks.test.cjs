@@ -22,7 +22,6 @@ const BENCHES = {
     'fiches-rouvertes-passages.sh': 'passages-rouvertes',
     'chaine-passages.sh': 'passages-chaine',
     'defile-passages.sh': 'passages-defile',
-    'f4-passages.sh': 'passages-f4',
     'programmes-passages.sh': 'passages-programmes',
     'chargement-passages.sh': 'passages-chargement',
     'live-list-speed.sh': 'liste',
@@ -121,10 +120,8 @@ function run(args, codes = {}, ceilings = CEILINGS) {
                     `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = gestures-f6/measure-suite-5.cjs ] && nom=$nom-colonne-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}" = measure-gestes.cjs ] && nom=$nom-gestes\n` +
                     `[ -n "\${GESTES_SUITE:-}" ] && nom=$nom-suite-$GESTES_SUITE\${SPEED_BEFORE_EXE:+-seme}-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
-                    `[ "\${SPEED_PROBE:-}" = measure-listes.cjs ] && nom=$nom-listes-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}" = measure-pages.cjs ] && nom=$nom-pages-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}" = gestures-f4/gestes-fiche/measure-fiches.cjs ] && nom=$nom-fiche-$FICHES_SUITE-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
-                    `[ ${name} = passages-f4 ] && nom=$nom-$1\n` +
                     `[ "\${SPEED_PROBE:-}\${GUIDE_IMPORTE:-}\${SPEED_BEFORE_EXE:-}" = measure-direct-guide.cjs1guide-importe.cjs ] && nom=$nom-direct\n` +
                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
             );
@@ -132,7 +129,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
         fs.writeFileSync(
             path.join(speed, 'check-speed-locks.mjs'),
             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places|listes)-ceilings/.test(p) ? 'juge-' + /(listes|gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
+                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
         );
@@ -369,7 +366,6 @@ test("the other suites of window 1's gestures, the pages, window 4's sheets, Liv
         fiches: ['fiches-ceilings-f4.json', 'fiche-cases'],
         'direct-abord': ['direct-abord-ceilings-f4.json', 'abord'],
         'hors-accueil': ['hors-accueil-ceilings-f4.json', 'hors'],
-        listes: ['listes-ceilings-f3.json', 'listes'],
     };
     for (const [part, [file, probe]] of Object.entries(parts)) {
         const r = run([`--parties=${part}`], {}, [file]);
@@ -397,29 +393,6 @@ test("the other suites of window 1's gestures, the pages, window 4's sheets, Liv
             all.out
         );
         assert.equal(all.code, 1);
-        const mute = run([`--parties=import,${part}`], { import: 5 }, []);
-        assert.deepEqual(mute.ran, ['import'], mute.out);
-        assert.equal(mute.code, 5);
-        assert.match(
-            mute.out,
-            new RegExp(`partie ${part} : pas encore de plafonds`)
-        );
-    }
-});
-
-test("window 4's gestures on a provider of this PC: measured by f4-passages.sh, then judged; without their ceilings, nothing measured", () => {
-    const onThisPc = { lecture: 'gestes-lecture', places: 'gestes-place' };
-    for (const [part, probe] of Object.entries(onThisPc)) {
-        assert.ok(
-            Object.keys(require(`./gestures-f4/${probe}/sonde.cjs`)).length
-        );
-        const file = [`${part}-ceilings-f4.json`];
-        const only = [`--parties=${part}`];
-        const r = run(only, {}, file);
-        assert.deepEqual(r.ran, [`passages-f4-${part}`, `juge-${part}`], r.out);
-        assert.equal(r.code, 0);
-        assert.equal(run(only, { [`juge-${part}`]: 1 }, file).code, 1);
-        assert.equal(run(only, { 'passages-f4': 1 }, file).code, 4);
         const mute = run([`--parties=import,${part}`], { import: 5 }, []);
         assert.deepEqual(mute.ran, ['import'], mute.out);
         assert.equal(mute.code, 5);

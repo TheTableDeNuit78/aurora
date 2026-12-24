@@ -1,87 +1,29 @@
 {
- "source": "4c8b6ef6e908b9b21862b3f5a8962b2d86493521",
+ "source": "0079a148c368acff310f4403e51410beedc12b1f",
  "lots": [
   "commit",
-  "run-speed-locks.test.cjs",
-  "fausses.cjs"
+  "request-header-overrides.service.spec.ts",
+  "sonde-e2e.json"
  ],
  "base": "e9807074e5347af97652c5a941ba3f2038f1a715",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 1
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "apps/electron-backend/src/app/services/request-header-overrides.service.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "places-lecture-1",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "window 4's gestures on a provider of this PC",
-    "dit": "le verrou de « lecture » tombe, et le rejeu dit quand même « tout tient »"
-   },
-   {
-    "id": "places-lecture-2",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "window 4's gestures on a provider of this PC",
-    "dit": "le verrou de « places » tombe, et le rejeu dit quand même « tout tient »"
-   },
-   {
-    "id": "places-lecture-3",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "window 4's gestures on a provider of this PC",
-    "dit": "sans ses plafonds, « places » se mesure pour rien"
-   },
-   {
-    "id": "places-lecture-4",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "window 4's gestures on a provider of this PC",
-    "dit": "un passage raté de « lecture », sans un mot"
-   },
-   {
-    "id": "places-lecture-5",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the other suites of window 1's gestures",
-    "dit": "le verrou de « listes » tombe, et le rejeu dit quand même « tout tient »"
-   },
-   {
-    "id": "places-lecture-6",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the other suites of window 1's gestures",
-    "dit": "« listes » jugée sur les plafonds d’une autre partie"
-   },
-   {
-    "id": "places-lecture-7",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "window 4's gestures on a provider of this PC",
-    "dit": "une sonde qui ne se charge plus depuis tools/"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "tools/aurora-speed/f4-passages.sh",
-   "tools/aurora-speed/gestures-f4/gestes-lecture/dans-la-page.cjs",
-   "tools/aurora-speed/gestures-f4/gestes-lecture/serveur.cjs",
-   "tools/aurora-speed/gestures-f4/gestes-lecture/sonde.cjs",
-   "tools/aurora-speed/gestures-f4/gestes-place/dans-la-page.cjs",
-   "tools/aurora-speed/gestures-f4/gestes-place/serveur.cjs",
-   "tools/aurora-speed/gestures-f4/gestes-place/sonde.cjs",
-   "tools/aurora-speed/measure-listes.cjs",
-   "tools/aurora-speed/run-speed-locks.sh",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts"
   ]
  }
 }
