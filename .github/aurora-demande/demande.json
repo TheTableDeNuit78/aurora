@@ -1,87 +1,67 @@
 {
- "source": "3d5d7378fe1c7958791c96f1424fb7e1e5c77f39",
+ "source": "d37c24da79a4b81c9f32c0f74e978f0027017cb1",
  "lots": [
   "commit",
-  "run-speed-locks.test.cjs",
-  "fausses.cjs"
+  "survol-type.json",
+  "survol-ecran.json"
  ],
  "base": "a76ffa3d659fed93d3e3c02b62a64ba2019556df",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "films-sous-la-souris.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-home-star.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "survol-ecran-sans-marque",
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "nom": "à la molette, chaque affiche qui passe sous la souris bouge, comme avant",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+    "de": 559,
+    "a": 560
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "apps/web/src/app/entrance-first-frame.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "molette-plafond-1",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the wheel's part: Movies then Series, down a list that grows then back up",
-    "dit": "Séries oubliée : sa molette ne se mesure plus"
-   },
-   {
-    "id": "molette-plafond-2",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the wheel's part: Movies then Series, down a list that grows then back up",
-    "dit": "le temps perdu pour tout le trajet, pas pour 1 000 px"
-   },
-   {
-    "id": "molette-plafond-3",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the wheel's part: Movies then Series, down a list that grows then back up",
-    "dit": "la descente s’arrête à la fin que la liste a au départ"
-   },
-   {
-    "id": "molette-plafond-4",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the wheel's part: Movies then Series, down a list that grows then back up",
-    "dit": "la molette jouée d’office avec les autres gestes"
-   },
-   {
-    "id": "molette-plafond-5",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the other suites of window 1's gestures",
-    "dit": "le verrou de la molette tombe, et le rejeu dit quand même « tout tient »"
-   },
-   {
-    "id": "molette-plafond-6",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the other suites of window 1's gestures",
-    "dit": "la molette jugée sur les plafonds d’une autre partie"
-   },
-   {
-    "id": "molette-plafond-7",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the other suites of window 1's gestures",
-    "dit": "les gestes demandés n’arrivent pas à la sonde : toute la suite des listes se joue"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "tools/aurora-speed/f4-passages.sh",
-   "tools/aurora-speed/gestures-f4/gestes-lecture/dans-la-page.cjs",
-   "tools/aurora-speed/gestures-f4/gestes-lecture/serveur.cjs",
-   "tools/aurora-speed/gestures-f4/gestes-lecture/sonde.cjs",
-   "tools/aurora-speed/gestures-f4/gestes-place/dans-la-page.cjs",
-   "tools/aurora-speed/gestures-f4/gestes-place/serveur.cjs",
-   "tools/aurora-speed/gestures-f4/gestes-place/sonde.cjs",
-   "tools/aurora-speed/measure-listes.cjs",
-   "tools/aurora-speed/run-speed-locks.sh",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "apps/electron-backend-e2e/src/card-hover.helpers.ts",
+   "apps/web/src/app/entrance-first-frame.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss",
+   "libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
   ]
  }
 }
