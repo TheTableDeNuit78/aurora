@@ -1182,15 +1182,19 @@ test('@xtream @collections saved favorites keep their identity: cold details, co
                     })
                     .click();
                 await expect(card).toHaveCount(0);
-                expect(
-                    await page.evaluate(
-                        (id) =>
-                            JSON.parse(
-                                localStorage.getItem('xtream-favorites') ?? '{}'
-                            )[id],
-                        playlistId
+                // The row leaves at the click; its write follows.
+                await expect
+                    .poll(() =>
+                        page.evaluate(
+                            (id) =>
+                                JSON.parse(
+                                    localStorage.getItem('xtream-favorites') ??
+                                        '{}'
+                                )[id],
+                            playlistId
+                        )
                     )
-                ).toEqual([]);
+                    .toEqual([]);
             }
         });
     }

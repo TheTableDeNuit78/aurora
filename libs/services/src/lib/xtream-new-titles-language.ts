@@ -252,12 +252,10 @@ export class XtreamNewTitlesLanguage {
             list: readonly number[],
             type: XtreamNewTitleKind
         ): Promise<number> => {
-            const rows = await Promise.all(
-                list.map((id) =>
-                    this.db
-                        .getContentByXtreamId(id, playlistId, type)
-                        .catch(() => null)
-                )
+            const rows = await this.db.getContentByXtreamIds(
+                list,
+                playlistId,
+                type
             );
             return rows.filter((row) => row !== null && shown(type, row))
                 .length;

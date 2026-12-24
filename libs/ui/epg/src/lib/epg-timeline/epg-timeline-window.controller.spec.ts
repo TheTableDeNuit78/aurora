@@ -1,3 +1,4 @@
+import { afterEveryRender, Injector } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
@@ -285,15 +286,45 @@ describe('EpgTimelineComponent ribbon windowing', () => {
         expect(nowTitle.textContent?.trim()).toBe('Slot 96');
     });
 
-    it('renders the blocks of a range the user scrolls to', () => {
+    it('renders the blocks of a range the user scrolls to, and follows its day', () => {
         render(mockSchedule());
+        const today = component.viewDayKey();
 
         scrollRibbonTo(blockLeftPx('Slot 230') - ribbonWidth / 2);
 
+        expect(component.viewDayKey() > today).toBe(true);
         const titles = renderedTitles();
         expect(titles).toContain('Slot 230');
         expect(titles).toContain('Slot 239');
         expect(titles).not.toContain('Slot 96');
+    });
+
+    // 5-GUIDE-DEFILE-SANS-REVERIFIER-F7: heard in the template, each step of
+    // the scroll, or of the wheel, checked every component above the ribbon.
+    it('checks nothing while the ribbon scrolls inside its window', async () => {
+        render(mockSchedule());
+        await fixture.whenStable();
+        let checks = 0;
+        afterEveryRender(() => checks++, {
+            injector: TestBed.inject(Injector),
+        });
+        const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+        // The counter asks for a first check itself.
+        await settle();
+        checks = 0;
+
+        ribbon().scrollLeft += 1;
+        ribbon().dispatchEvent(new WheelEvent('wheel', { deltaY: 100 }));
+        ribbon().dispatchEvent(new Event('scroll'));
+        frames.splice(0).forEach((callback) => callback(0));
+        await settle();
+        expect(checks).toBe(0);
+
+        ribbon().scrollLeft += ribbonWidth;
+        ribbon().dispatchEvent(new Event('scroll'));
+        frames.splice(0).forEach((callback) => callback(0));
+        await settle();
+        expect(checks).toBeGreaterThan(0);
     });
 
     /** Render items overlapping the ribbon's px range at the current scale. */
@@ -316,7 +347,7 @@ describe('EpgTimelineComponent ribbon windowing', () => {
         const left = ribbon().scrollLeft;
         // Zoom in to the maximum around the right edge of the ribbon.
         const anchorPx = ribbonWidth - 20;
-        component.onRibbonWheel(
+        ribbon().dispatchEvent(
             new WheelEvent('wheel', {
                 ctrlKey: true,
                 clientX: anchorPx,
@@ -343,7 +374,7 @@ describe('EpgTimelineComponent ribbon windowing', () => {
         component['zoom'].zoomTo(6);
         flushFrames();
         scrollRibbonTo(0);
-        component.onRibbonWheel(
+        ribbon().dispatchEvent(
             new WheelEvent('wheel', {
                 ctrlKey: true,
                 clientX: ribbonWidth - 20,
@@ -557,6 +588,53 @@ describe('EpgTimelineComponent ribbon windowing', () => {
 
         function at(hour: number, minute: number): string {
             return new Date(2026, 5, 29, hour, minute).toISOString();
+        }
+    });
+
+    // 5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5: this PC's guide, then the provider's.
+    it('stays on the hour it shows when another guide comes for the same channel', () => {
+        fixture.componentRef.setInput('archiveContextKey', 'one');
+        // One in the morning tomorrow: neither the window around now nor the
+        // one around the noon of that day reaches it, whatever the time.
+        const night = new Date();
+        night.setHours(25, 0, 0, 0);
+        const slot =
+            96 +
+            Math.round(
+                (night.getTime() - Date.now()) / TIMELINE_MINUTE_MS / SLOT_MIN
+            );
+        const watched = `Slot ${slot}`;
+        const onThisPc = mockSchedule().slice(90, slot + 14);
+        render(onThisPc);
+        // As the browser does: no further than the track drawn.
+        const scroller = ribbon();
+        const track = fixture.nativeElement.querySelector(
+            'app-epg-timeline-track'
+        ) as HTMLElement;
+        let applied = scroller.scrollLeft;
+        Object.defineProperty(scroller, 'scrollLeft', {
+            configurable: true,
+            get: () =>
+                Math.min(applied, parseFloat(track.style.width) - ribbonWidth),
+            set: (left: number) => (applied = left),
+        });
+        scrollRibbonTo(blockLeftPx(watched) - 100);
+        const day = component.viewDayKey();
+
+        // Two days earlier on a longer track, then the shorter one again.
+        for (const programs of [mockSchedule(), onThisPc]) {
+            const start = component.axis().startMs;
+            fixture.componentRef.setInput('programs', programs);
+            fixture.detectChanges();
+
+            expect(ribbon()).toBe(scroller);
+            expect(component.axis().startMs).not.toBe(start);
+            expect(blockLeftPx(watched) - scroller.scrollLeft).toBeCloseTo(
+                100,
+                0
+            );
+            expect(renderedTitles()).toContain(watched);
+            expect(component.viewDayKey()).toBe(day);
         }
     });
 

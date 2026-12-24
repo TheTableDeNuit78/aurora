@@ -141,10 +141,12 @@ export * from './lib/hosted-server.interface';
 // the startup path (3R-OCTETS-DEMARRAGE-DEPASSE).
 export * from './lib/aurora-sync-keys';
 export * from './lib/aurora-list-keys';
+export * from './lib/aurora-pc-downloads';
 export * from './lib/aurora-pc-films';
 export * from './lib/aurora-playing';
 export * from './lib/playback-cut';
 export * from './lib/account-stream.util';
+export * from './lib/relay-start-name';
 export * from './lib/local-film.util';
 export * from './lib/aurora-catalog';
 export * from './lib/aurora-recent';

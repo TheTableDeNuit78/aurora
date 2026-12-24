@@ -26,9 +26,8 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { type SearchListRow, titleMatchesTerm } from './search-extra-groups';
+import { SEARCH_PAUSE_MS } from './search-held-answer';
 
-/** The typing pauses this long before the guide is read, never each letter. */
-export const ON_TV_PAUSE_MS = 300;
 /** Two letters are a channel's (« M6 »), never a programme's. */
 const MIN_LETTERS = 3;
 
@@ -100,12 +99,14 @@ export function injectSearchOnTv(
         injector.get(SettingsStore).resolvedEpgOffsetMinutes();
     const isSearched = () => page.live() && page.term().length >= MIN_LETTERS;
 
-    // The page's first term is read at once: Back from the channel finds the
-    // group where it was.
-    let pause = 0;
+    // Back from the channel: the page opens on titles found before, and finds
+    // the group where it was at once. Never a term being typed: read at its
+    // third letter, the guide was read twice.
+    let foundBefore: string | null | undefined;
     effect((onCleanup) => {
         languageChanges();
         const term = page.term();
+        if (foundBefore === undefined) foundBefore = page.answeredTerm();
         const playlistId = page.playlistId();
         const excludeHidden = page.excludeHidden();
         const search = window.electron?.dbSearchProgrammes;
@@ -113,8 +114,9 @@ export function injectSearchOnTv(
         if (page.answeredTerm() !== term) return;
         if (!injector.get(EpgPreferencesService).enabled()) return;
         let current = true;
+        const pause = term === foundBefore ? 0 : SEARCH_PAUSE_MS;
         const timer = setTimeout(async () => {
-            pause = ON_TV_PAUSE_MS;
+            foundBefore = null;
             try {
                 const hits = await search({
                     playlistId,

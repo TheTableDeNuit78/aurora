@@ -4,13 +4,26 @@ import {
 } from '@iptvnator/services';
 import { effect, inject, Signal, signal, untracked } from '@angular/core';
 import { StreamResolverService } from '@iptvnator/portal/shared/data-access';
-import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
-import { EpgProgram } from '@iptvnator/shared/interfaces';
+import {
+    collectionEpgKey,
+    UnifiedCollectionItem,
+} from '@iptvnator/portal/shared/util';
+import { EpgProgram, epgProviderClockMs } from '@iptvnator/shared/interfaces';
+
+/** How often a row whose programme ended with nothing after it is asked again. */
+export const EPG_GAP_RETRY_MS = 2 * 60_000;
 
 export interface UnifiedLiveEpgMap {
     /** What is on now, per collection row, for the channel rail. */
     readonly programs: Signal<Map<string, EpgProgram | null>>;
     load(items: UnifiedCollectionItem[]): void;
+    /**
+     * 5-FAVORIS-EMISSION-FINIE-RESTE-F8: called on each tick of the screen's
+     * clock, it asks for what follows the programmes that have ended, for
+     * those rows alone. Nothing did: an ended programme stayed on its row
+     * until the page was left.
+     */
+    refreshEnded(): void;
     clear(): void;
 }
 
@@ -38,11 +51,17 @@ export function createUnifiedLiveEpgMap(options: {
             programs.set(new Map());
             return;
         }
-        void streamResolver.loadEpgForItems(items).then((epgMap) => {
-            if (preferences.enabled() && currentRequestId === requestId) {
-                programs.set(epgMap);
-            }
-        });
+        const isCurrent = () =>
+            preferences.enabled() && currentRequestId === requestId;
+        void streamResolver
+            .loadEpgForItems(items, (known) => {
+                if (!isCurrent()) return;
+                // Added to what is shown: no other row goes blank meanwhile.
+                programs.update((shown) => new Map([...shown, ...known]));
+            })
+            .then((epgMap) => {
+                if (isCurrent()) programs.set(epgMap);
+            });
     };
 
     // A changed display offset reloads the map; the request id above drops
@@ -68,9 +87,53 @@ export function createUnifiedLiveEpgMap(options: {
         load(untracked(() => options.items()));
     });
 
+    // Rows that had nothing on when their programme ended, and when asked.
+    const gaps = new Map<string, number>();
+    let refreshing = false;
+    const refreshEnded = (): void => {
+        if (refreshing) return;
+        const nowMs = Date.now();
+        const clockMs = epgProviderClockMs(nowMs, options.offsetMinutes());
+        const due = new Map<string, UnifiedCollectionItem>();
+        for (const item of options.items()) {
+            const key = collectionEpgKey(item);
+            if (!key) continue;
+            const program = programs().get(key);
+            const isDue = program
+                ? Date.parse(program.stop) <= clockMs
+                : nowMs - (gaps.get(key) ?? nowMs) >= EPG_GAP_RETRY_MS;
+            if (isDue) due.set(key, item);
+        }
+        if (due.size === 0) return;
+
+        // A whole load started meanwhile knows better.
+        const currentRequestId = requestId;
+        const isCurrent = () => currentRequestId === requestId;
+        refreshing = true;
+        void streamResolver
+            .loadEpgForItems([...due.values()], (known) => {
+                if (!isCurrent()) return;
+                programs.update((shown) => new Map([...shown, ...known]));
+            })
+            .then((answers) => {
+                if (!isCurrent()) return;
+                const next = new Map(programs());
+                for (const key of due.keys()) {
+                    const program = answers.get(key) ?? null;
+                    next.set(key, program);
+                    if (!program) gaps.set(key, nowMs);
+                }
+                programs.set(next);
+            })
+            .finally(() => {
+                refreshing = false;
+            });
+    };
+
     return {
         programs: programs.asReadonly(),
         load,
+        refreshEnded,
         clear(): void {
             requestId += 1;
             programs.set(new Map());

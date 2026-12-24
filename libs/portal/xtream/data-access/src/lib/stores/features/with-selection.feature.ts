@@ -133,9 +133,10 @@ export function withSelection() {
                 livePlatformsLast(parent, getVisibleContentForType('live'))
             );
 
-            // Memoized sorted content - only recalculates when visible content/type changes
-            const sortedContent = computed(() => {
-                const type = store.selectedContentType();
+            // Each type's sorted list, kept while another type is on screen:
+            // Films, Séries, then Films again sorts nothing a second time
+            // (5-FILMS-RETOUR-TRI-GARDE-F1).
+            const inItsOrder = keptByType((type) => {
                 if (type === 'live' && store.liveSortMode() === 'server')
                     return liveInProviderOrder();
                 const sorted = inOrder(getVisibleContentForType(type), type);
@@ -143,6 +144,9 @@ export function withSelection() {
                     ? livePlatformsLast(parent, sorted)
                     : sorted;
             });
+            const sortedContent = computed(() =>
+                inItsOrder(store.selectedContentType())
+            );
 
             // ---------------------------------------------------------------------------
             // Per-type category item-count maps.
@@ -207,17 +211,24 @@ export function withSelection() {
             // 3R-LISTE-CHERCHE-TITRE-MONTRE-F1: a film answers to the name
             // its card shows too, and the search folds a list once: a new
             // array at each tick, folded again with the names learnt since.
-            const asSearched = (sorted: XtreamSelectionItem[]) => {
-                if (store.selectedContentType() === 'live') return sorted;
+            const asSearched = (
+                sorted: XtreamSelectionItem[],
+                contentType: ContentType
+            ) => {
+                if (contentType === 'live') return sorted;
                 cardNames.version();
                 return [...sorted];
             };
+            // Kept by type too: its titles are folded once for both visits.
+            const searchedOfType = keptByType((type) =>
+                asSearched(inItsOrder(type), type)
+            );
             const searchedWholeType = computed(() =>
-                asSearched(sortedContent())
+                searchedOfType(store.selectedContentType())
             );
             const searchedRows = computed(() =>
                 store.selectedCategoryId()
-                    ? asSearched(searchedContent())
+                    ? asSearched(searchedContent(), store.selectedContentType())
                     : searchedWholeType()
             );
             // The list « elsewhere » searches (`foundElsewhere`), read only

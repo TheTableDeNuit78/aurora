@@ -3,7 +3,8 @@
 //   /live/<compte>/<n>.ts     un flux vivant : 2 Mo d'un coup, puis une fois et demie le débit du film (le même MPEG-TS pour chaque chaîne) ;
 //   /live/<compte>/<n>.m3u8   le même en HLS, une fenêtre de 6 morceaux de 4 s qui avance avec l'horloge ;
 //   /timeshift/…, /streaming/timeshift.php   une émission passée : le même flux ;
-//   get_short_epg, get_simple_data_table     un programme d'une heure par émission, de 3 jours en arrière à 2 jours en avant ;
+//   get_short_epg, get_simple_data_table     un programme d'une heure par émission, de 3 jours en arrière à 2 jours en avant ; le second au
+//                             temps du vrai ;
 //   /mesure?muet=1            les chaînes ne répondent plus (404), jusqu'à muet=0 : l'app propose alors ses autres versions.
 //   node chaine-serveur.cjs --flux   fabrique direct.ts une fois (sans réencoder, quelques secondes), après « --films » du lecteur
 //   node chaine-serveur.cjs <port>   sert ; « prêt » quand il écoute
@@ -21,6 +22,10 @@ const FENETRE = 6;
 const ELAN = 2e6;
 /** 1,5 fois le débit du film (~4,3 Mb/s), en octets par seconde. */
 const DEBIT = 8e5;
+/** Les chaînes se partagent autant de guides (un nombre premier : deux voisines n’ont jamais le même), ceux du fournisseur et ceux de ce PC. */
+const GUIDES = 97;
+/** Le programme entier d’une chaîne chez le vrai, en ms : le milieu de dix chaînes, le 23 déc. 2026 à 15:32. */
+const PROGRAMME_ENTIER = 104;
 
 /** Le programme d'une chaîne : [de, a[ en heures autour de maintenant. L'heure ronde d'avant est à l'antenne. */
 function programme(chaine, de, a, maintenant = Date.now()) {
@@ -30,7 +35,7 @@ function programme(chaine, de, a, maintenant = Date.now()) {
         new Date(s * 1000).toISOString().slice(0, 19).replace('T', ' ');
     return Array.from({ length: a - de }, (_, i) => {
         const debut = (heure + de + i) * HEURE;
-        const nom = `Émission ${(heure + de + i) % 1000} de la chaîne ${chaine}`;
+        const nom = `Émission ${(heure + de + i) % 1000} de la chaîne ${Number(chaine) % GUIDES}`;
         return {
             id: `${chaine}${heure + de + i}`,
             epg_id: '1',
@@ -115,6 +120,41 @@ function verser(r) {
     donner();
 }
 
+/** Où en est un morceau chez le vrai fournisseur, en ms et en octets (six chaînes, le 23 déc. 2026 à 15:10, la valeur du milieu) ; RESEAU ensuite. */
+const PALIERS = [
+    [55, 0],
+    [115, 128 * 1024],
+    [162, 512 * 1024],
+];
+const RESEAU = 17e6;
+/**
+ * Un morceau au rythme du vrai fournisseur : ses premiers octets lents, puis tout son débit. Donné d'un coup, comme un fichier de ce PC, il
+ * cacherait tout ce qu'une chaîne attend de son premier morceau (5-DIRECT-IMAGE-AVANT-LE-MORCEAU-ENTIER-F5).
+ */
+function octetsVenus(ms) {
+    const suivant = PALIERS.findIndex(([t]) => ms < t);
+    if (suivant === 0) return 0;
+    const [t0, o0] = PALIERS.at(suivant < 0 ? -1 : suivant - 1);
+    if (suivant < 0) return Math.floor(o0 + ((ms - t0) / 1000) * RESEAU);
+    const [t1, o1] = PALIERS[suivant];
+    return Math.floor(o0 + ((o1 - o0) * (ms - t0)) / (t1 - t0));
+}
+
+function verserMorceau(fichier, r) {
+    const octets = fs.readFileSync(fichier);
+    const debut = Date.now();
+    let place = 0;
+    const horloge = setInterval(() => {
+        const permis = Math.min(octets.length, octetsVenus(Date.now() - debut));
+        if (permis > place) r.write(octets.subarray(place, permis));
+        place = Math.max(place, permis);
+        if (place < octets.length) return;
+        clearInterval(horloge);
+        r.end();
+    }, 10);
+    r.on('close', () => clearInterval(horloge));
+}
+
 function servir(port) {
     const etat = {
         chaines: 0,
@@ -155,16 +195,19 @@ function servir(port) {
                 action === 'get_simple_data_table'
             ) {
                 etat.programmes++;
-                return json(200, {
-                    epg_listings:
-                        action === 'get_short_epg'
-                            ? programme(
-                                  chaine,
-                                  0,
-                                  Number(u.searchParams.get('limit')) || 4
-                              )
-                            : programme(chaine, -72, 48),
-                });
+                if (action === 'get_short_epg')
+                    return json(200, {
+                        epg_listings: programme(
+                            chaine,
+                            0,
+                            Number(u.searchParams.get('limit')) || 4
+                        ),
+                    });
+                return setTimeout(
+                    () =>
+                        json(200, { epg_listings: programme(chaine, -72, 48) }),
+                    PROGRAMME_ENTIER
+                );
             }
             const o = repondre(action, u.searchParams.get('vod_id'), 'mp4');
             if (!o) etat.pannes++;
@@ -198,9 +241,7 @@ function servir(port) {
             'Content-Length': fs.statSync(quoi).size,
         });
         if (q.method === 'HEAD') return r.end();
-        fs.createReadStream(quoi)
-            .on('error', () => r.destroy())
-            .pipe(r);
+        verserMorceau(quoi, r);
     });
     return new Promise((ok, non) => {
         serveur.once('error', non);
@@ -251,7 +292,15 @@ function fabriquer() {
     );
 }
 
-module.exports = { FLUX, MORCEAUX, programme, listeVivante, demande, servir };
+module.exports = {
+    FLUX,
+    MORCEAUX,
+    GUIDES,
+    programme,
+    listeVivante,
+    demande,
+    servir,
+};
 
 if (require.main === module) {
     const [quoi] = process.argv.slice(2);

@@ -339,6 +339,9 @@
                         (itemAction)="runAction($event)"
                         (retryAllRequested)="retryAll($event)"
                         (openRequested)="openInLibrary($event)"
+                        (openAhead)="
+                            navigation.askAhead($event.item, $event.urgent)
+                        "
                         (offlineRequested)="openOfflineDetail($event)"
                         (findRequested)="relocation.findFile($event)"
                     />

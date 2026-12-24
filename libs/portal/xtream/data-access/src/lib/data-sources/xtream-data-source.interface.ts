@@ -224,6 +224,11 @@ export interface XtreamOperationOptions {
     onEvent?: (event: DbOperationEvent) => void;
     onPhaseChange?: (phase: string) => void;
     /**
+     * `getContent` of an account's first import: the list asked for next,
+     * downloaded while this one is written. The desktop's source only.
+     */
+    nextType?: StreamType;
+    /**
      * `getContent` off the desktop database: the titles « Show French content
      * only » leaves out as well — for a favorite of one (3.38), never a list.
      */

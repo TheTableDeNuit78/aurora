@@ -1312,8 +1312,7 @@ export interface ElectronBridgeApi
     dbMigrateAppPlaylists: (
         playlists: Playlist[]
     ) => Promise<{ success: boolean; count: number }>;
-    /** Checks every startup migration; true when none is left to run. */
-    dbRecoverLegacyPlaylists: () => Promise<boolean>;
+    dbRecoverLegacyPlaylists: () => Promise<void>;
     dbUpsertAppPlaylists: (
         playlists: Playlist[]
     ) => Promise<ElectronBridgeCountResult>;
@@ -1509,6 +1508,12 @@ export interface ElectronBridgeApi
         identity?: ContentMetadataPatch,
         categoryId?: number
     ) => Promise<ElectronBridgeXtreamContent | null>;
+    /** Several titles of one kind, in the order asked: null for one that is gone. */
+    dbGetContentByXtreamIds?: (
+        xtreamIds: number[],
+        playlistId: string,
+        contentType: ElectronBridgePortalContentType
+    ) => Promise<(ElectronBridgeXtreamContent | null)[]>;
     dbSetContentMetadataIfMissing: (
         contentId: number,
         patch?: ContentMetadataPatch

@@ -44,13 +44,11 @@ describe('ExpandableTextComponent', () => {
     it('shows the toggle in the very render that draws a long text, drops it with a short one, and expands on click', () => {
         // Simulate clamped overflow (JSDOM reports zero heights by default):
         // only the text already drawn has a height.
-        jest.spyOn(
-            Element.prototype,
-            'scrollHeight',
-            'get'
-        ).mockImplementation(function (this: Element) {
-            return this.textContent?.includes('long') ? 120 : 48;
-        });
+        jest.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(
+            function (this: Element) {
+                return this.textContent?.includes('long') ? 120 : 48;
+            }
+        );
         jest.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(
             48
         );

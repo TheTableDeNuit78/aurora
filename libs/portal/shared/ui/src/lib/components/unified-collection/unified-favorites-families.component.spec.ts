@@ -401,13 +401,173 @@ describe('UnifiedFavoritesFamiliesComponent (« Tout », T14 F4)', () => {
         fixture.detectChanges();
 
         // Only the channels are asked for, as the rail asks.
-        expect(loadEpgForItems).toHaveBeenCalledWith([arte, bfm]);
+        expect(loadEpgForItems).toHaveBeenCalledWith(
+            [arte, bfm],
+            expect.any(Function)
+        );
         const programs = grid()?.tilePrograms();
         expect([...(programs?.keys() ?? [])]).toEqual([arte.uid]);
         expect(programs?.get(arte.uid)?.program).toBe(onAir);
         const progress = programs?.get(arte.uid)?.progress ?? -1;
         expect(progress).toBeGreaterThanOrEqual(49);
         expect(progress).toBeLessThanOrEqual(51);
+    });
+
+    it('puts each programme on its tile as soon as it is known, the others left as they are', async () => {
+        const arte = channel('Arte');
+        const bfm = channel('BFM');
+        const onAir = (item: UnifiedCollectionItem) =>
+            [
+                collectionEpgKey(item),
+                {
+                    start: new Date(Date.now() - 60_000).toISOString(),
+                    stop: new Date(Date.now() + 60_000).toISOString(),
+                    channel: item.name,
+                    title: `Sur ${item.name}`,
+                    desc: null,
+                    category: null,
+                },
+            ] as const;
+        let finish!: (programs: Map<string | null, EpgProgram>) => void;
+        loadEpgForItems.mockReturnValue(
+            new Promise((resolve) => {
+                finish = resolve;
+            })
+        );
+        const shown = () => {
+            fixture.detectChanges();
+            return [...(grid()?.tilePrograms()?.keys() ?? [])];
+        };
+        show([arte, bfm]);
+        const onKnown = loadEpgForItems.mock.calls[0][1];
+
+        onKnown(new Map([onAir(bfm)]));
+        expect(shown()).toEqual([bfm.uid]);
+        onKnown(new Map([onAir(arte)]));
+        expect(shown()).toEqual([arte.uid, bfm.uid]);
+
+        // The whole answer has the last word.
+        finish(new Map([onAir(arte)]));
+        await fixture.whenStable();
+        expect(shown()).toEqual([arte.uid]);
+
+        // An answer landing after the guides were turned off shows nothing.
+        epgEnabled.set(false);
+        fixture.detectChanges();
+        onKnown(new Map([onAir(bfm)]));
+        expect(shown()).toEqual([]);
+    });
+
+    // 5-FAVORIS-EMISSION-FINIE-RESTE-F8: it stayed until the page was left.
+    it('shows what follows as a programme ends, asking for its tile alone, and later again where nothing follows', async () => {
+        const clock = (time: string) => `2026-12-23T${time}:00.000Z`;
+        jest.useFakeTimers({ now: Date.parse(clock('20:59')) + 48_000 });
+        try {
+            const guide: Record<string, [string, string, string][]> = {
+                Arte: [
+                    ['20:00', '21:00', 'Le film'],
+                    ['21:00', '22:00', 'Le débat'],
+                ],
+                BFM: [
+                    ['20:00', '21:00', 'Le journal'],
+                    ['21:03', '22:00', 'La météo'],
+                ],
+                Gulli: [
+                    ['20:30', '21:30', 'Le dessin animé'],
+                    ['21:30', '22:00', 'Le conte'],
+                ],
+            };
+            const onAir = (item: UnifiedCollectionItem): EpgProgram | null => {
+                const now = new Date().toISOString();
+                const found = guide[item.name].find(
+                    ([start, stop]) => clock(start) <= now && now < clock(stop)
+                );
+                if (!found) return null;
+                return {
+                    start: clock(found[0]),
+                    stop: clock(found[1]),
+                    channel: item.name,
+                    title: found[2],
+                    desc: null,
+                    category: null,
+                };
+            };
+            const asked: string[] = [];
+            loadEpgForItems.mockImplementation(
+                async (items: UnifiedCollectionItem[]) => {
+                    const names = items.map((item) => item.name).join('+');
+                    asked.push(
+                        `${new Date().toISOString().slice(11, 19)} ${names}`
+                    );
+                    return new Map(
+                        items.map((item) => [
+                            collectionEpgKey(item),
+                            onAir(item),
+                        ])
+                    );
+                }
+            );
+            const titlesAfter = async (seconds: number) => {
+                await jest.advanceTimersByTimeAsync(seconds * 1000);
+                fixture.detectChanges();
+                return [...(grid()?.tilePrograms()?.values() ?? [])].map(
+                    ({ program }) => program.title
+                );
+            };
+            const [arte, bfm, gulli] = ['Arte', 'BFM', 'Gulli'].map((name) =>
+                channel(name)
+            );
+            fixture.destroy();
+            fixture = TestBed.createComponent(
+                UnifiedFavoritesFamiliesComponent
+            );
+            show([arte, bfm, gulli]);
+            expect(await titlesAfter(11)).toEqual([
+                'Le film',
+                'Le journal',
+                'Le dessin animé',
+            ]);
+
+            expect(await titlesAfter(1)).toEqual([
+                'Le débat',
+                'Le dessin animé',
+            ]);
+            expect(await titlesAfter(4 * 60)).toEqual([
+                'Le débat',
+                'La météo',
+                'Le dessin animé',
+            ]);
+            expect(asked).toEqual([
+                '20:59:48 Arte+BFM+Gulli',
+                '21:00:00 Arte+BFM',
+                '21:02:00 BFM',
+                '21:04:00 BFM',
+            ]);
+
+            // One question at a time, and an answer landing after a newer
+            // whole load changes nothing.
+            let late!: (programs: Map<string | null, EpgProgram>) => void;
+            loadEpgForItems.mockReturnValueOnce(
+                new Promise((resolve) => {
+                    late = resolve;
+                })
+            );
+            await titlesAfter(26 * 60 + 30);
+            show([arte, gulli]);
+            expect(await titlesAfter(1)).toEqual(['Le débat', 'Le conte']);
+            expect(asked.slice(4)).toEqual(['21:30:30 Arte+Gulli']);
+            late(
+                new Map([
+                    [
+                        collectionEpgKey(gulli),
+                        { ...(onAir(gulli) as EpgProgram), title: 'Trop tard' },
+                    ],
+                ])
+            );
+            expect(await titlesAfter(1)).toEqual(['Le débat', 'Le conte']);
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     it('asks for no guide while the guides are off', async () => {

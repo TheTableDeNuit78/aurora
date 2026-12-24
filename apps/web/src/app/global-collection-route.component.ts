@@ -4,7 +4,6 @@ import {
     ComponentRef,
     EnvironmentInjector,
     OnDestroy,
-    Type,
     ViewContainerRef,
     effect,
     computed,
@@ -38,6 +37,10 @@ import {
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
+import {
+    CollectionDetailComponents,
+    whenIdle,
+} from './collection-detail-components';
 
 type UnifiedPortalType = 'm3u' | 'xtream' | 'stalker';
 type CollectionMode = 'favorites' | 'recent';
@@ -94,6 +97,7 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
 
     private readonly viewContainer = inject(ViewContainerRef);
     private readonly environmentInjector = inject(EnvironmentInjector);
+    private readonly components = inject(CollectionDetailComponents);
     private closeSubscription: { unsubscribe(): void } | null = null;
     private renderRequestId = 0;
     private detailRef: ComponentRef<unknown> | null = null;
@@ -136,15 +140,20 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
         }
         const requestId = ++this.renderRequestId;
         this.clearDetail();
+        // Its code already here: the sheet is on the first image, no grey one.
+        const ready = item && this.components.ready(item.sourceType);
         this.isLoading.set(
-            item?.sourceType === 'xtream' || item?.sourceType === 'stalker'
+            !ready &&
+                (item?.sourceType === 'xtream' ||
+                    item?.sourceType === 'stalker')
         );
 
         if (!item) {
             return;
         }
 
-        const componentType = await this.loadDetailComponent(item.sourceType);
+        const componentType =
+            ready ?? (await this.components.load(item.sourceType));
         if (requestId !== this.renderRequestId || !componentType) {
             return;
         }
@@ -160,22 +169,6 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
         componentRef.setInput('seriesResume', seriesResume);
         this.subscribeToClose(componentRef.instance);
         this.isLoading.set(false);
-    }
-
-    private async loadDetailComponent(
-        sourceType: UnifiedCollectionItem['sourceType']
-    ): Promise<Type<unknown> | null> {
-        if (sourceType === 'xtream') {
-            const component = await import('@iptvnator/portal/xtream/feature');
-            return component.XtreamCollectionDetailComponent;
-        }
-
-        if (sourceType === 'stalker') {
-            const component = await import('@iptvnator/portal/stalker/feature');
-            return component.StalkerCollectionDetailComponent;
-        }
-
-        return null;
     }
 
     private subscribeToClose(instance: unknown): void {
@@ -371,6 +364,7 @@ export class GlobalCollectionRouteComponent {
     private readonly shellActions = inject(WORKSPACE_SHELL_ACTIONS);
     private readonly router = inject(Router);
     private readonly xtreamStore = inject(XtreamStore);
+    private readonly detailComponents = inject(CollectionDetailComponents);
 
     readonly mode = input<CollectionMode>('favorites');
     readonly defaultScope = input<CollectionScope | undefined>(undefined);
@@ -416,6 +410,24 @@ export class GlobalCollectionRouteComponent {
             this.activePlaylistId() ?? undefined
         )
     );
+
+    constructor() {
+        // The list first, then its sheets' code: the first title opened then
+        // waits for neither. Nothing for a source no account here has.
+        effect((onCleanup) => {
+            const page = this.page();
+            if (!page || page.isLoading()) return;
+            const accounts = this.playlists();
+            const xtream = accounts.some((a) => a.serverUrl && !a.macAddress);
+            const stalker = accounts.some((a) => a.macAddress);
+            onCleanup(
+                whenIdle(() => {
+                    if (xtream) this.detailComponents.warm('xtream');
+                    if (stalker) this.detailComponents.warm('stalker');
+                })
+            );
+        });
+    }
 
     addPlaylist(): void {
         this.shellActions.openAddPlaylistDialog();

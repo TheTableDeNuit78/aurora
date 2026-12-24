@@ -29,3 +29,31 @@ export function judgeRefresh(times, ceilings) {
             `(mise à jour ${ms(judged.mediane)}, témoin ${ms(judged.temoin, 1)} pour ${ceilings.temoin.maxMs} ms)`,
     };
 }
+
+/**
+ * A click made while « Actualiser » runs (window 3, 23 Dec 2026, 5-ACTUALISER-CATALOGUE-A-PART-F3): the slowest gesture of each
+ * round, its median under a ceiling in ms. The witness: the slowest one of the same gestures with no update at all.
+ * @param {{during: number[], alone: number[]}} times one time per round, in ms
+ * @param {{clic: {maxMs: number}, temoin: {maxMs: number}}} ceilings
+ * @returns {{verdict: 'passe' | 'tombé' | 'machine chargée', code: 0 | 1 | 3, clic: number | null, temoin: number | null, ligne: string}}
+ */
+export function judgeClickDuringRefresh(times, ceilings) {
+    const clic = median(times.during);
+    const temoin = median(times.alone);
+    const loaded = temoin === null || temoin > ceilings.temoin.maxMs;
+    const holds = clic !== null && clic <= ceilings.clic.maxMs;
+    const ms = (value) =>
+        value === null
+            ? 'rien mesuré'
+            : `${value.toFixed(1).replace('.', ',')} ms`;
+    const verdict = loaded ? 'machine chargée' : holds ? 'passe' : 'tombé';
+    return {
+        verdict,
+        code: loaded ? 3 : holds ? 0 : 1,
+        clic,
+        temoin,
+        ligne:
+            `${verdict} : le clic le plus lent pendant « Actualiser » ${ms(clic)} pour un plafond de ${ceilings.clic.maxMs} ms ` +
+            `(sans mise à jour ${ms(temoin)} pour ${ceilings.temoin.maxMs} ms)`,
+    };
+}

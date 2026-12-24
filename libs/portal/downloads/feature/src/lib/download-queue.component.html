@@ -64,6 +64,10 @@
                                     isPending(row.item.id) ||
                                     row.item.contentType === 'catchup'
                                 "
+                                appSheetPrefetch
+                                (sheetPrefetch)="
+                                    askAhead(row.item, $event.urgent)
+                                "
                                 (click)="requestOpen(row.item)"
                             >
                                 {{ row.item.title }}
@@ -465,70 +469,74 @@
                             <mat-icon aria-hidden="true" svgIcon="more_vert" />
                         </button>
                         <mat-menu #itemMenu="matMenu" xPosition="before">
-                            <app-download-source-menu-header
-                                [sourceName]="row.sourceName"
-                            />
-                            <button
-                                type="button"
-                                mat-menu-item
-                                data-test-action="copy-url"
-                                [disabled]="isPending(row.item.id)"
-                                [attr.aria-label]="
-                                    'DOWNLOADS.ARIA.COPY_URL'
-                                        | translate: { title: row.item.title }
-                                "
-                                (click)="emitAction('copy-url', row.item)"
-                            >
-                                <mat-icon svgIcon="content_copy" />
-                                <span>
-                                    {{ 'DOWNLOADS.COPY_URL' | translate }}
-                                </span>
-                            </button>
-                            @if (isWaiting(row)) {
+                            <ng-template matMenuContent>
+                                <app-download-source-menu-header
+                                    [sourceName]="row.sourceName"
+                                />
                                 <button
                                     type="button"
                                     mat-menu-item
-                                    data-test-action="move-first"
+                                    data-test-action="copy-url"
                                     [disabled]="isPending(row.item.id)"
                                     [attr.aria-label]="
-                                        'DOWNLOADS.ORDER.ARIA_FIRST'
+                                        'DOWNLOADS.ARIA.COPY_URL'
                                             | translate
                                                 : { title: row.item.title }
                                     "
-                                    (click)="moveFirst(row)"
+                                    (click)="emitAction('copy-url', row.item)"
                                 >
-                                    <mat-icon svgIcon="arrow_upward" />
+                                    <mat-icon svgIcon="content_copy" />
                                     <span>
-                                        {{
-                                            'DOWNLOADS.ORDER.FIRST' | translate
-                                        }}
+                                        {{ 'DOWNLOADS.COPY_URL' | translate }}
                                     </span>
                                 </button>
-                            }
-                            @if (row.item.status === 'paused') {
-                                <mat-divider />
-                                <button
-                                    type="button"
-                                    mat-menu-item
-                                    class="app-menu-item--danger"
-                                    data-test-action="remove"
-                                    [disabled]="isPending(row.item.id)"
-                                    [attr.aria-label]="
-                                        'DOWNLOADS.ARIA.REMOVE'
-                                            | translate
-                                                : { title: row.item.title }
-                                    "
-                                    (click)="emitAction('remove', row.item)"
-                                >
-                                    <mat-icon svgIcon="delete_outline" />
-                                    <span>
-                                        {{
-                                            'DOWNLOADS.REMOVE_FROM_MANAGER'
+                                @if (isWaiting(row)) {
+                                    <button
+                                        type="button"
+                                        mat-menu-item
+                                        data-test-action="move-first"
+                                        [disabled]="isPending(row.item.id)"
+                                        [attr.aria-label]="
+                                            'DOWNLOADS.ORDER.ARIA_FIRST'
                                                 | translate
-                                        }}
-                                    </span>
-                                </button>
-                            }
+                                                    : { title: row.item.title }
+                                        "
+                                        (click)="moveFirst(row)"
+                                    >
+                                        <mat-icon svgIcon="arrow_upward" />
+                                        <span>
+                                            {{
+                                                'DOWNLOADS.ORDER.FIRST'
+                                                    | translate
+                                            }}
+                                        </span>
+                                    </button>
+                                }
+                                @if (row.item.status === 'paused') {
+                                    <mat-divider />
+                                    <button
+                                        type="button"
+                                        mat-menu-item
+                                        class="app-menu-item--danger"
+                                        data-test-action="remove"
+                                        [disabled]="isPending(row.item.id)"
+                                        [attr.aria-label]="
+                                            'DOWNLOADS.ARIA.REMOVE'
+                                                | translate
+                                                    : { title: row.item.title }
+                                        "
+                                        (click)="emitAction('remove', row.item)"
+                                    >
+                                        <mat-icon svgIcon="delete_outline" />
+                                        <span>
+                                            {{
+                                                'DOWNLOADS.REMOVE_FROM_MANAGER'
+                                                    | translate
+                                            }}
+                                        </span>
+                                    </button>
+                                }
+                            </ng-template>
                         </mat-menu>
                     </div>
                 </article>

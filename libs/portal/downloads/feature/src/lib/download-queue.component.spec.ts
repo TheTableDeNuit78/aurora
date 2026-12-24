@@ -1,6 +1,7 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatIconRegistry } from '@angular/material/icon';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -531,14 +532,22 @@ describe('DownloadQueueComponent', () => {
         const opened = jest.fn();
         fixture.componentInstance.itemAction.subscribe(emitted);
         fixture.componentInstance.openRequested.subscribe(opened);
+        // Built at the click: the list built one menu per line.
+        const icons = jest.spyOn(
+            TestBed.inject(MatIconRegistry),
+            'getNamedSvgIcon'
+        );
         render([viewModel]);
 
         expect(
             row(11).querySelector('[data-test-action="copy-url"]')
         ).toBeNull();
+        expect(icons).toHaveBeenCalledWith('more_vert', '');
+        expect(icons).not.toHaveBeenCalledWith('content_copy', '');
         actionButton(row(11), 'more').click();
         fixture.detectChanges();
         await fixture.whenStable();
+        expect(icons).toHaveBeenCalledWith('content_copy', '');
 
         const copyButton = actionButton(
             overlayContainer.getContainerElement(),
@@ -592,6 +601,10 @@ describe('DownloadQueueComponent', () => {
         const failed = createRow(8, 'failed');
         const opened: DownloadItem[] = [];
         const offline: DownloadItem[] = [];
+        const ahead: { item: DownloadItem; urgent: boolean }[] = [];
+        fixture.componentInstance.openAhead.subscribe((asked) =>
+            ahead.push(asked)
+        );
         fixture.componentInstance.openRequested.subscribe((item) =>
             opened.push(item)
         );
@@ -601,13 +614,26 @@ describe('DownloadQueueComponent', () => {
         render([], [done, missing, failed]);
 
         for (const id of [6, 7, 8]) {
-            row(id)
-                .querySelector<HTMLButtonElement>('[data-test-control="title"]')
-                ?.click();
+            const title = row(id).querySelector<HTMLButtonElement>(
+                '[data-test-control="title"]'
+            );
+            // The button goes down: the sheet is asked before the click.
+            title?.dispatchEvent(
+                Object.assign(new Event('pointerdown'), {
+                    button: 0,
+                    isPrimary: true,
+                    pointerType: 'mouse',
+                })
+            );
+            title?.click();
         }
 
         expect(offline).toEqual([done.item]);
         expect(opened).toEqual([missing.item, failed.item]);
+        expect(ahead).toEqual([
+            { item: missing.item, urgent: true },
+            { item: failed.item, urgent: true },
+        ]);
     });
 
     it('disables navigation, primary actions, overflow, and an open menu command while pending', async () => {

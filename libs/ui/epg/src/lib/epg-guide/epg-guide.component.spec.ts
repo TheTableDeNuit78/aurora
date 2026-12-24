@@ -1150,9 +1150,9 @@ describe('EpgGuideComponent', () => {
             Date.parse(program.start) + 60 * 60_000
         );
 
+        // The host is asked at each letter: no pause is waited for.
         component.onSearchQueryChange('now');
-        // The controller debounces for 300ms before it asks the host.
-        await new Promise((resolve) => setTimeout(resolve, 400));
+        await new Promise((resolve) => setTimeout(resolve));
         await settle(fixture);
 
         const shifted = new Date(Date.parse(program.start) + 60 * 60_000);

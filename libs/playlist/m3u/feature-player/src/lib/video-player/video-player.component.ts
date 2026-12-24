@@ -126,6 +126,7 @@ import {
     PlaylistMeta,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
+import { onWallClock } from '@iptvnator/shared/epg';
 import { M3uEpgGuideSourceService } from '../epg-guide/m3u-epg-guide-source.service';
 import { M3uLiveTilesComponent } from '../live-tiles/m3u-live-tiles.component';
 import { M3uVodDetailComponent } from '../m3u-vod-detail/m3u-vod-detail.component';
@@ -713,11 +714,10 @@ export class VideoPlayerComponent
 
         // Keep "now" fresh so EPG state re-evaluates over time.
         effect((onCleanup) => {
-            const intervalId = window.setInterval(
-                () => this.epgNowMs.set(Date.now()),
-                30_000
+            const stopTicks = onWallClock(30_000, () =>
+                this.epgNowMs.set(Date.now())
             );
-            onCleanup(() => clearInterval(intervalId));
+            onCleanup(stopTicks);
         });
 
         // Mirror the legacy uncontrolled epg-list store side effects so the

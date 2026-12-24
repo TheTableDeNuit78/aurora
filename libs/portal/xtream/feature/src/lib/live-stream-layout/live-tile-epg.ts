@@ -7,7 +7,10 @@ import {
     untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import type { GridTileProgram } from '@iptvnator/portal/shared/ui';
+import {
+    type GridTileProgram,
+    TILE_PASSING_GAP_MS,
+} from '@iptvnator/portal/shared/ui';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     EpgQueueService,
@@ -38,6 +41,7 @@ import {
     EpgRefreshCoordinator,
     xtreamCredentialsOf,
 } from '../portal-channels-list/epg-refresh-coordinator.service';
+import { ThisPcGuide } from '../portal-channels-list/this-pc-guide';
 
 interface TileChannel {
     readonly xtream_id: number;
@@ -49,6 +53,12 @@ export interface LiveTileEpg {
     readonly programs: () => ReadonlyMap<string, GridTileProgram> | null;
     /** The grid's tiles on screen (its `visibleItemsChange`). */
     onVisible(items: readonly Record<string, unknown>[]): void;
+    /**
+     * The tiles a scroll is passing over (the grid's `tilesPassing`): what
+     * this PC knows of them shows at once, and the provider is not asked
+     * (5-DIRECT-TUILES-PROGRAMME-300-MS-F6).
+     */
+    readonly onPassing: (items: readonly Record<string, unknown>[]) => void;
 }
 
 /** The tiles the queue can ask for: a provider stream id, a positive integer. */
@@ -97,7 +107,10 @@ export function injectLiveTileEpg(): LiveTileEpg {
         () => preferences.enabled() && runtime.supportsProviderEpg
     );
     const shown = signal<ReadonlyMap<string, GridTileProgram>>(new Map());
+    /** The tiles the provider was last asked for. */
     let visible: TileChannel[] = [];
+    /** Those on screen now, a scroll under way or not. */
+    let onScreen: TileChannel[] = [];
 
     const clockMs = (): number =>
         epgProviderClockMs(
@@ -122,26 +135,63 @@ export function injectLiveTileEpg(): LiveTileEpg {
         program,
         progress: epgProgramProgressPercent(program, clockMs()),
     });
-    const apply = (streamId: number, item: EpgItem): void => {
+    const entryOf = (streamId: number, item: EpgItem): GridTileProgram => {
         const program = toSharedEpgProgram(item);
-        set(new Map([[String(streamId), entryFor(program)]]));
         // A programme not run out proves the guide flows: the next gap on
         // this tile may be refilled straight away (as the list's rows).
         if (!hasEpgProgramEnded(program, clockMs())) {
             refill.release(playlist()?.id, streamId);
         }
+        return entryFor(program);
     };
+    const apply = (streamId: number, item: EpgItem): void =>
+        set(new Map([[String(streamId), entryOf(streamId, item)]]));
     const has = (streamId: number) => untracked(shown).has(String(streamId));
+    /** Nothing on its tile yet, or a programme that is over. */
+    const lacks = (streamId: number): boolean => {
+        const held = untracked(shown).get(String(streamId));
+        return !held || hasEpgProgramEnded(held.program, clockMs());
+    };
+    // The earliest-item fallback only for a tile that shows nothing yet (the
+    // list's `pickProgramFor`, #767).
+    const pickFor = (streamId: number, items: EpgItem[]): EpgItem | null =>
+        has(streamId)
+            ? pickAiringOrUpcomingEpgItem(items, clockMs())
+            : pickEpgPreviewItem(items, clockMs());
+    /** All of them in one render, and none over a programme still on. */
+    const show = (programs: ReadonlyMap<number, EpgItem[]>): boolean => {
+        const changes = new Map<string, GridTileProgram>();
+        for (const [streamId, items] of programs) {
+            const item = lacks(streamId) ? pickFor(streamId, items) : null;
+            if (item) changes.set(String(streamId), entryOf(streamId, item));
+        }
+        set(changes);
+        return changes.size > 0;
+    };
+    const thisPcGuide = new ThisPcGuide<TileChannel>({
+        queue,
+        playlistId: () => (isOn() ? (playlist()?.id ?? null) : null),
+        onScreen: () => onScreen,
+        lacks,
+        show,
+        failed: (error) => logger.warn('Guide of this PC not read', error),
+        gapMs: TILE_PASSING_GAP_MS,
+    });
+    destroyRef.onDestroy(() => thisPcGuide.stop());
 
-    const request = (channels: TileChannel[], onScreen: TileChannel[]) => {
+    const request = (channels: TileChannel[], tiles: TileChannel[]) => {
         const account = playlist();
-        if (!account || channels.length === 0) return;
+        // A tile this PC's guide already serves still wants its provider's.
+        const wanted =
+            channels.length > 0 ||
+            tiles.some(({ xtream_id }) => queue.awaitsProvider(xtream_id));
+        if (!account || !wanted) return;
         queue
             .enqueue(
                 channels.map((channel) =>
                     epgQueueEntryFor(channel, account.id)
                 ),
-                new Set(onScreen.map((channel) => channel.xtream_id)),
+                new Set(tiles.map((channel) => channel.xtream_id)),
                 xtreamCredentialsOf(account)
             )
             .catch((error) => {
@@ -153,18 +203,14 @@ export function injectLiveTileEpg(): LiveTileEpg {
 
     const load = (channels: TileChannel[]): void => {
         if (!isOn() || !playlist()) return;
+        const known = new Map<number, EpgItem[]>();
         const uncached: TileChannel[] = [];
         for (const channel of channels) {
             const cached = queue.getCached(channel.xtream_id);
-            if (cached === null) {
-                if (!has(channel.xtream_id)) uncached.push(channel);
-                continue;
-            }
-            const preview = pickEpgPreviewItem(cached, clockMs());
-            if (preview && !has(channel.xtream_id)) {
-                apply(channel.xtream_id, preview);
-            }
+            if (cached !== null) known.set(channel.xtream_id, cached);
+            else if (lacks(channel.xtream_id)) uncached.push(channel);
         }
+        show(known);
         request(uncached, channels);
     };
 
@@ -176,11 +222,7 @@ export function injectLiveTileEpg(): LiveTileEpg {
         items: EpgItem[];
     }): void => {
         if (!isOn()) return;
-        // The earliest-item fallback only for a tile that shows nothing yet
-        // (the list's `pickProgramFor`, #767).
-        const program = has(streamId)
-            ? pickAiringOrUpcomingEpgItem(items, clockMs())
-            : pickEpgPreviewItem(items, clockMs());
+        const program = pickFor(streamId, items);
         if (program) apply(streamId, program);
     };
 
@@ -276,8 +318,13 @@ export function injectLiveTileEpg(): LiveTileEpg {
     return {
         programs: () => (enabled() ? shown() : null),
         onVisible(items) {
-            visible = tileChannels(items);
+            visible = onScreen = tileChannels(items);
+            thisPcGuide.rested();
             load(visible);
+        },
+        onPassing(items) {
+            onScreen = tileChannels(items);
+            thisPcGuide.follow();
         },
     };
 }

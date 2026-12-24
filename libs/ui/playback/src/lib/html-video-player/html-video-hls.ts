@@ -1,7 +1,11 @@
 import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
 import { HlsFatalRecovery } from '../web-video-support/hls-fatal-recovery';
+import {
+    HLS_LIVE_FIRST_PIECE,
+    showFirstPieceAsItComes,
+} from '../web-video-support/hls-live-first-piece';
 import { HLS_LIVE_HELD } from '../web-video-support/hls-live-held';
-import { hlsWorkerConfig } from '../web-video-support/hls-worker-config';
+import type { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
 import { PausedCut } from '../web-video-support/paused-cut';
 import type { HtmlVideoMpegTsConfig } from './html-video-mpegts';
 import {
@@ -20,18 +24,24 @@ export class HtmlVideoHls {
     player: Hls | null = null;
     private recovery: HlsFatalRecovery | null = null;
 
-    /** What both live engines ask of the player is the same. */
-    constructor(private readonly config: HtmlVideoMpegTsConfig) {}
+    /**
+     * What both live engines ask of the player is the same; `handover` hands
+     * the worker that cuts a channel up to the next channel.
+     */
+    constructor(
+        private readonly config: HtmlVideoMpegTsConfig,
+        private readonly handover: HlsWorkerHandover
+    ) {}
 
     /**
      * Plays `url`, the engine before it stopped; `beforeLoad` runs between
      * media attachment and loading.
      */
     start(url: string, beforeLoad: (hls: Hls) => void): void {
-        const hls = new Hls({
-            ...hlsWorkerConfig(),
-            ...(this.config.isLive() ? HLS_LIVE_HELD : {}),
-        });
+        const isLive = this.config.isLive();
+        const hls = this.handover.start(
+            isLive ? { ...HLS_LIVE_HELD, ...HLS_LIVE_FIRST_PIECE } : {}
+        );
         this.player = hls;
         this.recovery = new HlsFatalRecovery(hls, {
             url,
@@ -51,6 +61,7 @@ export class HtmlVideoHls {
             this.handleError(url, data);
         });
         hls.attachMedia(this.config.video());
+        if (isLive) showFirstPieceAsItComes(hls, this.config.video());
         beforeLoad(hls);
         hls.loadSource(url);
         this.config.play();
@@ -62,7 +73,12 @@ export class HtmlVideoHls {
         this.recovery = null;
         const hls = this.player;
         this.player = null;
-        hls?.destroy();
+        if (hls) this.handover.leave(hls);
+    }
+
+    /** Something else than a channel plays: the worker ends too. */
+    release(): void {
+        this.handover.release();
     }
 
     private handleManifestParsed(url: string, data: ManifestParsedData): void {

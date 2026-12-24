@@ -69,8 +69,7 @@ export class PhonePrepareService {
             const lists = await this.injector
                 .get(PwaXtreamDataSource)
                 .prepareKeptLists(id, types);
-            if (lists?.shorter) this.say('SHRUNK', account, 6000);
-            else if (!lists?.whole) this.say('NOT_READ', account, 6000);
+            if (!lists?.whole) this.say('NOT_READ', account, 6000);
             else this.sayUpdated(account, lists.movies, lists.series);
         } finally {
             this.preparing.update(

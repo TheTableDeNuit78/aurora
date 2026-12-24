@@ -209,6 +209,15 @@ handleWorkerRequest(
 );
 
 handleWorkerRequest(
+    'DB_GET_CONTENT_BY_XTREAM_IDS',
+    (
+        xtreamIds: number[],
+        playlistId: string,
+        contentType: 'live' | 'movie' | 'series'
+    ) => ({ xtreamIds, playlistId, contentType })
+);
+
+handleWorkerRequest(
     'DB_SET_CONTENT_METADATA_IF_MISSING',
     (contentId: number, patch?: ContentMetadataPatch) => ({
         contentId,

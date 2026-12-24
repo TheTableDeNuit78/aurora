@@ -1033,8 +1033,14 @@ test('the command exits 1 before it and 0 with it, on the ceilings of the 3', ()
 // 5-SONDE-FICHE-TETE-OU-ENTIERE-F4 (the 4, 22 Dec 2026): on 28 Nov at 19:48 the film of the « fiche » tour was opened in the profile's
 // copy, which keeps its detail since. The probe then measured the whole sheet, drawn at once, against ceilings posed on the head alone,
 // and read a slowdown the app never had. The pass now says which sheet it saw, and a lock which one its ceiling was measured on.
-/** measure.cjs's step run in a page of fakes, one state per frame: `shell` (the sheet and its title), `chip` (still pending), `image`. */
-function stepInFakePage(ecran, cible, frames) {
+/** measure.cjs's step run in a page of fakes, one state per frame: `shell` (the sheet and its title), `chip` (still pending), `image`;
+ *  `top`, where the grid's cards and their posters stand (0 without it). */
+function stepInFakePage(
+    ecran,
+    cible,
+    frames,
+    { href = 'file:///index.html#/vod' } = {}
+) {
     const src = fs.readFileSync(path.join(HERE, 'measure.cjs'), 'utf8');
     const fn = src.match(/^function etapeDansLaPage\([\s\S]*?^\}/m);
     assert.ok(fn, 'etapeDansLaPage in measure.cjs');
@@ -1057,6 +1063,13 @@ function stepInFakePage(ecran, cible, frames) {
             right: 100,
         }),
     };
+    const card = {
+        ...seen,
+        getBoundingClientRect: () => {
+            const top = now().top ?? 0;
+            return { ...seen.getBoundingClientRect(), top, bottom: top + 100 };
+        },
+    };
     const shell = { querySelectorAll: () => [seen] };
     const page = {
         document: {
@@ -1072,9 +1085,11 @@ function stepInFakePage(ecran, cible, frames) {
             querySelectorAll: (s) =>
                 s === 'app-portal-detail-shell img' && !now().image
                     ? []
-                    : Array(5).fill(seen),
+                    : Array(5).fill(
+                          s.startsWith('app-grid-list') ? card : seen
+                      ),
         },
-        location: { href: 'file:///index.html#/vod', pathname: '/vod' },
+        location: { href, pathname: '/vod' },
         history: { pushState: () => undefined },
         innerWidth: 1264,
         innerHeight: 681,
@@ -1113,6 +1128,29 @@ test('measure.cjs says which sheet its « fiche » tour saw, on the very frame t
     const films = await stepInFakePage('films', '/vod$', [none]);
     assert.equal(typeof films.contenu, 'number');
     assert.equal('pending' in films, false);
+});
+
+// 5-SONDE-FILMS-AFFICHES-SOUS-LE-BORD-F5 (the 5, 23 Dec 2026): the showcase and the row of platforms push Films' cards under the edge of
+// the hidden desktop's window. The probe waited 15 s for a card inside it, then found none to open: a red the app never earned.
+test('measure.cjs counts a card drawn under the window’s edge, and opens it; one above the page never counts', async () => {
+    for (const [ecran, cible] of [
+        ['films', '/vod$'],
+        ['series', '/vod$'],
+    ]) {
+        const under = await stepInFakePage(ecran, cible, [{ top: 700 }], {
+            href: `file:///index.html#/${ecran === 'films' ? 'vod' : 'series'}`,
+        });
+        assert.equal(typeof under.contenu, 'number', ecran);
+        assert.equal(typeof under.complet, 'number', ecran);
+    }
+    const sheet = await stepInFakePage('fiche', 'carte', [
+        { top: 700 },
+        { top: 700, shell: true, image: true },
+    ]);
+    assert.equal(sheet.erreur, undefined);
+    assert.equal(typeof sheet.complet, 'number');
+    const above = await stepInFakePage('fiche', 'carte', [{ top: -200 }]);
+    assert.match(above.erreur, /rien à cliquer/);
 });
 
 /** The same passes, the « fiche » tour's 1st visit saying its card, and that it saw the head alone (true), the whole sheet (false), or not. */

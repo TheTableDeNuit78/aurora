@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
@@ -10,7 +11,11 @@ import {
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
-import { EpgMappingDialogComponent } from '@iptvnator/ui/components';
+import type { EpgItem } from '@iptvnator/shared/interfaces';
+import {
+    ChannelListItemComponent,
+    EpgMappingDialogComponent,
+} from '@iptvnator/ui/components';
 import { PortalChannelsListComponent } from './portal-channels-list.component';
 
 // What each gesture on the list costs, apart from
@@ -24,6 +29,8 @@ describe('PortalChannelsListComponent — its gestures', () => {
     const epgQueueService = {
         epgResult$: NEVER,
         getCached: jest.fn().mockReturnValue(null),
+        showFromThisPc: jest.fn().mockResolvedValue(new Map()),
+        awaitsProvider: jest.fn().mockReturnValue(false),
         enqueue: jest.fn().mockResolvedValue(undefined),
         invalidate: jest.fn(),
     };
@@ -154,5 +161,208 @@ describe('PortalChannelsListComponent — its gestures', () => {
         await link('tf1.fr', 'tf1.fr');
         expect(epgQueueService.invalidate).toHaveBeenCalledTimes(1);
         open.mockRestore();
+    });
+
+    // The lock of the cause (5-DIRECT-LIGNES-PROGRAMME-300-MS-F6): what this
+    // PC knew of a row waited 300 ms, like the request to the provider.
+    describe('the programmes of the rows that come on screen', () => {
+        /** Each read of this PC's guide: its rows, and its answer. */
+        let reads: {
+            ids: number[];
+            answer: (ids: number[]) => Promise<void>;
+        }[];
+
+        beforeEach(() => {
+            jest.useFakeTimers();
+            jest.setSystemTime(new Date('2026-04-05T05:45:00.000Z'));
+            reads = [];
+            epgQueueService.enqueue.mockClear();
+            epgQueueService.getCached.mockReturnValue(null);
+            epgQueueService.awaitsProvider.mockReturnValue(false);
+            epgQueueService.showFromThisPc.mockImplementation(
+                (rows: { streamId: number }[]) =>
+                    new Promise((resolve) =>
+                        reads.push({
+                            ids: rows.map((row) => row.streamId),
+                            answer: async (ids) => {
+                                resolve(
+                                    new Map(
+                                        ids.map((id) => [
+                                            id,
+                                            [onAir(`${id} on PC`)],
+                                        ])
+                                    )
+                                );
+                                await settle();
+                            },
+                        })
+                    )
+            );
+            currentPlaylist.set({ id: 'playlist-1' });
+        });
+
+        afterEach(() => {
+            jest.useRealTimers();
+            epgQueueService.getCached.mockReturnValue(null);
+            epgQueueService.awaitsProvider.mockReturnValue(false);
+            epgQueueService.showFromThisPc.mockResolvedValue(new Map());
+        });
+
+        const settle = async () => {
+            for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+        };
+        const onAir = (title: string, minutes = 30) => {
+            const now = Math.floor(Date.now() / 1000);
+            return {
+                title,
+                start_timestamp: String(now - 60),
+                stop_timestamp: String(now + minutes * 60),
+            } as EpgItem;
+        };
+        const channels = (first: number, count: number) =>
+            Array.from({ length: count }, (_, index) => ({
+                title: `Channel ${first + index}`,
+                xtream_id: first + index,
+            }));
+        const component = () => fixture.componentInstance;
+        /** Draws the list, in a viewport of ten rows and their margin. */
+        const draw = async () => {
+            fixture.detectChanges();
+            const viewport = component().viewport();
+            if (viewport) {
+                Object.defineProperty(
+                    viewport.elementRef.nativeElement,
+                    'clientHeight',
+                    { configurable: true, value: 520 }
+                );
+            }
+            await settle();
+            // The CDK places its rows once more on its first frame. It is 16
+            // to 31 ms away, not 16: the fake clock counts its frames from
+            // the real time, later than the date set above.
+            jest.advanceTimersToNextFrame();
+            fixture.detectChanges();
+        };
+        /** The rows `first` to `last` (their channels' numbers) on screen. */
+        const scroll = (first: number, last: number) =>
+            component()
+                .viewport()
+                ?.setRenderedRange({ start: first - 1, end: last });
+        const titles = async () => {
+            await settle();
+            fixture.detectChanges();
+            return fixture.debugElement
+                .queryAll(By.directive(ChannelListItemComponent))
+                .map(
+                    (row) =>
+                        (
+                            row.componentInstance as ChannelListItemComponent
+                        ).epgProgram()?.title ?? null
+                );
+        };
+        const asked = () =>
+            epgQueueService.enqueue.mock.calls.map(([rows, visible]) => [
+                rows.map((row: { streamId: number }) => row.streamId),
+                [...visible],
+            ]);
+
+        it('are shown at once from this PC, one read at a time, the provider asked after 300 ms of rest', async () => {
+            epgQueueService.getCached.mockImplementation((id: number) =>
+                id === 1 ? [onAir('1 kept')] : null
+            );
+            selectedChannels.set(channels(1, 60));
+            await draw();
+            expect((await titles())[0]).toBe('1 kept');
+            expect(reads).toHaveLength(1);
+            expect(reads[0].ids).not.toContain(1);
+            expect(reads[0].ids).toContain(2);
+
+            // The list moves on while that read runs.
+            scroll(21, 24);
+            scroll(31, 34);
+            expect(reads).toHaveLength(1);
+            const draws = jest.spyOn(component()['cdr'], 'detectChanges');
+            await reads[0].answer(reads[0].ids);
+            // The rows that only went past are not read.
+            expect(reads.map(({ ids }) => ids).slice(1)).toEqual([
+                [31, 32, 33, 34],
+            ]);
+            await reads[1].answer([31, 32, 33]);
+            expect(draws).not.toHaveBeenCalled();
+            expect(await titles()).toEqual([
+                '31 on PC',
+                '32 on PC',
+                '33 on PC',
+                null,
+            ]);
+            expect(reads).toHaveLength(2);
+            jest.advanceTimersByTime(299);
+            expect(asked()).toEqual([]);
+            jest.advanceTimersByTime(1);
+            expect(asked()).toEqual([[[34], [31, 32, 33, 34]]]);
+
+            // Every row served by this PC: the provider is asked all the same,
+            // until it has answered.
+            epgQueueService.awaitsProvider.mockImplementation(
+                (id: number) => id === 42
+            );
+            scroll(41, 42);
+            await reads[2].answer([41, 42]);
+            jest.advanceTimersByTime(300);
+            expect(asked().slice(1)).toEqual([[[], [41, 42]]]);
+            epgQueueService.awaitsProvider.mockReturnValue(false);
+            scroll(31, 33);
+            jest.advanceTimersByTime(300);
+            expect(asked()).toHaveLength(2);
+        });
+
+        it('are heard under an unchanged range, and after a search with no result', async () => {
+            selectedChannels.set(channels(1, 5));
+            await draw();
+            await reads[0].answer([1, 2, 3, 4, 5]);
+            // Another category, as many rows: the viewport says nothing.
+            selectedChannels.set(channels(101, 5));
+            await draw();
+            expect(reads[1].ids).toEqual([101, 102, 103, 104, 105]);
+            await reads[1].answer([101]);
+            jest.advanceTimersByTime(300);
+            expect(asked()).toEqual([
+                [
+                    [102, 103, 104, 105],
+                    [101, 102, 103, 104, 105],
+                ],
+            ]);
+
+            selectedChannels.set(channels(201, 60));
+            fixture.componentRef.setInput('searchTermInput', 'zzz');
+            await draw();
+            expect(component().viewport()).toBeUndefined();
+            fixture.componentRef.setInput('searchTermInput', '');
+            await draw();
+            for (const read of reads.slice(2)) await read.answer([]);
+            const before = reads.length;
+            // The 51st and the 52nd of the sixty.
+            scroll(51, 52);
+            expect(reads.slice(before).map(({ ids }) => ids)).toEqual([
+                [251, 252],
+            ]);
+        });
+
+        it('replace one that is over, and never come from another account', async () => {
+            epgQueueService.getCached.mockReturnValue([onAir('Short', 1)]);
+            selectedChannels.set(channels(1, 60));
+            await draw();
+            expect((await titles())[0]).toBe('Short');
+            jest.setSystemTime(new Date('2026-04-05T05:50:00.000Z'));
+            epgQueueService.getCached.mockReturnValue([onAir('Next')]);
+            scroll(1, 2);
+            expect(await titles()).toEqual(['Next', 'Next']);
+
+            epgQueueService.getCached.mockReturnValue(null);
+            scroll(31, 32);
+            currentPlaylist.set({ id: 'playlist-2' });
+            await reads[0].answer([31, 32]);
+            expect(await titles()).toEqual([null, null]);
+        });
     });
 });

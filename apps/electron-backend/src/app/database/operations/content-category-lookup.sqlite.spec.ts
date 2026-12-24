@@ -11,7 +11,7 @@ it('keeps a typed duplicate inside the requested category and source on SQLite',
         const { drizzle } = await import('drizzle-orm/better-sqlite3');
         const schema = await import('@iptvnator/shared/database/schema');
         const { __databaseConnectionTestHooks: hooks } = await import(${JSON.stringify(moduleUrl('libs/shared/database/src/lib/connection.ts'))});
-        const { getContentByXtreamId: lookup } = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/content-identity-lookup.ts'))});
+        const { getContentByXtreamId: lookup, getContentByXtreamIds: lookupAll } = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/content-identity-lookup.ts'))});
         const sqlite = new Database(':memory:');
         for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
             try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
@@ -46,10 +46,19 @@ it('keeps a typed duplicate inside the requested category and source on SQLite',
         sqlite.exec('UPDATE categories SET locked = 1');
         results.push((await lookup(db, 42, 'synthetic-a', 'movie'))?.id ?? null);
         results.push((await lookup(db, 42, 'synthetic-a', 'movie', undefined, 8))?.id ?? null);
-        console.log(JSON.stringify(results));
+        // Several titles in one request: the same rows, in the order asked,
+        // the query prepared once (5-NOUVEAUTES-LUES-UNE-PAR-UNE-F5).
+        const ids = [43, 42, 99, 42];
+        const single = [];
+        for (const id of ids) single.push(await lookup(db, id, 'synthetic-a', 'movie'));
+        let prepared = 0;
+        const prepare = sqlite.prepare.bind(sqlite);
+        sqlite.prepare = (source) => { prepared += 1; return prepare(source); };
+        const together = await lookupAll(db, ids, 'synthetic-a', 'movie');
+        console.log(JSON.stringify({ results, single, together, prepared }));
         sqlite.close();
     `;
-    const results = JSON.parse(
+    const { results, single, together, prepared } = JSON.parse(
         execFileSync(
             createRequire(__filename)('electron'),
             ['--import', 'tsx', '--eval', script],
@@ -68,4 +77,9 @@ it('keeps a typed duplicate inside the requested category and source on SQLite',
         )
     );
     expect(results).toEqual([81, null, null, null, 71, null, 71, 81]);
+    expect(
+        together.map((row: { id: number } | null) => row?.id ?? null)
+    ).toEqual([null, 71, null, 71]);
+    expect(together).toEqual(single);
+    expect(prepared).toBe(1);
 });

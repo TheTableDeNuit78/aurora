@@ -12,11 +12,13 @@ import {
     preserveXtreamProviderIdentity,
     type XtreamDetailMetadataSource,
 } from './xtream-content-metadata.util';
+import { noteCollectionWrite } from '@iptvnator/portal/shared/util/tokens';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import { TestBed } from '@angular/core/testing';
 import { patchState, signalStore } from '@ngrx/signals';
 import { XTREAM_DATA_SOURCE } from './data-sources/xtream-data-source.interface';
+import { XtreamSeenFavorites } from './seen-favorites';
 import { withFavorites } from './with-favorites.feature';
 
 jest.mock('@iptvnator/portal/shared/util', () => ({
@@ -310,6 +312,17 @@ describe('withFavorites', () => {
         };
         let stored: boolean;
         let finishWrite: () => void;
+        /** The grid's stars under the sheet (5-ETOILES-RETOUR-VIDES-F3). */
+        const gridStars = () => [
+            ...(TestBed.inject(XtreamSeenFavorites).of('p1', 'movie')?.ids ??
+                []),
+        ];
+        const gridShowed = (...ids: string[]) =>
+            TestBed.inject(XtreamSeenFavorites).keep({
+                playlistId: 'p1',
+                type: 'movie',
+                ids: new Set(ids),
+            });
 
         beforeEach(() => {
             stored = true;
@@ -318,6 +331,7 @@ describe('withFavorites', () => {
                 new Promise<void>((resolve) => {
                     finishWrite = () => {
                         stored = next;
+                        noteCollectionWrite('favorites');
                         resolve();
                     };
                 });
@@ -354,6 +368,7 @@ describe('withFavorites', () => {
 
         it('shows the star at the click, before the base has read or written anything', async () => {
             stored = false;
+            gridShowed('7');
             await store.checkFavoriteStatus(42, 'p1', 'movie', identity);
             let answer: (row: { id: number }) => void = () => undefined;
             dataSource.getContentByXtreamId.mockReturnValueOnce(
@@ -367,6 +382,7 @@ describe('withFavorites', () => {
                 identity
             );
             expect(store.isFavorite()).toBe(true);
+            expect(gridStars()).toEqual(['7', '42']);
             await settle();
             // A check that reads before the write does not take it back.
             await store.checkFavoriteStatus(42, 'p1', 'movie', identity);
@@ -378,12 +394,15 @@ describe('withFavorites', () => {
             await settle();
             expect(stored).toBe(true);
             expect(store.isFavorite()).toBe(true);
+            // Its own write does not make them out of date.
+            expect(gridStars()).toEqual(['7', '42']);
         });
 
         it.each(['getContentByXtreamId', 'isFavorite', 'addFavorite'] as const)(
             'takes the star back when %s fails, and says so once',
             async (step) => {
                 stored = false;
+                gridShowed('7');
                 await store.checkFavoriteStatus(42, 'p1', 'movie', identity);
                 dataSource[step].mockRejectedValueOnce(new Error('busy'));
                 const toggling = store
@@ -392,6 +411,7 @@ describe('withFavorites', () => {
                 expect(store.isFavorite()).toBe(true);
                 await toggling;
                 expect(store.isFavorite()).toBe(false);
+                expect(gridStars()).toEqual(['7']);
                 expect(snackBar.open.mock.calls).toEqual([
                     [
                         'PORTALS.FAVORITE_SAVE_FAILED',
@@ -430,8 +450,10 @@ describe('withFavorites', () => {
 
         it('waits for the base when the status on screen was never read', async () => {
             stored = true;
+            gridShowed('7', '42');
             const toggling = store.toggleFavorite(42, 'p1', 'movie');
             expect(store.isFavorite()).toBe(false);
+            expect(gridStars()).toEqual(['7', '42']);
             await settle();
             // A check that reads before the write does not light it up.
             await store.checkFavoriteStatus(42, 'p1', 'movie');
@@ -441,6 +463,7 @@ describe('withFavorites', () => {
             await settle();
             expect(stored).toBe(false);
             expect(store.isFavorite()).toBe(false);
+            expect(gridStars()).toEqual(['7']);
         });
 
         it('shows the click again on a title reopened before its write is over', async () => {

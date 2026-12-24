@@ -23,6 +23,7 @@ import {
     keptImage,
     SettingsStore,
 } from '@iptvnator/services';
+import { provideWorkspaceSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
 import {
     CastCrewRowComponent,
     DetailActionButtonComponent,
@@ -33,6 +34,7 @@ import {
     MetaChipComponent,
     PortalDetailShellComponent,
     scrollToCastCrewRow,
+    SheetPrefetchDirective,
     VodMoreMenuComponent,
 } from '@iptvnator/ui/components';
 import { PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
@@ -88,6 +90,7 @@ import { injectOfflineHeading } from './offline-heading';
         MatTooltipModule,
         PortalDetailShellComponent,
         PortalInlinePlayerComponent,
+        SheetPrefetchDirective,
         TranslatePipe,
         VodMoreMenuComponent,
     ],
@@ -106,6 +109,7 @@ import { injectOfflineHeading } from './offline-heading';
         DownloadOfflineProviderCoordinatorService,
         DownloadOfflineRouteNavigationService,
         DownloadOfflineSeasonSelectionService,
+        provideWorkspaceSheetPrefetch(),
     ],
 })
 export class DownloadOfflineDetailComponent {
@@ -388,6 +392,10 @@ export class DownloadOfflineDetailComponent {
 
     async playEpisode(item: OfflineDetailItem | null): Promise<void> {
         if (item) await this.runFileAction('play', item);
+    }
+
+    askPortalAhead(urgent: boolean): void {
+        this.providerCoordinator.askAhead(this.providerItem(), urgent);
     }
 
     async viewInPortal(): Promise<void> {

@@ -104,6 +104,8 @@ export class LiveTilesPageComponent<T extends object> {
     readonly drawnRowsChange = output<readonly T[]>();
     /** The channels on screen, whose programmes are worth asking for. */
     readonly visibleRowsChange = output<readonly T[]>();
+    /** Told of the channels a scroll is passing over (the grid's `tilesPassing`). */
+    readonly rowsPassing = input<((rows: readonly T[]) => void) | null>(null);
 
     readonly phone = phoneUpright();
     readonly liveView = createLiveTilesView();
@@ -193,11 +195,16 @@ export class LiveTilesPageComponent<T extends object> {
     }
 
     tellVisible(tiles: readonly GridListItem[]): void {
+        this.visibleRowsChange.emit(this.rowsOf(tiles));
+    }
+
+    readonly tellPassing = (tiles: readonly GridListItem[]): void =>
+        this.rowsPassing()?.(this.rowsOf(tiles));
+
+    private rowsOf(tiles: readonly GridListItem[]): readonly T[] {
         const drawn = this.drawn();
-        this.visibleRowsChange.emit(
-            tiles
-                .map((tile) => drawn.get(tile))
-                .filter((row): row is T => row !== undefined)
-        );
+        return tiles
+            .map((tile) => drawn.get(tile))
+            .filter((row): row is T => row !== undefined);
     }
 }

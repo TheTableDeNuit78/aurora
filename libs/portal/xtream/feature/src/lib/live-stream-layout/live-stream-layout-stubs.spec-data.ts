@@ -64,6 +64,10 @@ export class StubGridListComponent {
     readonly startingIds = input<ReadonlySet<string> | null>(null);
     /** The programme on air under each tile on screen (C88 A). */
     readonly tilePrograms = input<ReadonlyMap<string, unknown> | null>(null);
+    /** Told of the tiles a scroll is passing over. */
+    readonly tilesPassing = input<
+        ((tiles: readonly Record<string, unknown>[]) => void) | null
+    >(null);
     /** What a channel really sent when it was watched here (idea 50). */
     readonly seenQuality = input<((id: number) => string | null) | null>(null);
     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */

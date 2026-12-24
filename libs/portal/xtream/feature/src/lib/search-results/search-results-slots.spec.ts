@@ -30,8 +30,6 @@ import {
 } from '@iptvnator/services';
 import { CastCrewRowComponent } from '@iptvnator/ui/components';
 import { SEARCH_HOLD_MS } from './search-held-answer';
-import { ON_TV_PAUSE_MS } from './search-on-tv';
-import { PEOPLE_PAUSE_MS } from './search-people';
 import { SearchResultsComponent } from './search-results.component';
 import { SearchWaitComponent } from './search-wait.component';
 
@@ -44,6 +42,12 @@ import { SearchWaitComponent } from './search-wait.component';
 // used here: with a stand-in, the place would prove nothing.
 
 const TERM = 'zorglub introuvable';
+/**
+ * `SEARCH_PAUSE_MS`, by its number: longer, the photo and « À la télé » come
+ * after the list is read; under the 100 ms of the search journey's typing,
+ * they would be asked at each letter.
+ */
+const TYPING_PAUSE_MS = 150;
 
 jest.mock('../actor/xtream-actor-route.component', () => ({}));
 
@@ -95,7 +99,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
         epgOffset.set(0);
     });
 
-    function render(): HTMLElement {
+    function render(foundBefore: string | null = null): HTMLElement {
         const params = convertToParamMap({ q: TERM });
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot(), MatIconTestingModule],
@@ -117,7 +121,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 },
                 {
                     provide: DownloadsService,
-                    useValue: { downloads: signal([]) },
+                    useValue: { settledDownloads: signal([]) },
                 },
                 {
                     provide: RuntimeCapabilitiesService,
@@ -152,6 +156,8 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 schemas: [NO_ERRORS_SCHEMA],
             },
         });
+        const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
+        store.searchResultsTerm.set(foundBefore);
         fixture = TestBed.createComponent(SearchResultsComponent);
         fixture.detectChanges();
         return fixture.nativeElement as HTMLElement;
@@ -301,7 +307,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
             const HIM = 'Jason Statham (Snatch)';
 
             /** The typing pauses for `ms`; TMDB answers at once. */
-            async function pause(page: HTMLElement, ms = PEOPLE_PAUSE_MS) {
+            async function pause(page: HTMLElement, ms = TYPING_PAUSE_MS) {
                 await jest.advanceTimersByTimeAsync(ms);
                 fixture.detectChanges();
                 return shown(page);
@@ -324,7 +330,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 );
                 type(page, 'jason statham');
                 answer(page, []);
-                await pause(page, PEOPLE_PAUSE_MS - 1);
+                await pause(page, TYPING_PAUSE_MS - 1);
                 expect(tmdb.findPeople).not.toHaveBeenCalled();
                 expect(await pause(page, 1)).toBe(
                     `${HIM} + 0 cards for « jason statham »`
@@ -479,8 +485,8 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 Reflect.deleteProperty(window, 'electron');
             });
 
-            function open(): HTMLElement {
-                const page = render();
+            function open(foundBefore?: string): HTMLElement {
+                const page = render(foundBefore);
                 const translate = TestBed.inject(TranslateService);
                 translate.setTranslation('fr', {
                     PORTALS: {
@@ -498,7 +504,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
             }
 
             /** The typing pauses for `ms`; what « À la télé » then says. */
-            async function pause(page: HTMLElement, ms = ON_TV_PAUSE_MS) {
+            async function pause(page: HTMLElement, ms = TYPING_PAUSE_MS) {
                 await jest.advanceTimersByTimeAsync(ms);
                 fixture.detectChanges();
                 return onTv(page);
@@ -522,14 +528,15 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 const page = open();
                 type(page, 'koh');
                 answer(page, []);
-                // The page's first term: Back from the channel finds it there.
-                expect(await pause(page, 0)).toEqual(KOH_LANTA);
+                await pause(page, TYPING_PAUSE_MS - 1);
+                expect(dbSearchProgrammes).not.toHaveBeenCalled();
+                expect(await pause(page, 1)).toEqual(KOH_LANTA);
                 expect(dbSearchProgrammes.mock.calls).toEqual([
                     [
                         {
                             playlistId: 'p1',
                             term: 'koh',
-                            nowMs: NOW,
+                            nowMs: NOW + TYPING_PAUSE_MS,
                             excludeHidden: false,
                         },
                     ],
@@ -552,7 +559,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 await pause(page);
                 expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
                 answer(page, []);
-                await pause(page, ON_TV_PAUSE_MS - 1);
+                await pause(page, TYPING_PAUSE_MS - 1);
                 expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
                 expect(await pause(page, 1)).toEqual(KOH_LANTA);
                 expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
@@ -580,6 +587,22 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                         .querySelector('[data-test-id="search-near"]')
                         ?.textContent?.trim()
                 ).toBe('PORTALS.SEARCH_VIEW.NEAR_TITLES_TOO');
+            });
+
+            it('reads the guide at once when the page opens on what was found before: Back from the channel finds the group there', async () => {
+                const page = open(TERM);
+                await pause(page, 0);
+                expect(dbSearchProgrammes.mock.calls).toEqual([
+                    [expect.objectContaining({ term: TERM })],
+                ]);
+                // Once: the same term typed again waits as any other.
+                type(page, 'koh');
+                type(page, TERM);
+                answer(page, []);
+                await pause(page, TYPING_PAUSE_MS - 1);
+                expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
+                await pause(page, 1);
+                expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
             });
 
             it('keeps from letter to letter what still holds the term, and asks again without what he hid', async () => {
@@ -684,7 +707,9 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                     'Koh C: TF1, vendredi 25 décembre à 00:30',
                 ]);
                 expect(dbSearchProgrammes).toHaveBeenCalledWith(
-                    expect.objectContaining({ nowMs: NOW - 3_600_000 })
+                    expect.objectContaining({
+                        nowMs: NOW + TYPING_PAUSE_MS - 3_600_000,
+                    })
                 );
             });
 

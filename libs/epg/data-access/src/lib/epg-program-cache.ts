@@ -5,7 +5,8 @@ import { normalizeEpgUrls } from '@iptvnator/shared/m3u-utils';
 
 export interface CachedProgram {
     program: EpgProgram | null;
-    timestamp: number;
+    /** When it was asked: the answer is true of that minute. */
+    askedAtMs: number;
     /** Display offset the "now" verdict was computed with; a changed setting invalidates the entry. */
     offsetMinutes: number;
 }
@@ -15,15 +16,25 @@ export interface CachedProgram {
  * and handed back to `set` with the answer.
  */
 export interface EpgLookupStart {
+    readonly askedAtMs: number;
     readonly offsetMinutes: number;
     /** How many times the memory had been cleared by then. */
     readonly clears: number;
 }
 
-const CACHE_TTL_MS = 60000;
+const MINUTE_MS = 60_000;
 
 /**
- * The 60 s "currently airing" memory behind every lookup in `EpgService`,
+ * Programmes change on the minute, so an answer is worth the clock minute it
+ * was asked in (5-EMISSION-SUIVANTE-A-L-HEURE-F8). Kept for 60 s, the
+ * programme that had just ended was served for up to one minute more.
+ */
+function isSameMinute(askedAtMs: number, nowMs: number): boolean {
+    return Math.floor(askedAtMs / MINUTE_MS) === Math.floor(nowMs / MINUTE_MS);
+}
+
+/**
+ * The one-minute "currently airing" memory behind every lookup in `EpgService`,
  * plus the in-flight requests sharing one answer.
  *
  * Owning it here keeps one rule in one place: an entry answers "what is on
@@ -90,7 +101,7 @@ export class EpgProgramCache {
         }
 
         if (
-            Date.now() - cached.timestamp >= CACHE_TTL_MS ||
+            !isSameMinute(cached.askedAtMs, Date.now()) ||
             cached.offsetMinutes !== this.offsetMinutes()
         ) {
             this.programs.delete(cacheKey);
@@ -102,7 +113,11 @@ export class EpgProgramCache {
 
     /** Call it before the request leaves, never when its answer lands. */
     startLookup(): EpgLookupStart {
-        return { offsetMinutes: this.offsetMinutes(), clears: this.clears };
+        return {
+            askedAtMs: Date.now(),
+            offsetMinutes: this.offsetMinutes(),
+            clears: this.clears,
+        };
     }
 
     /**
@@ -113,8 +128,7 @@ export class EpgProgramCache {
     set(
         cacheKey: string,
         program: EpgProgram | null,
-        start: EpgLookupStart,
-        timestamp = Date.now()
+        start: EpgLookupStart
     ): void {
         if (start.clears !== this.clears) {
             return;
@@ -122,7 +136,7 @@ export class EpgProgramCache {
 
         this.programs.set(cacheKey, {
             program,
-            timestamp,
+            askedAtMs: start.askedAtMs,
             offsetMinutes: start.offsetMinutes,
         });
     }
@@ -130,7 +144,7 @@ export class EpgProgramCache {
     /** Unexpired entry without the scope/offset checks `get` applies. */
     getFresh(cacheKey: string, now: number): CachedProgram | undefined {
         const cached = this.programs.get(cacheKey);
-        return cached && now - cached.timestamp < CACHE_TTL_MS
+        return cached && isSameMinute(cached.askedAtMs, now)
             ? cached
             : undefined;
     }

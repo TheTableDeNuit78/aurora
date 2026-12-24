@@ -60,7 +60,7 @@ import {
     LiveEpgPanelState,
     persistLiveEpgPanelState,
     persistPortalChannelSortMode,
-    queryParamSignal,
+    injectListSearchTerm,
     restoreLiveEpgPanelState,
     restorePortalChannelSortMode,
 } from '@iptvnator/portal/shared/util';
@@ -103,6 +103,7 @@ import {
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
 import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
+import { onWallClock } from '@iptvnator/shared/epg';
 import {
     channelNameWithoutFrames,
     EpgItem,
@@ -127,6 +128,7 @@ import {
     type PlaybackDiagnosticCode,
 } from '@iptvnator/playback/util';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
+import { askPlaceAhead } from '../account-full/ask-place-ahead';
 import { XtreamStreamFailoverService } from './xtream-stream-failover.service';
 import { LiveStartSlowNotice } from './live-start-slow-notice';
 import { injectLiveSessionFailures } from './live-session-failures';
@@ -322,9 +324,11 @@ export class LiveStreamLayoutComponent
             this.epgPreferences.enabled() && this.runtime.supportsProviderEpg
         );
     }
-    readonly workspaceSearchTerm = queryParamSignal(this.route, 'q', (value) =>
-        (value ?? '').trim()
-    );
+    /**
+     * The word typed over the list: read in the address, it held back for
+     * 0.3 s a word erased or replaced (5-DIRECT-MOT-EFFACE-ATTEND-F3).
+     */
+    readonly workspaceSearchTerm = injectListSearchTerm(this.route);
     // A search from the live root no longer opens the list on the left: the
     // tiles are filtered where they are, as the old Direct did (C70 A). A
     // category keeps the page too, its tiles filtered (C63 A, Hugo 18 Nov
@@ -683,6 +687,13 @@ export class LiveStreamLayoutComponent
     });
 
     constructor() {
+        // The first channel's place, asked before its click — one clicked on
+        // the Accueil too, as Direct opens for it; nothing while one plays.
+        askPlaceAhead({
+            playlist: this.xtreamStore.currentPlaylist,
+            startable: signal(true),
+            channels: true,
+        });
         // S2-3a (Hugo, 28 Nov 2026 at 20:32: « quand je suis dans le
         // direct, je clique sur un direct et que je fais bouton de souris,
         // bah, ça me remet dans le direct et non pas dans Serie ou autre »):
@@ -787,11 +798,9 @@ export class LiveStreamLayoutComponent
             }
         });
         effect((onCleanup) => {
-            const intervalId = window.setInterval(() => {
-                this.currentTimeMs.set(Date.now());
-            }, 30_000);
-
-            onCleanup(() => clearInterval(intervalId));
+            onCleanup(
+                onWallClock(30_000, () => this.currentTimeMs.set(Date.now()))
+            );
         });
         // 3R-LIVE-RECLIC-RECHARGE-GUIDE-F2: the guide of the channel playing
         // follows its sources — an XMLTV added or removed in the settings

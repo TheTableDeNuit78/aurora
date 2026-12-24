@@ -55,6 +55,7 @@ import {
     PlaylistMeta,
     PlaylistRecentlyViewedItem,
 } from '@iptvnator/shared/interfaces';
+import { onWallClock } from '@iptvnator/shared/epg';
 import { normalizeEpgUrls } from '@iptvnator/shared/m3u-utils';
 import { AllChannelsViewComponent } from './all-channels-view/all-channels-view.component';
 import { FavoritesViewComponent } from './favorites-view/favorites-view.component';
@@ -127,16 +128,14 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     readonly channelEpgMap = signal(new Map<string, EpgProgram | null>());
     readonly channelIconMap = signal(new Map<string, string>());
 
-    /** Interval for refreshing EPG data */
-    private epgRefreshInterval?: number;
+    /** What stops the EPG refresh and the progress updates. */
+    private readonly stopClocks: Array<() => void> = [];
     /** The EPG fetch in flight; a newer fetch cancels it so a stale map never lands. */
     private epgFetchSubscription?: Subscription;
 
     /** Global progress tick signal - triggers re-computation of progress percentages */
     readonly progressTick = signal(0);
 
-    /** Interval for global progress updates */
-    private progressInterval?: number;
     private epgAvailabilitySubscription?: Subscription;
 
     /** Whether to show EPG data in channel items */
@@ -425,15 +424,13 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
                 this.fetchEpgForChannels(this._channelList);
             });
 
-        // Set up EPG refresh interval (every 60 seconds)
-        this.epgRefreshInterval = window.setInterval(() => {
-            this.fetchEpgForChannels(this._channelList);
-        }, 60000);
-
-        // Set up global progress update interval (every 30 seconds)
-        this.progressInterval = window.setInterval(() => {
-            this.progressTick.update((v) => v + 1);
-        }, 30000);
+        // The EPG on each whole minute, the progress bars twice as often.
+        this.stopClocks.push(
+            onWallClock(60_000, () =>
+                this.fetchEpgForChannels(this._channelList)
+            ),
+            onWallClock(30_000, () => this.progressTick.update((v) => v + 1))
+        );
     }
 
     ngOnDestroy(): void {
@@ -441,14 +438,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
             this.store.dispatch(ChannelActions.resetActiveChannel());
         }
 
-        if (this.epgRefreshInterval) {
-            clearInterval(this.epgRefreshInterval);
-        }
-
-        if (this.progressInterval) {
-            clearInterval(this.progressInterval);
-        }
-
+        this.stopClocks.forEach((stop) => stop());
         this.epgAvailabilitySubscription?.unsubscribe();
         this.epgFetchSubscription?.unsubscribe();
         this.channelList$.complete();

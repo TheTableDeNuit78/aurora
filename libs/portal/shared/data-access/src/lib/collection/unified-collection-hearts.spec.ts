@@ -165,3 +165,131 @@ describe('the hearts of the history', () => {
         }
     );
 });
+
+// 5-FAVORIS-HISTORIQUE-OTER-AU-CLIC-F1: the row waited for its write, which
+// has taken up to 5.8 s on a busy base.
+describe('a row taken off a collection, before the base answers', () => {
+    const row = (uid: string): UnifiedCollectionItem => ({
+        uid,
+        name: uid,
+        contentType: 'movie',
+        sourceType: 'xtream',
+        playlistId: 'list',
+        playlistName: 'List',
+        xtreamId: uid === 'two' ? 2 : 1,
+        xtreamIdentity: { tmdbId: 949 },
+    });
+    const notes = () =>
+        Object.values(
+            JSON.parse(localStorage.getItem('xtream-clicked-stars') ?? '{}')
+        );
+    const saved = ['one', 'two', 'three'].map(row);
+    const favorites = {
+        mode: 'favorites',
+        scope: 'all',
+        sources: 'list',
+    } as const;
+    let end: () => void;
+    let refuse: (error: Error) => void;
+    let getFavorites: jest.Mock;
+    let collection: UnifiedCollectionDataService;
+
+    const newPage = () =>
+        TestBed.runInInjectionContext(() => new UnifiedCollectionDataService());
+    const uids = () => collection.allItems().map(({ uid }) => uid);
+
+    beforeEach(async () => {
+        getFavorites = jest.fn().mockResolvedValue(saved);
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: UnifiedFavoritesDataService,
+                    useValue: {
+                        getFavorites,
+                        removeFavorite: () =>
+                            new Promise<void>((resolve, reject) => {
+                                end = resolve;
+                                refuse = reject;
+                            }),
+                    },
+                },
+                { provide: UnifiedRecentDataService, useValue: {} },
+            ],
+        });
+        collection = newPage();
+        await collection.load(favorites);
+    });
+
+    it('stays off when they are read again, and is back in its place once refused', async () => {
+        const off = collection.removeItem('favorites', row('two'));
+        expect(uids()).toEqual(['one', 'three']);
+        await collection.load(favorites);
+        expect(uids()).toEqual(['one', 'three']);
+
+        refuse(new Error('busy'));
+        await expect(off).rejects.toThrow('busy');
+        expect(uids()).toEqual(['one', 'two', 'three']);
+        expect([...collection.favoriteUidSet()].sort()).toEqual(uids().sort());
+        // Refused, it is not taken off at the next start either.
+        expect(notes()).toEqual([]);
+    });
+
+    it('stays off a list read before it was saved, not the next one', async () => {
+        let answer: (rows: UnifiedCollectionItem[]) => void = () => undefined;
+        getFavorites.mockReturnValueOnce(
+            new Promise((resolve) => (answer = resolve))
+        );
+        const reading = collection.load(favorites);
+        const off = collection.removeItem('favorites', row('two'));
+        end();
+        await off;
+        answer(saved);
+        await reading;
+        expect(uids()).toEqual(['one', 'three']);
+
+        // Starred again elsewhere.
+        await collection.load(favorites);
+        expect(uids()).toEqual(['one', 'two', 'three']);
+    });
+
+    it('does not come back among the rows of another list', async () => {
+        const off = collection.removeItem('favorites', row('two'));
+        getFavorites.mockResolvedValueOnce([row('four')]);
+        await collection.load({
+            ...favorites,
+            scope: 'playlist',
+            playlistId: 'other',
+        });
+        refuse(new Error('busy'));
+        await expect(off).rejects.toThrow('busy');
+        expect(uids()).toEqual(['four']);
+    });
+
+    it('is there once when played again before the refusal', async () => {
+        const off = collection.removeItem('favorites', row('two'));
+        collection.promoteRecentItem(row('two'));
+        refuse(new Error('busy'));
+        await expect(off).rejects.toThrow('busy');
+        expect(uids()).toEqual(['two', 'one', 'three']);
+    });
+
+    // Aurora closed or reloaded meanwhile brought the favorite back
+    // (xtream-favorites-restore.e2e.ts:245, 23 Dec 2026).
+    it('is not shown by the page opened again meanwhile, and is noted for the next start until it is saved', async () => {
+        expect(newPage().showLastVisit(favorites)).toEqual(saved);
+        const off = collection.removeItem('favorites', row('two'));
+        expect(newPage().showLastVisit(favorites)).toBeNull();
+        expect(notes()).toEqual([
+            expect.objectContaining({
+                playlistId: 'list',
+                type: 'movie',
+                xtreamId: 2,
+                starred: false,
+                identity: { tmdbId: 949 },
+            }),
+        ]);
+        end();
+        await off;
+        expect(notes()).toEqual([]);
+    });
+});
