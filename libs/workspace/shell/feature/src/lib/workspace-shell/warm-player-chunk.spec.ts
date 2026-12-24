@@ -2,11 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NavigationEnd, NavigationStart, type Router } from '@angular/router';
 import { Subject } from 'rxjs';
-import {
-    warmBarPages,
-    warmPlayerChunk,
-    warmPlayerSound,
-} from './warm-player-chunk';
+import { warmBarPages, warmPlayerChunk } from './warm-player-chunk';
 
 describe('warmPlayerChunk', () => {
     function setup(load = jest.fn(() => Promise.resolve()), navigated = false) {
@@ -60,77 +56,6 @@ describe('warmPlayerChunk', () => {
         expect(() => scheduled[0]()).not.toThrow();
         await Promise.resolve();
         expect(load).toHaveBeenCalledTimes(1);
-    });
-
-    // 5-FILM-1ER-LANCE-PLUS-LENT-F7: the first film waited for Chromium to
-    // start the process that plays sound (inline-player-close.e2e.ts sees it).
-    describe('the sound of the first film', () => {
-        const play = jest.spyOn(HTMLMediaElement.prototype, 'play');
-        const load = jest.spyOn(HTMLMediaElement.prototype, 'load');
-        const create = jest.spyOn(document, 'createElement');
-        const sounds = () =>
-            create.mock.results
-                .map(({ value }) => value as HTMLElement)
-                .filter((made) => made instanceof HTMLAudioElement);
-
-        beforeEach(() => {
-            play.mockReset().mockResolvedValue(undefined);
-            load.mockReset().mockReturnValue(undefined);
-            create.mockClear();
-        });
-        afterEach(() => Reflect.deleteProperty(window, 'electron'));
-        afterAll(() => {
-            for (const spy of [play, load, create]) spy.mockRestore();
-        });
-
-        function warm() {
-            const events = new Subject<unknown>();
-            const scheduled: Array<() => void> = [];
-            warmPlayerSound(
-                { events, navigated: false } as unknown as Router,
-                document,
-                (run) => scheduled.push(run)
-            );
-            events.next(new NavigationEnd(1, '/', '/workspace/dashboard'));
-            return scheduled;
-        }
-
-        it('gets ready at rest with a silence, never played, then let go', () => {
-            Object.assign(window, { electron: {} });
-            const scheduled = warm();
-            expect(scheduled).toHaveLength(1);
-            expect(sounds()).toHaveLength(0);
-
-            scheduled[0]();
-            const [sound, ...others] = sounds() as HTMLAudioElement[];
-            expect(others).toEqual([]);
-            expect(sound.preload).toBe('auto');
-            expect(sound.isConnected).toBe(false);
-            const wav = Buffer.from(sound.src.split('base64,')[1], 'base64');
-            expect(wav.toString('latin1', 0, 4)).toBe('RIFF');
-            expect(wav.readUInt32LE(4)).toBe(wav.length - 8);
-            expect(wav.readUInt32LE(40)).toBe(wav.length - 44);
-            // The middle of 8 bits: silence.
-            expect(new Set(wav.subarray(44))).toEqual(new Set([0x80]));
-
-            sound.dispatchEvent(new Event('canplaythrough'));
-            expect(sound.hasAttribute('src')).toBe(false);
-            expect(load).toHaveBeenCalledTimes(1);
-            expect(play).not.toHaveBeenCalled();
-
-            // The workspace asks for it as it opens.
-            const shell = readFileSync(
-                join(__dirname, 'workspace-shell.component.ts'),
-                'utf8'
-            );
-            expect(shell).toMatch(
-                /\n {8}warmPlayerSound\(router, inject\(DOCUMENT\)\);/
-            );
-        });
-
-        it('is left to the browser on a phone', () => {
-            expect(warm()).toHaveLength(0);
-        });
     });
 
     // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse

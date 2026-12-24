@@ -1,98 +1,62 @@
 {
- "source": "fca226b55cfa3cab407d0d30d75709944e18d0dd",
+ "source": "0cc243d79fa53d47e70c7ebe4ab00d59a5aa0b9e",
  "lots": [
   "commit",
-  "fausses.cjs",
-  "workspace-shell.component.spec.ts",
-  "ecran.json"
+  "warm-player-chunk.spec.ts",
+  "sonde-e2e.json"
  ],
  "base": "a76ffa3d659fed93d3e3c02b62a64ba2019556df",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/inline-player-close.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f7-premier-film-un.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
-   "images": []
-  }
- ],
- "fausses": [
+   "images": [
+    "sonde-mesures.png",
+    "sonde-details.png"
+   ]
+  },
   {
-   "id": "sans-reveil",
-   "e2e": "apps/electron-backend-e2e/src/inline-player-close.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f7-premier-film-deux.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "images": [],
-   "nom": "l’app ne réveille plus le son : son service n’est pas là avant le premier film (l’ancien défaut)",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/inline-player-close.e2e.ts",
-    "de": 47,
-    "a": 58
-   }
+   "machine": 2,
+   "images": [
+    "sonde-mesures.png",
+    "sonde-details.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f7-premier-film-trace.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "sonde-mesures.png",
+    "sonde-traces.png",
+    "sonde-details.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f7-premier-film-profil.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "sonde-mesures.png",
+    "sonde-profils.png",
+    "sonde-details.png"
+   ]
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "premier-son-1",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "gets ready at rest with a silence, never played, then let go",
-    "dit": "l’ancien défaut : l’app ne réveille plus le son"
-   },
-   {
-    "id": "premier-son-2",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "gets ready at rest with a silence, never played, then let go",
-    "dit": "le silence est joué"
-   },
-   {
-    "id": "premier-son-3",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "gets ready at rest with a silence, never played, then let go",
-    "dit": "le silence n’est pas préparé, son en-tête seul est lu"
-   },
-   {
-    "id": "premier-son-4",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "gets ready at rest with a silence, never played, then let go",
-    "dit": "le silence reste chargé"
-   },
-   {
-    "id": "premier-son-5",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "gets ready at rest with a silence, never played, then let go",
-    "dit": "un bruit à la place du silence"
-   },
-   {
-    "id": "premier-son-6",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "is left to the browser on a phone",
-    "dit": "préparé aussi au téléphone"
-   }
-  ],
-  "formes": [
-   "apps/electron-backend-e2e/src/inline-player-close.e2e.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
