@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/keep-unchanged-rows.util.ts b/libs/portal/xtream/data-access/src/lib/stores/features/keep-unchanged-rows.util.ts
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/keep-unchanged-rows.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/keep-unchanged-rows.util.ts
+@@ -26,7 +26,7 @@ export function keepUnchangedRows<T extends object>(
+     after: T[]
+ ): T[] {
+     let byId: Map<unknown, T> | null = null;
+-    let same = before.length === after.length;
++    let same = true;
+     const kept = after.map((row, index) => {
+         let old: T | undefined = before[index];
+         // Titles added or gone above it: found by its id.

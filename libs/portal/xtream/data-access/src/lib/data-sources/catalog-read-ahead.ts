@@ -8,8 +8,6 @@ export interface ListToRead {
     /** Its account first: `forget` lets go of an account's keys. */
     readonly key: string;
     readonly read: () => Promise<unknown[]>;
-    /** Its rows are here: what their page needs can be worked out ahead. */
-    readonly ready?: (rows: readonly unknown[]) => void;
 }
 
 /**
@@ -37,14 +35,12 @@ export class CatalogReadAhead {
         }
         const revision = this.revisionOrNull();
         let before: Promise<unknown> = revision;
-        for (const { key, read, ready } of wanted) {
+        for (const { key, read } of wanted) {
             const held = this.lists.get(key);
             const rows = before.then(() => this.rowsOf(revision, held, read));
             this.lists.set(key, { revision, rows });
             // Its taker sees a failure; one never taken is never unhandled.
-            before = rows
-                .then((read) => read && ready?.(read))
-                .catch(() => undefined);
+            before = rows.catch(() => undefined);
         }
         await before;
     }

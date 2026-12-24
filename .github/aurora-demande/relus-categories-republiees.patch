@@ -1,0 +1,15 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -2148,10 +2148,7 @@ export function withContent() {
+                             store.liveCategories(),
+                             live
+                         ),
+-                        vodCategories: keepUnchangedRows(
+-                            store.vodCategories(),
+-                            vod
+-                        ),
++                        vodCategories: vod,
+                         vodCategoriesPlaylistId: ctx.playlistId,
+                         serialCategories: keepUnchangedRows(
+                             store.serialCategories(),

@@ -1,490 +1,130 @@
-diff --git a/libs/portal/xtream/data-access/src/index.ts b/libs/portal/xtream/data-access/src/index.ts
-index 4ef21681..d8b6daf6 100644
---- a/libs/portal/xtream/data-access/src/index.ts
-+++ b/libs/portal/xtream/data-access/src/index.ts
-@@ -14,4 +14,3 @@ export * from './lib/xtream-state';
- export * from './lib/streaming-platforms.util';
- export * from './lib/live-twin-channels.util';
- export * from './lib/live-section-titles.util';
--export * from './lib/merge-duplicates-saved.util';
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts
-index 4976e59c..25bb3a84 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts
-@@ -1,9 +1,4 @@
--import { accountTitlesToldApart } from '@iptvnator/shared/interfaces';
--import { MERGE_DUPLICATES_STORAGE_PREFIX } from '../merge-duplicates-saved.util';
--import { mergeWhenOn } from '../stores/features/with-selection-content.util';
--import type { XtreamSelectionItem } from '../stores/features/with-selection.models';
- import { CatalogReadAhead } from './catalog-read-ahead';
--import { workOutRowsAhead } from './catalog-rows-ahead';
- 
- describe('the lists read ahead of a first visit', () => {
-     let revision: number | null;
-@@ -121,24 +116,6 @@ describe('the lists read ahead of a first visit', () => {
-         expect(await taken).toBeUndefined();
-     });
- 
--    it('hands its rows over once read, never those it did not read', async () => {
--        const ready = jest.fn();
--        const rows = ['film'];
--        const begin = (key: string, read: () => Promise<unknown[]>) =>
--            ahead.start([{ key, read, ready }]);
--        await begin('a:movie', async () => rows);
--        expect(ready).toHaveBeenCalledTimes(1);
--        expect(ready.mock.calls[0][0]).toBe(rows);
--        expect(await ahead.take('a:movie')).toBe(rows);
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts
+index 1c200382..a315fbb1 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts
+@@ -142,50 +142,6 @@ describe('withContent catalog reloads', () => {
+         expect(store.liveStreams()).toEqual([{ xtream_id: 2 }]);
+         await store.reloadCategories();
+         expect(store.liveCategories()).toEqual([{ category_id: 'y' }]);
 -
--        await begin('b:movie', async () => {
--            throw new Error('the database is busy');
--        });
--        revision = null;
--        await begin('c:movie', async () => rows);
--        expect(ready).toHaveBeenCalledTimes(1);
--    });
--
-     it('leaves a failed read to the usual one', async () => {
-         await start('a:movie', async () => {
-             throw new Error('the database is busy');
-@@ -146,105 +123,3 @@ describe('the lists read ahead of a first visit', () => {
-         expect(await ahead.take('a:movie')).toBeUndefined();
-     });
- });
--
--type Idle = (deadline: { timeRemaining(): number }) => void;
--
--describe('what the first image of Films works out, done while the home rests', () => {
--    const browser = globalThis as { requestIdleCallback?: unknown };
--    const own = browser.requestIdleCallback;
--    let waiting: Idle[];
--    let reads: number;
--
--    /** `count` films, each name read counted: two copies of each, one abroad. */
--    const films = (count: number): XtreamSelectionItem[] =>
--        Array.from({ length: count }, (_, at) => {
--            const name = `FR - Film ${at >> 1} (2021)`;
--            const title = at % 2 ? `${name} FHD` : `${name} 4K`;
--            return {
--                get title() {
--                    reads++;
--                    return at === 1 ? 'FR - Film 0 (US) (2021)' : title;
--                },
--            } as XtreamSelectionItem;
--        });
--    /** One idle moment, long enough for `looks` looks at the time left. */
--    const rest = (looks = Number.POSITIVE_INFINITY) => {
--        const run = waiting.shift();
--        run?.({ timeRemaining: () => (looks-- > 0 ? 40 : 0) });
--    };
--    /** What the page asks of its titles at the click. */
--    const open = (rows: XtreamSelectionItem[], merge = true) => {
--        reads = 0;
--        const shown = mergeWhenOn('vod', { vod: merge, series: false }, rows);
--        return { shown, apart: accountTitlesToldApart(rows), reads };
--    };
--
--    beforeEach(() => {
--        reads = 0;
--        waiting = [];
--        browser.requestIdleCallback = (run: Idle) => waiting.push(run);
--        localStorage.setItem(MERGE_DUPLICATES_STORAGE_PREFIX + 'vod', '1');
--    });
--    afterEach(() => {
--        browser.requestIdleCallback = own;
--        localStorage.clear();
--    });
--
--    it('leaves the click no title to read, and the same page', () => {
--        const rows = films(300);
--        workOutRowsAhead('vod', rows);
--        expect(reads).toBe(0);
--        rest();
--        expect(waiting).toHaveLength(0);
--
--        const ready = open(rows);
--        expect(ready.reads).toBe(0);
--        const asBefore = open(films(300));
--        expect(asBefore.reads).toBeGreaterThan(0);
--        expect(ready.shown).toHaveLength(asBefore.shown.length);
--        expect(ready.apart).toEqual(asBefore.apart);
--    });
--
--    it('gives the page back between two slices, and goes on at the next rest', () => {
--        const rows = films(300);
--        workOutRowsAhead('vod', rows);
--        rest(1);
--        expect(reads).toBeGreaterThan(0);
--        expect(reads).toBeLessThan(300);
--        let rests = 1;
--        while (waiting.length > 0 && rests < 50) {
--            const before = reads;
--            rest(1);
--            expect(reads - before).toBeLessThan(300);
--            rests++;
--        }
--        expect(rests).toBeGreaterThan(5);
--        expect(open(rows).reads).toBe(0);
--    });
--
--    it('a click in the middle gets the whole page', () => {
--        const rows = films(300);
--        workOutRowsAhead('vod', rows);
--        rest(2);
--        const { shown, apart } = open(rows);
--        const asBefore = open(films(300));
--        expect(shown).toHaveLength(asBefore.shown.length);
--        expect(apart).toEqual(asBefore.apart);
--        while (waiting.length > 0) rest();
--        expect(open(rows).apart).toBe(apart);
--    });
--
--    it('reads no duplicate key for a screen that keeps them all', () => {
--        localStorage.clear();
--        const rows = films(300);
--        workOutRowsAhead('vod', rows);
--        rest();
--        expect(open(rows, false).reads).toBe(0);
--        expect(open(rows, true).reads).toBeGreaterThan(0);
--    });
--
--    it('asks for no rest without a title', () => {
--        workOutRowsAhead('series', []);
--        expect(waiting).toHaveLength(0);
--    });
--});
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
-index b1794239..52d566f0 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
-@@ -8,8 +8,6 @@ export interface ListToRead {
-     /** Its account first: `forget` lets go of an account's keys. */
-     readonly key: string;
-     readonly read: () => Promise<unknown[]>;
--    /** Its rows are here: what their page needs can be worked out ahead. */
--    readonly ready?: (rows: readonly unknown[]) => void;
- }
- 
- /**
-@@ -37,14 +35,12 @@ export class CatalogReadAhead {
-         }
-         const revision = this.revisionOrNull();
-         let before: Promise<unknown> = revision;
--        for (const { key, read, ready } of wanted) {
-+        for (const { key, read } of wanted) {
-             const held = this.lists.get(key);
-             const rows = before.then(() => this.rowsOf(revision, held, read));
-             this.lists.set(key, { revision, rows });
-             // Its taker sees a failure; one never taken is never unhandled.
--            before = rows
--                .then((read) => read && ready?.(read))
--                .catch(() => undefined);
-+            before = rows.catch(() => undefined);
-         }
-         await before;
-     }
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
-index d1997541..3f4ab1ce 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
-@@ -1,4 +1,3 @@
--import { accountTitlesToldApart } from '@iptvnator/shared/interfaces';
- import {
-     ElectronXtreamDataSourceHarness,
-     setupElectronXtreamDataSource,
-@@ -225,28 +224,6 @@ describe('ElectronXtreamDataSource (delegation)', () => {
-             }
-         );
- 
--        it('hands the visit its titles already worked out (5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3)', async () => {
--            let reads = 0;
--            const row = {
--                get title() {
--                    reads++;
--                    return 'FR - Synthetic film (US)';
--                },
--            };
--            harness.dbService.getXtreamContent.mockResolvedValue([row]);
--            await harness.dataSource.readAhead(playlistId, 'movie');
--            await new Promise((resolve) => setTimeout(resolve, 20));
--            expect(reads).toBeGreaterThan(0);
--            reads = 0;
--            accountTitlesToldApart(
--                (await harness.dataSource.getCachedContent(
--                    playlistId,
--                    'movie'
--                )) as object[]
+-        // Read again as they were (the day's update, for a title added
+-        // elsewhere): the very lists shown stay, so nothing is worked out nor
+-        // drawn again (5-FILMS-DOUBLONS-RELUS-LISTE-NEUVE-F3).
+-        const reads = (...rows: [number, string][]) =>
+-            dataSource.getContent.mockImplementation(async () =>
+-                rows.map(([id, title]) => ({ id, title }))
 -            );
--            expect(reads).toBe(0);
--        });
--
-         it('reads nothing the store already holds, until it leaves', async () => {
-             const { getXtreamContent } = harness.dbService;
-             await visit('movie');
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
-index dc37ae14..46b58e9e 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
-@@ -29,7 +29,6 @@ import {
-     XtreamCredentials,
- } from '../services/xtream-api.service';
- import { CatalogReadAhead } from './catalog-read-ahead';
--import { workOutRowsAhead } from './catalog-rows-ahead';
- import {
-     DbCategoryType,
-     IXtreamDataSource,
-@@ -520,11 +519,6 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
-             {
-                 key: `${playlistId}:content:${type}`,
-                 read: () => this.dbService.getXtreamContent(playlistId, type),
--                ready: (rows) =>
--                    workOutRowsAhead(
--                        type === 'movie' ? 'vod' : type,
--                        rows as readonly object[]
--                    ),
-             },
-         ]);
-     }
-diff --git a/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts
-index 97d14d00..622a8ca3 100644
---- a/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts
-@@ -1,6 +1,8 @@
- import { signal } from '@angular/core';
--import { MERGE_DUPLICATES_STORAGE_PREFIX } from '@iptvnator/portal/xtream/data-access';
--import { createXtreamMergeDuplicates } from './xtream-merge-duplicates';
-+import {
-+    createXtreamMergeDuplicates,
-+    MERGE_DUPLICATES_STORAGE_PREFIX,
-+} from './xtream-merge-duplicates';
- 
- function fakeStore() {
-     const selectedContentType = signal('vod');
-diff --git a/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.ts b/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.ts
-index 866b1312..2fadd1ba 100644
---- a/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.ts
-+++ b/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.ts
-@@ -1,9 +1,9 @@
- import { computed, Signal } from '@angular/core';
- import type { PortalCatalogMergeDuplicates } from '@iptvnator/portal/shared/util';
--import {
--    MERGE_DUPLICATES_STORAGE_PREFIX,
--    mergeDuplicatesSaved,
--} from '@iptvnator/portal/xtream/data-access';
-+
-+/** One key per screen: `…vod`, `…series` (the old `xh:merge:movies`). */
-+export const MERGE_DUPLICATES_STORAGE_PREFIX =
-+    'aurora-catalog-merge-duplicates-';
- 
- type MergeScreen = 'vod' | 'series';
- 
-@@ -17,6 +17,17 @@ export interface XtreamMergeDuplicatesStore {
- const screenOf = (type: string): MergeScreen | null =>
-     type === 'vod' || type === 'series' ? type : null;
- 
-+function readSaved(screen: MergeScreen): boolean {
-+    try {
-+        return (
-+            localStorage.getItem(MERGE_DUPLICATES_STORAGE_PREFIX + screen) ===
-+            '1'
-+        );
-+    } catch {
-+        return false;
-+    }
-+}
-+
- /**
-  * The old toolbar's « Sans doublons » on Xtream's Films and Series (C61 2 B,
-  * Hugo, 18 Nov 2026 at 12:55; `films.md` § 2.2 point 9): off by default,
-@@ -48,8 +59,8 @@ export function createXtreamMergeDuplicates(
-             }
-         },
-         restore(): void {
--            store.setMergeDuplicates('vod', mergeDuplicatesSaved('vod'));
--            store.setMergeDuplicates('series', mergeDuplicatesSaved('series'));
-+            store.setMergeDuplicates('vod', readSaved('vod'));
-+            store.setMergeDuplicates('series', readSaved('series'));
-         },
-     };
- }
-diff --git a/libs/shared/interfaces/src/lib/content-title-display.util.spec.ts b/libs/shared/interfaces/src/lib/content-title-display.util.spec.ts
-index 27eec4ff..15ec598a 100644
---- a/libs/shared/interfaces/src/lib/content-title-display.util.spec.ts
-+++ b/libs/shared/interfaces/src/lib/content-title-display.util.spec.ts
-@@ -1,7 +1,6 @@
- import {
-     NEW_TITLE_DAYS,
-     accountTitlesToldApart,
--    prepareAccountTitlesToldApart,
-     categoryLanguageShown,
-     isNewTitle,
-     titleCountryEntry,
-@@ -269,38 +268,6 @@ describe('accountTitlesToldApart (D798, the account as the store holds it)', ()
-         expect(accountTitlesToldApart(next).size).toBe(0);
-         expect(accountTitlesToldApart([]).size).toBe(0);
-     });
--
--    it('is the same set made ahead by slices, or by the page that comes first', () => {
--        const account = () => [
--            { name: 'EN - Shameless' },
--            ...Array.from({ length: 200 }, (_, at) => ({
--                name: `Film ${at}`,
--            })),
--            { name: 'EN - Shameless (US)' },
--        ];
--        const whole = accountTitlesToldApart(account());
--        const sliced = account();
--        const step = prepareAccountTitlesToldApart(sliced);
--        const oneLook = () => {
--            let looks = 1;
--            return step(() => (looks-- > 0 ? 40 : 0));
--        };
--        expect(step(() => 0)).toBe(false);
--        expect([oneLook(), oneLook(), oneLook()]).toEqual([
--            false,
--            false,
--            false,
+-        dataSource.getCategories.mockImplementation(async () => [
+-            { category_id: 'y' },
 -        ]);
--        expect(oneLook()).toBe(true);
--        expect(whole.size).toBe(1);
--        expect(accountTitlesToldApart(sliced)).toEqual(whole);
+-        reads([1, 'Dune'], [2, 'Up'], [3, 'Heat']);
+-        await store.reloadCachedContent();
+-        const lists = () => [
+-            store.liveCategories(),
+-            store.vodCategories(),
+-            store.serialCategories(),
+-            store.liveStreams(),
+-            store.vodStreams(),
+-            store.serialStreams(),
+-        ];
+-        const shown: unknown[] = lists();
+-        await store.reloadCategories();
+-        await store.reloadCachedContent();
+-        expect(lists().map((list, i) => list === shown[i])).toEqual(
+-            shown.map(() => true)
+-        );
 -
--        const opened = account();
--        const late = prepareAccountTitlesToldApart(opened);
--        const shownFirst = accountTitlesToldApart(opened);
--        expect(late(() => 40)).toBe(true);
--        expect(accountTitlesToldApart(opened)).toBe(shownFirst);
--    });
- });
+-        // One title added on top, one renamed, one gone: the other stays the
+-        // row it was.
+-        const films = store.vodStreams();
+-        reads([4, 'Alien'], [1, 'Dune'], [2, 'Up (2009)']);
+-        await store.reloadCachedContent();
+-        expect(store.vodStreams()).toEqual([
+-            { id: 4, title: 'Alien' },
+-            { id: 1, title: 'Dune' },
+-            { id: 2, title: 'Up (2009)' },
+-        ]);
+-        expect(store.vodStreams().map((row) => films.indexOf(row))).toEqual([
+-            -1, 0, -1,
+-        ]);
+-        reads([4, 'Alien']);
+-        await store.reloadCachedContent();
+-        expect(store.vodStreams()).toEqual([{ id: 4, title: 'Alien' }]);
+     });
  
- // D1202: a title without a tag wears its category's language, written as a
-diff --git a/libs/shared/interfaces/src/lib/content-title-display.util.ts b/libs/shared/interfaces/src/lib/content-title-display.util.ts
-index 23759ebc..39dbc9f1 100644
---- a/libs/shared/interfaces/src/lib/content-title-display.util.ts
-+++ b/libs/shared/interfaces/src/lib/content-title-display.util.ts
-@@ -12,7 +12,6 @@ import {
-     channelNameShown,
-     channelsToldApartByCountry,
-     channelTagShown,
--    createCountryComparison,
-     type TitleCountries,
- } from './trailing-country.util';
+     it('withholds rows published by a hydration a reload request overtook and reloads them afterwards', async () => {
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index 4cdbb175..233d0a3f 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -50,7 +50,6 @@ import {
+ } from '../../xtream-state';
+ import { readChannelNamesAhead } from '../../streaming-platforms.util';
+ import { lacksAlsoInFrenchCategory } from './also-in-french-after-import';
+-import { keepUnchangedRows } from './keep-unchanged-rows.util';
+ import { readWithOneRetry } from './xtream-read-with-one-retry';
  
-@@ -192,34 +191,6 @@ export function accountTitlesToldApart(
-     return apart;
- }
+ /** The log line of a failed `reloadCachedContent` read, per type. */
+@@ -2144,19 +2143,10 @@ export function withContent() {
+                     if (!lists || !shouldPublish()) return;
+                     const [live, vod, series] = lists;
+                     patchState(store, {
+-                        liveCategories: keepUnchangedRows(
+-                            store.liveCategories(),
+-                            live
+-                        ),
+-                        vodCategories: keepUnchangedRows(
+-                            store.vodCategories(),
+-                            vod
+-                        ),
++                        liveCategories: live,
++                        vodCategories: vod,
+                         vodCategoriesPlaylistId: ctx.playlistId,
+-                        serialCategories: keepUnchangedRows(
+-                            store.serialCategories(),
+-                            series
+-                        ),
++                        serialCategories: series,
+                     });
+                 },
  
--/** Titles read between two looks at the time left. */
--const PREPARED_AT_ONCE = 64;
--
--/**
-- * {@link accountTitlesToldApart} ahead of its page, a few titles at a time:
-- * each call goes on while `timeLeft()` leaves more than 2 ms, and says true
-- * once the set is made — here, or by a page that could not wait.
-- */
--export function prepareAccountTitlesToldApart(
--    account: readonly object[]
--): (timeLeft: () => number) => boolean {
--    const comparison = createCountryComparison();
--    let read = 0;
--    return (timeLeft) => {
--        while (!apartByAccount.has(account)) {
--            if (timeLeft() <= 2) return false;
--            const end = Math.min(account.length, read + PREPARED_AT_ONCE);
--            for (; read < end; read++) {
--                comparison.add(titleCountryEntry(accountTitle(account[read])));
--            }
--            if (read === account.length) {
--                apartByAccount.set(account, comparison.apart());
--            }
--        }
--        return true;
--    };
--}
--
- /**
-  * The old Aurora's home page wrote a catalog name clean — "FR - Trance" as
-  * "Trance" under a framed "FR", "Dune (2021) [4K]" as "Dune" (`nomEcrit`,
-diff --git a/libs/shared/interfaces/src/lib/trailing-country.util.ts b/libs/shared/interfaces/src/lib/trailing-country.util.ts
-index 4e62edae..4108e094 100644
---- a/libs/shared/interfaces/src/lib/trailing-country.util.ts
-+++ b/libs/shared/interfaces/src/lib/trailing-country.util.ts
-@@ -187,54 +187,35 @@ function firstWord(base: string): string {
-  * when its first word is one of theirs — the rest are never folded whole.
-  */
- export function channelsToldApartByCountry(
--    names: Iterable<CountryEntry>
-+    names: Iterable<{ readonly prefix: string | null; readonly name: string }>
- ): ReadonlySet<string> {
--    const comparison = createCountryComparison();
--    for (const entry of names) comparison.add(entry);
--    return comparison.apart();
--}
--
--interface CountryEntry {
--    readonly prefix: string | null;
--    readonly name: string;
--}
--
--/** {@link channelsToldApartByCountry}, its names given one at a time. */
--export function createCountryComparison(): {
--    add(entry: CountryEntry): void;
--    /** Once every name is given. */
--    apart(): ReadonlySet<string>;
--} {
-     const codes = new Map<string, string>();
-     const firstWords = new Set<string>();
-     const apart = new Set<string>();
--    const others: CountryEntry[] = [];
--    return {
--        add(entry) {
--            const country = entry.name.includes('(')
--                ? channelTrailingCountry(entry.name)
--                : null;
--            if (!country) {
--                others.push(entry);
--                return;
--            }
--            const base = country.before + country.after;
--            const key = keyOf(entry.prefix, base);
--            const seen = codes.get(key);
--            if (seen === undefined) codes.set(key, country.code);
--            else if (seen !== country.code) apart.add(key);
--            firstWords.add(firstWord(base));
--        },
--        apart() {
--            if (codes.size === 0) return apart;
--            for (const { prefix, name } of others) {
--                if (!firstWords.has(firstWord(name))) continue;
--                const key = keyOf(prefix, name);
--                if (codes.has(key)) apart.add(key);
--            }
--            return apart;
--        },
--    };
-+    const others: { readonly prefix: string | null; readonly name: string }[] =
-+        [];
-+    for (const entry of names) {
-+        const country = entry.name.includes('(')
-+            ? channelTrailingCountry(entry.name)
-+            : null;
-+        if (!country) {
-+            others.push(entry);
-+            continue;
-+        }
-+        const base = country.before + country.after;
-+        const key = keyOf(entry.prefix, base);
-+        const seen = codes.get(key);
-+        if (seen === undefined) codes.set(key, country.code);
-+        else if (seen !== country.code) apart.add(key);
-+        firstWords.add(firstWord(base));
-+    }
-+    if (codes.size === 0) return apart;
-+    for (const { prefix, name } of others) {
-+        if (!firstWords.has(firstWord(name))) continue;
-+        const key = keyOf(prefix, name);
-+        if (codes.has(key)) apart.add(key);
-+    }
-+    return apart;
- }
- 
- export interface TitleCountries {
+@@ -2165,8 +2155,7 @@ export function withContent() {
+                  * from the data source cache without touching the import
+                  * bookkeeping. Used by the reload deferred past the initial
+                  * hydration, the daily refresh, "French only", the Firebase
+-                 * restore and the web catalog update. Rows read as they were
+-                 * stay the ones shown (keepUnchangedRows). A failed read keeps the
++                 * restore and the web catalog update. A failed read keeps the
+                  * type's rows on screen and its `ready` state, never rejects
+                  * the promise, and is tried once more after
+                  * RELOAD_RETRY_MS unless the account changed, is
+@@ -2229,26 +2218,17 @@ export function withContent() {
+                             return;
+                         if (!rows || !isReady(type)) continue;
+                         if (type === 'live') {
+-                            const live = keepUnchangedRows(
+-                                store.liveStreams(),
+-                                rows as XtreamLiveStream[]
+-                            );
++                            const live = rows as XtreamLiveStream[];
+                             patchState(store, { liveStreams: live });
+                             readChannelNamesAhead(live);
+                         } else if (type === 'vod') {
+                             patchState(store, {
+-                                vodStreams: keepUnchangedRows(
+-                                    store.vodStreams(),
+-                                    rows as XtreamVodStream[]
+-                                ),
++                                vodStreams: rows as XtreamVodStream[],
+                                 vodStreamsPlaylistId: ctx.playlistId,
+                             });
+                         } else {
+                             patchState(store, {
+-                                serialStreams: keepUnchangedRows(
+-                                    store.serialStreams(),
+-                                    rows as XtreamSerieItem[]
+-                                ),
++                                serialStreams: rows as XtreamSerieItem[],
+                                 serialStreamsPlaylistId: ctx.playlistId,
+                             });
+                         }
