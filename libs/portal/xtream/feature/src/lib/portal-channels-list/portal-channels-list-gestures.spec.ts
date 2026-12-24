@@ -1,3 +1,4 @@
+import type { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -34,6 +35,9 @@ describe('PortalChannelsListComponent — its gestures', () => {
     const categorySearchTerm = signal('');
     const liveCategories = signal<unknown[]>([]);
     const toggleFavorite = jest.fn().mockResolvedValue(true);
+    const selectedItem = signal<unknown>(null);
+    const selectedTypeContentLoading = signal(false);
+    const selectedContentType = signal('live');
     const epgQueueService = {
         epgResult$: NEVER,
         enterAccount: jest.fn(),
@@ -54,6 +58,9 @@ describe('PortalChannelsListComponent — its gestures', () => {
         liveCategories.set([]);
         currentPlaylist.set(null);
         toggleFavorite.mockClear();
+        selectedItem.set(null);
+        selectedTypeContentLoading.set(false);
+        selectedContentType.set('live');
         epgQueueService.invalidate.mockClear();
 
         await TestBed.configureTestingModule({
@@ -71,10 +78,10 @@ describe('PortalChannelsListComponent — its gestures', () => {
                         liveLines,
                         categorySearchTerm,
                         getCategoriesBySelectedType: liveCategories,
-                        selectedItem: signal(null),
+                        selectedItem,
                         epgItems: signal([]),
-                        selectedTypeContentLoading: signal(false),
-                        selectedContentType: signal('live'),
+                        selectedTypeContentLoading,
+                        selectedContentType,
                         currentPlaylist,
                         selectedCategoryId: signal(1),
                         setSelectedCategory: jest.fn(),
@@ -180,6 +187,136 @@ describe('PortalChannelsListComponent — its gestures', () => {
         await link('tf1.fr', 'tf1.fr');
         expect(epgQueueService.invalidate).toHaveBeenCalledTimes(1);
         open.mockRestore();
+    });
+
+    // DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR (24 Dec 2026): a channel plays far
+    // down the list, the page goes aside beside the mini, alive but out of the
+    // document, then comes back. Its rows were still drawn far down, the list
+    // at its top: empty by Home, back at its first channels by Films.
+    it('comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini', async () => {
+        let report: (() => void)[] = [];
+        Reflect.set(
+            globalThis,
+            'ResizeObserver',
+            class {
+                constructor(private readonly callback: () => void) {}
+                observe = () => report.push(this.callback);
+                disconnect = () =>
+                    (report = report.filter((each) => each !== this.callback));
+            }
+        );
+        const page: HTMLElement = fixture.nativeElement;
+        const place = page.parentElement;
+        try {
+            selectedChannels.set(
+                Array.from({ length: 60 }, (_, index) => ({
+                    title: `Channel ${index + 1}`,
+                    xtream_id: index + 1,
+                }))
+            );
+            // Idea 44: what is typed finds each channel by its other version only.
+            const versions = selectedChannels().map((_line, index) => ({
+                title: `Version ${index + 1}`,
+                xtream_id: 1001 + index,
+            }));
+            versionRows.set(versions);
+            liveLines.set(
+                eachRowItsLine({
+                    oneLine: signal(true),
+                    linesOf: (rows) =>
+                        rows.map(
+                            (row) =>
+                                ({
+                                    ...row,
+                                    xtream_id: row.xtream_id % 1000,
+                                }) as typeof row
+                        ),
+                })
+            );
+            fixture.componentRef.setInput('searchTermInput', 'version');
+            fixture.detectChanges();
+            const viewport =
+                fixture.componentInstance.viewport() as CdkVirtualScrollViewport;
+            const pane = viewport.elementRef.nativeElement;
+            Object.defineProperty(pane, 'clientHeight', { value: 520 });
+            const smooth = jest
+                .spyOn(viewport, 'scrollToIndex')
+                .mockReturnValue();
+            const render = async () => {
+                for (let pass = 0; pass < 3; pass++) {
+                    fixture.detectChanges();
+                    await Promise.resolve();
+                }
+            };
+            const rows = () => viewport.getRenderedRange();
+            const leave = async () => {
+                page.remove();
+                pane.scrollTop = 0;
+                report.forEach((callback) => callback());
+                await render();
+            };
+            const comeBack = async () => {
+                place?.append(page);
+                fixture.detectChanges();
+                report.forEach((callback) => callback());
+                await render();
+            };
+            const drawnAround = (channel: number) =>
+                rows().start < channel && channel <= rows().end;
+
+            await render();
+            selectedItem.set({ xtream_id: 41 });
+            await render();
+            // He goes on down the list by himself, the channel out of it.
+            pane.scrollTop = 25 * 68;
+            pane.dispatchEvent(new Event('scroll'));
+            viewport.checkViewportSize();
+            await render();
+            const left = rows();
+            expect(drawnAround(26)).toBe(true);
+            smooth.mockClear();
+
+            await leave();
+            await comeBack();
+            expect(pane.scrollTop).toBe(25 * 68);
+            expect(rows()).toEqual(left);
+
+            // Films: the store's list, loading and selection are its own; a
+            // film of number 2 is not the channel 2.
+            await leave();
+            const channels = selectedChannels();
+            selectedContentType.set('vod');
+            selectedTypeContentLoading.set(true);
+            selectedChannels.set([]);
+            versionRows.set([{ title: 'A film', xtream_id: 900 }]);
+            selectedItem.set({ xtream_id: 2 });
+            fixture.componentRef.setInput('searchTermInput', 'a film');
+            await render();
+            expect(fixture.componentInstance.filteredChannels()).toHaveLength(
+                60
+            );
+            versionRows.set(versions);
+            selectedContentType.set('live');
+            selectedTypeContentLoading.set(false);
+            selectedChannels.set([...channels]);
+            selectedItem.set({ xtream_id: 41 });
+            fixture.componentRef.setInput('searchTermInput', 'version');
+            await comeBack();
+            expect(fixture.componentInstance.viewport()).toBe(viewport);
+            expect(pane.scrollTop).toBe(25 * 68);
+            expect(rows()).toEqual(left);
+
+            // « Chaîne suivante » in the mini, three rows above it as the
+            // list opens; nothing slides under the eyes.
+            await leave();
+            selectedItem.set({ xtream_id: 11 });
+            await comeBack();
+            expect(pane.scrollTop).toBe(7 * 68);
+            expect(drawnAround(11)).toBe(true);
+            expect(smooth).not.toHaveBeenCalled();
+        } finally {
+            Reflect.deleteProperty(globalThis, 'ResizeObserver');
+        }
     });
 
     // The lock of the cause (5-DIRECT-LIGNES-PROGRAMME-300-MS-F6): what this
@@ -518,6 +655,22 @@ describe('PortalChannelsListComponent — its gestures', () => {
             fixture.componentRef.setInput('searchTermInput', 'canal+ 4k');
             expect(found()).toEqual([51]);
         });
+
+        // A version chosen under a search shows until another word is typed:
+        // the panel tells its own, the sidebar's is the page's.
+        it.each([true, false])(
+            'tells the word typed over the picture, the panel’s: %s',
+            (panel) => {
+                const searchFor = jest.fn();
+                liveLines.set(eachRowItsLine({ searchFor }));
+                fixture.componentRef.setInput('fullscreenPanelCopy', panel);
+                fixture.componentRef.setInput('searchTermInput', 'canal 4k');
+                fixture.detectChanges();
+                expect(searchFor.mock.calls).toEqual(
+                    panel ? [['canal 4k']] : []
+                );
+            }
+        );
 
         // As its tile: « Sport » before « Sport 1 », though the line shows
         // « Sport FHD ».

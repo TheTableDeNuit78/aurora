@@ -32,6 +32,7 @@ import { SettingsStore, TmdbCardPostersService } from '@iptvnator/services';
 import { LogoLoadedDirective } from '@iptvnator/pipes';
 import {
     keepPictures,
+    keepScrollThroughDetour,
     PosterFlight,
     PosterTwins,
     ProgressCapsuleComponent,
@@ -485,12 +486,11 @@ export class GridListComponent {
         // A channel's name without its frames (idea 7, C104 A); a film's
         // title as it is.
         const live = this.isLiveGrid();
-        const stripped = applyChannelNameStrip(
+        // Empty: the template shows the translated "Untitled" label.
+        return applyChannelNameStrip(
             live ? channelNameWithoutFrames(raw) : raw,
             live && this.settingsStore.stripCountryPrefix?.()
         );
-        // Empty: the template shows the translated "Untitled" label.
-        return stripped;
     };
 
     // The old `Skeleton`'s 18 cards (communs.md C9, `common.tsx:652`; S2-13).
@@ -501,6 +501,8 @@ export class GridListComponent {
     constructor() {
         // Back on this screen, its posters draw in the first frame.
         keepPictures(() => this.type() || 'cards');
+        // The phone's channels, come back to beside the mini.
+        keepScrollThroughDetour(this.host);
     }
 
     restoreScrollPosition(top: number): void {

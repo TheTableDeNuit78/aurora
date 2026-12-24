@@ -1,0 +1,16 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
+index a1c8112..6e46ecc 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
+@@ -124,7 +124,10 @@ export function injectXtreamGuideSchedules(
+     const injector = inject(Injector);
+     const guideIdOf = (item: XtreamLiveChannelItem | undefined) =>
+         item && (lenderOf(item) ?? item).epg_channel_id;
+-    const memory = inject(XtreamGuideScheduleMemory);
++    const memory = Injector.create({
++        providers: [{ provide: XtreamGuideScheduleMemory }],
++        parent: injector,
++    }).get(XtreamGuideScheduleMemory);
+     const { cache } = memory;
+ 
+     function reader(signal?: AbortSignal) {
