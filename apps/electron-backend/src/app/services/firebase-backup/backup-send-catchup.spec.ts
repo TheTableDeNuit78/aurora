@@ -135,7 +135,7 @@ function setup(marks: BackupMark[], catchUpMs?: number) {
             xtream_id: Number(one.key.split(SEP)[2]),
             name: 'Film',
         }),
-        clearMark: (one) => queue.delete(one.key),
+        clearMarks: (sent) => sent.forEach((one) => queue.delete(one.key)),
         localAccountIds: () => [ACCOUNT],
         apply,
         createListenClient: () => listenClient,

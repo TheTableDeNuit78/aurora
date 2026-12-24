@@ -1,4 +1,11 @@
 import { TMDB_API_BASE_URL } from './tmdb-config';
+import { videoLanguages, withShownVideos } from './tmdb-language-fallback';
+import type { TmdbPersonWithBiography } from './tmdb-person';
+import {
+    personAppends,
+    type TmdbPersonWithTranslations,
+    withEnglishBiography,
+} from './tmdb-person-biography';
 import { type TmdbRelay, tmdbRelay } from './tmdb-relay';
 import {
     type TmdbDetailsWithImages,
@@ -6,6 +13,7 @@ import {
 } from './tmdb-textless-backdrop';
 import {
     TmdbCollectionResponse,
+    TmdbDetails,
     TmdbMovieDetails,
     TmdbPersonDetails,
     TmdbSearchResponse,
@@ -76,43 +84,70 @@ export class TmdbApiClient {
         return response.results ?? [];
     }
 
+    /** `original`: the second page of a title, see `detailsPage`. */
     async getMovieDetails(
         tmdbId: number,
         language: string,
-        apiKey: string
+        apiKey: string,
+        original = false
     ): Promise<TmdbMovieDetails> {
-        return this.request<TmdbDetailsWithImages<TmdbMovieDetails>>(
+        return this.detailsPage<TmdbMovieDetails>(
             `/movie/${tmdbId}`,
-            {
-                language,
-                append_to_response:
-                    'credits,videos,recommendations,release_dates,images',
-                // Only the images with no text on them ("null" language).
-                include_image_language: 'null',
-            },
-            apiKey
-        ).then(withTextlessBackdrop);
+            'credits,videos,recommendations,release_dates,images',
+            language,
+            apiKey,
+            original
+        );
     }
 
+    /** `original`: the second page of a title, see `detailsPage`. */
     async getTvDetails(
         tmdbId: number,
         language: string,
-        apiKey: string
+        apiKey: string,
+        original = false
     ): Promise<TmdbTvDetails> {
-        return this.request<TmdbDetailsWithImages<TmdbTvDetails>>(
+        return this.detailsPage<TmdbTvDetails>(
             `/tv/${tmdbId}`,
-            {
-                language,
-                // aggregate_credits spans the whole run; plain `credits` on
-                // a TV id is documented as the LATEST SEASON only, so both
-                // are needed to reconstruct the real cast (see tmdb-merge)
-                append_to_response:
-                    'credits,aggregate_credits,videos,recommendations,content_ratings,images',
-                // Only the images with no text on them ("null" language).
-                include_image_language: 'null',
-            },
-            apiKey
-        ).then(withTextlessBackdrop);
+            // aggregate_credits spans the whole run; plain `credits` on
+            // a TV id is documented as the LATEST SEASON only, so both
+            // are needed to reconstruct the real cast (see tmdb-merge)
+            'credits,aggregate_credits,videos,recommendations,content_ratings,images',
+            language,
+            apiKey,
+            original
+        );
+    }
+
+    /**
+     * A title's page. In the app's language it brings the trailers of the
+     * original one too. The `original` page is asked only when neither had
+     * one: without a list of languages, or TMDB keeps back the trailers it
+     * would fall back to, and shown as it comes.
+     */
+    private async detailsPage<T extends TmdbDetails>(
+        path: string,
+        append: string,
+        language: string,
+        apiKey: string,
+        original: boolean
+    ): Promise<T> {
+        const details = withTextlessBackdrop(
+            await this.request<TmdbDetailsWithImages<T>>(
+                path,
+                {
+                    language,
+                    append_to_response: append,
+                    // Only the images with no text on them ("null" language).
+                    include_image_language: 'null',
+                    ...(original
+                        ? {}
+                        : { include_video_language: videoLanguages(language) }),
+                },
+                apiKey
+            )
+        );
+        return original ? details : withShownVideos(details, language);
     }
 
     /**
@@ -215,12 +250,12 @@ export class TmdbApiClient {
         personId: number,
         language: string,
         apiKey: string
-    ): Promise<TmdbPersonDetails> {
-        return this.request<TmdbPersonDetails>(
+    ): Promise<TmdbPersonWithBiography> {
+        return this.request<TmdbPersonWithTranslations>(
             `/person/${personId}`,
-            { language, append_to_response: 'combined_credits' },
+            { language, append_to_response: personAppends(language) },
             apiKey
-        );
+        ).then(withEnglishBiography);
     }
 
     /**

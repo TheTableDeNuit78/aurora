@@ -15,10 +15,10 @@
             "ecran": "historique-fiche-ouvrir",
             "tour": 1,
             "mesure": "contenu",
-            "coutMax": 41,
-            "reduitMax": 101,
-            "mesure_du": "exe e64a836cb8, 2026-12-23 14:11 : normal 102 (99–113), sans animations 81 (78–105)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "coutMax": 24,
+            "reduitMax": 60,
+            "mesure_du": "exe cbb7d011a6, le 24 déc. 2026 à 04:17, le rejeu des verrous : normal 44 (39–49), sans animations 40 (37–55). Avant, exe e64a836cb8, 2026-12-23 14:11 : normal 102 (99–113), sans animations 81 (78–105)",
+            "raison": "24 déc. 2026 : baissé de 101 à 60, et le coût des fondus de 41 à 24, à la mesure plus 20 ms : la fiche n'attend plus son éclair gris (5-HISTORIQUE-FAVORIS-FICHE-GRISE-F3, ea078334aa). 23 déc. 2026 : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386)"
         },
         {
             "nom": "Films, marquer un film vu, « Non vus » choisi et la liste descendue",

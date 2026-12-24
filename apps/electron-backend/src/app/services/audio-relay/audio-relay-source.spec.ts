@@ -14,6 +14,7 @@ import {
     type Server,
     type ServerResponse,
 } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -255,6 +256,36 @@ describe('what a relayed film keeps of its two ends', () => {
             }
             // Known from then on: its next start does not ask for it here.
             expect(provider.asked).toHaveLength(1);
+        });
+
+        it('lets ffmpeg judge a certificate that is not taken here', async () => {
+            // The test certificate of web-backend, which no authority signed.
+            const file = join(
+                __dirname,
+                '../../../../../web-backend/src/app/testing/provider-test'
+            );
+            const secure = createHttpsServer(
+                {
+                    cert: readFileSync(`${file}.pem`),
+                    key: readFileSync(`${file}.key`),
+                },
+                (_req, res) => res.end('never read')
+            );
+            const met = jest.fn();
+            secure.on('connection', met);
+            const url = `https://127.0.0.1:${await listen(secure)}/film.mkv`;
+            try {
+                for (let run = 0; run < 2; run++) {
+                    const road = base + sources.road(url).path;
+                    const answer = await read(road, { Range: 'bytes=0-' });
+                    expect(answer.status).toBe(302);
+                    expect(answer.headers.location).toBe(url);
+                }
+                expect(met).toHaveBeenCalledTimes(1);
+            } finally {
+                secure.closeAllConnections();
+                await new Promise((closed) => secure.close(closed));
+            }
         });
 
         /** The film's head kept, then its provider refuses `times`. */

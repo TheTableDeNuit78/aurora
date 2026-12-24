@@ -1,0 +1,264 @@
+diff --git a/tools/aurora-speed/engine-ceiling.mjs b/tools/aurora-speed/engine-ceiling.mjs
+index b48f4ec9..ea7c2904 100644
+--- a/tools/aurora-speed/engine-ceiling.mjs
++++ b/tools/aurora-speed/engine-ceiling.mjs
+@@ -1,4 +1,4 @@
+-// The engine's ceilings, judged (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5): engine-speed.mts times twelve gestures of the app's
++// The engine's ceilings, judged (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5): engine-speed.mts times nine gestures of the app's
+ // own code, and a witness that runs none of it beside them in each round. A loaded machine only slows a gesture, so a median under its
+ // ceiling passes whatever the witness says; over it, a witness over its own ceiling says « machine chargée » (run again), a calm one
+ // « tombé ». A gesture that fell wins over a loaded one. Pure.
+diff --git a/tools/aurora-speed/engine-speed.mts b/tools/aurora-speed/engine-speed.mts
+index 9c353022..6599d816 100644
+--- a/tools/aurora-speed/engine-speed.mts
++++ b/tools/aurora-speed/engine-speed.mts
+@@ -1,5 +1,5 @@
+ // The engine's speed locks (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5; Hugo, 23 Dec 2026 at 12:10: « N'oublie pas de mettre des
+-// verrous, surtout sur les chiffres. »). Twelve slownesses corrected in series 5 have no gesture of their own on a screen: their cause
++// verrous, surtout sur les chiffres. »). Nine slownesses corrected in series 5 have no gesture of their own on a screen: their cause
+ // is locked by a jest test, this is their ceiling, in ms, on the app's own code, without a window or the network:
+ //   guide-entier     a channel's full guide decoded three times (XtreamEpgNormalizer.normalizeFullEpgItems), 807 programmes, FRANCE 4's size;
+ //   connexion-gardee five requests in a row to a portal (requestWithValidatedRedirects), each new connection answered 30 ms late;
+@@ -9,10 +9,7 @@
+ //   catalogue-telephone  what the main process is held for when the phone's catalog reaches it, 106 522 films (phoneCatalogText);
+ //   envoi-sauvegarde 500 favourites sent to the backup, three times (sendBackupMarks), a client that answers at once (window 1, 24 Dec);
+ //   couverture-guide which of 500 channels have a programme that day, asked four times (EpgGuideQueryService.getProgramCoverage);
+-//   liens-du-guide   the links made by hand, for the 10 000 channels of a list, read three times (getEpgMappingsBatch);
+-//   sources-du-guide which guides this PC keeps something of, asked ten times, 144 000 programmes (getStoredEpgSourceUrls, window 4, 24 Dec);
+-//   liste-disque-endormi  the list of 100 downloaded films, their disk asleep (decorateDownloadItemAsync);
+-//   disque-endormi-moteur the longest the app is held for at its start, a download cut off on a disk 300 ms to wake (resetStaleDownloads).
++//   liens-du-guide   the links made by hand, for the 10 000 channels of a list, read three times (getEpgMappingsBatch).
+ // The portal is this process's own, on 127.0.0.1; the database is a file in the temporary folder, removed at the end. One warm-up round
+ // first. The witness runs none of the app's code: the guide written to JSON and read back; it only tells a loaded machine from a slower
+ // app (engine-ceiling.mjs).
+@@ -23,10 +20,8 @@
+ //   ELECTRON_RUN_AS_NODE=1 TSX_TSCONFIG_PATH=tsconfig.base.json node_modules/electron/dist/electron.exe
+ //     --import ./node_modules/tsx/dist/loader.mjs tools/aurora-speed/engine-speed.mts [ceilings.json|-] [rounds] [out.json] [--avant]
+ // Exit 0 passes, 1 falls, 3 the machine is loaded (run again); without a ceilings file (« - ») it only prints the times.
+-import fs, { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+-import fsPromises from 'node:fs/promises';
++import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+ import { createServer } from 'node:http';
+-import { syncBuiltinESMExports } from 'node:module';
+ import type { AddressInfo, Socket } from 'node:net';
+ import { tmpdir } from 'node:os';
+ import { dirname, join, resolve } from 'node:path';
+@@ -64,17 +59,6 @@ const { slackBounds } = await import(
+ const { getEpgMappingsBatch } = await import(
+     backend('database/operations/epg-mapping.operations.ts')
+ );
+-const { getStoredEpgSourceUrls } = await import(
+-    backend('database/operations/epg-source-urls.operations.ts')
+-);
+-const {
+-    createDownloadFileAvailabilityProbe,
+-    decorateDownloadItemAsync,
+-    getDownloadFileAvailabilityWithTimeoutAsync,
+-} = await import(backend('events/database/download-file-availability.ts'));
+-const { resetStaleDownloads } = await import(
+-    backend('events/database/download-recovery.ts')
+-);
+ const { handedOver, phoneCatalogText } = await import(
+     backend('database/operations/phone-catalog-text.ts')
+ );
+@@ -416,18 +400,6 @@ async function guideLinks(
+     }
+ }
+ 
+-// The addresses of the guides, asked ten times: once, the 20 ms a ceiling leaves at least would let the old way pass.
+-const SOURCE_READS = 10;
+-async function guideSources(
+-    read: () => Promise<Iterable<string>>
+-): Promise<void> {
+-    for (let at = 0; at < SOURCE_READS; at += 1) {
+-        const urls = [...(await read())];
+-        if (urls.length !== 1 || urls[0] !== SOURCE)
+-            throw new Error(`guides read: ${JSON.stringify(urls)}`);
+-    }
+-}
+-
+ // 5. The phone's search. Its lists are folded once, ahead of the first term; the warm-up round does it here.
+ const phoneTitles = Array.from({ length: MOVIES }, (_, at) => ({
+     name: `FR - Film inventé ${at + 1} (2024)`,
+@@ -544,116 +516,6 @@ async function backupSends(
+     return took;
+ }
+ 
+-// 8. The list of the films downloaded, on a disk that says nothing before the list is there, as one asleep for seconds.
+-const FILMS = 100;
+-const films = Array.from({ length: FILMS }, (_, at) => ({
+-    status: 'completed' as const,
+-    filePath: join(directory, 'endormi', `Film inventé ${at}.mkv`),
+-    metadataSnapshot: null,
+-}));
+-
+-async function listAsleep(
+-    expected: string,
+-    shown: (film: (typeof films)[number], probe: unknown) => Promise<string>
+-): Promise<number> {
+-    let wake: () => void = () => undefined;
+-    const awake = new Promise<void>((resolve) => (wake = resolve));
+-    const probe = createDownloadFileAvailabilityProbe(async () => {
+-        await awake;
+-        return { isFile: () => true, isSymbolicLink: () => false };
+-    });
+-    let list: string[] = [];
+-    const took = await timed(async () => {
+-        list = await Promise.all(films.map((film) => shown(film, probe)));
+-    });
+-    // It wakes at last: every film asked for is answered, none is left waiting for the next round.
+-    wake();
+-    const wrong = list.find((said) => said !== expected);
+-    if (wrong) throw new Error(`a film said « ${wrong} », not « ${expected} »`);
+-    return took;
+-}
+-
+-// 9. The start of the app, a download cut off by the last quit, its disk asleep: the first question wakes it. What is timed is the
+-// longest nothing else runs in the process — no click, no picture, no answer of a provider.
+-const DISK_MS = 300;
+-const cutOff = join(directory, 'Film coupé.mkv');
+-
+-/** `askedAhead`: the disk is asked first without holding the app (askDisk); until 24 Dec 2026, only in one go. */
+-async function heldAtStart(
+-    sqlite: InstanceType<typeof Database>,
+-    askedAhead: boolean
+-): Promise<number> {
+-    writeFileSync(`${cutOff}.part`, 'commencé');
+-    sqlite
+-        .prepare(
+-            "INSERT OR REPLACE INTO downloads (id, playlist_id, xtream_id, content_type, title, url, file_path, status, total_bytes) VALUES (1, 'p', 1, 'vod', 'Film coupé', 'http://x.invalid/1.mkv', ?, 'downloading', 1000)"
+-        )
+-        .run(cutOff);
+-
+-    const { existsSync, lstatSync, statSync } = fs;
+-    const { lstat } = fsPromises;
+-    const { log } = console;
+-    let asleep = true;
+-    const waits = (path: unknown) => asleep && String(path).startsWith(cutOff);
+-    const inOneGo =
+-        <Given extends unknown[], Said>(ask: (...given: Given) => Said) =>
+-        (...given: Given): Said => {
+-            if (waits(given[0])) {
+-                Atomics.wait(
+-                    new Int32Array(new SharedArrayBuffer(4)),
+-                    0,
+-                    0,
+-                    DISK_MS
+-                );
+-                asleep = false;
+-            }
+-            return ask(...given);
+-        };
+-    Object.assign(fs, {
+-        existsSync: inOneGo(existsSync),
+-        lstatSync: inOneGo(lstatSync),
+-        statSync: inOneGo(statSync),
+-    });
+-    fsPromises.lstat = (async (...given: Parameters<typeof lstat>) => {
+-        if (waits(given[0])) {
+-            if (!askedAhead) throw new Error('nobody asked ahead');
+-            await new Promise((awake) => setTimeout(awake, DISK_MS));
+-            asleep = false;
+-        }
+-        return lstat(...given);
+-    }) as typeof lstat;
+-    // The app's files hold these four by their names.
+-    syncBuiltinESMExports();
+-    console.log = () => undefined;
+-
+-    let held = 0;
+-    let watching = true;
+-    let last = performance.now();
+-    const watch = () => {
+-        const at = performance.now();
+-        held = Math.max(held, at - last);
+-        last = at;
+-        if (watching) setImmediate(watch);
+-    };
+-    try {
+-        setImmediate(watch);
+-        const resumed = await resetStaleDownloads();
+-        // One more turn: the last thing done in one go counts too.
+-        await new Promise((turn) => setImmediate(turn));
+-        if (resumed.length !== 1 || resumed[0] !== 1)
+-            throw new Error(`downloads kept: ${JSON.stringify(resumed)}`);
+-        if (asleep)
+-            throw new Error('the disk was never asked: nothing was measured');
+-        return held;
+-    } finally {
+-        watching = false;
+-        console.log = log;
+-        Object.assign(fs, { existsSync, lstatSync, statSync });
+-        fsPromises.lstat = lstat;
+-        syncBuiltinESMExports();
+-    }
+-}
+-
+ function witness(): void {
+     for (let at = 0; at < 20; at += 1)
+         if (
+@@ -781,52 +643,6 @@ try {
+                     )
+                 ),
+         },
+-        {
+-            name: 'sources-du-guide',
+-            now: () =>
+-                timed(() => guideSources(() => getStoredEpgSourceUrls(db))),
+-            // Until 24 Dec 2026: the index read whole, an entry per programme.
+-            before: () =>
+-                timed(() =>
+-                    guideSources(async () => {
+-                        const urls = new Set<string>();
+-                        for (const table of [
+-                            schema.epgChannels,
+-                            schema.epgPrograms,
+-                            schema.epgChannelSources,
+-                        ])
+-                            for (const { url } of await db
+-                                .selectDistinct({ url: table.sourceUrl })
+-                                .from(table))
+-                                if (url) urls.add(url);
+-                        return urls;
+-                    })
+-                ),
+-        },
+-        {
+-            name: 'liste-disque-endormi',
+-            now: () =>
+-                listAsleep(
+-                    'available',
+-                    async (film, probe) =>
+-                        (await decorateDownloadItemAsync(film, probe))
+-                            .fileAvailability
+-                ),
+-            // Until 24 Dec 2026: a second given to the disk.
+-            before: () =>
+-                listAsleep('unknown', (film, probe) =>
+-                    getDownloadFileAvailabilityWithTimeoutAsync(
+-                        film,
+-                        1_000,
+-                        probe
+-                    )
+-                ),
+-        },
+-        {
+-            name: 'disque-endormi-moteur',
+-            now: () => heldAtStart(db.$client, true),
+-            before: () => heldAtStart(db.$client, false),
+-        },
+     ];
+     for (let round = -1; round < ROUNDS; round += 1) {
+         const timing = round >= 0; // the first one warms up
+diff --git a/tools/aurora-speed/engine-speed.sh b/tools/aurora-speed/engine-speed.sh
+index 35f71b78..8f0bad2d 100644
+--- a/tools/aurora-speed/engine-speed.sh
++++ b/tools/aurora-speed/engine-speed.sh
+@@ -1,6 +1,6 @@
+ #!/usr/bin/env bash
+ # The engine's speed locks (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5): engine-speed.mts in this copy's Electron as node
+-# (better-sqlite3 is built for Electron), twelve gestures of the app's own code judged on engine-ceilings-f5.json with a witness timed
++# (better-sqlite3 is built for Electron), nine gestures of the app's own code judged on engine-ceilings-f5.json with a witness timed
+ # beside them, round by round. No window, no Aurora.exe, nothing asked of the network: a portal of this PC, a database file in the
+ # temporary folder, removed at the end. Refuses while Hugo plays (hugo-joue.sh) and says so when he started meanwhile. One heavy
+ # command at a time.

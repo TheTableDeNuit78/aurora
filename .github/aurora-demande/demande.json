@@ -1,30 +1,59 @@
 {
- "source": "92eb3c229b43165d0347c53daea6c7ab1e52195a",
+ "source": "78c9532be67ca826ed701c63e1aa0fbd3366a302",
  "lots": [
   "commit",
-  "actor-view.component.spec.ts",
-  "accumule-e2e.json"
+  "engine-ceiling.test.mjs",
+  "moteur-107.json"
  ],
- "base": "a579bfeb81f10f8abb6a67cee353b4ae4fb85124",
+ "base": "aa73f42ef9b698fb3e460326173a1d15d7198978",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-accumule.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "accumule.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.spec.ts"
+   "tools/aurora-speed/engine-ceiling.test.mjs"
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/f4-accumule.e2e.ts"
+   "tools/aurora-speed/engine-ceiling.mjs",
+   "tools/aurora-speed/engine-speed.mts",
+   "tools/aurora-speed/engine-speed.sh",
+   "tools/aurora-speed/f4-liste-speed.mts",
+   "tools/aurora-speed/f4-moteur-emballage.mjs",
+   "tools/aurora-speed/f4-sources-speed.mts",
+   "tools/aurora-speed/f4-tenu-speed.mts"
+  ],
+  "mesures": [
+   {
+    "id": "moteur-sources",
+    "banc": "tools/aurora-speed/f4-sources-speed.mts",
+    "cle": "sources",
+    "avant": "--avant",
+    "attendu": "plus rapide",
+    "fois": 3,
+    "tours": 5,
+    "dit": "dix fois les adresses des guides, 144 000 émissions"
+   },
+   {
+    "id": "moteur-liste",
+    "banc": "tools/aurora-speed/f4-liste-speed.mts",
+    "cle": "liste",
+    "avant": "--avant",
+    "attendu": "plus rapide",
+    "fois": 3,
+    "tours": 5,
+    "dit": "cent films sur un disque endormi, la liste"
+   },
+   {
+    "id": "moteur-tenu",
+    "banc": "tools/aurora-speed/f4-tenu-speed.mts",
+    "cle": "tenu",
+    "avant": "--avant",
+    "attendu": "plus rapide",
+    "fois": 3,
+    "tours": 5,
+    "dit": "le plus long temps où l'app est tenue au lancement, un disque à 300 ms"
+   }
   ]
  }
 }

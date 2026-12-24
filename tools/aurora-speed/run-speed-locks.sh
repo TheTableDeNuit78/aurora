@@ -323,8 +323,8 @@ elif wanted moteur; then
     bash "$HERE/engine-speed.sh" "$OUT/moteur" | tee "$OUT/moteur-verrou.txt"
     moteur=${PIPESTATUS[0]}
 fi
-# Six requests of the database worker (window 6's 5-DEUX-VERROUS-CONTROLE-F1, 24 Dec 2026): a search by the French names, « À la télé »,
-# the countries of Home's titles, a batch of TMDB names, « does the account hold films », 200 TMDB titles looked for — this copy's Electron
+# Seven requests of the database worker (window 6's 5-DEUX-VERROUS-CONTROLE-F1, 24 Dec 2026): a search by the French names, « À la télé »,
+# the countries of Home's titles, a batch of TMDB names, « does the account hold films », 200 TMDB titles looked for, « French only » put on 100 reads — this copy's Electron
 # as node on a made-up base the size of Hugo's, in the temporary folder. No window, no network. Without its ceilings the part says so and
 # measures nothing.
 if wanted base && [ ! -f "$HERE/base-ceilings-f6.json" ]; then

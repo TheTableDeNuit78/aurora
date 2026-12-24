@@ -520,6 +520,15 @@ export interface ElectronBridgeDbOperationEvent {
     error?: string;
 }
 
+/**
+ * A row of the `playlists` table as SQLite keeps it: its columns, and the
+ * whole document still in text in `payload` (`parseAppPlaylist` decodes it).
+ */
+export interface StoredPlaylistRow {
+    readonly id: string;
+    readonly payload: string | null;
+}
+
 export interface ElectronBridgePlaylistInput {
     id?: string;
     _id?: string;
@@ -1318,14 +1327,27 @@ export interface ElectronBridgeApi
     ) => Promise<ElectronBridgeCountResult>;
     dbGetAppPlaylists: () => Promise<Playlist[]>;
     dbGetAppPlaylistMetas: () => Promise<Playlist[]>;
-    dbGetAppPlaylist: (
-        playlistId: string,
+    dbGetAppPlaylist: {
+        (
+            playlistId: string,
+            /**
+             * Instrumentation-only; stripped before the DB invoke.
+             * Never enters the DB worker payload or persisted playlist data.
+             */
+            operationId?: string
+        ): Promise<Playlist | null>;
         /**
-         * Instrumentation-only; stripped before the DB invoke.
-         * Never enters the DB worker payload or persisted playlist data.
+         * The row as stored, for the page to decode: a list of 10,000
+         * channels crosses as one text (24 ms), where its objects are copied
+         * one by one, twice (150 ms). A store that has no row to give
+         * answers the document.
          */
-        operationId?: string
-    ) => Promise<Playlist | null>;
+        (
+            playlistId: string,
+            operationId: undefined,
+            asStored: true
+        ): Promise<Playlist | StoredPlaylistRow | null>;
+    };
     dbGetAppPlaylistFavoriteChannels: (
         playlistId: string
     ) => Promise<M3uFavoriteChannel[]>;
@@ -1394,6 +1416,11 @@ export interface ElectronBridgeApi
     dbCountContentByType?: (
         playlistId: string
     ) => Promise<{ live: number; movie: number; series: number }>;
+    /**
+     * 5-FILMS-F3: the saved catalogs' revision, null while one may be
+     * changing. Optional: without it, no list is read ahead.
+     */
+    dbGetCatalogRevision?: () => Promise<number | null>;
     /**
      * D798: per type, the keys (`titlesToldApartByCountry`) of a playlist's
      * films and series that a closing country tells apart, read in the

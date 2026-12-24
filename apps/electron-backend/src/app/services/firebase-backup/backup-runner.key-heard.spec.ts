@@ -40,7 +40,7 @@ function bench() {
         },
         readMarks: () => [],
         readItem: () => null,
-        clearMark: () => true,
+        clearMarks: () => undefined,
         localAccountIds: () => [],
         apply: () => NONE,
         now: () => 7_000,
