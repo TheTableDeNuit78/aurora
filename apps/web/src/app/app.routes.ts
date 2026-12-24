@@ -140,6 +140,12 @@ export function resolveBarPageAhead(
     const unheard = () => undefined;
     if (!runtime.supportsPortalActivityStorage) return unheard;
     return (page) => {
+        if (page === 'catalog') {
+            import('./catalog-tab-ahead')
+                .then((c) => injector.get(c.CatalogTabAhead).ask())
+                .catch(unheard);
+            return;
+        }
         import('./global-collection-route.component').catch(unheard);
         import('./global-collection-ahead')
             .then((c) => injector.get(c.GlobalCollectionAhead).ask(page))

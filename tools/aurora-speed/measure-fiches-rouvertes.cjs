@@ -11,6 +11,10 @@
 // chaque fiche attend 1,6 s, la suivante non. « contenu » : du clic à la fiche entière, sa pastille grise partie. Ce que le plafond tient : l'app
 // redemande au lieu d'attendre (ask-again-while-silent.ts). En tête, parce que l'app ne connaît pas encore ce serveur : elle attend toujours le
 // même temps (400 ms) avant de redemander. MESURE_MUETTES_SEULES=1 : elles et le témoin, sans rien jouer (une demi-minute par passage).
+// Un geste de plus (la 4, 24 déc. 2026, 5-FICHES-SAISON-OUVERTE-AVANT-F4), « serie-suivante » : la saison 1 marquée vue, la fiche se rouvre de la grille sur
+// la 2, que personne n'a encore demandée à TMDB. « imageTard » et « resumeTard » : quand sa première ligne a son image et son résumé. Le survol les demande
+// (5aa9e2f2b4) ; avant, il redemandait la 1, et les lignes restaient grises le temps que TMDB réponde : une seconde ici (fiches-rouvertes-tmdb.cjs).
+//   FICHES_ROUVERTES_SUITE=saison : ce geste seul, avec le témoin.
 // Le témoin : la page Général des Réglages (measure-lecteur.cjs), que rien de tout cela ne touche.
 //   SPEED_PROVIDER_PORT=<port> node measure-fiches-rouvertes.cjs <port de l'exe> <sortie.json> [--sans-animations]
 // Code 0 : mesuré ; 1 : un geste raté, dit.
@@ -30,6 +34,7 @@ const {
     revelerDansLaPage,
 } = require('./lecteur-dans-la-page.cjs');
 const { rouvrirDansLaPage } = require('./fiches-rouvertes-dans-la-page.cjs');
+const { DELAI, brancherTmdb } = require('./fiches-rouvertes-tmdb.cjs');
 
 const ACCUEIL = T('bar-brand');
 const CARTE = 'app-grid-list mat-card:not(.grid-card--tile)';
@@ -42,6 +47,8 @@ const RANGEE =
     '[data-test-id="dashboard-continue-watching-rail"] a.rail__card-link';
 const SAISON = '.season-tabs__pill[aria-selected="true"]';
 const AUTRE_SAISON = '.season-tabs__pill[aria-selected="false"]';
+const SAISON_VUE = '[data-testid="toggle-season-watched"]';
+const LIGNE = 'app-episode-item';
 const FICHE = 'app-content-hero';
 /** Le titre que la fiche montre : la rangée « Reprendre » ouvre par /workspace/global-recent, une adresse sans aucun numéro. */
 const TITRE = `${FICHE} .details__title`;
@@ -72,12 +79,33 @@ const SERIE = [
         lire: 'largeur',
     },
 ];
-/** `place` : celle que la fiche doit montrer à la fin ; `saison` : la deuxième, où l'épisode a été joué. */
+const SAISON_SUIVANTE = [
+    { nom: 'saison', sel: SAISON, lire: 'texte' },
+    { nom: 'image', sel: `${LIGNE} .episode-item__thumb img`, lire: 'src' },
+    {
+        nom: 'resume',
+        sel: `${LIGNE} .episode-item__description`,
+        lire: 'texte',
+    },
+];
+/**
+ * `place` : celle que la fiche doit montrer à la fin ; `saison` : la deuxième, où l'épisode a été joué ; `fin` : ce que d'autres repères
+ * doivent dire à la fin ; `survol` : la souris reste posée sur la carte plus longtemps que TMDB ne met à répondre ;
+ * `calme` : la fiche est finie quand plus rien n'y bouge depuis ce temps, plus long que deux réponses de TMDB à la suite.
+ */
 const GESTES = [
     { geste: 'film-accueil', marques: FILM, place: PLACES.un },
     { geste: 'film-grille', marques: FILM, place: PLACES.deux },
     { geste: 'serie-accueil', marques: SERIE, place: PLACES.un, saison: /2/ },
     { geste: 'serie-grille', marques: SERIE, place: PLACES.deux, saison: /2/ },
+    {
+        geste: 'serie-suivante',
+        marques: SAISON_SUIVANTE,
+        saison: /2/,
+        fin: { image: /\/mesure-s2e1\.jpg$/, resume: /de la saison 2\.$/ },
+        survol: 2 * DELAI,
+        calme: 3 * DELAI,
+    },
 ];
 
 /** Le silence du vrai fournisseur, mesuré : 1 595 ms avant le premier octet, une demande sur vingt. */
@@ -114,17 +142,27 @@ function juger(g, r) {
             ...r,
             erreur: `la fiche finit sans rien dire : ${manque.nom}`,
         };
-    const [min, max] = attenduDe(g.place);
-    const barre = Number.parseFloat(montre('barre'));
-    if (!(barre >= min && barre <= max))
-        return {
-            ...r,
-            erreur: `la fiche finit à ${montre('barre')}, attendu de ${min} à ${max} %`,
-        };
+    if (g.place !== undefined) {
+        const [min, max] = attenduDe(g.place);
+        const barre = Number.parseFloat(montre('barre'));
+        if (!(barre >= min && barre <= max))
+            return {
+                ...r,
+                erreur: `la fiche finit à ${montre('barre')}, attendu de ${min} à ${max} %`,
+            };
+    }
     if (g.saison && !g.saison.test(montre('saison')))
         return {
             ...r,
             erreur: `la fiche finit sur « ${montre('saison')} », attendu la 2e saison`,
+        };
+    const faux = Object.entries(g.fin ?? {}).find(
+        ([nom, attendu]) => !attendu.test(montre(nom))
+    );
+    if (faux)
+        return {
+            ...r,
+            erreur: `la fiche finit avec un autre repère, ${faux[0]} : « ${montre(faux[0])} »`,
         };
     return r;
 }
@@ -276,7 +314,7 @@ const fournisseur = async (demande) =>
         )
     ).json();
 
-async function etapes(page, sortie, noter, garder) {
+async function etapes(page, sortie, noter, garder, suite) {
     const image = (nom) =>
         page
             .screenshot({ path: sortie.replace(/\.json$/, `-${nom}.png`) })
@@ -292,7 +330,7 @@ async function etapes(page, sortie, noter, garder) {
         if (r.erreur) throw new Error(`${TEMOIN.geste} : ${r.erreur}`);
     };
     /** La souris se pose sur la carte comme une vraie main (l'app lit la place au survol), puis le clic se mesure. */
-    const rouvrir = async (geste, tour, sur, n, titre, rang) => {
+    const rouvrir = async (geste, tour, sur, n, titre, dire = () => ({})) => {
         garder();
         const g = GESTES.find((x) => x.geste === geste);
         const carte = page.locator(sur).nth(n);
@@ -301,7 +339,9 @@ async function etapes(page, sortie, noter, garder) {
             .catch(() => undefined);
         await pause(400);
         await carte.hover({ timeout: 10000 }).catch(() => undefined);
-        await pause(300);
+        await pause(g.survol ?? 300);
+        // Lu juste avant le clic : après lui, on ne saurait plus ce que le survol avait déjà fait.
+        const enPlus = dire();
         let r = await page
             .evaluate(rouvrirDansLaPage, {
                 geste,
@@ -309,6 +349,7 @@ async function etapes(page, sortie, noter, garder) {
                 n,
                 fiche: FICHE,
                 marques: g.marques,
+                calme: g.calme,
             })
             .catch((x) => ({
                 ecran: geste,
@@ -320,7 +361,7 @@ async function etapes(page, sortie, noter, garder) {
                 r.erreur = `une autre fiche s’est ouverte : « ${titreNet(vu) || 'aucun titre'} », attendu « ${titreNet(titre)} »`;
         }
         r = resumer(juger(g, r));
-        noter({ ...r, tour, ...(rang === undefined ? {} : { rang }) });
+        noter({ ...r, tour, ...enPlus });
         if (tour === 1 || r.erreur) await image(geste);
         if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);
     };
@@ -357,16 +398,43 @@ async function etapes(page, sortie, noter, garder) {
         await aller(page, ACCUEIL, '.rails-page');
     };
 
+    /** La 1re saison vue, sa fiche se rouvre sur la 2e : l'app l'a-t-elle demandée à TMDB dès le survol ? */
+    const saisonSuivante = async (tour) => {
+        garder();
+        // Une série neuve à chaque tour : les gestes d'avant ont pris les quatre premières.
+        const n = tour + 3;
+        const tmdb = await brancherTmdb(page);
+        try {
+            await aller(page, onglet('series'), CARTE);
+            await aller(page, CARTE, SAISON_VUE, n);
+            const titre = await titreCalme(page);
+            await tmdb.rendue(1);
+            await aller(page, SAISON_VUE, `${SAISON_VUE}[aria-pressed="true"]`);
+            await aller(page, onglet('series'), CARTE);
+            if (tmdb.demandees.includes(2))
+                throw new Error(
+                    'serie-suivante : la 2e saison a été demandée à TMDB avant le survol, il n’y a plus rien à mesurer'
+                );
+            await rouvrir('serie-suivante', tour, CARTE, n, titre, () => ({
+                demandeeAuSurvol: tmdb.demandees.includes(2),
+            }));
+        } finally {
+            await tmdb.debrancher();
+        }
+    };
+
     // Un passage arrêté en route a pu le laisser muet : le même sert les trois.
     await fournisseur('muet=0');
     const seules = process.env.MESURE_MUETTES_SEULES === '1';
-    for (const tour of [1, 2]) {
-        if (seules) await temoin(tour);
-        for (const m of MUETTES) await muette(m, tour);
-    }
+    if (suite !== 'saison')
+        for (const tour of [1, 2]) {
+            if (seules) await temoin(tour);
+            for (const m of MUETTES) await muette(m, tour);
+        }
     if (seules) return garder();
     for (const tour of [1, 2]) {
         await temoin(tour);
+        if (suite === 'saison') continue;
         for (const [sorte, onglets, bouton] of [
             ['film', 'movies', LIRE],
             ['serie', 'series', EPISODE],
@@ -387,7 +455,14 @@ async function etapes(page, sortie, noter, garder) {
                 );
             await jouerPuisFermer(bouton, PLACES.un);
             const rang = await dansLaRangee(page, cle);
-            await rouvrir(`${sorte}-accueil`, tour, RANGEE, rang, titre, rang);
+            await rouvrir(
+                `${sorte}-accueil`,
+                tour,
+                RANGEE,
+                rang,
+                titre,
+                () => ({ rang })
+            );
             await jouerPuisFermer(
                 sorte === 'film' ? LIRE : REPRENDRE,
                 PLACES.deux
@@ -396,6 +471,7 @@ async function etapes(page, sortie, noter, garder) {
             await rouvrir(`${sorte}-grille`, tour, CARTE, n, titre);
         }
     }
+    for (const tour of [1, 2]) await saisonSuivante(tour);
     garder();
 }
 
@@ -446,12 +522,18 @@ async function mesurer(port, sortie, sansAnimations) {
             hauteur: innerHeight,
             dpr: devicePixelRatio,
         }));
-        await etapes(page, sortie, noter, () => {
-            if (dehors)
-                throw new Error(
-                    'REFUS : un film est demandé hors de ce PC ; la mesure s’arrête'
-                );
-        });
+        await etapes(
+            page,
+            sortie,
+            noter,
+            () => {
+                if (dehors)
+                    throw new Error(
+                        'REFUS : un film est demandé hors de ce PC ; la mesure s’arrête'
+                    );
+            },
+            process.env.FICHES_ROUVERTES_SUITE
+        );
         code = 0;
     } catch (x) {
         // Une étape perdue rend fausses toutes celles d'après : le passage s'arrête là, et se dit raté.

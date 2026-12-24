@@ -75,6 +75,15 @@
             "raison": "posé le 27 nov. 2026 à 06:19. Pas de coutMax : l'intro couvre la fenêtre mais ne retarde pas le contenu, et normal − sans animations n'est que du bruit (−33 à +81 sur les mêmes séries). Deux paliers, comme la machine : 600 toujours (la plus haute médiane vue, 536, plus 64), 480 au calme (404 plus 76). premierRegard ne se verrouille pas : c'est l'heure où la sonde se branche (measure.cjs), pas un temps de l'app"
         },
         {
+            "nom": "Le lancement : de l'ouverture de la page au départ de l'intro",
+            "ecran": "demarrage",
+            "mesure": "introPartie",
+            "reduitMax": 792,
+            "commit": "4042c5ec29 ; le verrou de sa cause : startup-intro.spec.ts (« starts at the first frame after its scene is shown »)",
+            "mesure_du": "24 déc. 2026, 11:06, au calme, exe bd39e9139, trois variantes alternées, cinq passages de chaque (intro-1224-1106) : le départ 899 (834–1040) avant, 679 (665–722) après ; la fin 3 490 avant, 3 315 après",
+            "raison": "l'intro couvre la fenêtre : plus tôt elle part, plus tôt l'app se montre. Sa durée (2,58 s) est le choix de Hugo (C60) et ne se réduit pas : le plafond tient donc son départ ; sur sa fin, un sixième de plus aurait laissé revenir l'ancien temps. Pas de coutMax : l'intro joue aussi dans les passages sans animations (l'exe s'ouvre avant que la sonde les coupe)"
+        },
+        {
             "nom": "#11 Films, 1er tour : la 1re visite de Films, sans attendre la réécriture des statuts (B) et avec les catalogues publiés avant elle lus d'avance (A)",
             "ecran": "films",
             "tour": 1,

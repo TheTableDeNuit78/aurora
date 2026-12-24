@@ -322,6 +322,19 @@ describe('app routes', () => {
             providers: [{ provide: GlobalCollectionAhead, useValue: { ask } }],
         });
         const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
+        // 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3.
+        const { CatalogTabAhead } = await import('./catalog-tab-ahead');
+        const askCatalog = jest.fn(async () => undefined);
+        resolveBarPageAhead(
+            { supportsPortalActivityStorage: true },
+            Injector.create({
+                providers: [
+                    { provide: CatalogTabAhead, useValue: { ask: askCatalog } },
+                ],
+            })
+        )('catalog');
+        await settled();
+        expect(askCatalog).toHaveBeenCalledTimes(1);
 
         const elsewhere = resolveBarPageAhead(
             { supportsPortalActivityStorage: false },

@@ -312,6 +312,19 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
         fixture.detectChanges();
         reach(tab('favorites'));
         expect(asked).toHaveBeenCalledTimes(4);
+
+        // 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3: what a catalog's tab asks is good for
+        // a moment, so once more as the button goes down; a list, never.
+        asked.mockClear();
+        fixture.componentRef.setInput('tabs', [
+            TABS[3],
+            { ...TABS[0], key: 'movies' },
+        ]);
+        fixture.detectChanges();
+        reach(tab('movies'));
+        reach(tab('movies'), 'pointerdown');
+        reach(tab('history'), 'pointerdown');
+        expect(asked.mock.calls).toEqual([['catalog'], ['catalog']]);
     });
 
     it('moves the downloads count onto More with its tab', async () => {

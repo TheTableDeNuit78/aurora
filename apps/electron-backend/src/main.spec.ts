@@ -5,7 +5,8 @@
  * native module, and ffmpeg wait for `app/startup/deferred-events.ts`, loaded
  * while the page starts. One import is enough to bring them back — the whole
  * `@iptvnator/shared/database` for one path, the phone's server for its
- * start —, and nothing on the screen would say it.
+ * start —, and nothing on the screen would say it. The script read before the
+ * page (main.preload.ts) is held the same way.
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -51,9 +52,9 @@ function importsOf(file: string): string[] {
     return asked;
 }
 
-/** Every file of ours main.ts loads at once, and who asks for each package. */
-function loadedBeforeTheWindow() {
-    const files = new Set([join(__dirname, 'main.ts')]);
+/** Every file of ours an entry loads at once, and who asks for each package. */
+function loadedAtOnceBy(entry: string) {
+    const files = new Set([join(__dirname, entry)]);
     const packages = new Map<string, string>();
     // A Set gives what is added to it while it is read.
     for (const file of files)
@@ -74,9 +75,11 @@ function loadedBeforeTheWindow() {
     return { files, packages };
 }
 
+const SHARED_INDEX = join(ROOT, 'libs/shared/interfaces/src/index.ts');
+
 describe('what Aurora loads before its window', () => {
     it('holds no network client, no database and no ffmpeg', () => {
-        const { files, packages } = loadedBeforeTheWindow();
+        const { files, packages } = loadedAtOnceBy('main.ts');
 
         // The walk is a real one: it goes through our files to the settings.
         expect(files.size).toBeGreaterThan(40);
@@ -94,11 +97,23 @@ describe('what Aurora loads before its window', () => {
 
     it('takes its few names where they are written, not the whole shared library', () => {
         // Its index alone brings 148 files, for a name or two each time.
-        const { files } = loadedBeforeTheWindow();
+        const { files } = loadedAtOnceBy('main.ts');
 
-        expect([...files]).not.toContain(
-            join(ROOT, 'libs/shared/interfaces/src/index.ts')
+        expect([...files]).not.toContain(SHARED_INDEX);
+    });
+
+    it('runs the script of the page on its few names too', () => {
+        // 5-LANCEMENT-SCRIPT-AVANT-LA-PAGE-F4: main.preload.ts is read and run
+        // before the first line of the page. A few constants brought it the
+        // whole index: 174 modules, 557 KB.
+        const { files, packages } = loadedAtOnceBy('app/api/main.preload.ts');
+
+        expect([...files]).toContain(
+            join(ROOT, 'libs/shared/interfaces/src/lib/ipc-commands.ts')
         );
+        expect([...files]).not.toContain(SHARED_INDEX);
+        // The page's script has Electron alone at hand.
+        expect([...packages.keys()]).toEqual(['electron']);
     });
 
     it('reads its settings without the schema checker, asked for a schema alone', () => {
