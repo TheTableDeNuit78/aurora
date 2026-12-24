@@ -125,7 +125,15 @@ export class XtreamCachedOfflineNoticeComponent {
             );
             // A source switch/edit during the reset must not check a new account.
             if (this.xtreamStore.currentPlaylist() !== playlist) return;
-            await this.xtreamStore.checkPortalStatus();
+            const status = await this.xtreamStore.checkPortalStatus();
+            // The sections the outage left without their lists load now, the
+            // page on screen first of all; nothing when each has its own.
+            if (
+                status === 'active' &&
+                this.xtreamStore.currentPlaylist()?.id === playlist.id
+            ) {
+                void this.xtreamStore.initializeContent();
+            }
         } finally {
             this.isChecking.set(false);
         }
