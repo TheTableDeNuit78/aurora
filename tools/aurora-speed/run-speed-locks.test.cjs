@@ -105,6 +105,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
             fs.writeFileSync(
                 path.join(speed, file),
                 `nom=${name}\n[ -n "\${PASS_MALGRE:-}" ] || nom=$nom-qui-s-arrete\n[ -n "\${MESURE_SERIES_D_ABORD:-}" ] && nom=$nom-series\n` +
+                    `[ "\${MESURE_DIRECT_D_ABORD:-}\${SPEED_PROBE:-}" = 1measure.cjs ] && nom=$nom-abord-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = measure-m3u.cjssemer-m3u.cjs ] && nom=$nom-m3u-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = gestures-f6/measure-suite-4.cjsgestures-f6/semer.cjs ] && nom=$nom-cadre-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = gestures-f6/measure-suite-5.cjs ] && nom=$nom-colonne-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
@@ -119,7 +120,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
         fs.writeFileSync(
             path.join(speed, 'check-speed-locks.mjs'),
             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
+                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|direct-abord|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
         );
@@ -326,7 +327,7 @@ test('« fond » : the click made during the background work is judged once the 
     );
 });
 
-test("the other suites of window 1's gestures, the pages and window 4's sheets: each its own suite and ceilings; without them, nothing measured", () => {
+test("the other suites of window 1's gestures, the pages, window 4's sheets and Live first: each its own suite and ceilings; without them, nothing measured", () => {
     const parts = {
         'gestes-2': ['gestes-2-ceilings-f1.json', 'gestes-suite-2'],
         'gestes-3': ['gestes-3-ceilings-f1.json', 'gestes-suite-3-seme'],
@@ -338,6 +339,7 @@ test("the other suites of window 1's gestures, the pages and window 4's sheets: 
         ],
         pages: ['pages-ceilings-f2.json', 'pages'],
         fiches: ['fiches-ceilings-f4.json', 'fiche-cases'],
+        'direct-abord': ['direct-abord-ceilings-f4.json', 'abord'],
     };
     for (const [part, [file, probe]] of Object.entries(parts)) {
         const r = run([`--parties=${part}`], {}, [file]);

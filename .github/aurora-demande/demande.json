@@ -1,10 +1,11 @@
 {
- "source": "7ec23d89968af00910a11709592a976a18db371f",
+ "source": "389febcc82122acfe70e44d995a62a21edf35078",
  "lots": [
   "commit",
-  "run-speed-locks.test.cjs"
+  "run-speed-locks.test.cjs",
+  "direct-abord.json"
  ],
- "base": "ae164f6fb0c8bb0cb3a7ee2471b4ebfa7493360c",
+ "base": "8e7602c90103ec06eee2039efe996aad95bc9ef0",
  "copie": null,
  "verts": [],
  "fausses": [],
@@ -12,9 +13,36 @@
   "verts": [
    "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "direct-abord-films-d-abord",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1's gestures, the pages, window 4's sheets and Live first: each its own suite and ceilings; without them, nothing measured",
+    "dit": ""
+   },
+   {
+    "id": "direct-abord-plafond-du-guide",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1's gestures, the pages, window 4's sheets and Live first: each its own suite and ceilings; without them, nothing measured",
+    "dit": ""
+   },
+   {
+    "id": "direct-abord-chute-tue",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1's gestures, the pages, window 4's sheets and Live first: each its own suite and ceilings; without them, nothing measured",
+    "dit": ""
+   }
+  ],
   "formes": [
-   "tools/aurora-speed/fiches-ceilings-f4.json"
+   "tools/aurora-speed/measure.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ]
  }
 }

@@ -31,10 +31,12 @@ function idle(): Promise<void> {
 /**
  * The first visit of Films waited for its saved list to be read (about 200 ms
  * of 500, 22 Dec 2026). Once the home page has its own rows and nothing to
- * do, it reads Films' then Séries' of the account their tabs open, one after
- * the other: the database answers one read at a time. Again when the catalog
- * or the titles heard in French changed since: the lists read before are no
- * longer the database's, and the click would wait as before.
+ * do, it reads Films', Séries' then Direct's of the account their tabs open,
+ * one after the other: the database answers one read at a time. Direct's also
+ * serve Films and Séries, which publish the channels before their own titles.
+ * Again when the catalog or the titles heard in French changed since: the
+ * lists read before are no longer the database's, and the click would wait as
+ * before.
  */
 export function injectCatalogReadAhead(ready: Signal<boolean>): void {
     const source = inject(XTREAM_DATA_SOURCE, { optional: true });
@@ -57,7 +59,7 @@ export function injectCatalogReadAhead(ready: Signal<boolean>): void {
     });
 
     const read = async (account: string, asked: string): Promise<void> => {
-        for (const type of ['movie', 'series'] as const) {
+        for (const type of ['movie', 'series', 'live'] as const) {
             await idle();
             if (left || readFor !== asked) {
                 return;

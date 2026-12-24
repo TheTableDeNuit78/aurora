@@ -29,6 +29,8 @@
 // desktop's screen and the window's place —, so that check-speed-locks.mjs can tell a slower app from a bigger window.
 // MESURE_SERIES_D_ABORD=1 (window 1, 27 Nov 2026, #11 A): a short pass instead — Series first (its 1st visit, before Movies has
 // read anything), Live, then Series again (the witness: a warm visit that A does not touch). The other tours never see it.
+// MESURE_DIRECT_D_ABORD=1 (window 4, 24 Dec 2026, 5-DIRECT-1RE-VISITE-LUE-D-AVANCE-F4): the same with Live first — nothing else opened
+// before it, so its categories and channels are read at the click unless the home page read them —, Movies, then Live again (the witness).
 // MESURE_DEMARRAGE_SEUL=1 (window 1, 24 Dec 2026): the launch and nothing else, "etapes" left empty — about 10 s a pass.
 // MESURE_CODE=1 (window 4, 27 Nov 2026, 4-R5): the "fiche" tours also list the scripts asked from the click to the address
 // ("codeAvantAdresse") and to the content ("codeAvantContenu"), read from CDP's Network domain (code-du-clic.cjs), and every
@@ -572,11 +574,18 @@ async function ficheSurvol(page, ecran) {
         ['direct', '/live$', 1],
         ['series', '/series$', 2],
     ];
+    const directDAbord = [
+        ['direct', '/live$', 1],
+        ['films', '/vod$', 1],
+        ['direct', '/live$', 2],
+    ];
     const tours = demarrageSeul
         ? []
         : process.env.MESURE_SERIES_D_ABORD === '1'
           ? seriesDAbord
-          : tousLesTours;
+          : process.env.MESURE_DIRECT_D_ABORD === '1'
+            ? directDAbord
+            : tousLesTours;
     // 4-R5 (la 4, 27 nov. 2026) : MESURE_CODE=1 relève les scripts demandés pendant un tour « fiche », lus dans le domaine
     // Network de CDP, allumé pendant ce tour seulement. Sans lui, rien ne change : les plafonds restent mesurés comme avant.
     const reseau =

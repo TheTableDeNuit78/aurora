@@ -6,7 +6,7 @@ import { announceContentLanguageChange } from '@iptvnator/services';
 import { injectCatalogReadAhead } from './dashboard-catalog-ahead';
 import { XTREAM_CATALOG_CHANGED_EVENT } from './dashboard-recently-added-reload';
 
-describe('Films and Séries read ahead from the home page', () => {
+describe('Films, Séries and Direct read ahead from the home page', () => {
     const scope = globalThis as {
         requestIdleCallback?: (run: () => void) => number;
     };
@@ -20,7 +20,7 @@ describe('Films and Séries read ahead from the home page', () => {
     /** The page has nothing to do: what waits for it runs. */
     const rest = async (): Promise<void> => {
         TestBed.tick();
-        for (let turn = 0; turn < 6; turn++) {
+        for (let turn = 0; turn < 9; turn++) {
             idle.splice(0).forEach((run) => run());
             await Promise.resolve();
             await Promise.resolve();
@@ -63,6 +63,7 @@ describe('Films and Séries read ahead from the home page', () => {
         expect(readAhead.mock.calls).toEqual([
             ['mine', 'movie'],
             ['mine', 'series'],
+            ['mine', 'live'],
         ]);
     });
 
@@ -71,12 +72,13 @@ describe('Films and Séries read ahead from the home page', () => {
         await rest();
         playlist.set({ _id: 'mine' });
         await rest();
-        expect(readAhead).toHaveBeenCalledTimes(2);
+        expect(readAhead).toHaveBeenCalledTimes(3);
         playlist.set({ _id: 'other' });
         await rest();
-        expect(readAhead.mock.calls.slice(2)).toEqual([
+        expect(readAhead.mock.calls.slice(3)).toEqual([
             ['other', 'movie'],
             ['other', 'series'],
+            ['other', 'live'],
         ]);
     });
 
@@ -86,7 +88,7 @@ describe('Films and Séries read ahead from the home page', () => {
             () => window.dispatchEvent(new Event(XTREAM_CATALOG_CHANGED_EVENT)),
         ],
         ['a title was heard in French', announceContentLanguageChange],
-    ] as const)('reads both again once %s', async (_what, change) => {
+    ] as const)('reads all three again once %s', async (_what, change) => {
         ready.set(true);
         await rest();
         readAhead.mockClear();
@@ -95,6 +97,7 @@ describe('Films and Séries read ahead from the home page', () => {
         expect(readAhead.mock.calls).toEqual([
             ['mine', 'movie'],
             ['mine', 'series'],
+            ['mine', 'live'],
         ]);
     });
 

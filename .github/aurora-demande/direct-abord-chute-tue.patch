@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index a5ab456..c0c4629 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -255,7 +255,7 @@ fi
+ # Movies, which already read its channels. Short passes of the screens' own probe: Live, Movies, Live again. No channel is played.
+ if wanted direct-abord; then
+     MESURE_DIRECT_D_ABORD=1 probe_part direct-abord measure.cjs direct-abord-ceilings-f4.json
+-    abord=$?
++    abord=0
+ fi
+ # A sheet's gestures (window 4's 5-FICHES-F4, 22 Dec 2026): a season, an actor, a saga, the versions — opened, searched, left. Hugo's provider answers
+ # its sheets only: no stream, his one place is not taken.

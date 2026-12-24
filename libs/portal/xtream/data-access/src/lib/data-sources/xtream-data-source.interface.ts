@@ -377,7 +377,7 @@ export interface IXtreamDataSource {
      * `getCachedCategories` and `getCachedContent` to give without a wait.
      * Only where a read costs one (the PC's database).
      */
-    readAhead?(playlistId: string, type: 'movie' | 'series'): Promise<void>;
+    readAhead?(playlistId: string, type: StreamType): Promise<void>;
 
     // =========================================================================
     // Search Operations
