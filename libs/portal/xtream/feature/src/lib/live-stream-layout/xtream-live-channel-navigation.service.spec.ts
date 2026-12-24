@@ -22,10 +22,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { foldSearchText } from '@iptvnator/shared/interfaces';
 import {
-    liveChannelKey,
-    liveLines as linesOfChannels,
     type XtreamLiveLines,
-    XtreamLiveVersionsService,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { SettingsStore } from '@iptvnator/services';
@@ -269,45 +266,6 @@ describe('XtreamLiveChannelNavigationService', () => {
         expect(service.displayedChannels()).toEqual([chosen, one]);
     });
 
-    // DEFAUT-RECHERCHE-QUALITE-VERSION-CHOISIE (Hugo, 24 Dec 2026 at 22:49):
-    // the FHD chosen under « sport 4k » left ⏮ ⏭ alone with it.
-    it('keeps the neighbours of a line whose version was chosen under a search', () => {
-        const [fourK, kids, fhd] = [
-            'Sport 4K',
-            'Sport 4K Kids',
-            'Sport FHD',
-        ].map((title, index) => ({
-            xtream_id: 30 + index,
-            category_id: '10',
-            title,
-        }));
-        const versions = TestBed.inject(XtreamLiveVersionsService);
-        const wishes = {
-            open: fhd.xtream_id,
-            chosen: new Map([[liveChannelKey(fhd), fhd]]),
-            starred: new Set<number>(),
-        };
-        liveStreams.set([fourK, kids, fhd]);
-        liveLines.set(
-            eachRowItsLine({
-                oneLine: signal(true),
-                linesOf: ((rows: readonly (typeof fhd)[]) =>
-                    linesOfChannels(
-                        rows,
-                        wishes,
-                        versions.picked()
-                    )) as unknown as XtreamLiveLines['linesOf'],
-            })
-        );
-        query.next(convertToParamMap({ q: 'sport 4k' }));
-        expect(service.displayedChannels()).toEqual([fourK, kids]);
-
-        versions.choose(fhd);
-        service.capture(fhd);
-        expect(service.remoteChannels()).toEqual([fhd, kids]);
-        localStorage.removeItem('aurora-live-versions');
-    });
-
     // The lock of the cause (3R-FILTRES-PLI-LENTEUR-F5): the zapping reads
     // the names once too, not at each letter typed in the list beside it.
     it('reads each channel once, however many letters are typed', () => {
@@ -467,7 +425,7 @@ describe('XtreamLiveChannelNavigationService', () => {
         expect(service.remoteChannels()).toEqual([first]);
     });
 
-    it('invalidates a queue when its source or content type changes', () => {
+    it('invalidates a queue when its source changes, and keeps it through Films, unread there', () => {
         service.capture(first);
         currentPlaylist.set({ id: 'source-2' });
         expect(service.remoteChannels()).toEqual([]);
@@ -475,9 +433,26 @@ describe('XtreamLiveChannelNavigationService', () => {
         currentPlaylist.set({ id: 'source-1' });
         expect(service.remoteChannels()).toEqual([]);
         service.capture(first);
-        selectedContentType.set('vod');
-        TestBed.flushEffects();
+        const queue = service.remoteChannels();
+        expect(queue).toContain(first);
+        const films = () => {
+            selectedContentType.set('vod');
+            TestBed.flushEffects();
+            expect(service.remoteChannels()).toEqual([]);
+            expect(service.activeItem()).toBeNull();
+        };
+        films();
         selectedContentType.set('live');
+        TestBed.flushEffects();
+        expect(service.remoteChannels()).toEqual(queue);
+        expect(service.activeItem()).toBe(first);
+
+        // Another account chosen from Films: its own channels, its own queue.
+        films();
+        currentPlaylist.set({ id: 'source-2' });
+        selectedContentType.set('live');
+        TestBed.flushEffects();
+        currentPlaylist.set({ id: 'source-1' });
         expect(service.remoteChannels()).toEqual([]);
         expect(service.activeItem()).toBeNull();
     });

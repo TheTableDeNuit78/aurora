@@ -1,154 +1,67 @@
 {
- "source": "c8903d25c00b261533aac80a321659bcf000b909",
+ "source": "0b8f265b43a0b4d7bb21b4140e7ab61b821325d2",
  "lots": [
   "commit",
-  "recherche.json",
-  "recherche-e2e.json"
+  "sonde.json",
+  "fiche.json"
  ],
- "base": "3029fbc0e2af89a95303ac4987e968b75fdb103e",
+ "base": "e9807074e5347af97652c5a941ba3f2038f1a715",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "captures": "apres",
-   "images": [
-    "direct-recherche-version.png"
-   ]
-  }
- ],
- "fausses": [
-  {
-   "id": "recherche-ecran",
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "captures": "avant",
-   "images": [
-    "direct-recherche-version.png"
-   ],
-   "nom": "la HD choisie sous « 4k », la ligne dit encore la 4K",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
-    "de": 236,
-    "a": 237
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/live-twin-channels.util.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-elsewhere.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-platforms.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-root.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sections.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sort.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-filter.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-folds-once.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-streams.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
+   "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts",
+   "tools/aurora-speed/measure-defile.test.cjs",
+   "tools/aurora-speed/measure-programmes.test.cjs",
+   "tools/aurora-speed/semer-programmes.test.cjs"
   ],
   "fausses": [
    {
-    "id": "rech-ancien",
+    "id": "sonde-seuil-ote",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts"
+     "tools/aurora-speed/measure-programmes.test.cjs"
     ],
-    "tombe": "shows the version chosen on a line the search found, until another word is typed",
+    "tombe": "une chaîne sans programme sur ce PC ne compte pas ; trop peu d’autres, rien ne se juge",
     "dit": ""
    },
    {
-    "id": "rech-mot-retape",
+    "id": "fiche-machine-figee",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts"
     ],
-    "tombe": "shows the version chosen on a line the search found, until another word is typed",
+    "tombe": "ANCIENNE ATTENTE gives nothing for a title without a row, or a read that failed",
     "dit": ""
    },
    {
-    "id": "rech-deja-choisie",
+    "id": "fiche-erreur-relancee",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts"
     ],
-    "tombe": "shows the version chosen on a line the search found, until another word is typed",
+    "tombe": "gives nothing for a title without a row, or a read that failed",
     "dit": ""
    },
    {
-    "id": "rech-porte",
+    "id": "fiche-lue-sur-le-web",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts"
     ],
-    "tombe": "shows the version chosen on a line the search found, until another word is typed",
+    "tombe": "reads nothing on the web: its list rows carry what the provider sent",
     "dit": ""
    },
    {
-    "id": "rech-films",
+    "id": "fiche-annee-perdue",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts"
     ],
-    "tombe": "shows the version chosen on a line the search found, until another word is typed",
-    "dit": ""
-   },
-   {
-    "id": "rech-deux",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/live-twin-channels.util.spec.ts"
-    ],
-    "tombe": "joins one same name filed in two categories, and keeps each category its own versions",
-    "dit": ""
-   },
-   {
-    "id": "rech-voisines",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts"
-    ],
-    "tombe": "keeps the neighbours of a line whose version was chosen under a search",
-    "dit": ""
-   },
-   {
-    "id": "rech-panneau",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "tells the word typed over the picture, the panel’s: true",
-    "dit": ""
-   },
-   {
-    "id": "rech-colonne",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "tells the word typed over the picture, the panel’s: false",
+    "tombe": "reads the open title's row once, and gives its backdrop and year",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
-   "libs/portal/xtream/data-access/src/lib/live-twin-channels.util.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-lines.test-fixture.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts"
+   "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts",
+   "tools/aurora-speed/measure-programmes.cjs",
+   "tools/aurora-speed/measure-programmes.test.cjs"
   ]
  }
 }

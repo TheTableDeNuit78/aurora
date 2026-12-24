@@ -8,6 +8,7 @@ import {
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { downloadsCut } from '../../services/streams-let-go';
 import { DiskWriteError } from './download-disk-write';
 import { reserveAvailablePartialDownloadFile } from './download-file-path';
 import { askFilmEnd } from './download-film-end';
@@ -61,7 +62,6 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
     let timers: ReturnType<typeof setTimeout>[];
     let rangeSupport: boolean;
     let stopsDead: boolean;
-    let accountAsks: number;
     /** Idea 131: how the server answers the film's end. */
     let endAnswer: 'given' | 'refused' | 'of another film' | 'never comes';
     let answers: ServerResponse[];
@@ -77,7 +77,6 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
         timers = [];
         rangeSupport = true;
         stopsDead = false;
-        accountAsks = 0;
         endAnswer = 'given';
         answers = [];
         together = false;
@@ -110,21 +109,9 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
      * 1 KiB every 50 ms, the throttle E3 answers. After 3 s of trickle it
      * sends the rest at once: without a relaunch the test fails on its
      * request count instead of its timeout. Every later connection runs fast.
-     * The account always counts one place taken, of one.
+     * A question to the account would count as one more.
      */
     function serve(req: IncomingMessage, res: ServerResponse) {
-        if (req.url?.startsWith('/player_api.php')) {
-            accountAsks += 1;
-            res.setHeader('Content-Type', 'application/json');
-            // Once the end is refused, nobody is left on the account.
-            const taken = endAnswer === 'refused' ? 0 : 1;
-            res.end(
-                JSON.stringify({
-                    user_info: { active_cons: taken, max_connections: '1' },
-                })
-            );
-            return;
-        }
         const range = req.headers.range;
         requests.push({ range });
         const last = answers.at(-1);
@@ -177,6 +164,10 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
         pump();
     }
 
+    /** To « Compte plein »; each test has its own address. */
+    const saidItsPlaceLost = () =>
+        downloadsCut().some((cut) => cut.url === url);
+
     function createTask(): DownloadTask {
         const task: DownloadTask = {
             id: 1,
@@ -210,33 +201,28 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
         );
         expect(resumedAt).toBeGreaterThan(0);
         expect(task.slowRelaunch).toMatchObject({ relaunches: 1 });
-        // The place counted is its own: it did not wait for it.
-        expect(accountAsks).toBe(1);
+        // Nobody took its place.
         expect(task.hasPlace).toBe(true);
+        expect(saidItsPlaceLost()).toBe(false);
         const saved = await readFile(reservation.partialPath);
         expect(saved.equals(ENTITY)).toBe(true);
     }, 15_000);
 
-    it('waits for its place once the connection stopped dead: somebody may have taken it', async () => {
+    it('relaunches a connection that stopped dead, its place said lost: somebody may have taken it', async () => {
         stopsDead = true;
         const task = createTask();
-        const transfer = transferWithReconnects(
-            mockDb as unknown as DownloadsDatabase,
-            task,
-            reserveAvailablePartialDownloadFile(directory, task.fileName),
-            { delayMs: 0 }
-        );
-        transfer.catch(() => undefined);
+        await expect(
+            transferWithReconnects(
+                mockDb as unknown as DownloadsDatabase,
+                task,
+                reserveAvailablePartialDownloadFile(directory, task.fileName),
+                { delayMs: 0 }
+            )
+        ).resolves.toEqual({ bytesDownloaded: TOTAL, totalBytes: TOTAL });
 
-        for (let turn = 0; turn < 200 && !task.waitsForPlace; turn++) {
-            await new Promise((resolve) => setTimeout(resolve, 50));
-        }
-        expect(task.waitsForPlace).toBe(true);
         expect(task.slowRelaunch).toMatchObject({ relaunches: 1 });
-        expect(requests).toHaveLength(1);
-
-        requestDownloadPause(task);
-        await expect(transfer).rejects.toThrow('ETIMEDOUT');
+        expect(requests).toHaveLength(2);
+        expect(saidItsPlaceLost()).toBe(true);
     }, 15_000);
 
     it('never relaunches a response that cannot resume, whose pause keeps the validator', async () => {
@@ -311,10 +297,10 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
                 { range: expect.stringMatching(/^bytes=[1-9]\d*-$/) },
             ]);
             expect(task.slowRelaunch?.relaunches ?? 0).toBe(0);
-            // Never two at once, and the place asked again before opening.
+            // Never two at once, and its place never lost.
             expect(together).toBe(false);
-            expect(accountAsks).toBe(1);
             expect(task.hasPlace).toBe(true);
+            expect(saidItsPlaceLost()).toBe(false);
             const saved = await readFile(reservation.partialPath);
             expect(saved.equals(ENTITY)).toBe(true);
         }, 15_000);
@@ -332,8 +318,8 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
                 });
                 expect(requests).toHaveLength(3);
                 expect(together).toBe(false);
-                // Refused, somebody may be there: it is asked once more.
-                expect(accountAsks).toBe(answer === 'refused' ? 2 : 1);
+                // Refused, somebody may be there.
+                expect(saidItsPlaceLost()).toBe(answer === 'refused');
                 const saved = await readFile(reservation.partialPath);
                 expect(saved.equals(ENTITY)).toBe(true);
             },

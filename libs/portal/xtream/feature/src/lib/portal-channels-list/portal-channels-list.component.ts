@@ -312,12 +312,6 @@ export class PortalChannelsListComponent implements OnDestroy {
                 this.cdr.markForCheck();
             })
         );
-        // The panel over the picture has a word of its own; the sidebar's is
-        // the page's, which the store follows (idea 44).
-        effect(() => {
-            if (this.fullscreenPanelCopy())
-                this.xtreamStore.liveLines().searchFor(this.searchTermInput());
-        });
         // A changed display offset moves "now" in the provider's clock, so
         // the visible previews are re-picked from the cached EPG. The first
         // run only records the initial value.

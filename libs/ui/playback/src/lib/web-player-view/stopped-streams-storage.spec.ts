@@ -1,5 +1,6 @@
 import {
     MAX_STOPPED_STREAMS,
+    pageLoadedAgain,
     readStoppedStreams,
     STOPPED_STREAMS_KEPT_MS,
     STOPPED_STREAMS_KEY,
@@ -13,25 +14,29 @@ describe('the streams this app let go, on disk (C319 b)', () => {
     const stored = () =>
         JSON.parse(localStorage.getItem(STOPPED_STREAMS_KEY) ?? 'null');
 
-    beforeEach(() => localStorage.clear());
+    beforeEach(() => {
+        localStorage.clear();
+        sessionStorage.clear();
+    });
     afterEach(() => {
         jest.restoreAllMocks();
         localStorage.clear();
+        sessionStorage.clear();
     });
 
     it('reads what it wrote, the oldest stop first, one entry per stop', () => {
         writeStoppedStreams(
             [
-                { url: FILM, at: NOW - 1_000 },
+                { url: FILM, at: NOW - 1_000, download: 'ended' },
                 { url: CHANNEL, at: NOW - 3_000 },
-                { url: FILM, at: NOW },
+                { url: FILM, at: NOW, download: 'running' },
             ],
             NOW
         );
         const kept = [
             { url: CHANNEL, at: NOW - 3_000 },
-            { url: FILM, at: NOW - 1_000 },
-            { url: FILM, at: NOW },
+            { url: FILM, at: NOW - 1_000, download: 'ended' },
+            { url: FILM, at: NOW, download: 'running' },
         ];
         expect(stored()).toEqual(kept);
         expect(readStoppedStreams(NOW + 60_000)).toEqual(kept);
@@ -112,7 +117,8 @@ describe('the streams this app let go, on disk (C319 b)', () => {
                 { url: 7, at: NOW },
                 { url: FILM, at: String(NOW) },
                 { url: FILM, at: null },
-                { url: CHANNEL, at: NOW - 1 },
+                // The stop is known, whatever this says of it.
+                { url: CHANNEL, at: NOW - 1, download: 'lost' },
             ])
         );
         expect(readStoppedStreams(NOW)).toEqual([
@@ -171,6 +177,15 @@ describe('the streams this app let go, on disk (C319 b)', () => {
             throw new Error('denied');
         });
         expect(readStoppedStreams(NOW)).toEqual([]);
+        expect(pageLoadedAgain()).toBe(false);
+    });
+
+    it('tells the page loaded again in its window from an app just opened', () => {
+        expect(pageLoadedAgain()).toBe(false);
+        expect(pageLoadedAgain()).toBe(true);
+        // The window closed with the app: the next one knows nothing.
+        sessionStorage.clear();
+        expect(pageLoadedAgain()).toBe(false);
     });
 
     it('brings a time in the future (the clock went back) to now, never later', () => {

@@ -334,6 +334,11 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
             bottom: 6px;
             left: 6px;
         }
+
+        // Idea 122: the bookmark, 6px after the star.
+        .grid-card-list {
+            left: 42px;
+        }
     }
 
     .grid-list__grid mat-card:hover .grid-card-fav-zone {

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.ts b/libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.ts
+index bb2b4bc..d8a9bde 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.ts
+@@ -58,7 +58,7 @@ export function sheetRowExtras(
+     const wanted = computed(() => address(), { equal: sameAddress });
+     const row = resource({
+         params: () =>
+-            sqlite && dataSource ? (wanted() ?? undefined) : undefined,
++            dataSource ? (wanted() ?? undefined) : undefined,
+         loader: async ({ params }) => {
+             try {
+                 const found = await dataSource?.getContentByXtreamId(

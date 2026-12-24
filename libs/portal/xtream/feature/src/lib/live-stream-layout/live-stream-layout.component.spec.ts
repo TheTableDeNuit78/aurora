@@ -601,6 +601,85 @@ describe('LiveStreamLayoutComponent', () => {
         expect(component.activePlayback()).toBe(playback);
     });
 
+    // DEFAUT-CHAINE-PAS-SURLIGNEE-APRES-AGRANDIR (24 Dec 2026): the page the
+    // mini-player keeps aside, out of the document, while Films empties the
+    // selection both share; « Agrandir » brings the very same page back.
+    it('comes back from Films on the channel playing, in the category it was left in', () => {
+        const channel = { ...sampleChannel, category_id: '1' };
+        const next = { ...channel, xtream_id: 102, name: 'Channel 102' };
+        xtreamStore.setSelectedItem.mockImplementation((item: unknown) =>
+            selectedItem.set(item)
+        );
+        xtreamStore.setSelectedCategory.mockImplementation(
+            (id: number | null) => selectedCategoryId.set(id)
+        );
+        const page: HTMLElement = fixture.nativeElement;
+        const place = page.parentElement;
+        const arrive = (url: string) => {
+            routerEvents.next(new NavigationEnd(1, url, url));
+            fixture.detectChanges();
+        };
+        const leaveForFilms = () => {
+            page.remove();
+            selectedItem.set(null);
+            selectedCategoryId.set(null);
+            fixture.detectChanges();
+            selectedContentType.set('vod');
+            selectedCategoryId.set(44);
+            arrive('/workspace/xtreams/playlist-1/vod');
+        };
+        const enlarge = () => {
+            place?.append(page);
+            arrive('/workspace/xtreams/playlist-1/live');
+            // The route's session, after the router: Direct, no category.
+            selectedContentType.set('live');
+            selectedCategoryId.set(null);
+            fixture.detectChanges();
+        };
+        try {
+            liveStreams.set([channel, next]);
+            selectedCategoryId.set(1);
+            selectedItem.set(channel);
+            component.playLive(channel, true, [channel, next]);
+            fixture.detectChanges();
+            xtreamStore.setSelectedItem.mockClear();
+            xtreamStore.setSelectedCategory.mockClear();
+
+            // Aside, it leaves Films its own film and category.
+            leaveForFilms();
+            expect(xtreamStore.setSelectedItem).not.toHaveBeenCalled();
+            expect(xtreamStore.setSelectedCategory).not.toHaveBeenCalled();
+
+            enlarge();
+            // The list's row (`selectedItem`), its category, the guide's
+            // replays and the next channel: all on the channel playing.
+            expect(selectedItem()).toEqual(channel);
+            expect(selectedCategoryId()).toBe(1);
+            expect(component.controlledArchiveDays()).toBe(3);
+            expect(component.canZap()).toBe(true);
+
+            // « Tous les éléments », chosen in Direct, stays his choice, on
+            // the spot and through the next detour.
+            selectedCategoryId.set(null);
+            fixture.detectChanges();
+            expect(selectedCategoryId()).toBeNull();
+            leaveForFilms();
+            enlarge();
+            expect(selectedCategoryId()).toBeNull();
+            expect(selectedItem()).toEqual(channel);
+
+            // Stopped: nothing to put back.
+            component['stopInlinePlayback']();
+            fixture.detectChanges();
+            leaveForFilms();
+            enlarge();
+            expect(selectedItem()).toBeNull();
+        } finally {
+            xtreamStore.setSelectedItem.mockReset();
+            xtreamStore.setSelectedCategory.mockReset();
+        }
+    });
+
     it('shows embedded playback after selecting a channel from live root search results', () => {
         const searchResultChannel = {
             ...sampleChannel,

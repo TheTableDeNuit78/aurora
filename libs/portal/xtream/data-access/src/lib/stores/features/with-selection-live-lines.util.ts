@@ -59,17 +59,12 @@ export interface XtreamLiveLines {
     rowsOf<T extends LiveLineRow>(row: T): readonly T[];
     /** The version the channel's line shows; `row` with the setting off. */
     lineOf<T extends LiveLineRow>(row: T): T;
-    /** A word typed over a list of Direct: its lines say what it finds. */
-    searchFor(word: string): void;
 }
 
 export interface XtreamLiveLinesHow {
     /** The stream open, whose line shows it: the store's by default. */
     readonly open?: number | null;
-    /**
-     * `rows` are what a search found: no version it did not find shows, but
-     * the one chosen since its word was typed.
-     */
+    /** `rows` are what a search found: no version it did not find shows. */
     readonly searched?: boolean;
 }
 
@@ -115,7 +110,7 @@ export function injectLiveLines(
     function lined<T extends LiveLineRow>(
         rows: readonly T[],
         open: number | null,
-        searched: boolean
+        elsewhere: boolean
     ): readonly T[] {
         if (rows.length === 0) return rows;
         if (!oneLine()) return groupLiveTwins(rows);
@@ -124,7 +119,7 @@ export function injectLiveLines(
             chosen: chosen() as ReadonlyMap<string, T>,
             starred: versions.starred(),
         };
-        return liveLines(rows, wishes, searched ? versions.picked() : true);
+        return liveLines(rows, wishes, elsewhere);
     }
 
     function rowsOf<T extends LiveLineRow>(row: T): readonly T[] {
@@ -140,7 +135,7 @@ export function injectLiveLines(
     const lines: XtreamLiveLines = {
         oneLine,
         linesOf: (rows, { open = openId(), searched = false } = {}) =>
-            lined(rows, open, searched),
+            lined(rows, open, !searched),
         optionsOf(row) {
             const own = versionsOf(row);
             return own.length > 1
@@ -164,12 +159,7 @@ export function injectLiveLines(
             );
         },
         rowsOf,
-        lineOf: (row) => lined(rowsOf(row), openId(), false)[0],
-        // A word typed in Films is none of Direct's.
-        searchFor(word) {
-            if (store.selectedContentType() === 'live')
-                versions.searchFor(word);
-        },
+        lineOf: (row) => lined(rowsOf(row), openId(), true)[0],
     };
 
     /**
@@ -185,7 +175,7 @@ export function injectLiveLines(
                 lined(
                     rows() as unknown as readonly LiveLineRow[],
                     openId(),
-                    searched()
+                    !searched()
                 ) as unknown as XtreamSelectionItem[],
             { equal: sameLiveLines }
         );

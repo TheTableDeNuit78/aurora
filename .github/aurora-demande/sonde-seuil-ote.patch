@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-programmes.cjs b/tools/aurora-speed/measure-programmes.cjs
+index b3c1b81..1b30b76 100644
+--- a/tools/aurora-speed/measure-programmes.cjs
++++ b/tools/aurora-speed/measure-programmes.cjs
+@@ -61,7 +61,7 @@ function lireDescente(lu, avec, periode) {
+     if (lu.erreur) return { erreur: lu.erreur };
+     const connues = new Set(avec);
+     const siennes = lu.suivies.filter((s) => connues.has(s.cle));
+-    if (siennes.length < AU_MOINS)
++    if (siennes.length < 1)
+         return {
+             erreur: `${siennes.length} chaînes avec un programme sur ${lu.suivies.length} : il en faut ${AU_MOINS}`,
+         };

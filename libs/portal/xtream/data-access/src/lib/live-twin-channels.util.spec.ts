@@ -184,14 +184,7 @@ describe('live channel versions', () => {
             starred: new Set<number>(),
         };
 
-        expect(liveLines(rows, none, new Set())).toEqual([hd, alone]);
-        // Two of its versions found by a search, a third one chosen since.
-        const sd = row(5, 'RTL SD');
-        const channel = liveChannelKey(sd);
-        const wishes = { ...none, chosen: new Map([[channel, sd]]) };
-        const found = [hd, plain];
-        expect(liveLines(found, wishes, new Set())).toEqual([hd]);
-        expect(liveLines(found, wishes, new Set([channel]))).toEqual([sd]);
+        expect(liveLines(rows, none, false)).toEqual([hd, alone]);
         expect(liveLineCounts(rows)).toEqual(
             new Map([
                 [1, 1],

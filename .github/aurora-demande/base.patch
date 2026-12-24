@@ -1,431 +1,89 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts
-index 4dbba79e..7ccae726 100644
---- a/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts
-@@ -3,7 +3,6 @@ import {
-     addXtreamPortal,
-     closeElectronApp,
-     expect,
--    fillLiveSidebarListSearch,
-     launchElectronApp,
-     resetMockServers,
-     test,
-@@ -211,32 +210,6 @@ test.describe('Aurora: a channel sent twice under one name (idea 3)', () => {
-                 path: testInfo.outputPath('direct-version-choisie.png'),
-             });
- 
--            // DEFAUT-RECHERCHE-QUALITE-VERSION-CHOISIE (Hugo, 24 Dec 2026 at
--            // 22:49): over every channel, « 4k » finds that 4K; the HD chosen
--            // on the line found plays, and the line says it.
--            await page
--                .locator(
--                    'app-workspace-context-panel .category-item[aria-current="true"]:visible'
--                )
--                .click();
--            await expect(rows).toHaveCount(4);
--            await fillLiveSidebarListSearch(page, '4k');
--            await expect(rows).toHaveCount(1);
--            await expect(rowVersion).toHaveText('4K');
--            await rowVersion.click();
--            await versionOptions.filter({ hasText: 'HD' }).click();
--            await expect
--                .poll(() => streams, { timeout: 60_000 })
--                .toContainEqual({ id: '10003', status: 200 });
--            await expectLiveFormatPlaying(page, 'html5');
--            await page.mouse.move(0, 0);
--            await page.screenshot({
--                path: testInfo.outputPath('direct-recherche-version.png'),
--            });
--            await expect(rowVersion).toHaveText('HD');
--            await expect(rows).toHaveCount(1);
--            await fillLiveSidebarListSearch(page, '');
--
-             // Defect (n), seen by the fifth window on 23 Nov 2026 at 05:07:
-             // the guide's « All channels » listed each twin, where Direct
-             // shows one tile. It lists the four channels Direct shows.
-diff --git a/libs/portal/xtream/data-access/src/lib/live-twin-channels.util.spec.ts b/libs/portal/xtream/data-access/src/lib/live-twin-channels.util.spec.ts
-index d3864493..a4384f71 100644
---- a/libs/portal/xtream/data-access/src/lib/live-twin-channels.util.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/live-twin-channels.util.spec.ts
-@@ -184,14 +184,7 @@ describe('live channel versions', () => {
-             starred: new Set<number>(),
-         };
- 
--        expect(liveLines(rows, none, new Set())).toEqual([hd, alone]);
--        // Two of its versions found by a search, a third one chosen since.
--        const sd = row(5, 'RTL SD');
--        const channel = liveChannelKey(sd);
--        const wishes = { ...none, chosen: new Map([[channel, sd]]) };
--        const found = [hd, plain];
--        expect(liveLines(found, wishes, new Set())).toEqual([hd]);
--        expect(liveLines(found, wishes, new Set([channel]))).toEqual([sd]);
-+        expect(liveLines(rows, none, false)).toEqual([hd, alone]);
-         expect(liveLineCounts(rows)).toEqual(
-             new Map([
-                 [1, 1],
-diff --git a/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts b/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
-index e1b5a2e8..9aecbf8a 100644
---- a/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
-+++ b/libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts
-@@ -178,28 +178,24 @@ function shownVersion<T extends LiveLineRow>(
-  * One line per channel, at the place of its first row: the version open, the
-  * one chosen, the one with a star, or `defaultRank`'s. `elsewhere`: the
-  * version chosen shows even when the list lacks it (it is filed in another
-- * category) — under a search, which shows what it found, for these channels
-- * only (`liveChannelKey`). Nothing to join: the same array back.
-+ * category) — never under a search, which shows what it found. Nothing to
-+ * join: the same array back.
-  */
- export function liveLines<T extends LiveLineRow>(
-     rows: readonly T[],
-     wishes: LiveLineWishes<T>,
--    elsewhere: true | ReadonlySet<string>
-+    elsewhere: boolean
- ): readonly T[] {
-     const { firsts, several, places } = liveChannels(rows);
-     const lines = [...firsts];
-     for (const [place, versions] of several) {
--        lines[place] = shownVersion(
--            versions,
--            wishes,
--            elsewhere === true || elsewhere.has(liveChannelKey(versions[0]))
--        );
-+        lines[place] = shownVersion(versions, wishes, elsewhere);
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts
+index 8b74b1b0..ee26b62d 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts
+@@ -36,12 +36,10 @@ describe('sheetRowExtras', () => {
+         return { address, extras };
      }
-     // The list has a single version of it, another may have been chosen.
--    for (const key of elsewhere === true ? wishes.chosen.keys() : elsewhere) {
-+    for (const key of elsewhere ? wishes.chosen.keys() : []) {
-         const place = places.get(key);
-         if (place !== undefined && !several.has(place))
--            lines[place] = shownVersion([firsts[place]], wishes, true);
-+            lines[place] = shownVersion([firsts[place]], wishes, elsewhere);
-     }
-     return sameLiveLines(rows, lines) ? rows : lines;
- }
-diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts
-index 6fdb2810..1502efd7 100644
---- a/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts
-+++ b/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts
-@@ -16,8 +16,6 @@ import { liveChannelKey, type LiveLineRow } from '../live-version-lines.util';
- /** A list past this drops its oldest choices. */
- export const MAX_LIVE_VERSIONS_KEPT = 2000;
  
--const NONE: ReadonlySet<string> = new Set();
--
- function readChoices(): ReadonlyMap<string, string> {
-     try {
-         const saved = JSON.parse(
-@@ -49,8 +47,6 @@ export class XtreamLiveVersionsService {
-     private readonly settings = inject(SettingsStore);
-     private readonly choices = signal(readChoices());
-     private readonly stars = signal<ReadonlySet<number>>(new Set());
--    private readonly picks = signal(NONE);
--    private word = '';
- 
-     /** « Une seule ligne par chaîne », on unless he turned it off. */
-     readonly oneLine = computed(
-@@ -58,11 +54,6 @@ export class XtreamLiveVersionsService {
-     );
-     /** The name chosen (`liveTwinKey`), by channel, the oldest first. */
-     readonly chosen = this.choices.asReadonly();
--    /**
--     * The channels whose version was chosen since the word searched was
--     * typed: their line shows it, though the word did not find it.
--     */
--    readonly picked = this.picks.asReadonly();
-     /** The streams with a star, as Direct's screen knows them. */
-     readonly starred = this.stars.asReadonly();
- 
-@@ -79,11 +70,7 @@ export class XtreamLiveVersionsService {
-     choose(row: LiveLineRow): void {
-         const channel = liveChannelKey(row);
-         const name = liveTwinKeyOf(row);
--        if (!channel || !name) return;
--        // His choice already, maybe, chosen again under a search.
--        if (!this.picks().has(channel))
--            this.picks.set(new Set(this.picks()).add(channel));
--        if (this.choices().get(channel) === name) return;
-+        if (!channel || !name || this.choices().get(channel) === name) return;
-         const choices = new Map(this.choices());
-         choices.delete(channel);
-         choices.set(channel, name);
-@@ -99,18 +86,6 @@ export class XtreamLiveVersionsService {
+-    // No timer: the read ends in microtasks. A real setTimeout let a machine
+-    // that froze for Jest's 15 s fail a test that waits for nothing.
+     const settle = async () => {
+         for (let turn = 0; turn < 6; turn += 1) {
+             TestBed.tick();
+-            for (let step = 0; step < 10; step += 1) await Promise.resolve();
++            await new Promise<void>((resolve) => setTimeout(resolve));
          }
-     }
- 
--    /**
--     * Another word is typed in Direct: its lines say what it finds, « canal
--     * 4k » the 4K of a channel he watches in FHD. No word is none typed: a
--     * category opened empties the store's, and the list keeps its own.
--     */
--    searchFor(word: string): void {
--        const typed = word.trim();
--        if (!typed || typed === this.word) return;
--        this.word = typed;
--        this.picks.set(NONE);
--    }
--
-     setStarred(streamIds: ReadonlySet<number>): void {
-         this.stars.set(streamIds);
-     }
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
-index 9521cf97..836ae628 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
-@@ -59,17 +59,12 @@ export interface XtreamLiveLines {
-     rowsOf<T extends LiveLineRow>(row: T): readonly T[];
-     /** The version the channel's line shows; `row` with the setting off. */
-     lineOf<T extends LiveLineRow>(row: T): T;
--    /** A word typed over a list of Direct: its lines say what it finds. */
--    searchFor(word: string): void;
- }
- 
- export interface XtreamLiveLinesHow {
-     /** The stream open, whose line shows it: the store's by default. */
-     readonly open?: number | null;
--    /**
--     * `rows` are what a search found: no version it did not find shows, but
--     * the one chosen since its word was typed.
--     */
-+    /** `rows` are what a search found: no version it did not find shows. */
-     readonly searched?: boolean;
- }
- 
-@@ -115,7 +110,7 @@ export function injectLiveLines(
-     function lined<T extends LiveLineRow>(
-         rows: readonly T[],
-         open: number | null,
--        searched: boolean
-+        elsewhere: boolean
-     ): readonly T[] {
-         if (rows.length === 0) return rows;
-         if (!oneLine()) return groupLiveTwins(rows);
-@@ -124,7 +119,7 @@ export function injectLiveLines(
-             chosen: chosen() as ReadonlyMap<string, T>,
-             starred: versions.starred(),
-         };
--        return liveLines(rows, wishes, searched ? versions.picked() : true);
-+        return liveLines(rows, wishes, elsewhere);
-     }
- 
-     function rowsOf<T extends LiveLineRow>(row: T): readonly T[] {
-@@ -140,7 +135,7 @@ export function injectLiveLines(
-     const lines: XtreamLiveLines = {
-         oneLine,
-         linesOf: (rows, { open = openId(), searched = false } = {}) =>
--            lined(rows, open, searched),
-+            lined(rows, open, !searched),
-         optionsOf(row) {
-             const own = versionsOf(row);
-             return own.length > 1
-@@ -164,12 +159,7 @@ export function injectLiveLines(
-             );
-         },
-         rowsOf,
--        lineOf: (row) => lined(rowsOf(row), openId(), false)[0],
--        // A word typed in Films is none of Direct's.
--        searchFor(word) {
--            if (store.selectedContentType() === 'live')
--                versions.searchFor(word);
--        },
-+        lineOf: (row) => lined(rowsOf(row), openId(), true)[0],
      };
  
-     /**
-@@ -185,7 +175,7 @@ export function injectLiveLines(
-                 lined(
-                     rows() as unknown as readonly LiveLineRow[],
-                     openId(),
--                    searched()
-+                    !searched()
-                 ) as unknown as XtreamSelectionItem[],
-             { equal: sameLiveLines }
-         );
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts
-index 9052cc5c..a7230d1c 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts
-@@ -291,55 +291,6 @@ describe('Direct shows one line per channel, whatever its versions (idea 44)', (
-         }
-     });
+diff --git a/tools/aurora-speed/measure-programmes.cjs b/tools/aurora-speed/measure-programmes.cjs
+index b3c1b819..f0ccaf3d 100644
+--- a/tools/aurora-speed/measure-programmes.cjs
++++ b/tools/aurora-speed/measure-programmes.cjs
+@@ -1,9 +1,9 @@
+ // La 2, 24 déc. 2026 (5-DIRECT-LIGNES-… et 5-DIRECT-TUILES-PROGRAMME-300-MS-F6) — Direct descendu sans s'arrêter, dans L'EXE, sur le bureau caché, avec la copie du
+ // profil branchée sur le faux fournisseur de ce PC, qui n'a AUCUN programme (defile-serveur.cjs --sans-programme) : ce qui s'écrit sous une chaîne vient du guide
+ // inventé de la copie (semer-programmes.cjs). Le chiffre du verrou : une chaîne qui passe à l'écran, le temps qu'elle y reste sans son programme.
+-//   Direct, « Tout », en tuiles : trois descentes de 2,2 s à 1 500 px par seconde, chacune sur des chaînes jamais vues ; puis une chaîne joue, et la liste à
+-//   côté d'elle, passée à une catégorie que les tuiles n'ont pas montrée, descend de même, 1,4 s à chaque fois : elle n'a qu'une centaine de lignes. Avant,
+-//   les programmes attendaient que la liste s'arrête, plus 0,3 s : les chaînes passaient sans le leur.
++//   Direct, « Tout », en tuiles : trois descentes de 4 s à 1 500 px par seconde, chacune sur des chaînes jamais vues ; puis une chaîne joue, et la liste à côté
++//   d'elle, passée à une catégorie que les tuiles n'ont pas montrée, descend de même, 1,4 s à chaque fois : elle n'a qu'une centaine de lignes. Avant, les
++//   programmes attendaient que la liste s'arrête, plus 0,3 s : les chaînes passaient sans le leur.
+ //   « attente »  le milieu, sur les chaînes d'une descente, de ce temps ; le milieu des trois descentes ;
+ //   « arret »    la liste arrêtée, le temps jusqu'au dernier programme de l'écran ;
+ //   « perdues »  les images perdues pendant une descente : ce que coûte d'écrire les programmes en route.
+@@ -24,8 +24,7 @@ const GENRES = {
+         carte: TUILE,
+         titre: '.channel-tile-now-title',
+         nom: '.channel-tile-title',
+-        // 110 tuiles. À 4 s, la troisième descente finirait dans les radios, sans programme, depuis qu'une chaîne n'a qu'une ligne (idée 44).
+-        duree: 2200,
++        duree: 4000,
+     },
+     lignes: {
+         carte: 'cdk-virtual-scroll-viewport [data-test-id="channel-item"]',
+@@ -37,12 +36,12 @@ const GENRES = {
+ const DESCENTES = 3;
+ const VITESSE = 1500;
+ /**
+- * La catégorie des lignes, dans la copie du profil : 115 lignes (133 avant l'idée 44), dont 17 à 26 avec un programme à chaque descente, loin après celles
+- * que les tuiles de « Tout » descendent. Il en faut 97 pour trois descentes ; |EU| BELGIUM VL, prise d'abord, n'en a plus que 61.
++ * La catégorie des lignes, dans la copie du profil : 105 chaînes montrées, neuf sur dix avec un programme, loin après celles que les tuiles de « Tout »
++ * descendent. Celle de la chaîne ouverte n'en a que quelques dizaines ; |EU| FRANCE GÉNÉRAL en a 322, dont une sur cinq seulement a un programme.
+  */
+-const CATEGORIE_DES_LIGNES = 'CANADA FR';
++const CATEGORIE_DES_LIGNES = 'BELGIUM VL';
+ /** Moins de chaînes avec un programme que cela dans une descente : rien ne se juge. */
+-const AU_MOINS = 12;
++const AU_MOINS = 20;
  
--    // DEFAUT-RECHERCHE-QUALITE-VERSION-CHOISIE (Hugo, 24 Dec 2026 at 22:49:
--    // « les 3 que tu as vu corrige les »): « canal 4k » typed, the FHD chosen
--    // on the line it found: that line said the 4K while the FHD played.
--    it('shows the version chosen on a line the search found, until another word is typed', () => {
--        const fhd = {
--            xtream_id: 10,
--            category_id: '2',
--            title: 'FR - CANAL+ FHD',
--        };
--        patchState(store, { liveStreams: [...channels, fhd] });
--        // The list on the left, and what ⏮ ⏭ follow: the FHD in the place of
--        // the 4K, its neighbours kept.
--        const beside = () =>
--            ids(
--                store
--                    .liveLines()
--                    .linesOf([row(1), row(8), row(3)], { searched: true })
--            );
--        store.setCategorySearchTerm('canal+ 4k');
--        expect(shown()).toEqual([8]);
--        versions.choose(fhd);
--        expect(shown()).toEqual([10]);
--        expect(beside()).toEqual([1, 10, 3]);
--
--        // It plays: its line's category opens, which empties the store's word,
--        // never the one typed.
--        store.setSelectedItem(fhd);
--        store.setSelectedCategory(1);
--        expect(beside()).toEqual([1, 10, 3]);
--        store.setCategorySearchTerm('canal+ 4k');
--        expect(shown()).toEqual([10]);
--
--        // He watches the FHD and types the word again to go to the 4K: the
--        // line says what the search finds.
--        store.setCategorySearchTerm('canal+');
--        store.setCategorySearchTerm('canal+ 4k');
--        expect(shown()).toEqual([8]);
--        // The FHD, his choice already, chosen again.
--        versions.choose(fhd);
--        expect(shown()).toEqual([10]);
--
--        // A word typed in Films is none of Direct's.
--        store.setSelectedContentType('vod');
--        store.setCategorySearchTerm('dune');
--        store.setSelectedContentType('live');
--        store.setCategorySearchTerm('canal+ 4k');
--        expect(shown()).toEqual([10]);
--    });
--
-     it('gives the menu its versions, the star of any of them, and the guide of the one that has it', () => {
-         const guided = channels.map((channel) =>
-             channel.xtream_id === 8
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
-index 0f71c04a..84479e2f 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
-@@ -600,7 +600,6 @@ export function withSelection() {
-             setCategorySearchTerm(term: string): void {
-                 if (store.categorySearchTerm() === term) return;
- 
--                store.liveLines().searchFor(term);
-                 patchState(store, {
-                     categorySearchTerm: term,
-                     visibleCount: CATALOG_INITIAL_WINDOW,
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-lines.test-fixture.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-lines.test-fixture.ts
-index db5e752f..abadf1ce 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-lines.test-fixture.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-lines.test-fixture.ts
-@@ -20,6 +20,5 @@ export const eachRowItsLine = (
-     starredOf: (row) => row,
-     rowsOf: (row) => [row],
-     lineOf: (row) => row,
--    searchFor: () => undefined,
-     ...over,
- });
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts
-index 9cc392d0..1fc50be9 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts
-@@ -22,10 +22,7 @@ import {
- } from '@iptvnator/portal/shared/util';
- import { foldSearchText } from '@iptvnator/shared/interfaces';
- import {
--    liveChannelKey,
--    liveLines as linesOfChannels,
-     type XtreamLiveLines,
--    XtreamLiveVersionsService,
-     XtreamStore,
- } from '@iptvnator/portal/xtream/data-access';
- import { SettingsStore } from '@iptvnator/services';
-@@ -269,45 +266,6 @@ describe('XtreamLiveChannelNavigationService', () => {
-         expect(service.displayedChannels()).toEqual([chosen, one]);
-     });
- 
--    // DEFAUT-RECHERCHE-QUALITE-VERSION-CHOISIE (Hugo, 24 Dec 2026 at 22:49):
--    // the FHD chosen under « sport 4k » left ⏮ ⏭ alone with it.
--    it('keeps the neighbours of a line whose version was chosen under a search', () => {
--        const [fourK, kids, fhd] = [
--            'Sport 4K',
--            'Sport 4K Kids',
--            'Sport FHD',
--        ].map((title, index) => ({
--            xtream_id: 30 + index,
--            category_id: '10',
--            title,
--        }));
--        const versions = TestBed.inject(XtreamLiveVersionsService);
--        const wishes = {
--            open: fhd.xtream_id,
--            chosen: new Map([[liveChannelKey(fhd), fhd]]),
--            starred: new Set<number>(),
--        };
--        liveStreams.set([fourK, kids, fhd]);
--        liveLines.set(
--            eachRowItsLine({
--                oneLine: signal(true),
--                linesOf: ((rows: readonly (typeof fhd)[]) =>
--                    linesOfChannels(
--                        rows,
--                        wishes,
--                        versions.picked()
--                    )) as unknown as XtreamLiveLines['linesOf'],
--            })
--        );
--        query.next(convertToParamMap({ q: 'sport 4k' }));
--        expect(service.displayedChannels()).toEqual([fourK, kids]);
--
--        versions.choose(fhd);
--        service.capture(fhd);
--        expect(service.remoteChannels()).toEqual([fhd, kids]);
--        localStorage.removeItem('aurora-live-versions');
--    });
--
-     // The lock of the cause (3R-FILTRES-PLI-LENTEUR-F5): the zapping reads
-     // the names once too, not at each letter typed in the list beside it.
-     it('reads each channel once, however many letters are typed', () => {
-diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts
-index 3072a63b..a49d9d00 100644
---- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts
-@@ -519,22 +519,6 @@ describe('PortalChannelsListComponent — its gestures', () => {
-             expect(found()).toEqual([51]);
-         });
- 
--        // A version chosen under a search shows until another word is typed:
--        // the panel tells its own, the sidebar's is the page's.
--        it.each([true, false])(
--            'tells the word typed over the picture, the panel’s: %s',
--            (panel) => {
--                const searchFor = jest.fn();
--                liveLines.set(eachRowItsLine({ searchFor }));
--                fixture.componentRef.setInput('fullscreenPanelCopy', panel);
--                fixture.componentRef.setInput('searchTermInput', 'canal 4k');
--                fixture.detectChanges();
--                expect(searchFor.mock.calls).toEqual(
--                    panel ? [['canal 4k']] : []
--                );
--            }
--        );
--
-         // As its tile: « Sport » before « Sport 1 », though the line shows
-         // « Sport FHD ».
-         it('keeps a line at the place of its first version, whatever the sort', () => {
-diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
-index 8ab3fe9c..afbf5f91 100644
---- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
-@@ -312,12 +312,6 @@ export class PortalChannelsListComponent implements OnDestroy {
-                 this.cdr.markForCheck();
-             })
-         );
--        // The panel over the picture has a word of its own; the sidebar's is
--        // the page's, which the store follows (idea 44).
--        effect(() => {
--            if (this.fullscreenPanelCopy())
--                this.xtreamStore.liveLines().searchFor(this.searchTermInput());
+ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+ const auDixieme = (ms) => Math.round(ms * 10) / 10;
+@@ -218,13 +217,6 @@ async function etapes(page, sortie, noter) {
+         .first()
+         .waitFor({ state: 'visible', timeout: 20000 });
+     await vue(GENRES.lignes.carte);
+-    // La liste a pu garder sa place dans la catégorie d'avant : la dernière descente n'aurait plus assez de lignes sous elle.
+-    await page
+-        .locator('.sidebar cdk-virtual-scroll-viewport:visible')
+-        .first()
+-        .evaluate((liste) => {
+-            liste.scrollTop = 0;
 -        });
-         // A changed display offset moves "now" in the provider's clock, so
-         // the visible previews are re-picked from the cached EPG. The first
-         // run only records the initial value.
+     await attendreLeCalme(page, flux);
+     await pause(1500);
+     await genre('lignes');
+diff --git a/tools/aurora-speed/measure-programmes.test.cjs b/tools/aurora-speed/measure-programmes.test.cjs
+index 8bc81768..62724595 100644
+--- a/tools/aurora-speed/measure-programmes.test.cjs
++++ b/tools/aurora-speed/measure-programmes.test.cjs
+@@ -52,7 +52,7 @@ test('une chaîne sans programme sur ce PC ne compte pas ; trop peu d’autres,
+     assert.equal(lire(lu, TOUTES.slice(0, AU_MOINS)).connues, AU_MOINS);
+     assert.match(
+         lire(lu, TOUTES.slice(0, AU_MOINS - 1)).erreur,
+-        /^11 chaînes avec un programme sur 30 : il en faut 12$/
++        /^19 chaînes avec un programme sur 30/
+     );
+ });
+ 

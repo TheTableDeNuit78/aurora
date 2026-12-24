@@ -6,7 +6,6 @@ import {
     Component,
     computed,
     contentChild,
-    DestroyRef,
     ElementRef,
     HostListener,
     inject,
@@ -85,16 +84,22 @@ export { loadedCatalogSizes } from './unified-collection-favorites-empty';
 @Component({
     selector: 'app-unified-collection-page',
     templateUrl: './unified-collection-page.component.html',
-    // Three sheets: the build's per-sheet budget (15 kB); the phone's last.
+    // Four sheets: the build's per-sheet budget (15 kB); the phone's last.
     styleUrls: [
         './unified-collection-page.history-bar.scss',
+        './unified-collection-page-lists.scss',
         './unified-collection-page.component.scss',
         './unified-collection-page-phone.scss',
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     // Favourites read, with nothing in them: the phone's sheet hides the
     // field and the pills (`favoris-vide.html:9-11`).
-    host: { '[class.is-fav-empty]': '!isLoading() && favorites.isEmpty()' },
+    host: {
+        '[class.is-fav-empty]': '!isLoading() && favorites.isEmpty()',
+        // His own lists beside the favourites (idea 122), no title open.
+        '[class.has-title-lists]':
+            '!detailContext() && !isDetailPending() && favorites.titleLists.shown()',
+    },
     providers: [UnifiedCollectionDataService],
     imports: [
         ChannelListSkeletonComponent,
@@ -130,7 +135,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
 
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
-    private readonly destroyRef = inject(DestroyRef);
     private readonly hostElement = inject(ElementRef<HTMLElement>);
     private readonly data = inject(UnifiedCollectionDataService);
     private readonly liveSidebar = inject(LiveLayoutSidebarStateService);
@@ -240,6 +244,8 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         searchTerm: this.workspaceSearchTerm,
         catalogSizes: this.catalogSizes,
         hasScope: this.showScopeToggle,
+        scope: this.effectiveScope,
+        isLoading: this.isLoading,
         items: this.visibleItems,
         selectedContentType: this.selectedContentType,
         autoOpenLiveItem: this.pendingAutoOpenLiveItem,
@@ -268,6 +274,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
             this.showScopeToggle() ? this.scope() : undefined
         ),
         showAll: this.favorites.historyShowAll,
+        list: this.favorites.titleLists,
     });
     private readonly clearAction = createClearCollectionAction({
         mode: this.mode,
@@ -301,7 +308,10 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly isDetailPending = this.detailState.isPending;
     private readonly listPlace = createCollectionListPlace({
         page: this.hostElement.nativeElement,
-        isLoading: this.isLoading,
+        // A list of his own is there before the favourites are read.
+        isLoading: computed(
+            () => this.isLoading() && !this.favorites.titleLists.opened()
+        ),
         detail: this.detailState,
     });
 
@@ -311,24 +321,13 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         keepPictures(() => this.mode());
         // The phone's « Tout vider » in the bar.
         setupHistoryClearPhoneAction(this.favorites, this.visibleItems);
-        const isOnScreen = () => this.isOnScreen();
-        const restoreView = () => {
-            this.viewStateSync.restore();
-            this.listPlace.arrive();
-        };
-        setupListOnSameTab(this.detailState, { isOnScreen, restoreView });
-
-        if (typeof window !== 'undefined') {
-            const onPopState = () => {
-                if (!isOnScreen()) return;
-                restoreView();
-                this.detailState.syncFromHistory();
-            };
-            window.addEventListener('popstate', onPopState);
-            this.destroyRef.onDestroy(() => {
-                window.removeEventListener('popstate', onPopState);
-            });
-        }
+        setupListOnSameTab(this.detailState, {
+            isOnScreen: () => this.isOnScreen(),
+            restoreView: () => {
+                this.viewStateSync.restore();
+                this.listPlace.arrive();
+            },
+        });
     }
 
     ngAfterContentInit(): void {
