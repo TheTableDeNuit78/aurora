@@ -1,72 +1,79 @@
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts
-index bad8ff72..16562601 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts
-@@ -3,10 +3,7 @@ import { By } from '@angular/platform-browser';
- import { TitleListsService } from '@iptvnator/portal/shared/data-access/title-lists';
- import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
- import { RuntimeCapabilitiesService } from '@iptvnator/services';
--import {
--    ContentHeroComponent,
--    TrailerDialogService,
--} from '@iptvnator/ui/components';
-+import { ContentHeroComponent } from '@iptvnator/ui/components';
- import { SerialDetailsComponent } from './serial-details.component';
- import {
-     configureSerialDetailsTestBed,
-@@ -109,7 +106,8 @@ describe('SerialDetailsComponent — its own row under Electron (H26 4-8)', () =
+diff --git a/apps/web-e2e/src/aurora-telephone-collections.e2e.ts b/apps/web-e2e/src/aurora-telephone-collections.e2e.ts
+index 2d75db59..a3fd457c 100644
+--- a/apps/web-e2e/src/aurora-telephone-collections.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-collections.e2e.ts
+@@ -193,9 +193,6 @@ test.describe('@telephone Historique et Favoris, téléphone tenu debout', () =>
+                 )
+             ).toBe(6);
+             expect(Math.round(etoile.y - affiche.y)).toBe(6);
+-            await page.screenshot({
+-                path: test.info().outputPath('tel-favoris-etoile.png'),
+-            });
+         });
      });
  });
+diff --git a/apps/web/src/app/entrance-first-frame.spec.ts b/apps/web/src/app/entrance-first-frame.spec.ts
+index f188570a..80637420 100644
+--- a/apps/web/src/app/entrance-first-frame.spec.ts
++++ b/apps/web/src/app/entrance-first-frame.spec.ts
+@@ -106,6 +106,8 @@ const MAY_BLUR: Record<string, string> = {
+         'the arrows of the one row under the mouse',
+     'series-playback-navigation-controls.component.scss blur(16px)':
+         'the player’s two buttons',
++    'unified-favorites-families-phone.scss blur(8px)':
++        'the star of a favourite on a phone, until it is measured',
+ };
+ /** The opening film plays by itself: no click before it. */
+ const NOT_AN_ANSWER = 'apps/web/src/app/intro/startup-intro.ts';
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.scss b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.scss
+index d802c399..cba5ca98 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.scss
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.scss
+@@ -112,12 +112,10 @@
+             display: none;
+         }
  
--describe('SerialDetailsComponent — « Liste » and « Bande-annonce »', () => {
-+/** Idea 122 (Hugo, 22 Dec 2026): the series goes in one of his lists. */
-+describe('SerialDetailsComponent — « Liste »', () => {
-     let fixture: ComponentFixture<SerialDetailsComponent>;
-     const stubs = createSerialDetailsStubs();
+-        // The lit star top right, in a 30px round (`.rond.mini.verre
++        // The lit star top right, in a 30px glass round (`.rond.mini.verre
+         // .actif`): 6px from the poster's edge (`.fav-affiche .rond`), the
+         // zone's 1px frame included, as the PC's 5px. 48px under the finger:
+-        // up to the poster's corner, the rest over the poster. Dark enough
+-        // without the mock-up's blur, made again per poster at each image of
+-        // a scroll: 4.5 to 1 over a white poster (0.55 gave 2.5).
++        // up to the poster's corner, the rest over the poster.
+         .content-card .content-card__fav-zone .content-card__fav {
+             @include touch-zone.sides(-6px -6px -14px -14px);
+             top: 5px;
+@@ -129,7 +127,8 @@
+             height: 30px;
+             border: 1px solid rgba(255, 255, 255, 0.2);
+             border-radius: 50%;
+-            background: rgba(12, 12, 18, 0.72);
++            background: rgba(12, 12, 18, 0.55);
++            backdrop-filter: blur(8px);
+         }
  
-@@ -121,7 +119,6 @@ describe('SerialDetailsComponent — « Liste » and « Bande-annonce »', () =>
- 
-     afterEach(() => fixture?.destroy());
- 
--    /** Idea 122 (Hugo, 22 Dec 2026): the series goes in one of his lists. */
-     it('puts the series in « À voir plus tard » at the click of « Liste »', async () => {
-         localStorage.clear();
-         fixture.detectChanges();
-@@ -158,37 +155,4 @@ describe('SerialDetailsComponent — « Liste » and « Bande-annonce »', () =>
-         ]);
-         localStorage.clear();
+         .content-card .content-card__fav-zone .content-card__fav mat-icon {
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.spec.ts
+index e7177926..8a784edf 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.spec.ts
+@@ -213,7 +213,7 @@ describe('UnifiedFavoritesFamiliesComponent — « Tout » on a phone held uprig
+         ).toContain('margin-top: 6px;');
      });
--
--    // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026).
--    it('makes the trailer ready once the pointer rests on its button', async () => {
--        stubs.selectedItem.update((item) => {
--            const series = item as { info: object };
--            return {
--                ...series,
--                info: { ...series.info, youtube_trailer: 'dQw4w9WgXcQ' },
--            };
--        });
--        fixture.detectChanges();
--        await fixture.whenStable();
--        fixture.detectChanges();
--        const prepare = jest
--            .spyOn(TestBed.inject(TrailerDialogService), 'prepare')
--            .mockImplementation();
--
--        (fixture.nativeElement as HTMLElement)
--            .querySelector('[data-testid="series-trailer"]')
--            ?.closest('app-detail-action-button')
--            ?.dispatchEvent(new Event('pointerenter'));
--        expect(prepare).not.toHaveBeenCalled();
--        await new Promise((resolve) => setTimeout(resolve, 200));
--
--        expect(prepare.mock.calls).toEqual([
--            [
--                {
--                    embedUrl: expect.stringContaining('dQw4w9WgXcQ'),
--                    title: 'Series One',
--                },
--            ],
--        ]);
--    });
- });
+ 
+-    it('draws the lit star in a dark 30px round without a blur, top right', () => {
++    it('draws the lit star in a 30px glass round, top right', () => {
+         const star = declarations(phone, '.content-card__fav');
+         expect(star).toContain('width: 30px;');
+         expect(star).toContain('border-radius: 50%;');
+@@ -221,8 +221,7 @@ describe('UnifiedFavoritesFamiliesComponent — « Tout » on a phone held uprig
+         expect(star).toContain('right: 5px;');
+         expect(star).toContain('bottom: auto;');
+         expect(star).toContain('left: auto;');
+-        expect(star).toContain('background: rgba(12, 12, 18, 0.72);');
+-        expect(star).not.toContain('backdrop-filter');
++        expect(star).toContain('backdrop-filter: blur(8px);');
+         expect(declarations(phone, '.content-card__fav mat-icon')).toContain(
+             'color: #f5b941;'
+         );

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.scss b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.scss
+index d802c39..16ecbc8 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.scss
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.scss
+@@ -130,6 +130,7 @@
+             border: 1px solid rgba(255, 255, 255, 0.2);
+             border-radius: 50%;
+             background: rgba(12, 12, 18, 0.72);
++            backdrop-filter: blur(8px);
+         }
+ 
+         .content-card .content-card__fav-zone .content-card__fav mat-icon {

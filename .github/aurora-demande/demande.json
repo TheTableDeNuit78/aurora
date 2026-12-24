@@ -1,29 +1,67 @@
 {
- "source": "bd1aaa301546b3d5699e34c2fee88bc73f37ccbe",
+ "source": "d3a34f325923fc5dc976fa5898e946960864665e",
  "lots": [
   "commit",
-  "annonce-serie.json"
+  "flous-2346.json",
+  "flous-2346-ecran.json"
  ],
  "base": "e9807074e5347af97652c5a941ba3f2038f1a715",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-collections.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "tel-favoris-etoile.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts"
+   "apps/web/src/app/entrance-first-frame.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.spec.ts"
   ],
   "fausses": [
    {
-    "id": "annonce-serie-debranchee",
+    "id": "flous-etoile",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts"
+     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.spec.ts"
     ],
-    "tombe": "makes the trailer ready once the pointer rests on its button",
-    "dit": ""
+    "tombe": "draws the lit star in a dark 30px round without a blur, top right",
+    "dit": "l’étoile des Favoris du téléphone refait son flou"
+   },
+   {
+    "id": "flous-grille",
+    "specs": [
+     "apps/web/src/app/entrance-first-frame.spec.ts"
+    ],
+    "tombe": "stands once on the screen, never on each card",
+    "dit": "les pastilles de Films et Séries refont leur flou"
+   },
+   {
+    "id": "flous-rangee",
+    "specs": [
+     "apps/web/src/app/entrance-first-frame.spec.ts"
+    ],
+    "tombe": "stands once on the screen, never on each card",
+    "dit": "les pastilles de l’Accueil refont leur flou"
+   },
+   {
+    "id": "flous-vu",
+    "specs": [
+     "apps/web/src/app/entrance-first-frame.spec.ts"
+    ],
+    "tombe": "stands once on the screen, never on each card",
+    "dit": "le rond « vu » refait son flou"
    }
   ],
   "formes": [
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts"
+   "apps/web-e2e/src/aurora-telephone-collections.e2e.ts",
+   "apps/web/src/app/entrance-first-frame.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.scss",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.spec.ts"
   ]
  }
 }
