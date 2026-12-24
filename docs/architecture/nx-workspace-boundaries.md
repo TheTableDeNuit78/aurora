@@ -398,8 +398,6 @@ off the launch path without changing the module-boundary rules.
 season requests do not pull their response handling into eager metadata imports.
 The shared root barrel retains its type only; Angular and TV consumers use the
 explicit entry for construction.
-`@iptvnator/shared/tmdb/people-and-platforms` holds what the search and the platforms'
-page ask, off the launch path the same way.
 
 `@iptvnator/shared/tmdb/matcher` likewise exposes the pure confidence matcher
 without re-exporting its runtime functions from the eager shared/services
@@ -427,12 +425,16 @@ not the library alias, is the dynamic-import target because
 project also loads dynamically.
 
 The lazy `/workspace` route is entered at every start, so the workspace shell
-follows the same rule: it imports `PlayingAnywhereService` from
-`@iptvnator/ui/playback/playing-anywhere` and re-exports the global
-favourites list from `@iptvnator/portal/shared/ui/global-favorites-list`.
-Either barrel puts the web player and its engines (hls.js, mpegts.js, Shaka)
-on the first route; a `no-restricted-imports` block in
-`eslint.config.mjs` keeps both barrels out of `libs/workspace/shell/feature`.
+follows the same rule and never imports the `@iptvnator/ui/playback` or
+`@iptvnator/portal/shared/ui` barrel. Either one puts the web player and its
+engines (hls.js, mpegts.js, Shaka) on the first route; a
+`no-restricted-imports` block in `eslint.config.mjs` keeps both out of
+`libs/workspace/shell/feature`. Its own barrel exports the shell alone, since
+the route opens all of it: the accounts' page has a path of its own,
+`@iptvnator/workspace/shell/feature/sources`. Even its file-level import of
+`@iptvnator/ui/playback/playing-streams` brought hls.js before the home page,
+through `@iptvnator/playback/util`. What the home page waits for is counted by
+`renderer.homeBytes` ([performance journeys](performance-journeys.md)).
 
 A barrel the initial path imports also costs code it never runs itself:
 code splitting places a module in the chunk shared by every entry point

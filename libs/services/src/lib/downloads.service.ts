@@ -2,7 +2,6 @@ import type { DownloadRecoveryResult } from '@iptvnator/shared/interfaces';
 import { computed, inject, Injectable, OnDestroy, signal } from '@angular/core';
 import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
 import type { ElectronBridgeDownloadStartResult } from '@iptvnator/shared/interfaces';
-import { playsInApp } from '@iptvnator/shared/interfaces';
 import { DownloadListLoadState } from './download-list-load-state';
 import { DownloadThroughputTracker } from './download-throughput-tracker';
 import { DownloadWaits } from './download-waits';
@@ -337,26 +336,6 @@ export class DownloadsService implements OnDestroy {
             return await window.electron.downloadsPlayFile(filePath);
         } catch (error) {
             console.error('[DownloadsService] Error playing file:', error);
-            return failed(error);
-        }
-    }
-
-    /**
-     * Idea 130: the address the app's own player reads a downloaded film at;
-     * without one, the reason (`File not found`), or a format left to the
-     * system's player.
-     */
-    async openDownloadHere(
-        filePath: string
-    ): Promise<{ success: boolean; error?: string; url?: string }> {
-        const open = window.electron?.downloadsOpenFileHere;
-        if (!open || !playsInApp(filePath)) {
-            return { success: false, error: 'Not played here' };
-        }
-        try {
-            return await open(filePath);
-        } catch (error) {
-            console.error('[DownloadsService] Error opening file:', error);
             return failed(error);
         }
     }

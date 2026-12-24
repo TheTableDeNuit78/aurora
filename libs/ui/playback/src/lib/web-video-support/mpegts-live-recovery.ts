@@ -7,11 +7,6 @@ import {
     MEDIA_RECOVERY_WINDOW_MS,
     REFUSED_SOURCE_MAX_ATTEMPTS,
 } from './hls-fatal-recovery';
-import type { PausedCut } from './paused-cut';
-import {
-    PlaceBeforeRestart,
-    type AskPlaceBeforeRestart,
-} from './place-before-restart';
 
 /**
  * What mpegts.js leaves to its host on a live channel (H26-5-1b).
@@ -135,13 +130,6 @@ export interface MpegTsLiveRecoveryOptions {
      * provider serves the same.
      */
     readonly onReconnecting?: () => void;
-    /**
-     * 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: asked before each try that
-     * opens the stream again ({@link PlaceBeforeRestart}).
-     */
-    readonly askPlace?: AskPlaceBeforeRestart | null;
-    /** A channel cut in pause waits for « Lecture » ({@link PausedCut}). */
-    readonly pausedCut?: PausedCut;
     readonly now?: () => number;
     readonly setTimer?: (callback: () => void, delayMs: number) => unknown;
     readonly clearTimer?: (handle: unknown) => void;
@@ -150,8 +138,7 @@ export interface MpegTsLiveRecoveryOptions {
 /**
  * One per channel, across the engines it creates: the host feeds it its
  * current engine's events and shows its failure panel only when
- * {@link handleError} returns false, or later when the `fail` it gave is
- * called: a restart taken in charge whose place turned out to be taken.
+ * {@link handleError} returns false.
  */
 export class MpegTsLiveRecovery {
     private played = false;
@@ -161,11 +148,8 @@ export class MpegTsLiveRecovery {
     private mediaRestarts: number[] = [];
     private timer: unknown = null;
     private disposed = false;
-    private readonly place: PlaceBeforeRestart;
 
-    constructor(private readonly options: MpegTsLiveRecoveryOptions) {
-        this.place = new PlaceBeforeRestart(options.askPlace);
-    }
+    constructor(private readonly options: MpegTsLiveRecoveryOptions) {}
 
     /** The engine parsed the stream's media: the provider sends the channel. */
     markPlaying(): void {
@@ -174,45 +158,22 @@ export class MpegTsLiveRecovery {
     }
 
     /** True when the error is taken in charge: no failure to show. */
-    handleError(
-        type: unknown,
-        details: unknown,
-        info: unknown,
-        fail: () => void = () => undefined
-    ): boolean {
-        return this.handle(
-            {
-                event: 'error',
-                type,
-                details,
-                httpStatus: readHttpStatus(info),
-            },
-            fail
-        );
+    handleError(type: unknown, details: unknown, info: unknown): boolean {
+        return this.handle({
+            event: 'error',
+            type,
+            details,
+            httpStatus: readHttpStatus(info),
+        });
     }
 
-    /**
-     * The provider closed the stream. True when the channel restarts; a
-     * channel that played and is closed for good fails, else its picture
-     * stays frozen with no message.
-     */
-    handleEnd(fail: () => void = () => undefined): boolean {
-        const restarts = this.handle({ event: 'end' }, fail);
-        if (
-            !restarts &&
-            !this.disposed &&
-            this.played &&
-            this.options.isLive()
-        ) {
-            fail();
-        }
-        return restarts;
+    /** The provider closed the stream. True when the channel restarts. */
+    handleEnd(): boolean {
+        return this.handle({ event: 'end' });
     }
 
     dispose(): void {
         this.disposed = true;
-        this.place.drop();
-        this.options.pausedCut?.drop();
         if (this.timer !== null) {
             this.clearTimer(this.timer);
             this.timer = null;
@@ -223,14 +184,13 @@ export class MpegTsLiveRecovery {
         event: Pick<
             MpegTsLiveRecoveryInput,
             'event' | 'type' | 'details' | 'httpStatus'
-        >,
-        fail: () => void
+        >
     ): boolean {
         if (this.disposed) {
             return false;
         }
-        if (this.timer !== null || this.place.inCharge) {
-            // A restart is already on its way, or its place is taken.
+        if (this.timer !== null) {
+            // A restart is already on its way.
             return true;
         }
         const now = this.now();
@@ -257,9 +217,6 @@ export class MpegTsLiveRecovery {
         if (action.kind === 'give-up') {
             return false;
         }
-        if (this.waitsForPlay(event, fail)) {
-            return true;
-        }
         const media = event.type === MEDIA_ERROR;
         if (media) {
             this.mediaRestarts.push(now);
@@ -268,48 +225,17 @@ export class MpegTsLiveRecovery {
         }
         this.timer = this.setTimer(() => {
             this.timer = null;
-            // Paused since: here, or during the question.
-            if (this.disposed || this.waitsForPlay(event, fail)) {
+            if (this.disposed) {
                 return;
             }
-            // Before the question: a try put off is not a stream that held.
+            this.restartedAt = this.now();
             this.playedSinceRestart = false;
-            const restart = () => {
-                if (this.waitsForPlay(event, fail)) return;
-                this.restartedAt = this.now();
-                this.options.restart();
-            };
-            // A media error lost no connection: its place is still ours.
-            if (media) {
-                restart();
-                return;
-            }
-            this.place.before({
-                restart,
-                tryLater: () => this.handle(event, fail),
-                fail,
-            });
+            this.options.restart();
         }, action.delayMs);
         // After the timer: a host that moves to another address at once
         // disposes this recovery, and its restart with it.
         if (!media) this.options.onReconnecting?.();
         return true;
-    }
-
-    /**
-     * True for a channel in pause: « Lecture » takes this event in charge, as
-     * if it had just come.
-     */
-    private waitsForPlay(
-        event: Parameters<MpegTsLiveRecovery['handle']>[0],
-        fail: () => void
-    ): boolean {
-        const waits =
-            this.options.pausedCut?.holds(() => {
-                if (!this.handle(event, fail)) fail();
-            }, event.type !== MEDIA_ERROR) ?? false;
-        if (waits) this.attempts = 0;
-        return waits;
     }
 
     private now(): number {

@@ -38,13 +38,11 @@ import { BehaviorSubject, NEVER, type Observable, Subject } from 'rxjs';
 import { DownloadLibraryNavigationService } from './download-library-navigation.service';
 import type { DownloadActionResult } from './download-actions';
 import { DownloadManagerActionsService } from './download-manager-actions.service';
-import { DownloadRelocationActionsService } from './download-relocation-actions.service';
 import type { DownloadSeriesCardViewModel } from './download-manager.viewmodel';
 import { DownloadsComponent } from './downloads.component';
 import { LIBRARY_RESCAN_MIN_MS } from './library/library-rescan';
 import { deferred, download } from './testing/download-item.fixture';
 import { registerOpeningCases } from './testing/downloads-opening.cases';
-import { registerRelocationCases } from './testing/downloads-relocation.cases';
 import type { ThroughputPanelData } from './throughput/download-throughput-panel.component';
 
 interface ConfirmConfig {
@@ -103,7 +101,6 @@ describe('DownloadsComponent', () => {
     let dialogClosed: Subject<void>;
     let dialogActionUnsubscribe: jest.Mock;
     let dialogSetInput: jest.Mock;
-    let dialogClose: jest.Mock;
     let downloadsService: {
         readonly downloads: typeof downloads;
         readonly downloadFolder: ReturnType<typeof signal<string>>;
@@ -177,7 +174,6 @@ describe('DownloadsComponent', () => {
         dialogClosed = new Subject<void>();
         dialogActionUnsubscribe = jest.fn();
         dialogSetInput = jest.fn();
-        dialogClose = jest.fn();
         dialogActionListener = undefined;
         snackBar = { open: jest.fn() };
         navigation = {
@@ -204,7 +200,6 @@ describe('DownloadsComponent', () => {
                         ),
                     },
                 },
-                close: dialogClose,
                 afterClosed: () => dialogClosed.asObservable(),
             })),
         };
@@ -298,7 +293,6 @@ describe('DownloadsComponent', () => {
                             useFactory: () => listSearch,
                         },
                         DownloadManagerActionsService,
-                        DownloadRelocationActionsService,
                     ],
                 },
             })
@@ -489,7 +483,9 @@ describe('DownloadsComponent', () => {
         ).toBe('/Downloads');
         expect(byTestId('downloads-folder')?.title).toBe(folder);
 
-        byTestId('downloads-change-folder')?.click();
+        fixture.nativeElement
+            .querySelector('[data-test-id="downloads-change-folder"]')
+            .click();
         expect(downloadsService.selectFolder).toHaveBeenCalledTimes(1);
     });
 
@@ -1150,7 +1146,7 @@ describe('DownloadsComponent', () => {
             success: false,
         });
         downloadsService.loadDownloads.mockReturnValueOnce(reload.promise);
-        const item = download(17, { filePath: '/downloads/17.avi' });
+        const item = download(17);
 
         const action = component.runAction({ type: 'play', item });
         await Promise.resolve();
@@ -1164,6 +1160,22 @@ describe('DownloadsComponent', () => {
         await expect(action).resolves.toBe('file-missing');
 
         expect(component.pendingIds().has(17)).toBe(false);
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'File not found',
+            undefined,
+            expect.objectContaining({ duration: 3000 })
+        );
+    });
+
+    it('reports a missing file path as a typed file-missing result', async () => {
+        await expect(
+            component.runAction({
+                type: 'reveal',
+                item: download(18, { filePath: undefined }),
+            })
+        ).resolves.toBe('file-missing');
+
+        expect(downloadsService.revealFile).not.toHaveBeenCalled();
         expect(snackBar.open).toHaveBeenCalledWith(
             'File not found',
             undefined,
@@ -1212,23 +1224,9 @@ describe('DownloadsComponent', () => {
             ([name]) => name === 'members'
         )?.[1] as (() => readonly DownloadItem[]) | undefined;
         expect(membersInput?.()).toEqual([item]);
-        // Idea 130: its sheet plays it, not under the dialog; Windows takes
-        // what the app does not read, the dialog kept.
-        expect(router.navigate).toHaveBeenCalledWith(
-            ['11'],
-            expect.objectContaining({
-                state: expect.objectContaining({ playOnArrival: true }),
-            })
-        );
-        expect(dialogClose).toHaveBeenCalledTimes(1);
-        expect(downloadsService.playDownload).not.toHaveBeenCalled();
-        const unread = { ...item, filePath: '/downloads/11.avi' };
-        dialogActionListener?.({ type: 'play', item: unread });
-        await fixture.whenStable();
         expect(downloadsService.playDownload).toHaveBeenCalledWith(
-            unread.filePath
+            item.filePath
         );
-        expect(dialogClose).toHaveBeenCalledTimes(1);
 
         downloads.set([]);
         expect(membersInput?.()).toEqual([]);
@@ -1237,7 +1235,7 @@ describe('DownloadsComponent', () => {
         expect(dialogActionUnsubscribe).toHaveBeenCalledTimes(1);
     });
 
-    const suite = () => ({
+    registerOpeningCases(() => ({
         fixture,
         component,
         downloads,
@@ -1248,9 +1246,7 @@ describe('DownloadsComponent', () => {
         activatedRoute,
         routeParams,
         queryParams,
-    });
-    registerOpeningCases(suite);
-    registerRelocationCases(suite);
+    }));
 
     it('renders one scroll owner with fixed controls and the two lists of rows', () => {
         downloads.set([download(14, { status: 'downloading' }), download(15)]);

@@ -1,33 +1,19 @@
 import type { Signal } from '@angular/core';
-import type {
-    DashboardRailKey,
-    DashboardRailsSettings,
-} from '@iptvnator/shared/interfaces';
-import {
-    createRailSkeletonGates,
-    DASHBOARD_RAIL_SKELETON_GRACE_MS,
-} from './dashboard-skeleton-grace';
+import type { DashboardRailsSettings } from '@iptvnator/shared/interfaces';
+import { createRailSkeletonGates } from './dashboard-skeleton-grace';
 
 type Count = () => { readonly length: number };
 
 /**
  * What the dashboard exposes for skeleton decisions; the rails component
- * satisfies it structurally, so the conditions live here rather than in that
- * (already oversized) component.
+ * satisfies it structurally, so the rail order and conditions live here
+ * rather than in that (already oversized) component.
  */
 export interface DashboardRailSkeletonHost {
     readonly dashboardRails: () => DashboardRailsSettings;
-    readonly railOrder: () => readonly DashboardRailKey[];
-    /** The rail the « recent content » skeleton waits for. */
-    readonly recentContentRail: () => DashboardRailKey;
     readonly continueWatchingCards: Count;
     readonly liveFavoriteCards: Count;
     readonly recentLiveCards: Count;
-    /** Idea 77; both already follow the row's own setting. */
-    readonly upcoming: {
-        readonly cards: Count;
-        readonly expected: () => boolean;
-    };
     readonly favoriteMoviesAndSeriesCards: Count;
     readonly xtreamRecentlyAddedCards: Count;
     readonly recommendationCards: Count;
@@ -42,29 +28,30 @@ export interface DashboardRailSkeletonHost {
     readonly trendingService: { readonly loading: () => boolean };
 }
 
-export type DashboardRailSkeletonKey = DashboardRailKey | 'recentContent';
+export type DashboardRailSkeletonKey =
+    | 'continueWatching'
+    | 'liveFavorites'
+    | 'recentLive'
+    | 'favoriteVod'
+    | 'recentContent'
+    | 'xtreamRecentlyAdded'
+    | 'tmdbRecommendations'
+    | 'tmdbTrending';
 
 /**
- * Skeleton gates for the dashboard rails; the no-skeleton-above-visible-cards
- * rule reads the page's own order (idea 195), where « recent content » stands
- * just above the rail it waits for. Rails without their own skeleton are
- * listed with `loading: false` so they still count as "rendered below" for
- * the rails above them. Must be created in an injection context.
+ * Skeleton gates for the dashboard rails, listed in template order (the
+ * no-skeleton-above-visible-cards rule depends on it). Rails without their
+ * own skeleton are listed with `loading: false` so they still count as
+ * "rendered below" for the rails above them. Must be created in an
+ * injection context.
  */
 export function createDashboardRailSkeletons(
     host: DashboardRailSkeletonHost
 ): Record<DashboardRailSkeletonKey, Signal<boolean>> {
     const rails = () => host.dashboardRails();
     const none = () => false;
-    const order = (): readonly DashboardRailSkeletonKey[] => {
-        const keys: DashboardRailSkeletonKey[] = [...host.railOrder()];
-        keys.splice(keys.indexOf(host.recentContentRail()), 0, 'recentContent');
-        return keys;
-    };
 
-    const entries: Parameters<
-        typeof createRailSkeletonGates<DashboardRailSkeletonKey>
-    >[0] = [
+    return createRailSkeletonGates<DashboardRailSkeletonKey>([
         [
             'continueWatching',
             {
@@ -72,26 +59,6 @@ export function createDashboardRailSkeletons(
                 rendered: () =>
                     rails().continueWatching &&
                     host.continueWatchingCards().length > 0,
-            },
-        ],
-        [
-            'recentlyWatchedLive',
-            {
-                loading: none,
-                rendered: () =>
-                    rails().recentlyWatchedLive &&
-                    host.recentLiveCards().length > 0,
-            },
-        ],
-        [
-            'recentContent',
-            { loading: () => host.showRecentContentSkeleton(), rendered: none },
-        ],
-        [
-            'upcomingEpisodes',
-            {
-                loading: () => host.upcoming.expected(),
-                rendered: () => host.upcoming.cards().length > 0,
             },
         ],
         [
@@ -105,13 +72,26 @@ export function createDashboardRailSkeletons(
             },
         ],
         [
-            'favoriteMoviesAndSeries',
+            'recentLive',
+            {
+                loading: none,
+                rendered: () =>
+                    rails().recentlyWatchedLive &&
+                    host.recentLiveCards().length > 0,
+            },
+        ],
+        [
+            'favoriteVod',
             {
                 loading: none,
                 rendered: () =>
                     rails().favoriteMoviesAndSeries &&
                     host.favoriteMoviesAndSeriesCards().length > 0,
             },
+        ],
+        [
+            'recentContent',
+            { loading: () => host.showRecentContentSkeleton(), rendered: none },
         ],
         [
             'xtreamRecentlyAdded',
@@ -145,10 +125,5 @@ export function createDashboardRailSkeletons(
                     rails().tmdbTrending && host.trendingCards().length > 0,
             },
         ],
-    ];
-    return createRailSkeletonGates(
-        entries,
-        DASHBOARD_RAIL_SKELETON_GRACE_MS,
-        order
-    );
+    ]);
 }

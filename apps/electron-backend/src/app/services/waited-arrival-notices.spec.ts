@@ -1,6 +1,4 @@
 import {
-    DOWNLOAD_NOTICE_CLICKED,
-    DOWNLOAD_NOTICE_SHOW,
     WAITED_ARRIVAL_NOTICE_CLICKED,
     WAITED_ARRIVAL_NOTICE_CLOSE,
     WAITED_ARRIVAL_NOTICE_SHOW,
@@ -9,7 +7,6 @@ import { ipcMain, Notification } from 'electron';
 import {
     declareAppArguments,
     inFrontOfHim,
-    noticeActions,
     noticeIconFile,
     noticeText,
     registerWaitedArrivalNotices,
@@ -32,11 +29,6 @@ jest.mock('electron', () => ({
     }),
 }));
 
-// Aurora's id is never declared to the real Windows from here.
-jest.mock('node:child_process', () => ({
-    execFile: jest.fn((_file, _args, _options, done) => done(null)),
-}));
-
 const DUNE = {
     title: 'Arrivé : Dune',
     body: 'Tu l’attendais : « dune ». Clique pour le voir.',
@@ -50,14 +42,9 @@ class FakeWindow implements NoticeWindow {
     focused = true;
     readonly calls: string[] = [];
     readonly sent: string[] = [];
-    /** What went with each of them. */
-    readonly told: unknown[][] = [];
     readonly webContents = {
         isDestroyed: () => this.destroyed,
-        send: (channel: string, ...args: unknown[]) => {
-            this.sent.push(channel);
-            this.told.push(args);
-        },
+        send: (channel: string) => this.sent.push(channel),
     };
     isDestroyed = () => this.destroyed;
     isVisible = () => this.visible;
@@ -332,85 +319,6 @@ describe('WaitedArrivalNotices', () => {
     });
 });
 
-/** Idea 150: the end of the downloads, with buttons. */
-describe('its buttons', () => {
-    const FILM = {
-        title: 'Ton film est téléchargé',
-        body: 'Dune',
-        actions: [
-            { label: 'Regarder', front: true },
-            { label: 'Ouvrir le dossier', front: false },
-        ],
-    };
-
-    /** Shown while he is away, on the downloads' own channel. */
-    async function showFilm(notice: unknown = FILM) {
-        const { win, deps, created } = setup();
-        const notices = new WaitedArrivalNotices(deps, DOWNLOAD_NOTICE_CLICKED);
-        Object.assign(win as FakeWindow, { visible: false });
-        await notices.show(notice);
-        return { win: win as FakeWindow, deps, created };
-    }
-
-    it('gives them to Windows, and none to a notice without any', async () => {
-        const { created } = await showFilm();
-        expect(created[0].options).toEqual({
-            title: 'Ton film est téléchargé',
-            body: 'Dune',
-            icon: 'C:/profil/notifications/aurora.png',
-            actions: [
-                { type: 'button', text: 'Regarder' },
-                { type: 'button', text: 'Ouvrir le dossier' },
-            ],
-        });
-
-        const plain = await showFilm(DUNE);
-        expect(plain.created[0].options).not.toHaveProperty('actions');
-        expect(plain.created[0].listeners.has('action')).toBe(false);
-    });
-
-    it('says which one was pressed, and brings the window back only for the one that needs it', async () => {
-        const watched = await showFilm();
-        watched.created[0].emit('action', { actionIndex: 0 });
-        expect(watched.win.calls).toEqual(['show', 'focus']);
-        expect(watched.win.sent).toEqual([DOWNLOAD_NOTICE_CLICKED]);
-        expect(watched.win.told).toEqual([[0]]);
-
-        const found = await showFilm();
-        found.created[0].emit('action', { actionIndex: 1 });
-        expect(found.win.calls).toEqual([]);
-        expect(found.win.told).toEqual([[1]]);
-
-        const beside = await showFilm();
-        beside.created[0].emit('click');
-        expect(beside.win.calls).toEqual(['show', 'focus']);
-        expect(beside.win.told).toEqual([[null]]);
-    });
-
-    it('keeps two at most, each with a word of its own', () => {
-        expect(noticeActions(FILM)).toEqual(FILM.actions);
-        expect(
-            noticeActions({
-                actions: [
-                    null,
-                    { label: ' ' },
-                    { label: 3, front: true },
-                    { label: 'x'.repeat(301) },
-                    { label: 'Voir' },
-                    { label: 'Réessayer', front: 'yes' },
-                    { label: 'Fermer' },
-                ],
-            })
-        ).toEqual([
-            { label: 'Voir', front: false },
-            { label: 'Réessayer', front: false },
-        ]);
-        for (const none of [null, 'x', {}, { actions: 'Voir' }]) {
-            expect(noticeActions(none)).toEqual([]);
-        }
-    });
-});
-
 describe('declareAppArguments', () => {
     it('declares Aurora’s name and icon under its id, for the user only', () => {
         const key = 'HKCU\\Software\\Classes\\AppUserModelId\\com.hugo.aurora';
@@ -493,7 +401,6 @@ describe('registerWaitedArrivalNotices', () => {
         expect(notices).toBeNull();
         expect(await handler(WAITED_ARRIVAL_NOTICE_SHOW)({}, DUNE)).toBe(false);
         expect(handler(WAITED_ARRIVAL_NOTICE_CLOSE)({})).toBeUndefined();
-        expect(await handler(DOWNLOAD_NOTICE_SHOW)({}, DUNE)).toBe(false);
         expect(Notification).not.toHaveBeenCalled();
     });
 
@@ -504,46 +411,13 @@ describe('registerWaitedArrivalNotices', () => {
         expect(await handler(WAITED_ARRIVAL_NOTICE_SHOW)({}, DUNE)).toBe(false);
     });
 
-    it('serves its commands on Windows', () => {
+    it('serves both commands on Windows', () => {
         const notices = registerWaitedArrivalNotices(() => null, 'win32', {});
 
         expect(notices).toBeInstanceOf(WaitedArrivalNotices);
         expect(handle.mock.calls.map(([name]) => name)).toEqual([
             WAITED_ARRIVAL_NOTICE_SHOW,
             WAITED_ARRIVAL_NOTICE_CLOSE,
-            DOWNLOAD_NOTICE_SHOW,
-        ]);
-    });
-
-    it('keeps the arrivals’ notification and the downloads’ apart, each with its own click', async () => {
-        const win = new FakeWindow();
-        win.visible = false;
-        const created: FakeNotice[] = [];
-        (Notification as unknown as jest.Mock).mockImplementation((options) => {
-            const notice = new FakeNotice(options);
-            created.push(notice);
-            return notice;
-        });
-        registerWaitedArrivalNotices(
-            () => win as unknown as Electron.BrowserWindow,
-            'win32',
-            {}
-        );
-
-        expect(await handler(WAITED_ARRIVAL_NOTICE_SHOW)({}, DUNE)).toBe(true);
-        expect(
-            await handler(DOWNLOAD_NOTICE_SHOW)(
-                {},
-                { title: 'Le téléchargement a échoué', body: 'Alien' }
-            )
-        ).toBe(true);
-
-        expect(created.map(({ closed }) => closed)).toEqual([0, 0]);
-        created[1].emit('click');
-        created[0].emit('click');
-        expect(win.sent).toEqual([
-            DOWNLOAD_NOTICE_CLICKED,
-            WAITED_ARRIVAL_NOTICE_CLICKED,
         ]);
     });
 });

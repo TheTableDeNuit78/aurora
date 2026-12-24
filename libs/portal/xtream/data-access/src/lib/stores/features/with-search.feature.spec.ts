@@ -190,7 +190,6 @@ describe('withSearch results and errors', () => {
             term: 'news',
             types: ['live'],
             excludeHidden: true,
-            nearly: true,
         };
         // The answer it had goes with the failure: nothing left to hold.
         await store.searchContent(search);
@@ -207,7 +206,6 @@ describe('withSearch results and errors', () => {
             'playlist-1',
             'news',
             ['live'],
-            true,
             true
         );
         expect(store.searchError()).toBe(false);
@@ -286,29 +284,6 @@ describe('withSearch results and errors', () => {
         expect(prepareSearch.mock.calls).toEqual([['playlist-1']]);
         expect(searchContent).not.toHaveBeenCalled();
     });
-
-    // Idea 117: the source ranks what two letters find (the database its
-    // French names among them, the web's in `pwa-title-search`).
-    it.each([false, true])(
-        'shows what two letters find as the source ranked it (database: %s)',
-        async (database) => {
-            jest.spyOn(
-                TestBed.inject(RuntimeCapabilitiesService),
-                'supportsXtreamSqliteDataSource',
-                'get'
-            ).mockReturnValue(database);
-            const ranked = [
-                { xtream_id: 1, name: 'FR - Jobs (2013)' },
-                { xtream_id: 2, name: 'FR - Le Fils à Jo (2010)' },
-                { xtream_id: 3, title: 'FR - Jo (1972)' },
-            ];
-            searchContent.mockResolvedValue(ranked);
-
-            await store.searchContent('jo', ['movie']);
-
-            expect(store.searchResults()).toEqual(ranked);
-        }
-    );
 
     it('clears a previous error when the query is cleared', async () => {
         searchContent.mockRejectedValueOnce(new Error('offline'));

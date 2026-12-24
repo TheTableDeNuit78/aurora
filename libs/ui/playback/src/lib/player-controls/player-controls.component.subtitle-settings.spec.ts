@@ -80,7 +80,6 @@ describe('PlayerControlsComponent subtitle settings', () => {
                 PLAYER: {
                     SUBTITLES: 'Subtitles',
                     SUBTITLES_OFF: 'Off',
-                    SUBTITLES_PICTURE: 'as pictures',
                     LOAD_SUBTITLE_FILE: 'Load subtitle file…',
                     FILM_SUBTITLES: 'Film subtitles',
                     FILM_SUBTITLES_LOADING: "Looking for the film's subtitles…",
@@ -346,7 +345,7 @@ describe('PlayerControlsComponent subtitle settings', () => {
         expect(checked()).toEqual(['23.976']);
     });
 
-    it('offers « Dialogue only » with the delay, and turns it on then off, the size kept, never for pictures (idea 18)', () => {
+    it('offers « Dialogue only » with the delay, and turns it on then off, the size kept (idea 18)', () => {
         const button = () =>
             query(
                 '[data-test-id="player-controls-subtitle-dialogue-only"]'
@@ -385,19 +384,6 @@ describe('PlayerControlsComponent subtitle settings', () => {
         expect(button().getAttribute('aria-pressed')).toBe('true');
         button().click();
         expect(fake.commands.setSubtitleStyle).toHaveBeenLastCalledWith(size);
-
-        // Pictures hold no words to leave out; their delay stays.
-        setState({
-            subtitleTracks: [
-                { id: 0, label: 'French', selected: true, picture: true },
-            ],
-            subtitlesEnabled: true,
-        });
-        fixture.detectChanges();
-        expect(
-            query('[data-test-id="player-controls-subtitle-delay"]')
-        ).not.toBeNull();
-        expect(button()).toBeNull();
     });
 
     it('applies size and color presets through setSubtitleStyle', () => {
@@ -433,47 +419,6 @@ describe('PlayerControlsComponent subtitle settings', () => {
             sizePercent: 100,
             color: '#ffe94f',
         });
-    });
-
-    it('says which subtitles are pictures (idea 17), with no size nor colour while one shows', () => {
-        setCapabilities({ subtitles: true, subtitleStyle: true });
-        const show = (picture: boolean) => {
-            setState({
-                subtitleTracks: [
-                    { id: 0, label: 'French', selected: !picture },
-                    {
-                        id: 1,
-                        label: 'French',
-                        selected: picture,
-                        picture: true,
-                    },
-                ],
-                subtitlesEnabled: true,
-                filmSubtitleLines: [
-                    { id: 2, label: 'German', selected: false, picture: true },
-                ],
-            });
-            fixture.detectChanges();
-        };
-        show(false);
-        openSubtitleMenu();
-        const style = () =>
-            query('[data-test-id="player-controls-subtitle-style"]');
-        expect(
-            Array.from(
-                query(
-                    '[data-test-id="player-settings-subtitles"]'
-                )?.querySelectorAll('.player-settings__option span') ?? []
-            ).map((name) => name.textContent?.replace(/\s+/g, ' ').trim())
-        ).toEqual([
-            'Off',
-            'French',
-            'French · as pictures',
-            'German · as pictures',
-        ]);
-        expect(style()).not.toBeNull();
-        show(true);
-        expect(style()).toBeNull();
     });
 
     it('guards the new commands behind their capabilities', () => {

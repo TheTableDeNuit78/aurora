@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { BACKUP_STOPPED } from '@iptvnator/workspace/shell/util';
 import { NEVER, of } from 'rxjs';
 import { TOUCH_PHONE_MEDIA } from '../../services/helpers/touch-phone';
 import type {
@@ -85,38 +84,6 @@ describe('WorkspaceShellRailComponent', () => {
                 'a[href="/workspace/settings"]'
             )
         ).toHaveLength(1);
-    });
-
-    // Idea 166: said by the bar until the Firebase backup runs again.
-    it('puts a dot on the wheel while the backup is stopped, says so and opens its page', () => {
-        const stopped = TestBed.inject(BACKUP_STOPPED);
-        const wheel = () => {
-            fixture.detectChanges();
-            const link: HTMLAnchorElement = fixture.nativeElement.querySelector(
-                '[data-test-id="bar-settings"]'
-            );
-            return {
-                dot: !!link.querySelector('[data-test-id="bar-settings-dot"]'),
-                href: link.getAttribute('href'),
-                label: link.getAttribute('aria-label'),
-            };
-        };
-        const usual = {
-            dot: false,
-            href: '/workspace/settings',
-            label: 'WORKSPACE.SHELL.OPEN_SETTINGS',
-        };
-        expect(wheel()).toEqual(usual);
-
-        stopped.set('sign-in');
-        expect(wheel()).toEqual({
-            dot: true,
-            href: '/workspace/settings/backup',
-            label: 'WORKSPACE.SHELL.BAR.SETTINGS_BACKUP_STOPPED',
-        });
-
-        stopped.set(null);
-        expect(wheel()).toEqual(usual);
     });
 
     // 3B-BIENVENUE-MAQUETTE (18): with no account, a greyed tab has no link,

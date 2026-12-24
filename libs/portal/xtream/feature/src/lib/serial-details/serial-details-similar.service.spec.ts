@@ -12,7 +12,6 @@ import {
     normalizeTitleKeys,
     type TmdbRecommendation,
 } from '@iptvnator/shared/interfaces';
-import { provideXtreamAccounts } from '../other-accounts-similar.testing';
 import type { SimilarLeaveOut } from '../vod-details/vod-details-similar.service';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
 import { SerialDetailsSimilarService } from './serial-details-similar.service';
@@ -53,14 +52,10 @@ function inPortal(title: string, xtreamId: number): CrossPortalSimilarItem {
 describe('SerialDetailsSimilarService', () => {
     afterEach(() => localStorage.clear());
 
-    const setUp = (
-        leaveOut?: SimilarLeaveOut,
-        accounts: string[] = ['pl-1', 'pl-2']
-    ) => {
+    const setUp = (leaveOut?: SimilarLeaveOut) => {
         TestBed.configureTestingModule({
             providers: [
                 SerialDetailsSimilarService,
-                provideXtreamAccounts(...accounts),
                 {
                     provide: XtreamStore,
                     useValue: {
@@ -119,18 +114,6 @@ describe('SerialDetailsSimilarService', () => {
             'The Lone Gunmen',
             'Narcos',
         ]);
-    });
-
-    it('asks no other account when this one is the only one', async () => {
-        const service = setUp(undefined, ['pl-1']);
-        const asked = jest.spyOn(
-            TestBed.inject(CrossPortalSimilarService),
-            'matchRecommendations'
-        );
-        await settle();
-
-        expect(asked).not.toHaveBeenCalled();
-        expect(service.similarItems().map((item) => item.id)).toEqual([2, 5]);
     });
 
     it('leaves out what the creator row shows, here and in the other accounts', async () => {

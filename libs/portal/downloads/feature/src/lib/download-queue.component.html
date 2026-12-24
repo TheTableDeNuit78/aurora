@@ -137,9 +137,6 @@
                                 ) {
                                     <span
                                         class="download-queue__error"
-                                        [class.is-waiting]="
-                                            row.item.status === 'queued'
-                                        "
                                         [attr.title]="error"
                                     >
                                         {{ failureText(row.item, error) }}
@@ -186,28 +183,6 @@
                                         | translate
                                 }}
                             </span>
-                            @if (canFindFile()) {
-                                <button
-                                    type="button"
-                                    class="download-queue__btn"
-                                    data-test-action="find-file"
-                                    [disabled]="isPending(row.item.id)"
-                                    [attr.aria-label]="
-                                        'DOWNLOADS.FIND_FILE.ARIA'
-                                            | translate
-                                                : { title: row.item.title }
-                                    "
-                                    (click)="findRequested.emit(row.item)"
-                                >
-                                    <mat-icon
-                                        aria-hidden="true"
-                                        svgIcon="search"
-                                    />
-                                    {{
-                                        'DOWNLOADS.FIND_FILE.ACTION' | translate
-                                    }}
-                                </button>
-                            }
                             <button
                                 type="button"
                                 class="download-queue__btn download-queue__recover"

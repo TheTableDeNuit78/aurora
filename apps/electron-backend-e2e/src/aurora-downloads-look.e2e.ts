@@ -1,6 +1,3 @@
-import { copyFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import type { Page } from '@playwright/test';
 import {
     addXtreamPortal,
@@ -13,11 +10,7 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import {
-    failDownloads,
-    seedDownloadStyles,
-    styleDownloads,
-} from './downloads-style.fixture';
+import { failDownloads, seedDownloadStyles } from './downloads-style.fixture';
 import { chooseDownloadsTab } from './downloads-disk.helpers';
 import { openDownloads } from './workspace-bar.helpers';
 
@@ -220,19 +213,8 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
                             '.download-queue__actions'
                         ).getBoundingClientRect();
                         const rowStyle = getComputedStyle(row);
-                        const buttons = Array.from(
-                            row.querySelectorAll(
-                                '.download-queue__missing, .download-queue__btn'
-                            ),
-                            (button) => button.getBoundingClientRect()
-                        );
                         return {
                             titleWhole: title.scrollWidth <= title.clientWidth,
-                            buttonsLines: buttons.filter(
-                                (button, index) =>
-                                    index === 0 ||
-                                    button.top >= buttons[index - 1].bottom
-                            ).length,
                             bytesLines: Math.round(
                                 bytes.getBoundingClientRect().height /
                                     parseFloat(
@@ -252,20 +234,13 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
                 titleWhole: true,
                 bytesLines: 1,
                 buttonsUnder: false,
-                buttonsLines: 1,
                 buttonsRight: 0,
             };
 
-            // Room enough: the old row, as it was. Since idea 145 and its
-            // « Retrouver… », it takes a row as wide as the page: the list has
-            // one column up to 1235 px, and its narrowest two just after.
-            await page.setViewportSize({ width: 1200, height: 900 });
-            const findFile = page
-                .getByTestId('download-queue-item-4')
-                .locator('[data-test-action="find-file"]');
-            await expect(findFile).toContainText('Retrouver…');
+            // Room enough: the old row, as it was.
+            await page.setViewportSize({ width: 1600, height: 900 });
             expect(await layout(4)).toEqual(oneLine);
-            for (const width of [1600, 1366, 1240, 1280]) {
+            for (const width of [1366, 1280]) {
                 await page.setViewportSize({ width, height: 900 });
                 expect(await layout(4), `${width} px`).toEqual({
                     ...oneLine,
@@ -280,20 +255,6 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
                 animations: 'disabled',
                 path: test.info().outputPath('telechargements-1280.png'),
             });
-
-            // Words too long for the row (another language): the buttons take
-            // a second line, never the room past the row.
-            await findFile.evaluate((button) =>
-                button.append(' this file again, wherever it went')
-            );
-            await expect
-                .poll(() => layout(4))
-                .toEqual({
-                    ...oneLine,
-                    buttonsUnder: true,
-                    buttonsLines: 2,
-                });
-            await findFile.evaluate((button) => button.lastChild?.remove());
         });
 
         // Hugo, 29 Nov 2026 at 19:29 (his capture of 19:26): « Retirer du
@@ -384,7 +345,7 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
                     .getByTestId(`download-queue-item-${id}`)
                     .locator('.download-queue__error');
             await expect(failure(1)).toHaveText(
-                /^\s*La connexion s’est coupée avant la fin\. Nouvel essai à \d\d:\d\d\.\s*$/
+                /^La connexion s’est coupée avant la fin\. Nouvel essai à \d\d:\d\d\.$/
             );
             await expect(failure(2)).toHaveText(
                 'Ton fournisseur ne trouve pas ce fichier. Réessaie plus tard.'
@@ -392,7 +353,7 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
             const retryAll = page.getByTestId('downloads-retry-all');
             await expect(retryAll).toHaveText('Tout réessayer');
             // The button beside the title does not push the list down.
-            await expect.poll(gap).toBeCloseTo(before, 0);
+            expect(await gap()).toBeCloseTo(before, 0);
             await page.screenshot({
                 animations: 'disabled',
                 path: test.info().outputPath('telechargements-rates.png'),
@@ -402,43 +363,6 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
             await expect
                 .poll(async () => (await tried()).sort())
                 .toEqual([1, 2, 3]);
-        });
-
-        // 3R-TELECHARGEMENT-COUPE-REPREND-LA-PLACE-F1: somebody reads from
-        // the account, so the download waits: it has not failed.
-        await test.step('a download that waits for the account’s place says so, in the color of a wait', async () => {
-            await app.electronApp.evaluate(
-                ({ BrowserWindow, ipcMain }, downloads) => {
-                    ipcMain.removeHandler('DOWNLOADS_GET_LIST');
-                    ipcMain.handle('DOWNLOADS_GET_LIST', () => downloads);
-                    for (const window of BrowserWindow.getAllWindows()) {
-                        window.webContents.send('DOWNLOADS_UPDATE_EVENT');
-                    }
-                },
-                styleDownloads.map((item) =>
-                    item.id === 1
-                        ? {
-                              ...item,
-                              status: 'queued' as const,
-                              errorMessage:
-                                  'DOWNLOAD_WAITS_FOR_PLACE: The account is in use, it then starts on its own',
-                          }
-                        : item
-                )
-            );
-            const waiting = page.getByTestId('download-queue-item-1');
-            await expect(
-                waiting.locator('.download-queue__status')
-            ).toContainText('En file');
-            const said = waiting.locator('.download-queue__error');
-            await expect(said).toHaveText(
-                'Ton compte est occupé, ou il compte encore ta dernière lecture (environ 5 min). Il partira tout seul.'
-            );
-            await expect(said).toHaveCSS('color', 'rgb(242, 179, 74)');
-            await page.screenshot({
-                animations: 'disabled',
-                path: test.info().outputPath('telechargements-attente.png'),
-            });
         });
 
         // 3R-TELECHARGEMENTS-DISQUE-SERIES-JAMAIS-CAPTURE-F1 (Hugo #2251, 8 Dec 2026
@@ -513,61 +437,6 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
                 path: test
                     .info()
                     .outputPath('telechargements-disque-series.png'),
-            });
-        });
-
-        // Idea 138 (Hugo's pick, 23 Dec 2026): « hors ligne, tes films
-        // téléchargés gardent leur affiche au lieu d'une case vide ». The app
-        // names a kept picture by the sha1 of its address, without extension:
-        // only the real page tells that Chromium draws it. The address itself
-        // leads nowhere, as without Internet.
-        await test.step('a film on the disk wears its poster kept on this PC, without Internet', async () => {
-            const posterUrl = 'https://media.example.test/city-lights.jpg';
-            const kept = join(dataDir, 'a'.repeat(40));
-            await copyFile(
-                resolve(
-                    __dirname,
-                    '../../web/src/assets/icons/apple-touch-icon.png'
-                ),
-                kept
-            );
-            await app.electronApp.evaluate(
-                ({ BrowserWindow, ipcMain }, downloads) => {
-                    ipcMain.removeHandler('DOWNLOADS_GET_LIST');
-                    ipcMain.handle('DOWNLOADS_GET_LIST', () => downloads);
-                    for (const window of BrowserWindow.getAllWindows()) {
-                        window.webContents.send('DOWNLOADS_UPDATE_EVENT');
-                    }
-                },
-                styleDownloads.map((item) =>
-                    item.id === 5
-                        ? {
-                              ...item,
-                              posterUrl,
-                              keptImages: {
-                                  [posterUrl]: pathToFileURL(kept).href,
-                              },
-                          }
-                        : item
-                )
-            );
-
-            const poster = page
-                .getByTestId('download-library-movie-5')
-                .locator('img');
-            await expect(poster).toHaveAttribute('src', /^file:/);
-            await expect
-                .poll(() =>
-                    poster.evaluate(
-                        (image) => (image as HTMLImageElement).naturalWidth
-                    )
-                )
-                .toBeGreaterThan(0);
-            await page.screenshot({
-                animations: 'disabled',
-                path: test
-                    .info()
-                    .outputPath('telechargements-disque-affiche-gardee.png'),
             });
         });
     } finally {

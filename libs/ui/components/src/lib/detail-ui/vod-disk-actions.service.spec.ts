@@ -42,7 +42,6 @@ describe('VodDiskActionsService (S2-15)', () => {
         [number]
     >();
     const snack = jest.fn();
-    const playDownload = jest.fn();
     let service: VodDiskActionsService;
 
     const row = {
@@ -71,7 +70,6 @@ describe('VodDiskActionsService (S2-15)', () => {
                     useValue: {
                         downloads,
                         isAvailable: available,
-                        playDownload,
                         isDownloaded: (id: number, playlist: string) =>
                             onDisk && id === 7 && playlist === 'playlist-1',
                         getDownloadByContent: (id: number) =>
@@ -126,24 +124,6 @@ describe('VodDiskActionsService (S2-15)', () => {
             testId: 'vod-menu-remove-from-disk',
         });
         expect(items().some((item) => item.disabled)).toBe(false);
-    });
-
-    it('adds « Ouvrir dans Windows » where the sheet plays the file itself (idea 130)', async () => {
-        service.bind({ target, title: sheetTitle, playsHere: true });
-        expect(items()).toHaveLength(3);
-        expect(items()[0]).toMatchObject({
-            id: VOD_DISK_ACTION.OpenOutside,
-            labelKey: 'DOWNLOADS.OPEN_IN_SYSTEM',
-            testId: 'vod-menu-open-outside',
-        });
-        await expect(service.run(VOD_DISK_ACTION.OpenOutside)).resolves.toBe(
-            true
-        );
-        expect(playDownload).toHaveBeenCalledWith(FILE);
-
-        // A format the app does not read: its own button opens Windows.
-        downloads.set([{ ...row, filePath: 'D:/Films/Orbite Basse.avi' }]);
-        expect(items()).toHaveLength(2);
     });
 
     it.each([

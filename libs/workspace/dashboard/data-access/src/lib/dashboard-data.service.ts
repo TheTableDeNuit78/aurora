@@ -1,10 +1,6 @@
 import { FAVORITES_PLAYLIST_BRIDGE } from '@iptvnator/services/favorites-events';
 import { observeActivityChanges } from '@iptvnator/services/activity-changes';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
-import {
-    NewEpisodesService,
-    showsNewEpisode,
-} from '@iptvnator/portal/shared/data-access';
 import { StalkerCollectionMetadataService } from '@iptvnator/portal/stalker/data-access';
 import {
     isCatalogUnavailable,
@@ -296,7 +292,6 @@ export class DashboardDataService {
     readonly xtreamRecentlyAddedLoaded =
         this.xtreamRecentlyAddedLoadedState.asReadonly();
     private readonly hiddenTitles = inject(XtreamHiddenTitlesService);
-    private readonly newEpisodes = inject(NewEpisodesService);
     /**
      * C77 A: the titles hidden by hand from Films or Series, which the new
      * additions below leave out as those screens do (see
@@ -542,30 +537,10 @@ export class DashboardDataService {
             ),
         positionsLoadedFor: this.playbackPositionPlaylistIds,
         positionReloads: this.playbackPositionsReloads,
-        hasNewEpisode: (item) => this.hasNewEpisode(item),
     });
 
     readonly continueWatchingSettled = this.continueWatching.settled;
     readonly continueWatchingItems = this.continueWatching.items;
-
-    /**
-     * Idea 76: the provider added an episode to this series since, and he
-     * has not started it (`showsNewEpisode`).
-     */
-    hasNewEpisode(item: PortalActivityItem, now = Date.now()): boolean {
-        if (item.source !== 'xtream' || item.type !== 'series') return false;
-        const seriesId = Number(
-            this.storedPlaybackPositionForItem(item)?.seriesXtreamId ??
-                item.xtream_id
-        );
-        return showsNewEpisode(
-            this.newEpisodes.find(item.playlist_id, seriesId)?.arrived,
-            this.playbackPositionMaps().episodesBySeries.get(
-                seriesPlaybackPositionMapKey(item.playlist_id, seriesId)
-            ) ?? [],
-            now
-        );
-    }
 
     /**
      * The position a dashboard card shows and resumes: the stored one, or
@@ -1005,8 +980,7 @@ export class DashboardDataService {
     /**
      * 3R-TEL-ACCUEIL-NOUVEAUTES-F5 (Hugo, 10 Dec 2026 at 14:52: « j'ai pas
      * nouvelle série, nouveau film comme sur le PC »): the phone has no
-     * database; it reads the newest its PC's Home reads — or, in the phone
-     * app without a PC, the provider's lists' (3.42) —, under its own
+     * database; it reads the newest its PC's Home reads, under its own
      * « French only » box. None — a plain web page, the PC away or nothing
      * put yet —: no rows, as before.
      */

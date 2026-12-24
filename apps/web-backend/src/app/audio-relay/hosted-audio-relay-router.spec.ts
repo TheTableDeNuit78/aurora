@@ -343,14 +343,6 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
             await (await fetch(`${stream}?start=${start}`)).text();
         const head = await fetch(stream, { method: 'HEAD' });
         expect(head.status).toBe(200);
-        // Idea 17: one of its subtitle pictures; no other file.
-        const picture = await fetch(`${stream}/subtitle/7.png`);
-        expect(picture.status).toBe(200);
-        await picture.text();
-        for (const name of ['7.jpg', 'x.png', '1234567890.png', '..%2F7.png'])
-            expect((await fetch(`${stream}/subtitle/${name}`)).status).toBe(
-                404
-            );
 
         expect(relay.asked).toEqual([
             { method: 'GET', url: `/audio-relay/${TOKEN}?start=12.5` },
@@ -358,7 +350,6 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
             { method: 'GET', url: `/audio-relay/${TOKEN}` },
             { method: 'GET', url: `/audio-relay/${TOKEN}` },
             { method: 'HEAD', url: `/audio-relay/${TOKEN}` },
-            { method: 'GET', url: `/audio-relay/${TOKEN}/subtitle/7.png` },
         ]);
     });
 
@@ -437,7 +428,6 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
                     url: relayUrl,
                     subtitleTracks: subtitles,
                     ...pictures,
-                    audioCodecs: ['ac3', 'aac'],
                 })
             );
             relayUrl = relay.url(TOKEN);
@@ -448,8 +438,6 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
                 url: `/v1/aurora/audio-relay/stream/${TOKEN}`,
                 subtitleTracks: subtitles,
                 ...pictures,
-                // 5-TEL-FILM-SON-RETENU: its sounds' codecs too.
-                audioCodecs: ['ac3', 'aac'],
             });
         }
     );
@@ -537,8 +525,7 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
         await open();
         const stream = `${origin}/api/v1/aurora/audio-relay/stream/`;
 
-        for (const path of [TOKEN, `${TOKEN}/subtitle/7.png`])
-            expect(await getFrom('127.0.0.2', stream + path)).toBe(404);
+        expect(await getFrom('127.0.0.2', stream + TOKEN)).toBe(404);
         expect((await fetch(stream + 'UnknownTokenUnknown')).status).toBe(404);
         expect(relay.asked).toHaveLength(0);
     });

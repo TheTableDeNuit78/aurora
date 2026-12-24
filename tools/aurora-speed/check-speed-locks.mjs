@@ -24,8 +24,6 @@
 // locks, one per sheet, always give one): without it, exit 3. A series measured before « pending » is judged as before.
 // Exit: 0 all pass · 1 a lock fell · 2 unreadable input · 3 a witness is over its ceiling (absolute ceilings not judged), the
 // window changed from one pass to another (nothing judged): run again; or a measure has no lock for the sheet measured (said).
-// « dessin » (window 4, 23 Dec 2026): a sheet kept waiting for its provider is judged from its address to its first image. On the click
-// alone, the ceiling had to leave room for the answer (0 to 150 ms): a drawing almost twice as long would have passed under it (4-9).
 // Its test: node --test tools/aurora-speed/check-speed-locks.test.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -61,14 +59,6 @@ function stepOf(pass, { ecran, tour }) {
           );
 }
 
-/** One measure of a step, as measure.cjs wrote it; « dessin » is read from two of them. */
-function valueOf(step, mesure) {
-    if (mesure !== 'dessin') return step[mesure];
-    return typeof step.adresse === 'number' && typeof step.contenu === 'number'
-        ? step.contenu - step.adresse
-        : null;
-}
-
 /**
  * Median, min and max of one measure over the passes; null when one pass saw nothing. The launch's own measures
  * (premierRegard, accueilContenu, accueilComplet: ms from the window's start) are read the same way, so its
@@ -77,9 +67,9 @@ function valueOf(step, mesure) {
  */
 export function stat(passes, { ecran, tour, mesure }) {
     const steps = passes.map((p) => stepOf(p, { ecran, tour }));
-    if (steps.some((e) => !e || e.erreur)) return null;
-    const v = steps.map((e) => valueOf(e, mesure));
-    if (v.some((x) => typeof x !== 'number')) return null;
+    if (steps.some((e) => !e || e.erreur || typeof e[mesure] !== 'number'))
+        return null;
+    const v = steps.map((e) => e[mesure]);
     return { med: median(v), min: Math.min(...v), max: Math.max(...v) };
 }
 

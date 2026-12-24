@@ -8,7 +8,6 @@ import {
     getPartialDownloadSize,
     type ReservedPartialDownloadFile,
 } from './download-file-path';
-import { letFilmEndBeAsked } from './download-film-end';
 import { abandonAnswer, refuseAPage } from './download-not-a-film';
 import {
     persistProgress,
@@ -43,11 +42,12 @@ import { SLOW_RELAUNCH, watchDownloadSpeed } from './download-slow-relaunch';
 
 import {
     classifyRangeNotSatisfiable,
+    getInterruptedTransferProgress,
     getNetworkErrorCode,
+    InterruptedTransferError,
     isRangeNotSatisfiable,
     isRetainableNetworkCode,
     toRefusedTransfer,
-    toRetainedInterruption,
     TruncatedTransferError,
 } from './download-transfer-errors';
 
@@ -205,7 +205,6 @@ export async function transferToPartialFile(
         abandonAnswer(readable);
         throw error;
     }
-    task.hasPlace = true;
 
     if (probingEof && effectiveOffset === resumeOffset) {
         // The EOF probe found MORE bytes at the offset the previous verified
@@ -350,7 +349,6 @@ export async function transferToPartialFile(
         effectiveOffset,
         SLOW_RELAUNCH
     );
-    const stopEndAsks = letFilmEndBeAsked(task, readable);
     try {
         await (overlapVerifier
             ? pipeline(readable, overlapVerifier.stream, output)
@@ -425,19 +423,22 @@ export async function transferToPartialFile(
                 };
             }
         }
-        const interruption = toRetainedInterruption(
+        const interruptedProgress = getInterruptedTransferProgress(
             error,
             reservation,
-            provenTotal(),
-            effectiveOffset
+            effectiveOffset,
+            provenTotal()
         );
-        if (interruption) {
+        if (interruptedProgress) {
             // Keep the live task consistent with what is persisted: the next
             // automatic reconnect reuses it, and a stale falsified total
             // would make getResumeOffset reject the retained partial.
-            task.totalBytes = interruption.progress.totalBytes;
-            await persistProgress(db, task, interruption.progress);
-            throw interruption;
+            task.totalBytes = interruptedProgress.progress.totalBytes;
+            await persistProgress(db, task, interruptedProgress.progress);
+            throw new InterruptedTransferError(
+                interruptedProgress.progress,
+                interruptedProgress.networkCode
+            );
         }
         if (disk.refused()) {
             throw await disk.toFailure(error, task, {
@@ -449,7 +450,6 @@ export async function transferToPartialFile(
     } finally {
         stopIdleTimeout();
         stopSlowRelaunch();
-        stopEndAsks();
         disk.stop();
         abortController.signal.removeEventListener('abort', abortStream);
     }

@@ -12,14 +12,16 @@
         @let primary = hero.primaryAction();
         <app-detail-action-button
             [label]="
-                opening() ? ('XTREAM.PLAY_OPENING' | translate) : primary.label
+                awaitingDetail()
+                    ? ('XTREAM.PLAY_OPENING' | translate)
+                    : primary.label
             "
-            [meta]="opening() ? null : primary.meta"
-            [tooltip]="opening() ? null : primary.tooltip"
+            [meta]="awaitingDetail() ? null : primary.meta"
+            [tooltip]="awaitingDetail() ? null : primary.tooltip"
             [icon]="primary.icon"
             [state]="primary.state"
             [disabled]="
-                opening() ||
+                awaitingDetail() ||
                 startBlocked() ||
                 (!previewing && !playableItem && !isDownloaded()) ||
                 (previewFailed && !isDownloaded())
@@ -161,10 +163,8 @@
                     [label]="
                         (isAddingDownload()
                             ? 'DOWNLOADS.MOVIE_ADDING'
-                            : downloadSize()
-                              ? 'DOWNLOADS.DOWNLOAD_ABOUT'
-                              : 'DOWNLOADS.DOWNLOAD'
-                        ) | translate: { size: downloadSize() }
+                            : 'DOWNLOADS.DOWNLOAD'
+                        ) | translate
                     "
                     [disabled]="previewing || isAddingDownload()"
                     testId="vod-download-start"
@@ -465,10 +465,6 @@
                     {{ 'DOWNLOADS.OFFLINE' | translate }}
                 </app-meta-chip>
             }
-            <app-pc-film-chip
-                [movieId]="selectedVodId()"
-                [playlistId]="accountId()"
-            />
         </ng-template>
 
         <!-- « Réalisation : … » / « Avec : … » under the summary, as on the
@@ -601,10 +597,6 @@
                     {{ 'DOWNLOADS.OFFLINE' | translate }}
                 </app-meta-chip>
             }
-            <app-pc-film-chip
-                [movieId]="selectedVodId()"
-                [playlistId]="accountId()"
-            />
         </ng-template>
 
         <!-- The old `p.detailManquant.muted.small` (MovieDetailPage.tsx

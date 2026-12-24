@@ -15,7 +15,6 @@ import {
     DashboardDataService,
     DashboardRecommendationsService,
     DashboardTrendingService,
-    DashboardUpcomingService,
     type GlobalRecentItem,
 } from '@iptvnator/workspace/dashboard/data-access';
 import {
@@ -93,7 +92,6 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
             getPlaybackPositionForItem: () => null,
             getRecentItemLink: () => ['/workspace'],
             getRecentItemDetailNavigationState: () => undefined,
-            hasNewEpisode: () => false,
             getRecentItemResumeNavigation: () => null,
             removeGlobalRecentItem: jest.fn().mockResolvedValue(undefined),
             holdGlobalRecentItems: jest.fn(),
@@ -135,7 +133,6 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
                     RuntimeCapabilitiesService,
                     DashboardTrendingService,
                     SettingsStore,
-                    DashboardUpcomingService,
                 ].map((provide) => ({ provide, useValue: {} })),
                 {
                     provide: DashboardRecommendationsService,

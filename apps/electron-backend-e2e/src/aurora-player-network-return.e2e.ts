@@ -107,10 +107,7 @@ test.describe('Aurora: the network that comes back restarts playback (idea 37)',
                     .toBe(true);
                 await setNetwork(page, false);
                 const cut = await request.post(`${xtreamMockServer}/cut-live`);
-                const { cut: broken, readers } = await cut.json();
-                // One place on the account: two readers would be a defect,
-                // and the message says who they are.
-                expect(broken, JSON.stringify(readers)).toBe(1);
+                expect(await cut.json()).toEqual({ cut: 1 });
                 // Since H26-5-1b (ef43e7134, 27 Nov 2026), a channel that has
                 // played and is cut restarts on its own, up to
                 // LIVE_MAX_NETWORK_ATTEMPTS tries

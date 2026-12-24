@@ -51,10 +51,6 @@ type DownloadsElectronStub = {
         Promise<{ success: boolean; error?: string }>,
         [number, DownloadMetadataSnapshot]
     >;
-    downloadsOpenFileHere?: jest.Mock<
-        Promise<{ success: boolean; url?: string }>,
-        [string]
-    >;
     downloadsPause?: jest.Mock<Promise<{ success: boolean }>, [number]>;
     downloadsRedownloadMissing?: jest.Mock<
         Promise<{ success: boolean; recovered?: boolean }>,
@@ -478,34 +474,6 @@ describe('DownloadsService', () => {
         expect(electron.downloadsSelectFolder.mock.calls[0][0]).toBeUndefined();
     });
 
-    it('opens for the app’s own player only the formats it reads (idea 130)', async () => {
-        const opened = {
-            success: true,
-            url: 'http://127.0.0.1:50000/film/t/film.mkv',
-        };
-        const open = jest.fn(async (_filePath: string) => opened);
-        testWindow.electron = {
-            downloadsGetList: jest.fn(),
-            downloadsOpenFileHere: open,
-        };
-        const service = createService() as unknown as DownloadsService;
-        const left = { success: false, error: 'Not played here' };
-
-        await expect(
-            service.openDownloadHere('C:/Films/7.MKV')
-        ).resolves.toEqual(opened);
-        await expect(
-            service.openDownloadHere('C:/Films/7.avi')
-        ).resolves.toEqual(left);
-        expect(open.mock.calls).toEqual([['C:/Films/7.MKV']]);
-
-        // An older preload.
-        testWindow.electron = { downloadsGetList: jest.fn() };
-        await expect(
-            service.openDownloadHere('C:/Films/7.MKV')
-        ).resolves.toEqual(left);
-    });
-
     it('forwards pause requests to the main process', async () => {
         const electron = {
             downloadsGetList: jest.fn(async () => []),
@@ -796,17 +764,12 @@ describe('DownloadsService', () => {
 
                 // The next one is 5 min away: the network back is enough.
                 await t.show([failed(2, { updatedAt: 'second' })]);
-                // The list is read again before the answer comes.
-                t.retry.mockImplementationOnce(async () => {
-                    await t.show([failed(2, { updatedAt: 'second' })]);
-                    return { success: false };
-                });
+                t.retry.mockResolvedValueOnce({ success: false });
                 window.dispatchEvent(new Event('online'));
-                // Not even queued: a try like the others, and still watched.
-                await until(() => t.times()[0]?.[1] === now + 30 * MINUTE);
-                expect(t.retry).toHaveBeenCalledTimes(2);
-                window.dispatchEvent(new Event('online'));
-                await until(() => t.retry.mock.calls.length === 3);
+                await until(() => t.retry.mock.calls.length === 2);
+                await settled();
+                // Not even queued: a try like the others.
+                expect(t.times()).toEqual([[2, now + 30 * MINUTE]]);
             });
 
             it('leaves to a click what will not pass, an archive, and what failed another day', async () => {

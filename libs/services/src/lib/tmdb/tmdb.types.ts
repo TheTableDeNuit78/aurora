@@ -10,7 +10,6 @@ export type {
     TmdbSeasonDetails,
     TmdbPersonCredit,
     TmdbPersonDetails,
-    TmdbPersonSearchResult,
     TmdbDetails,
     TmdbEnrichmentQuery,
 } from '@iptvnator/shared/tmdb';

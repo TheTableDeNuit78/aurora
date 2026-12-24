@@ -63,13 +63,6 @@ export interface AuroraPlayingState {
      * Absent: the PC reads nothing, or an older server.
      */
     pc?: string[];
-    /**
-     * 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: the places the provider took back a
-     * moment ago from the PC's films and downloads, as its page gave them: the
-     * phone's own stops from before hide whoever took them. Never to the PC
-     * itself. Absent: none, or an older server.
-     */
-    pcLost?: AuroraPlayingStop[];
 }
 
 /**

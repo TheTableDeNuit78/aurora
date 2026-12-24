@@ -13,11 +13,9 @@ import {
     PLAYING_RELAY_RETRY_MS,
     type PlayingRelayDeps,
 } from './hosted-playing-relay';
-import { streamsLetGo, streamsReading } from './streams-let-go';
 
 const TV = 'http://provider.test/live/u/p/1.ts';
 const FILM = 'http://provider.test/movie/u/p/2.mp4';
-const ACCOUNT = { username: 'u', password: 'p' };
 
 /** Runs a script the relay sets in the page, on a page-like object. */
 function fakePage() {
@@ -158,10 +156,7 @@ describe('createPlayingRelay (T3, step 5: « le téléphone lit »)', () => {
             state([TV, FILM], 45_000),
         ]);
         await pc.relay.refresh();
-        // Nor for a download that starts here (idea 146).
-        expect(streamsReading(ACCOUNT)).toBe(1);
         await pc.relay.refresh();
-        expect(streamsReading(ACCOUNT)).toBe(2);
         // Still among what the phone reads: the downloads' pause needs it.
         expect(pc.shown).toEqual([
             [TV, FILM],
@@ -234,11 +229,9 @@ describe('createPlayingRelay (T3, step 5: « le téléphone lit »)', () => {
         await pc.relay.refresh();
         await pc.advance(44_000);
         pc.timers.length = 0; // the read after expiry is tested above
-        expect(streamsReading(ACCOUNT)).toBe(1);
         await pc.advance(2_000);
         await pc.relay.refresh();
         expect(pc.shown).toEqual([[TV], []]);
-        expect(streamsReading(ACCOUNT)).toBe(0);
     });
 
     it('clears the page when the server stops, and an old read does not come back after', async () => {
@@ -252,10 +245,8 @@ describe('createPlayingRelay (T3, step 5: « le téléphone lit »)', () => {
         ]);
         await pc.relay.refresh();
         const late = pc.relay.refresh();
-        expect(streamsReading(ACCOUNT)).toBe(1);
         await pc.relay.stop();
         expect(pc.shown).toEqual([[TV], []]);
-        expect(streamsReading(ACCOUNT)).toBe(0);
         expect(pc.timers).toHaveLength(0);
         (release as unknown as () => void)();
         await late;
@@ -309,8 +300,6 @@ describe('createPlayingRelay (T3, step 5: « le téléphone lit »)', () => {
                     { url: TV, at: START - 5_000 },
                 ],
             ]);
-            // Nor does a download that starts take them for somebody else's.
-            expect(streamsLetGo(ACCOUNT, START)).toBe(2);
         });
 
         it('an older server says none: none set', async () => {
@@ -348,10 +337,8 @@ describe('createPlayingRelay (T3, step 5: « le téléphone lit »)', () => {
         it('clears both when the server session is gone', async () => {
             const pc = setup([state([TV], 45_000, [{ url: FILM, agoMs: 0 }])]);
             await pc.relay.refresh();
-            expect(streamsReading(ACCOUNT)).toBe(1);
             pc.endSession();
             await pc.relay.refresh();
-            expect(streamsReading(ACCOUNT)).toBe(0);
             expect(pc.shown).toEqual([[TV], []]);
             expect(pc.stops).toEqual([[{ url: FILM, at: START }], []]);
             expect(pc.timers).toHaveLength(0);

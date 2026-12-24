@@ -3,7 +3,7 @@ import {
     WINDOW_CLOSE_REQUESTED,
     WINDOW_HIDDEN_TO_TRAY,
 } from '@iptvnator/shared/interfaces';
-import { app, powerMonitor } from 'electron';
+import { app } from 'electron';
 import {
     auroraTrayLabels,
     bootstrapCloseToTray,
@@ -29,12 +29,7 @@ jest.mock('electron', () => ({
     },
     ipcMain: { handle: jest.fn() },
     Menu: { buildFromTemplate: jest.fn((items) => items) },
-    powerMonitor: { on: jest.fn() },
-    Tray: jest.fn(() => ({
-        setToolTip: jest.fn(),
-        setContextMenu: jest.fn(),
-        on: jest.fn(),
-    })),
+    Tray: jest.fn(),
 }));
 
 type Listener = (...args: unknown[]) => void;
@@ -451,40 +446,6 @@ describe('close to tray', () => {
             expect(tearDown).toHaveBeenCalledTimes(1);
             expect(state.ended).toBe(true);
         });
-    });
-
-    // Idea 31: « Le film se met en pause quand tu verrouilles le PC ».
-    it('pauses playback when the PC locks or goes to sleep, the window left as it is', () => {
-        const heard: Record<string, Listener> = {};
-        (powerMonitor.on as jest.Mock).mockImplementation(
-            (event: string, listener: Listener) => {
-                heard[event] = listener;
-            }
-        );
-        const win = new FakeWindow();
-        const created: ((win: never) => void)[] = [];
-        bootstrapCloseToTray((listener) => created.push(listener), 'win32');
-
-        // No window yet: nothing to pause.
-        heard['lock-screen']();
-        created.forEach((listener) => listener(win as never));
-        expect(win.sent).toEqual([]);
-
-        heard['lock-screen']();
-        expect(win.sent).toEqual([WINDOW_HIDDEN_TO_TRAY]);
-        heard['suspend']();
-        expect(win.sent).toEqual([
-            WINDOW_HIDDEN_TO_TRAY,
-            WINDOW_HIDDEN_TO_TRAY,
-        ]);
-        expect(win.hide).not.toHaveBeenCalled();
-
-        // Back at the PC: the film waits, it does not start by itself.
-        expect(Object.keys(heard).sort()).toEqual(['lock-screen', 'suspend']);
-
-        win.destroyed = true;
-        heard['lock-screen']();
-        expect(win.sent).toHaveLength(2);
     });
 
     it('stays on Windows only', () => {

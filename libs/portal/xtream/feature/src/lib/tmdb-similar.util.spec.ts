@@ -1,7 +1,6 @@
 import { TmdbRecommendation } from '@iptvnator/shared/interfaces';
 import {
     buildCatalogTitleIndex,
-    lookupCatalogRows,
     lookupCatalogTitle,
     matchRecommendationsToCatalog,
     warmCatalogTitleKeys,
@@ -173,31 +172,6 @@ describe('buildCatalogTitleIndex / lookupCatalogTitle', () => {
     it('is lenient when the credit year is unknown', () => {
         expect(lookupCatalogTitle(index, 'The Matrix', null)?.id).toBe(2);
     });
-
-    it('takes the exact name before the one whose year was stripped', () => {
-        const rows = buildCatalogTitleIndex([
-            { stream_id: 7, name: 'Heat 1995', category_id: '9' },
-            // No category: no sheet to open.
-            { stream_id: 8, name: 'Heat' },
-            { stream_id: 9, name: 'Heat', category_id: '9' },
-        ]);
-        expect(lookupCatalogTitle(rows, 'Heat', 1995)?.id).toBe(9);
-        expect(lookupCatalogTitle(rows, 'Heat 1995', 1995)?.id).toBe(7);
-    });
-
-    // Idea 65: a platform's list shows every copy the provider has.
-    it('gives every copy of a title, never the film of another year', () => {
-        const rows = buildCatalogTitleIndex([
-            { stream_id: 7, name: 'Heat 1995', category_id: '9' },
-            { stream_id: 8, name: 'FR - Heat 4K' },
-            { stream_id: 9, name: 'Heat (2013)', category_id: '9' },
-            { name: 'Heat', category_id: '9' },
-        ]);
-        expect(lookupCatalogRows(rows, 'Heat', 1995)).toEqual([8, 7]);
-        expect(lookupCatalogRows(rows, 'Heat', 2013)).toEqual([8, 9]);
-        expect(lookupCatalogRows(rows, 'Alien', 1979)).toEqual([]);
-        expect(lookupCatalogRows(rows, '', null)).toEqual([]);
-    });
 });
 
 // A bracketed release tag survives as the year of an EXACT hit: the
@@ -293,9 +267,6 @@ describe('bracketed release tags on the exact tier', () => {
  * Similar rail against the whole catalog before its first image, normalizing
  * every title again — 41 ms on Hugo's provider (Chromium trace, 03:58). Each
  * catalog's keys are now normalized once, and ahead when the app is idle.
- *
- * 5-FICHES-SEMBLABLES-SANS-RELIRE-LE-CATALOGUE-F4 (23 Dec 2026): each key keeps
- * its rows too, so neither the rail nor an actor's page walks the catalog.
  */
 describe('catalog title keys, normalized once per catalog', () => {
     const rec = (title: string, year: number | null = null) =>
@@ -313,20 +284,6 @@ describe('catalog title keys, normalized once per catalog', () => {
             },
         }));
         return { rows, reads };
-    }
-
-    /** The same catalog, and the rows taken from it, in order. */
-    function watchedCatalog<T extends object>(rows: readonly T[]) {
-        const taken: number[] = [];
-        const catalog = new Proxy(rows, {
-            get(target, key, receiver) {
-                if (typeof key === 'string' && /^\d+$/.test(key)) {
-                    taken.push(Number(key));
-                }
-                return Reflect.get(target, key, receiver);
-            },
-        });
-        return { catalog, taken };
     }
 
     it('reads no title again on a later walk of the same catalog', () => {
@@ -351,82 +308,8 @@ describe('catalog title keys, normalized once per catalog', () => {
         reads.fill(0);
         const index = buildCatalogTitleIndex(rows);
         expect(lookupCatalogTitle(index, 'Heat')?.id).toBe(1);
-        // The row found alone, for its release tag.
-        expect(reads).toEqual([1, 0, 0]);
-    });
-
-    it('takes from a warmed catalog only the rows that can answer', () => {
-        const row = (stream_id: number, name: string) => ({
-            stream_id,
-            name,
-            category_id: '5',
-            added: `17${stream_id}`,
-        });
-        const { catalog, taken } = watchedCatalog([
-            row(1, 'Alien'),
-            row(2, 'Dune (1984)'),
-            row(3, 'Heat 1995'),
-            row(4, 'EN - Ronin'),
-            row(5, 'Dune (2021)'),
-            row(6, 'Alien'),
-        ]);
-        const wanted = [
-            rec('Dune', 2021),
-            rec('Heat', 1995),
-            { ...rec('Un film', 1998), originalTitle: 'Ronin' },
-        ];
-        const ids = () =>
-            matchRecommendationsToCatalog(wanted, catalog).map(({ id }) => id);
-
-        // Before the warm-up, every row; the same answer after it.
-        expect(ids()).toEqual([5, 3, 4]);
-        expect(new Set(taken).size).toBe(6);
-        expect(warmCatalogTitleKeys(catalog, () => 50)).toBe(true);
-
-        taken.length = 0;
-        expect(ids()).toEqual([5, 3, 4]);
-        expect(taken).toEqual([1, 2, 3, 4]);
-
-        // An actor's page: nothing to build, and one row per title.
-        taken.length = 0;
-        const filing = jest.spyOn(Map.prototype, 'set');
-        const index = buildCatalogTitleIndex(catalog);
-        const filed = filing.mock.calls.length;
-        filing.mockRestore();
-        expect([filed, taken]).toEqual([0, []]);
-        expect(lookupCatalogTitle(index, 'Heat', 1995)).toEqual({
-            id: 3,
-            categoryId: '5',
-            added: '173',
-        });
-        expect(new Set(taken)).toEqual(new Set([2]));
-    });
-
-    it('goes on from the filed rows to those the warm-up has not reached', () => {
-        const names = Array.from({ length: 100 }, (_, i) => `Film ${i}`);
-        names[10] = 'Dune (1984)';
-        names[70] = 'Heat';
-        names[80] = 'Dune (2021)';
-        names[90] = 'Heat';
-        const { rows } = countedCatalog(names);
-        const { catalog, taken } = watchedCatalog(rows);
-        let left = 5;
-        warmCatalogTitleKeys(catalog, () => {
-            const now = left;
-            left = 0;
-            return now;
-        });
-
-        taken.length = 0;
-        const matched = matchRecommendationsToCatalog(
-            [rec('Heat'), rec('Dune', 2021)],
-            catalog
-        );
-        expect(matched.map(({ id }) => id)).toEqual([71, 81]);
-        // Row 10, filed under « Dune », then 64 to 80: both have their row.
-        expect(new Set(taken)).toEqual(
-            new Set([10, ...Array.from({ length: 17 }, (_, i) => 64 + i)])
-        );
+        // The index keeps each provider title: one read each, no keys.
+        expect(reads).toEqual([1, 1, 1]);
     });
 
     it('matches a new catalog by its own titles', () => {

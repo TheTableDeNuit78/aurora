@@ -6,11 +6,7 @@ import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { getDatabase } from '../database/connection';
 import { databaseWorkerClient } from './database-worker-client';
-import {
-    LEGACY_PROFILE_MIGRATION_KEY,
-    PLAYLIST_MIGRATION_KEY,
-    STALKER_METADATA_MIGRATION_KEY,
-} from '../database/operations/playlist-migration.operations';
+import { LEGACY_PROFILE_MIGRATION_KEY } from '../database/operations/playlist-migration.operations';
 
 /** Read only a disposable copy: Chromium must never open the original LevelDB. */
 export async function readLegacyProfilePlaylists(
@@ -90,34 +86,6 @@ export function recoverLegacyProfile(): Promise<void> {
             })
             .then(() => undefined);
     }));
-}
-
-let check: Promise<boolean> | undefined;
-/**
- * Every startup migration in one answer: true when none is left. The recovery
- * still waits for the current profile's own import, which the page runs.
- */
-export function checkStartupMigrations(): Promise<boolean> {
-    return (check = (async () => {
-        await getDatabase();
-        const [imported, stalker] = await Promise.all(
-            [PLAYLIST_MIGRATION_KEY, STALKER_METADATA_MIGRATION_KEY].map(
-                (key) =>
-                    databaseWorkerClient.request<string | null>(
-                        'DB_GET_APP_STATE',
-                        { key }
-                    )
-            )
-        );
-        if (imported !== '1') return false;
-        await recoverLegacyProfile();
-        return stalker === '1';
-    })());
-}
-
-/** The first account read leaves with the check and must answer after it. */
-export async function startupMigrationsChecked(): Promise<void> {
-    await check?.catch(() => undefined);
 }
 
 async function recover(): Promise<void> {

@@ -36,8 +36,8 @@ export interface SerialTvRun {
 /**
  * What goes to the TV for « Sur la télé » on an episode (C228 d; Hugo, 30 Nov
  * 2026 at 18:24: « jenvoie un episode et ca enchaine »): the series' episodes
- * in order — the next season after the last episode of one, as the PC's
- * player goes on —, `index` on the one sent: it plays, then
+ * in order — the next season after the last episode of one, where the PC's
+ * player stops at the season's end —, `index` on the one sent: it plays, then
  * the next ones. The earlier ones go too, for the bar's « Épisodes » list
  * (C272 a; Hugo, 1 Dec. 2026 at 13:49: « voir le nombre d'épisode et les
  * saisons et choisir lequel je veux et voir l'avancement de la serie »), each

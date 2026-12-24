@@ -7,7 +7,6 @@ export * from './lib/data.service';
 export * from './lib/host-connectivity-reset';
 export * from './lib/lazy-snack-bar/lazy-snack-bar';
 export * from './lib/database-electron.service';
-export { keptImage } from './lib/downloads.models';
 export * from './lib/downloads.service';
 export * from './lib/download-speed-test.service';
 export * from './lib/download-file-deletion.service';
@@ -20,8 +19,6 @@ export * from './lib/tv-bar-gate';
 export * from './lib/tv-cast.service';
 // C329 a: the phone's sound, through the PC's relay.
 export * from './lib/hosted-audio-relay-bridge';
-// Idea 137: what is downloaded on the PC, watched on its phone.
-export * from './lib/pc-films.service';
 export * from './lib/playlist-delete-cleanup.token';
 export * from './lib/playlist-delete-action.service';
 export * from './lib/playlist-cross-context-lock';
@@ -31,7 +28,6 @@ export * from './lib/playlist-storage-backend';
 export * from './lib/escape-under-tooltip';
 export * from './lib/network-status.service';
 export * from './lib/next-frame';
-export * from './lib/phone-calm';
 export * from './lib/portal-status.service';
 export * from './lib/runtime-capabilities.service';
 export * from './lib/settings-store.service';

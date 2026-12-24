@@ -1,11 +1,11 @@
 {
- "source": "e8f7edac216b758fc56f175c14fd3e909640614a",
+ "source": "6920e7c4855c7cc86e6f60b717d8804e3fd1eb46",
  "lots": [
   "commit",
-  "playlists.service.inventory-read.spec.ts",
+  "warm-player-chunk.spec.ts",
   "vraie-app.json"
  ],
- "base": "2c018965794c9f454dda86dca23e5f9bd41aefa6",
+ "base": "a0a0b9aa9438a9544c6f9043906ef0fab2c1e8a9",
  "copie": null,
  "verts": [
   {
@@ -18,7 +18,7 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/services/src/lib/playlists.service.inventory-read.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
   ],
   "fausses": [],
   "formes": []

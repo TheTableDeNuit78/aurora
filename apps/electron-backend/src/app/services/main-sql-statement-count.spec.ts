@@ -62,7 +62,6 @@ describe('main-process SQL statement count', () => {
             /* silenced */
         });
         const registry = createPerformanceCounterRegistry(() => true);
-        let beforeClose: number | undefined;
 
         countMainProcessSqlStatements(
             registry,
@@ -71,7 +70,6 @@ describe('main-process SQL statement count', () => {
         );
         try {
             await shared.initDatabase();
-            beforeClose = registry.read().counters['main.sqlStatements'];
         } finally {
             shared.setDatabaseConnectionObserver(null);
             shared.closeDatabase();
@@ -83,8 +81,5 @@ describe('main-process SQL statement count', () => {
         const counted = registry.read().counters['main.sqlStatements'];
         expect(traced).toBeGreaterThan(0);
         expect(counted).toBe(traced);
-        // Closing asks nothing: `PRAGMA optimize` there would slow Home down
-        // (`closeDatabase`).
-        expect(counted).toBe(beforeClose);
     });
 });

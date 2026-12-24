@@ -1,10 +1,7 @@
 import { Location } from '@angular/common';
 import { inject, Injectable } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import {
-    cameFromTheApp,
-    safeOfflineManagerReturnUrl,
-} from './download-offline-detail.presentation';
+import { safeOfflineManagerReturnUrl } from './download-offline-detail.presentation';
 
 @Injectable()
 export class DownloadOfflineRouteNavigationService {
@@ -13,7 +10,7 @@ export class DownloadOfflineRouteNavigationService {
     private readonly location = inject(Location);
 
     back(): void {
-        if (cameFromTheApp(this.location.getState())) {
+        if (this.returnUrl()) {
             this.location.back();
             return;
         }

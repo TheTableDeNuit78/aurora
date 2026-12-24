@@ -1,8 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { patchState, signalStore, withState } from '@ngrx/signals';
+import { signalStore, withState } from '@ngrx/signals';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import { accountCountriesApart } from '@iptvnator/shared/m3u-utils';
-import { readChannelNamesAhead } from '../../streaming-platforms.util';
 import { PlaybackPositionsState } from './with-playback-positions.feature';
 import { withSelection } from './with-selection.feature';
 
@@ -100,85 +98,6 @@ describe('Direct shows a channel sent twice under the same name once (idea 3)', 
         expect(counts.get(1)).toBe(6);
         expect(counts.get(2)).toBe(1);
         expect(counts.get(3)).toBe(1);
-    });
-
-    // The lock of 5-DIRECT-F5's second cause: 10 ms of Direct's first opening
-    // went to the account's names, read for the counts, then for the countries.
-    describe('its names, read in the idle moments (5-DIRECT-F5)', () => {
-        type Idle = (idle: { timeRemaining(): number }) => void;
-        const scope = globalThis as {
-            requestIdleCallback?: (run: Idle) => number;
-        };
-        let idleQueue: Idle[];
-        let reads: number;
-        /** A category read again is its count made again. */
-        const watched = () =>
-            channels.map((row) => {
-                const read = (key: 'title' | 'category_id') => ({
-                    enumerable: true,
-                    get: () => {
-                        reads += 1;
-                        return row[key];
-                    },
-                });
-                return Object.defineProperties(
-                    { ...row },
-                    { title: read('title'), category_id: read('category_id') }
-                );
-            });
-        const runIdle = () => {
-            while (idleQueue.length)
-                idleQueue.shift()?.({ timeRemaining: () => 50 });
-        };
-        /** What Direct asks of its whole list when it opens. */
-        const open = () => {
-            store.setSelectedContentType('live');
-            const root = store.liveRootContent();
-            return {
-                root: ids(root),
-                counts: [...store.getCategoryItemCounts()],
-                apart: [...accountCountriesApart(root)],
-            };
-        };
-
-        beforeEach(() => {
-            reads = 0;
-            idleQueue = [];
-            scope.requestIdleCallback = (run) => idleQueue.push(run);
-            store.setSelectedContentType('vod');
-        });
-        afterEach(() => delete scope.requestIdleCallback);
-
-        it('opens without reading one, and shows the same', () => {
-            patchState(store, { liveStreams: watched() });
-            const cold = open();
-            expect(reads).toBeGreaterThan(0);
-
-            store.setSelectedContentType('vod');
-            patchState(store, { liveStreams: watched() });
-            readChannelNamesAhead(store.liveStreams());
-            TestBed.tick();
-            runIdle();
-            // The names are read: the counts and the countries come next.
-            TestBed.tick();
-            expect(idleQueue).toHaveLength(2);
-            runIdle();
-            reads = 0;
-            expect(open()).toEqual(cold);
-            expect(reads).toBe(0);
-        });
-
-        it('leaves a newer list to its own reading', () => {
-            patchState(store, { liveStreams: watched() });
-            readChannelNamesAhead(store.liveStreams());
-            runIdle();
-            TestBed.tick();
-            expect(idleQueue).toHaveLength(2);
-            patchState(store, { liveStreams: watched() });
-            reads = 0;
-            runIdle();
-            expect(reads).toBe(0);
-        });
     });
 
     it('leaves Films as it was: two titles of one name show without « Sans doublons »', () => {

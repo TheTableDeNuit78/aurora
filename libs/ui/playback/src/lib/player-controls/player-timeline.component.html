@@ -14,24 +14,17 @@
         >{{ onAir.start }}</span
     >
 }
-@if (liveBar(); as bar) {
-    <!-- 5-BARRE-PROGRAMME-F5: where the broadcast is, nothing to drag.
-         Idea 43: where the picture is, and a mark as far back as one can go;
-         without a programme, the last three minutes. -->
+@if (onAir) {
+    <!-- 5-BARRE-PROGRAMME-F5: where the broadcast is, nothing to drag. -->
     <div
         class="player-controls__timeline-bar player-controls__timeline-bar--disabled"
         role="img"
         [attr.aria-label]="
-            onAir
-                ? ('EMBEDDED_MPV.PLAYER.PROGRAMME_ON_AIR' | translate: onAir)
-                : ('EMBEDDED_MPV.PLAYER.LIVE_HELD'
-                  | translate: { time: formatTime(held()?.back ?? 0) })
+            'EMBEDDED_MPV.PLAYER.PROGRAMME_ON_AIR' | translate: onAir
         "
-        [matTooltip]="onAir?.title"
+        [matTooltip]="onAir.title"
         matTooltipPosition="above"
-        [attr.data-test-id]="
-            onAir ? 'player-controls-programme' : 'player-controls-live-held'
-        "
+        data-test-id="player-controls-programme"
     >
         <div class="player-controls__timeline-track" aria-hidden="true">
             <div
@@ -40,33 +33,10 @@
             >
                 <div
                     class="player-controls__timeline-fill"
-                    [style.margin-left.%]="bar.from"
-                    [style.width.%]="bar.place - bar.from"
+                    [style.width.%]="onAir.percent"
                 ></div>
-                @if (bar.place < bar.live) {
-                    <div
-                        class="player-controls__timeline-ahead"
-                        [style.left.%]="bar.place"
-                        [style.width.%]="bar.live - bar.place"
-                    ></div>
-                }
             </div>
         </div>
-        @if (bar.back !== null) {
-            <div
-                class="player-controls__timeline-marker"
-                [style.left.%]="bar.back"
-                data-test-id="player-controls-live-back"
-                aria-hidden="true"
-            ></div>
-        }
-        @if (bar.place < bar.live) {
-            <div
-                class="player-controls__timeline-knob"
-                [style.left.%]="bar.place"
-                aria-hidden="true"
-            ></div>
-        }
     </div>
 } @else if (seekable()) {
     <div
@@ -87,13 +57,6 @@
                     [style.width]="segment.width"
                     [attr.data-segment-title]="segment.title"
                 >
-                    @if (arrivedPercent(segment); as percent) {
-                        <div
-                            class="player-controls__timeline-arrived"
-                            [style.width.%]="percent"
-                            data-test-id="player-controls-arrived"
-                        ></div>
-                    }
                     <div
                         class="player-controls__timeline-fill"
                         [style.width.%]="timeline().fillPercent(segment)"
@@ -129,29 +92,18 @@
                 data-test-id="player-controls-timeline-label"
                 aria-hidden="true"
             >
-                @if (picture(); as picture) {
-                    <div
-                        #pictureFrame
-                        class="player-controls__timeline-picture"
-                        [style.width.px]="picture.width"
-                        [style.height.px]="picture.height"
-                        data-test-id="player-controls-timeline-picture"
-                    ></div>
-                }
-                <div class="player-controls__timeline-label-text">
-                    @if (text.title) {
-                        <span
-                            class="player-controls__timeline-label-title"
-                            data-test-id="player-controls-timeline-label-title"
-                            >{{ text.title }}</span
-                        >
-                    }
+                @if (text.title) {
                     <span
-                        class="player-controls__timeline-label-time"
-                        data-test-id="player-controls-timeline-label-time"
-                        >{{ text.time }}</span
+                        class="player-controls__timeline-label-title"
+                        data-test-id="player-controls-timeline-label-title"
+                        >{{ text.title }}</span
                     >
-                </div>
+                }
+                <span
+                    class="player-controls__timeline-label-time"
+                    data-test-id="player-controls-timeline-label-time"
+                    >{{ text.time }}</span
+                >
             </div>
         }
         <input

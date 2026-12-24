@@ -2,10 +2,7 @@ import {
     EpgPreferencesService,
     EpgSourceSettingsService,
 } from '@iptvnator/services';
-import {
-    CdkFixedSizeVirtualScroll,
-    CdkVirtualScrollViewport,
-} from '@angular/cdk/scrolling';
+import { CdkFixedSizeVirtualScroll } from '@angular/cdk/scrolling';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -21,7 +18,6 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { ChannelListItemComponent } from '@iptvnator/ui/components';
-import { XtreamSeenQualityService } from '../live-stream-layout/xtream-seen-quality.service';
 import { PortalChannelsListComponent } from './portal-channels-list.component';
 import { XtreamFavoriteMarksService } from './xtream-favorite-marks.service';
 import { EpgRefreshCoordinator } from './epg-refresh-coordinator.service';
@@ -94,16 +90,6 @@ describe('PortalChannelsListComponent', () => {
         invalidate: jest.fn(),
     };
     let providerEpgAvailable = true;
-
-    // jsdom has no Element.scrollTo, and the list places itself as it is born.
-    beforeAll(() => {
-        HTMLElement.prototype.scrollTo = function (
-            this: HTMLElement,
-            options: ScrollToOptions
-        ) {
-            this.scrollTop = options.top ?? 0;
-        } as HTMLElement['scrollTo'];
-    });
 
     beforeEach(async () => {
         providerEpgAvailable = true;
@@ -1016,15 +1002,6 @@ describe('PortalChannelsListComponent', () => {
             .injector.get(ChannelListItemComponent);
         expect(virtualScroll.itemSize).toBe(52);
         expect(channelRow.showEpg()).toBe(false);
-        // Idea 50: said once the channel was watched here.
-        expect(channelRow.seenQuality()).toBeNull();
-        currentPlaylist.set(demoPlaylist);
-        TestBed.inject(XtreamSeenQualityService).note(demoPlaylist.id, 50, {
-            quality: '4K',
-            frameRate: null,
-        });
-        fixture.detectChanges();
-        expect(channelRow.seenQuality()).toBe('4K');
         expect(
             fixture.nativeElement
                 .querySelector('.channel-list-item')
@@ -1226,51 +1203,16 @@ describe('PortalChannelsListComponent', () => {
         expect(scroll).not.toHaveBeenCalled();
     });
 
-    /** The list is born, then the CDK takes it a microtask later. */
-    async function openList(length: number) {
+    it('does not start smooth alignment when a selected row is already visible', () => {
         selectedTypeContentLoading.set(false);
         selectedChannels.set(
-            Array.from({ length }, (_, index) => ({
+            Array.from({ length: 20 }, (_, index) => ({
                 title: `Channel ${index + 1}`,
                 xtream_id: index + 1,
             }))
         );
         fixture.detectChanges();
-        const viewport =
-            fixture.componentInstance.viewport() as CdkVirtualScrollViewport;
-        Object.defineProperty(
-            viewport.elementRef.nativeElement,
-            'clientHeight',
-            { configurable: true, value: 520 }
-        );
-        const drawn: { start: number; end: number }[] = [];
-        viewport.renderedRangeStream.subscribe((rows) => drawn.push(rows));
-        await Promise.resolve();
-        fixture.detectChanges();
-        return { viewport, drawn };
-    }
-
-    // The lock of the cause (5-DIRECT-LISTE-OUVRE-SUR-LA-CHAINE-F7): the list
-    // asked the CDK for the row before the CDK had it, and stayed at its top.
-    it.each([
-        ['a few rows above it', null, { start: 35, end: 48 }],
-        [
-            'on its very row when asked to show it',
-            { channelId: 41, sequence: 1 },
-            { start: 38, end: 51 },
-        ],
-    ])(
-        'born beside the channel that plays, draws its rows there at once, %s',
-        async (_, revealRequest, rows) => {
-            selectedItem.set({ xtream_id: 41 });
-            fixture.componentRef.setInput('revealRequest', revealRequest);
-            const { drawn } = await openList(60);
-            expect(drawn).toEqual([rows]);
-        }
-    );
-
-    it('does not start smooth alignment when a selected row is already visible', async () => {
-        const { viewport } = await openList(20);
+        const viewport = fixture.componentInstance.viewport()!;
         jest.spyOn(viewport, 'getViewportSize').mockReturnValue(400);
         jest.spyOn(viewport, 'measureScrollOffset').mockReturnValue(0);
         const scroll = jest.spyOn(viewport, 'scrollToIndex');
@@ -1279,8 +1221,16 @@ describe('PortalChannelsListComponent', () => {
         expect(scroll).not.toHaveBeenCalled();
     });
 
-    it('does not realign after an update to the same selected channel', async () => {
-        const { viewport } = await openList(20);
+    it('does not realign after an update to the same selected channel', () => {
+        selectedTypeContentLoading.set(false);
+        selectedChannels.set(
+            Array.from({ length: 20 }, (_, index) => ({
+                title: `Channel ${index + 1}`,
+                xtream_id: index + 1,
+            }))
+        );
+        fixture.detectChanges();
+        const viewport = fixture.componentInstance.viewport()!;
         selectedItem.set({ xtream_id: 2 });
         fixture.detectChanges();
         const scroll = jest.spyOn(viewport, 'scrollToIndex');
@@ -1289,8 +1239,19 @@ describe('PortalChannelsListComponent', () => {
         expect(scroll).not.toHaveBeenCalled();
     });
 
-    it('scrolls the virtual list to the selected live channel, and not again when the search filter changes', async () => {
-        const { viewport } = await openList(20);
+    it('scrolls the virtual list to the selected live channel, and not again when the search filter changes', () => {
+        const channels = Array.from({ length: 20 }, (_, index) => ({
+            title: `Channel ${index + 1}`,
+            xtream_id: index + 1,
+        }));
+        selectedTypeContentLoading.set(false);
+        selectedChannels.set(channels);
+        fixture.detectChanges();
+
+        const viewport = fixture.componentInstance.viewport();
+        if (!viewport) {
+            throw new Error('Expected virtual scroll viewport');
+        }
         const scrollToIndex = jest.spyOn(viewport, 'scrollToIndex');
 
         selectedItem.set({ xtream_id: 16 });

@@ -219,22 +219,10 @@ describe('withContent warm start reads the saved catalogs together', () => {
         );
     });
 
-    // Idea 111: the account has a catalog, so its pages stay free: the open
-    // one is read first, and the next turn follows him to another page.
-    it('keeps the reads one after the other when a catalog is not fully imported, the open page first', async () => {
+    it('keeps the reads one after the other when a catalog is not fully imported', async () => {
         databaseService.getXtreamImportStatus.mockImplementation(
             async (_playlistId: string, type: StreamType) =>
                 type === 'series' ? 'idle' : 'completed'
-        );
-        store.openPage('live');
-        const loading: boolean[] = [];
-        dataSource.getContent.mockImplementation(
-            (_playlistId: string, _credentials: unknown, type: StreamType) => {
-                loading.push(store.isLoadingContent());
-                return type === 'live'
-                    ? liveGate.promise
-                    : Promise.resolve(ROWS[type]);
-            }
         );
 
         const initialization = store.initializeContent();
@@ -245,20 +233,15 @@ describe('withContent warm start reads the saved catalogs together', () => {
         expect(typesOf(dataSource.getContent, 2)).toEqual(['live']);
         expect(dataSource.getCachedContent).not.toHaveBeenCalled();
 
-        store.openPage('series');
         liveGate.resolve(LIVE);
         await initialization;
 
         expect(typesOf(dataSource.getContent, 2)).toEqual([
             'live',
-            'series',
             'movie',
+            'series',
         ]);
         expect(store.serialStreams()).toEqual(SERIES);
-        expect(store.vodStreams()).toEqual(MOVIES);
-        // Loading until the last of them, whichever it is.
-        expect(loading).toEqual([true, true, true]);
-        expect(store.isLoadingContent()).toBe(false);
     });
 
     it('hands an empty saved read back to the provider path, in its turn', async () => {

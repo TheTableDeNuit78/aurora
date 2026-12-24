@@ -15,15 +15,6 @@ import {
     filmSubtitleLabel,
     filmSubtitleLanguage,
 } from './web-video-film-subtitle-label';
-import * as filmTracks from './web-video-film-subtitle-tracks';
-import { addPictureCue, endPictureLine } from './web-video-subtitle-pictures';
-
-// The menu and the tests reach the tracks here.
-export {
-    chosenFilmSubtitleTrack,
-    forgetChosenFilmSubtitleTrack,
-    isRetiredFilmSubtitleTrack,
-} from './web-video-film-subtitle-tracks';
 
 /**
  * The subtitles inside a film the main process relays.
@@ -49,9 +40,6 @@ export {
  * its tracks lose their lines, go `disabled` and leave the menu through
  * {@link isRetiredFilmSubtitleTrack}; a later film with a track of the same
  * name and language takes the retired one back instead of adding another.
- *
- * Idea 17: a Blu-ray's or a DVD's lines are pictures
- * (`web-video-subtitle-pictures.ts`), on a track like the others.
  */
 
 /** The bridge's read: the lines since `after`; null once the relay closed. */
@@ -83,6 +71,42 @@ const FILM_SUBTITLES_LISTING_INTERVAL_MS = 250;
 
 type CueConstructor = new (start: number, end: number, text: string) => VTTCue;
 
+interface FilmTrackRecord {
+    readonly track: TextTrack;
+    readonly label: string;
+    readonly language: string;
+}
+
+/** Every film track each element got, for good: `addTextTrack` has no undo. */
+const filmTracksByVideo = new WeakMap<HTMLVideoElement, FilmTrackRecord[]>();
+
+/** The film tracks no film uses now: kept off the subtitle menu. */
+const retiredTracks = new WeakSet<TextTrack>();
+
+/** True for a film track whose relay stopped: the menu leaves it out. */
+export function isRetiredFilmSubtitleTrack(track: TextTrack): boolean {
+    return retiredTracks.has(track);
+}
+
+/**
+ * 3R-TEL-SOUS-TITRES-EMBLEE-F5: the track ⚙ chose before its relay, shown
+ * at the relay's first list — the subtitle menu takes it as its choice, as if
+ * touched there (an « off » kept from before would hide it again).
+ */
+const chosenTracks = new WeakMap<HTMLVideoElement, TextTrack>();
+
+/** The film track ⚙ chose before its relay, until the menu takes it. */
+export function chosenFilmSubtitleTrack(
+    video: HTMLVideoElement
+): TextTrack | null {
+    return chosenTracks.get(video) ?? null;
+}
+
+/** The menu took it, or another choice came: forgotten. */
+export function forgetChosenFilmSubtitleTrack(video: HTMLVideoElement): void {
+    chosenTracks.delete(video);
+}
+
 interface FilmTrackLines {
     readonly track: TextTrack;
     /** The cues on the track now, to take off at a jump or at the end. */
@@ -93,8 +117,6 @@ interface FilmTrackLines {
 
 interface FilmSession {
     readonly token: string;
-    /** The relay's address of the film: its pictures are under it. */
-    readonly url: string;
     readonly read: FilmSubtitlesRead;
     readonly Cue: CueConstructor;
     offsetSeconds: number;
@@ -144,12 +166,7 @@ export class WebVideoFilmSubtitles {
     }
 
     /** A relay took a film that started at `offsetSeconds`: reads its lines. */
-    start(
-        token: string,
-        offsetSeconds: number,
-        read: FilmSubtitlesRead,
-        url = ''
-    ): void {
+    start(token: string, offsetSeconds: number, read: FilmSubtitlesRead): void {
         this.stop();
         const video = this.config.video;
         const Cue = (globalThis as { VTTCue?: CueConstructor }).VTTCue;
@@ -161,7 +178,6 @@ export class WebVideoFilmSubtitles {
         }
         const session: FilmSession = {
             token,
-            url,
             read,
             Cue,
             offsetSeconds: Number.isFinite(offsetSeconds) ? offsetSeconds : 0,
@@ -245,7 +261,7 @@ export class WebVideoFilmSubtitles {
             this.filmChosen = false;
             this.shownAtStop = new Set();
             this.wanted = null;
-            filmTracks.forgetChosenFilmSubtitleTrack(this.config.video);
+            chosenTracks.delete(this.config.video);
         }
         if (!session) return;
         this.config.video.textTracks?.removeEventListener?.(
@@ -258,7 +274,9 @@ export class WebVideoFilmSubtitles {
         session.tracks.forEach((entry) => {
             if (entry.track.mode === 'showing') shown.add(entry.track);
             this.unplace(entry);
-            filmTracks.retireFilmSubtitleTrack(entry.track);
+            // Retired first: the menu re-reads on the mode's `change`.
+            retiredTracks.add(entry.track);
+            entry.track.mode = 'disabled';
         });
         // Stopped before its list, it says nothing of what showed.
         if (session.listed && !filmEnds) this.shownAtStop = shown;
@@ -324,21 +342,21 @@ export class WebVideoFilmSubtitles {
         for (const line of lines) {
             if (!isUsableLine(line)) continue;
             if (session.listed && !session.listed.has(line.track)) continue;
-            const key = lineKey(line);
-            const again = session.seen.has(key);
-            if (again && !line.picture) continue;
+            const key = [
+                line.track,
+                Math.round(line.startSeconds * 1000),
+                Math.round(line.endSeconds * 1000),
+                line.text,
+            ].join('|');
+            if (session.seen.has(key)) continue;
             session.seen.add(key);
             let received = session.lines.get(line.track);
             if (!received) {
                 received = [];
                 session.lines.set(line.track, received);
             }
+            received.push(line);
             const entry = session.tracks.get(line.track);
-            if (again) {
-                const shift = this.shift(session);
-                const placed = entry?.placed ?? [];
-                if (endPictureLine(line, shift, received, placed)) continue;
-            } else received.push(line);
             if (entry) this.place(session, entry, line);
         }
     }
@@ -357,12 +375,7 @@ export class WebVideoFilmSubtitles {
             listed.add(described.index);
             const language = filmSubtitleLanguage(described);
             const label = filmSubtitleLabel(described, locale);
-            const track = filmTracks.takeFilmSubtitleTrack(
-                this.config.video,
-                label,
-                language,
-                described.picture !== undefined
-            );
+            const track = this.takeTrack(label, language);
             if (!track) continue;
             const entry: FilmTrackLines = { track, placed: [], stale: false };
             session.tracks.set(described.index, entry);
@@ -399,7 +412,7 @@ export class WebVideoFilmSubtitles {
         if (!entry) return false;
         this.filmChosen = true;
         // Before it shows: the mode's `change` makes the menu read it.
-        filmTracks.chooseFilmSubtitleTrack(this.config.video, entry.track);
+        chosenTracks.set(this.config.video, entry.track);
         this.show(entry.track);
         return true;
     }
@@ -446,6 +459,35 @@ export class WebVideoFilmSubtitles {
         }
     }
 
+    /** A retired track of the same name and language, or a new one. */
+    private takeTrack(label: string, language: string): TextTrack | null {
+        const video = this.config.video;
+        let records = filmTracksByVideo.get(video);
+        if (!records) {
+            records = [];
+            filmTracksByVideo.set(video, records);
+        }
+        for (const record of records) {
+            if (
+                record.label === label &&
+                record.language === language &&
+                retiredTracks.has(record.track)
+            ) {
+                retiredTracks.delete(record.track);
+                // The mode of a track `addTextTrack` just made.
+                record.track.mode = 'hidden';
+                return record.track;
+            }
+        }
+        try {
+            const track = video.addTextTrack('subtitles', label, language);
+            records.push({ track, label, language });
+            return track;
+        } catch {
+            return null;
+        }
+    }
+
     /** Every line moved: placed again on the track that shows. */
     private placeAll(session: FilmSession): void {
         session.tracks.forEach((entry) => (entry.stale = true));
@@ -470,13 +512,6 @@ export class WebVideoFilmSubtitles {
         entry: FilmTrackLines,
         line: AudioRelaySubtitleCue
     ): void {
-        if (line.picture) {
-            const { Cue, url } = session;
-            const shift = this.shift(session);
-            const cue = addPictureCue(entry.track, Cue, line, shift, url);
-            if (cue) entry.placed.push(cue);
-            return;
-        }
         const end = line.endSeconds - session.offsetSeconds + this.delaySeconds;
         // Over before the relay's start (or moved there by the delay): it
         // can never show. One that runs over 0 shows from 0 — the files'
@@ -499,11 +534,6 @@ export class WebVideoFilmSubtitles {
         }
     }
 
-    /** From the film's seconds to the element's. */
-    private shift(session: FilmSession): number {
-        return this.delaySeconds - session.offsetSeconds;
-    }
-
     private unplace(entry: FilmTrackLines): void {
         for (const cue of entry.placed) {
             try {
@@ -518,17 +548,6 @@ export class WebVideoFilmSubtitles {
     private readLocale(): string {
         return elementLocale(this.config.video);
     }
-}
-
-/** One line, however often it is sent; a picture keeps its number. */
-function lineKey(line: AudioRelaySubtitleCue): string {
-    if (line.picture) return `${line.track}|#${line.picture.id}`;
-    return [
-        line.track,
-        Math.round(line.startSeconds * 1000),
-        Math.round(line.endSeconds * 1000),
-        line.text,
-    ].join('|');
 }
 
 function isUsableLine(

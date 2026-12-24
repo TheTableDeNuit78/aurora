@@ -9,7 +9,6 @@ import {
 import {
     decodedPictureWithoutSound,
     rememberSoundlessFilm,
-    soundToKeep,
 } from './html-video-audio-relay-sound';
 import { RelayCutStream } from './html-video-audio-relay-cut';
 import * as relayElement from './html-video-audio-relay-element';
@@ -240,7 +239,7 @@ export class HtmlVideoAudioRelay {
         return this.active !== null;
     }
 
-    timeline(): relayElement.RelayTimeline | null {
+    timeline(): { offsetSeconds: number; durationSeconds: number } | null {
         return relayElement.relayTimeline(this.active);
     }
 
@@ -545,7 +544,6 @@ export class HtmlVideoAudioRelay {
             // C416 A: the sound chosen on the phone, alone; C423 B: else the
             // one wanted for the film, from its first frame.
             ...(track > 0 ? { audioTrack: track } : {}),
-            ...soundToKeep(source, video, result.audioCodecs),
         };
         // Read before load(), which pauses the element.
         const play = !ask || !video.paused;
@@ -553,9 +551,11 @@ export class HtmlVideoAudioRelay {
         this.subtitlesAskOpening = false;
         this.opening = false;
         this.active = active;
-        const read = bridge.readAudioRelaySubtitles?.bind(bridge);
-        if (read) {
-            this.filmSubtitles.start(result.token, start, read, result.url);
+        const readSubtitles = bridge.readAudioRelaySubtitles;
+        if (typeof readSubtitles === 'function') {
+            this.filmSubtitles.start(result.token, start, (token, after) =>
+                readSubtitles.call(bridge, token, after)
+            );
         }
         this.stream.load(active, start, play);
         this.config.onChange();

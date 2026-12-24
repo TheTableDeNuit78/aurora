@@ -39,10 +39,6 @@ const TEST_TRANSLATIONS = {
         REVEAL: 'Show in Folder',
         OPEN_FOLDER: 'Open folder',
         REDOWNLOAD_FILE: 'Download this file again',
-        FIND_FILE: {
-            ACTION: 'Find the file…',
-            ARIA: 'Find the file of {{title}}',
-        },
         REMOVE_FROM_LIST: 'Remove from list',
         DELETE_FROM_LIST: 'Delete from list',
         COPY_URL: 'Copy download URL',
@@ -68,7 +64,6 @@ const TEST_TRANSLATIONS = {
             NOT_FOUND: 'Your provider did not find it',
             NOT_A_FILM: 'Your provider sent a page',
             UNREACHABLE: 'Your provider does not answer',
-            ACCOUNT_IN_USE: 'Your account is in use',
             ARCHIVE: 'The archive came incomplete',
         },
         STATUS: {
@@ -365,28 +360,6 @@ describe('DownloadQueueComponent', () => {
         expect(words(actionButton(host, 'redownload'))).toBe(
             'refresh Download again'
         );
-        // Idea 145: where the PC can look for it, that comes first.
-        const lost: DownloadItem[] = [];
-        fixture.componentInstance.findRequested.subscribe((item) =>
-            lost.push(item)
-        );
-        fixture.componentRef.setInput('canFindFile', true);
-        render([], [viewModel]);
-        expect(visibleActions(host)).toEqual([
-            'find-file',
-            'redownload',
-            'remove',
-        ]);
-        const find = actionButton(host, 'find-file');
-        expect(words(find)).toBe('search Find the file…');
-        expect(find.getAttribute('aria-label')).toBe(
-            'Find the file of Download 8'
-        );
-        find.click();
-        expect(lost).toEqual([viewModel.item]);
-        render([], [viewModel], new Set([8]));
-        expect(find.disabled).toBe(true);
-        render([], [viewModel]);
         expect(words(actionButton(host, 'remove'))).toBe('Remove from list');
         expect(host.querySelector('[data-test-action="play"]')).toBeNull();
         expect(host.querySelector('[data-test-action="reveal"]')).toBeNull();
@@ -916,32 +889,6 @@ describe('DownloadQueueComponent', () => {
         expect(retryAll.mock.calls).toEqual([
             [[rows[0].item, rows[2].item, rows[3].item]],
         ]);
-    });
-
-    it('says a queued film waits for the account’s place, not that it failed', () => {
-        const shown = (
-            status: DownloadItem['status'],
-            errorMessage: string
-        ) => {
-            renderOne(
-                createRow(24, status, {
-                    item: createItem(24, status, { errorMessage }),
-                })
-            );
-            const said = row(24).querySelector('.download-queue__error');
-            return {
-                text: said?.textContent?.trim(),
-                waiting: said?.classList.contains('is-waiting'),
-            };
-        };
-
-        expect(
-            shown('queued', 'DOWNLOAD_WAITS_FOR_PLACE: The account is in use')
-        ).toEqual({ text: 'Your account is in use', waiting: true });
-        expect(shown('failed', 'DOWNLOAD_REFUSED (458): Retry')).toEqual({
-            text: 'Your provider refuses it',
-            waiting: false,
-        });
     });
 
     it('says how much room a paused film waits for, not that it failed (idea 132)', () => {

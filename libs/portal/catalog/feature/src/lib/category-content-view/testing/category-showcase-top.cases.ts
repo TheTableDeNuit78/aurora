@@ -1,6 +1,5 @@
 import { signal, Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { convertToParamMap, ParamMap } from '@angular/router';
 import { ReplaySubject } from 'rxjs';
 import { CatalogShowcaseLayoutService } from '@iptvnator/portal/shared/util';
@@ -144,41 +143,6 @@ export function registerShowcaseTopCases({
         } finally {
             handBack();
             globalThis.ResizeObserver = original;
-        }
-    });
-
-    // 5-FICHE-QUITTEE-LISTE-REVIENT-F3: the PC's wheel up is slower
-    // with them; a phone's or a tablet's finger keeps them (3.28).
-    it.each([
-        ['every card on the PC', false],
-        ['only the rows near the screen by touch', true],
-    ])('keeps %s', async (_what, touch) => {
-        const kept = Object.getOwnPropertyDescriptor(window, 'matchMedia');
-        Object.defineProperty(window, 'matchMedia', {
-            configurable: true,
-            value: (query: string) => ({
-                matches:
-                    touch && query === '(hover: none) and (pointer: coarse)',
-                addEventListener: jest.fn(),
-                removeEventListener: jest.fn(),
-            }),
-        });
-        const own = TestBed.createComponent(CategoryContentViewComponent);
-        try {
-            own.detectChanges();
-            await own.whenStable();
-            own.detectChanges();
-            const grid = own.debugElement.query(By.css('app-grid-list'))
-                .componentInstance as {
-                auroraCards(): boolean;
-                nearRows(): boolean;
-            };
-            expect(grid.auroraCards()).toBe(true);
-            expect(grid.nearRows()).toBe(touch);
-        } finally {
-            own.destroy();
-            if (kept) Object.defineProperty(window, 'matchMedia', kept);
-            else Reflect.deleteProperty(window, 'matchMedia');
         }
     });
 }

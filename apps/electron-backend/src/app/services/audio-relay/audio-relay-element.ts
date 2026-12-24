@@ -67,7 +67,7 @@ export function serveRelayElement(
             ? runner.spawnProcess(binary, args, tracks.length)
             : runner.spawnProcess(binary, args);
     session.process = child;
-    session.subtitles?.readPipes(child, start);
+    session.subtitles?.readPipes(child);
     const kept = runner.keepConverted
         ? new KeptRelayRun(child, start, sounds, MP4_HEADERS, () =>
               child.kill()

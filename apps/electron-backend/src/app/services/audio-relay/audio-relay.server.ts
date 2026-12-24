@@ -37,7 +37,6 @@ import {
     AudioRelaySessionSubtitles,
     listedSubtitles,
 } from './audio-relay-subtitles';
-import { serveSubtitlePicture } from './audio-relay-picture-serve';
 import { listedAudioTracks, relaySounds } from './audio-relay-track-listing';
 import { RELAY_TS_PATH, type RelayTsPlan } from './audio-relay-ts';
 import { type RelayRunner, serveRelayTs } from './audio-relay-ts-serve';
@@ -50,14 +49,12 @@ export interface AudioRelayInspection {
     readonly bitRateKbps?: number | null;
     /** The picture's codec: an MPEG-TS carries only some as they are. */
     readonly video?: string | null;
-    /** Its subtitle tracks (`filmSubtitles` only), once read. */
+    /** Its text subtitle tracks (`filmSubtitles` only), once read. */
     readonly subtitles?: readonly AudioRelaySubtitleTrack[];
-    /** No subtitle to show, but others (`listedSubtitles`). */
+    /** No text subtitle, but picture ones (`listedSubtitles`). */
     readonly pictureSubtitlesOnly?: true;
     /** C416 A: its sound tracks, once read (the phone's menu « Langue »). */
     readonly audioTracks?: readonly AudioRelayAudioTrack[];
-    /** Their codecs, in the file's order (5-FILM-SON-RETENU), once read. */
-    readonly audioCodecs?: readonly string[];
 }
 
 /** What the server needs of a spawned ffmpeg; `ChildProcess` fits it. */
@@ -93,9 +90,8 @@ export interface AudioRelayServerDeps {
      */
     readonly everyAudioTrack?: boolean;
     /**
-     * The film's subtitles written out too (C291 b; the picture ones, idea
-     * 17), for the PC's player (`readSubtitles`); the TV's server leaves it
-     * off.
+     * The film's text subtitles written out as WebVTT too (C291 b), for the
+     * PC's player (`readSubtitles`); the TV's server leaves it off.
      */
     readonly filmSubtitles?: boolean;
     /**
@@ -140,11 +136,11 @@ export interface AudioRelayOpenOptions {
      */
     readonly hlsDurationSeconds?: number | null;
     /**
-     * Its subtitle tracks, as the listing at opening read them; null
+     * Its text subtitle tracks, as the listing at opening read them; null
      * when it could not (the first request lists them, once).
      */
     readonly subtitleTracks?: readonly AudioRelaySubtitleTrack[] | null;
-    /** That listing read no subtitle to show, but others. */
+    /** That listing read no text subtitle, but picture ones. */
     readonly pictureSubtitlesOnly?: true;
 }
 
@@ -272,19 +268,19 @@ export class AudioRelayServer {
                 settled = true;
                 clearTimeout(timer);
                 const read = verdict !== 'unknown';
-                const probe = read ? parseAudioRelayProbe(stderr) : null;
                 resolve({
                     verdict,
                     durationSeconds: read
                         ? parseAudioRelayDuration(stderr)
                         : null,
                     bitRateKbps: read ? parseAudioRelayBitRate(stderr) : null,
-                    video: probe?.video ?? null,
+                    video: read
+                        ? (parseAudioRelayProbe(stderr)?.video ?? null)
+                        : null,
                     ...(read && this.deps.filmSubtitles === true
                         ? listedSubtitles(stderr)
                         : {}),
                     ...(read ? listedAudioTracks(stderr) : {}),
-                    ...(probe ? { audioCodecs: probe.audio } : {}),
                 });
             };
             let child: RelayProcess;
@@ -469,8 +465,7 @@ export class AudioRelayServer {
             return;
         }
         if (file) {
-            // Idea 17: beside the film being played, which goes on.
-            serveSubtitlePicture(session.subtitles, file, request, response);
+            response.writeHead(404).end();
             return;
         }
         const start = normalizeRelayStart(url.searchParams.get('start'));

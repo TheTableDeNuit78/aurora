@@ -1,5 +1,3 @@
-import { localFilms } from '../../services/local-film/local-film.server';
-import { comingFilmOf } from './download-coming';
 import { nativeStrings } from '../../services/native-strings';
 import {
     clearCompletedDownloadsRequest,
@@ -25,7 +23,6 @@ import {
     getDownloadFileAvailabilityWithTimeoutAsync,
 } from './download-file-availability';
 import { updateDownloadMetadataRequest } from './download-metadata-update';
-import { withKeptArtwork } from './download-kept-artwork';
 import { isDownloadMediaFile } from './download-media-file';
 import {
     resumeDownloadRequest,
@@ -262,10 +259,7 @@ ipcMain.handle('DOWNLOADS_GET_LIST', async (_event, playlistId?: string) => {
                   .where(eq(schema.downloads.playlistId, playlistId))
                   .orderBy(schema.downloads.createdAt)
             : query.orderBy(schema.downloads.createdAt));
-        return await withKeptArtwork(
-            Promise.all(rows.map((row) => decorateDownloadItemAsync(row))),
-            !playlistId
-        );
+        return Promise.all(rows.map((row) => decorateDownloadItemAsync(row)));
     } catch (error) {
         console.error('[Downloads] Error getting download list:', error);
         throw error;
@@ -364,10 +358,7 @@ ipcMain.handle('DOWNLOADS_REVEAL_FILE', async (_event, filePath: string) => {
     return { success: true };
 });
 
-/** Why a file may not be played, `null` for a download still on the disk. */
-async function playRefusal(
-    filePath: string
-): Promise<{ error: string; success: false } | null> {
+ipcMain.handle('DOWNLOADS_PLAY_FILE', async (_event, filePath: string) => {
     if (!isDownloadMediaFile(filePath)) {
         return { error: 'Unsupported download media type', success: false };
     }
@@ -377,27 +368,6 @@ async function playRefusal(
     ) {
         return { error: 'File not found', success: false };
     }
-    return null;
-}
-
-// Idea 130: the same film in the app's own player, by an address of this PC.
-ipcMain.handle('DOWNLOADS_OPEN_FILE_HERE', async (_event, filePath: string) => {
-    // Idea 131: still downloading, it plays as it comes.
-    const coming = isDownloadMediaFile(filePath)
-        ? await comingFilmOf(filePath)
-        : null;
-    const refusal = coming ? null : await playRefusal(filePath);
-    return (
-        refusal ?? {
-            success: true,
-            url: await localFilms.open(filePath, coming),
-        }
-    );
-});
-
-ipcMain.handle('DOWNLOADS_PLAY_FILE', async (_event, filePath: string) => {
-    const refusal = await playRefusal(filePath);
-    if (refusal) return refusal;
     const error = await shell.openPath(filePath);
     if (!error) {
         return { success: true };

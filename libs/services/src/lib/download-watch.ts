@@ -58,8 +58,7 @@ export class DownloadWatch {
         this.retries.follow(before, list, Date.now());
         this.showTimes();
         const waiting = list.filter((item) => spaceNeeded(item) !== null);
-        // Not while one starts: refused, it waits for its next time.
-        if (!this.busy && !waiting.length && !this.retries.waiting()) {
+        if (waiting.length === 0 && !this.retries.waiting()) {
             this.stop();
             return;
         }

@@ -47,11 +47,6 @@ function keyOf(row: LiveTwinRow): string {
     return key;
 }
 
-/** Reads a row's key before {@link groupLiveTwins} asks for it. */
-export function readLiveTwinName(row: LiveTwinRow): void {
-    keyOf(row);
-}
-
 /** The names seen in `scope`, a set made on its first row. */
 function seenIn(byScope: Map<string, Set<string>>, scope: string): Set<string> {
     let seen = byScope.get(scope);
