@@ -21,7 +21,7 @@ export interface RawLiveStream {
 export interface RawEpgListing {
     id: string;
     epg_id: string;
-    title: string;       // base64-encoded
+    title: string; // base64-encoded
     lang: string;
     start: string;
     end: string;
@@ -202,7 +202,7 @@ export function buildLiveStream(
         name,
         stream_type: 'live',
         stream_id: streamId,
-        stream_icon: `https://picsum.photos/seed/live-${streamId}/100/100`,
+        stream_icon: `http://127.0.0.1:3977/${streamId}.png`,
         epg_channel_id: epgChannelId,
         added: String(
             Math.floor(
@@ -238,9 +238,7 @@ export function buildEpgListing(
         epg_id: epgId,
         title: Buffer.from(title).toString('base64'),
         lang,
-        start: formatXtreamDateTime(
-            startTimestamp + rawStringOffsetSeconds
-        ),
+        start: formatXtreamDateTime(startTimestamp + rawStringOffsetSeconds),
         end: formatXtreamDateTime(stopTimestamp + rawStringOffsetSeconds),
         description: Buffer.from(description).toString('base64'),
         channel_id: channelId,

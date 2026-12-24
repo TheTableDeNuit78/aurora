@@ -90,6 +90,9 @@ jest.mock('../events/connectivity-guard.events', () => ({
 jest.mock('../events/error-report.events', () => ({
     registerErrorReportHandlers: jest.fn(),
 }));
+jest.mock('../events/channel-logo.events', () => ({
+    registerChannelLogoHandlers: jest.fn(),
+}));
 jest.mock('../services/debug-trace', () => ({ traceStartupPhase: jest.fn() }));
 jest.mock('../services/database-worker-client', () => ({
     databaseWorkerClient: {
@@ -198,6 +201,10 @@ describe('deferred startup without automatic updates', () => {
             // eslint-disable-next-line @typescript-eslint/no-require-imports
         } = require('../events/error-report.events');
         expect(registerErrorReportHandlers).toHaveBeenCalledTimes(1);
+        const {
+            registerChannelLogoHandlers,
+        } = require('../events/channel-logo.events');
+        expect(registerChannelLogoHandlers).toHaveBeenCalledTimes(1);
     });
 
     it('registers Windows’ notice of the waited titles on the live main window (4-15-B)', () => {

@@ -1,29 +1,21 @@
 {
- "source": "7090a678f10965265075637d0e9e8b9568d44d0a",
+ "source": "b3c7db359c31f1fb9fa588685a92421f198f282b",
  "lots": [
   "commit",
-  "grid-list-tiles-look.spec.ts",
+  "grid-list.channel-tiles.spec.ts",
   "photo-e2e.json"
  ],
- "base": "11fa08f644d01f9e2f0382626557cb42cfe22c48",
+ "base": "778a87a59ad165cc753c04ff4cde64c127a39033",
  "copie": null,
  "verts": [
-  {
-   "e2e": "apps/web-e2e/src/xtream-live-tile-logo.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "captures": "apres",
-   "images": [
-    "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-apres.png",
-    "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-liste-apres.png"
-   ]
-  },
   {
    "e2e": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "captures": "apres",
    "images": [
+    "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-apres.png",
+    "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-liste-apres.png",
     "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-soir-apres.png"
    ]
   }
@@ -31,46 +23,31 @@
  "fausses": [
   {
    "id": "avant",
-   "e2e": "apps/web-e2e/src/xtream-live-tile-logo.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "l'ancien code : Direct, aucun contour",
+   "nom": "l'ancien code : aucun contour",
    "lieu": {
-    "fichier": "apps/web-e2e/src/xtream-live-tile-logo.e2e.ts",
-    "de": 119,
-    "a": 120
+    "fichier": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
+    "de": 505,
+    "a": 506
    },
    "captures": "avant",
    "images": [
     "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-avant.png",
-    "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-liste-avant.png"
-   ]
-  },
-  {
-   "id": "avant-soir",
-   "e2e": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "l'ancien code : « Ce soir à la télé », aucun contour",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
-    "de": 439,
-    "a": 443
-   },
-   "captures": "avant",
-   "images": [
+    "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-liste-avant.png",
     "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-soir-avant.png"
    ]
   }
  ],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts"
   ],
   "fausses": [],
   "formes": [
    "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
-   "apps/web-e2e/src/xtream-live-tile-logo.e2e.ts"
+   "apps/xtream-mock-server/src/app/generators/live.generator.ts"
   ]
  }
 }

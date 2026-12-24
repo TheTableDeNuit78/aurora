@@ -1236,6 +1236,11 @@ export interface ElectronBridgeApi
      * hidden (IDEE-199), and says how many they are. Optional, as above.
      */
     copyErrorReport?: () => Promise<{ success: boolean; errors: number }>;
+    /**
+     * The bytes of a logo the page shows, to draw its light line (C678 B);
+     * null when the address gives no picture. Older preloads lack it.
+     */
+    channelLogoBytes?: (address: string) => Promise<Uint8Array | null>;
     xtreamRequest: (
         payload: ElectronBridgeXtreamRequestPayload
     ) => Promise<ElectronBridgeXtreamResult>;

@@ -1,4 +1,3 @@
-import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { createPwaMockIdentity } from './pwa-mock-state';
@@ -15,17 +14,6 @@ const PIXEL = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
     'base64'
 );
-
-const LOGOS = [
-    '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 128 128"><circle cx="24" cy="84" r="20" fill="#0a84ff"/><text x="82" y="112" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="128" fill="#141414">3</text></svg>',
-    '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 128 128"><text x="64" y="77.68" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="38" fill="#050505">OUEST</text></svg>',
-    '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 128 128"><text x="64" y="97.12" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="92" fill="#4b2e83">K7</text></svg>',
-    '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 128 128"><rect x="0" y="40" width="64" height="48" fill="#1f49c8"/><rect x="64" y="40" width="64" height="48" fill="#8e1015"/><text x="64" y="79.84" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="44" fill="#ffffff">T1</text></svg>',
-    '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 128 128"><circle cx="24" cy="84" r="20" fill="#00d17f"/><text x="82" y="112" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="128" fill="#222222">5</text></svg>',
-    '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 128 128"><text x="64" y="92.8" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="80" fill="#ff7a1a">AB</text></svg>',
-];
-const logoOf = (url: string) =>
-    LOGOS[[...url].reduce((sum, c) => sum + c.charCodeAt(0), 0) % LOGOS.length];
 
 // 20 Nov 2026 (00:20): a logo that answers late left its tile an empty
 // square for seconds, then the initials — IPTVnator's tile was empty too,
@@ -50,10 +38,7 @@ test('@xtream a live tile, then its row, shows its initials until its logo has l
     });
     await page.route('**/picsum.photos/**', async (route) => {
         await answered;
-        await route.fulfill({
-            contentType: 'image/svg+xml',
-            body: PIXEL.length ? logoOf(route.request().url()) : '',
-        });
+        await route.fulfill({ contentType: 'image/png', body: PIXEL });
     });
     await addXtreamPortal(page, { username, password });
     const live = page.url().replace(/\/vod.*$/, '/live');
@@ -103,18 +88,4 @@ test('@xtream a live tile, then its row, shows its initials until its logo has l
     await expect(image).toHaveClass(/is-loaded/);
     await expect(initials).toBeHidden();
     await page.screenshot({ path: testInfo.outputPath('logo-loaded.png') });
-    await page.mouse.move(1, 1);
-    await page.waitForTimeout(800);
-    await pictureForCase(page, 'DEFAUT-LOGOS-SOMBRES-CASE-NOIRE');
-    await page.evaluate(() =>
-        localStorage.setItem('aurora-catalog-view-live', 'list')
-    );
-    await page.goto(live);
-    await page.locator('.context-panel .category-item').first().click();
-    const listLogo = page.locator('.channel-row-logo img').first();
-    await expect(listLogo).toBeVisible();
-    await page.mouse.move(1, 1);
-    await page.waitForTimeout(800);
-    await pictureForCase(page, 'DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-liste');
-    await expect(listLogo).toHaveCSS('filter', /drop-shadow/);
 });

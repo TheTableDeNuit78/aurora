@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { ChannelLogoOutlines } from '@iptvnator/pipes';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
 import { gridChannelTile } from './grid-channel-tile';
@@ -383,9 +384,16 @@ describe('GridListComponent — the old live tiles (auroraTiles)', () => {
         expect(waiting?.textContent).toBe('');
         expect(img.nextElementSibling).toBe(waiting);
         expect(img.classList.contains('is-loaded')).toBe(false);
+        // DEFAUT-LOGOS-SOMBRES-CASE-NOIRE: its light line, for a square of 44.
+        const outline = jest
+            .spyOn(TestBed.inject(ChannelLogoOutlines), 'of')
+            .mockResolvedValue(null);
 
         img.dispatchEvent(new Event('load'));
         expect(img.classList.contains('is-loaded')).toBe(true);
+        expect(outline.mock.calls).toEqual([
+            ['https://logos.example/curacao.png', 44],
+        ]);
         // A tile without a logo has its initials alone.
         expect(
             cards[0].nativeElement.querySelector(

@@ -457,7 +457,7 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         const bar = page.locator('.player-controls__timeline-bar');
         const label = page.getByTestId('player-controls-timeline-label');
         await pointAt(bar, 0.09);
-        await expect(label).toHaveText('0:02');
+        await expect(label).toHaveText('0:03');
         await pictureForCase(page, 'IDEE-36-image-au-dessus-de-la-barre');
         const picture = page.getByTestId('player-controls-timeline-picture');
         await expect(picture).toBeVisible();
@@ -476,5 +476,31 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         await pointAt(bar, 0.915);
         await expect(label).toHaveText('0:27');
         await expect(picture).toHaveCount(0);
+
+        // A click leaves for the second the label says, near both ends too:
+        // 2.55 s and 27.45 s, which the slider's thumb made 2 and 28.
+        const position = page.locator('.player-controls__time--current');
+        for (const [share, second] of [
+            [0.085, '0:03'],
+            [0.915, '0:27'],
+        ] as const) {
+            await pointAt(bar, share);
+            await expect(label).toHaveText(second);
+            const before = (await position.textContent()) ?? '';
+            await page.mouse.down();
+            await page.mouse.up();
+            await expect(position).not.toHaveText(before);
+            await page.screenshot({
+                path: testInfo.outputPath(`clicked-${second.slice(2)}.png`),
+            });
+            await expect(position).toHaveText(second);
+            await expect
+                .poll(() =>
+                    video.evaluate((element: HTMLVideoElement) =>
+                        Math.floor(element.currentTime)
+                    )
+                )
+                .toBe(Number(second.slice(2)));
+        }
     });
 });

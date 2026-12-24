@@ -65,6 +65,7 @@ export const CONNECTIVITY_GUARD_RESET = 'CONNECTIVITY_GUARD_RESET';
 
 // IDEE-199: the errors kept on this PC, put in the clipboard
 export const ERROR_REPORT_COPY = 'ERROR_REPORT:COPY';
+export const CHANNEL_LOGO_BYTES = 'CHANNEL_LOGO:BYTES';
 
 // Display sleep: while a built-in video player is playing, the renderer asks
 // the main process to hold a powerSaveBlocker so the screen stays awake

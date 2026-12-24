@@ -8,8 +8,6 @@
 // programme on air under it, its pulsing dot and its 3px bar. 46px stay
 // free on the right, where the old star sat: IPTVnator's catch-up badge
 // takes that place.
-@use '../../../../../../../ui/styles/channel-logo';
-
 $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
 
 // The old size pill (direct.md:403-404): the tiles' least width is 320px ×
@@ -126,7 +124,6 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
             height: 100%;
             object-fit: contain;
             z-index: 1;
-            @include channel-logo.outline;
         }
 
         img.is-loaded + .channel-tile-initials {

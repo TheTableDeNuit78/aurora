@@ -34,6 +34,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     CastCrewRowComponent,
+    TrailerDialogService,
     VOD_SOURCE_AHEAD,
 } from '@iptvnator/ui/components';
 import { PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
@@ -497,6 +498,50 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         await plays(10);
         expect(hears).toHaveBeenCalledTimes(3);
         expect(checks).toBe(0);
+    });
+    // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026).
+    it('makes the trailer ready once the pointer rests on its button', async () => {
+        const item = richItem();
+        selectedItem.set({
+            ...item,
+            info: {
+                ...item.info,
+                name: 'Le Prénom',
+                youtube_trailer: 'dQw4w9WgXcQ',
+            },
+        } as unknown as XtreamVodDetails);
+        fixture.detectChanges();
+        const prepare = jest
+            .spyOn(TestBed.inject(TrailerDialogService), 'prepare')
+            .mockImplementation();
+        const button = (fixture.nativeElement as HTMLElement)
+            .querySelector('[data-testid="vod-trailer"]')
+            ?.closest('app-detail-action-button') as HTMLElement;
+        const rest = () => new Promise((resolve) => setTimeout(resolve, 200));
+        const press = () =>
+            button.dispatchEvent(
+                Object.assign(new Event('pointerdown'), {
+                    button: 0,
+                    isPrimary: true,
+                    pointerType: 'mouse',
+                })
+            );
+        // Pressed at once: the modal's own player starts by itself.
+        button.dispatchEvent(new Event('pointerenter'));
+        press();
+        await rest();
+        expect(prepare).not.toHaveBeenCalled();
+        button.dispatchEvent(new Event('pointerleave'));
+
+        button.dispatchEvent(new Event('pointerenter'));
+        expect(prepare).not.toHaveBeenCalled();
+        await rest();
+        press();
+        expect(prepare).toHaveBeenCalledTimes(1);
+        expect(prepare).toHaveBeenCalledWith({
+            embedUrl: expect.stringContaining('dQw4w9WgXcQ'),
+            title: 'Le Prénom',
+        });
     });
     // The old sheet's row (fiche-film.md « La rangée des boutons »): Lire ·
     // Télécharger · ☆ · ⋯ — IPTVnator's « watched » toggle kept before ⋯.

@@ -8,6 +8,7 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { app, net, session } from 'electron';
 import { pictureAddress } from '../../services/moved-pictures';
+import { isPicture } from '../../util/is-picture';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
 import { broadcastDownloadUpdate } from './download-broadcast';
 
@@ -222,17 +223,4 @@ async function keepPicture(url: string): Promise<boolean> {
     await writeFile(`${file}.part`, bytes);
     await rename(`${file}.part`, file);
     return true;
-}
-
-/** By its first bytes: a provider's web page answers 200 too. */
-function isPicture(bytes: Buffer): boolean {
-    const text = (from: number, to: number) =>
-        bytes.toString('latin1', from, to);
-    return (
-        text(0, 3) === '\xff\xd8\xff' ||
-        text(0, 4) === '\x89PNG' ||
-        text(0, 4) === 'GIF8' ||
-        (text(0, 4) === 'RIFF' && text(8, 12) === 'WEBP') ||
-        (text(4, 8) === 'ftyp' && /^avi[fs]$/.test(text(8, 12)))
-    );
 }

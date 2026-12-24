@@ -28,6 +28,7 @@ import {
     waitForXtreamCatalog,
     xtreamMockServer,
 } from './electron-test-fixtures';
+import { liftedCard } from './card-hover.helpers';
 import { openBarTab } from './workspace-bar.helpers';
 
 type XtreamCategory = {
@@ -763,9 +764,15 @@ test.describe('Electron Workspace Search', () => {
             await goToDashboard(app.mainWindow);
             await performXtreamPlaylistSearch(app.mainWindow, xtreamQueries);
             await expectNoWorkspaceSearchScope(app.mainWindow);
-            await expect(
-                xtreamSearchResultCards(app.mainWindow).first()
-            ).toBeVisible({ timeout: 20000 });
+            const first = xtreamSearchResultCards(app.mainWindow).first();
+            await expect(first).toBeVisible({ timeout: 20000 });
+            // Under the mouse, a card of the first row stays whole.
+            await expect
+                .poll(() => liftedCard(first))
+                .toEqual({ rose: 3, cut: 0 });
+            await app.mainWindow.screenshot({
+                path: test.info().outputPath('recherche-sous-la-souris.png'),
+            });
         } finally {
             await closeElectronApp(app);
         }

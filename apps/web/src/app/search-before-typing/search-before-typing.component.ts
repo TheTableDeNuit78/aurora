@@ -41,7 +41,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { onWallClock } from '@iptvnator/shared/epg';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
-import { LogoLoadedDirective } from '@iptvnator/pipes';
+import { CHANNEL_LOGO } from '@iptvnator/pipes';
 import { PosterTwins } from '@iptvnator/ui/components';
 import { touchPhone } from '@iptvnator/workspace/shell/util';
 import {
@@ -121,13 +121,7 @@ interface ResumeLine extends SearchResumeRow {
  */
 @Component({
     selector: 'app-search-before-typing',
-    imports: [
-        DatePipe,
-        LogoLoadedDirective,
-        MatIcon,
-        RouterLink,
-        TranslatePipe,
-    ],
+    imports: [CHANNEL_LOGO, DatePipe, MatIcon, RouterLink, TranslatePipe],
     templateUrl: './search-before-typing.component.html',
     // The phone held upright's sheet, after the PC's, which stays as it is.
     styleUrls: [

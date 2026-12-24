@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import {
     firstScreenItems,
     LIST_ROW_GAP_PX,
@@ -11,10 +10,6 @@ import {
     TILE_HEIGHT_PX,
     TILE_MIN_WIDTH_PX,
 } from './grid-first-screen';
-
-const { compile } = createRequire(
-    resolve('node_modules/@angular/build/package.json')
-)('sass') as { compile(path: string): { css: string } };
 
 // The old live tile's programme bar (`.nnBarreFill`, direct.md:254-256,
 // styles.css:3445-3450): filled with the iris itself, `--accent` #7c5cff —
@@ -36,19 +31,6 @@ describe('the live tiles, as the old ones', () => {
         expect(bar).toMatch(/height: 3px;/);
         expect(bar).toMatch(/margin-top: 6px;/);
         expect(bar).toMatch(/background: rgba\(238, 238, 242, 0\.1\);/);
-    });
-
-    // DEFAUT-LOGOS-SOMBRES-CASE-NOIRE (24 Dec 2026): France 3's black « 3 »
-    // on the logo's black square could not be read. Hugo's choice (C674 D):
-    // the square stays, a thin light line runs around the logo's shape.
-    it.each([
-        ['grid-list-tiles.scss', '.channel-tile-logo img'],
-        ['grid-list-rows.scss', '.channel-row-logo img'],
-    ])('draws a thin light line around a logo (%s)', (name, selector) => {
-        const own = compile(join(__dirname, name))
-            .css.split('}')
-            .find((block) => block.split('{')[0].trim().endsWith(selector));
-        expect(own).toContain('filter: drop-shadow(0 0 1px #fff);');
     });
 
     // 5-DIRECT-F5: Direct draws what the window holds before its first

@@ -60,6 +60,7 @@ import {
     shutdownCast,
     stopCastBeforeQuit,
 } from '../events/cast.events';
+import { registerChannelLogoHandlers } from '../events/channel-logo.events';
 import { registerConnectivityGuardHandlers } from '../events/connectivity-guard.events';
 import { registerErrorReportHandlers } from '../events/error-report.events';
 import { openConnectionsAhead } from '../services/connections-ahead';
@@ -137,6 +138,8 @@ export function bootstrapDeferredEvents(): void {
     registerM3uSourceProbe();
     registerSourceProbeCancellation();
     registerConnectivityGuardHandlers();
+    // C678 B: the light line around a channel's logo.
+    registerChannelLogoHandlers();
     // IDEE-199: « Copier le rapport » of the settings.
     registerErrorReportHandlers();
     // Idea 172: the connection a fiche's film starts on, open before its click.

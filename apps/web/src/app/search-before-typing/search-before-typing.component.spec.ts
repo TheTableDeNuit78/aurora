@@ -10,6 +10,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import { ChannelLogoOutlines } from '@iptvnator/pipes';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import {
     DashboardDataService,
@@ -385,8 +386,11 @@ describe('SearchBeforeTypingComponent', () => {
                 .find((block) =>
                     block.split('{')[0].trim().endsWith('.logo-chaine img')
                 );
-            expect(own).toContain('filter: drop-shadow(0 0 1px #fff);');
+            expect(own).toContain('object-fit: contain');
             expect(own).not.toContain('background');
+            const outline = jest
+                .spyOn(TestBed.inject(ChannelLogoOutlines), 'of')
+                .mockResolvedValue(null);
 
             const sheet = document.createElement('style');
             sheet.textContent = css;
@@ -406,6 +410,8 @@ describe('SearchBeforeTypingComponent', () => {
             const painted = await slot();
             painted.logo.dispatchEvent(new Event('load'));
             expect(getComputedStyle(painted.letters).visibility).toBe('hidden');
+            // Its slot is 34 wide.
+            expect(outline.mock.calls).toEqual([[painted.logo.src, 34]]);
 
             const broken = await slot();
             broken.logo.dispatchEvent(new Event('error'));

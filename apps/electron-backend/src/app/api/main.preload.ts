@@ -721,6 +721,8 @@ const electronApi: ElectronBridgeApi = {
     resetAllHostConnectivityGuards: () =>
         ipcRenderer.invoke('CONNECTIVITY_GUARD_RESET', { all: true }),
     copyErrorReport: () => ipcRenderer.invoke('ERROR_REPORT:COPY'),
+    channelLogoBytes: (address: string) =>
+        ipcRenderer.invoke('CHANNEL_LOGO:BYTES', address),
     xtreamRequest: (payload: {
         userAgent?: string;
         probe?: SourceProbeContext;
