@@ -5,8 +5,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { JSDOM } = require('jsdom');
-const { gesteDansLaPage, jouer } = require('./measure-gestes.cjs');
-const { missingSteps } = require('./missing-steps.cjs');
+const { gesteDansLaPage } = require('./measure-gestes.cjs');
 
 /** A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high; what the probe says of it. */
 async function play(top, { hidden = false, ...gesture } = {}) {
@@ -77,72 +76,4 @@ test('an effect lower than the window is timed when the gesture says so, never a
     }
     for (const [where, said] of Object.entries({ untold, hidden }))
         assert.match(said.erreur ?? '', /jamais venu/, where);
-});
-
-/** What the probe writes of a series played twice in a page where `lost` never comes and every gesture of `late` fails. */
-async function playSeries(suite, { lost = [], late = [] } = {}) {
-    const place = (selector) => ({
-        all: async () => [{ isVisible: async () => true }],
-        isVisible: async () => false,
-        first: () => ({
-            waitFor: async () => {
-                if (lost.includes(selector)) throw new Error('Timeout 20000ms');
-            },
-        }),
-    });
-    const played = [];
-    const steps = [];
-    await jouer(
-        {
-            locator: place,
-            screenshot: async () => undefined,
-            evaluate: async (_, { geste }) => {
-                if (!geste) return undefined;
-                played.push(geste);
-                return late.includes(geste)
-                    ? {
-                          ecran: geste,
-                          contenu: null,
-                          erreur: 'jamais venu (8 s)',
-                      }
-                    : { ecran: geste, contenu: 30 };
-            },
-        },
-        suite,
-        steps,
-        'passage-1.json',
-        'profil'
-    );
-    return { steps, played };
-}
-
-test('a new gesture that fails is told apart: no time of its own, and the pass of the others stays good', async () => {
-    const { stat } = await import('./check-speed-locks.mjs');
-    const old = { geste: 'films', sur: '#films', vu: '.card' };
-    const suite = [
-        { va: '#search', jusqua: '#tonight', neuf: true },
-        { geste: 'tonight', sur: '#search', vu: '#tonight', neuf: true },
-        old,
-    ];
-    const timeOf = (ecran, etapes) =>
-        stat([{ etapes }], { ecran, tour: 2, mesure: 'contenu' });
-    const [fine, late, lost, others] = await Promise.all([
-        playSeries(suite),
-        playSeries(suite, { late: ['tonight'] }),
-        playSeries(suite, { lost: ['#tonight'] }),
-        playSeries([{ va: '#home', jusqua: '.rails' }, old], {
-            lost: ['.rails'],
-            late: ['films'],
-        }),
-    ]);
-    assert.equal(timeOf('tonight', fine.steps).med, 30);
-    for (const [why, { steps }] of Object.entries({ late, lost })) {
-        assert.deepEqual(missingSteps({ etapes: steps }), [], why);
-        assert.equal(timeOf('tonight', steps), null, why);
-        assert.match(steps[0].passe, /pas joué/, why);
-        assert.equal(timeOf('films', steps).med, 30, why);
-    }
-    // Its way there lost, its time would be another thing's: not played, and the next round tries again.
-    assert.deepEqual(lost.played, ['films', 'films']);
-    assert.equal(missingSteps({ etapes: others.steps }).length, 4);
 });

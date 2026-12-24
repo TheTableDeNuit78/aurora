@@ -1,53 +1,27 @@
 {
- "source": "37df35c81ba49eadf58f8805cbcdc3a51d7d310a",
+ "source": "58e685a5cddfca334dfae901c3aef139beef43e4",
  "lots": [
   "commit",
-  "xtream-guide-schedule-cache.spec.ts",
-  "guide-revenu.json"
+  "check-speed-locks.test.mjs",
+  "run-speed-locks.test.cjs",
+  "pass.test.cjs"
  ],
  "base": "a76ffa3d659fed93d3e3c02b62a64ba2019556df",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/geste-jetable.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "passage-1-guide-revenu.png",
-    "chiffres.png"
-   ]
-  }
- ],
- "fausses": [
-  {
-   "id": "guide-revenu-ancien",
-   "e2e": "apps/electron-backend-e2e/src/geste-jetable.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "chiffres.png"
-   ],
-   "nom": "l’ancien code : la mémoire du Guide meurt avec Direct",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/geste-jetable.e2e.ts",
-    "de": 113,
-    "a": 122
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/pass.test.cjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/geste-jetable.e2e.ts",
-   "tools/aurora-speed/gestes-rouvrir-semer.cjs",
-   "tools/aurora-speed/gestes-rouvrir.cjs",
-   "tools/aurora-speed/measure-gestes.cjs",
-   "tools/aurora-speed/measure-gestes.test.cjs"
+   "tools/aurora-speed/before-page.cjs",
+   "tools/aurora-speed/ceilings-f4.json",
+   "tools/aurora-speed/measure.cjs",
+   "tools/aurora-speed/pass.test.cjs"
   ]
  }
 }
