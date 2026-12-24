@@ -1,4 +1,5 @@
 import type { DestroyRef } from '@angular/core';
+import type { XtreamOpenCatalog } from '@iptvnator/services';
 import type {
     AuroraCatalog,
     AuroraCatalogType,
@@ -6,6 +7,7 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { toPwaCatalogLists } from './pwa-catalog-cache';
 import {
+    askMissingCatalogs,
     followPcCatalogs,
     followPcCatalogsUntil,
     PWA_CATALOG_FOLLOW_GAP_MS,
@@ -49,6 +51,11 @@ interface FakeSource extends PcCatalogFollowSource {
         Promise<void>,
         [string, AuroraCatalogType, string, string]
     >;
+    readonly forgetMissingLists: jest.Mock<void, [string]>;
+    readonly openAuroraCatalog: jest.Mock<
+        Promise<boolean>,
+        [string, AuroraCatalogType, string]
+    >;
 }
 
 function fakeSource(): FakeSource {
@@ -58,6 +65,13 @@ function fakeSource(): FakeSource {
             Promise<void>,
             [string, AuroraCatalogType, string, string]
         >(() => Promise.resolve()),
+        contentCache: new Map(),
+        openCatalogs: new Set<XtreamOpenCatalog>(),
+        forgetMissingLists: jest.fn<void, [string]>(),
+        openAuroraCatalog: jest.fn<
+            Promise<boolean>,
+            [string, AuroraCatalogType, string]
+        >(() => Promise.resolve(false)),
     };
 }
 
@@ -73,7 +87,7 @@ const followedOf = (
 
 /** Lets the pass in flight settle (its `finally`). */
 async function settle(): Promise<void> {
-    for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+    for (let turn = 0; turn < 20; turn++) await Promise.resolve();
 }
 
 describe('refreshFollowedCatalogs', () => {
@@ -137,6 +151,218 @@ describe('refreshFollowedCatalogs', () => {
         await pass;
         expect(source.refreshAuroraCatalog).toHaveBeenCalledTimes(2);
         expect(source.refreshAuroraCatalog.mock.calls[1][1]).toBe('live');
+    });
+});
+
+/**
+ * DEFAUT-TEL-LISTE-DU-PC-JAMAIS-REPRISE-F3 (24 Dec 2026): the provider down
+ * and nothing from the PC yet, the phone kept its error for the session, the
+ * PC's lists come in between included.
+ */
+describe('askMissingCatalogs', () => {
+    interface PageState {
+        account: string | null;
+        blocked: boolean;
+        reason: string | null;
+        initialized: boolean;
+        portal: string;
+        section: 'live' | 'vod' | 'series' | 'search' | null;
+        states: Record<'live' | 'vod' | 'series', string>;
+    }
+
+    /** An open page; blocked by a provider out of reach unless told. */
+    function page(over: Partial<PageState> = {}) {
+        const state: PageState = {
+            account: 'acc-1',
+            blocked: true,
+            reason: 'unavailable',
+            initialized: false,
+            portal: 'unavailable',
+            section: 'live',
+            states: { live: 'idle', vod: 'idle', series: 'idle' },
+            ...over,
+        };
+        const retry = jest.fn(() => Promise.resolve());
+        const store: XtreamOpenCatalog = {
+            playlistId: () => state.account,
+            updatePlaylist: jest.fn(),
+            reloadCategories: jest.fn(() => Promise.resolve()),
+            reloadCachedContent: jest.fn(() => Promise.resolve()),
+            isContentBlocked: () => state.blocked,
+            contentInitBlockReason: () => state.reason,
+            retryContentInitialization: retry,
+            isContentInitialized: () => state.initialized,
+            portalStatus: () => state.portal,
+            openScope: () => state.section,
+            contentLoadStateByType: () => state.states,
+        };
+        return { state, retry, store };
+    }
+
+    function sourceWith(...pages: { store: XtreamOpenCatalog }[]): FakeSource {
+        const source = fakeSource();
+        for (const { store } of pages) source.openCatalogs.add(store);
+        return source;
+    }
+
+    it.each(['error', 'unavailable', null])(
+        'the page blocked (%s) and two lists come: looked for anew, then one try again',
+        async (reason) => {
+            const open = page({ reason });
+            const source = sourceWith(open);
+            source.openAuroraCatalog.mockResolvedValue(true);
+
+            await askMissingCatalogs(
+                source,
+                followedOf('live', 'movie').values()
+            );
+
+            expect(source.forgetMissingLists.mock.calls).toEqual([['acc-1']]);
+            expect(source.openAuroraCatalog.mock.calls).toEqual([
+                ['acc-1', 'live', URL_OF('live')],
+                ['acc-1', 'movie', URL_OF('movie')],
+            ]);
+            // Forgotten first: else « nothing » is what is read again.
+            expect(
+                source.forgetMissingLists.mock.invocationCallOrder[0]
+            ).toBeLessThan(
+                source.openAuroraCatalog.mock.invocationCallOrder[0]
+            );
+            expect(open.retry).toHaveBeenCalledTimes(1);
+        }
+    );
+
+    it('nothing came: the PC asked, the provider left alone', async () => {
+        const open = page();
+        const source = sourceWith(open);
+
+        await askMissingCatalogs(source, followedOf('live').values());
+
+        expect(source.openAuroraCatalog).toHaveBeenCalledTimes(1);
+        expect(open.retry).not.toHaveBeenCalled();
+    });
+
+    it('only the lists missing, only of the account that lacks them', async () => {
+        const open = page();
+        const other = page({ account: 'acc-2', blocked: false });
+        const source = sourceWith(open, other);
+        source.contentCache.set('acc-1-live-content', []);
+        source.openAuroraCatalog.mockResolvedValue(true);
+        const followed = followedOf('live', 'movie');
+        followed.set('acc-2-movie', {
+            playlistId: 'acc-2',
+            type: 'movie',
+            url: 'http://pc.test:4334/api/v1/aurora/catalog/acc-2/movie',
+        });
+
+        await askMissingCatalogs(source, followed.values());
+
+        expect(source.openAuroraCatalog.mock.calls).toEqual([
+            ['acc-1', 'movie', URL_OF('movie')],
+        ]);
+        expect(open.retry).toHaveBeenCalledTimes(1);
+        expect(other.retry).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, Partial<PageState>]>([
+        ['an expired account', { reason: 'expired' }],
+        ['an import cancelled', { reason: 'cancelled' }],
+        ['a load on its way', { blocked: false }],
+        [
+            'its section shown',
+            {
+                blocked: false,
+                initialized: true,
+                states: { live: 'ready', vod: 'idle', series: 'idle' },
+            },
+        ],
+        [
+            'a provider that answers',
+            { blocked: false, initialized: true, portal: 'active' },
+        ],
+        ['no account', { account: null }],
+    ])('%s: nothing asked', async (_, over) => {
+        const open = page(over);
+        const source = sourceWith(open);
+        source.openAuroraCatalog.mockResolvedValue(true);
+
+        await askMissingCatalogs(source, followedOf('live', 'movie').values());
+
+        expect(source.forgetMissingLists).not.toHaveBeenCalled();
+        expect(source.openAuroraCatalog).not.toHaveBeenCalled();
+        expect(open.retry).not.toHaveBeenCalled();
+    });
+
+    it("Direct shown from the PC's list, Films still without its own: tried once it comes, never for another", async () => {
+        const open = page({
+            blocked: false,
+            reason: null,
+            initialized: true,
+            section: 'vod',
+            states: { live: 'ready', vod: 'loading', series: 'idle' },
+        });
+        const source = sourceWith(open);
+        const onThePc = new Set<AuroraCatalogType>(['series']);
+        source.openAuroraCatalog.mockImplementation((account, type) => {
+            if (!onThePc.has(type)) return Promise.resolve(false);
+            source.contentCache.set(`${account}-${type}-content`, []);
+            return Promise.resolve(true);
+        });
+        const followed = followedOf('movie', 'series');
+
+        // Séries alone: a try would find no film, and block Direct too.
+        await askMissingCatalogs(source, followed.values());
+        expect(source.openAuroraCatalog).toHaveBeenCalledTimes(2);
+        expect(open.retry).not.toHaveBeenCalled();
+
+        onThePc.add('movie');
+        await askMissingCatalogs(source, followed.values());
+        expect(open.retry).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['search', null] as const)(
+        'a page that reads every list (%s): tried once for the one that comes, then left alone',
+        async (section) => {
+            const open = page({
+                blocked: false,
+                reason: null,
+                initialized: true,
+                section,
+                states: { live: 'ready', vod: 'idle', series: 'idle' },
+            });
+            const source = sourceWith(open);
+            source.openAuroraCatalog.mockImplementation((account, type) => {
+                if (type !== 'movie') return Promise.resolve(false);
+                source.contentCache.set(`${account}-movie-content`, []);
+                return Promise.resolve(true);
+            });
+            open.retry.mockImplementation(() => {
+                open.state.states = { ...open.state.states, vod: 'ready' };
+                return Promise.resolve();
+            });
+            const followed = followedOf('movie', 'series');
+
+            await askMissingCatalogs(source, followed.values());
+            expect(open.retry).toHaveBeenCalledTimes(1);
+            await askMissingCatalogs(source, followed.values());
+            expect(open.retry).toHaveBeenCalledTimes(1);
+        }
+    );
+
+    it.each<[string, (state: PageState) => void]>([
+        ['the account left', (state) => (state.account = 'acc-2')],
+        ['its lists shown', (state) => (state.blocked = false)],
+    ])('%s while the PC answered: no try again', async (_, change) => {
+        const open = page();
+        const source = sourceWith(open);
+        source.openAuroraCatalog.mockImplementation(() => {
+            change(open.state);
+            return Promise.resolve(true);
+        });
+
+        await askMissingCatalogs(source, followedOf('live').values());
+
+        expect(open.retry).not.toHaveBeenCalled();
     });
 });
 
@@ -320,6 +546,27 @@ describe('followPcCatalogsUntil', () => {
             URL_OF('movie'),
             'v1'
         );
+
+        // A page left without its lists: the same pass looks for them.
+        await settle();
+        followed.set('acc-1-live', {
+            playlistId: 'acc-1',
+            type: 'live',
+            url: URL_OF('live'),
+        });
+        source.contentCache.set('acc-1-movie-content', []);
+        source.openCatalogs.add({
+            playlistId: () => 'acc-1',
+            updatePlaylist: jest.fn(),
+            reloadCategories: jest.fn(() => Promise.resolve()),
+            reloadCachedContent: jest.fn(() => Promise.resolve()),
+            isContentBlocked: () => true,
+        });
+        jest.advanceTimersByTime(PWA_CATALOG_FOLLOW_MS);
+        await settle();
+        expect(source.openAuroraCatalog.mock.calls).toEqual([
+            ['acc-1', 'live', URL_OF('live')],
+        ]);
 
         ref.destroy();
         expect(jest.getTimerCount()).toBe(0);

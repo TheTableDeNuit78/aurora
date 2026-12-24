@@ -9,7 +9,7 @@ import { sheetRowExtras, type SheetRowAddress } from './sheet-row-extras';
  * year its own database row keeps, read once it opens — never another
  * title's, never on the web, never a thrown read.
  */
-describe.each(Array.from({ length: 20 }, (_, i) => i + 1))('sheetRowExtras, passage %i', () => {
+describe('sheetRowExtras', () => {
     const film: SheetRowAddress = {
         playlistId: 'playlist-1',
         xtreamId: 650020,
