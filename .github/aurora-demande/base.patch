@@ -71,7 +71,7 @@ index 407952dd..f512585a 100644
  if (require.main === module) {
      const profil = process.argv[2];
 diff --git a/tools/aurora-speed/gestes-rouvrir.cjs b/tools/aurora-speed/gestes-rouvrir.cjs
-index f251a1b1..ad8019b9 100644
+index 905b82d1..ad8019b9 100644
 --- a/tools/aurora-speed/gestes-rouvrir.cjs
 +++ b/tools/aurora-speed/gestes-rouvrir.cjs
 @@ -23,8 +23,6 @@ const ACCUEIL_M3U_VU = `${T('dashboard-live-favorites-rail-card')}${DE_LA_LISTE}
@@ -99,37 +99,227 @@ index f251a1b1..ad8019b9 100644
  /** Amener à l'écran ce que l'étape d'après touche. */
  const amener = (sur) => async (page) => {
      await page.locator(sur).first().scrollIntoViewIfNeeded({ timeout: 20000 });
-@@ -157,21 +146,4 @@ module.exports = [
+@@ -157,24 +146,4 @@ module.exports = [
      SOURCES,
      { prepare: plusTard },
      { geste: 'm3u-retour-logo', ligne: 80, sur: SOURCE, vu: M3U_LOGO },
 -
 -    // 62 (la 8, pour 5-RECHERCHE-CE-SOIR-REVENUE-VIDE-F3) : de Films, Entrée dans la loupe vide, jusqu'à la première ligne de « Ce soir à la télé ».
 -    // Films d'abord : la liste M3U est le compte ouvert, et sa loupe n'a pas cette page. Un mot sans résultat, puis effacé, la remplit une première fois.
--    AILLEURS,
--    { prepare: loinDeMinuit },
--    { va: LOUPE, mot: 'zzqqzz', jusqua: T('search-wait-ask') },
--    { va: LOUPE, mot: '', jusqua: CE_SOIR },
--    AILLEURS,
--    { prepare: plusTard },
--    {
--        geste: 'recherche-rouvrir-ce-soir',
--        ligne: 62,
--        sur: LOUPE,
--        par: 'Entree',
--        vu: CE_SOIR,
--        reseau: true,
--    },
+-    // Neuf : s'il rate, il le dit, et les gestes d'au-dessus gardent leurs passages (measure-gestes.cjs, jouer).
+-    ...[
+-        AILLEURS,
+-        { prepare: loinDeMinuit },
+-        { va: LOUPE, mot: 'zzqqzz', jusqua: T('search-wait-ask') },
+-        { va: LOUPE, mot: '', jusqua: CE_SOIR },
+-        AILLEURS,
+-        { prepare: plusTard },
+-        {
+-            geste: 'recherche-rouvrir-ce-soir',
+-            ligne: 62,
+-            sur: LOUPE,
+-            par: 'Entree',
+-            vu: CE_SOIR,
+-            reseau: true,
+-        },
+-    ].map((etape) => ({ ...etape, neuf: true })),
  ];
 diff --git a/tools/aurora-speed/measure-gestes.cjs b/tools/aurora-speed/measure-gestes.cjs
-index b91fd844..e0c695a3 100644
+index 2825aa29..e0c695a3 100644
 --- a/tools/aurora-speed/measure-gestes.cjs
 +++ b/tools/aurora-speed/measure-gestes.cjs
-@@ -848,7 +848,6 @@ module.exports = {
-     GESTES,
+@@ -764,45 +764,27 @@ async function mesurer(port, sortie, sansAnimations, profil) {
+         })),
+         etapes: [],
+     };
+-    await jouer(page, SUITE, resultat.etapes, sortie, profil);
+-    resultat.fin = new Date().toISOString();
+-    fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
+-    return fermer(resultat.etapes.some((e) => e.erreur) ? 1 : 0);
+-}
+-
+-/**
+- * La série, deux fois ; ce que dit chaque étape va dans « etapes ». Un geste « neuf », et ses étapes marquées pareil, rate à part : dit (« passe »),
+- * sans « erreur » ni temps — le passage des autres reste bon (pass.sh), et son plafond dit « rien mesuré ». Une de ses étapes ratée, il ne se joue
+- * pas : son temps serait celui d'autre chose.
+- */
+-async function jouer(page, suite, etapes, sortie, profil) {
+-    const court = (x) => String(x.message).split('\n')[0].slice(0, 200);
+-    let perdu = null;
+     for (const tour of [1, 2])
+-        for (const e of suite) {
+-            if (e.neuf && perdu && !e.geste) continue;
++        for (const e of SUITE) {
+             if (e.va) {
+-                const rate = await aller(page, e).catch(court);
++                const rate = await aller(page, e).catch((x) =>
++                    String(x.message).split('\n')[0].slice(0, 200)
++                );
+                 if (rate) {
+                     console.log(
+                         `tour ${tour}, y aller a raté : ${e.va} — ${rate}`
+                     );
+-                    if (e.neuf) perdu = `y aller a raté : ${e.va} — ${rate}`;
+-                    else
+-                        etapes.push({
+-                            ecran: `aller ${e.va.slice(0, 50)}`,
+-                            tour,
+-                            erreur: rate,
+-                        });
++                    resultat.etapes.push({
++                        ecran: `aller ${e.va.slice(0, 50)}`,
++                        tour,
++                        erreur: rate,
++                    });
+                 }
+                 continue;
+             }
+             // Une préparation écrite dans la série même (gestes-rouvrir.cjs) : l'heure avancée, une rangée amenée à l'écran.
+             if (typeof e.prepare === 'function') {
+-                await e.prepare(page, profil).catch((x) => {
+-                    if (!e.neuf) throw x;
+-                    perdu = court(x);
+-                });
++                await e.prepare(page, profil);
+                 continue;
+             }
+             if (e.prepare && e.prepare !== 'nouveautes') {
+@@ -834,29 +816,18 @@ async function jouer(page, suite, etapes, sortie, profil) {
+                 );
+                 await pause(1200);
+             }
+-            let r =
+-                e.neuf && perdu
+-                    ? { erreur: perdu }
+-                    : await page.evaluate(gesteDansLaPage, e).catch((x) => ({
+-                          ecran: e.geste,
+-                          erreur: court(x),
+-                      }));
++            const r = await page.evaluate(gesteDansLaPage, e).catch((x) => ({
++                ecran: e.geste,
++                erreur: String(x.message).split('\n')[0].slice(0, 200),
++            }));
+             if (r.absent && e.facultatif) {
+                 delete r.erreur;
+                 r.passe = 'absent à cette taille de fenêtre';
+             }
+-            if (e.neuf) {
+-                if (r.erreur)
+-                    r = {
+-                        ecran: e.geste,
+-                        passe: `geste neuf, pas joué : ${r.erreur}`,
+-                    };
+-                perdu = null;
+-            }
+             // Une fenêtre qui attend une réponse du réseau : ce qui s'affiche ensuite n'est pas à nous.
+             if (e.reseau) r.complet = null;
+             Object.assign(r, { tour, ligne: e.ligne });
+-            etapes.push(r);
++            resultat.etapes.push(r);
+             console.log(JSON.stringify(r));
+             if (tour === 1)
+                 await page
+@@ -866,6 +837,9 @@ async function jouer(page, suite, etapes, sortie, profil) {
+                     .catch(() => undefined);
+             await pause(700);
+         }
++    resultat.fin = new Date().toISOString();
++    fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
++    return fermer(resultat.etapes.some((e) => e.erreur) ? 1 : 0);
+ }
+ 
+ module.exports = {
+@@ -875,7 +849,6 @@ module.exports = {
      TEMOIN,
      VERS_LE_TEMOIN,
--    aller,
      gesteDansLaPage,
+-    jouer,
      listeNouveautes,
  };
+ 
+diff --git a/tools/aurora-speed/measure-gestes.test.cjs b/tools/aurora-speed/measure-gestes.test.cjs
+index 92259f9b..678f27ae 100644
+--- a/tools/aurora-speed/measure-gestes.test.cjs
++++ b/tools/aurora-speed/measure-gestes.test.cjs
+@@ -5,8 +5,7 @@
+ const assert = require('node:assert/strict');
+ const test = require('node:test');
+ const { JSDOM } = require('jsdom');
+-const { gesteDansLaPage, jouer } = require('./measure-gestes.cjs');
+-const { missingSteps } = require('./missing-steps.cjs');
++const { gesteDansLaPage } = require('./measure-gestes.cjs');
+ 
+ /** A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high; what the probe says of it. */
+ async function play(top, { hidden = false, ...gesture } = {}) {
+@@ -78,71 +77,3 @@ test('an effect lower than the window is timed when the gesture says so, never a
+     for (const [where, said] of Object.entries({ untold, hidden }))
+         assert.match(said.erreur ?? '', /jamais venu/, where);
+ });
+-
+-/** What the probe writes of a series played twice in a page where `lost` never comes and every gesture of `late` fails. */
+-async function playSeries(suite, { lost = [], late = [] } = {}) {
+-    const place = (selector) => ({
+-        all: async () => [{ isVisible: async () => true }],
+-        isVisible: async () => false,
+-        first: () => ({
+-            waitFor: async () => {
+-                if (lost.includes(selector)) throw new Error('Timeout 20000ms');
+-            },
+-        }),
+-    });
+-    const played = [];
+-    const steps = [];
+-    await jouer(
+-        {
+-            locator: place,
+-            screenshot: async () => undefined,
+-            evaluate: async (_, { geste }) => {
+-                if (!geste) return undefined;
+-                played.push(geste);
+-                return late.includes(geste)
+-                    ? {
+-                          ecran: geste,
+-                          contenu: null,
+-                          erreur: 'jamais venu (8 s)',
+-                      }
+-                    : { ecran: geste, contenu: 30 };
+-            },
+-        },
+-        suite,
+-        steps,
+-        'passage-1.json',
+-        'profil'
+-    );
+-    return { steps, played };
+-}
+-
+-test('a new gesture that fails is told apart: no time of its own, and the pass of the others stays good', async () => {
+-    const { stat } = await import('./check-speed-locks.mjs');
+-    const old = { geste: 'films', sur: '#films', vu: '.card' };
+-    const suite = [
+-        { va: '#search', jusqua: '#tonight', neuf: true },
+-        { geste: 'tonight', sur: '#search', vu: '#tonight', neuf: true },
+-        old,
+-    ];
+-    const timeOf = (ecran, etapes) =>
+-        stat([{ etapes }], { ecran, tour: 2, mesure: 'contenu' });
+-    const [fine, late, lost, others] = await Promise.all([
+-        playSeries(suite),
+-        playSeries(suite, { late: ['tonight'] }),
+-        playSeries(suite, { lost: ['#tonight'] }),
+-        playSeries([{ va: '#home', jusqua: '.rails' }, old], {
+-            lost: ['.rails'],
+-            late: ['films'],
+-        }),
+-    ]);
+-    assert.equal(timeOf('tonight', fine.steps).med, 30);
+-    for (const [why, { steps }] of Object.entries({ late, lost })) {
+-        assert.deepEqual(missingSteps({ etapes: steps }), [], why);
+-        assert.equal(timeOf('tonight', steps), null, why);
+-        assert.match(steps[0].passe, /pas joué/, why);
+-        assert.equal(timeOf('films', steps).med, 30, why);
+-    }
+-    // Its way there lost, its time would be another thing's: not played, and the next round tries again.
+-    assert.deepEqual(lost.played, ['films', 'films']);
+-    assert.equal(missingSteps({ etapes: others.steps }).length, 4);
+-});

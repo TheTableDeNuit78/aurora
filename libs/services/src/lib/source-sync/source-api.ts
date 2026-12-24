@@ -67,6 +67,14 @@ export function sourceRequestRoute(request: SourceServerRequest): {
             };
         case 'home-hidden-apply':
             return { path: '/v1/aurora/home-hidden', method: 'POST' };
+        // Idea 122: his lists of titles, shared with the PC.
+        case 'title-lists-read':
+            return {
+                path: `/v1/aurora/title-lists?since=${encodeURIComponent(request.cursor ?? '0')}`,
+                method: 'GET',
+            };
+        case 'title-lists-apply':
+            return { path: '/v1/aurora/title-lists', method: 'POST' };
         case 'playing-report':
             return { path: '/v1/aurora/playing', method: 'PUT' };
         case 'playing-read':
@@ -109,6 +117,7 @@ export async function requestSourceServer(
     const payload =
         request.history ??
         request.homeHidden ??
+        request.titleLists ??
         request.playing ??
         request.film ??
         request.cut ??

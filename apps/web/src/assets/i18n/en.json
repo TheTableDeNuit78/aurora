@@ -3111,5 +3111,35 @@
             "SEEK": "Playback position",
             "SEEK_VALUE": "{{position}} of {{duration}}"
         }
+    },
+    "TITLE_LISTS": {
+        "LATER": "Watch later",
+        "ADD": "Add to a list",
+        "CHANGE_LISTS": "Change its lists",
+        "LISTED": "In your lists",
+        "BAR": "List",
+        "ADDED": "Added to “{{list}}”",
+        "CHANGE": "Change",
+        "REMOVED": "“{{list}}” deleted",
+        "UNDO": "Undo",
+        "CHOICE": "In which lists?",
+        "NEW": "New list",
+        "CREATE": "Create",
+        "DONE": "Done",
+        "TITLES_FULL": "Your lists are full: {{count}} titles at most.",
+        "LISTS_FULL": "{{count}} lists at most.",
+        "NAME": "Name of the list",
+        "RENAME": "Rename",
+        "RENAME_TITLE": "Rename the list",
+        "DELETE": "Delete the list",
+        "TAKEN": "You already have a list of that name.",
+        "NAV": "Your lists",
+        "ALL": "My favorites",
+        "MORE": "Rename or delete",
+        "REMOVE": "Remove from the list",
+        "EMPTY_TITLE": "Nothing in this list",
+        "EMPTY_HINT": "The bookmark on a Films or Series poster, or “List” on its page, adds a title to it.",
+        "EMPTY_HINT_TOUCH": "Hold a Films or Series poster, or touch “List” on its page, to add a title to it.",
+        "ELSEWHERE": "Titles of your other accounts: {{count}}. Choose “All playlists” to see them."
     }
 }

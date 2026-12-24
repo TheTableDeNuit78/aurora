@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-gestes.cjs b/tools/aurora-speed/measure-gestes.cjs
+index 2825aa2..6916d6c 100644
+--- a/tools/aurora-speed/measure-gestes.cjs
++++ b/tools/aurora-speed/measure-gestes.cjs
+@@ -835,7 +835,7 @@ async function jouer(page, suite, etapes, sortie, profil) {
+                 await pause(1200);
+             }
+             let r =
+-                e.neuf && perdu
++                e.neuf && perdu === 0
+                     ? { erreur: perdu }
+                     : await page.evaluate(gesteDansLaPage, e).catch((x) => ({
+                           ecran: e.geste,

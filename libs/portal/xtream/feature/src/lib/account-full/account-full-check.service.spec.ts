@@ -16,12 +16,18 @@ import {
     AURORA_ELSEWHERE_PLAYING_EVENT,
     AURORA_ELSEWHERE_LOST_GLOBAL,
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
+    AURORA_ELSEWHERE_SEEN_GLOBAL,
     AURORA_ELSEWHERE_STOPPED_GLOBAL,
+    AURORA_OTHERS_SEEN_MS,
     AURORA_PLAYING_STOPPED_MS,
+    type AuroraOthersSeen,
 } from '@iptvnator/shared/interfaces';
 import {
+    OTHERS_SEEN_ELSEWHERE_KEY,
+    OTHERS_SEEN_KEY,
     PlayingAnywhereService,
     PlayingStreamsService,
+    SeenThisEveningService,
 } from '@iptvnator/ui/playback';
 import { of } from 'rxjs';
 import {
@@ -32,11 +38,7 @@ import {
 import { AccountFullSheetComponent } from './account-full-sheet.component';
 import { ACCOUNT_AHEAD_FRESH_MS } from './account-place-ahead';
 import { CONNECTION_AHEAD_FRESH_MS } from './connection-ahead';
-import {
-    OTHERS_SEEN_KEY,
-    OTHERS_SEEN_MS,
-    OthersSeenService,
-} from './others-seen.service';
+import { OTHERS_SEEN_DOUBTS_KEY } from './others-seen.service';
 import { PlaybackDownloadPauseService } from './playback-download-pause.service';
 
 const ACCOUNT = {
@@ -69,13 +71,18 @@ const downloadsBecome = (rows: DownloadItem[]) => {
 function setup(
     userInfo: unknown,
     answer: boolean | undefined = false,
-    downloads: DownloadItem[] = []
+    downloads: DownloadItem[] = [],
+    /** What the last run left on disk. */
+    leftOnDisk: () => void = () => undefined
 ) {
     // C319 b: the stream service reads the stops on disk when it is made —
     // each setup is an app that knows nothing yet, not the previous one
     // reopened (that case: playing-streams.service.spec.ts).
     localStorage.removeItem('aurora-stopped-streams');
     localStorage.removeItem(OTHERS_SEEN_KEY);
+    localStorage.removeItem(OTHERS_SEEN_ELSEWHERE_KEY);
+    localStorage.removeItem(OTHERS_SEEN_DOUBTS_KEY);
+    leftOnDisk();
     const getAccountInfo = jest.fn().mockResolvedValue({
         user_info: userInfo,
     });
@@ -114,17 +121,20 @@ const page = window as unknown as Record<string, unknown>;
 const phoneSays = (
     reads: string[],
     stopped: { url: string; at: number }[],
-    lost: string[] = []
+    lost: string[] = [],
+    seen: AuroraOthersSeen[] = []
 ) => {
     page[AURORA_ELSEWHERE_PLAYING_GLOBAL] = reads;
     page[AURORA_ELSEWHERE_STOPPED_GLOBAL] = stopped;
     page[AURORA_ELSEWHERE_LOST_GLOBAL] = lost;
+    page[AURORA_ELSEWHERE_SEEN_GLOBAL] = seen;
     window.dispatchEvent(new CustomEvent(AURORA_ELSEWHERE_PLAYING_EVENT));
 };
 
 describe('AccountFullCheckService (compte plein)', () => {
     afterEach(() => {
         jest.useRealTimers();
+        delete page[AURORA_ELSEWHERE_SEEN_GLOBAL];
         TestBed.resetTestingModule();
     });
 
@@ -333,7 +343,7 @@ describe('AccountFullCheckService (compte plein)', () => {
 
         it('asks nothing more after three hours, however often he starts films meanwhile', async () => {
             const { service, streams, open } = await seenThen(
-                OTHERS_SEEN_MS - 60_000
+                AURORA_OTHERS_SEEN_MS - 60_000
             );
             // His own place, asked about: not somebody seen again.
             closed(streams, 2 * 60_000);
@@ -351,7 +361,7 @@ describe('AccountFullCheckService (compte plein)', () => {
             const written = localStorage.getItem(OTHERS_SEEN_KEY) ?? '';
             expect(JSON.parse(written)).toEqual({ u: expect.any(Number) });
             const reopened = TestBed.runInInjectionContext(
-                () => new OthersSeenService()
+                () => new SeenThisEveningService()
             );
             expect(reopened.lately(ACCOUNT)).toBe(true);
             kept.streams.begin(
@@ -365,6 +375,34 @@ describe('AccountFullCheckService (compte plein)', () => {
                     password: 'else',
                 })
             ).resolves.toBe(true);
+        });
+
+        // Seen by one device alone, somebody was cut by the other.
+        it('asks on the PC when his phone saw somebody there, not on another account', async () => {
+            jest.useFakeTimers();
+            const { service, streams, open } = setup(FULL);
+            const at = Date.now() - 60 * 60_000;
+            closed(streams, 2 * 60_000);
+            phoneSays([], [], [], [{ username: 'someone', at }]);
+            await expect(service.confirmStart(ACCOUNT)).resolves.toBe(true);
+            closed(streams, 2 * 60_000);
+            phoneSays([], [], [], [{ username: ACCOUNT.username, at }]);
+            await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+            expect(open).toHaveBeenCalledTimes(1);
+        });
+
+        // His own dead connection is forgotten by then: his phone is told.
+        it('is sure at once of somebody still counted five and a half minutes after a cut', async () => {
+            jest.useFakeTimers();
+            const { service, streams } = setup(FULL);
+            const close = streams.begin(MY_FILM);
+            streams.placeLost(MY_FILM);
+            close();
+            jest.setSystemTime(Date.now() + 5.6 * 60_000);
+            await looksAt(service);
+            expect(streams.othersSeen.seenHere()).toEqual([
+                { username: ACCOUNT.username, at: Date.now() },
+            ]);
         });
 
         it('sees somebody on a fiche only looked at, on the PC', async () => {
@@ -412,6 +450,7 @@ describe('AccountFullCheckService (compte plein)', () => {
                     starts
                 );
                 expect(localStorage.getItem(OTHERS_SEEN_KEY)).toBeNull();
+                expect(localStorage.getItem(OTHERS_SEEN_DOUBTS_KEY)).toBeNull();
                 jest.setSystemTime(Date.now() + RELEASED_STREAM_GRACE_MS);
             };
             closed(streams, 60_000);
@@ -442,6 +481,40 @@ describe('AccountFullCheckService (compte plein)', () => {
             expect(open).not.toHaveBeenCalled();
             jest.setSystemTime(Date.now() + RELEASED_STREAM_GRACE_MS);
             await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+        }
+    );
+
+    // DEFAUT-COMPTE-PLEIN-TELECHARGEMENT-PUIS-REOUVERT.
+    it.each([
+        ['ended', true],
+        ['running', true],
+        ['nothing', false],
+    ] as const)(
+        'Aurora closed and opened again a minute after a download (%s): his own place, no sheet',
+        async (download, starts) => {
+            // What the last run left on disk, read by the PC's page alone.
+            const host = window as unknown as { electron?: unknown };
+            host.electron = {
+                hostedServerPcStops: () => Promise.resolve(undefined),
+            };
+            try {
+                const at = Date.now() - 60_000;
+                const { service, open } = setup(FULL, false, [], () => {
+                    sessionStorage.clear();
+                    if (download === 'nothing') return;
+                    localStorage.setItem(
+                        'aurora-stopped-streams',
+                        JSON.stringify([{ url: DOWNLOADING.url, at, download }])
+                    );
+                });
+                await expect(service.confirmStart(ACCOUNT)).resolves.toBe(
+                    starts
+                );
+                expect(open).toHaveBeenCalledTimes(starts ? 0 : 1);
+            } finally {
+                TestBed.resetTestingModule();
+                delete host.electron;
+            }
         }
     );
 
@@ -642,6 +715,24 @@ describe('AccountFullCheckService (compte plein)', () => {
                     TestBed.resetTestingModule();
                 }
         });
+
+        // DEFAUT-PARENT-COUPE-SIX-MINUTES: seen by his PC at eight, unknown
+        // to his phone at nine, whose next start cut them.
+        it.each([false, true])(
+            'asks when its PC saw somebody there this evening: %s',
+            async (saw) => {
+                const { service, streams, open } = setup(FULL);
+                streams.begin(MY_FILM, () => Date.now() - 60_000)();
+                const at = Date.now() - 60 * 60_000;
+                pcSays(true).mockImplementation(async () =>
+                    TestBed.inject(SeenThisEveningService).learn(
+                        saw ? [{ username: ACCOUNT.username, at }] : []
+                    )
+                );
+                await expect(service.confirmStart(ACCOUNT)).resolves.toBe(!saw);
+                expect(open).toHaveBeenCalledTimes(saw ? 1 : 0);
+            }
+        );
 
         // Out on 4G, his PC is not there: a film started a minute after
         // another one waited two seconds for it.

@@ -160,18 +160,21 @@ module.exports = [
 
     // 62 (la 8, pour 5-RECHERCHE-CE-SOIR-REVENUE-VIDE-F3) : de Films, Entrée dans la loupe vide, jusqu'à la première ligne de « Ce soir à la télé ».
     // Films d'abord : la liste M3U est le compte ouvert, et sa loupe n'a pas cette page. Un mot sans résultat, puis effacé, la remplit une première fois.
-    AILLEURS,
-    { prepare: loinDeMinuit },
-    { va: LOUPE, mot: 'zzqqzz', jusqua: T('search-wait-ask') },
-    { va: LOUPE, mot: '', jusqua: CE_SOIR },
-    AILLEURS,
-    { prepare: plusTard },
-    {
-        geste: 'recherche-rouvrir-ce-soir',
-        ligne: 62,
-        sur: LOUPE,
-        par: 'Entree',
-        vu: CE_SOIR,
-        reseau: true,
-    },
+    // Neuf : s'il rate, il le dit, et les gestes d'au-dessus gardent leurs passages (measure-gestes.cjs, jouer).
+    ...[
+        AILLEURS,
+        { prepare: loinDeMinuit },
+        { va: LOUPE, mot: 'zzqqzz', jusqua: T('search-wait-ask') },
+        { va: LOUPE, mot: '', jusqua: CE_SOIR },
+        AILLEURS,
+        { prepare: plusTard },
+        {
+            geste: 'recherche-rouvrir-ce-soir',
+            ligne: 62,
+            sur: LOUPE,
+            par: 'Entree',
+            vu: CE_SOIR,
+            reseau: true,
+        },
+    ].map((etape) => ({ ...etape, neuf: true })),
 ];

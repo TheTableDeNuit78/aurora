@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-gestes.cjs b/tools/aurora-speed/measure-gestes.cjs
+index 2825aa2..adcbabd 100644
+--- a/tools/aurora-speed/measure-gestes.cjs
++++ b/tools/aurora-speed/measure-gestes.cjs
+@@ -846,7 +846,7 @@ async function jouer(page, suite, etapes, sortie, profil) {
+                 r.passe = 'absent à cette taille de fenêtre';
+             }
+             if (e.neuf) {
+-                if (r.erreur)
++                if (r.jamais)
+                     r = {
+                         ecran: e.geste,
+                         passe: `geste neuf, pas joué : ${r.erreur}`,
