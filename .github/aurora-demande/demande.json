@@ -1,8 +1,7 @@
 {
- "source": "68f9d926db57ee1dd2096c7f98e23ca418d62416",
+ "source": "585a31cbffce5a735af9da3fffd98549380f22ee",
  "lots": [
   "commit",
-  "hugo-joue.test.cjs",
   "pass.test.cjs",
   "fausses.cjs"
  ],
@@ -12,78 +11,70 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/hugo-joue.test.cjs",
    "tools/aurora-speed/pass.test.cjs"
   ],
   "fausses": [
    {
-    "id": "une-lecture-1",
-    "specs": [
-     "tools/aurora-speed/hugo-joue.test.cjs"
-    ],
-    "tombe": "the read after the first serves the second, once",
-    "dit": "la note jamais ôtée : elle sert à deux passages"
-   },
-   {
-    "id": "une-lecture-2",
-    "specs": [
-     "tools/aurora-speed/hugo-joue.test.cjs"
-    ],
-    "tombe": "the read after the first serves the second, once",
-    "dit": "joue écrit la note : un banc très court sauterait sa lecture d’après"
-   },
-   {
-    "id": "une-lecture-3",
-    "specs": [
-     "tools/aurora-speed/hugo-joue.test.cjs"
-    ],
-    "tombe": "the read after the first serves the second, once",
-    "dit": "il jouait pendant le passage, et le suivant part sans regarder"
-   },
-   {
-    "id": "une-lecture-4",
-    "specs": [
-     "tools/aurora-speed/hugo-joue.test.cjs"
-    ],
-    "tombe": "a note older than 5 s, ahead of the clock or unreadable",
-    "dit": "une vieille note sert encore"
-   },
-   {
-    "id": "une-lecture-5",
-    "specs": [
-     "tools/aurora-speed/hugo-joue.test.cjs"
-    ],
-    "tombe": "a note older than 5 s, ahead of the clock or unreadable",
-    "dit": "une note en avance sur l’horloge, ou illisible, sert"
-   },
-   {
-    "id": "une-lecture-6",
-    "specs": [
-     "tools/aurora-speed/hugo-joue.test.cjs"
-    ],
-    "tombe": "a note older than 5 s, ahead of the clock or unreadable",
-    "dit": "le jeu vu entre-temps par une autre fenêtre, pas relu"
-   },
-   {
-    "id": "une-lecture-7",
+    "id": "jumeau-1",
     "specs": [
      "tools/aurora-speed/pass.test.cjs"
     ],
-    "tombe": "joue is read before, between and after",
-    "dit": "le passage relit le jeu tout de suite après l’autre"
+    "tombe": "this one does not start either (8)",
+    "dit": "le jumeau jamais regardé : il part pour rien, comme avant"
    },
    {
-    "id": "une-lecture-8",
+    "id": "jumeau-2",
     "specs": [
      "tools/aurora-speed/pass.test.cjs"
     ],
-    "tombe": "joue is read before, between and after",
-    "dit": "la lecture d’après ne laisse rien au passage suivant"
+    "tombe": "this one does not start either (8)",
+    "dit": "« normal » ne regarde pas « reduit »"
+   },
+   {
+    "id": "jumeau-3",
+    "specs": [
+     "tools/aurora-speed/pass.test.cjs"
+    ],
+    "tombe": "this one does not start either (8)",
+    "dit": "« sans-animations » ne regarde pas « avec-animations »"
+   },
+   {
+    "id": "jumeau-4",
+    "specs": [
+     "tools/aurora-speed/pass.test.cjs"
+    ],
+    "tombe": "this one does not start either (8)",
+    "dit": "PASS_MALGRE oublié : le rejeu des verrous s’arrêterait"
+   },
+   {
+    "id": "jumeau-5",
+    "specs": [
+     "tools/aurora-speed/pass.test.cjs"
+    ],
+    "tombe": "this one does not start either (8)",
+    "dit": "un vieux jumeau, d’un rejeu d’avant, refuse pour toujours"
+   },
+   {
+    "id": "jumeau-6",
+    "specs": [
+     "tools/aurora-speed/pass.test.cjs"
+    ],
+    "tombe": "this one does not start either (8)",
+    "dit": "l’heure d’un autre lourd prise pour celle de la mesure"
+   },
+   {
+    "id": "jumeau-7",
+    "specs": [
+     "tools/aurora-speed/pass.test.cjs"
+    ],
+    "tombe": "this one does not start either (8)",
+    "dit": "sans verrou du lourd, le jumeau refuse quand même"
    }
   ],
   "formes": [
    "tools/aurora-speed/hugo-joue.sh",
    "tools/aurora-speed/hugo-joue.test.cjs",
+   "tools/aurora-speed/missing-steps.cjs",
    "tools/aurora-speed/pass.sh",
    "tools/aurora-speed/pass.test.cjs"
   ]

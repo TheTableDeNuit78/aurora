@@ -1,5 +1,5 @@
 diff --git a/tools/aurora-speed/hugo-joue.sh b/tools/aurora-speed/hugo-joue.sh
-index 50822aa7..333a2351 100644
+index 50822aa7d..333a23510 100644
 --- a/tools/aurora-speed/hugo-joue.sh
 +++ b/tools/aurora-speed/hugo-joue.sh
 @@ -32,36 +32,6 @@ joue() {
@@ -49,7 +49,7 @@ index 50822aa7..333a2351 100644
          return 0
      fi
 diff --git a/tools/aurora-speed/hugo-joue.test.cjs b/tools/aurora-speed/hugo-joue.test.cjs
-index 650ca585..7fe6f979 100644
+index 650ca5853..7fe6f979c 100644
 --- a/tools/aurora-speed/hugo-joue.test.cjs
 +++ b/tools/aurora-speed/hugo-joue.test.cjs
 @@ -44,8 +44,6 @@ let pourquoi = '';
@@ -182,8 +182,49 @@ index 650ca585..7fe6f979 100644
  test('no pause while he plays, without a window, nor with PASS_SANS_PAUSE', () => {
      joue([JEU], { verrou: PAUSE, fenetre: '2' });
      assert.deepEqual(demandes, []);
+diff --git a/tools/aurora-speed/missing-steps.cjs b/tools/aurora-speed/missing-steps.cjs
+index caf7c73d6..e4b173655 100644
+--- a/tools/aurora-speed/missing-steps.cjs
++++ b/tools/aurora-speed/missing-steps.cjs
+@@ -1,9 +1,7 @@
+-// node missing-steps.cjs <passage-N.json> [<lourd.json>] — the steps a pass could not measure, on one line (nothing when all of them were).
++// node missing-steps.cjs <passage-N.json> — the steps a pass could not measure, on one line (nothing when all of them were).
+ // pass.sh reads the first pass with it (window 2, 23 Dec 2026, 5-MESURE-ETAPE-MANQUANTE-ARRET-F2). A step the probe could not do carries
+ // « erreur » in the passage's JSON, at any depth; one that only says « absent » is not a failure (an older exe without that button).
+ // A file that cannot be read says nothing: the pass then leaves as before.
+-// Given the heavy lock (.aurora/lourd.json), only a pass of the measure that holds it speaks (window 7, 25 Dec 2026): a measure replayed in the same
+-// folders finds there the passes of the time before, which may have failed on a step mended since.
+ 'use strict';
+ const fs = require('node:fs');
+ 
+@@ -23,24 +21,12 @@ function missingSteps(passage, place = '') {
+     );
+ }
+ 
+-/** Whether this pass was written since the measure that holds the heavy lock began; no lock, or another heavy than a measure: no. */
+-function ofThisMeasure(file, lockFile) {
+-    try {
+-        const lock = JSON.parse(fs.readFileSync(lockFile, 'utf8'));
+-        return lock.mesure === true && fs.statSync(file).mtimeMs >= lock.debut;
+-    } catch {
+-        return false;
+-    }
+-}
+-
+ module.exports = { missingSteps };
+ 
+ if (require.main === module) {
+-    const [file, lockFile] = process.argv.slice(2);
+     let passage = null;
+     try {
+-        if (!lockFile || ofThisMeasure(file, lockFile))
+-            passage = JSON.parse(fs.readFileSync(file, 'utf8'));
++        passage = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+     } catch {
+         // said in the header: no answer, no refusal
+     }
 diff --git a/tools/aurora-speed/pass.sh b/tools/aurora-speed/pass.sh
-index 489599d2..136f3dea 100644
+index 16b10f234..136f3dea8 100644
 --- a/tools/aurora-speed/pass.sh
 +++ b/tools/aurora-speed/pass.sh
 @@ -17,8 +17,7 @@
@@ -196,7 +237,38 @@ index 489599d2..136f3dea 100644
  # PASS_ANCIEN=1: the old way for both (whole copy, 1 s steps) — to compare, or if a doubt comes back.
  set -u
  N=${1:?pass number}
-@@ -60,8 +59,8 @@ if [ "$N" != 1 ] && [ -z "${PASS_MALGRE:-}" ] && [ -f "$OUT/passage-1.json" ]; t
+@@ -51,36 +50,17 @@ fi
+ # les trucs que tu peux pour regler nos freins »): of the 61 measures of three days, 13 had one, 12 of them to the last pass, none done at the
+ # second — 58 min of tables with a hole that same day. The next passes do not start (8), and the step is said. PASS_MALGRE=1: they do, for who
+ # wants the other steps (run-speed-locks.sh).
+-# The first pass of its twin stops it too, pass 1 included (window 7, 25 Dec 2026, 5-MESURE-JUMEAU-D-UN-PASSAGE-RATE-F7; Hugo at 00:33: « pour les
+-# freins actuel et ceux que vous trouvez si vous avez des solutions ect code les »): the same gestures with or without animations, in the folder
+-# beside, « …normal » and « …reduit ». In the night of the 24th they went all the same after a first pass that had failed: about 29 min of the 109
+-# lost to failed measures. Only the twin of this very measure: missing-steps.cjs reads when it began, in the heavy lock.
+-if [ -z "${PASS_MALGRE:-}" ]; then
+-    MANQUE=""
+-    OU="au passage 1"
+-    if [ "$N" != 1 ] && [ -f "$OUT/passage-1.json" ]; then
+-        MANQUE=$(node "$HERE/missing-steps.cjs" "$OUT/passage-1.json" 2>/dev/null)
+-    fi
+-    case "$OUT" in
+-        *normal) JUMEAU=${OUT%normal}reduit ;;
+-        *reduit) JUMEAU=${OUT%reduit}normal ;;
+-        *avec-animations) JUMEAU=${OUT%avec-animations}sans-animations ;;
+-        *sans-animations) JUMEAU=${OUT%sans-animations}avec-animations ;;
+-        *) JUMEAU="" ;;
+-    esac
+-    if [ -z "$MANQUE" ] && [ -n "$JUMEAU" ] && [ -f "$JUMEAU/passage-1.json" ]; then
+-        MANQUE=$(node "$HERE/missing-steps.cjs" "$JUMEAU/passage-1.json" "$MAIN/.aurora/lourd.json" 2>/dev/null)
+-        OU="au passage 1 de « ${JUMEAU##*/} »"
+-    fi
++if [ "$N" != 1 ] && [ -z "${PASS_MALGRE:-}" ] && [ -f "$OUT/passage-1.json" ]; then
++    MANQUE=$(node "$HERE/missing-steps.cjs" "$OUT/passage-1.json" 2>/dev/null)
+     if [ -n "$MANQUE" ]; then
+-        echo "passage $N : pas parti — $OU, il manque : $MANQUE. À corriger d'abord (PASS_MALGRE=1 : mesurer quand même le reste)"
++        echo "passage $N : pas parti — au passage 1, il manque : $MANQUE. À corriger d'abord (PASS_MALGRE=1 : mesurer quand même le reste)"
+         exit 8
+     fi
  fi
  # joue: past the full-power note and an incomplete read, and the pause for the short commands that wait (hugo-joue.sh). Without it, `if joue`
  # would be false and the pass would measure (window 4, 27 Nov 2026 at 18:05): no measure.
@@ -207,7 +279,7 @@ index 489599d2..136f3dea 100644
  # The copy at the exe's own schema generation, when one is kept beside (window 4, 23 Dec 2026): the exe of 12:14 (generation 7) threw
  # every pass away on the copy at 6, and an exe before it refuses a base at 7 — one copy cannot serve a « before » and its « after ».
  COPIE_DE=$MAIN/.aurora/profil-copie
-@@ -142,7 +141,7 @@ else
+@@ -161,7 +141,7 @@ else
      for i in $(seq 1 600); do kill -0 $EXE 2>/dev/null || break; sleep 0.1; done
  fi
  kill -0 $EXE 2>/dev/null && echo "l'exe ne s'est pas fermé en 60 s"
@@ -217,7 +289,7 @@ index 489599d2..136f3dea 100644
  # generation 0, start-up 3815 ms instead of 528, taken for a regression for hours). Thrown away; two numbers, or nothing is judged.
  GEN_APRES=$(node "$HERE/schema-generation.cjs" "$PROFIL" 2>/dev/null)
 diff --git a/tools/aurora-speed/pass.test.cjs b/tools/aurora-speed/pass.test.cjs
-index dcec9e28..ca211d0a 100644
+index 2cf580b16..ca211d0a8 100644
 --- a/tools/aurora-speed/pass.test.cjs
 +++ b/tools/aurora-speed/pass.test.cjs
 @@ -2,8 +2,8 @@
@@ -231,7 +303,7 @@ index dcec9e28..ca211d0a 100644
  'use strict';
  const assert = require('node:assert/strict');
  const crypto = require('node:crypto');
-@@ -129,13 +129,6 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
+@@ -129,25 +129,14 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
                  ? fs.readFileSync(this.compte, 'utf8').length
                  : 0;
          },
@@ -242,10 +314,25 @@ index dcec9e28..ca211d0a 100644
 -                '.aurora/joue-libre-test',
 -                String(Math.floor(Date.now() / 1000) - 601)
 -            ),
-         // exe: the exe dir as given to pass.sh (relative to cwd if it is not whole)
-         pass(n, env = {}, { exe = slash(path.join(t, 'exe')), cwd } = {}) {
+-        // exe: the exe dir as given to pass.sh (relative to cwd if it is not whole); out: the folder of its passes
+-        pass(
+-            n,
+-            env = {},
+-            { exe = slash(path.join(t, 'exe')), cwd, out = 'out' } = {}
+-        ) {
++        // exe: the exe dir as given to pass.sh (relative to cwd if it is not whole)
++        pass(n, env = {}, { exe = slash(path.join(t, 'exe')), cwd } = {}) {
              const p = spawnSync(
-@@ -161,8 +154,6 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
+                 'bash',
+                 [
+                     slash(path.join(speed, 'pass.sh')),
+                     String(n),
+-                    slash(path.join(t, out)),
++                    slash(path.join(t, 'out')),
+                     exe,
+                 ],
+                 {
+@@ -165,8 +154,6 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
                              path.join(main, '.aurora/mode-jeu.json')
                          ),
                          STANDIN_COMPTE: this.compte,
@@ -254,7 +341,7 @@ index dcec9e28..ca211d0a 100644
                          ...env,
                      },
                  }
-@@ -188,7 +179,7 @@ function salir(profil) {
+@@ -192,7 +179,7 @@ function salir(profil) {
  }
  
  test(
@@ -263,7 +350,7 @@ index dcec9e28..ca211d0a 100644
      { skip },
      () => {
          const s = setup();
-@@ -204,15 +195,12 @@ test(
+@@ -208,15 +195,12 @@ test(
              salir(s.profil);
              const p2 = s.pass(2);
              assert.equal(p2.code, 0, p2.out);
@@ -280,7 +367,7 @@ index dcec9e28..ca211d0a 100644
          } finally {
              s.done();
          }
-@@ -294,7 +282,6 @@ test(
+@@ -298,7 +282,6 @@ test(
              assert.equal(s.pass(1).code, 0);
              salir(s.profil);
              const avant = snapshot(s.profil);
@@ -288,7 +375,68 @@ index dcec9e28..ca211d0a 100644
              const p = s.pass(2, {
                  STANDIN_REPONSES: 'false,false,false,false,true',
              });
-@@ -613,7 +600,7 @@ test(
+@@ -456,60 +439,6 @@ test(
+     }
+ );
+ 
+-// 5-MESURE-JUMEAU-D-UN-PASSAGE-RATE-F7 (window 7, 25 Dec 2026): in the night of the 24th, the twin of a first pass that had failed went all
+-// the same, about 29 min. « It starts » is read on the next refusal, a game (5): no pass is measured here.
+-test(
+-    'a step that failed in the first pass of the twin (with or without animations), in this very measure: this one does not start either (8)',
+-    { skip },
+-    () => {
+-        const s = setup();
+-        const lock = path.join(s.main, '.aurora/lourd.json');
+-        const holds = (debut, mesure = true) =>
+-            fs.writeFileSync(lock, JSON.stringify({ mesure, debut }));
+-        const pass = (out, env = {}, n = 1) =>
+-            s.pass(n, { STANDIN_REPONSES: 'true', ...env }, { out });
+-        const failed = { ecran: 'fiche', erreur: 'rien à cliquer' };
+-        const twins = [
+-            ['gestes-normal', 'gestes-reduit'],
+-            ['reduit', 'normal'],
+-            ['avec-animations', 'sans-animations'],
+-            ['sans-animations', 'avec-animations'],
+-        ];
+-        try {
+-            holds(Date.now() - 60_000);
+-            for (const [first, twin] of twins) {
+-                const folder = path.join(s.t, first);
+-                write(folder, 'passage-1.json', JSON.stringify([failed]));
+-                const p = pass(twin);
+-                assert.equal(p.code, 8, `${twin} : ${p.out}`);
+-                assert.ok(
+-                    p.out.includes(
+-                        `au passage 1 de « ${first} », il manque : fiche (rien à cliquer).`
+-                    ),
+-                    p.out
+-                );
+-                if (first !== 'gestes-normal')
+-                    fs.rmSync(folder, { recursive: true });
+-            }
+-            assert.equal(pass('gestes-reduit', {}, 2).code, 8);
+-            const malgre = pass('gestes-reduit', { PASS_MALGRE: '1' });
+-            assert.equal(malgre.code, 5, malgre.out);
+-            // a twin of the time before, another heavy than a measure, no lock: nothing is known of this measure, it starts
+-            holds(Date.now() + 60_000);
+-            const before = pass('gestes-reduit');
+-            assert.equal(before.code, 5, before.out);
+-            holds(Date.now() - 60_000, false);
+-            const other = pass('gestes-reduit');
+-            assert.equal(other.code, 5, other.out);
+-            fs.rmSync(lock);
+-            const none = pass('gestes-reduit');
+-            assert.equal(none.code, 5, none.out);
+-        } finally {
+-            s.done();
+-        }
+-    }
+-);
+-
+ // 3R-VERROUS-MIGRATION-MESUREE-SANS-ALERTE-F2 (window 2, 21 Dec 2026): the copy at generation 0 under a generation-3 exe — every pass
+ // migrated it (start-up 3815 ms instead of 528), and nothing said so.
+ function sqliteBase(generation) {
+@@ -671,7 +600,7 @@ test(
              salir(s.profil);
              const p2 = s.pass(2, { PASS_ANCIEN: '1' });
              assert.equal(p2.code, 0, p2.out);

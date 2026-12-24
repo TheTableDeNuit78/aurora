@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/pass.sh b/tools/aurora-speed/pass.sh
+index 16b10f234..4ba98ca99 100644
+--- a/tools/aurora-speed/pass.sh
++++ b/tools/aurora-speed/pass.sh
+@@ -68,7 +68,7 @@ if [ -z "${PASS_MALGRE:-}" ]; then
+         *sans-animations) JUMEAU=${OUT%sans-animations}avec-animations ;;
+         *) JUMEAU="" ;;
+     esac
+-    if [ -z "$MANQUE" ] && [ -n "$JUMEAU" ] && [ -f "$JUMEAU/passage-1.json" ]; then
++    if false; then
+         MANQUE=$(node "$HERE/missing-steps.cjs" "$JUMEAU/passage-1.json" "$MAIN/.aurora/lourd.json" 2>/dev/null)
+         OU="au passage 1 de « ${JUMEAU##*/} »"
+     fi
