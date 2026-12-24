@@ -14,6 +14,8 @@ import { getIptvnatorDataRoot } from '@iptvnator/shared/database/path-utils';
 import {
     AURORA_HOME_HIDDEN_EVENT,
     AURORA_HOME_HIDDEN_STORAGE_KEY,
+    AURORA_TITLE_LISTS_EVENT,
+    AURORA_TITLE_LISTS_STORAGE_KEY,
     HOSTED_MIRROR_APPLIED,
     HOSTED_MIRROR_HEADER,
     HOSTED_MIRROR_INCOMING,
@@ -26,12 +28,14 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     auroraHomeHiddenMark,
+    auroraTitleListsText,
     parseAuroraHomeHiddenStore,
+    setAuroraListedTitle,
 } from '@iptvnator/shared/interfaces/aurora-sync';
 import { audioRelay } from '../events/audio-relay.events';
 import { databaseWorkerClient } from './database-worker-client';
 import { hostedLanAddressFor } from './hosted-lan-address-change';
-import { pcAccountsChanged } from './hosted-mirror-signal';
+import { pcAccountsChanged, pcTitleListsChanged } from './hosted-mirror-signal';
 import {
     connectHostedTv,
     hostedTvStatusChanged,
@@ -1113,7 +1117,7 @@ describe('desktop hosted server lifecycle', () => {
             expect(start).toHaveBeenCalledTimes(1);
         });
 
-        it("3R-TEL-ACCUEIL-LENT: the phone's « Retirer » reaches the PC's Home at once, even while a whole mirror pass is in flight — never behind it, never while stopped", async () => {
+        it("3R-TEL-ACCUEIL-LENT: the phone's « Retirer » (and, idea 122, a title it puts in a list) reaches the PC at once, even while a whole mirror pass is in flight — never behind it, never while stopped", async () => {
             // The PC page: its list of « Retirer », scripts as Electron runs them.
             const KEY = AURORA_HOME_HIDDEN_STORAGE_KEY;
             const items = new Map<string, string>([[KEY, '[]']]);
@@ -1154,6 +1158,16 @@ describe('desktop hosted server lifecycle', () => {
                         : []) as never
             );
             const T1 = 1_776_765_600;
+            const listed = (account: string) =>
+                auroraTitleListsText(
+                    setAuroraListedTitle(
+                        [],
+                        'later',
+                        { account, type: 'movie', id: '7', name: 'Dune' },
+                        true,
+                        T1
+                    ) ?? []
+                );
             let release: () => void = () => undefined;
             const held = new Promise<void>((resolve) => (release = resolve));
             const fetch = jest
@@ -1166,6 +1180,13 @@ describe('desktop hosted server lifecycle', () => {
                             full: false,
                             known: ['srv-1'],
                             sources: { 'srv-1': { 'movie:7091': [T1, 1] } },
+                        });
+                    if (String(url).includes('/aurora/title-lists'))
+                        return Response.json({
+                            revision: 1,
+                            lists: String(url).endsWith('since=1')
+                                ? null
+                                : listed('srv-1'),
                         });
                     // A whole mirror pass in flight: its accounts never answer.
                     await held;
@@ -1193,7 +1214,6 @@ describe('desktop hosted server lifecycle', () => {
                 ).toEqual([auroraHomeHiddenMark('pc-1', 'movie:7091', T1)]);
                 expect(told).toEqual([AURORA_HOME_HIDDEN_EVENT]);
                 // …by « Retirer » alone: the whole pass is still on its accounts.
-                expect(paths()[0]).toBe('/api/v1/sources');
                 expect(paths().slice(1).length).toBeGreaterThan(0);
                 expect(
                     paths()
@@ -1201,11 +1221,29 @@ describe('desktop hosted server lifecycle', () => {
                         .every((path) => path === '/api/v1/aurora/home-hidden')
                 ).toBe(true);
 
+                const lists = () =>
+                    paths().filter((path) => path.endsWith('/title-lists'));
+                worker.emit('message', { changed: '/v1/aurora/title-lists' });
+                await wait(100);
+                expect(items.get(AURORA_TITLE_LISTS_STORAGE_KEY)).toBe(
+                    listed('pc-1')
+                );
+                expect(told.slice(1)).toEqual([AURORA_TITLE_LISTS_EVENT]);
+                expect(lists()).toHaveLength(1);
+                // The PC's own gesture, as soon as its window says it.
+                pcTitleListsChanged();
+                await wait(100);
+                expect(lists()).toHaveLength(2);
+
                 release();
                 await settle();
+                // A whole pass takes the lists too.
+                expect(lists().length).toBeGreaterThan(2);
                 await control('stop');
                 const after = fetch.mock.calls.length;
                 worker.emit('message', { changed: '/v1/aurora/home-hidden' });
+                worker.emit('message', { changed: '/v1/aurora/title-lists' });
+                pcTitleListsChanged();
                 await wait(100);
                 expect(fetch.mock.calls.length).toBe(after);
             } finally {

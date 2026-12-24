@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/picture-photo.ts b/apps/electron-backend/src/app/services/picture-photo.ts
+index a3c003f..e7fc505 100644
+--- a/apps/electron-backend/src/app/services/picture-photo.ts
++++ b/apps/electron-backend/src/app/services/picture-photo.ts
+@@ -42,7 +42,7 @@ function stillOf(
+     picture: NativeImage,
+     size: { width: number; height: number }
+ ): ElectronBridgePictureStill | null {
+-    const scale = Math.min(1, WIDEST_STILL / size.width);
++    const scale = WIDEST_STILL / size.width;
+     const width = Math.round(size.width * scale);
+     const height = Math.round(size.height * scale);
+     const data = picture.resize({ width, height }).toBitmap();

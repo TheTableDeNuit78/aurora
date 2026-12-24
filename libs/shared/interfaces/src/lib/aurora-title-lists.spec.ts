@@ -74,8 +74,13 @@ describe('aurora-title-lists', () => {
         lists = add(lists, 'potes', '2', 130);
         expect(seen(lists)).toEqual(['later 1', 'Avec les potes 2 1']);
 
+        // The same millisecond, then a clock behind: still the latest first.
+        lists = add(lists, 'potes', '3', 130);
+        lists = add(lists, 'potes', '10', 90);
+        expect(seen(lists)[1]).toBe('Avec les potes 10 3 2 1');
+
         lists = takeOff(lists, 'potes', '1', 140);
-        expect(seen(lists)).toEqual(['later 1', 'Avec les potes 2']);
+        expect(seen(lists)).toEqual(['later 1', 'Avec les potes 10 3 2']);
     });
 
     it('tells a film from a series, and an account from another', () => {

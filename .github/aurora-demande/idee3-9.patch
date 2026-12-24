@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/picture-photo.ts b/apps/electron-backend/src/app/services/picture-photo.ts
+index a3c003f..cf7dca4 100644
+--- a/apps/electron-backend/src/app/services/picture-photo.ts
++++ b/apps/electron-backend/src/app/services/picture-photo.ts
+@@ -46,7 +46,7 @@ function stillOf(
+     const width = Math.round(size.width * scale);
+     const height = Math.round(size.height * scale);
+     const data = picture.resize({ width, height }).toBitmap();
+-    return data.length === width * height * 4 ? { data, width, height } : null;
++    return { data, width, height };
+ }
+ 
+ /** Four shares of the window, in order; anything else photographs nothing. */

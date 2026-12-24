@@ -2,13 +2,19 @@ import { runInNewContext } from 'node:vm';
 import {
     AURORA_HOME_HIDDEN_EVENT,
     AURORA_HOME_HIDDEN_STORAGE_KEY,
+    AURORA_TITLE_LISTS_EVENT,
+    AURORA_TITLE_LISTS_STORAGE_KEY,
     HOSTED_MIRROR_HEADER,
 } from '@iptvnator/shared/interfaces';
 import {
     auroraHomeHiddenMark,
     auroraHomeHiddenSecond,
     auroraHomeHiddenTitle,
+    auroraTitleListsText,
+    mergeAuroraTitleLists,
     parseAuroraHomeHiddenStore,
+    parseAuroraTitleLists,
+    setAuroraListedTitle,
     type AuroraHomeHiddenRequest,
     type AuroraHomeHiddenState,
 } from '@iptvnator/shared/interfaces/aurora-sync';
@@ -19,6 +25,7 @@ import {
     watchHomeHidden,
     type HomeHiddenMirrorMemory,
 } from './hosted-mirror-home-hidden';
+import { hostedTitleLists } from './hosted-mirror-title-lists';
 
 const KEY = AURORA_HOME_HIDDEN_STORAGE_KEY;
 const T1 = 1_776_765_600; // 2026-04-21T10:00:00Z, in seconds
@@ -55,6 +62,7 @@ function fakePage(list: string[] = []) {
     return {
         page,
         events,
+        items,
         list: () => parseAuroraHomeHiddenStore(items.get(KEY)),
         set: (next: string[]) => items.set(KEY, JSON.stringify(next)),
         /** The Home page writing while a script is on its way. */
@@ -371,5 +379,186 @@ describe('C277 b1 — the PC’s « Retirer de ton accueil » with its server', 
         expect(
             log.mock.calls.map(([error]) => (error as Error).message)
         ).toEqual(['page gone', 'server away']);
+    });
+});
+
+describe('idea 122 — the PC’s lists of titles with its server', () => {
+    const LISTS = AURORA_TITLE_LISTS_STORAGE_KEY;
+    /** Lists with one more title in « À voir plus tard ». */
+    const plus = (
+        text: string | null | undefined,
+        account: string,
+        id: string,
+        now: number
+    ) =>
+        auroraTitleListsText(
+            setAuroraListedTitle(
+                parseAuroraTitleLists(text),
+                'later',
+                { account, type: 'movie', id, name: id },
+                true,
+                now
+            ) ?? []
+        );
+    /** `account/id` of each title of a text, the latest first. */
+    const titles = (text: string | null | undefined) =>
+        parseAuroraTitleLists(text).flatMap((list) =>
+            list.titles.map(({ account, id }) => `${account}/${id}`)
+        );
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    /** The server's contract, in memory: one text, merged. */
+    function listsServer() {
+        const server = { text: '[]', revision: 0, status: 200 };
+        const requests: { url: string; init: RequestInit }[] = [];
+        const fetch = (async (url: string, init: RequestInit) => {
+            requests.push({ url, init });
+            if (server.status !== 200)
+                return new Response('{}', { status: server.status });
+            if (init.method === 'POST') {
+                const { lists } = JSON.parse(String(init.body));
+                server.text = auroraTitleListsText(
+                    mergeAuroraTitleLists(
+                        parseAuroraTitleLists(server.text),
+                        parseAuroraTitleLists(lists)
+                    )
+                );
+                server.revision++;
+            } else if (url.endsWith(`since=${server.revision}`))
+                return Response.json({
+                    revision: server.revision,
+                    lists: null,
+                });
+            return Response.json({
+                revision: server.revision,
+                lists: server.text,
+            });
+        }) as unknown as typeof globalThis.fetch;
+        const sent = () =>
+            requests.filter(({ init }) => init.method === 'POST').length;
+        return Object.assign(server, { fetch, requests, sent });
+    }
+
+    const lane = (
+        server: ReturnType<typeof listsServer>,
+        page: ReturnType<typeof fakePage>['page'] | null,
+        accounts = [{ pcId: 'pc-1', remoteId: 'srv-1' }],
+        code: string | undefined = 'secret-code'
+    ) =>
+        hostedTitleLists({
+            session: () =>
+                code
+                    ? {
+                          apiUrl: 'http://127.0.0.1:4334/api',
+                          code,
+                          instanceId: 'server-1',
+                      }
+                    : undefined,
+            page: () => page,
+            accounts: async () => accounts,
+            fetch: server.fetch,
+        });
+
+    it('leaves under the server’s account ids and comes back under the PC’s; the page is told once, and in step nothing moves', async () => {
+        const server = listsServer();
+        const pc = fakePage();
+        pc.items.set(LISTS, plus(null, 'pc-1', '1', 100));
+        const lists = lane(server, pc.page);
+        await lists.run();
+        expect(titles(server.text)).toEqual(['srv-1/1']);
+        expect(pc.events).toEqual([]);
+        expect(server.requests.map(({ url }) => url)).toEqual([
+            'http://127.0.0.1:4334/api/v1/aurora/title-lists?since=0',
+            'http://127.0.0.1:4334/api/v1/aurora/title-lists',
+        ]);
+        expect(server.requests[1].init.headers).toMatchObject({
+            Authorization: 'Bearer secret-code',
+            'x-iptvnator-instance-id': 'server-1',
+            [HOSTED_MIRROR_HEADER]: '1',
+        });
+
+        server.text = plus(server.text, 'srv-1', '2', 200);
+        server.revision++;
+        await lists.run();
+        expect(titles(pc.items.get(LISTS))).toEqual(['pc-1/2', 'pc-1/1']);
+        expect(pc.events).toEqual([AURORA_TITLE_LISTS_EVENT]);
+
+        await lists.run();
+        expect(pc.events).toHaveLength(1);
+        expect(server.sent()).toBe(1);
+    });
+
+    it('keeps here a title whose account the server does not hold, and sends it once it does', async () => {
+        const server = listsServer();
+        const pc = fakePage();
+        pc.items.set(
+            LISTS,
+            plus(plus(null, 'pc-1', '1', 100), 'pc-2', '9', 200)
+        );
+        server.text = plus(null, 'srv-3', '5', 300);
+        server.revision = 1;
+        const accounts = [{ pcId: 'pc-1', remoteId: 'srv-1' }];
+        const lists = lane(server, pc.page, accounts);
+        await lists.run();
+        expect(titles(server.text)).toEqual(['srv-3/5', 'srv-1/1']);
+        expect(titles(pc.items.get(LISTS))).toEqual(['pc-2/9', 'pc-1/1']);
+
+        accounts.push(
+            { pcId: 'pc-2', remoteId: 'srv-2' },
+            { pcId: 'pc-3', remoteId: 'srv-3' }
+        );
+        await lists.run();
+        expect(titles(server.text)).toEqual(['srv-3/5', 'srv-2/9', 'srv-1/1']);
+        expect(titles(pc.items.get(LISTS))).toEqual([
+            'pc-3/5',
+            'pc-2/9',
+            'pc-1/1',
+        ]);
+    });
+
+    it('a gesture he makes while the server’s lists are on their way stays, and leaves with the next pass', async () => {
+        const server = listsServer();
+        server.text = plus(null, 'srv-1', '1', 100);
+        server.revision = 1;
+        const pc = fakePage();
+        let made = false;
+        pc.beforeScript((code) => {
+            if (made || !code.includes('setItem')) return;
+            made = true;
+            pc.items.set(LISTS, plus(null, 'pc-1', '2', 200));
+        });
+        const lists = lane(server, pc.page);
+        await lists.run();
+        expect(titles(pc.items.get(LISTS))).toEqual(['pc-1/2', 'pc-1/1']);
+        await lists.run();
+        expect(titles(server.text)).toEqual(['srv-1/2', 'srv-1/1']);
+    });
+
+    it('asks nothing without a page, a server or a shared account; a refusal is logged, and the next pass starts over', async () => {
+        const server = listsServer();
+        const pc = fakePage();
+        pc.items.set(LISTS, plus(null, 'pc-1', '1', 100));
+        await lane(server, null).run();
+        await lane(server, pc.page, []).run();
+        await lane(server, pc.page, undefined, '').run();
+        expect(server.requests).toEqual([]);
+
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {
+            /* silent */
+        });
+        try {
+            const lists = lane(server, pc.page);
+            server.status = 503;
+            await lists.run();
+            await flush();
+            expect(warn.mock.calls).toEqual([
+                ['[hosted-mirror] title lists: 503'],
+            ]);
+            server.status = 200;
+            await lists.run();
+            expect(titles(server.text)).toEqual(['srv-1/1']);
+        } finally {
+            warn.mockRestore();
+        }
     });
 });

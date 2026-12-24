@@ -1,8 +1,9 @@
 /**
  * Idea 3: a photo of the picture the calling page shows, so its player can
- * measure the black bars of a film it may show but not read (a video straight
- * from the provider). Taken on a press of the format button only, kept
- * nowhere: the page measures it and lets it go.
+ * measure the black bars of a film it may show but not read: one its provider
+ * sends on to another address (tried on 24 Dec 2026: a film from the address
+ * asked, the app's page reads itself). Taken on a press of the format button
+ * only, kept nowhere: the page measures it and lets it go.
  */
 
 import type { NativeImage, WebContents } from 'electron';

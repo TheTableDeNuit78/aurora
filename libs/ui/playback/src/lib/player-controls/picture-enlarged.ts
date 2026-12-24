@@ -80,7 +80,11 @@ function isFilmShape(bars: PictureBars, ratio: number): boolean {
     );
 }
 
-/** The element's own picture: a channel, or a film this page serves itself. */
+/**
+ * The element's own picture. The PC app's page, opened from a file, reads a
+ * film unless its provider sends it on to another address; a browser's, only a
+ * channel or a film its own server gives.
+ */
 function ownStill(video: HTMLVideoElement): PictureStill | null {
     try {
         const canvas = document.createElement('canvas');
@@ -93,12 +97,12 @@ function ownStill(video: HTMLVideoElement): PictureStill | null {
         context.drawImage(video, 0, 0, STILL.width, STILL.height);
         return context.getImageData(0, 0, STILL.width, STILL.height);
     } catch {
-        // A film straight from the provider: the page may show it, not read it.
+        // A film this page may show, not read.
         return null;
     }
 }
 
-/** The PC app's photo of its own window, where the page may not read. */
+/** The PC app's photo of its own window, for a film the page may not read. */
 async function photographedBars(
     video: HTMLVideoElement,
     ratio: number

@@ -1,12 +1,18 @@
 import {
     AURORA_HOME_HIDDEN_EVENT,
     AURORA_HOME_HIDDEN_STORAGE_KEY,
+    AURORA_TITLE_LISTS_EVENT,
+    AURORA_TITLE_LISTS_STORAGE_KEY,
     type SourceServerRequest,
     type SourceServerResponse,
 } from '@iptvnator/shared/interfaces';
 import {
     auroraHomeHiddenMark,
+    auroraTitleListsText,
+    mergeAuroraTitleLists,
     parseAuroraHomeHiddenStore,
+    parseAuroraTitleLists,
+    setAuroraListedTitle,
     type AuroraHomeHiddenRequest,
     type AuroraHomeHiddenState,
 } from '@iptvnator/shared/interfaces/aurora-sync';
@@ -19,6 +25,7 @@ import {
     syncAuroraHomeHiddenOnce,
     type AuroraHomeHiddenSyncWindow,
 } from './aurora-home-hidden-sync';
+import { startAuroraTitleListsSync } from './aurora-title-lists-sync';
 
 const KEY = AURORA_HOME_HIDDEN_STORAGE_KEY;
 let MEMORY: string;
@@ -407,5 +414,139 @@ describe('C277 b1 — the phone’s « Retirer de ton accueil » with the PC', (
             JSON.stringify({ ...good, marks: { 'srv-1': { 'movie:1': 'x' } } }),
         ])
             expect(readAuroraHomeHiddenMemory(bad)).toBeNull();
+    });
+});
+
+describe('idea 122 — the phone’s lists of titles with the PC', () => {
+    const LISTS = AURORA_TITLE_LISTS_STORAGE_KEY;
+    const plus = (text: string | null | undefined, id: string, now: number) =>
+        auroraTitleListsText(
+            setAuroraListedTitle(
+                parseAuroraTitleLists(text),
+                'later',
+                { account: 'srv-1', type: 'movie', id, name: id },
+                true,
+                now
+            ) ?? []
+        );
+    const titles = (text: string | null | undefined) =>
+        parseAuroraTitleLists(text)
+            .map((list) => list.titles.map(({ id }) => id).join(' '))
+            .join(' | ');
+
+    /** The PC's server, as `requestSourceServer` reaches it. */
+    function listsServer(status = 200) {
+        const server = { status, text: '[]', revision: 0 };
+        /** What happens on the phone while the server answers. */
+        let meanwhile: (() => void) | undefined;
+        const request = jest.fn(
+            async (req: SourceServerRequest): Promise<SourceServerResponse> => {
+                meanwhile?.();
+                meanwhile = undefined;
+                if (server.status !== 200) return { status: server.status };
+                if (req.titleLists) {
+                    server.text = auroraTitleListsText(
+                        mergeAuroraTitleLists(
+                            parseAuroraTitleLists(server.text),
+                            parseAuroraTitleLists(req.titleLists.lists)
+                        )
+                    );
+                    server.revision++;
+                }
+                const lists =
+                    Number(req.cursor) === server.revision ? null : server.text;
+                return {
+                    status: 200,
+                    body: { revision: server.revision, lists },
+                };
+            }
+        );
+        return Object.assign(server, {
+            request,
+            during: (work: () => void) => (meanwhile = work),
+            asked: () => request.mock.calls.map(([req]) => req.operation),
+        });
+    }
+
+    const start = (
+        server: ReturnType<typeof listsServer>,
+        instanceId: string | null = 'server-1'
+    ) => {
+        const phone = fakeStorage();
+        const page = fakeWindow();
+        const told = jest.fn();
+        page.win.addEventListener(AURORA_TITLE_LISTS_EVENT, told);
+        startAuroraTitleListsSync(page.win, {
+            storage: phone.storage,
+            request: server.request,
+            instanceId: () => instanceId,
+        });
+        return { ...page, told, items: phone.items };
+    };
+
+    it('takes the PC’s and tells the page once; his gesture on the phone leaves at once', async () => {
+        const server = listsServer();
+        server.text = plus(null, '1', 100);
+        server.revision = 1;
+        const phone = start(server);
+        await flush();
+        expect(titles(phone.items.get(LISTS))).toBe('1');
+        expect(phone.told).toHaveBeenCalledTimes(1);
+        expect(server.asked()).toEqual(['title-lists-read']);
+
+        phone.items.set(LISTS, plus(phone.items.get(LISTS), '2', 200));
+        phone.win.dispatchEvent(new Event(AURORA_TITLE_LISTS_EVENT));
+        await flush();
+        expect(titles(server.text)).toBe('2 1');
+        expect(server.asked().slice(1)).toEqual([
+            'title-lists-read',
+            'title-lists-apply',
+        ]);
+
+        // In step: one question at each tick, nothing sent nor told.
+        phone.tick();
+        await flush();
+        expect(server.asked().slice(3)).toEqual(['title-lists-read']);
+        expect(phone.told).toHaveBeenCalledTimes(2);
+    });
+
+    it('a title he adds while the PC’s lists are on their way stays', async () => {
+        const server = listsServer();
+        server.text = plus(null, '1', 100);
+        server.revision = 1;
+        const phone = start(server, 'server-1');
+        await flush();
+        server.text = plus(server.text, '3', 300);
+        server.revision++;
+        server.during(() =>
+            phone.items.set(LISTS, plus(phone.items.get(LISTS), '2', 200))
+        );
+        phone.tick();
+        await flush();
+        expect(titles(phone.items.get(LISTS))).toBe('3 2 1');
+        phone.tick();
+        await flush();
+        expect(titles(server.text)).toBe('3 2 1');
+    });
+
+    it('asks nothing while joined to no server; one without the route is asked once, one away again at the next tick', async () => {
+        const alone = listsServer();
+        const phone = start(alone, null);
+        await flush();
+        expect(alone.asked()).toEqual([]);
+        expect(phone.told).not.toHaveBeenCalled();
+
+        for (const [status, asked] of [
+            [404, 1],
+            [503, 2],
+        ]) {
+            const server = listsServer(status);
+            const page = start(server);
+            await flush();
+            page.tick();
+            await flush();
+            expect(server.asked()).toHaveLength(asked);
+            expect(page.clearInterval).toHaveBeenCalledTimes(2 - asked);
+        }
     });
 });

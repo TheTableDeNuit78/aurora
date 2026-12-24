@@ -345,7 +345,8 @@ export function setAuroraListedTitle(
         id,
         name,
         ...(poster ? { poster } : {}),
-        at: after(now, known?.at, list.gone),
+        // First of its list, even by a clock behind the one that filled it.
+        at: after(now, known?.at, list.gone, on ? list.titles[0]?.at : 0),
         ...(on ? {} : { off: true as const }),
     };
     return put(lists, {

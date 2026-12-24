@@ -22,14 +22,18 @@ export function makeFilmWithSound(): Buffer {
 
 /**
  * Idea 3: a 2.00:1 film in a 16:9 file, its black bars drawn in the picture,
- * ten lines of its 180 above and as many below. No sound.
+ * ten lines of its 180 above and as many below. Its sound keeps it in the
+ * page: a silent film goes to the sound relay, whose ffmpeg opens the address
+ * itself and plays the mock's own film, without a bar (`local-vod.ts`).
  */
 export function makeFilmWithBars(): Buffer {
     return makeFilm('bars.webm', [
         ...['-f', 'lavfi', '-i', 'testsrc2=size=320x160:rate=10'],
-        ...['-vf', 'pad=320:180:0:10:black', '-t', '60'],
+        ...['-f', 'lavfi', '-i', 'sine=frequency=440'],
+        ...['-vf', 'pad=320:180:0:10:black', '-t', '60', '-ar', '48000'],
         ...['-c:v', 'libvpx', '-deadline', 'realtime'],
         ...['-cpu-used', '8', '-b:v', '150k', '-g', '10'],
+        ...['-c:a', 'libopus', '-b:a', '24k'],
     ]);
 }
 

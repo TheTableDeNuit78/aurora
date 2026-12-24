@@ -18,6 +18,7 @@ import {
     type HostedServerStatus,
     type HostedServerWorkerMessage,
 } from '@iptvnator/shared/interfaces';
+import { AURORA_TITLE_LISTS_PATH } from '@iptvnator/shared/interfaces/aurora-sync';
 import { hostedAudioRelay } from '../events/audio-relay.events';
 import { databaseWorkerClient } from './database-worker-client';
 import { readHostedAccessCode } from './hosted-access-code';
@@ -26,7 +27,11 @@ import {
     playlists,
     sharedXtreamAccounts,
 } from './hosted-mirror-accounts';
-import { onPcAccountsChanged } from './hosted-mirror-signal';
+import {
+    onPcAccountsChanged,
+    onPcTitleListsChanged,
+} from './hosted-mirror-signal';
+import { hostedTitleLists } from './hosted-mirror-title-lists';
 import { hostedPcFilms } from './local-film/hosted-pc-films';
 import { pcActivityDb } from './hosted-server-activity-db';
 import { mirrorActivity } from './hosted-server-activity-mirror';
@@ -110,6 +115,13 @@ const homeHidden = hostedHomeHidden({
     keep: (memory) => store.set(HOSTED_MIRROR_HOME_HIDDEN, memory),
 });
 
+// Idea 122: his lists of films and series with the phone, the same way.
+const titleLists = hostedTitleLists({
+    session: ownSession,
+    page: mainPage,
+    accounts: sharedXtreamAccounts,
+});
+
 /** T3 (C245 b): the PC's accounts on its own server, and back. */
 const mirror = createMirrorRunner({
     session: ownSession,
@@ -156,6 +168,7 @@ const mirror = createMirrorRunner({
             window.webContents.send(HOSTED_MIRROR_WATCHED_CHANGED, changed);
         // C277 b1: then « Retirer de ton accueil », on its own lane.
         await homeHidden.run();
+        await titleLists.run();
     },
     log: (message) => console.warn(message),
 });
@@ -196,6 +209,9 @@ const categoryRelay = workerCategoryRelay({
 // its server takes it (T3).
 onPcAccountsChanged(() => {
     if (state.state === 'running') mirror.schedule();
+});
+onPcTitleListsChanged(() => {
+    if (state.state === 'running') void titleLists.run();
 });
 
 function stopSweep(): void {
@@ -313,6 +329,9 @@ async function start(lanAddress: string): Promise<void> {
                 // 3R-TEL-ACCUEIL-LENT: the phone's « Retirer », at once.
                 else if (message.changed === HOME_HIDDEN_PATH)
                     void homeHidden.run();
+                // Idea 122: a title put in a list on the phone, at once.
+                else if (message.changed === AURORA_TITLE_LISTS_PATH)
+                    void titleLists.run();
                 else mirror.schedule();
         });
         // The phone's bar starts from what the TV does now.

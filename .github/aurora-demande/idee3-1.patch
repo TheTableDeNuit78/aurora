@@ -1,0 +1,14 @@
+diff --git a/apps/electron-backend/src/app/services/picture-photo.ts b/apps/electron-backend/src/app/services/picture-photo.ts
+index a3c003f..8ef1bea 100644
+--- a/apps/electron-backend/src/app/services/picture-photo.ts
++++ b/apps/electron-backend/src/app/services/picture-photo.ts
+@@ -19,9 +19,6 @@ export async function photographPicture(
+     page: Pick<WebContents, 'capturePage'>,
+     place: unknown
+ ): Promise<ElectronBridgePictureStill | null> {
+-    if (!isPlace(place)) {
+-        return null;
+-    }
+     const window = await page.capturePage();
+     const { width, height } = window.getSize();
+     const x = Math.round(place.left * width);

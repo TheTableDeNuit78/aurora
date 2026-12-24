@@ -48,9 +48,9 @@ const cutAbove = (page: Page) =>
 
 /**
  * Idea 3 (Hugo, 22 Dec 2026 at 17:40): « Enlarged » cuts the bars this film
- * has, read on a photo of the window — the page may not read a film of the
- * provider. A photo that comes too late on a busy machine leaves the cut of
- * the widest film (12.81 %): one more round of the button measures again.
+ * has, read in the image it shows then. One that does not tell (7 of this
+ * film's 600) leaves the cut of the widest film (12.81 %): one more round of
+ * the button measures again.
  */
 async function enlarge(page: Page, picture: string): Promise<string> {
     const player = page.locator('app-web-player-view');

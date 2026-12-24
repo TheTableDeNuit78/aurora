@@ -12,6 +12,7 @@ import { createHistoryRouter } from './history-router';
 import { createFavoriteRouter } from './favorites-router';
 import { createActivityRouter } from './activity-router';
 import { createAuroraHomeHiddenRouter } from './aurora-home-hidden-router';
+import { createAuroraTitleListsRouter } from './aurora-title-lists-router';
 import { createAuroraPlayingRouter } from './aurora-playing-router';
 import { createAuroraCutsRouter } from './aurora-cuts-router';
 import { createAuroraCatalogRouter } from './aurora-catalog-router';
@@ -62,6 +63,8 @@ export function mountServerStorage(
         app.use('/v1', createActivityRouter(options.storage));
         // C277 b1: « Retirer de ton accueil », shared by the PC and its phone.
         app.use('/v1', createAuroraHomeHiddenRouter(options.storage));
+        // Idea 122: his lists of films and series, the same way.
+        app.use('/v1', createAuroraTitleListsRouter(options.storage));
         // T3, step 5: what the phone reads, for the PC's downloads.
         app.use(
             '/v1',
