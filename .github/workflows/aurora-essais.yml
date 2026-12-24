@@ -1,6 +1,7 @@
 name: 'Aurora — tous les essais'
 
-# UN ESSAI DE LA 8, SUR SA BRANCHE SEULE (25 déc. 2026 ; Hugo #2877) : le disque tout prêt, monté de deux façons. Il ne remplace pas le workflow.
+# UN ESSAI DE LA 8, SUR SA BRANCHE SEULE (25 déc. 2026 ; Hugo #2877) : le même code lancé 18 fois sur 6 machines x64 et 6 machines ARM de
+# GitHub. On lit l'écart d'une machine à l'autre de chaque sorte. Il ne remplace pas le workflow.
 on:
     push:
         branches:
@@ -17,20 +18,22 @@ env:
     NX_SKIP_NX_CACHE: true
     NX_NO_CLOUD: true
     NX_DAEMON: false
-    PLAYWRIGHT_BROWSERS_PATH: '0'
-    COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
 
 jobs:
-    faire:
-        name: Faire le disque (${{ matrix.facon }})
-        runs-on: windows-latest
-        timeout-minutes: 30
+    machine:
+        name: ${{ matrix.sorte }} n° ${{ matrix.numero }}
+        runs-on: ${{ matrix.sorte }}
+        timeout-minutes: 40
         strategy:
             fail-fast: false
+            # la 2 a besoin de ses machines : jamais plus de six à la fois
+            max-parallel: 6
             matrix:
-                facon: [dossier, lien]
+                numero: [1, 2, 3, 4, 5, 6]
+                sorte: [windows-latest, windows-11-arm]
         env:
-            AURORA_DISQUE_FACON: ${{ matrix.facon }}
+            AURORA_MACHINE: ${{ matrix.sorte }} ${{ matrix.numero }}
+            IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS: '1'
         steps:
             - uses: actions/checkout@v7
 
@@ -41,78 +44,32 @@ jobs:
               uses: actions/setup-node@v7
               with:
                   node-version-file: '.nvmrc'
-                  cache: 'pnpm'
 
-            - name: Le faire
-              run: node .github/scripts/aurora-prepa.mjs faire
-
-            - name: Le garder
-              uses: actions/cache/save@v6
-              with:
-                  path: ${{ runner.temp }}/aurora-disque
-                  key: aurora-disque-essai-${{ matrix.facon }}-${{ github.run_id }}
-
-    monter:
-        name: S'en servir (${{ matrix.facon }})
-        needs: faire
-        if: ${{ !cancelled() }}
-        runs-on: windows-latest
-        timeout-minutes: 30
-        strategy:
-            fail-fast: false
-            matrix:
-                facon: [dossier, lien]
-        env:
-            AURORA_DISQUE_FACON: ${{ matrix.facon }}
-            IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS: '1'
-        steps:
-            - uses: actions/checkout@v7
-
-            - name: Le disque rendu
-              uses: actions/cache/restore@v6
-              with:
-                  path: ${{ runner.temp }}/aurora-disque
-                  key: aurora-disque-essai-${{ matrix.facon }}-${{ github.run_id }}
-                  fail-on-cache-miss: true
-
-            - name: Le disque monté
-              run: node .github/scripts/aurora-prepa.mjs monter
-
-            - name: L'installation, déjà faite
-              run: node .github/scripts/aurora-prepa.mjs installer
-
-            - name: Dire les outils
+            # ffmpeg-static n'a pas de Windows ARM (index.js:23-37) : son installation y raterait, et l'essai ne lit aucun son
+            - name: Install Dependencies
               shell: bash
               run: |
-                  echo "::notice title=Les outils du disque ${{ matrix.facon }}::node $(node --version) ($(command -v node)) ; pnpm $(pnpm --version) ; nx $(pnpm exec nx --version | tr '\n' ' ') ; app $(cat node_modules/electron/dist/version) ; en plus : $(node .github/scripts/aurora-prepa.mjs dire)"
-
-            - name: Install Chromium
-              run: pnpm exec playwright install chromium
-
-            - name: Des essais vrais (Chromium, node, Angular, base)
-              shell: bash
-              run: |
-                  export TEMP="$RUNNER_TEMP" TMP="$RUNNER_TEMP"
-                  c=0; NX_PROFILE=profil.json pnpm exec nx run-many --target=test --projects=services,m3u-utils,database,performance-tools,packaging --parallel=3 --output-style=static > verif.txt 2>&1 || c=$?
-                  sed 's/\x1b\[[0-9;]*m//g' verif.txt | tail -200
-                  [ "$c" = 0 ] || echo "::error title=Des essais tombent sur le disque ${{ matrix.facon }}::$(sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE '(^| )FAIL |● |not ok|✖|Cannot find|EXDEV|EPERM|Error' | head -40 | cut -c1-300 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')"
-                  node .github/scripts/aurora-durees.mjs profil.json "Essais sur le disque ${{ matrix.facon }}"
+                  c=0; pnpm install --frozen-lockfile --ignore-scripts > pose.txt 2>&1 || c=$?
+                  tail -n 30 pose.txt
+                  [ "$c" = 0 ] || echo "::error title=L'installation, $AURORA_MACHINE::$(tail -n 25 pose.txt | cut -c1-300 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')"
                   exit $c
 
-            - name: Le build, le cliquet et les contrôles
-              if: ${{ !cancelled() }}
+            - name: Poser Electron
               shell: bash
               run: |
-                  c=0; { pnpm exec nx run web:build --configuration=production --output-style=static && pnpm run perf:initial-bytes:check; } > verif.txt 2>&1 || c=$?
-                  [ "$c" = 0 ] || echo "::error title=Le build tombe sur le disque ${{ matrix.facon }}::$(sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE 'error|ERROR|FAIL|initialBytes|EPERM' | head -40 | cut -c1-300 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')"
-                  node .github/scripts/aurora-controles.mjs || c=1
-                  exit $c
+                  for attente in 0 5 15 30 60; do
+                      sleep $attente
+                      if pnpm exec install-electron > pose-electron.txt 2>&1; then exit 0; fi
+                  done
+                  echo "::error title=Electron, $AURORA_MACHINE::$(tail -n 20 pose-electron.txt | cut -c1-300 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')"
+                  exit 1
 
-            - name: Un essai d'écran dans Electron
-              if: ${{ !cancelled() }}
+            - name: Le lancement, 18 fois
               shell: bash
               run: |
-                  c=0; pnpm nx run electron-backend-e2e:e2e --output-style=static -- src/aurora-downloads-tabs.e2e.ts --reporter=list > verif.txt 2>&1 || c=$?
-                  tail -60 verif.txt
-                  echo "::notice title=Un écran sur le disque ${{ matrix.facon }}::code $c ; $(sed 's/\x1b\[[0-9;]*m//g' verif.txt | tail -12 | cut -c1-200 | sed 's/%/%25/g' | tr '\r\n' '  ')"
+                  cp .github/scripts/aurora-ab-machines.mjs apps/electron-backend-e2e/src/aurora-ab-machines.e2e.ts
+                  c=0; pnpm nx run electron-backend-e2e:e2e --output-style=static -- src/aurora-ab-machines.e2e.ts --reporter=list --retries=0 > verif.txt 2>&1 || c=$?
+                  sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -a '^::notice' || true
+                  tail -n 80 verif.txt
+                  [ "$c" = 0 ] || echo "::error title=Le lancement tombe, $AURORA_MACHINE::$(sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE 'rror|✘|expect|Cannot|not found|ailed' | head -30 | cut -c1-300 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')"
                   exit $c
