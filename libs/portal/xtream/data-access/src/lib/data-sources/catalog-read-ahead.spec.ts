@@ -207,7 +207,7 @@ describe('what the first image of Films works out, done while the home rests', (
 
         // Direct's channels: their names, that « Tout » sorts by.
         const known = channelNamesRead();
-        workOutRowsAhead('live', [{ title: 'FR - Ahead', category_id: 1 }]);
+        workOutRowsAhead('live', [{ title: 'FR - Ahead 2', category_id: 1 }]);
         while (waiting.length > 0) rest();
         expect(channelNamesRead()).toBe(known + 1);
     });
