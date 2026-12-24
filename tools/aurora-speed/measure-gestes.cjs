@@ -764,27 +764,45 @@ async function mesurer(port, sortie, sansAnimations, profil) {
         })),
         etapes: [],
     };
+    await jouer(page, SUITE, resultat.etapes, sortie, profil);
+    resultat.fin = new Date().toISOString();
+    fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
+    return fermer(resultat.etapes.some((e) => e.erreur) ? 1 : 0);
+}
+
+/**
+ * La série, deux fois ; ce que dit chaque étape va dans « etapes ». Un geste « neuf », et ses étapes marquées pareil, rate à part : dit (« passe »),
+ * sans « erreur » ni temps — le passage des autres reste bon (pass.sh), et son plafond dit « rien mesuré ». Une de ses étapes ratée, il ne se joue
+ * pas : son temps serait celui d'autre chose.
+ */
+async function jouer(page, suite, etapes, sortie, profil) {
+    const court = (x) => String(x.message).split('\n')[0].slice(0, 200);
+    let perdu = null;
     for (const tour of [1, 2])
-        for (const e of SUITE) {
+        for (const e of suite) {
+            if (e.neuf && perdu && !e.geste) continue;
             if (e.va) {
-                const rate = await aller(page, e).catch((x) =>
-                    String(x.message).split('\n')[0].slice(0, 200)
-                );
+                const rate = await aller(page, e).catch(court);
                 if (rate) {
                     console.log(
                         `tour ${tour}, y aller a raté : ${e.va} — ${rate}`
                     );
-                    resultat.etapes.push({
-                        ecran: `aller ${e.va.slice(0, 50)}`,
-                        tour,
-                        erreur: rate,
-                    });
+                    if (e.neuf) perdu = `y aller a raté : ${e.va} — ${rate}`;
+                    else
+                        etapes.push({
+                            ecran: `aller ${e.va.slice(0, 50)}`,
+                            tour,
+                            erreur: rate,
+                        });
                 }
                 continue;
             }
             // Une préparation écrite dans la série même (gestes-rouvrir.cjs) : l'heure avancée, une rangée amenée à l'écran.
             if (typeof e.prepare === 'function') {
-                await e.prepare(page, profil);
+                await e.prepare(page, profil).catch((x) => {
+                    if (!e.neuf) throw x;
+                    perdu = court(x);
+                });
                 continue;
             }
             if (e.prepare && e.prepare !== 'nouveautes') {
@@ -816,18 +834,29 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                 );
                 await pause(1200);
             }
-            const r = await page.evaluate(gesteDansLaPage, e).catch((x) => ({
-                ecran: e.geste,
-                erreur: String(x.message).split('\n')[0].slice(0, 200),
-            }));
+            let r =
+                e.neuf && perdu
+                    ? { erreur: perdu }
+                    : await page.evaluate(gesteDansLaPage, e).catch((x) => ({
+                          ecran: e.geste,
+                          erreur: court(x),
+                      }));
             if (r.absent && e.facultatif) {
                 delete r.erreur;
                 r.passe = 'absent à cette taille de fenêtre';
             }
+            if (e.neuf) {
+                if (r.erreur)
+                    r = {
+                        ecran: e.geste,
+                        passe: `geste neuf, pas joué : ${r.erreur}`,
+                    };
+                perdu = null;
+            }
             // Une fenêtre qui attend une réponse du réseau : ce qui s'affiche ensuite n'est pas à nous.
             if (e.reseau) r.complet = null;
             Object.assign(r, { tour, ligne: e.ligne });
-            resultat.etapes.push(r);
+            etapes.push(r);
             console.log(JSON.stringify(r));
             if (tour === 1)
                 await page
@@ -837,9 +866,6 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                     .catch(() => undefined);
             await pause(700);
         }
-    resultat.fin = new Date().toISOString();
-    fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
-    return fermer(resultat.etapes.some((e) => e.erreur) ? 1 : 0);
 }
 
 module.exports = {
@@ -848,7 +874,9 @@ module.exports = {
     GESTES,
     TEMOIN,
     VERS_LE_TEMOIN,
+    aller,
     gesteDansLaPage,
+    jouer,
     listeNouveautes,
 };
 

@@ -1,29 +1,54 @@
 {
- "source": "2933a954b22eb2464dfb1c4308e286ce548f1f9b",
+ "source": "b4e7f4fd209682a90ce36d0ec68ed7a1fb16dfc7",
  "lots": [
   "commit",
-  "survol-page.json"
+  "tonight-on-favorites.model.spec.ts",
+  "ce-soir-geste.json"
  ],
  "base": "e9807074e5347af97652c5a941ba3f2038f1a715",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/geste-jetable.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "geste-ce-soir-1.png",
+    "geste-ce-soir-2.png",
+    "geste-m3u.png"
+   ]
+  }
+ ],
+ "fausses": [
+  {
+   "id": "ce-soir-geste-ancien",
+   "e2e": "apps/electron-backend-e2e/src/geste-jetable.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "geste-ce-soir-1.png"
+   ],
+   "nom": "l’ancien code : la soirée attend le guide",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/geste-jetable.e2e.ts",
+    "de": 165,
+    "a": 169
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "survol-page-debranche",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
-    ],
-    "tombe": "uses the isolated navigation seam and reports a rejected route",
-    "dit": ""
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "libs/portal/downloads/feature/src/lib/testing/downloads-opening.cases.ts"
+   "apps/electron-backend-e2e/src/geste-jetable.e2e.ts",
+   "tools/aurora-speed/gestes-rouvrir-semer.cjs",
+   "tools/aurora-speed/gestes-rouvrir.cjs",
+   "tools/aurora-speed/measure-gestes.cjs",
+   "tools/aurora-speed/measure-gestes.test.cjs"
   ]
  }
 }
