@@ -20,9 +20,8 @@ import {
     injectActorPageLink,
 } from '../actor/actor-page-link';
 import { bestKnownTitle, peopleToShow } from './people-to-show';
+import { SEARCH_PAUSE_MS } from './search-held-answer';
 
-/** The typing pauses this long before TMDB is asked: never at each letter. */
-export const PEOPLE_PAUSE_MS = 300;
 /** Two letters are a channel's (« M6 »), never a name. */
 const MIN_LETTERS = 3;
 
@@ -103,7 +102,7 @@ export function injectSearchPeople(page: SearchedPage): SearchPeople {
         if (!wanted || !isTmdbReady()) return;
         let current = true;
         const timer = setTimeout(async () => {
-            pause = PEOPLE_PAUSE_MS;
+            pause = SEARCH_PAUSE_MS;
             try {
                 const people = await injector
                     .get(TmdbEnrichmentService)

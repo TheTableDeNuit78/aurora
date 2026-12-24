@@ -601,6 +601,10 @@ describe('DownloadQueueComponent', () => {
         const failed = createRow(8, 'failed');
         const opened: DownloadItem[] = [];
         const offline: DownloadItem[] = [];
+        const ahead: { item: DownloadItem; urgent: boolean }[] = [];
+        fixture.componentInstance.openAhead.subscribe((asked) =>
+            ahead.push(asked)
+        );
         fixture.componentInstance.openRequested.subscribe((item) =>
             opened.push(item)
         );
@@ -610,13 +614,26 @@ describe('DownloadQueueComponent', () => {
         render([], [done, missing, failed]);
 
         for (const id of [6, 7, 8]) {
-            row(id)
-                .querySelector<HTMLButtonElement>('[data-test-control="title"]')
-                ?.click();
+            const title = row(id).querySelector<HTMLButtonElement>(
+                '[data-test-control="title"]'
+            );
+            // The button goes down: the sheet is asked before the click.
+            title?.dispatchEvent(
+                Object.assign(new Event('pointerdown'), {
+                    button: 0,
+                    isPrimary: true,
+                    pointerType: 'mouse',
+                })
+            );
+            title?.click();
         }
 
         expect(offline).toEqual([done.item]);
         expect(opened).toEqual([missing.item, failed.item]);
+        expect(ahead).toEqual([
+            { item: missing.item, urgent: true },
+            { item: failed.item, urgent: true },
+        ]);
     });
 
     it('disables navigation, primary actions, overflow, and an open menu command while pending', async () => {

@@ -25,6 +25,7 @@ import {
     spaceNeeded,
     type ElectronDownloadMovePlacement,
 } from '@iptvnator/shared/interfaces';
+import { SheetPrefetchDirective } from '@iptvnator/ui/components';
 import type {
     DownloadItemAction,
     DownloadItemActionType,
@@ -84,6 +85,7 @@ const STATUS_ICONS: Readonly<Record<DownloadItem['status'], string>> = {
         MatMenuModule,
         MatTooltip,
         NgTemplateOutlet,
+        SheetPrefetchDirective,
         TranslatePipe,
         DownloadProgressRingComponent,
         DownloadRateLineComponent,
@@ -124,6 +126,8 @@ export class DownloadQueueComponent {
     readonly itemAction = output<DownloadItemAction>();
     readonly retryAllRequested = output<readonly DownloadItem[]>();
     readonly openRequested = output<DownloadItem>();
+    /** C145 d2: a title rested on, or pressed, before it asks to open. */
+    readonly openAhead = output<{ item: DownloadItem; urgent: boolean }>();
     /**
      * A finished file still on the disk: its offline page, like its card in
      * the Library tab.
@@ -295,14 +299,23 @@ export class DownloadQueueComponent {
     requestOpen(item: DownloadItem): void {
         if (item.contentType === 'catchup') return;
         if (this.isPending(item.id)) return;
-        if (
-            item.status === 'completed' &&
-            item.fileAvailability !== 'missing'
-        ) {
+        if (this.onDisk(item)) {
             this.offlineRequested.emit(item);
             return;
         }
         this.openRequested.emit(item);
+    }
+
+    /** Only for a title that opens its account's sheet. */
+    askAhead(item: DownloadItem, urgent: boolean): void {
+        if (item.contentType === 'catchup' || this.onDisk(item)) return;
+        if (!this.isPending(item.id)) this.openAhead.emit({ item, urgent });
+    }
+
+    private onDisk(item: DownloadItem): boolean {
+        return (
+            item.status === 'completed' && item.fileAvailability !== 'missing'
+        );
     }
 
     isPending(id: number): boolean {

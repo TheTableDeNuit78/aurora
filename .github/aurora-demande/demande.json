@@ -1,61 +1,27 @@
 {
- "source": "c421e6682f3a7b6fbfa14b5f6e6ecc56fa20f6c9",
+ "source": "9637bc51ac3700762ef28e9f37bfdbaf76bdd69f",
  "lots": [
   "commit",
-  "fausses.cjs"
+  "live-tile-epg.spec.ts",
+  "direct-diag.json"
  ],
- "base": "0c1cd0b61726e641361c6b2af84a9ead8caee690",
+ "base": "5bcacf2b3daa526744070798ab502b9f1ba5e1b4",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-tile-epg.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "saison-vu-1",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts"
-    ],
-    "tombe": "opens on the positions known and moves once when storage says more",
-    "dit": "la saison reste sur la vieille quand la base en dit plus"
-   },
-   {
-    "id": "saison-vu-2",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts"
-    ],
-    "tombe": "opens on the positions known and moves once when storage says more",
-    "dit": "la saison cliquée est quittée quand la base répond"
-   },
-   {
-    "id": "saison-vu-3",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts"
-    ],
-    "tombe": "opens on the positions known and moves once when storage says more",
-    "dit": "la saison cliquée dans une série reste dans la suivante"
-   },
-   {
-    "id": "saison-vu-4",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts"
-    ],
-    "tombe": "opens on the positions known and moves once when storage says more",
-    "dit": "un « Vu » dans une série bloque la suivante"
-   },
-   {
-    "id": "saison-vu-5",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts"
-    ],
-    "tombe": "opens on the positions known and moves once when storage says more",
-    "dit": "deux séries jamais commencées aux mêmes saisons passent pour une seule"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts"
+   "apps/electron-backend-e2e/src/aurora-live-tile-epg.e2e.ts"
   ]
  }
 }

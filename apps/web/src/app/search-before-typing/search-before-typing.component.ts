@@ -39,6 +39,7 @@ import {
     categoryLanguageShown,
     titleDisplay,
 } from '@iptvnator/shared/interfaces';
+import { onWallClock } from '@iptvnator/shared/epg';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { PosterTwins } from '@iptvnator/ui/components';
 import { touchPhone } from '@iptvnator/workspace/shell/util';
@@ -339,8 +340,9 @@ export class SearchBeforeTypingComponent {
                 });
             });
         });
-        const clock = setInterval(() => this.now.set(Date.now()), MINUTE_MS);
-        inject(DestroyRef).onDestroy(() => clearInterval(clock));
+        inject(DestroyRef).onDestroy(
+            onWallClock(MINUTE_MS, () => this.now.set(Date.now()))
+        );
 
         // Idea 15: the search opened, the account's waited searches run
         // again (the old app's « ouverture de la Recherche ») — on the PC,

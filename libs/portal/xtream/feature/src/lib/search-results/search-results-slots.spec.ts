@@ -30,8 +30,6 @@ import {
 } from '@iptvnator/services';
 import { CastCrewRowComponent } from '@iptvnator/ui/components';
 import { SEARCH_HOLD_MS } from './search-held-answer';
-import { ON_TV_PAUSE_MS } from './search-on-tv';
-import { PEOPLE_PAUSE_MS } from './search-people';
 import { SearchResultsComponent } from './search-results.component';
 import { SearchWaitComponent } from './search-wait.component';
 
@@ -44,6 +42,12 @@ import { SearchWaitComponent } from './search-wait.component';
 // used here: with a stand-in, the place would prove nothing.
 
 const TERM = 'zorglub introuvable';
+/**
+ * `SEARCH_PAUSE_MS`, by its number: longer, the photo and « À la télé » come
+ * after the list is read; under the 100 ms of the search journey's typing,
+ * they would be asked at each letter.
+ */
+const TYPING_PAUSE_MS = 150;
 
 jest.mock('../actor/xtream-actor-route.component', () => ({}));
 
@@ -303,7 +307,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
             const HIM = 'Jason Statham (Snatch)';
 
             /** The typing pauses for `ms`; TMDB answers at once. */
-            async function pause(page: HTMLElement, ms = PEOPLE_PAUSE_MS) {
+            async function pause(page: HTMLElement, ms = TYPING_PAUSE_MS) {
                 await jest.advanceTimersByTimeAsync(ms);
                 fixture.detectChanges();
                 return shown(page);
@@ -326,7 +330,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 );
                 type(page, 'jason statham');
                 answer(page, []);
-                await pause(page, PEOPLE_PAUSE_MS - 1);
+                await pause(page, TYPING_PAUSE_MS - 1);
                 expect(tmdb.findPeople).not.toHaveBeenCalled();
                 expect(await pause(page, 1)).toBe(
                     `${HIM} + 0 cards for « jason statham »`
@@ -500,7 +504,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
             }
 
             /** The typing pauses for `ms`; what « À la télé » then says. */
-            async function pause(page: HTMLElement, ms = ON_TV_PAUSE_MS) {
+            async function pause(page: HTMLElement, ms = TYPING_PAUSE_MS) {
                 await jest.advanceTimersByTimeAsync(ms);
                 fixture.detectChanges();
                 return onTv(page);
@@ -524,7 +528,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 const page = open();
                 type(page, 'koh');
                 answer(page, []);
-                await pause(page, ON_TV_PAUSE_MS - 1);
+                await pause(page, TYPING_PAUSE_MS - 1);
                 expect(dbSearchProgrammes).not.toHaveBeenCalled();
                 expect(await pause(page, 1)).toEqual(KOH_LANTA);
                 expect(dbSearchProgrammes.mock.calls).toEqual([
@@ -532,7 +536,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                         {
                             playlistId: 'p1',
                             term: 'koh',
-                            nowMs: NOW + ON_TV_PAUSE_MS,
+                            nowMs: NOW + TYPING_PAUSE_MS,
                             excludeHidden: false,
                         },
                     ],
@@ -555,7 +559,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 await pause(page);
                 expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
                 answer(page, []);
-                await pause(page, ON_TV_PAUSE_MS - 1);
+                await pause(page, TYPING_PAUSE_MS - 1);
                 expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
                 expect(await pause(page, 1)).toEqual(KOH_LANTA);
                 expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
@@ -595,7 +599,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 type(page, 'koh');
                 type(page, TERM);
                 answer(page, []);
-                await pause(page, ON_TV_PAUSE_MS - 1);
+                await pause(page, TYPING_PAUSE_MS - 1);
                 expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
                 await pause(page, 1);
                 expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
@@ -704,7 +708,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 ]);
                 expect(dbSearchProgrammes).toHaveBeenCalledWith(
                     expect.objectContaining({
-                        nowMs: NOW + ON_TV_PAUSE_MS - 3_600_000,
+                        nowMs: NOW + TYPING_PAUSE_MS - 3_600_000,
                     })
                 );
             });

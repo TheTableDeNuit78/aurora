@@ -48,6 +48,7 @@ import {
     type SeasonAutoSelectState,
     createSeasonAutoSelectState,
     findSeasonOfEpisode,
+    seasonsOrNone,
 } from './season-auto-select.state';
 import { repeatsSeriesDescription } from './season-description.util';
 import { createFarEpisode, showEpisodeRow } from './season-far-episode';
@@ -105,7 +106,7 @@ export class SeasonContainerComponent implements OnInit {
     readonly downloadPresenter = inject(SeasonDownloadPresenter);
     readonly watchPresenter = inject(SeasonWatchPresenter);
 
-    readonly seasons = input.required<Record<string, XtreamSerieEpisode[]>>();
+    readonly seasons = input.required({ transform: seasonsOrNone });
     readonly seriesId = input.required<number>();
     readonly playlistId = input.required<string>();
     readonly seriesTitle = input<string>('');
@@ -415,10 +416,7 @@ export class SeasonContainerComponent implements OnInit {
 
     showSeasonEmptyState(): boolean {
         const selected = this.selectedSeason();
-        return (
-            Boolean(selected) &&
-            (this.seasons()[selected as string]?.length ?? 0) === 0
-        );
+        return Boolean(selected) && !this.selectedSeasonEpisodes().length;
     }
 
     selectSeason(seasonKey: string) {

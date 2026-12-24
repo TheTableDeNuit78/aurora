@@ -60,14 +60,18 @@ async function connecter() {
 function etapeDansLaPage({ ecran, cible }) {
     // Visible à l'œil : dans la fenêtre, et ni lui ni un de ses parents transparent ou caché (essai de 20:33 : les affiches de
     // Films comptées à 449 ms alors que leur carte, encore à l'opacité 0, ne paraissait qu'à 569 ms).
-    const vis = (e) => {
+    // 5-SONDE-FILMS-AFFICHES-SOUS-LE-BORD-F5 (la 5, 23 déc. 2026) : la vitrine (450 px) et la rangée des plateformes poussent les
+    // cartes de Films sous le bord d'une fenêtre de 681 px ; la sonde les attendait 15 s, puis ne trouvait aucune carte à cliquer. Une
+    // carte de Films ou de Séries compte donc dessinée, dans la fenêtre ou dessous (`dessinee`) ; rien d'autre ne change, et la page
+    // ne défile pas : les plafonds mesurés quand les cartes tenaient dans la fenêtre restent comparables.
+    const voir = (e, sousLeBord) => {
         if (!e || !e.isConnected) return false;
         const r = e.getBoundingClientRect();
         if (
             r.width <= 0 ||
             r.height <= 0 ||
             r.bottom <= 0 ||
-            r.top >= innerHeight ||
+            (!sousLeBord && r.top >= innerHeight) ||
             r.right <= 0 ||
             r.left >= innerWidth
         )
@@ -83,15 +87,17 @@ function etapeDansLaPage({ ecran, cible }) {
         }
         return true;
     };
+    const vis = (e) => voir(e, false);
+    const dessinee = (e) => voir(e, true);
     // Compte au plus `assez` images (le reste n'est pas regardé : la sonde ne doit pas ralentir la page qu'elle mesure).
-    const images = (sel, min, assez = 5) => {
+    const images = (sel, min, assez = 5, compte = vis) => {
         let n = 0;
         for (const i of document.querySelectorAll(sel)) {
             if (
                 i.complete &&
                 i.naturalWidth > 0 &&
                 i.getBoundingClientRect().width >= min &&
-                vis(i) &&
+                compte(i) &&
                 ++n >= assez
             )
                 break;
@@ -110,8 +116,8 @@ function etapeDansLaPage({ ecran, cible }) {
                 !document.querySelector('app-portal-detail-shell'),
             contenu: [
                 ...document.querySelectorAll('app-grid-list mat-card'),
-            ].some(vis),
-            complet: images('app-grid-list img', 60) >= 5,
+            ].some(dessinee),
+            complet: images('app-grid-list img', 60, 5, dessinee) >= 5,
         }),
         series: () => ({
             ici:
@@ -119,8 +125,8 @@ function etapeDansLaPage({ ecran, cible }) {
                 !document.querySelector('app-portal-detail-shell'),
             contenu: [
                 ...document.querySelectorAll('app-grid-list mat-card'),
-            ].some(vis),
-            complet: images('app-grid-list img', 60) >= 5,
+            ].some(dessinee),
+            complet: images('app-grid-list img', 60, 5, dessinee) >= 5,
         }),
         direct: () => ({
             ici: /\/live(?:[/?#]|$)/.test(location.href),
@@ -158,7 +164,7 @@ function etapeDansLaPage({ ecran, cible }) {
     let element = null;
     if (cible === 'carte') {
         element = [...document.querySelectorAll('app-grid-list mat-card')].find(
-            vis
+            dessinee
         );
     } else {
         element = [...document.querySelectorAll('nav a')].find(

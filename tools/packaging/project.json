@@ -22,7 +22,7 @@
                 "{workspaceRoot}/tools/packaging/asar-dependency-closure.test.mjs"
             ],
             "options": {
-                "command": "node --test tools/packaging/runtime-security.test.mjs tools/packaging/electron-package-identity.test.mjs tools/packaging/electron-after-pack.test.mjs tools/packaging/bundled-ffmpeg.test.mjs tools/packaging/asar-dependency-closure.test.mjs",
+                "command": "node --test tools/packaging/runtime-security.test.mjs tools/packaging/electron-package-identity.test.mjs tools/packaging/electron-after-pack.test.mjs tools/packaging/startup-code-hints.test.mjs tools/packaging/bundled-ffmpeg.test.mjs tools/packaging/asar-dependency-closure.test.mjs",
                 "cwd": "{workspaceRoot}"
             }
         },

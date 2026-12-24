@@ -7,6 +7,7 @@ import {
     inject,
     input,
     output,
+    untracked,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
@@ -240,6 +241,13 @@ export class GridListComponent {
     readonly seenQuality = input<
         ((id: string | number | null | undefined) => string | null) | null
     >(null);
+    /**
+     * Told of the items a scroll is passing over, as they come. A function,
+     * never an output: a page that listens is checked again at each row.
+     */
+    readonly tilesPassing = input<
+        ((visible: readonly GridListItem[]) => void) | null
+    >(null);
     // Before its output: on destroy it still reports an empty slice.
     protected readonly visibleItems = watchGridVisibleItems(
         this.items,
@@ -247,7 +255,8 @@ export class GridListComponent {
         (visible) => this.visibleItemsChange.emit(visible),
         // A view or a size changes which channels are on screen, the
         // grid's box unchanged: the rows show other ones than the tiles.
-        () => [this.listRows(), this.settingsStore.coverSize?.()]
+        () => [this.listRows(), this.settingsStore.coverSize?.()],
+        (visible) => untracked(() => this.tilesPassing()?.(visible))
     );
     /** The items on screen once the grid is still (C88 A); `[]` when it goes. */
     readonly visibleItemsChange = output<readonly GridListItem[]>();

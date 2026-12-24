@@ -239,14 +239,37 @@ describe('withPlaybackPositions', () => {
         expect(store.seriesPositions().size).toBe(0);
     });
 
-    it('loads positions into the store maps', async () => {
-        getAllPlaybackPositions.mockResolvedValue([position(11, 'playlist-a')]);
+    it('loads positions into the store maps, and leaves these alone when the next read says the same (5-RETOUR-POSITIONS-PAREILLES-F3)', async () => {
+        const read = async (...rows: PlaybackPositionData[]) => {
+            getAllPlaybackPositions.mockResolvedValueOnce(rows);
+            await store.loadAllPositions('playlist-a');
+            expect(store.positionsLoadState()).toBe('ready');
+            return [
+                store.playbackPositions(),
+                store.seriesPositions(),
+            ] as const;
+        };
+        const row = position(11, 'playlist-a');
         const store = createStore();
 
-        await store.loadAllPositions('playlist-a');
-
-        expect(store.playbackPositions().get('episode_11')).toBeDefined();
+        const [films, series] = await read({ ...row });
+        expect(films.get('episode_11')).toEqual(row);
         expect(store.hasSeriesProgress(7)).toBe(true);
+
+        // A sheet left without playing: nothing on the page has to move.
+        const again = await read({ ...row });
+        expect(again[0]).toBe(films);
+        expect(again[1]).toBe(series);
+
+        // Played further, then one more title, then all of it forgotten.
+        const further = { ...row, positionSeconds: 60 };
+        await read({ ...further });
+        expect(store.playbackPositions().get('episode_11')).toEqual(further);
+        await read({ ...further }, position(12, 'playlist-a'));
+        expect(store.seriesPositions().get(7)).toHaveLength(2);
+        await read();
+        expect(store.playbackPositions().size).toBe(0);
+        expect(store.hasSeriesProgress(7)).toBe(false);
     });
 
     it("gives a series' rows from memory, at once when they are read, else by one read of its playlist, else none (5-FICHES-SAISON-OUVERTE-AVANT-F4)", async () => {

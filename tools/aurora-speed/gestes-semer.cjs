@@ -218,8 +218,46 @@ function semer(profil) {
 }
 
 /** Pendant la mesure, entre deux gestes. */
+/** Une émission en cours, sur la 1re chaîne française montrée qui a un guide : « À la télé » de la Recherche la trouve (gestes-suite-4.cjs). */
+const EMISSION = 'Titanic, l’émission de mesure';
+function semerEmission(profil) {
+    const refus = refuser(profil);
+    if (refus) throw new Error(`REFUS : ${refus}`);
+    const { DatabaseSync } = require('node:sqlite');
+    const db = new DatabaseSync(path.join(profil, 'databases', 'iptvnator.db'));
+    try {
+        db.exec('PRAGMA busy_timeout = 5000');
+        const chaine = db
+            .prepare(
+                `SELECT content.epg_channel_id AS guide, content.title FROM content JOIN categories ON content.category_id = categories.id
+         WHERE content.type = 'live' AND categories.hidden = 0 AND content.title LIKE 'FR%' AND content.epg_channel_id <> '' ORDER BY content.id LIMIT 1`
+            )
+            .get();
+        if (!chaine)
+            throw new Error(
+                'aucune chaîne française avec un guide dans la copie'
+            );
+        const la = (heures) =>
+            new Date(Date.now() + heures * 3600000).toISOString();
+        db.prepare(
+            "INSERT OR IGNORE INTO epg_channels (id, display_name, source_url) VALUES (?, ?, 'mesure')"
+        ).run(chaine.guide, chaine.title);
+        // Rejouée au 2e tour : une seule, jamais deux. Assez longue pour le décalage d'heure du fournisseur.
+        db.prepare(
+            "DELETE FROM epg_programs WHERE source_url = 'mesure'"
+        ).run();
+        db.prepare(
+            "INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, 'mesure')"
+        ).run(chaine.guide, la(-14), la(14), EMISSION);
+        return chaine;
+    } finally {
+        db.close();
+    }
+}
+
 async function preparer(page, profil, quoi) {
     if (quoi === 'telechargements') semer(profil);
+    else if (quoi === 'emission-a-la-tele') semerEmission(profil);
     else if (quoi === 'titres-caches')
         // Des noms que rien ne porte : aucun film ni aucune série ne se cache pour de vrai (xtream-hidden-titles.service.ts).
         await page.evaluate(() => {
@@ -244,7 +282,15 @@ async function preparer(page, profil, quoi) {
     await new Promise((r) => setTimeout(r, 700));
 }
 
-module.exports = { semer, preparer, refuser, FILMS, ECHECS, SERIES };
+module.exports = {
+    semer,
+    semerEmission,
+    preparer,
+    refuser,
+    FILMS,
+    ECHECS,
+    SERIES,
+};
 
 if (require.main === module) {
     const profil = process.argv[2];

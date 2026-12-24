@@ -1,14 +1,91 @@
-diff --git a/libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts b/libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts
-index 440878e6..62383904 100644
---- a/libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts
-+++ b/libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts
-@@ -220,8 +220,7 @@ describe('SeasonContainerComponent default-season fallback', () => {
-         component.toggleWatched(episode);
-         expect(show(true, 101)).toBe('1');
-         open(24);
--        expect(show(false, 101)).toBe('2');
--        expect(show(true, 101, 201)).toBe('3');
-+        expect(show(true, 101)).toBe('2');
-     });
+diff --git a/apps/electron-backend-e2e/src/aurora-live-tile-epg.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-tile-epg.e2e.ts
+index 0163addf..99432f50 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-tile-epg.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-tile-epg.e2e.ts
+@@ -72,65 +72,6 @@ async function watchTile(
+         );
+ }
  
-     it('still prefers an in-progress season over the unwatched fallback', () => {
+-async function diag(page: Page, tiles: string, title: string): Promise<() => Promise<string>> {
+-    await page.evaluate(
+-        ([selector, wanted]) => {
+-            const log: string[] = [];
+-            const start = performance.now();
+-            let dom = '-';
+-            let painted = '-';
+-            let frames = 0;
+-            const read = (): string => {
+-                const all = document.querySelectorAll(selector);
+-                const tile = Array.from(all).find(
+-                    (each) => each.getAttribute('title') === wanted
+-                );
+-                const current = document
+-                    .querySelector(
+-                        'app-workspace-context-panel .category-item[aria-current="true"]'
+-                    )
+-                    ?.textContent?.trim()
+-                    .slice(0, 12);
+-                const text = tile
+-                    ?.querySelector('.channel-tile-now-title')
+-                    ?.textContent?.trim();
+-                const box = tile?.getBoundingClientRect();
+-                return `${tile ? (text ?? 'VIDE') : 'pas de tuile'}/${all.length}/${current ?? 'Tout'}/y${box ? Math.round(box.top) : ''}`;
+-            };
+-            const note = (what: string, value: string) =>
+-                log.push(
+-                    `${what} ${Math.round(performance.now() - start)}ms i${frames} ${value}`
+-                );
+-            new MutationObserver(() => {
+-                const now = read();
+-                if (now !== dom) note('dom', (dom = now));
+-            }).observe(document.body, {
+-                attributes: true,
+-                characterData: true,
+-                childList: true,
+-                subtree: true,
+-            });
+-            const each = () => {
+-                const channel = new MessageChannel();
+-                channel.port1.onmessage = () => {
+-                    frames++;
+-                    const now = read();
+-                    if (now !== painted) note('peint', (painted = now));
+-                };
+-                channel.port2.postMessage(0);
+-                requestAnimationFrame(each);
+-            };
+-            requestAnimationFrame(each);
+-            Object.assign(window, { diagLog: log });
+-        },
+-        [tiles, title]
+-    );
+-    return () =>
+-        page.evaluate(() =>
+-            (window as unknown as { diagLog: string[] }).diagLog.join(' ; ')
+-        );
+-}
+-
+ /** The page's clock, that much later: no answer of its guide is good any more. */
+ async function letTimePass(page: Page, ms: number): Promise<void> {
+     await page.evaluate((later) => {
+@@ -259,20 +200,7 @@ test.describe("Aurora: the programme on air under Direct's tiles", () => {
+             // Direct again, more than five minutes later (a film, here the
+             // Favourites): its tile says it from its first picture too, and
+             // came empty, then filled, just the same.
+-            const first = await diag(page, DIRECT_TILES, name);
+-            await openWorkspaceSection(page, 'Live TV');
+-            await expect(tile).toBeVisible({ timeout: 20_000 });
+-            await page.waitForTimeout(1500);
+-            const good = await first();
+-            await openGlobalFavorites(page);
+-            await expect(tiles).toHaveCount(0);
+             await letTimePass(page, 6 * 60_000);
+-            const second = await diag(page, DIRECT_TILES, name);
+-            await openWorkspaceSection(page, 'Live TV');
+-            await expect(tile).toBeVisible({ timeout: 20_000 });
+-            await page.waitForTimeout(1500);
+-            const old = await second();
+-            throw new Error(`SANS ATTENDRE ${good} ||| SIX MINUTES ${old}`);
+             await expect(tiles).toHaveCount(0);
+             const direct = await watchTile(page, DIRECT_TILES, name);
+             await openWorkspaceSection(page, 'Live TV');

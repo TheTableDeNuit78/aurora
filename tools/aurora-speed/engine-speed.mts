@@ -1,7 +1,7 @@
 // The engine's speed locks (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5; Hugo, 23 Dec 2026 at 12:10: « N'oublie pas de mettre des
 // verrous, surtout sur les chiffres. »). Six slownesses corrected in series 5 have no gesture of their own on a screen: their cause
 // is locked by a jest test, this is their ceiling, in ms, on the app's own code, without a window or the network:
-//   guide-entier     a channel's full guide decoded (XtreamEpgNormalizer.normalizeFullEpgItems), 807 programmes, the size of FRANCE 4's;
+//   guide-entier     a channel's full guide decoded three times (XtreamEpgNormalizer.normalizeFullEpgItems), 807 programmes, FRANCE 4's size;
 //   connexion-gardee five requests in a row to a portal (requestWithValidatedRedirects), each new connection answered 30 ms late;
 //   nouveautes       600 titles read by their numbers (getContentByXtreamIds) among 106 522 movies;
 //   en-ce-moment     what 500 channels show now, read three times (EpgQueryService.getCurrentProgramsBatch), eight days of programmes each;
@@ -119,15 +119,20 @@ const guide = {
 };
 const normalizer = new XtreamEpgNormalizer();
 
+// Decoded three times in a round (nothing is kept between two): once takes 6 ms, and the 20 ms a ceiling leaves at least would let the
+// old way (20 ms) pass.
+const GUIDE_READS = 3;
 function decodeGuide(): void {
-    const items = normalizer.normalizeFullEpgItems(guide);
-    const last = items[PROGRAMMES - 1];
-    if (
-        items.length !== PROGRAMMES ||
-        last.title !== `Émission n° ${PROGRAMMES - 1}` ||
-        last.description !== DESCRIPTION
-    )
-        throw new Error(`guide decoded: ${items.length} of ${PROGRAMMES}`);
+    for (let read = 0; read < GUIDE_READS; read += 1) {
+        const items = normalizer.normalizeFullEpgItems(guide);
+        const last = items[PROGRAMMES - 1];
+        if (
+            items.length !== PROGRAMMES ||
+            last.title !== `Émission n° ${PROGRAMMES - 1}` ||
+            last.description !== DESCRIPTION
+        )
+            throw new Error(`guide decoded: ${items.length} of ${PROGRAMMES}`);
+    }
 }
 
 /** Until 23 Dec 2026: every letter of every text escaped one by one. */

@@ -50,6 +50,17 @@ export interface SeasonAutoSelectState {
     markLocalWatchedMutation(): void;
 }
 
+type SeasonEpisodes = Record<string, XtreamSerieEpisode[]>;
+/** Always the same one: a new object would redo every season's work. */
+const NO_SEASONS: SeasonEpisodes = {};
+
+/** A provider can send no list at all for a series without an episode. */
+export function seasonsOrNone(
+    sent: SeasonEpisodes | null | undefined
+): SeasonEpisodes {
+    return sent ?? NO_SEASONS;
+}
+
 /** Key of the loaded season that holds the episode with this content id. */
 export function findSeasonOfEpisode(
     seasons: Record<string, XtreamSerieEpisode[]>,

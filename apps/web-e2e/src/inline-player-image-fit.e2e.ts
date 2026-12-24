@@ -217,30 +217,10 @@ async function lightAt(
     );
 }
 
-/** The PC has an RTX card, as Chromium names it (idea 1). */
-async function withRtxCard(page: Page): Promise<void> {
-    await page.addInitScript(() => {
-        const card = {
-            getExtension: (name: string) =>
-                name === 'WEBGL_debug_renderer_info'
-                    ? { UNMASKED_RENDERER_WEBGL: 0x9246 }
-                    : null,
-            getParameter: () =>
-                'ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Ti (0x00002803) Direct3D11 vs_5_0 ps_5_0, D3D11)',
-        };
-        const real = HTMLCanvasElement.prototype.getContext;
-        Object.assign(HTMLCanvasElement.prototype, {
-            getContext(this: HTMLCanvasElement, ...asked: [string]) {
-                return asked[0] === 'webgl' ? card : real.apply(this, asked);
-            },
-        });
-    });
-}
-
 /**
- * Idea 1: the graphics card sharpens a film only when Chromium hands it the
- * picture as it is. An effect on the video or around it, or a blur of what
- * lies behind laid over it, takes that away without a word (Chromium's
+ * What keeps Chromium from handing the picture to the graphics card as it
+ * is: an effect on the video or around it, or a blur of what lies behind laid
+ * over it. The film then costs more to draw, and nothing says so (Chromium's
  * `dc_layer_overlay.cc`; Electron's issue 40054).
  */
 function effectsOnThePicture(video: Locator): Promise<string[]> {
@@ -290,7 +270,6 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         test.setTimeout(90_000);
         const identity = createPwaMockIdentity(testInfo.parallelIndex);
         await resetPwaMockServers(request, identity);
-        await withRtxCard(page);
         await page.goto('/');
         await interceptXtreamRequests(page);
         await rewriteSeriesEpisodesToMp4(page);
@@ -362,7 +341,7 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         await stage.screenshot({
             path: testInfo.outputPath('wide-with-rail.png'),
         });
-        // read once: an effect there for a moment already stops the card.
+        // read once: an effect there for a moment is already one too many.
         expect(await effectsOnThePicture(video)).toEqual([]);
 
         // 2. Wide, but too narrow for the rail: the picture fills the
@@ -442,18 +421,7 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
                 return box ? box.width / box.height : 0;
             })
             .toBeCloseTo(4 / 3, 2);
-        // Idea 1: the wheel says how the RTX card sharpens the film, and
-        // nothing here, the wheel open, keeps the card from doing it.
-        const card = page
-            .getByTestId('player-settings-rtx')
-            .getByRole('button', { name: 'Picture improved by your card' });
-        await expect(card).toHaveAttribute('aria-expanded', 'false');
-        await card.click();
-        await expect(
-            page.getByText('In the NVIDIA app, open System')
-        ).toBeInViewport({ ratio: 1 });
-        await page.screenshot({ path: testInfo.outputPath('rtx-card.png') });
-        // read once: an effect there for a moment already stops the card.
+        // The wheel open changes nothing to that; read once, as above.
         expect(await effectsOnThePicture(video)).toEqual([]);
         await page.getByTestId('player-settings-close').click();
         await format.click();

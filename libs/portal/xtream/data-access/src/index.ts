@@ -5,6 +5,7 @@ export * from './lib/services';
 export * from './lib/services/xtream-server-mirrors.service';
 export * from './lib/stores';
 export * from './lib/clicked-star-notes';
+export * from './lib/seen-favorites';
 export * from './lib/with-favorites.feature';
 export * from './lib/with-recent-items';
 export * from './lib/content-metadata-backfill';

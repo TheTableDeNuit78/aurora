@@ -126,6 +126,7 @@ describe('DownloadOfflineDetailComponent', () => {
     let downloads: DownloadsFake;
     let actions: ActionsFake;
     let navigation: {
+        askAhead: jest.Mock;
         resolveProviderTarget: jest.Mock<
             Promise<WorkspaceNavigationTarget | null>,
             [DownloadItem]
@@ -163,6 +164,7 @@ describe('DownloadOfflineDetailComponent', () => {
             showActionError: jest.fn(),
         };
         navigation = {
+            askAhead: jest.fn(),
             resolveProviderTarget: jest.fn().mockResolvedValue(PROVIDER_TARGET),
             navigateResolvedTarget: jest.fn().mockResolvedValue(true),
         };
@@ -1182,6 +1184,12 @@ describe('DownloadOfflineDetailComponent', () => {
         navigation.navigateResolvedTarget.mockResolvedValueOnce(false);
         await render([download(17)]);
 
+        // The button goes down: the sheet is asked before the click.
+        const down = new MouseEvent('pointerdown', { bubbles: true });
+        Object.assign(down, { isPrimary: true });
+        button('view-in-portal').dispatchEvent(down);
+        const [asked, urgent] = navigation.askAhead.mock.calls[0];
+        expect([asked.id, urgent]).toEqual([17, true]);
         button('view-in-portal').click();
         await fixture.whenStable();
 

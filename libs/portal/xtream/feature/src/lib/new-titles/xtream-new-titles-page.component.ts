@@ -19,7 +19,11 @@ import {
     GridListComponent,
     type GridListItem,
 } from '@iptvnator/portal/shared/ui';
-import { buildXtreamNavigationTarget } from '@iptvnator/portal/shared/util';
+import {
+    buildXtreamNavigationTarget,
+    PORTAL_SHEET_PREFETCH,
+} from '@iptvnator/portal/shared/util';
+import { provideWorkspaceSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
 import {
     DatabaseService,
     injectTranslationTick,
@@ -57,6 +61,7 @@ const KEYS = 'WORKSPACE.NEW_TITLES';
 @Component({
     selector: 'app-xtream-new-titles-page',
     imports: [GridListComponent, MatIcon, TranslatePipe],
+    providers: [provideWorkspaceSheetPrefetch()],
     templateUrl: './xtream-new-titles-page.component.html',
     styleUrl: './xtream-new-titles-page.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -65,6 +70,7 @@ export class XtreamNewTitlesPageComponent {
     private readonly db = inject(DatabaseService);
     private readonly router = inject(Router);
     private readonly backNavigation = inject(WorkspaceBackNavigationService);
+    private readonly sheetPrefetch = inject(PORTAL_SHEET_PREFETCH);
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     private readonly playlists = toSignal(
@@ -187,6 +193,23 @@ export class XtreamNewTitlesPageComponent {
         void this.router.navigate(navigation.link, {
             state: navigation.state,
         });
+    }
+
+    /**
+     * C145 d2: a poster rested on (`urgent` once pressed) asks its sheet
+     * ahead, as every other does; this page had been left out.
+     */
+    protected prefetch(item: GridListItem, urgent: boolean): void {
+        const card = item as XtreamNewTitleCard;
+        this.sheetPrefetch.prefetch(
+            {
+                kind: card.type === 'series' ? 'series' : 'vod',
+                id: card.xtream_id,
+                categoryId: card.category_id,
+                playlistId: card.playlist_id,
+            },
+            urgent
+        );
     }
 
     /** Films, or Séries, sorted by « Ajouts récents » for this visit only. */

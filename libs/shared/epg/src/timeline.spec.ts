@@ -1,10 +1,55 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
     buildGuideTicks,
     clipGuideSpan,
     guideNowLeftPx,
     guideTrackWidthPx,
     guideXForMs,
+    onWallClock,
 } from './index';
+
+describe('onWallClock (5-EMISSION-SUIVANTE-A-L-HEURE-F8)', () => {
+    it('ticks as the clock reaches the half minute, not a period after it started, until stopped', () => {
+        jest.useFakeTimers();
+        try {
+            jest.setSystemTime(new Date('2026-12-23T20:59:48.200Z'));
+            const at: string[] = [];
+            const stop = onWallClock(30_000, () =>
+                at.push(new Date().toISOString().slice(11, 23))
+            );
+            jest.advanceTimersByTime(72_000);
+            const ticks = ['21:00:00.000', '21:00:30.000', '21:01:00.000'];
+            expect(at).toEqual(ticks);
+
+            stop();
+            jest.advanceTimersByTime(72_000);
+            expect(at).toEqual(ticks);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it.each([
+        'apps/web/src/app/search-before-typing/search-before-typing.component.ts',
+        'libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts',
+        'libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts',
+        'libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.ts',
+        'libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts',
+        'libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts',
+        'libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refresh-coordinator.service.ts',
+        'libs/ui/components/src/lib/channel-list-container/channel-list-container.component.ts',
+        'libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.ts',
+        'libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts',
+        'libs/ui/epg/src/lib/epg-list-view/epg-list-view.effects.ts',
+        'libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.ts',
+        'libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg-clock.ts',
+    ])('is the clock of what is on now in %s', (file) => {
+        const source = readFileSync(join(process.cwd(), file), 'utf8');
+        expect(source).toContain('onWallClock(');
+        expect(source).not.toContain('setInterval(');
+    });
+});
 
 describe('shared EPG epoch geometry', () => {
     const hour = 3_600_000;

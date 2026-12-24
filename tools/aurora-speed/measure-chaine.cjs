@@ -36,6 +36,14 @@ const SUITE = [
         image: VIDEO,
     },
     { calme: true },
+    // Son programme dans la frise : celui de ce PC, sans attendre le fournisseur (5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5).
+    {
+        geste: 'direct-changer-programme',
+        ligne: 72,
+        sur: `${LIGNE}:not(.active)`,
+        montre: '.epg-timeline__block',
+    },
+    { calme: true },
     // ——— la frise sous le lecteur
     {
         geste: 'frise-zoom',

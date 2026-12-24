@@ -13,6 +13,8 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     FavoritesService,
+    type XtreamFavoriteIds,
+    XtreamSeenFavorites,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { firstValueFrom } from 'rxjs';
@@ -29,11 +31,8 @@ export function xtreamGridFavoriteType(
     return null;
 }
 
-interface FavoriteIdsRead {
-    readonly playlistId: string;
-    readonly type: XtreamGridFavoriteType;
-    readonly ids: ReadonlySet<string>;
-}
+const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
+    a.size === b.size && [...a].every((id) => b.has(id));
 
 /**
  * The old Aurora's star on each card (C68 A, Hugo, 18 Nov 2026 at 14:00:
@@ -47,7 +46,8 @@ interface FavoriteIdsRead {
  * (`iptvnator-favorites-changed`, as the dashboard's own toggle does).
  *
  * Read once the section's content is loaded, a turn after the first page
- * (R1, R6): until then no star is drawn — a favourite's lights up then.
+ * (R1, R6). Until then the stars are those of the last visit
+ * (`XtreamSeenFavorites`), and none is drawn on the first one.
  */
 export function injectXtreamGridFavorites(
     type: () => XtreamGridFavoriteType | null
@@ -56,7 +56,10 @@ export function injectXtreamGridFavorites(
     const store = inject(XtreamStore);
     const marks = inject(XtreamFavoriteMarksService);
     const destroyRef = inject(DestroyRef);
-    const read = signal<FavoriteIdsRead | null>(null);
+    const seen = inject(XtreamSeenFavorites);
+    const read = signal<XtreamFavoriteIds | null>(
+        untracked(() => seen.of(store.currentPlaylist()?.id, type()))
+    );
     const revision = signal(0);
     const clicked = new ClickedStars();
     const starPrefix = (playlistId: string, kind: XtreamGridFavoriteType) =>
@@ -112,11 +115,17 @@ export function injectXtreamGridFavorites(
         const playlistId = accountId();
         const kind = type();
         revision();
-        if (!playlistId || !kind || !store.selectedTypeContentReady()) {
-            return;
+        if (!playlistId || !kind) return;
+        const shown = untracked(read);
+        if (shown?.playlistId !== playlistId || shown.type !== kind) {
+            // Films to Series: the store says which once the page is there.
+            const kept = seen.of(playlistId, kind);
+            if (kept) read.set(kept);
         }
+        if (!store.selectedTypeContentReady()) return;
         let current = true;
-        const later = setTimeout(() =>
+        const later = setTimeout(() => {
+            const stamp = seen.stamp();
             firstValueFrom(service.getFavorites(playlistId, false)).then(
                 (items) => {
                     if (!current) return;
@@ -124,12 +133,21 @@ export function injectXtreamGridFavorites(
                     for (const item of items)
                         if (item.type === kind && item.xtream_id != null)
                             ids.add(String(item.xtream_id));
-                    read.set({ playlistId, type: kind, ids });
+                    const had = untracked(read);
+                    // The same ones wake no card.
+                    const now =
+                        had?.playlistId === playlistId &&
+                        had.type === kind &&
+                        sameIds(had.ids, ids)
+                            ? had
+                            : { playlistId, type: kind, ids };
+                    read.set(now);
+                    seen.keep(now, stamp);
                 },
                 // Unread, the grid keeps what it had (or no star at all).
                 () => undefined
-            )
-        );
+            );
+        });
         onCleanup(() => {
             current = false;
             clearTimeout(later);
@@ -195,6 +213,8 @@ export function injectXtreamGridFavorites(
                         } finally {
                             telling = false;
                         }
+                        const now = untracked(read);
+                        if (now) seen.keep(now);
                     },
                     () => undefined
                 )

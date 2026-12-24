@@ -591,6 +591,53 @@ describe('EpgTimelineComponent ribbon windowing', () => {
         }
     });
 
+    // 5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5: this PC's guide, then the provider's.
+    it('stays on the hour it shows when another guide comes for the same channel', () => {
+        fixture.componentRef.setInput('archiveContextKey', 'one');
+        // One in the morning tomorrow: neither the window around now nor the
+        // one around the noon of that day reaches it, whatever the time.
+        const night = new Date();
+        night.setHours(25, 0, 0, 0);
+        const slot =
+            96 +
+            Math.round(
+                (night.getTime() - Date.now()) / TIMELINE_MINUTE_MS / SLOT_MIN
+            );
+        const watched = `Slot ${slot}`;
+        const onThisPc = mockSchedule().slice(90, slot + 14);
+        render(onThisPc);
+        // As the browser does: no further than the track drawn.
+        const scroller = ribbon();
+        const track = fixture.nativeElement.querySelector(
+            'app-epg-timeline-track'
+        ) as HTMLElement;
+        let applied = scroller.scrollLeft;
+        Object.defineProperty(scroller, 'scrollLeft', {
+            configurable: true,
+            get: () =>
+                Math.min(applied, parseFloat(track.style.width) - ribbonWidth),
+            set: (left: number) => (applied = left),
+        });
+        scrollRibbonTo(blockLeftPx(watched) - 100);
+        const day = component.viewDayKey();
+
+        // Two days earlier on a longer track, then the shorter one again.
+        for (const programs of [mockSchedule(), onThisPc]) {
+            const start = component.axis().startMs;
+            fixture.componentRef.setInput('programs', programs);
+            fixture.detectChanges();
+
+            expect(ribbon()).toBe(scroller);
+            expect(component.axis().startMs).not.toBe(start);
+            expect(blockLeftPx(watched) - scroller.scrollLeft).toBeCloseTo(
+                100,
+                0
+            );
+            expect(renderedTitles()).toContain(watched);
+            expect(component.viewDayKey()).toBe(day);
+        }
+    });
+
     it('starts over around now when another channel loads', () => {
         render(mockSchedule());
         scrollRibbonTo(blockLeftPx('Slot 230'));

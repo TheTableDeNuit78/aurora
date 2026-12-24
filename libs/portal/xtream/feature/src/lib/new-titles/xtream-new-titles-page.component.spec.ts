@@ -1,6 +1,7 @@
 import {
     Component,
     CUSTOM_ELEMENTS_SCHEMA,
+    type ExistingProvider,
     input,
     output,
 } from '@angular/core';
@@ -12,6 +13,7 @@ import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import type { GridListItem } from '@iptvnator/portal/shared/ui';
 import type { WorkspaceBackTarget } from '@iptvnator/portal/shared/util';
+import { provideWorkspaceSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
 import {
     DatabaseService,
     XTREAM_NEW_TITLES_LIST_KEY,
@@ -42,6 +44,7 @@ class GridStub {
     readonly auroraCards = input(false);
     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
     readonly itemClicked = output<GridListItem>();
+    readonly itemPrefetch = output<{ item: GridListItem; urgent: boolean }>();
 }
 
 function row(xtreamId: number, categoryId: number) {
@@ -65,6 +68,7 @@ const ACCOUNT = {
 
 describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
     let navigate: jest.Mock;
+    let prefetch: jest.Mock;
     let back: jest.Mock;
     let register: jest.Mock;
     let registered: WorkspaceBackTarget[];
@@ -102,8 +106,13 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
         getContentByXtreamIds = jest.fn(async (ids: readonly number[]) =>
             ids.map((id) => rows[id] ?? null)
         );
+        prefetch = jest.fn();
+        // The page keeps its own provider: only the service behind it is fake.
+        const { useExisting } =
+            provideWorkspaceSheetPrefetch() as ExistingProvider;
         TestBed.configureTestingModule({
             providers: [
+                { provide: useExisting, useValue: { prefetch } },
                 provideTranslateService(),
                 provideMockStore({
                     selectors: [
@@ -264,6 +273,17 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
             { 3: row(3, 40), 21: row(21, 50) }
         );
         const [movies, series] = grids();
+        // Rested on, then pressed: the sheet its click opens, asked ahead.
+        movies.itemPrefetch.emit({ item: movies.items()[0], urgent: false });
+        series.itemPrefetch.emit({ item: series.items()[0], urgent: true });
+        expect(prefetch.mock.calls).toEqual([
+            [{ kind: 'vod', id: 3, categoryId: 40, playlistId: 'acc' }, false],
+            [
+                { kind: 'series', id: 21, categoryId: 50, playlistId: 'acc' },
+                true,
+            ],
+        ]);
+        expect(navigate).not.toHaveBeenCalled();
         movies.itemClicked.emit(movies.items()[0]);
         series.itemClicked.emit(series.items()[0]);
 

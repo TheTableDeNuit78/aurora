@@ -16,6 +16,7 @@ import {
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import { ClickedStarNotes } from './clicked-star-notes';
 import { XTREAM_DATA_SOURCE } from './data-sources/xtream-data-source.interface';
+import { XtreamSeenFavorites } from './seen-favorites';
 
 const favoriteTargetKey = (
     playlistId: string,
@@ -58,7 +59,8 @@ export const withFavorites = function () {
                 // would put Material's snack-bar and button on the initial path.
                 snackBar = inject(LazySnackBar),
                 translate = inject(TranslateService),
-                notes = inject(ClickedStarNotes)
+                notes = inject(ClickedStarNotes),
+                seen = inject(XtreamSeenFavorites)
             ) => {
                 const sqlite = () => runtime.supportsXtreamSqliteDataSource;
                 let request = 0;
@@ -240,6 +242,13 @@ export const withFavorites = function () {
                                       backdropUrl,
                                       identity,
                                   });
+                        // The grid under a sheet has it at its first image.
+                        const turned = seen.turn(
+                            playlistId,
+                            contentType,
+                            String(normalizedXtreamId),
+                            shown
+                        );
                         /** What the base holds after this click; null: unread. */
                         let saved: boolean | null = null;
 
@@ -323,6 +332,7 @@ export const withFavorites = function () {
                             throw error;
                         } finally {
                             over?.();
+                            turned(saved);
                             if (saved !== null) click.saved = saved;
                             // The last click on a title shows what the base
                             // holds; an earlier one would undo its star.

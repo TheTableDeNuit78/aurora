@@ -105,6 +105,8 @@
                             ? 'offline-view-in-portal-unavailable'
                             : null
                     "
+                    appSheetPrefetch
+                    (sheetPrefetch)="askPortalAhead($event.urgent)"
                     (pressed)="viewInPortal()"
                 />
             </span>

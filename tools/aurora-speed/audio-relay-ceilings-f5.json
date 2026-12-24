@@ -10,10 +10,10 @@
             "nom": "H26-5-5 le son d'un film relayé, depuis 0 (un film dont le son passe par le relais, lancé du début)",
             "chaine": "from_0",
             "mesure": "sound",
-            "max": 428,
+            "max": 415,
             "commit": "H26-5-5 (-frag_duration 250000)",
             "mesure_du": "cinq rejeux des 21, 22 et 23 déc. 2026 (02:46, 09:39, 23:04, 00:59, 05:34 ; .aurora/speed-locks) : médianes de 370, 361, 351, 367, 372 ms. Avant : au calme, 27 nov. 2026, sonde-relais de la fenêtre 5, 3 passages par série : avec le fragment de 0,25 s, 372 (368–374) ms à 04:20 et 373 (368–430) à 04:21 ; sans, 1 086 (1 082–1 088) à 04:20",
-            "raison": "resserré le 23 déc. 2026 à 12:16, 550 → 428 : 367 plus un sixième (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. »). Avant : posé le 27 nov. 2026 à 04:26 : 373 plus 177 ms de marge pour la charge ; sans le fragment (1 086), il tombe"
+            "raison": "resserré le 23 déc. 2026 à 15:33, 428 → 415 : le dernier temps au calme, 356 (l’exe de e64a836cb), plus un sixième ; la plus haute des cinq médianes, 372, y tient. Avant : resserré le 23 déc. 2026 à 12:16, 550 → 428 : 367 plus un sixième (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. »). Avant : posé le 27 nov. 2026 à 04:26 : 373 plus 177 ms de marge pour la charge ; sans le fragment (1 086), il tombe"
         },
         {
             "nom": "H26-5-5 le son d'un film relayé, reprise à 1 min (une reprise, et chaque saut dans un film relayé)",

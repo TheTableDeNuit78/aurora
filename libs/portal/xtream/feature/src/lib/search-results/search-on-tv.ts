@@ -26,9 +26,8 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { type SearchListRow, titleMatchesTerm } from './search-extra-groups';
+import { SEARCH_PAUSE_MS } from './search-held-answer';
 
-/** The typing pauses this long before the guide is read, never each letter. */
-export const ON_TV_PAUSE_MS = 300;
 /** Two letters are a channel's (« M6 »), never a programme's. */
 const MIN_LETTERS = 3;
 
@@ -115,7 +114,7 @@ export function injectSearchOnTv(
         if (page.answeredTerm() !== term) return;
         if (!injector.get(EpgPreferencesService).enabled()) return;
         let current = true;
-        const pause = term === foundBefore ? 0 : ON_TV_PAUSE_MS;
+        const pause = term === foundBefore ? 0 : SEARCH_PAUSE_MS;
         const timer = setTimeout(async () => {
             foundBefore = null;
             try {

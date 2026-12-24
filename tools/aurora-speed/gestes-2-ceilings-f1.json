@@ -1,0 +1,57 @@
+{
+    "_lire": "Les plafonds en ms des gestes (5-GESTES-F1, 5-AUTRES-ECRANS-F1 ; la fenêtre 1 seule écrit ce fichier). Médiane de 3 passages, du geste à ce qu'il change à l'écran (measure-gestes.cjs). Jugés par run-speed-locks.sh, partie « gestes » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. coutMax : normal − sans animations. reduitMax : sans animations, jugé si le témoin est sous le sien. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "Réglages, ouvrir la page générale depuis le sommaire, sans animations, que cette série ne touche pas",
+        "ecran": "reglages-page",
+        "tour": 2,
+        "mesure": "contenu",
+        "reduitMax": 53,
+        "mesure_du": "l'exe e64a836cb8 du 23 déc. 2026, la série de 14:10 (cinq-cases) : normal 37 (26–41), sans animations 33 (32–39)"
+    },
+    "verrous": [
+        {
+            "nom": "Historique, chercher un titre",
+            "ligne": 119,
+            "ecran": "historique-chercher",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 25,
+            "mesure_du": "l'exe e64a836cb8 du 23 déc. 2026, la série de 14:10 (cinq-cases) : normal 5 (4–5), sans animations 5 (4–5)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Historique, effacer la recherche",
+            "ligne": 119,
+            "ecran": "historique-chercher-vider",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 33,
+            "mesure_du": "l'exe e64a836cb8 du 23 déc. 2026, la série de 14:10 (cinq-cases) : normal 12 (9–14), sans animations 13 (11–14)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Favoris, chercher un favori",
+            "ligne": 121,
+            "ecran": "favoris-chercher",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 21,
+            "reduitMax": 24,
+            "mesure_du": "l'exe e64a836cb8 du 23 déc. 2026, la série de 14:10 (cinq-cases) : normal 5 (4–6), sans animations 4 (3–5)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Favoris, effacer la recherche",
+            "ligne": 121,
+            "ecran": "favoris-chercher-vider",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 27,
+            "mesure_du": "l'exe e64a836cb8 du 23 déc. 2026, la série de 14:10 (cinq-cases) : normal 5 (5–6), sans animations 7 (6–7)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        }
+    ]
+}

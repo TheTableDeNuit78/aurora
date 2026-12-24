@@ -8,7 +8,6 @@ import {
 } from '@angular/cdk/scrolling';
 import {
     afterRenderEffect,
-    AfterViewInit,
     ChangeDetectionStrategy,
     ChangeDetectorRef,
     Component,
@@ -28,7 +27,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { EMPTY, fromEvent, merge, of, Subscription } from 'rxjs';
+import { EMPTY, fromEvent, merge, of, Subject, Subscription } from 'rxjs';
 import { catchError, debounceTime, filter, switchMap } from 'rxjs/operators';
 import {
     buildXtreamEpgMappingKey,
@@ -78,6 +77,7 @@ import {
     EpgRefreshCoordinator,
     xtreamCredentialsOf,
 } from './epg-refresh-coordinator.service';
+import { ThisPcGuide } from './this-pc-guide';
 import { XtreamFavoriteMarksService } from './xtream-favorite-marks.service';
 import {
     prepareLiveChannelSearch,
@@ -115,7 +115,7 @@ export interface XtreamChannelListItem {
         TranslatePipe,
     ],
 })
-export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
+export class PortalChannelsListComponent implements OnDestroy {
     readonly playClicked = output<XtreamChannelListItem>();
     readonly playbackRequested = output<XtreamChannelListItem>();
     readonly sortMode = input<PortalChannelSortMode>('server');
@@ -221,6 +221,19 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
      * local record would give each copy its own refill allowance.
      */
     private readonly epgRefill = inject(EpgRefillLimiter);
+
+    /** What this PC knows of the rows on screen, before the provider. */
+    private readonly thisPcGuide = new ThisPcGuide<XtreamChannelListItem>({
+        queue: this.epgQueueService,
+        playlistId: () =>
+            this.supportsProviderEpg
+                ? (this.xtreamStore.currentPlaylist()?.id ?? null)
+                : null,
+        onScreen: () => this.visibleChannelsNow(),
+        lacks: (streamId) => this.lacksProgram(streamId),
+        show: (programs) => this.showPrograms(programs),
+        failed: (error) => this.logger.warn('Guide of this PC not read', error),
+    });
 
     readonly viewport = viewChild(CdkVirtualScrollViewport);
 
@@ -368,6 +381,8 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
 
             this.applyProgram(selectedItem.xtream_id, program);
         });
+
+        this.followRowsOnScreen();
     }
 
     trackBy(_index: number, item: XtreamChannelListItem | XtreamItem) {
@@ -434,7 +449,6 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         }
 
         if (this.runtime.supportsProviderEpg) {
-            this.showCachedProgramsBeforeFirstRender();
             this.subscriptions.add(
                 this.epgQueueService.epgResult$.subscribe(
                     ({ streamId, items }) => {
@@ -462,25 +476,63 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         }
     }
 
-    ngAfterViewInit() {
-        const vp = this.viewport();
-        if (
-            this.runtime.supportsProviderEpg &&
-            vp &&
-            this.xtreamStore.selectedContentType() === 'live'
-        ) {
-            this.subscriptions.add(
-                vp.renderedRangeStream
-                    .pipe(debounceTime(300))
-                    .subscribe((range) => {
-                        const visibleChannels = this.filteredChannels().slice(
-                            range.start,
-                            range.end
-                        );
-                        this.loadEpgForVisibleChannels(visibleChannels);
-                    })
+    /**
+     * The programmes follow the rows as they come on screen: what this PC
+     * knows of them shows at once, and the provider, which bans a client that
+     * asks too much, is asked once the list has stood still for 300 ms. Both
+     * used to wait for that (5-DIRECT-LIGNES-PROGRAMME-300-MS-F6).
+     */
+    private followRowsOnScreen(): void {
+        const moved$ = new Subject<void>();
+        const isLive = () => this.xtreamStore.selectedContentType() === 'live';
+        this.subscriptions.add(() => this.thisPcGuide.stop());
+        this.subscriptions.add(
+            moved$.subscribe(() =>
+                // The move may come from an effect, which must not track it.
+                untracked(() => {
+                    if (isLive()) this.thisPcGuide.follow();
+                })
+            )
+        );
+        this.subscriptions.add(
+            moved$.pipe(debounceTime(300)).subscribe(() => {
+                this.thisPcGuide.rested();
+                if (isLive()) {
+                    this.loadEpgForVisibleChannels(this.visibleChannelsNow());
+                }
+            })
+        );
+        effect((onCleanup) => {
+            // The viewport only speaks when its index range changes: other
+            // channels under the same range, or a viewport born again after a
+            // search with no result, are heard here.
+            this.filteredChannels();
+            const ranges = this.viewport()?.renderedRangeStream.subscribe(() =>
+                moved$.next()
             );
+            moved$.next();
+            onCleanup(() => ranges?.unsubscribe());
+        });
+    }
+
+    /** All of them in one render, and none over a programme still on. */
+    private showPrograms(programs: ReadonlyMap<number, EpgItem[]>): boolean {
+        let changed = false;
+        for (const [streamId, items] of programs) {
+            if (!this.lacksProgram(streamId)) continue;
+            const program = this.pickProgramFor(streamId, items);
+            if (!program) continue;
+            this.setProgram(streamId, program);
+            changed = true;
         }
+        if (changed) this.cdr.markForCheck();
+        return changed;
+    }
+
+    /** Nothing under its row yet, or a programme that is over. */
+    private lacksProgram(streamId: number): boolean {
+        const shown = this.epgPrograms.get(streamId);
+        return !shown || hasEpgProgramEnded(shown, this.epgClockMs());
     }
 
     /**
@@ -559,47 +611,12 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
                 continue;
             }
 
-            if (!this.epgPrograms.has(channel.xtream_id)) {
+            if (this.lacksProgram(channel.xtream_id)) {
                 uncachedChannels.push(channel);
             }
         }
 
         this.requestEpgFor(uncachedChannels, channels);
-    }
-
-    /**
-     * A list born next to a channel that has just started (the Live sidebar
-     * only exists while a stream plays, `live-stream-layout.component.ts`)
-     * renders its rows with the programme the EPG queue already holds. Until
-     * now they stayed bare until the range debounce of `ngAfterViewInit`
-     * (300 ms) reached `loadEpgForVisibleChannels`, which then redrew each of
-     * them — so how much of that redraw landed before the video played hung
-     * on the machine's speed (5-10, J3).
-     *
-     * Cache reads only: `getCached` is a synchronous map lookup, so nothing
-     * is requested here; the rows with no cached guide still wait for that
-     * debounce, as before. Called from `ngOnInit`, before the first render,
-     * so the rows are created with their programme instead of redrawn.
-     */
-    private showCachedProgramsBeforeFirstRender(): void {
-        if (
-            !this.supportsProviderEpg ||
-            !this.xtreamStore.currentPlaylist() ||
-            this.xtreamStore.selectedContentType() !== 'live'
-        ) {
-            return;
-        }
-
-        const now = this.epgClockMs();
-        for (const channel of this.filteredChannels()) {
-            if (this.epgPrograms.has(channel.xtream_id)) continue;
-            const cached = this.epgQueueService.getCached(channel.xtream_id);
-            if (cached === null) continue;
-            const previewProgram = pickEpgPreviewItem(cached, now);
-            if (previewProgram) {
-                this.setProgram(channel.xtream_id, previewProgram);
-            }
-        }
     }
 
     /**
@@ -609,13 +626,13 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
      * re-entered.
      *
      * A programme that is still on air only has its progress bar moved: no
-     * cache read, no request. Once it ends the row is re-picked from the
-     * queue's cache, and a cache holding nothing on air or upcoming is
-     * dropped so the next fetch can refill it. A finished programme is never
-     * re-applied — it would keep presenting itself as current, and the
-     * earliest-item fallback used for a first paint could even move the row
-     * backwards. What is on screen stays there until a replacement arrives,
-     * so a refreshing row never blanks out.
+     * cache read, no request. Once it ends the row is re-picked from what
+     * the queue heard last, however old, and a cache holding nothing on air
+     * or upcoming is dropped so the next fetch can refill it. A finished
+     * programme is never re-applied — it would keep presenting itself as
+     * current, and the earliest-item fallback used for a first paint could
+     * even move the row backwards. What is on screen stays there until a
+     * replacement arrives, so a refreshing row never blanks out.
      *
      * Deciding all this costs nothing but local state, so every mounted list
      * does it for itself; what it cannot do alone is ASK, which is why the
@@ -643,16 +660,16 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
             }
 
             const cached = this.epgQueueService.getCached(streamId);
+            const replacement = pickAiringOrUpcomingEpgItem(
+                cached ?? this.epgQueueService.recall(streamId) ?? [],
+                now
+            );
+            if (replacement) this.applyProgram(streamId, replacement);
             if (cached === null) {
                 staleChannels.push(channel);
                 continue;
             }
-
-            const replacement = pickAiringOrUpcomingEpgItem(cached, now);
-            if (replacement) {
-                this.applyProgram(streamId, replacement);
-                continue;
-            }
+            if (replacement) continue;
 
             if (cached.length === 0) {
                 // The provider has nothing for this channel and said so; that
@@ -705,7 +722,14 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         visibleChannels: XtreamChannelListItem[]
     ): void {
         const playlist = this.xtreamStore.currentPlaylist();
-        if (!playlist || channels.length === 0) return;
+        if (!playlist) return;
+        // A row this PC's guide already serves still wants its provider's.
+        const wanted =
+            channels.length > 0 ||
+            visibleChannels.some(({ xtream_id }) =>
+                this.epgQueueService.awaitsProvider(xtream_id)
+            );
+        if (!wanted) return;
 
         this.epgQueueService
             .enqueue(

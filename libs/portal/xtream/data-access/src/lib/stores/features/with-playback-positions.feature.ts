@@ -41,6 +41,24 @@ const initialState: PlaybackPositionsState = {
 const positionKey = (data: PlaybackPositionData) =>
     `${data.contentType}_${data.contentXtreamId}`;
 
+function sameRow(a: PlaybackPositionData, b: PlaybackPositionData): boolean {
+    const fields = Object.keys({
+        ...a,
+        ...b,
+    }) as (keyof PlaybackPositionData)[];
+    return fields.every((field) => a[field] === b[field]);
+}
+
+/** Whether a read brought the very rows already held, in the same order. */
+function sameRows(
+    held: ReadonlyMap<string, PlaybackPositionData>,
+    read: ReadonlyMap<string, PlaybackPositionData>
+): boolean {
+    if (held.size !== read.size) return false;
+    const rows = [...held.values()];
+    return [...read.values()].every((row, i) => sameRow(rows[i], row));
+}
+
 export function withPlaybackPositions() {
     return signalStoreFeature(
         withState(initialState),
@@ -141,7 +159,12 @@ export function withPlaybackPositions() {
                         );
                         for (const [key, row] of writes)
                             positions.set(key, row);
-                        publish(positions);
+                        // Films and Series read them again each time a sheet
+                        // is left: the same rows wake neither the cards nor
+                        // « Non vus », which goes through every film of the
+                        // account (5-RETOUR-POSITIONS-PAREILLES-F3).
+                        if (!sameRows(store.playbackPositions(), positions))
+                            publish(positions);
                         patchState(store, { positionsLoadState: 'ready' });
                     } catch (error) {
                         if (

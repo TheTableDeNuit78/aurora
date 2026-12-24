@@ -9,9 +9,26 @@ import {
     output,
     signal,
 } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import {
+    takeUntilDestroyed,
+    toObservable,
+    toSignal,
+} from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
-import { filter, forkJoin, of, scan, skip, switchMap } from 'rxjs';
+import {
+    delay,
+    filter,
+    map,
+    of,
+    scan,
+    skip,
+    startWith,
+    Subject,
+    switchMap,
+    take,
+    tap,
+    throttle,
+} from 'rxjs';
 import { EpgService } from '@iptvnator/epg/data-access';
 import {
     FavoritesActions,
@@ -23,6 +40,7 @@ import {
     type GridListItem,
     type GridTileProgram,
     LiveTilesPageComponent,
+    TILE_PASSING_GAP_MS,
 } from '@iptvnator/portal/shared/ui';
 import {
     EpgPreferencesService,
@@ -31,10 +49,13 @@ import {
 } from '@iptvnator/services';
 import {
     type Channel,
+    type EpgChannelMetadata,
+    type EpgProgram,
     epgProviderClockMs,
     foldSearchText,
     isForeignLanguageItem,
 } from '@iptvnator/shared/interfaces';
+import { onWallClock } from '@iptvnator/shared/epg';
 import { normalizeEpgUrls } from '@iptvnator/shared/m3u-utils';
 import {
     AllChannelsSortService,
@@ -85,7 +106,8 @@ const GUIDE_REFRESH_MS = 60_000;
             [panelsHidden]="besideRestore()"
             (channelActivated)="channelActivated.emit($event)"
             (favoriteToggled)="toggleFavorite($event)"
-            (visibleRowsChange)="visible.set($event)"
+            (visibleRowsChange)="rest($event)"
+            [rowsPassing]="pass"
         />
     `,
     styles: `
@@ -197,10 +219,18 @@ export class M3uLiveTilesComponent {
     );
 
     /** The tiles on screen: the only ones whose programmes are asked for. */
-    readonly visible = linkedSignal<readonly Channel[], readonly Channel[]>({
-        source: this.channels,
-        computation: () => [],
-    });
+    private readonly visible = linkedSignal<
+        readonly Channel[],
+        readonly Channel[]
+    >({ source: this.channels, computation: () => [] });
+    /** Those of the last stop: a logo redraws every tile, it waits for one. */
+    private readonly rested = linkedSignal<
+        readonly Channel[],
+        readonly Channel[]
+    >({ source: this.channels, computation: () => [] });
+    private readonly passed = new Subject<readonly Channel[]>();
+    private readonly stops = new Subject<void>();
+    private readonly answered = new Subject<void>();
     private readonly tick = signal(0);
     /**
      * The guides imported since the page opened, counted: the service says
@@ -215,8 +245,12 @@ export class M3uLiveTilesComponent {
         ),
         { initialValue: 0 }
     );
-    private readonly asked = computed(() => ({
-        keys: this.guide() ? lookupKeys(this.visible()) : [],
+    private readonly reading = computed(() => ({
+        on: this.guide(),
+        scope:
+            this.playlistGuides().length > 0
+                ? { sourceUrls: this.playlistGuides() }
+                : undefined,
         // Read again at each of them: a minute gone, a guide just imported,
         // the display offset changed.
         again: [
@@ -224,27 +258,38 @@ export class M3uLiveTilesComponent {
             this.guidesImported(),
             this.settings.resolvedEpgOffsetMinutes(),
         ],
-        sourceUrls: this.playlistGuides(),
     }));
+    /** The programmes of the tiles on screen, with the tiles they are for. */
     private readonly answers = toSignal(
-        toObservable(this.asked).pipe(
-            switchMap(({ keys, sourceUrls }) => {
-                if (keys.length === 0) return of(NO_ANSWER);
-                const scope =
-                    sourceUrls.length > 0 ? { sourceUrls } : undefined;
-                return forkJoin({
-                    programs: this.epg.getCurrentProgramsForChannels(
-                        keys,
-                        scope
-                    ),
-                    metadata: this.epg.getChannelMetadataForChannels(
-                        keys,
-                        scope
-                    ),
-                });
+        toObservable(
+            computed(() => ({ ...this.reading(), channels: this.visible() }))
+        ).pipe(
+            switchMap(({ on, scope, channels }) => {
+                const keys = on ? lookupKeys(channels) : [];
+                const programs =
+                    keys.length > 0
+                        ? this.epg.getCurrentProgramsForChannels(keys, scope)
+                        : of(NO_PROGRAMS);
+                return programs.pipe(
+                    map((programs) => ({ channels, programs }))
+                );
+            }),
+            tap(() => this.answered.next())
+        ),
+        { initialValue: { channels: [], programs: NO_PROGRAMS } }
+    );
+    private readonly metadata = toSignal(
+        toObservable(
+            computed(() => ({ ...this.reading(), channels: this.rested() }))
+        ).pipe(
+            switchMap(({ on, scope, channels }) => {
+                const keys = on ? lookupKeys(channels) : [];
+                return keys.length > 0
+                    ? this.epg.getChannelMetadataForChannels(keys, scope)
+                    : of(NO_METADATA);
             })
         ),
-        { initialValue: NO_ANSWER }
+        { initialValue: NO_METADATA }
     );
     /** By address, as the tiles; a progress is in the guide's own clock. */
     readonly tilePrograms = computed<ReadonlyMap<
@@ -252,13 +297,13 @@ export class M3uLiveTilesComponent {
         GridTileProgram
     > | null>(() => {
         if (!this.guide()) return null;
-        const { programs } = this.answers();
+        const { channels, programs } = this.answers();
         const now = epgProviderClockMs(
             Date.now(),
             this.settings.resolvedEpgOffsetMinutes()
         );
         const tiles = new Map<string, GridTileProgram>();
-        for (const channel of this.visible()) {
+        for (const channel of channels) {
             const key = resolveChannelEpgLookupKey(channel);
             const program = key ? programs.get(key) : null;
             if (program) {
@@ -276,7 +321,7 @@ export class M3uLiveTilesComponent {
         ReadonlyMap<string, { iconUrl?: string | null } | null>,
         ReadonlyMap<string, string>
     >({
-        source: () => this.answers().metadata,
+        source: this.metadata,
         computation: (metadata, previous) => {
             const kept = previous?.value ?? new Map<string, string>();
             const next = new Map(kept);
@@ -304,23 +349,54 @@ export class M3uLiveTilesComponent {
         this.allSort.restore();
         this.groupSort.restore();
         effect((onCleanup) => {
-            const timer = setInterval(
-                () => this.tick.update((tick) => tick + 1),
-                GUIDE_REFRESH_MS
+            const stopTicks = onWallClock(GUIDE_REFRESH_MS, () =>
+                this.tick.update((tick) => tick + 1)
             );
-            onCleanup(() => clearInterval(timer));
+            onCleanup(stopTicks);
         });
+        // One read at a time, the last tiles passed over kept for the next: a
+        // read thrown away at each row would show nothing before the stop.
+        this.stops
+            .pipe(
+                startWith(undefined),
+                switchMap(() =>
+                    this.passed.pipe(
+                        throttle(
+                            () =>
+                                this.answered.pipe(
+                                    take(1),
+                                    delay(TILE_PASSING_GAP_MS)
+                                ),
+                            { leading: true, trailing: true }
+                        )
+                    )
+                ),
+                takeUntilDestroyed()
+            )
+            .subscribe((channels) => this.visible.set(channels));
     }
+
+    /** The grid is still: the tiles on screen. */
+    rest(channels: readonly Channel[]): void {
+        this.stops.next();
+        this.visible.set(channels);
+        this.rested.set(channels);
+    }
+
+    /**
+     * The tiles a scroll is passing over: their programmes are in this PC's
+     * guide, no provider is asked (5-M3U-TUILES-PROGRAMME-300-MS-F2).
+     */
+    readonly pass = (channels: readonly Channel[]): void =>
+        this.passed.next(channels);
 
     toggleFavorite(channel: Channel): void {
         this.store.dispatch(FavoritesActions.updateFavorites({ channel }));
     }
 }
 
-const NO_ANSWER = {
-    programs: new Map(),
-    metadata: new Map(),
-} as const;
+const NO_PROGRAMS: ReadonlyMap<string, EpgProgram | null> = new Map();
+const NO_METADATA: ReadonlyMap<string, EpgChannelMetadata | null> = new Map();
 
 function lookupKeys(channels: readonly Channel[]): string[] {
     const keys = channels.map((channel) => resolveChannelEpgLookupKey(channel));
