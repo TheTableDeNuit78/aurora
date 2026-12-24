@@ -190,6 +190,11 @@ describe('EpgQueryService against a real SQLite database', () => {
                 '2026-06-21T10:00:00.000Z',
                 '2026-06-21T11:00:00.000Z',
             ],
+            // Over for three days, as most of what a channel keeps.
+            'old.channel': [
+                '2026-06-18T10:00:00.000Z',
+                '2026-06-18T11:00:00.000Z',
+            ],
         };
         const channels = Object.keys(onAir);
         const seed = new Database(shared.getDatabasePath());
@@ -201,6 +206,18 @@ describe('EpgQueryService against a real SQLite database', () => {
                 'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
             ).run(channel, ...onAir[channel], channel, SOURCE_URL);
         }
+        // Each hour the app's own connection works out, as SQLite does it.
+        const workedOut: string[] = [];
+        (db as unknown as { $client: Database.Database }).$client.function(
+            'datetime',
+            (hour: string) => {
+                workedOut.push(hour);
+                return new Date(hour)
+                    .toISOString()
+                    .slice(0, 19)
+                    .replace('T', ' ');
+            }
+        );
         const prepare = jest.spyOn(Database.prototype, 'prepare');
 
         const programs = await service.getCurrentProgramsBatch(channels, {
@@ -217,7 +234,16 @@ describe('EpgQueryService against a real SQLite database', () => {
             'west.channel',
             'long.channel',
             undefined,
+            undefined,
         ]);
+        // Without `stop > ?`, the hours of every programme already over are
+        // worked out too: nearly all of what this reading costs.
+        expect(workedOut).toEqual(
+            expect.arrayContaining(onAir['over.channel'])
+        );
+        for (const hour of onAir['old.channel']) {
+            expect(workedOut).not.toContain(hour);
+        }
         expect(queries.length).toBeGreaterThan(0);
         for (const query of queries) {
             const plan = seed

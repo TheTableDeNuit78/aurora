@@ -4,6 +4,8 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { of } from 'rxjs';
 import {
+    createCollectionSources,
+    UnifiedCollectionDataService,
     UnifiedFavoritesDataService,
     UnifiedRecentDataService,
 } from '@iptvnator/portal/shared/data-access';
@@ -11,7 +13,10 @@ import {
     buildCollectionDetailNavigation,
     buildCollectionPortalNavigation,
 } from '@iptvnator/portal/shared/ui';
-import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
+import {
+    noteCollectionWrite,
+    type UnifiedCollectionItem,
+} from '@iptvnator/portal/shared/util';
 import {
     SearchFilters,
     XtreamContentItem,
@@ -176,7 +181,11 @@ describe('SearchResultsComponent — C200 account groups', () => {
                 },
                 {
                     provide: UnifiedFavoritesDataService,
-                    useValue: { getFavorites },
+                    useValue: {
+                        getFavorites,
+                        membershipUid: (row: UnifiedCollectionItem) => row.uid,
+                        isXtreamFavorite: async () => true,
+                    },
                 },
                 {
                     provide: UnifiedRecentDataService,
@@ -185,11 +194,35 @@ describe('SearchResultsComponent — C200 account groups', () => {
                 ...(extraProviders as never[]),
             ],
         });
+        return openSearch();
+    }
+
+    function openSearch(): SearchResultsComponent {
         const component = TestBed.runInInjectionContext(
             () => new SearchResultsComponent()
         );
         TestBed.flushEffects();
         return component;
+    }
+
+    /** Favoris (or Historique) shows its rows, then is left for the search. */
+    async function visitPage(
+        mode: 'favorites' | 'recent',
+        scope: 'all' | 'playlist' = 'all'
+    ): Promise<void> {
+        const [page, sources] = TestBed.runInInjectionContext(() => [
+            new UnifiedCollectionDataService(),
+            createCollectionSources(signal(mode))(),
+        ]);
+        // The route names the open account whatever the scope.
+        await page.load({
+            mode,
+            scope,
+            playlistId: 'p1',
+            portalType: 'xtream',
+            sources,
+        });
+        await page.heartsRead();
     }
 
     async function settle(): Promise<void> {
@@ -280,6 +313,79 @@ describe('SearchResultsComponent — C200 account groups', () => {
                 ids: ['download-series:42', 'download:1'],
             },
         ]);
+    });
+
+    // 5-RECHERCHE-GROUPE-FAVORIS-DES-LA-1RE-IMAGE-F3 (24 Dec 2026): read at
+    // each opening, the group came after the results and pushed them down.
+    describe.each([
+        ['global-favorites', 'favorites'],
+        ['global-recent', 'recent'],
+    ] as const)('from %s, just shown', (depuis, mode) => {
+        const reader = () =>
+            mode === 'favorites' ? getFavorites : getRecentItems;
+        const ids = (component: SearchResultsComponent) =>
+            shape(component)
+                .filter(({ kind }) => kind === mode)
+                .flatMap((group) => group.ids);
+        const film = `${depuis}:xtream::p1::7`;
+        const channel = `${depuis}:m3u::m1::x`;
+
+        beforeEach(() => {
+            setUp({ q: 'dune', depuis }, FAVORITES);
+        });
+
+        it('has its group at once; the base, read behind, has the last word', async () => {
+            await visitPage(mode);
+            let answer: (rows: UnifiedCollectionItem[]) => void = () =>
+                undefined;
+            reader().mockReturnValueOnce(
+                new Promise((resolve) => (answer = resolve))
+            );
+            const component = openSearch();
+            const groups = component.extraGroups();
+            expect(ids(component)).toEqual([film, channel]);
+            answer(FAVORITES.map((row) => ({ ...row })));
+            await settle();
+            // The same rows: the cards on screen are not made again.
+            expect(component.extraGroups()).toBe(groups);
+
+            reader().mockResolvedValueOnce(FAVORITES.slice(0, 1));
+            const next = openSearch();
+            expect(ids(next)).toEqual([film, channel]);
+            await settle();
+            expect(ids(next)).toEqual([film]);
+
+            // Nothing read: what the page showed stays.
+            reader().mockRejectedValueOnce(new Error('busy'));
+            const unread = openSearch();
+            await settle();
+            expect(ids(unread)).toEqual([film, channel]);
+        });
+
+        // With an account open, the page opens on that account's list.
+        it('has the open account’s rows at once, the others’ behind', async () => {
+            reader().mockResolvedValueOnce(FAVORITES.slice(0, 1));
+            await visitPage(mode, 'playlist');
+            const component = openSearch();
+            expect(ids(component)).toEqual([film]);
+            await settle();
+            expect(ids(component)).toEqual([film, channel]);
+
+            // Every account's list, once shown, is the fuller one.
+            await visitPage(mode);
+            reader().mockResolvedValueOnce(FAVORITES.slice(0, 1));
+            await visitPage(mode, 'playlist');
+            expect(ids(openSearch())).toEqual([film, channel]);
+        });
+
+        it('waits for the base once a favorite changed since', async () => {
+            await visitPage(mode);
+            noteCollectionWrite('favorites');
+            const component = openSearch();
+            expect(ids(component)).toEqual([]);
+            await settle();
+            expect(ids(component)).toEqual([film, channel]);
+        });
     });
 
     it('opens a favorite as the Favoris page does, or on that page', async () => {

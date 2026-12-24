@@ -255,8 +255,47 @@ function semerEmission(profil) {
     }
 }
 
+/** Dans la page, pour gestes-suite-5.cjs : rien ne s'écrit dans la base. */
+const DANS_LA_PAGE = {
+    // Le presse-papiers du PC est celui de Hugo : l'app croit copier. Un lien vide, ou aucun, ne pose pas la marque que le geste attend.
+    'presse-papiers-ferme': () => {
+        delete document.documentElement.dataset.mesureLien;
+        navigator.clipboard.writeText = async (lien) => {
+            if (lien) document.documentElement.dataset.mesureLien = '1';
+        };
+        document.execCommand = () => false;
+    },
+    // Les films vus, sous le nom que l'app leur donne : l'Historique sur « Films ».
+    'noms-des-films': () => {
+        window.mesureFilms = [
+            ...document.querySelectorAll(
+                'app-content-card .content-card__activation'
+            ),
+        ].map((e) => e.getAttribute('aria-label'));
+    },
+    // Une suggestion peut être une chaîne, et l'ouvrir la lirait : seule une du nom d'un film vu est marquée. Aucune : le geste se dit raté.
+    'suggestion-d-un-film': () => {
+        const films = new Set(window.mesureFilms);
+        const film = [
+            ...document.querySelectorAll('.fav-suggestions__item'),
+        ].find((e) => films.has(e.getAttribute('title')));
+        if (film) film.dataset.mesure = 'film';
+    },
+    // « Annuler » ne vit que 4 s (SOURCE_REMOVAL_UNDO_MS), la mesure peut en prendre plus : une minute, le temps de ces deux gestes.
+    'compte-retenu': () => {
+        window.mesureMinuterie ??= window.setTimeout;
+        window.setTimeout = (f, ms, ...reste) =>
+            window.mesureMinuterie(f, ms === 4000 ? 60000 : ms, ...reste);
+    },
+    'compte-rendu': () => {
+        window.setTimeout = window.mesureMinuterie;
+    },
+};
+
 async function preparer(page, profil, quoi) {
     if (quoi === 'telechargements') semer(profil);
+    else if (Object.hasOwn(DANS_LA_PAGE, quoi))
+        await page.evaluate(DANS_LA_PAGE[quoi]);
     else if (quoi === 'emission-a-la-tele') semerEmission(profil);
     else if (quoi === 'titres-caches')
         // Des noms que rien ne porte : aucun film ni aucune série ne se cache pour de vrai (xtream-hidden-titles.service.ts).
@@ -267,6 +306,18 @@ async function preparer(page, profil, quoi) {
             }));
             localStorage.setItem('aurora-hidden-titles', JSON.stringify(noms));
             dispatchEvent(new Event('aurora-lists-taken'));
+        });
+    // (la 3, 24 déc.) Un mot du 1er favori montré, écrit dans la loupe sans Entrée : son groupe a donc toujours une carte.
+    else if (quoi === 'mot-d-un-favori')
+        await page.evaluate(() => {
+            const nom = document
+                .querySelector('app-content-card .content-card__activation')
+                .getAttribute('aria-label');
+            const loupe = document.querySelector(
+                '#workspace-shell-search-input'
+            );
+            loupe.value = (nom.match(/\p{L}{4,}/u) ?? [nom])[0];
+            loupe.dispatchEvent(new Event('input', { bubbles: true }));
         });
     // (la 1, 23 déc., 14:20) Le tri de Films, choisi dans sa liste comme à la souris ; il se garde dans la copie seulement.
     else if (quoi === 'films-par-nom' || quoi === 'films-par-date') {
@@ -286,6 +337,7 @@ module.exports = {
     semer,
     semerEmission,
     preparer,
+    DANS_LA_PAGE,
     refuser,
     FILMS,
     ECHECS,

@@ -342,7 +342,13 @@ async function erreurSousLaBarre(
                 r.x + r.width / 2,
                 r.y + r.height / 2
             );
-            return d && e.contains(d) ? 'oui' : `${s} couvert`;
+            if (d && e.contains(d)) return 'oui';
+            // Ce qui le couvre, et où : le nom seul dit d'où ça vient.
+            const nom = d
+                ? [d.tagName.toLowerCase(), ...d.classList].join('.')
+                : 'rien';
+            const lieu = [r.x, r.y, r.width, r.height].map(Math.round);
+            return `${s} (${lieu.join(' ')}) couvert par ${nom}`;
         }, selecteur);
     for (const selecteur of [
         '[data-testid="inline-player-phone-back"]',

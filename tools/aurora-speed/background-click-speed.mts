@@ -1,10 +1,12 @@
-// What the background work costs a click (window 3, 23 Dec 2026, 5-PLAFONDS-TRAVAUX-DE-FOND-F3). Three works read the whole catalog or
+// What the background work costs a click (window 3, 23 Dec 2026, 5-PLAFONDS-TRAVAUX-DE-FOND-F3). Four works read the whole catalog or
 // every title heard in one go: the choice of the titles to listen to (a minute after the start, each hour, after an import), the
-// choice of the files to read, and the weekly read-back of the titles heard. A sheet or a star asked meanwhile waited for their end;
+// choice of the files to read, the choice of the titles TMDB is asked to name (5-NOMS-TMDB-CHOIX-BLOQUE-LA-BASE-F6; a minute after the
+// start, each hour, then every 200 titles), and the weekly read-back of the titles heard. A sheet or a star asked meanwhile waited for their end;
 // each now runs in a process of its own (5-BASE-TRAVAUX-DE-FOND-A-PART-F3, 5-RELECTURE-TITRES-ECOUTES-F3). A batch of 25 verdicts is
-// still written where the clicks are answered, without reading every title again (5-ECOUTE-LOT-RELIT-TOUT-F3): its own time counts.
+// still written where the clicks are answered, without reading every title again (5-ECOUTE-LOT-RELIT-TOUT-F3): ten of them count, one
+// alone (0.9 ms, 10.9 before) would pass under the 20 ms a ceiling leaves, the way before too.
 // These are their ceilings, in ms; their causes are locked by the specs (french-audio-listening.instance,
-// database-worker-french-content-only, backup-heard-apart.sqlite, heard-french-store).
+// database-worker-french-content-only, worker-ipc-contract, backup-heard-apart.sqlite, heard-french-store).
 // A synthetic catalog the size of Hugo's movies (106 522, 100 000 of another language already heard, 740 shown), in a database file
 // of the temporary folder made and opened by the app's own code. Every 25 ms a gesture is made — a sheet looked up, a star put, the
 // star taken back — and its time counts from the instant of the gesture, not from the one the base listens again. The works run in
@@ -41,6 +43,9 @@ const { getFrenchAudioCandidates, writeFrenchAudioVerdicts } = await import(
 const { soundTracksToRead } = await import(
     url(operations + 'sound-tracks.operations.ts')
 );
+const { getTmdbCardTitleCandidates } = await import(
+    url(operations + 'tmdb-card-titles.operations.ts')
+);
 const { readBackHeard } = await import(
     url(app + 'services/firebase-backup/backup-heard-apart.ts')
 );
@@ -54,6 +59,7 @@ const SHOWN = 740;
 const CATEGORIES = 142;
 const FRENCH_CATEGORIES = 8;
 const BATCH = 25;
+const BATCHES = 10;
 const EVERY_MS = 25;
 const SEP = String.fromCharCode(0x1f);
 const HEARD_FILE = join(DATA, 'heard.json');
@@ -61,7 +67,7 @@ const args = process.argv.slice(2);
 const option = (name: string) =>
     args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
 
-type Work = 'choix' | 'pistes' | 'relecture';
+type Work = 'choix' | 'pistes' | 'noms' | 'relecture';
 const db = await connection.getWorkerDatabase();
 const sqlite = connection.getWorkerSqlite();
 setFrenchContentOnlyFilter(true);
@@ -70,6 +76,7 @@ setFrenchContentOnlyFilter(true);
 const WORK: Record<Work, () => Promise<unknown>> = {
     choix: () => getFrenchAudioCandidates(db),
     pistes: async () => soundTracksToRead(db, 30, []),
+    noms: () => getTmdbCardTitleCandidates(db, 'fr-FR', 200),
     relecture: async () =>
         (
             await readBackHeard(sqlite, {
@@ -191,11 +198,18 @@ for (const work of Object.keys(WORK) as Work[]) {
     await timed(work); // it writes its own rows the first time
     const { answer, print } = await timed(work);
     expected[work] = print;
-    const [account] = answer as { titles?: unknown[] }[];
-    if (work === 'pistes' && account?.titles?.length !== 30)
+    if (work === 'pistes') {
+        const [account] = answer as { titles?: unknown[] }[];
+        if (account?.titles?.length !== 30)
+            throw new Error(
+                `the files to read: ${account?.titles?.length}, not 30`
+            );
+    }
+    if (work === 'noms' && (answer as unknown[]).length !== 200)
         throw new Error(
-            `the files to read: ${account?.titles?.length}, not 30`
+            `the titles to name: ${(answer as unknown[]).length}, not 200`
         );
+    // Not a list: the read-back answers one object, its counts.
     if (
         work === 'relecture' &&
         (answer as { unchanged: number }).unchanged !== HEARD
@@ -320,20 +334,30 @@ for (let turn = 0; turn < ROUNDS; turn += 1) {
 // Last: a verdict changed here would no longer be Firebase's.
 for (let turn = 0; turn <= ROUNDS; turn += 1)
     for (const way of (AVANT ? ['apart', 'avant'] : ['apart']) as Way[]) {
-        const from = SHOWN + 1 + turn * BATCH;
-        const batch = Array.from({ length: BATCH }, (_, at) => {
-            const { v, n } = heard(from + at);
-            return [
-                `movie:${from + at}`,
-                { f: false, v, n, t: Date.now() + turn },
-            ] as const;
-        });
+        // Titles of its own, each way: written twice, they would be the same.
+        const from =
+            SHOWN +
+            1 +
+            (2 * turn + (way === 'avant' ? 1 : 0)) * BATCHES * BATCH;
+        const batches = Array.from({ length: BATCHES }, (_, nth) =>
+            Array.from({ length: BATCH }, (_, at) => {
+                const id = from + nth * BATCH + at;
+                const { v, n } = heard(id);
+                return [
+                    `movie:${id}`,
+                    { f: false, v, n, t: Date.now() + turn },
+                ] as const;
+            })
+        );
+        let changed = false;
         const start = performance.now();
-        const changed = writeFrenchAudioVerdicts(db, 'p', batch);
-        if (way === 'avant') refreshShownHeardFrench(sqlite, 'p');
+        for (const batch of batches) {
+            if (writeFrenchAudioVerdicts(db, 'p', batch)) changed = true;
+            if (way === 'avant') refreshShownHeardFrench(sqlite, 'p');
+        }
         const ms = performance.now() - start;
         if (changed && turn > 0)
-            throw new Error('the batch changed what is shown');
+            throw new Error('the batches changed what is shown');
         // The first batch of a connection makes the row again: once a start.
         if (turn > 0)
             measured.push({ work: 'lot', way, worst: ms, clicks: 0, ms });
@@ -355,7 +379,7 @@ for (const work of [...(Object.keys(WORK) as Work[]), 'lot'] as const) {
         const rounds = measured.filter((m) => m.work === work && m.way === way);
         if (!rounds.length) continue;
         console.log(
-            `${work}, ${way}: ${work === 'lot' ? 'the batch' : 'the slowest gesture'}, ms: ${list(rounds.map((m) => m.worst))} ` +
+            `${work}, ${way}: ${work === 'lot' ? 'the ten batches' : 'the slowest gesture'}, ms: ${list(rounds.map((m) => m.worst))} ` +
                 `(median ${median(rounds.map((m) => m.worst))?.toFixed(1)}) ; ` +
                 `${rounds.map((m) => m.clicks).join(' ')} gestures ; the work itself ${list(rounds.map((m) => m.ms))} ms`
         );

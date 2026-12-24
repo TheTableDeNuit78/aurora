@@ -123,11 +123,12 @@ describe('injectXtreamGridFavorites', () => {
         expect(getFavorites.mock.calls.length).toBeGreaterThan(1);
         expect(grid.ids()).toBe(shown);
 
-        // Another type has its own; back on this one, before any reading.
-        type.set('series');
-        await settle();
-        expect([...(grid.ids() ?? [])]).toEqual(['11']);
+        // Another type has its own, known since that same reading; back on
+        // this one, before any other.
         getFavorites.mockClear();
+        type.set('series');
+        TestBed.flushEffects();
+        expect([...(grid.ids() ?? [])]).toEqual(['11']);
         type.set('movie');
         TestBed.flushEffects();
         expect([...(grid.ids() ?? [])]).toEqual(['11', '12']);

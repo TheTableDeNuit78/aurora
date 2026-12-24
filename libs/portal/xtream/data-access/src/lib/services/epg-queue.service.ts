@@ -9,6 +9,7 @@ import {
     EpgSourceSettingsService,
     SettingsStore,
 } from '@iptvnator/services';
+import { KeptEpgAnswers } from './epg-kept-answers';
 import {
     type EpgQueueEntry,
     programmeOf,
@@ -20,11 +21,6 @@ import { XtreamXmltvFallbackService } from './xtream-xmltv-fallback.service';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 
 export type { EpgQueueEntry } from './epg-queue-this-pc';
-
-interface CacheEntry {
-    data: EpgItem[];
-    timestamp: number;
-}
 
 /**
  * Throttled EPG request queue with concurrency control, inter-request
@@ -38,6 +34,10 @@ interface CacheEntry {
  * the answer when `preferUploadedEpgOverXtream` is on, otherwise until
  * the per-stream Xtream API call answers — and for good when it returns
  * no programs.
+ *
+ * An answer is good for five minutes. Past that the provider is asked again,
+ * and what the answer has on air shows until it says
+ * (`recall`, 5-DIRECT-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4).
  *
  * Because the XMLTV pre-fetch is async, two overlapping `enqueue` calls
  * (e.g. fast viewport scroll) could otherwise interleave and let an
@@ -54,19 +54,17 @@ export class EpgQueueService implements OnDestroy {
     private readonly sources = inject(EpgSourceSettingsService);
     private readonly sourceSubscription = this.sources.changed$.subscribe(
         () => {
-            this.enqueueGeneration++;
-            this.queue = [];
-            for (const id of new Set([
-                ...this.cache.keys(),
-                ...this.inFlight,
-                ...this.visibleSet,
-            ])) {
-                this.invalidate(id);
-                this.epgResult$.next({ streamId: id, items: [] });
+            for (const streamId of this.forgetEverything()) {
+                this.epgResult$.next({ streamId, items: [] });
             }
-            // Off the screen: nobody to tell, but their guide has changed too.
-            for (const id of [...this.awaitingProvider]) this.invalidate(id);
         }
+    );
+    /**
+     * A channel's link made by hand, or this PC's guide cleared, from any
+     * page: no answer from before is shown again. The rows keep theirs.
+     */
+    private readonly editSubscription = this.sources.edited$.subscribe(() =>
+        this.answers.forgetAll()
     );
     /**
      * A source's programmes are in: « nothing on this channel », answered or
@@ -75,35 +73,41 @@ export class EpgQueueService implements OnDestroy {
     private readonly importSubscription = this.sources.imported$.subscribe(
         () => {
             for (const id of new Set([
-                ...this.cache.keys(),
+                ...this.answers.streamIds(),
                 ...this.inFlight,
             ])) {
-                if (!this.cache.get(id)?.data.length) this.invalidate(id);
+                if (!this.answers.last(id)?.length) this.invalidate(id);
             }
         }
     );
     private readonly logger = createLogger('EpgQueueService');
     private readonly previewLimit = 3;
 
-    private readonly cache = new Map<number, CacheEntry>();
+    private readonly answers = new KeptEpgAnswers();
     private queue: number[] = [];
     private readonly inFlight = new Set<number>();
     /** Bumped by invalidate() so a stale in-flight result is discarded. */
     private readonly invalidationEpoch = new Map<number, number>();
     private readonly epgChannelByStreamId = new Map<number, string>();
     private readonly xmltvPreviewByStreamId = new Map<number, EpgItem>();
-    /** Shown from this PC's guide, the provider's answer still to come. */
+    /**
+     * Shown from this PC's guide, or from the answer before, the provider's
+     * still to come.
+     */
     private readonly awaitingProvider = new Set<number>();
     private visibleSet = new Set<number>();
     private processing = false;
     private enqueueGeneration = 0;
+    /** The playlist everything here is about: see `enterAccount`. */
+    private account: string | null = null;
+    /** Those of the last request: a queue still running follows them. */
+    private credentials: XtreamCredentials | null = null;
     private readonly failureTimestamps = new Map<number, number>();
     /** Display offset every per-stream memory below was recorded under. */
     private stateOffsetMinutes = this.epgOffsetMinutes();
 
     private readonly maxConcurrency = 2;
     private readonly delayMs = 200;
-    private readonly cacheTtlMs = 5 * 60 * 1000; // 5 minutes
     private readonly failureCooldownMs = 60 * 1000;
 
     /** Emits EPG results as they arrive. */
@@ -112,13 +116,46 @@ export class EpgQueueService implements OnDestroy {
     getCached(streamId: number): EpgItem[] | null {
         if (!this.epgPreferences.enabled()) return null;
         this.retireStateOfPreviousOffset();
-        const entry = this.cache.get(streamId);
-        if (!entry) return null;
-        if (Date.now() - entry.timestamp > this.cacheTtlMs) {
-            this.cache.delete(streamId);
-            return null;
-        }
-        return entry.data;
+        return this.answers.good(streamId);
+    }
+
+    /**
+     * For a row or a tile with nothing to show: the answer before, too old to
+     * be one, while a programme of it is on. Its provider is asked all the
+     * same, once the list stands still (`awaitsProvider`).
+     */
+    recall(streamId: number): EpgItem[] | null {
+        if (!this.epgPreferences.enabled()) return null;
+        this.retireStateOfPreviousOffset();
+        const items = this.answers.onAir(streamId, this.epgOffsetMinutes());
+        if (items) this.awaitingProvider.add(streamId);
+        return items;
+    }
+
+    /**
+     * Told by a list before it reads anything here. A stream id only means
+     * something inside its own account: once another one opens, nothing heard
+     * for the one before shows, and nothing still on its way lands.
+     */
+    enterAccount(playlistId: string): void {
+        if (playlistId === this.account) return;
+        if (this.account !== null) this.forgetEverything();
+        this.account = playlistId;
+    }
+
+    /** The channels it knew something of, or was asking for. */
+    private forgetEverything(): ReadonlySet<number> {
+        this.enqueueGeneration++;
+        this.queue = [];
+        const known = new Set([
+            ...this.answers.streamIds(),
+            ...this.inFlight,
+            ...this.visibleSet,
+            ...this.awaitingProvider,
+        ]);
+        for (const id of known) this.invalidate(id);
+        this.failureTimestamps.clear();
+        return known;
     }
 
     private epgOffsetMinutes(): number {
@@ -139,7 +176,7 @@ export class EpgQueueService implements OnDestroy {
             return;
         }
         this.stateOffsetMinutes = current;
-        this.cache.clear();
+        this.answers.forgetAll();
         this.failureTimestamps.clear();
         this.awaitingProvider.clear();
     }
@@ -156,7 +193,7 @@ export class EpgQueueService implements OnDestroy {
      * fetch through the mapping-aware `enqueue()` path.
      */
     invalidate(streamId: number): void {
-        this.cache.delete(streamId);
+        this.answers.forget(streamId);
         this.failureTimestamps.delete(streamId);
         this.epgChannelByStreamId.delete(streamId);
         this.xmltvPreviewByStreamId.delete(streamId);
@@ -188,7 +225,7 @@ export class EpgQueueService implements OnDestroy {
         );
     }
 
-    /** Shown from this PC's guide, its provider still to be asked. */
+    /** Shown before its provider has said anything, and still to be asked. */
     awaitsProvider(streamId: number): boolean {
         return (
             this.awaitingProvider.has(streamId) && this.shouldFetch(streamId)
@@ -208,6 +245,7 @@ export class EpgQueueService implements OnDestroy {
         const shown = new Map<number, EpgItem[]>();
         if (!this.epgPreferences.enabled()) return shown;
         this.retireStateOfPreviousOffset();
+        const account = this.account;
         const offsetMinutes = this.epgOffsetMinutes();
         const epochs = rows.map(({ streamId }) => this.epochOf(streamId));
         const entries = rows.map((row) => ({ ...row }));
@@ -217,7 +255,9 @@ export class EpgQueueService implements OnDestroy {
             entries
         );
 
-        // Read at the clock of another display offset: not what is on now.
+        // Read for another account, or at the clock of another display
+        // offset: not what is on now.
+        if (account !== this.account) return shown;
         if (offsetMinutes !== this.epgOffsetMinutes()) return shown;
         for (const [index, entry] of entries.entries()) {
             const { streamId } = entry;
@@ -290,7 +330,7 @@ export class EpgQueueService implements OnDestroy {
         const preferUploaded = this.prefersThisPc();
 
         const ids = new Set<number>();
-        const onThisPc: { streamId: number; items: EpgItem[] }[] = [];
+        const shown: { streamId: number; items: EpgItem[] }[] = [];
         for (const { streamId } of normalized) {
             if (!this.shouldFetch(streamId)) continue;
 
@@ -299,13 +339,18 @@ export class EpgQueueService implements OnDestroy {
                 this.recordSuccess(streamId, [xmltv]);
                 continue;
             }
-            if (xmltv) onThisPc.push({ streamId, items: [xmltv] });
+            // What was heard last first: this PC's guide in between would
+            // change the title twice.
+            const items =
+                this.answers.onAir(streamId, this.epgOffsetMinutes()) ??
+                (xmltv ? [xmltv] : null);
+            if (items) shown.push({ streamId, items });
 
             ids.add(streamId);
         }
-        // A row already showing this PC's guide looks answered to its list,
-        // which asks for the others only: on screen, it is queued; gone from
-        // it, it waits here to be asked if it comes back.
+        // A row already showing something looks answered to its list, which
+        // asks for the others only: on screen, it is queued; gone from it, it
+        // waits here to be asked if it comes back.
         for (const streamId of this.awaitingProvider) {
             if (this.visibleSet.has(streamId) && this.shouldFetch(streamId)) {
                 ids.add(streamId);
@@ -315,16 +360,15 @@ export class EpgQueueService implements OnDestroy {
         this.queue = [...ids];
 
         // The provider is asked two channels at a time, 0.2 s apart; what
-        // this PC's guide says for all of them is here now
+        // is known of all of them is here now
         // (5-DIRECT-PROGRAMMES-GUIDE-DU-PC-F3).
-        for (const preview of onThisPc) {
+        for (const preview of shown) {
             this.awaitingProvider.add(preview.streamId);
             this.epgResult$.next(preview);
         }
 
-        if (!this.processing) {
-            this.processQueue(credentials);
-        }
+        this.credentials = credentials;
+        if (!this.processing) this.processQueue();
     }
 
     /** Which guide a stream reads, and what it says now. */
@@ -368,8 +412,7 @@ export class EpgQueueService implements OnDestroy {
 
     private pruneEphemeralMaps(visibleIds: Set<number>): void {
         for (const id of [...this.epgChannelByStreamId.keys()]) {
-            // getCached() honors TTL and lazily evicts expired entries;
-            // a raw cache.has() would keep stale previews alive forever.
+            // getCached() honors TTL: a too old answer keeps no preview alive.
             // Those waiting for their provider stand in for an empty answer.
             if (
                 !visibleIds.has(id) &&
@@ -382,7 +425,7 @@ export class EpgQueueService implements OnDestroy {
         }
     }
 
-    private async processQueue(credentials: XtreamCredentials): Promise<void> {
+    private async processQueue(): Promise<void> {
         this.processing = true;
 
         while (this.queue.length > 0) {
@@ -397,10 +440,10 @@ export class EpgQueueService implements OnDestroy {
             }
 
             if (!this.visibleSet.has(streamId)) continue;
-            if (!this.shouldFetch(streamId)) continue;
+            if (!this.shouldFetch(streamId) || !this.credentials) continue;
 
             this.inFlight.add(streamId);
-            this.fetchEpg(credentials, streamId);
+            this.fetchEpg(this.credentials, streamId);
 
             await this.delay(this.delayMs);
         }
@@ -527,13 +570,12 @@ export class EpgQueueService implements OnDestroy {
             return;
         }
         this.queue.push(streamId);
-        if (!this.processing) {
-            this.processQueue(credentials);
-        }
+        this.credentials = credentials;
+        if (!this.processing) this.processQueue();
     }
 
     private recordSuccess(streamId: number, items: EpgItem[]): void {
-        const previous = this.cache.get(streamId)?.data;
+        const previous = this.answers.last(streamId);
         this.keepAnswer(streamId, items);
 
         if (previous && previous.length === 0 && items.length === 0) {
@@ -543,7 +585,7 @@ export class EpgQueueService implements OnDestroy {
     }
 
     private keepAnswer(streamId: number, items: EpgItem[]): void {
-        this.cache.set(streamId, { data: items, timestamp: Date.now() });
+        this.answers.keep(streamId, items);
         this.failureTimestamps.delete(streamId);
         this.awaitingProvider.delete(streamId);
     }
@@ -555,6 +597,7 @@ export class EpgQueueService implements OnDestroy {
     ngOnDestroy(): void {
         this.sourceSubscription.unsubscribe();
         this.importSubscription.unsubscribe();
+        this.editSubscription.unsubscribe();
         this.epgResult$.complete();
     }
 }

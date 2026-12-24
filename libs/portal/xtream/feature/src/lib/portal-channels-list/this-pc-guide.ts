@@ -9,7 +9,10 @@ interface OnScreenChannel {
 
 /** The rows or the tiles that show what {@link ThisPcGuide} finds. */
 export interface ThisPcGuideView<T extends OnScreenChannel> {
-    readonly queue: Pick<EpgQueueService, 'getCached' | 'showFromThisPc'>;
+    readonly queue: Pick<
+        EpgQueueService,
+        'enterAccount' | 'getCached' | 'recall' | 'showFromThisPc'
+    >;
     /** The account on screen; null while no programme may be shown. */
     playlistId(): string | null;
     /** The channels on screen now, a scroll still under way or not. */
@@ -27,8 +30,10 @@ export interface ThisPcGuideView<T extends OnScreenChannel> {
  * What this PC knows of Direct's channels as they come on screen, the
  * provider never asked (5-DIRECT-LIGNES-PROGRAMME-300-MS-F6 for the rows,
  * 5-DIRECT-TUILES-PROGRAMME-300-MS-F6 for the tiles): an answer still in
- * memory shows at once. The others share one read of the guide, one read at a
- * time: the channels that only went past while it ran are never asked for.
+ * memory shows at once, a too old one too while its programme is on
+ * (5-DIRECT-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4). The others share one read
+ * of the guide, one read at a time: the channels that only went past while it
+ * ran are never asked for.
  */
 export class ThisPcGuide<T extends OnScreenChannel> {
     /** Asked for since the view last stood still. */
@@ -55,14 +60,21 @@ export class ThisPcGuide<T extends OnScreenChannel> {
         const playlistId = this.view.playlistId();
         if (playlistId === null) return;
 
+        const { queue } = this.view;
+        queue.enterAccount(playlistId);
         const known = new Map<number, EpgItem[]>();
         const unread: T[] = [];
         for (const channel of this.view.onScreen()) {
             const streamId = channel.xtream_id;
             if (!this.view.lacks(streamId)) continue;
-            const cached = this.view.queue.getCached(streamId);
-            if (cached !== null) known.set(streamId, cached);
-            else if (!this.asked.has(streamId)) unread.push(channel);
+            const cached = queue.getCached(streamId);
+            const items = cached ?? queue.recall(streamId);
+            if (items) known.set(streamId, items);
+            // Behind an old answer, this PC's guide is read all the same: it
+            // stands in when the provider has nothing to say any more.
+            if (cached === null && !this.asked.has(streamId)) {
+                unread.push(channel);
+            }
         }
         this.show(known);
         if (unread.length > 0 && !this.reading) {

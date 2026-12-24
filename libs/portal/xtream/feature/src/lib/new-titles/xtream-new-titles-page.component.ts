@@ -38,6 +38,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { XTREAM_CATALOG_SORT_STATE } from '../xtream-catalog-facade.service';
 import { newTitlesFirstCards } from './new-titles-first-cards';
+import { NewTitlesKept } from './new-titles-kept';
 import { createNewTitlesReturn, type NewTitlesKind } from './new-titles-place';
 import {
     loadXtreamNewTitles,
@@ -166,18 +167,44 @@ export class XtreamNewTitlesPageComponent {
             run: () => this.backNavigation.back(() => '/workspace/dashboard'),
         });
         const language = inject(XtreamNewTitlesLanguage);
+        const kept = inject(NewTitlesKept);
+        // The list still names an account deleted since.
+        const there = new Set(this.playlists().map(({ _id }) => _id));
+        const accounts = this.list?.accounts.filter(({ playlistId }) =>
+            there.has(playlistId)
+        ).length;
+        const list = `${this.list?.at}|${language.follows()}|${accounts}`;
+        const last = kept.last(list);
+        if (last) this.show(last);
         void loadXtreamNewTitles(this.db, this.list, (playlistId, titles) =>
             language.rule(playlistId, titles)
         ).then(
-            (shown) => {
-                this.shown.set(shown);
-                const { place } = this.left;
-                if (place && this.both()) this.kind.set(place.kind);
-                this.left.giveBack();
+            (answer) => {
+                const shown = kept.keep(list, answer);
+                if (!last) this.show(shown);
+                else {
+                    this.shown.set(shown);
+                    // One kind left: no chip to leave the other one's.
+                    if (!this.both()) this.kind.set('all');
+                }
             },
-            () =>
-                this.shown.set({ movies: [], series: [], categoryNames: null })
+            () => {
+                if (!last)
+                    this.shown.set({
+                        movies: [],
+                        series: [],
+                        categoryNames: null,
+                    });
+            }
         );
+    }
+
+    /** The page's first titles; back from a sheet, at the place it was left. */
+    private show(titles: XtreamNewTitlesShown): void {
+        this.shown.set(titles);
+        const { place } = this.left;
+        if (place && this.both()) this.kind.set(place.kind);
+        this.left.giveBack();
     }
 
     protected open(item: GridListItem): void {

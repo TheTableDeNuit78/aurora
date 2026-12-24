@@ -202,13 +202,22 @@ export function injectLiveTileEpg(): LiveTileEpg {
     };
 
     const load = (channels: TileChannel[]): void => {
-        if (!isOn() || !playlist()) return;
+        const account = playlist();
+        if (!isOn() || !account) return;
+        queue.enterAccount(account.id);
         const known = new Map<number, EpgItem[]>();
         const uncached: TileChannel[] = [];
         for (const channel of channels) {
-            const cached = queue.getCached(channel.xtream_id);
-            if (cached !== null) known.set(channel.xtream_id, cached);
-            else if (lacks(channel.xtream_id)) uncached.push(channel);
+            const streamId = channel.xtream_id;
+            let items = queue.getCached(streamId);
+            if (items === null && lacks(streamId)) {
+                uncached.push(channel);
+                // Direct opened again after a film: what was heard last and is
+                // still on shows in the first picture, and is asked again
+                // (5-DIRECT-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4).
+                items = queue.recall(streamId);
+            }
+            if (items) known.set(streamId, items);
         }
         show(known);
         request(uncached, channels);
@@ -227,7 +236,8 @@ export function injectLiveTileEpg(): LiveTileEpg {
     };
 
     // The minute tick (#767): an airing programme only moves its bar; a
-    // finished one is replaced from the cache, or refetched once.
+    // finished one is replaced from what was heard last, however old, and
+    // refetched once.
     const collect = (): EpgRefreshContribution | null => {
         const account = playlist();
         if (!isOn() || !account || visible.length === 0) return null;
@@ -244,15 +254,16 @@ export function injectLiveTileEpg(): LiveTileEpg {
                 continue;
             }
             const cached = queue.getCached(channel.xtream_id);
+            const replacement = pickAiringOrUpcomingEpgItem(
+                cached ?? queue.recall(channel.xtream_id) ?? [],
+                now
+            );
+            if (replacement) apply(channel.xtream_id, replacement);
             if (cached === null) {
                 stale.push(channel);
                 continue;
             }
-            const replacement = pickAiringOrUpcomingEpgItem(cached, now);
-            if (replacement) {
-                apply(channel.xtream_id, replacement);
-                continue;
-            }
+            if (replacement) continue;
             // The provider has nothing for it and said so: asked again only
             // once that answer expires.
             if (cached.length === 0) continue;

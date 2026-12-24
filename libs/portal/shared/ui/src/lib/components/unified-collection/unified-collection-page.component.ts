@@ -44,6 +44,7 @@ import {
 import {
     CollectionLoadRequest,
     CollectionMode,
+    createCollectionSources,
     UnifiedCollectionDataService,
 } from '@iptvnator/portal/shared/data-access';
 import { EmptyStateComponent } from '@iptvnator/playlist/shared/ui';
@@ -67,10 +68,7 @@ import {
     setupCollectionViewStateSync,
 } from './unified-collection-history';
 import { createCollectionModeLabels } from './unified-collection-labels';
-import {
-    createCollectionSources,
-    setupCollectionLoad,
-} from './unified-collection-load';
+import { setupCollectionLoad } from './unified-collection-load';
 import { setupHistoryClearPhoneAction } from './unified-collection-phone-bar';
 import { createCollectionRowActions } from './unified-collection-row-actions';
 import { createCollectionScopeState } from './unified-collection-scope';

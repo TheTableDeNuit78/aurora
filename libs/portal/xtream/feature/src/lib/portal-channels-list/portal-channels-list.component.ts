@@ -28,7 +28,13 @@ import { MatIcon } from '@angular/material/icon';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { EMPTY, fromEvent, merge, of, Subject, Subscription } from 'rxjs';
-import { catchError, debounceTime, filter, switchMap } from 'rxjs/operators';
+import {
+    catchError,
+    debounceTime,
+    filter,
+    switchMap,
+    tap,
+} from 'rxjs/operators';
 import {
     buildXtreamEpgMappingKey,
     EpgItem,
@@ -51,7 +57,10 @@ import {
     sortPortalChannelItems,
 } from '@iptvnator/portal/shared/util';
 import { EpgQueueService } from '@iptvnator/portal/xtream/data-access';
-import { FavoritesService } from '@iptvnator/portal/xtream/data-access';
+import {
+    FavoritesService,
+    XtreamSeenFavorites,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     liveChannelShownName,
     sinkStreamingPlatformChannels,
@@ -145,6 +154,7 @@ export class PortalChannelsListComponent implements OnDestroy {
     protected readonly seenQualityText = injectSeenQualityText();
     private readonly favoritesService = inject(FavoritesService);
     private readonly favoriteMarks = inject(XtreamFavoriteMarksService);
+    private readonly seenFavorites = inject(XtreamSeenFavorites);
     private readonly epgQueueService = inject(EpgQueueService);
     private readonly route = inject(ActivatedRoute);
     private readonly runtime = inject(RuntimeCapabilitiesService);
@@ -404,6 +414,11 @@ export class PortalChannelsListComponent implements OnDestroy {
 
         const playlist = this.xtreamStore.currentPlaylist();
         if (playlist) {
+            // The stars known already, in the list's first image
+            // (5-DIRECT-ETOILES-RETOUR-VIDES-F3); the base is read behind.
+            this.seenFavorites
+                .of(playlist.id, 'live')
+                ?.ids.forEach((id) => this.favorites.set(`live:${id}`, true));
             this.subscriptions.add(
                 merge(
                     of(null),
@@ -413,11 +428,21 @@ export class PortalChannelsListComponent implements OnDestroy {
                     )
                 )
                     .pipe(
-                        switchMap(() =>
-                            this.favoritesService
-                                .getFavorites(playlist.id)
-                                .pipe(catchError(() => EMPTY))
-                        )
+                        switchMap(() => {
+                            const stamp = this.seenFavorites.stamp();
+                            return this.favoritesService
+                                .getFavorites(playlist.id, false)
+                                .pipe(
+                                    tap((items) =>
+                                        this.seenFavorites.keepRead(
+                                            playlist.id,
+                                            items,
+                                            stamp
+                                        )
+                                    ),
+                                    catchError(() => EMPTY)
+                                );
+                        })
                     )
                     .subscribe((favorites) => {
                         this.favorites.clear();
@@ -626,13 +651,13 @@ export class PortalChannelsListComponent implements OnDestroy {
      * re-entered.
      *
      * A programme that is still on air only has its progress bar moved: no
-     * cache read, no request. Once it ends the row is re-picked from the
-     * queue's cache, and a cache holding nothing on air or upcoming is
-     * dropped so the next fetch can refill it. A finished programme is never
-     * re-applied — it would keep presenting itself as current, and the
-     * earliest-item fallback used for a first paint could even move the row
-     * backwards. What is on screen stays there until a replacement arrives,
-     * so a refreshing row never blanks out.
+     * cache read, no request. Once it ends the row is re-picked from what
+     * the queue heard last, however old, and a cache holding nothing on air
+     * or upcoming is dropped so the next fetch can refill it. A finished
+     * programme is never re-applied — it would keep presenting itself as
+     * current, and the earliest-item fallback used for a first paint could
+     * even move the row backwards. What is on screen stays there until a
+     * replacement arrives, so a refreshing row never blanks out.
      *
      * Deciding all this costs nothing but local state, so every mounted list
      * does it for itself; what it cannot do alone is ASK, which is why the
@@ -660,16 +685,16 @@ export class PortalChannelsListComponent implements OnDestroy {
             }
 
             const cached = this.epgQueueService.getCached(streamId);
+            const replacement = pickAiringOrUpcomingEpgItem(
+                cached ?? this.epgQueueService.recall(streamId) ?? [],
+                now
+            );
+            if (replacement) this.applyProgram(streamId, replacement);
             if (cached === null) {
                 staleChannels.push(channel);
                 continue;
             }
-
-            const replacement = pickAiringOrUpcomingEpgItem(cached, now);
-            if (replacement) {
-                this.applyProgram(streamId, replacement);
-                continue;
-            }
+            if (replacement) continue;
 
             if (cached.length === 0) {
                 // The provider has nothing for this channel and said so; that

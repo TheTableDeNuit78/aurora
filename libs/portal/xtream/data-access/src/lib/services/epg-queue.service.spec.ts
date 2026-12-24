@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { EpgSourceSettingsService, SettingsStore } from '@iptvnator/services';
+import { KEPT_EPG_ANSWERS_LIMIT } from './epg-kept-answers';
 import { EpgQueueService } from './epg-queue.service';
 import { XtreamApiService } from './xtream-api.service';
 import { XtreamXmltvFallbackService } from './xtream-xmltv-fallback.service';
@@ -502,6 +503,161 @@ describe('EpgQueueService', () => {
             TestBed.inject(EpgSourceSettingsService).changed$.next();
             expect(service.awaitsProvider(1)).toBe(false);
             expect(priv().xmltvPreviewByStreamId.has(1)).toBe(false);
+        });
+    });
+
+    // The lock of the cause (5-DIRECT-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4):
+    // an answer was thrown away after five minutes, and Direct opened again
+    // after a film began empty.
+    describe('an answer more than five minutes old', () => {
+        const FIVE_MINUTES = 5 * 60 * 1000 + 1;
+        let said: [number, string | undefined][];
+
+        beforeEach(async () => {
+            said = [];
+            service.epgResult$.subscribe(({ streamId, items }) =>
+                said.push([streamId, items[0]?.title])
+            );
+            fallback.getCurrentProgramsBatch.mockImplementation(
+                async (ids: string[]) =>
+                    Object.fromEntries(
+                        ids.map((id) => [id, makeEpgItem(id, 'on PC')])
+                    )
+            );
+            xtreamApi.getShortEpg.mockResolvedValue([
+                listing('Film', -15, 30),
+                listing('News', 20, 30),
+            ]);
+            await priv().fetchEpg(credentials, 1);
+            said.length = 0;
+        });
+
+        const recalled = () =>
+            service.recall(1)?.map(({ title }) => title) ?? null;
+        const row = { streamId: 1, epgChannelId: 'ch1', playlistId: 'one' };
+
+        it('still shows while a programme of it is on, its provider asked again', async () => {
+            jest.advanceTimersByTime(FIVE_MINUTES);
+            expect(service.getCached(1)).toBeNull();
+            expect(service.awaitsProvider(1)).toBe(false);
+            expect(recalled()).toEqual(['Film', 'News']);
+            expect(service.awaitsProvider(1)).toBe(true);
+
+            // Nothing between the two, then the second, then nothing.
+            jest.advanceTimersByTime(12 * 60 * 1000);
+            expect(recalled()).toBeNull();
+            jest.advanceTimersByTime(8 * 60 * 1000);
+            expect(recalled()).toEqual(['Film', 'News']);
+            jest.advanceTimersByTime(30 * 60 * 1000);
+            expect(recalled()).toBeNull();
+
+            // On at the provider clock, not at this PC's.
+            settings.resolvedEpgOffsetMinutes.mockReturnValue(60);
+            xtreamApi.getFullEpg.mockResolvedValue([
+                listing('Really on air', -75, 60),
+            ]);
+            await priv().fetchEpg(credentials, 1);
+            jest.advanceTimersByTime(FIVE_MINUTES);
+            expect(recalled()).toEqual(['Really on air']);
+        });
+
+        it('is said before this PC’s guide, until the provider answers', async () => {
+            jest.advanceTimersByTime(FIVE_MINUTES);
+            let answer!: (items: EpgItem[]) => void;
+            xtreamApi.getShortEpg.mockReturnValue(
+                new Promise<EpgItem[]>((resolve) => (answer = resolve))
+            );
+            await service.enqueue(
+                [row, { ...row, streamId: 2 }],
+                new Set([1, 2]),
+                credentials
+            );
+            expect(said).toEqual([
+                [1, 'Film'],
+                [2, 'on PC'],
+            ]);
+            answer([listing('Film, second part', -5, 30)]);
+            await runQueueFor(500);
+            expect(said.slice(2)).toContainEqual([1, 'Film, second part']);
+            expect(recalled()).toEqual(['Film, second part']);
+        });
+
+        it.each([
+            [
+                'the display offset',
+                () => settings.resolvedEpgOffsetMinutes.mockReturnValue(1),
+            ],
+            [
+                'a guide source',
+                () => TestBed.inject(EpgSourceSettingsService).changed$.next(),
+            ],
+            [
+                'a channel’s link, from any page',
+                () => TestBed.inject(EpgSourceSettingsService).edited$.next(),
+            ],
+            ['the guide of the channel', () => service.invalidate(1)],
+        ])('is forgotten when %s changes', (_, change) => {
+            jest.advanceTimersByTime(FIVE_MINUTES);
+            change();
+            expect(recalled()).toBeNull();
+        });
+
+        it('makes room, the oldest first, never for one still good', async () => {
+            await priv().fetchEpg(credentials, 2);
+            jest.advanceTimersByTime(FIVE_MINUTES);
+            // Said again: no longer the oldest.
+            await priv().fetchEpg(credentials, 1);
+            for (let id = 3; id <= KEPT_EPG_ANSWERS_LIMIT; id += 1) {
+                await priv().fetchEpg(credentials, id);
+            }
+            expect(service.recall(2)).not.toBeNull();
+            await priv().fetchEpg(credentials, 1001);
+            expect(service.recall(2)).toBeNull();
+            await priv().fetchEpg(credentials, 1002);
+            expect(service.getCached(1)).not.toBeNull();
+        });
+
+        // A stream id only means something inside its own account.
+        it('never crosses to another account, nor does what is on its way', async () => {
+            service.enterAccount('one');
+            await priv().fetchEpg(credentials, 1);
+            service.enterAccount('one');
+            expect(service.getCached(1)).not.toBeNull();
+            settings.preferUploadedEpgOverXtream.mockReturnValue(true);
+            const read = service.showFromThisPc([{ ...row, streamId: 5 }]);
+            settings.preferUploadedEpgOverXtream.mockReturnValue(false);
+            let answer!: (items: EpgItem[]) => void;
+            xtreamApi.getShortEpg.mockReturnValueOnce(
+                new Promise<EpgItem[]>((resolve) => (answer = resolve))
+            );
+            await service.enqueue([2, 3], new Set([2, 3]), credentials);
+            // On its way, and off the screen already.
+            service.forgetVisible([2]);
+
+            service.enterAccount('two');
+            settings.preferUploadedEpgOverXtream.mockReturnValue(true);
+            answer([listing('Of the first account', -15, 30)]);
+            expect((await read).size).toBe(0);
+            settings.preferUploadedEpgOverXtream.mockReturnValue(false);
+            const second = { ...credentials, username: 'second' };
+            await service.enqueue([4], new Set([4]), second);
+            await runQueueFor(1000);
+
+            expect([1, 2, 3, 5].map((id) => service.recall(id))).toEqual([
+                null,
+                null,
+                null,
+                null,
+            ]);
+            // The queue was still running for the first one.
+            expect(
+                xtreamApi.getShortEpg.mock.calls
+                    .slice(-2)
+                    .map(([account, streamId]) => [account.username, streamId])
+            ).toEqual([
+                ['user', 2],
+                ['second', 4],
+            ]);
         });
     });
 

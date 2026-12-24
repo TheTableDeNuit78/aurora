@@ -36,11 +36,7 @@ import {
     ContentCardComponent,
 } from '@iptvnator/portal/shared/ui';
 import { SearchLayoutComponent } from '@iptvnator/portal/shared/ui';
-import {
-    UnifiedFavoritesDataService,
-    UnifiedRecentDataService,
-    WorkspaceBackNavigationService,
-} from '@iptvnator/portal/shared/data-access';
+import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import {
     buildXtreamNavigationTarget,
     injectAccountSearchStart,
@@ -69,6 +65,7 @@ import { type SearchCard, type SearchExtraCard } from './search-card';
 import { injectHeldAnswer, withoutUntickedTypes } from './search-held-answer';
 import { orderedForPhone, searchPhoneGroups } from './search-phone';
 import { injectSearchOnTv } from './search-on-tv';
+import { injectSearchOriginRows } from './search-origin-rows';
 import { injectSearchPeople } from './search-people';
 import { SearchWaitComponent } from './search-wait.component';
 
@@ -238,12 +235,8 @@ export class SearchResultsComponent implements AfterViewInit {
         'depuis',
         parseSearchOrigin
     );
-    /** The favorites (or history) rows, read when opened from their page. */
-    private readonly collectionRows = signal<{
-        readonly origin: SearchOrigin;
-        readonly items: readonly UnifiedCollectionItem[];
-    } | null>(null);
-    private collectionRowsVersion = 0;
+    /** The favorites (or history) rows, when opened from their page. */
+    private readonly collectionRows = injectSearchOriginRows(this.searchOrigin);
 
     /**
      * C200 (Hugo, 29 Nov 2026 at 18:05: « ça recherche dans les 4 écrans.
@@ -622,13 +615,6 @@ export class SearchResultsComponent implements AfterViewInit {
                 this.executeSearch();
             }
         });
-
-        // C200: opened from Favoris (or Historique once Hugo says yes to
-        // Q1), its rows are read once; the term filters them on screen.
-        effect(() => {
-            const origin = this.searchOrigin();
-            untracked(() => void this.loadCollectionRows(origin));
-        });
     }
 
     /**
@@ -659,39 +645,6 @@ export class SearchResultsComponent implements AfterViewInit {
                     item.categoryId
                 )
         );
-    }
-
-    private async loadCollectionRows(
-        origin: SearchOrigin | null
-    ): Promise<void> {
-        const version = ++this.collectionRowsVersion;
-        const reader =
-            origin === 'global-favorites'
-                ? () =>
-                      this.injector
-                          .get(UnifiedFavoritesDataService)
-                          .getFavorites('all')
-                : origin === 'global-recent'
-                  ? () =>
-                        this.injector
-                            .get(UnifiedRecentDataService)
-                            .getRecentItems('all')
-                  : null;
-        if (!origin || !reader) {
-            this.collectionRows.set(null);
-            return;
-        }
-        try {
-            const items = await reader();
-            if (version === this.collectionRowsVersion) {
-                this.collectionRows.set({ origin, items });
-            }
-        } catch (error) {
-            this.logger.error('Error reading the search origin rows', error);
-            if (version === this.collectionRowsVersion) {
-                this.collectionRows.set(null);
-            }
-        }
     }
 
     /** A finished file opens as on the Downloads page (its offline sheet). */

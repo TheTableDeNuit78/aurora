@@ -322,6 +322,7 @@ describe('withFavorites', () => {
                 playlistId: 'p1',
                 type: 'movie',
                 ids: new Set(ids),
+                gone: new Set(),
             });
 
         beforeEach(() => {
@@ -520,6 +521,74 @@ describe('withFavorites', () => {
             expect(dataSource.removeFavorite).toHaveBeenCalledTimes(1);
             expect(stored).toBe(false);
             expect(store.isFavorite()).toBe(false);
+        });
+    });
+
+    // 5-FICHE-ETOILE-DE-LA-FICHE-D-AVANT-F3: opened after a favourite, a
+    // sheet showed its star lit until the base had answered twice.
+    describe('the star of a sheet opened after a favourite', () => {
+        let answer: (isFavorite: boolean) => void;
+        const seenFilms = (...ids: string[]) =>
+            TestBed.inject(XtreamSeenFavorites).keep({
+                playlistId: 'p1',
+                type: 'movie',
+                ids: new Set(ids),
+                gone: new Set(),
+            });
+
+        beforeEach(async () => {
+            dataSource.getContentByXtreamId.mockImplementation(
+                async (id: number) => ({ id })
+            );
+            dataSource.isFavorite.mockResolvedValue(true);
+            await store.checkFavoriteStatus(42, 'p1', 'movie');
+            expect(store.isFavorite()).toBe(true);
+            dataSource.isFavorite.mockImplementation(
+                () => new Promise((resolve) => (answer = resolve))
+            );
+        });
+
+        it.each([
+            ['off while nothing is known of it', null, false],
+            ['lit when the pages have read it lit', ['7'], true],
+            ['off when the pages have read it off', ['42'], false],
+        ])('is %s, and the base has the last word', async (_case, ids, lit) => {
+            if (ids) seenFilms(...ids);
+            const checking = store.checkFavoriteStatus(7, 'p1', 'movie');
+            expect(store.isFavorite()).toBe(lit);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            answer(!lit);
+            await checking;
+            expect(store.isFavorite()).toBe(!lit);
+        });
+
+        it('turns at the click when the pages have read it', async () => {
+            seenFilms('7');
+            void store.checkFavoriteStatus(7, 'p1', 'movie');
+            const toggling = store.toggleFavorite(7, 'p1', 'movie');
+            expect(store.isFavorite()).toBe(false);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            answer(true);
+            await toggling;
+            expect(dataSource.removeFavorite).toHaveBeenCalledTimes(1);
+            expect(store.isFavorite()).toBe(false);
+        });
+
+        it('leaves a click to the base while nothing is known of it', async () => {
+            void store.checkFavoriteStatus(7, 'p1', 'movie');
+            const toggling = store.toggleFavorite(7, 'p1', 'movie');
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            // Saved already: what was shown meanwhile was no answer.
+            answer(true);
+            await toggling;
+            expect(dataSource.removeFavorite).toHaveBeenCalledTimes(1);
+            expect(store.isFavorite()).toBe(false);
+        });
+
+        it('does not blink when the same title is checked again with its identity', async () => {
+            seenFilms('7');
+            void store.checkFavoriteStatus(42, 'p1', 'movie', { tmdbId: 949 });
+            expect(store.isFavorite()).toBe(true);
         });
     });
 

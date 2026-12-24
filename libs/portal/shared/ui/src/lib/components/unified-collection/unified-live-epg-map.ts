@@ -3,7 +3,10 @@ import {
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
 import { effect, inject, Signal, signal, untracked } from '@angular/core';
-import { StreamResolverService } from '@iptvnator/portal/shared/data-access';
+import {
+    KeptLiveProgramsService,
+    StreamResolverService,
+} from '@iptvnator/portal/shared/data-access';
 import {
     collectionEpgKey,
     UnifiedCollectionItem,
@@ -38,6 +41,7 @@ export function createUnifiedLiveEpgMap(options: {
     offsetMinutes: Signal<number>;
 }): UnifiedLiveEpgMap {
     const streamResolver = inject(StreamResolverService);
+    const keptPrograms = inject(KeptLiveProgramsService);
     const preferences = inject(EpgPreferencesService);
     const programs = signal<Map<string, EpgProgram | null>>(new Map());
     let requestId = 0;
@@ -53,6 +57,15 @@ export function createUnifiedLiveEpgMap(options: {
         }
         const isCurrent = () =>
             preferences.enabled() && currentRequestId === requestId;
+        // What was heard last and is still on fills the rows in their first
+        // picture (5-FAVORIS-DIRECT-EN-COURS-DES-LA-1RE-IMAGE-F4).
+        const kept = keptPrograms.onAir(
+            items,
+            epgProviderClockMs(Date.now(), untracked(options.offsetMinutes))
+        );
+        if (kept.size > 0) {
+            programs.update((shown) => new Map([...kept, ...shown]));
+        }
         void streamResolver
             .loadEpgForItems(items, (known) => {
                 if (!isCurrent()) return;

@@ -163,6 +163,14 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
         return fixture.nativeElement as HTMLElement;
     }
 
+    /** The page left, then opened again on its term: Back. */
+    function reopen(): HTMLElement {
+        fixture.destroy();
+        fixture = TestBed.createComponent(SearchResultsComponent);
+        fixture.detectChanges();
+        return fixture.nativeElement as HTMLElement;
+    }
+
     it('draws « Me prévenir quand il arrive » under « Aucun résultat », not among the filters', () => {
         const page = render();
         const block = page.querySelector('[data-test-id="search-wait"]');
@@ -396,6 +404,35 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 expect(tmdb.findPeople.mock.calls).toEqual([[TERM]]);
             });
 
+            // 5-RECHERCHE-REVENUE-TELE-ET-PHOTO-TARD-F3: come after the list,
+            // the photo pushed it down.
+            it('has them from the first image when the page opens again on their name, TMDB’s next answer the last word', async () => {
+                const KNOWN = { ...STATHAM, name: 'Zorglub Introuvable' };
+                const THEM = `Zorglub Introuvable (Snatch) + 1 cards for « ${TERM} »`;
+                tmdb.findPeople.mockResolvedValue([KNOWN]);
+                const page = render();
+                answer(page, ['Le film']);
+                expect(await pause(page, 0)).toBe(THEM);
+
+                tmdb.findPeople.mockResolvedValue([]);
+                const back = reopen();
+                expect(shown(back)).toBe(THEM);
+                // Another name is asked before anyone is shown.
+                type(back, 'zorglub introuv');
+                expect(answer(back, ['Le film'])).toBe(
+                    '1 cards for « zorglub introuv »'
+                );
+                type(back, TERM);
+                expect(answer(back, ['Le film'])).toBe(THEM);
+                expect(await pause(back)).toBe(`1 cards for « ${TERM} »`);
+
+                // TMDB turned off since: nobody.
+                tmdb.findPeople.mockResolvedValue([KNOWN]);
+                await pause(reopen(), 0);
+                tmdb.isEnabled.set(false);
+                expect(shown(reopen())).toBe(`1 cards for « ${TERM} »`);
+            });
+
             it('never pushes a list already scrolled', async () => {
                 const page = await search('jason statham', ['A', 'B']);
                 Object.defineProperty(
@@ -603,6 +640,65 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
                 await pause(page, 1);
                 expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
+            });
+
+            // 5-RECHERCHE-REVENUE-TELE-ET-PHOTO-TARD-F3: « Aucun résultat »
+            // showed first, until the guide was read again.
+            it('is there from the first image when the page opens again on its term, the guide’s next answer the last word', async () => {
+                const SAID = ['Zorglub introuvable: TF1, jusqu’à 22:05'];
+                const hit = programme(
+                    'Zorglub introuvable',
+                    at(23, 20),
+                    at(23, 22, 5),
+                    'TF1'
+                );
+                dbSearchProgrammes.mockResolvedValue([hit]);
+                const page = open(TERM);
+                expect(await pause(page, 0)).toEqual(SAID);
+
+                dbSearchProgrammes.mockRejectedValue(new Error('locked'));
+                const back = reopen();
+                expect(onTv(back)).toEqual(SAID);
+                expect(shown(back)).toBe(`alert + 0 cards for « ${TERM} »`);
+                expect(await pause(back, 0)).toEqual(SAID);
+
+                // Never for another search: a term, an account, what he hid.
+                type(back, 'zorglub');
+                answer(back, []);
+                expect(onTv(back)).toEqual([]);
+                type(back, TERM);
+                expect(onTv(back)).toEqual([]);
+                answer(back, []);
+                expect(onTv(back)).toEqual(SAID);
+                fixture.componentInstance.excludeHidden.set(true);
+                fixture.detectChanges();
+                expect(onTv(back)).toEqual([]);
+                const store = TestBed.inject(
+                    XtreamStore
+                ) as unknown as MockXtreamStore;
+                store.playlistId.set('p2');
+                expect(onTv(reopen())).toEqual([]);
+                store.playlistId.set('p1');
+                expect(onTv(reopen())).toEqual(SAID);
+
+                // Over since, gone from the guide, or no guide any more.
+                jest.setSystemTime(Date.parse(at(23, 22, 6)));
+                expect(onTv(reopen())).toEqual([]);
+                jest.setSystemTime(NOW);
+                TestBed.inject(EpgPreferencesService).beginLoad();
+                expect(onTv(reopen())).toEqual([]);
+            });
+
+            it('goes at the next answer of the guide that no longer has it', async () => {
+                dbSearchProgrammes.mockResolvedValue([
+                    programme(TERM, at(23, 20), at(23, 22, 5), 'TF1'),
+                ]);
+                await pause(open(TERM), 0);
+                dbSearchProgrammes.mockResolvedValue([]);
+                const back = reopen();
+                expect(onTv(back)).toHaveLength(1);
+                expect(await pause(back, 0)).toEqual([]);
+                expect(onTv(reopen())).toEqual([]);
             });
 
             it('keeps from letter to letter what still holds the term, and asks again without what he hid', async () => {

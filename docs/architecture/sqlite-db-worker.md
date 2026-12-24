@@ -153,7 +153,8 @@ worker of the same bundle, gone once it answers
 (`DB_CHECK_OPERATIONS`), the choices of the titles to listen to and of the
 files to read, the sites the logos and posters come from
 (`services/moved-pictures.ts`), the catalog the PC puts on its server for the
-phone, and the titles heard read back from Firebase (`DB_LONG_READ_OPERATIONS`).
+phone, the titles whose French names are asked of TMDB, and the titles heard
+read back from Firebase (`DB_LONG_READ_OPERATIONS`).
 That catalog (`DB_PHONE_CATALOG`) comes back as text, in pieces whose memory is
 handed over: no row is copied, or rebuilt, in the main process.
 `DB_READ_BACK_HEARD` writes up to 100,000 rows: by short IMMEDIATE transactions

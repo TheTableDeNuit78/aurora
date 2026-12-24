@@ -57,9 +57,13 @@ class TilesHostComponent {
 
 describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88 A)', () => {
     let cache: Map<number, EpgItem[]>;
+    /** The answers too old to be one. */
+    let old: Map<number, EpgItem[]>;
     let results: Subject<{ streamId: number; items: EpgItem[] }>;
     let queue: {
+        enterAccount: jest.Mock;
         getCached: jest.Mock;
+        recall: jest.Mock;
         showFromThisPc: jest.Mock;
         awaitsProvider: jest.Mock;
         enqueue: jest.Mock;
@@ -128,8 +132,11 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         jest.spyOn(Date, 'now').mockImplementation(() => now);
         cache = new Map();
         results = new Subject();
+        old = new Map();
         queue = {
+            enterAccount: jest.fn(),
             getCached: jest.fn((id: number) => cache.get(id) ?? null),
+            recall: jest.fn((id: number) => old.get(id) ?? null),
             showFromThisPc: jest.fn().mockResolvedValue(new Map()),
             awaitsProvider: jest.fn().mockReturnValue(false),
             enqueue: jest.fn().mockResolvedValue(undefined),
@@ -166,6 +173,34 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
             entries.map((entry: { streamId: number }) => entry.streamId)
         ).toEqual([102]);
         expect([...onScreen]).toEqual([101, 102]);
+    });
+
+    // The lock of the cause (5-DIRECT-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4):
+    // Direct opened again after a film began empty, then filled.
+    it('opens on what was heard last, however old, and asks for it all the same', () => {
+        old.set(101, [JOURNAL, FILM]);
+        const { epg } = create();
+        epg.onVisible([tile(101), tile(102)]);
+        expect(titles(epg)).toEqual({ '101': 'Le Journal' });
+        expect(
+            queue.enqueue.mock.calls[0][0].map(
+                (entry: { streamId: number }) => entry.streamId
+            )
+        ).toEqual([101, 102]);
+
+        // Its programme still on: neither read nor asked for again.
+        queue.recall.mockClear();
+        epg.onVisible([tile(101)]);
+        expect(queue.recall).not.toHaveBeenCalled();
+        expect(queue.enqueue).toHaveBeenCalledTimes(1);
+
+        // 20:45: the next one is there on the minute, and is asked for.
+        now = BASE + 45 * 60_000;
+        const contribution = collect?.();
+        expect(titles(epg)).toEqual({ '101': 'Le Film' });
+        expect(
+            contribution?.staleEntries.map((entry) => entry.streamId)
+        ).toEqual([101]);
     });
 
     it('puts the answer on its tile, and never walks a tile back to a finished programme', () => {
@@ -253,9 +288,11 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         cache.set(101, [FILM]);
         epg.onVisible([tile(101)]);
         expect(titles(epg)).toEqual({ '101': 'Le Film' });
+        // The queue drops the first account's answers (its own spec).
+        queue.enterAccount.mockImplementation(() => cache.clear());
         playlist.set({ ...playlist(), id: 'compte-2' });
-        cache.clear();
         TestBed.tick();
+        expect(queue.enterAccount).toHaveBeenLastCalledWith('compte-2');
         expect(titles(epg)).toEqual({});
     });
 
@@ -330,6 +367,7 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
             cache.set(101, [JOURNAL]);
             const { epg } = create();
             epg.onPassing([tile(101), tile(102), tile(103)]);
+            expect(queue.enterAccount).toHaveBeenCalledWith('compte-1');
             expect(titles(epg)).toEqual({ '101': 'Le Journal' });
             expect(reads.map(({ ids }) => ids)).toEqual([[102, 103]]);
 

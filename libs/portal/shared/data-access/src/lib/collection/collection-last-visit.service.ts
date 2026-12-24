@@ -35,6 +35,7 @@ export interface CollectionVisit {
 @Injectable({ providedIn: 'root' })
 export class CollectionLastVisitService {
     private readonly visits = new Map<string, CollectionVisit>();
+    private readonly latest = new Map<CollectionWriteKind, CollectionVisit>();
     private told = 0;
 
     constructor() {
@@ -55,16 +56,46 @@ export class CollectionLastVisitService {
     }
 
     read(key: CollectionVisitKey, stamp: string): CollectionVisit | null {
-        const visit = this.visits.get(visitId(key));
-        // An empty list proves nothing: a source may just have been unreadable.
-        return visit?.stamp === stamp && visit.items.length > 0 ? visit : null;
+        return stillTrue(this.visits.get(visitId(key)), stamp);
+    }
+
+    /**
+     * What the page showed last, for the search opened from it: every
+     * account's rows when they are known, else the list it was on. With an
+     * account open, the page opens on that account's alone
+     * (global-collection-route.component.ts).
+     */
+    lastShown(
+        mode: CollectionWriteKind,
+        stamp: string
+    ): CollectionVisit | null {
+        return (
+            this.read({ mode, scope: 'all' }, stamp) ??
+            stillTrue(this.latest.get(mode), stamp)
+        );
     }
 
     keep(key: CollectionVisitKey, visit: CollectionVisit): void {
         this.visits.set(visitId(key), visit);
+        this.latest.set(key.mode, visit);
     }
 }
 
+/** An empty list proves nothing: a source may just have been unreadable. */
+function stillTrue(
+    visit: CollectionVisit | undefined,
+    stamp: string
+): CollectionVisit | null {
+    return visit?.stamp === stamp && visit.items.length > 0 ? visit : null;
+}
+
+/**
+ * Every account's list is the same one whichever account is open: the page
+ * names that account all the same, and the search reads the list without it
+ * (5-RECHERCHE-GROUPE-FAVORIS-DES-LA-1RE-IMAGE-F3).
+ */
 function visitId(key: CollectionVisitKey): string {
-    return [key.mode, key.scope, key.playlistId, key.portalType].join('|');
+    return key.scope === 'all'
+        ? `${key.mode}|all`
+        : [key.mode, key.scope, key.playlistId, key.portalType].join('|');
 }

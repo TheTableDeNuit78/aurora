@@ -28,7 +28,9 @@ describe('PortalChannelsListComponent — its gestures', () => {
     const currentPlaylist = signal<unknown>(null);
     const epgQueueService = {
         epgResult$: NEVER,
+        enterAccount: jest.fn(),
         getCached: jest.fn().mockReturnValue(null),
+        recall: jest.fn().mockReturnValue(null),
         showFromThisPc: jest.fn().mockResolvedValue(new Map()),
         awaitsProvider: jest.fn().mockReturnValue(false),
         enqueue: jest.fn().mockResolvedValue(undefined),
@@ -204,6 +206,7 @@ describe('PortalChannelsListComponent — its gestures', () => {
         afterEach(() => {
             jest.useRealTimers();
             epgQueueService.getCached.mockReturnValue(null);
+            epgQueueService.recall.mockReturnValue(null);
             epgQueueService.awaitsProvider.mockReturnValue(false);
             epgQueueService.showFromThisPc.mockResolvedValue(new Map());
         });
@@ -270,12 +273,26 @@ describe('PortalChannelsListComponent — its gestures', () => {
             epgQueueService.getCached.mockImplementation((id: number) =>
                 id === 1 ? [onAir('1 kept')] : null
             );
+            // Too old to be an answer, and still on
+            // (5-DIRECT-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4).
+            epgQueueService.recall.mockImplementation((id: number) =>
+                id === 2 ? [onAir('2 heard')] : null
+            );
             selectedChannels.set(channels(1, 60));
             await draw();
-            expect((await titles())[0]).toBe('1 kept');
+            expect((await titles()).slice(0, 3)).toEqual([
+                '1 kept',
+                '2 heard',
+                null,
+            ]);
+            expect(epgQueueService.enterAccount).toHaveBeenCalledWith(
+                'playlist-1'
+            );
             expect(reads).toHaveLength(1);
             expect(reads[0].ids).not.toContain(1);
+            // This PC stands in when its provider has nothing to say any more.
             expect(reads[0].ids).toContain(2);
+            expect(reads[0].ids).toContain(3);
 
             // The list moves on while that read runs.
             scroll(21, 24);
@@ -358,7 +375,22 @@ describe('PortalChannelsListComponent — its gestures', () => {
             scroll(1, 2);
             expect(await titles()).toEqual(['Next', 'Next']);
 
+            // On the minute, from an answer too old to be one, which is asked
+            // for again.
             epgQueueService.getCached.mockReturnValue(null);
+            epgQueueService.recall.mockImplementation(() => [onAir('Later')]);
+            jest.advanceTimersByTime(29 * 60_000);
+            expect(await titles()).toEqual(['Next', 'Next']);
+            jest.advanceTimersByTime(2 * 60_000);
+            expect(await titles()).toEqual(['Later', 'Later']);
+            expect(asked().slice(-1)).toEqual([
+                [
+                    [1, 2],
+                    [1, 2],
+                ],
+            ]);
+
+            epgQueueService.recall.mockReturnValue(null);
             scroll(31, 32);
             currentPlaylist.set({ id: 'playlist-2' });
             await reads[0].answer([31, 32]);
