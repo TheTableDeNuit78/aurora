@@ -412,6 +412,9 @@
             "ERROR_PASSWORD_TIMEOUT": "Firebase does not answer: nothing changed, your current password still works.",
             "ERROR_UNKNOWN": "That did not work: try again."
         },
+        "CARD_GAMES": "While you play",
+        "WAIT_DURING_GAMES": "Wait until your games are over",
+        "WAIT_DURING_GAMES_DESCRIPTION": "While you play, your downloads pause, then go on by themselves once the game is over; the update of your accounts and of your guide waits too.",
         "PORTAL_CONNECTIONS": "Portal connections",
         "PORTAL_CONNECTIVITY_GUARD": "Pause requests to unavailable portals",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "After repeated connection failures, pause new account requests for 30 seconds. Try disabling this if a portal becomes unavailable intermittently. Applies after saving, without restarting.",
@@ -2106,6 +2109,7 @@
             "NOT_FOUND": "Your provider cannot find this file. Try again later.",
             "NOT_A_FILM": "Your provider sent a message instead of the video. Check your account, then try again.",
             "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
+            "GAME_RUNNING": "You are playing: it will start once your game is over.",
             "ACCOUNT_IN_USE": "Your account is in use, or still counts what you played last (some 5 min). It starts on its own.",
             "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
         },

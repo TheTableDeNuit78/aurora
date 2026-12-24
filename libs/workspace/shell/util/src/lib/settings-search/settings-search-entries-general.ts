@@ -93,6 +93,24 @@ export const GENERAL_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         ],
     },
     {
+        // Idea 148.
+        id: 'wait-during-games',
+        section: 'general',
+        labelKey: 'SETTINGS.WAIT_DURING_GAMES',
+        descriptionKey: 'SETTINGS.WAIT_DURING_GAMES_DESCRIPTION',
+        keywords: [
+            'game',
+            'play',
+            'download',
+            'pause',
+            'jeu',
+            'partie',
+            'jouer',
+            'téléchargement',
+        ],
+        requires: ['wait-during-games'],
+    },
+    {
         id: 'portal-connectivity-guard',
         section: 'general',
         labelKey: 'SETTINGS.PORTAL_CONNECTIVITY_GUARD',

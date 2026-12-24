@@ -1,6 +1,9 @@
 jest.setTimeout(20_000);
 
 import { PassThrough } from 'node:stream';
+import type { SQL } from 'drizzle-orm';
+import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
+import { FILM_LET_GO_MS } from '../../services/local-film/film-watched';
 import {
     canDownloadYield,
     requestDownloadPause,
@@ -81,18 +84,19 @@ async function loadRuntime(options: {
     taken?: () => number | null;
     /** The status that refuses a film's file. */
     refuses?: (url: string) => number | null;
-    /** A download's row is written. */
-    writes?: (row: Record<string, unknown>) => void;
+    /** A download's row is written; `rows` finds which. */
+    writes?: (row: Record<string, unknown>, rows: SQL) => void;
     /** How many rows a write found; without it, the database says nothing. */
     found?: (row: Record<string, unknown>) => number;
 }) {
     jest.resetModules();
     const set = jest.fn<{ where: jest.Mock }, [Record<string, unknown>]>(
-        (row) => {
-            options.writes?.(row);
-            const said = options.found && { changes: options.found(row) };
-            return { where: jest.fn().mockResolvedValue(said) };
-        }
+        (row) => ({
+            where: jest.fn(async (rows: SQL) => {
+                options.writes?.(row, rows);
+                return options.found && { changes: options.found(row) };
+            }),
+        })
     );
     const db = { update: jest.fn(() => ({ set })) };
     const partialSizes = new Map<string, number>();
@@ -759,6 +763,228 @@ describe('a download waits while somebody has its account’s place', () => {
         runtime.enqueueDownload(film(43));
         await waitUntil(() => urls().length === 2);
         expect(urls()[1]).toBe(film(43).url);
+    });
+});
+
+// Idea 148, « Pendant un jeu, Aurora se fait oublier ».
+describe('the downloads wait while he plays a game', () => {
+    let quiet: jest.SpyInstance[];
+    beforeEach(() => {
+        quiet = (['error', 'warn'] as const).map((level) =>
+            jest.spyOn(console, level).mockImplementation(() => undefined)
+        );
+    });
+    // Nothing a case started outlives it (see stopEverythingLeft).
+    afterEach(async () => {
+        const after = await stopEverythingLeft();
+        quiet.forEach((spy) => spy.mockRestore());
+        expect(after).toEqual({ armedWatchdogs: 0, leftInRuntime: [] });
+    });
+
+    async function withGames(
+        options: Partial<Parameters<typeof loadRuntime>[0]> = {}
+    ) {
+        /** The rows' word, written alone, and what finds them. */
+        const words: { word: unknown; rows: unknown[] }[] = [];
+        const dialect = new SQLiteSyncDialect();
+        const loaded = await loadRuntime({
+            headers: RESUMABLE,
+            queueOrder: async () => [],
+            writes: (row, rows) => {
+                if (Object.keys(row).sort().join() !== 'errorMessage,updatedAt')
+                    return;
+                words.push({
+                    word: row['errorMessage'],
+                    rows: dialect.sqlToQuery(rows).params,
+                });
+            },
+            ...options,
+        });
+        const game = await import('./download-game');
+        const { noteFilmWatched } =
+            await import('../../services/local-film/film-watched');
+        let runs = false;
+        game.askGameBeforeStarting(async () => runs);
+        /** As `game-mode.ts` tells it: at each look, then at the end. */
+        const look = (now: boolean) => {
+            runs = now;
+            loaded.runtime.holdDownloads(now);
+        };
+        return { ...loaded, ...game, look, noteFilmWatched, words };
+    }
+
+    it('starts none, says why on each row, then goes on in the queue’s order', async () => {
+        const { look, runtime, statuses, urls, WAITS_FOR_GAME, words } =
+            await withGames({ queueOrder: async () => [44, 43] });
+        look(true);
+        runtime.enqueueDownload(task(43, 'arrived-first'));
+        runtime.enqueueDownload(task(44, 'put-before'));
+        await waitUntil(() => words.length > 0);
+        await settle();
+        expect(urls()).toEqual([]);
+        // They stay queued; one paused meanwhile keeps its own word.
+        expect(statuses()).toEqual([]);
+        expect(words[0]).toEqual({
+            word: WAITS_FOR_GAME,
+            rows: [43, 44, 'queued'],
+        });
+
+        words.length = 0;
+        look(false);
+        await waitUntil(() => urls().length === 1);
+        expect(urls()).toEqual(['https://example.test/put-before.mp4']);
+        expect(words).toEqual([{ word: null, rows: [WAITS_FOR_GAME] }]);
+    });
+
+    it('the running one steps aside, says why, then resumes with Range', async () => {
+        const {
+            look,
+            partialSizes,
+            requestWithValidatedRedirects,
+            runtime,
+            statuses,
+            urls,
+            WAITS_FOR_GAME,
+            words,
+        } = await withGames();
+        runtime.enqueueDownload(task(42, 'running'));
+        await waitUntil(() => urls().length === 1);
+        partialSizes.set('/downloads/running.mp4', 25);
+
+        look(true);
+        await waitUntil(() => words.length > 0);
+        await settle();
+        expect(statuses()).toContain('queued');
+        expect(statuses()).not.toContain('paused');
+        expect(words[0]).toEqual({
+            word: WAITS_FOR_GAME,
+            rows: [42, 'queued'],
+        });
+        expect(urls()).toHaveLength(1);
+
+        look(false);
+        await waitUntil(() => urls().length === 2);
+        expect(requestWithValidatedRedirects.mock.calls[1][1]).toEqual(
+            expect.objectContaining({
+                headers: expect.objectContaining({ Range: 'bytes=25-' }),
+            })
+        );
+    });
+
+    it('one whose server had not answered steps aside at the next look', async () => {
+        const { look, requestWithValidatedRedirects, runtime, statuses, urls } =
+            await withGames();
+        let answer: () => void = () => undefined;
+        requestWithValidatedRedirects.mockImplementationOnce(
+            async (_url, { signal }) => {
+                await new Promise<void>((resolve) => (answer = resolve));
+                const stream = new PassThrough();
+                signal?.addEventListener('abort', () => {
+                    stream.destroy(new Error('aborted'));
+                });
+                return { data: stream, headers: RESUMABLE, status: 200 };
+            }
+        );
+        runtime.enqueueDownload(task(42, 'running'));
+        await waitUntil(() => urls().length === 1);
+        look(true);
+        answer();
+        await settle();
+        expect(statuses()).not.toContain('queued');
+
+        look(true);
+        await waitUntil(() => statuses().includes('queued'));
+    });
+
+    it('one that would start over goes on to its end, and the next one waits', async () => {
+        const { look, runtime, statuses, streams, urls } = await withGames({
+            headers: { 'content-length': '100' },
+        });
+        runtime.enqueueDownload(task(42, 'running'));
+        await waitUntil(() => urls().length === 1);
+        runtime.enqueueDownload(task(43, 'next'));
+        look(true);
+        await settle();
+        expect(streams[0].destroyed).toBe(false);
+        expect(statuses()).not.toContain('queued');
+
+        await runtime.pauseDownload(42);
+        await settle();
+        expect(urls()).toHaveLength(1);
+    });
+
+    it('the one he puts first starts and goes on, for this game only', async () => {
+        const { look, runtime, startDuringGame, statuses, urls } =
+            await withGames();
+        look(true);
+        runtime.enqueueDownload(task(42, 'waits'));
+        runtime.enqueueDownload(task(43, 'put-first'));
+        await settle();
+        expect(urls()).toEqual([]);
+
+        await startDuringGame(43);
+        expect(runtime.yieldActiveDownloadTo(43)).toEqual({
+            activeId: null,
+            yielded: false,
+        });
+        await waitUntil(() => urls().length === 1);
+        expect(urls()).toEqual(['https://example.test/put-first.mp4']);
+        look(true);
+        await settle();
+        expect(statuses()).not.toContain('queued');
+
+        // Put first without a game: nothing to remember for the next one.
+        look(false);
+        await settle();
+        await startDuringGame(43);
+        look(true);
+        await waitUntil(() => statuses().includes('queued'));
+        await settle();
+        expect(urls()).toHaveLength(1);
+    });
+
+    it('the film he watches meanwhile goes on; let go for thirty seconds, it steps aside; watched again, it comes back', async () => {
+        const { look, noteFilmWatched, runtime, statuses, urls } =
+            await withGames();
+        runtime.enqueueDownload(task(42, 'running'));
+        await waitUntil(() => urls().length === 1);
+        const letGo = noteFilmWatched('/downloads/running.mp4');
+        look(true);
+        // A jump: its answer closes, another one opens.
+        letGo();
+        look(true);
+        await settle();
+        expect(statuses()).not.toContain('queued');
+
+        const now = jest.spyOn(Date, 'now');
+        try {
+            now.mockReturnValue(Date.now() + FILM_LET_GO_MS);
+            look(true);
+            await waitUntil(() => statuses().includes('queued'));
+            await settle();
+            look(true);
+            await settle();
+            expect(urls()).toHaveLength(1);
+
+            noteFilmWatched('/downloads/running.mp4');
+            look(true);
+            await waitUntil(() => urls().length === 2);
+        } finally {
+            now.mockRestore();
+        }
+    });
+
+    it('a pause asked while it waits wins: it does not start at the end', async () => {
+        const { look, runtime, statuses, urls, words } = await withGames();
+        look(true);
+        runtime.enqueueDownload(task(42, 'waits'));
+        await waitUntil(() => words.length > 0);
+        await expect(runtime.pauseDownload(42)).resolves.toBe(true);
+
+        look(false);
+        await settle();
+        expect(urls()).toEqual([]);
+        expect(statuses()).toEqual(['paused']);
     });
 });
 
