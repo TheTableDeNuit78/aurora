@@ -1,157 +1,87 @@
 {
- "source": "4dadc4a938f4ed4bbfd7c2543cbe191cd57265b4",
+ "source": "3d5d7378fe1c7958791c96f1424fb7e1e5c77f39",
  "lots": [
   "commit",
-  "survol.json",
-  "survol-ecran.json"
+  "run-speed-locks.test.cjs",
+  "fausses.cjs"
  ],
  "base": "a76ffa3d659fed93d3e3c02b62a64ba2019556df",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "films-sous-la-souris.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-home-star.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "survol-ecran-sans-marque",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "nom": "à la molette, chaque affiche qui passe sous la souris bouge, comme avant",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-    "de": 559,
-    "a": 560
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/entrance-first-frame.spec.ts",
-   "apps/web/src/aurora-violet-words.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts",
-   "libs/portal/shared/ui/src/lib/styles/skeleton-list-option.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [
    {
-    "id": "survol-jamais-otee",
+    "id": "molette-plafond-1",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "marks the box that scrolls, and it alone, until it rests",
-    "dit": "la marque reste après la molette : plus jamais un mouvement de survol"
+    "tombe": "the wheel's part: Movies then Series, down a list that grows then back up",
+    "dit": "Séries oubliée : sa molette ne se mesure plus"
    },
    {
-    "id": "survol-trop-tot",
+    "id": "molette-plafond-2",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "marks the box that scrolls, and it alone, until it rests",
-    "dit": "la marque s’ôte pendant que la liste défile encore"
+    "tombe": "the wheel's part: Movies then Series, down a list that grows then back up",
+    "dit": "le temps perdu pour tout le trajet, pas pour 1 000 px"
    },
    {
-    "id": "survol-dans-angular",
+    "id": "molette-plafond-3",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "marks the box that scrolls, and it alone, until it rests",
-    "dit": "chaque image de la molette refait toute la coquille"
+    "tombe": "the wheel's part: Movies then Series, down a list that grows then back up",
+    "dit": "la descente s’arrête à la fin que la liste a au départ"
    },
    {
-    "id": "survol-telephone",
+    "id": "molette-plafond-4",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "marks nothing where nothing hovers (a phone), nor once its owner is gone",
-    "dit": "le téléphone marque ses listes pour rien"
+    "tombe": "the wheel's part: Movies then Series, down a list that grows then back up",
+    "dit": "la molette jouée d’office avec les autres gestes"
    },
    {
-    "id": "survol-ecoute-encore",
+    "id": "molette-plafond-5",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "marks nothing where nothing hovers (a phone), nor once its owner is gone",
-    "dit": "l’écoute survit à la coquille"
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "le verrou de la molette tombe, et le rejeu dit quand même « tout tient »"
    },
    {
-    "id": "survol-feuille-1",
+    "id": "molette-plafond-6",
     "specs": [
-     "apps/web/src/app/entrance-first-frame.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "lights at once while its list scrolls: Films, Series, Direct",
-    "dit": "la grille : le cadre de l’affiche oublié"
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "la molette jugée sur les plafonds d’une autre partie"
    },
    {
-    "id": "survol-feuille-2",
+    "id": "molette-plafond-7",
     "specs": [
-     "apps/web/src/app/entrance-first-frame.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "lights at once while its list scrolls: Films, Series, Direct",
-    "dit": "la mosaïque du Direct oubliée"
-   },
-   {
-    "id": "survol-feuille-3",
-    "specs": [
-     "apps/web/src/app/entrance-first-frame.spec.ts"
-    ],
-    "tombe": "lights at once while its list scrolls: Favourites, search",
-    "dit": "la jaquette : son voile oublié"
-   },
-   {
-    "id": "survol-feuille-4",
-    "specs": [
-     "apps/web/src/app/entrance-first-frame.spec.ts"
-    ],
-    "tombe": "lights at once while its list scrolls: the home page",
-    "dit": "l’Accueil : la rangée qui glisse oubliée"
-   },
-   {
-    "id": "survol-feuille-5",
-    "specs": [
-     "apps/web/src/app/entrance-first-frame.spec.ts"
-    ],
-    "tombe": "lights at once while its list scrolls: Films, Series, Direct",
-    "dit": "l’étoile de la grille : l’arrêt trop léger"
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "les gestes demandés n’arrivent pas à la sonde : toute la suite des listes se joue"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "apps/electron-backend-e2e/src/card-hover.helpers.ts",
-   "apps/web/src/app/entrance-first-frame.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss",
-   "libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
+   "tools/aurora-speed/f4-passages.sh",
+   "tools/aurora-speed/gestures-f4/gestes-lecture/dans-la-page.cjs",
+   "tools/aurora-speed/gestures-f4/gestes-lecture/serveur.cjs",
+   "tools/aurora-speed/gestures-f4/gestes-lecture/sonde.cjs",
+   "tools/aurora-speed/gestures-f4/gestes-place/dans-la-page.cjs",
+   "tools/aurora-speed/gestures-f4/gestes-place/serveur.cjs",
+   "tools/aurora-speed/gestures-f4/gestes-place/sonde.cjs",
+   "tools/aurora-speed/measure-listes.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ]
  }
 }

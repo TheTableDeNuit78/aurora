@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
+index 1eb636f57..4c1f07917 100644
+--- a/tools/aurora-speed/measure-listes.cjs
++++ b/tools/aurora-speed/measure-listes.cjs
+@@ -892,7 +892,7 @@ function direImages({ geste, par }) {
+                 perdu: Math.round(perdu),
+                 // Le même pour 1 000 px : deux passages qui n'ont pas défilé d'autant se comparent
+                 perdu1000: parcouru
+-                    ? Math.round((perdu * 1000) / parcouru)
++                    ? Math.round(perdu)
+                     : null,
+                 travail: s.longues,
+                 vides: s.vides,

@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index f45283b60..ed953d3aa 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -311,7 +311,7 @@ fi
+ # 2026): down a list never seen, then back up the same cards, the mouse over them — the ms its frames lose for 1 000 px. What the
+ # animations cost is a lock of its own: a card's hover, played on each card that passes, shows nowhere else.
+ if wanted molette; then
+-    GESTES='^films-categories-tri-(ouvrir|choisir)$|^(films|series)-molette-(descente|remontee)$' probe_part molette measure-listes.cjs molette-ceilings-f8.json
++    GESTES='^films-categories-tri-(ouvrir|choisir)$|^films-molette-(descente|remontee)$' probe_part molette measure-listes.cjs molette-ceilings-f8.json
+     molette=$?
+ fi
+ # Direct's and the TV guide's gestures (window 5's 5-DIRECT-F5 and 5-GUIDE-F5, 22 Dec 2026): sort, fold, open the guide, search it. A

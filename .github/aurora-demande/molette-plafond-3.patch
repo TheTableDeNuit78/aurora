@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
+index 1eb636f57..c80bce22d 100644
+--- a/tools/aurora-speed/measure-listes.cjs
++++ b/tools/aurora-speed/measure-listes.cjs
+@@ -824,7 +824,7 @@ function suivreImages({ geste, sur, glisse, sens, cartes, par, suit }) {
+                         : Math.min(
+                               (cartes / colonnes) * rangee,
+                               // « suit » : la liste s'allonge en route, sa fin d'à présent ne borne rien
+-                              sens < 0 ? y : suit ? Infinity : reste - y
++                              sens < 0 ? y : reste - y
+                           );
+                 s.voulu = Math.round(voulu);
+                 pret({

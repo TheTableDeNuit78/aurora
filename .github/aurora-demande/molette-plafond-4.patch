@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
+index 1eb636f57..3b637009a 100644
+--- a/tools/aurora-speed/measure-listes.cjs
++++ b/tools/aurora-speed/measure-listes.cjs
+@@ -413,7 +413,7 @@ const TOUT = [
+ ];
+ /** Les gestes voulus, et les seuls « aller » suivis d'un geste gardé. */
+ function garder(suite, motif) {
+-    if (!motif) return suite.filter((e) => !e.glisse);
++    if (!motif) return suite;
+     const voulus = suite.filter(
+         (e) => !e.geste || new RegExp(motif).test(e.geste)
+     );

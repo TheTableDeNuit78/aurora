@@ -1,534 +1,273 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts b/apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts
-index 9f602710..0e78a18d 100644
---- a/apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts
-@@ -9,12 +9,7 @@ import {
-     test,
-     waitForXtreamWorkspaceReady,
- } from './electron-test-fixtures';
--import {
--    brightestPoint,
--    frameLines,
--    hoveredCard,
--    motionsUnderTheWheel,
--} from './card-hover.helpers';
-+import { brightestPoint, frameLines, hoveredCard } from './card-hover.helpers';
- import {
-     holdIpcChannel,
-     launchElectronWithChannelHolds,
-@@ -543,29 +538,6 @@ test.describe("Films as the old Aurora's", () => {
-             expect(frame.side).toBeGreaterThan(100);
-             expect(frame.top).toBeGreaterThan(frame.side * 0.9);
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index f45283b60..2ec88e894 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -13,7 +13,7 @@
+ # 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
+ # Nouveautés at its end). One heavy command at a time.
+ # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
+-# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, fiches, fiches-rouvertes, places, lecture, listes, molette, direct, direct-abord, hors-accueil, chaine, defile, programmes, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
++# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, fiches, fiches-rouvertes, direct, direct-abord, hors-accueil, chaine, defile, programmes, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
+ # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
+ # Usage: bash tools/aurora-speed/run-speed-locks.sh [--parties=<a,b,…>] [exe dir] [name]   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-<name>/
+ # Exit: check-speed-locks.mjs's (0 pass, 1 a lock fell, 3 machine loaded or the window changed between passes: run again), on the screens then on Series first, else the sound's when the screens held (1 a
+@@ -23,7 +23,7 @@
+ # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
+ # (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
+ set -u
+-ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,fiches,fiches-rouvertes,places,lecture,listes,molette,direct,direct-abord,hors-accueil,chaine,defile,programmes,chargement,noms,moteur,base,ouverture
++ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,fiches,fiches-rouvertes,direct,direct-abord,hors-accueil,chaine,defile,programmes,chargement,noms,moteur,base,ouverture
+ PARTS=$ALL_PARTS
+ case "${1:-}" in
+     --parties=*)
+@@ -51,7 +51,7 @@ mkdir -p "$OUT"
+ export PASS_MALGRE=1
+ echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
+ failed=0
+-code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 fiches=0 rouvertes=0 places=0 lecture=0 listes=0 molette=0 direct=0 abord=0 hors=0 chaine=0 defile=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
++code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 fiches=0 rouvertes=0 direct=0 abord=0 hors=0 chaine=0 defile=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
+ if wanted ecrans; then
+     for n in 1 2 3; do
+         bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
+@@ -282,38 +282,6 @@ elif wanted fiches-rouvertes; then
+         tee "$OUT/fiches-rouvertes.txt"
+     rouvertes=${PIPESTATUS[0]}
+ fi
+-# What is first shown out of its place (window 7's 5-ACCUEIL-RANGEE-DEBUT-1RE-IMAGE-F7 and 5-GUIDE-DIRECT-PLACE-1RE-IMAGE-F7, 22 Dec 2026): the ms to
+-# its right place, and the frames painted before. Between 23:15 and 0:25 it waits: the guide's day changes at midnight.
+-if wanted places && [ ! -f "$HERE/places-ceilings-f4.json" ]; then
+-    echo "partie places : pas encore de plafonds (places-ceilings-f4.json) — rien mesuré"
+-elif wanted places; then
+-    bash "$HERE/f4-passages.sh" places "$OUT" "$EXE" || failed=1
+-    node "$HERE/check-speed-locks.mjs" "$OUT/places-normal" "$OUT/places-reduit" "$HERE/places-ceilings-f4.json" |
+-        tee "$OUT/places.txt"
+-    places=${PIPESTATUS[0]}
+-fi
+-# Resume, the episodes, an account that loads (window 4, 22 Dec 2026): from the gesture to the picture, on this PC's film.
+-if wanted lecture && [ ! -f "$HERE/lecture-ceilings-f4.json" ]; then
+-    echo "partie lecture : pas encore de plafonds (lecture-ceilings-f4.json) — rien mesuré"
+-elif wanted lecture; then
+-    bash "$HERE/f4-passages.sh" lecture "$OUT" "$EXE" || failed=1
+-    node "$HERE/check-speed-locks.mjs" "$OUT/lecture-normal" "$OUT/lecture-reduit" "$HERE/lecture-ceilings-f4.json" |
+-        tee "$OUT/lecture.txt"
+-    lecture=${PIPESTATUS[0]}
+-fi
+-# A list's gestures (window 3's 5-FILMS-F3, 5-SERIES-F3 and 5-RECHERCHE-FILTRES-F3, 22 Dec 2026): a category, a sort, a filter, a letter, the next
+-# cards, a sheet left — from the gesture to what it changes on the screen, in the exe. A pass: about 1 min 45.
+-if wanted listes; then
+-    probe_part listes measure-listes.cjs listes-ceilings-f3.json
+-    listes=$?
+-fi
+-# The wheel over the cards of Movies and Series (window 8's 5-CARTES-FLOU-SOUS-FOND-PLEIN-F8 and 5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8, 25 Dec
+-# 2026): down a list never seen, then back up the same cards, the mouse over them — the ms its frames lose for 1 000 px. What the
+-# animations cost is a lock of its own: a card's hover, played on each card that passes, shows nowhere else.
+-if wanted molette; then
+-    GESTES='^films-categories-tri-(ouvrir|choisir)$|^(films|series)-molette-(descente|remontee)$' probe_part molette measure-listes.cjs molette-ceilings-f8.json
+-    molette=$?
+-fi
+ # Direct's and the TV guide's gestures (window 5's 5-DIRECT-F5 and 5-GUIDE-F5, 22 Dec 2026): sort, fold, open the guide, search it. A
+ # channel is chosen, its stream stopped before it leaves (direct-guide-flux.cjs): the provider has one place, it is Hugo's.
+ # On his imported guide, put in each pass's copy (guide-importe.cjs, window 1, 24 Dec 2026): its ceilings were measured on it.
+@@ -432,10 +400,6 @@ fi
+ [ "$code" = 0 ] && code=$pages
+ [ "$code" = 0 ] && code=$fiches
+ [ "$code" = 0 ] && code=$rouvertes
+-[ "$code" = 0 ] && code=$places
+-[ "$code" = 0 ] && code=$lecture
+-[ "$code" = 0 ] && code=$listes
+-[ "$code" = 0 ] && code=$molette
+ [ "$code" = 0 ] && code=$direct
+ [ "$code" = 0 ] && code=$abord
+ [ "$code" = 0 ] && code=$hors
+diff --git a/tools/aurora-speed/run-speed-locks.test.cjs b/tools/aurora-speed/run-speed-locks.test.cjs
+index 2c8e10f6d..d129db633 100644
+--- a/tools/aurora-speed/run-speed-locks.test.cjs
++++ b/tools/aurora-speed/run-speed-locks.test.cjs
+@@ -9,7 +9,6 @@ const os = require('node:os');
+ const path = require('node:path');
+ const { spawnSync } = require('node:child_process');
+ const test = require('node:test');
+-const vm = require('node:vm');
  
--            // The list on the move, the mouse still over it: the cards that
--            // pass under it answer at once, not a motion to draw on the way
--            // (5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8); at rest they lift as
--            // before. Down, then back to where it was.
--            const wheel = await motionsUnderTheWheel(
--                grid,
--                {
--                    parts: '.card-thumbnail-container, .grid-card-overlay, .grid-card-play, .grid-card-fav-zone, .grid-card-fav',
--                    notches: [100, 100, 100, 100, -100, -100, -100, -100],
--                },
--                () => cards.nth(1)
--            );
--            expect(wheel.went).toBeGreaterThan(200);
--            expect(wheel.onTheWay).toEqual([]);
--            expect(wheel.atRest).toEqual(
--                expect.arrayContaining([
--                    'card-thumbnail-container transform',
--                    'grid-card-overlay opacity',
--                    'grid-card-play transform',
--                ])
--            );
--            await first.hover();
--
-             // Elsewhere the round takes the theme's action colour, its arrow
-             // the ink IPTVnator sets on it: at least 3:1 (white on dark's
-             // #78adff read 2.28:1). The light preset is no longer checked: the
-diff --git a/apps/electron-backend-e2e/src/card-hover.helpers.ts b/apps/electron-backend-e2e/src/card-hover.helpers.ts
-index 261719ea..97c2dd2e 100644
---- a/apps/electron-backend-e2e/src/card-hover.helpers.ts
-+++ b/apps/electron-backend-e2e/src/card-hover.helpers.ts
-@@ -95,49 +95,3 @@ export function hoveredCard(
-         };
-     }, parts);
- }
--
--/**
-- * The wheel over a list, the mouse where it was: what it set in motion on the
-- * cards (`parts`) that passed under it, how far the list went; then, the list
-- * at rest, what the mouse moves on `next`, the next card it is put on.
-- */
--export async function motionsUnderTheWheel(
--    list: Locator,
--    { parts, notches }: { parts: string; notches: readonly number[] },
--    next: () => Locator
--) {
--    const page = list.page();
--    const motions = await list.evaluateHandle((element, css) => {
--        const seen = new Set<string>();
--        element.addEventListener('transitionrun', (event) => {
--            const part = event.target as Element;
--            if (part.matches(css)) {
--                seen.add(`${part.classList[0]} ${event.propertyName}`);
--            }
--        });
--        return seen;
--    }, parts);
--    const places = [await list.evaluate((element) => element.scrollTop)];
--    for (const notch of notches) {
--        await page.mouse.wheel(0, notch);
--        await page.waitForTimeout(40);
--        places.push(await list.evaluate((element) => element.scrollTop));
--    }
--    await list.evaluate(async (element) => {
--        while (element.classList.contains('is-scrolling')) {
--            await new Promise((later) => setTimeout(later, 20));
--        }
--    });
--    const onTheWay = await motions.evaluate((seen) => {
--        const all = Array.from(seen);
--        seen.clear();
--        return all;
--    });
--    await next().hover();
--    await page.waitForTimeout(300);
--    return {
--        went: Math.max(...places) - Math.min(...places),
--        onTheWay,
--        atRest: await motions.evaluate((seen) => Array.from(seen)),
--    };
--}
-diff --git a/apps/web/src/app/entrance-first-frame.spec.ts b/apps/web/src/app/entrance-first-frame.spec.ts
-index 652a7dc0..f188570a 100644
---- a/apps/web/src/app/entrance-first-frame.spec.ts
-+++ b/apps/web/src/app/entrance-first-frame.spec.ts
-@@ -1,7 +1,5 @@
- import { existsSync, readdirSync, readFileSync } from 'node:fs';
--import { createRequire } from 'node:module';
- import { join, relative, resolve } from 'node:path';
--import { encapsulateStyle } from '@angular/compiler';
- 
- /*
-  * What enters after a click shows in its first frame (Hugo, 22 Dec 2026 at
-@@ -400,121 +398,3 @@ describe('what blurs the page behind it', () => {
-         expect([...met].sort()).toEqual(Object.keys(MAY_BLUR).sort());
-     });
- });
--
--/*
-- * The mouse stays where it is over a list on the move: each card that passed
-- * under it lifted its poster, then put it back, over 220 ms, the wide shadow
-- * painted at every image — at the wheel, Films lost 195 ms for 1,000 px on
-- * cards already seen, 35 without the motions. The box that scrolls wears
-- * `is-scrolling` (`scrolling-boxes.ts`), and there the cards answer at once.
-- */
--describe('what the mouse lights on a card', () => {
--    const GRID = 'libs/portal/shared/ui/src/lib/components/grid-list/';
--    const CARD = 'libs/portal/shared/ui/src/lib/components/content-card/';
--    const ROWS = 'libs/workspace/dashboard/feature/src/lib/rails/';
--    /** Each card's sheets, in the order its component loads them. */
--    const CARDS: Record<string, readonly string[]> = {
--        'Films, Series, Direct': [
--            `${GRID}grid-list.component.scss`,
--            `${GRID}grid-list-aurora.scss`,
--            `${GRID}grid-list-tiles.scss`,
--            `${GRID}grid-list-rows.scss`,
--        ],
--        'Favourites, search': [
--            `${CARD}content-card.component.scss`,
--            `${CARD}content-card-aurora.scss`,
--        ],
--        'the home page': [
--            `${ROWS}dashboard-rail.component.scss`,
--            `${ROWS}dashboard-rail-star.scss`,
--        ],
--    };
--    /** A row of the home page slides in its card's own sheet, too. */
--    const SLIDES = 'the home page';
--    const HOVERED =
--        /(?:mat-card|\.content-card|\.rail__(?:card|viewport))[^ ]*:hover/;
--
--    const { compile } = createRequire(
--        resolve(root, 'node_modules/@angular/build/package.json')
--    )('sass') as {
--        compile(
--            path: string,
--            options: { loadPaths: string[]; quietDeps: boolean }
--        ): { css: string };
--    };
--    /** Every selector of a card and what it declares, as the app gets them. */
--    const rulesOf = (sheets: readonly string[]) =>
--        sheets
--            .flatMap((sheet) => [
--                ...encapsulateStyle(
--                    compile(join(root, sheet), {
--                        loadPaths: [root, join(root, 'node_modules')],
--                        quietDeps: true,
--                    }).css,
--                    'c0'
--                ).matchAll(/([^{}]+)\{([^{}]*)\}/g),
--            ])
--            .flatMap(([, selectors, body], at) =>
--                eachOf(selectors).map((selector) => ({ selector, body, at }))
--            );
--    /** The part a selector is for: its tag, else its class, unmodified. */
--    const partOf = (selector: string): string => {
--        const last = selector.split(' ').pop() ?? '';
--        const [, name] =
--            /^\.?([\w-]+?)(?:--[\w-]+)?(?=[.:[]|$)/.exec(last) ?? [];
--        return `${name}${/::[\w-]+$/.exec(last)?.[0] ?? ''}`;
--    };
--    /** How much a selector weighs: its classes, then its tags. */
--    const weightOf = (selector: string): number => {
--        const count = (what: RegExp) => (selector.match(what) ?? []).length;
--        return (
--            1000 * count(/\.[\w-]+|\[[^\]]+\]|(?<!:):(?!not|is|has|:)[\w-]+/g) +
--            count(/(?<=^|[\s>(])[a-z][\w-]*|::[\w-]+/g)
--        );
--    };
--
--    it.each(Object.entries(CARDS))(
--        'lights at once while its list scrolls: %s',
--        (page, sheets) => {
--            const rules = rulesOf(sheets);
--            const lit = new Set(
--                rules
--                    .filter(({ selector }) => HOVERED.test(selector))
--                    .map(({ selector }) => partOf(selector))
--            );
--            const moves = rules.filter(
--                ({ selector, body }) =>
--                    lit.has(partOf(selector)) &&
--                    /(?<![\w-])transition:(?!\s*none)/.test(body)
--            );
--            const stops = rules.filter(
--                ({ selector, body }) =>
--                    selector.includes('.is-scrolling') &&
--                    /(?<![\w-])transition:\s*none/.test(body)
--            );
--            // The box around the card's component; the row inside it.
--            const boxes = ['.is-scrolling '];
--            if (page === SLIDES) boxes.push('.is-scrolling[_ngcontent-c0] ');
--            const still = ({ selector, at }: (typeof rules)[number]) =>
--                boxes.every((box) =>
--                    stops.some((stop) => {
--                        const more =
--                            weightOf(stop.selector) - weightOf(selector);
--                        return (
--                            stop.selector.startsWith(box) &&
--                            partOf(stop.selector) === partOf(selector) &&
--                            (more > 0 || (more === 0 && stop.at > at))
--                        );
--                    })
--                );
--
--            expect(
--                moves
--                    .filter((move) => !still(move))
--                    .map(({ selector }) => selector)
--            ).toEqual([]);
--            // It did read them.
--            expect(moves.length).toBeGreaterThan(3);
--        }
--    );
--});
-diff --git a/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss b/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss
-index a2956c1c..889c9910 100644
---- a/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss
-+++ b/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss
-@@ -10,17 +10,6 @@
- $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
- $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
- 
--// What the mouse lights on the card answers at once.
--@mixin still {
--    .thumbnail-wrapper,
--    .content-card__veil,
--    .content-card__veil::before,
--    .content-card__play,
--    .content-card__fav-zone {
--        transition: none;
--    }
--}
--
- :host.content-card--aurora {
-     display: block;
- 
-@@ -214,11 +203,12 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
-     }
- 
-     @media (prefers-reduced-motion: reduce) {
--        @include still;
-+        .thumbnail-wrapper,
-+        .content-card__veil,
-+        .content-card__veil::before,
-+        .content-card__play,
-+        .content-card__fav-zone {
-+            transition: none;
-+        }
-     }
- }
--
--// The list on the move under the mouse (`scrolling-boxes.ts`).
--:host-context(.is-scrolling).content-card--aurora {
--    @include still;
--}
-diff --git a/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss b/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss
-index 5f55afec..1f3d0d0e 100644
---- a/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss
-+++ b/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss
-@@ -64,12 +64,3 @@
- .content-card__activation:focus-visible .cover-title-overlay {
-     opacity: 1;
- }
--
--// The list on the move under the mouse: the card answers at once
--// (`scrolling-boxes.ts`).
--:host-context(.is-scrolling) {
--    .content-card,
--    .content-card .thumbnail-wrapper .cover-title-overlay {
--        transition: none;
--    }
--}
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
-index 2c87150a..b53cff97 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
-@@ -15,17 +15,6 @@
- $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
- $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
- 
--// What the mouse lights on a card answers at once.
--@mixin still {
--    .grid-list__grid mat-card .card-thumbnail-container,
--    .grid-card-fav-zone,
--    .grid-card-overlay,
--    .grid-card-overlay::before,
--    .grid-card-play {
--        transition: none;
--    }
--}
--
- :host.grid-list--aurora {
-     // The old `--accent`, as the focus rings: Aurora's #7c5cff. Its
-     // selection colour is the lighter #957bff; the other themes keep theirs.
-@@ -357,21 +346,18 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
-     }
- 
-     @media (prefers-reduced-motion: reduce) {
--        @include still;
--
-+        .grid-list__grid mat-card .card-thumbnail-container,
-         .grid-list__grid mat-card .stream-icon,
--        .grid-list__grid mat-card .grid-poster-initials {
-+        .grid-list__grid mat-card .grid-poster-initials,
-+        .grid-card-fav-zone,
-+        .grid-card-overlay,
-+        .grid-card-overlay::before,
-+        .grid-card-play {
-             transition: none;
-         }
-     }
- }
- 
--// The list on the move under the mouse (`scrolling-boxes.ts`). Never the
--// poster's own fade: a card that arrives keeps it.
--:host-context(.is-scrolling).grid-list--aurora {
--    @include still;
--}
--
- // ─── The old ghost cards (`Skeleton`, communs.md § C9) ───────────────────────
- // A poster 2 by 3, a line, a short line, 8px apart, the old `.shimmer` on each
- // (`styles.css:481`): no badge, no frame. A list keeps its own loading rows.
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
-index 3138153b..5d3a4ab9 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
-@@ -402,10 +402,3 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
-         opacity: 0.35;
-     }
- }
--
--// The list on the move under the mouse (`scrolling-boxes.ts`).
--:host-context(.is-scrolling).grid-list--tiles
--    .grid-list__grid
--    mat-card.grid-card--tile {
--    transition: none;
--}
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
-index a49d2e96..92fe9e88 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
-@@ -404,15 +404,3 @@ mat-card:hover .grid-card-fav {
-         transition: none;
-     }
- }
--
--// ─── A list on the move under the mouse ──────────────────────────────────────
--// The cards that pass under it answer at once, with no motion to paint at each
--// image of the way (`scrolling-boxes.ts`): the sheets beside do the same. Named
--// by a class, never by its tag alone: only the cards are styled again then.
--:host-context(.is-scrolling) {
--    .grid-list__grid mat-card.mat-mdc-card,
--    .grid-list__grid mat-card .cover-title-overlay,
--    .grid-card-fav {
--        transition: none;
--    }
--}
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss
-index 95769286..443914a1 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss
-@@ -79,23 +79,3 @@
-         display: none;
-     }
- }
--
--// ─── A page, or a row, on the move under the mouse ──────────────────────────
--// `scrolling-boxes.ts`: what passes under it answers at once, « Resume » waits
--// for the rest, as it waits for the mouse to stay. Not the card the keyboard is
--// on: a row that follows the arrows keeps its motions.
--.is-scrolling,
--:host-context(.is-scrolling) {
--    .rail__card:not(:focus-within) .rail__art,
--    .rail__card:not(:focus-within) .rail__fav-zone,
--    .rail__card:not(:focus-within) .rail__fav,
--    .rail__card--channel:not(:focus-within),
--    .rail__chev {
--        transition: none;
--    }
--
--    .rail__card:not(:focus-within) .rail__resume-pill {
--        opacity: 0;
--        transition: none;
--    }
--}
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts
-index 0f2bbb7b..e3398928 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts
-@@ -7,7 +7,6 @@ import {
- } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
- import { watchPhonePageScroll } from './phone-page-scroll';
--import { markScrollingBoxes, SCROLL_REST_MS } from './scrolling-boxes';
- 
- /** A box that scrolls `height` px of content in `client` px. */
- function box(parent: HTMLElement, height: number, client: number) {
-@@ -123,80 +122,3 @@ describe('watchPhonePageScroll', () => {
-         expect(scrolled()).toBe(false);
-     });
- });
--
--// 5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8: the cards that pass under a mouse that
--// stays where it is move only once their list rests.
--describe('markScrollingBoxes', () => {
--    const asked = globalThis.matchMedia;
--
--    function onTheMove(hovers = true) {
--        jest.useFakeTimers();
--        globalThis.matchMedia = ((media: string) => ({
--            matches: hovers && media === '(any-hover: hover)',
--        })) as typeof globalThis.matchMedia;
--        const host = document.createElement('div');
--        document.body.append(host);
--        const injector = createEnvironmentInjector(
--            [],
--            TestBed.inject(EnvironmentInjector)
--        );
--        const zone = TestBed.inject(NgZone);
--        const run = jest.spyOn(zone, 'run');
--        const outside = jest.spyOn(zone, 'runOutsideAngular');
--        markScrollingBoxes({
--            host,
--            zone,
--            destroyRef: injector.get(DestroyRef),
--        });
--        const marked = () =>
--            Array.from(document.querySelectorAll('.is-scrolling'));
--        return { host, injector, run, outside, marked };
--    }
--
--    afterEach(() => {
--        jest.useRealTimers();
--        jest.restoreAllMocks();
--        globalThis.matchMedia = asked;
--        document.body.replaceChildren();
--    });
--
--    it('marks the box that scrolls, and it alone, until it rests', () => {
--        const { host, marked, run, outside } = onTheMove();
--        const grid = box(host, 2000, 600);
--        const column = box(host, 900, 600);
--        expect(marked()).toEqual([]);
--
--        scrollTo(grid, 40);
--        expect(marked()).toEqual([grid]);
--        // Still on its way: each `scroll` puts the rest off.
--        jest.advanceTimersByTime(SCROLL_REST_MS - 10);
--        scrollTo(grid, 90);
--        jest.advanceTimersByTime(SCROLL_REST_MS - 10);
--        expect(marked()).toEqual([grid]);
--        scrollTo(column, 20);
--        expect(marked()).toEqual([grid, column]);
--
--        // Each box rests in its own time.
--        jest.advanceTimersByTime(10);
--        expect(marked()).toEqual([column]);
--        jest.advanceTimersByTime(SCROLL_REST_MS);
--        expect(marked()).toEqual([]);
--        // And starts again.
--        scrollTo(grid, 0);
--        expect(marked()).toEqual([grid]);
--
--        expect(outside).toHaveBeenCalledTimes(1);
--        expect(run).not.toHaveBeenCalled();
--    });
--
--    it('marks nothing where nothing hovers (a phone), nor once its owner is gone', () => {
--        const phone = onTheMove(false);
--        scrollTo(box(phone.host, 2000, 600), 40);
--        expect(phone.marked()).toEqual([]);
--
--        const { host, injector, marked } = onTheMove();
--        injector.destroy();
--        scrollTo(box(host, 2000, 600), 40);
--        expect(marked()).toEqual([]);
--    });
--});
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
-index 18458793..62537955 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
-@@ -36,7 +36,6 @@ import { LayoutSlideDirective } from './layout-slide.directive';
- import { WorkspaceBarService } from './services/workspace-bar.service';
- import { touchPhone } from './services/helpers/touch-phone';
- import { watchPhonePageScroll } from './services/helpers/phone-page-scroll';
--import { markScrollingBoxes } from './services/helpers/scrolling-boxes';
- import { WorkspaceShellFacade } from './services/workspace-shell.facade';
- import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
- import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
-@@ -272,18 +271,14 @@ export class WorkspaceShellComponent {
-             () => this.workspaceContent()?.nativeElement ?? null,
-             inject(DestroyRef)
+ // RUN_SPEED_LOCKS_SOURCE: another run-speed-locks.sh to test in its place (its mutants).
+ const SOURCE =
+@@ -23,7 +22,6 @@ const BENCHES = {
+     'fiches-rouvertes-passages.sh': 'passages-rouvertes',
+     'chaine-passages.sh': 'passages-chaine',
+     'defile-passages.sh': 'passages-defile',
+-    'f4-passages.sh': 'passages-f4',
+     'programmes-passages.sh': 'passages-programmes',
+     'chargement-passages.sh': 'passages-chargement',
+     'live-list-speed.sh': 'liste',
+@@ -122,10 +120,8 @@ function run(args, codes = {}, ceilings = CEILINGS) {
+                     `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = gestures-f6/measure-suite-5.cjs ] && nom=$nom-colonne-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                     `[ "\${SPEED_PROBE:-}" = measure-gestes.cjs ] && nom=$nom-gestes\n` +
+                     `[ -n "\${GESTES_SUITE:-}" ] && nom=$nom-suite-$GESTES_SUITE\${SPEED_BEFORE_EXE:+-seme}-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+-                    `[ "\${SPEED_PROBE:-}" = measure-listes.cjs ] && nom=$nom-listes\${GESTES:+-choisis}-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                     `[ "\${SPEED_PROBE:-}" = measure-pages.cjs ] && nom=$nom-pages-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                     `[ "\${SPEED_PROBE:-}" = gestures-f4/gestes-fiche/measure-fiches.cjs ] && nom=$nom-fiche-$FICHES_SUITE-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+-                    `[ ${name} = passages-f4 ] && nom=$nom-$1\n` +
+                     `[ "\${SPEED_PROBE:-}\${GUIDE_IMPORTE:-}\${SPEED_BEFORE_EXE:-}" = measure-direct-guide.cjs1guide-importe.cjs ] && nom=$nom-direct\n` +
+                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
+             );
+@@ -133,7 +129,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
+         fs.writeFileSync(
+             path.join(speed, 'check-speed-locks.mjs'),
+             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
+-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places|listes|molette)-ceilings/.test(p) ? 'juge-' + /(listes|molette|gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
++                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
+                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
+                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
          );
--        const scrolls = {
--            host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
--            zone: inject(NgZone),
--            destroyRef: inject(DestroyRef),
--        };
-         watchPhonePageScroll({
--            ...scrolls,
-+            host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
-             page: () => this.workspaceContent()?.nativeElement,
-             phone: this.phone,
-             scrolled: this.phoneScrolled,
-+            zone: inject(NgZone),
-+            destroyRef: inject(DestroyRef),
-         });
--        markScrollingBoxes(scrolls);
+@@ -370,8 +366,6 @@ test("the other suites of window 1's gestures, the pages, window 4's sheets, Liv
+         fiches: ['fiches-ceilings-f4.json', 'fiche-cases'],
+         'direct-abord': ['direct-abord-ceilings-f4.json', 'abord'],
+         'hors-accueil': ['hors-accueil-ceilings-f4.json', 'hors'],
+-        listes: ['listes-ceilings-f3.json', 'listes'],
+-        molette: ['molette-ceilings-f8.json', 'listes-choisis'],
+     };
+     for (const [part, [file, probe]] of Object.entries(parts)) {
+         const r = run([`--parties=${part}`], {}, [file]);
+@@ -409,142 +403,6 @@ test("the other suites of window 1's gestures, the pages, window 4's sheets, Liv
+     }
+ });
  
-         // Films' and Direct's measure of what runs above the column lands on
-         // the column in the frame it is taken (`measureLead`): it no longer
+-/** A page of 50 cards, five to a row of 300 px, in a box 1 000 px high: what the wheel's probe reads, frame by frame, without a browser. */
+-function pageOfCards() {
+-    let now = 0;
+-    const waiting = [];
+-    const nothing = () => undefined;
+-    const box = {
+-        scrollTop: 0,
+-        scrollHeight: 3000,
+-        clientHeight: 1000,
+-        clientWidth: 1500,
+-        clientLeft: 0,
+-        offsetWidth: 1510,
+-        parentElement: null,
+-        getBoundingClientRect: () => ({
+-            top: 0,
+-            bottom: 1000,
+-            left: 0,
+-            right: 1510,
+-            height: 1000,
+-        }),
+-        querySelectorAll: () => [],
+-    };
+-    const cards = Array.from({ length: 50 }, (_, i) => ({
+-        getBoundingClientRect: () => ({ top: Math.floor(i / 5) * 300 }),
+-    }));
+-    const page = vm.createContext({
+-        document: {
+-            querySelectorAll: (s) =>
+-                s === 'grid' ? [box] : s === 'card' ? cards : [],
+-            querySelector: () => null,
+-        },
+-        getComputedStyle: () => ({ overflowY: 'auto' }),
+-        MutationObserver: class {
+-            observe = nothing;
+-            disconnect = nothing;
+-        },
+-        MessageChannel: class {
+-            port1 = { close: nothing };
+-            port2 = { postMessage: nothing };
+-        },
+-        performance: { now: () => now },
+-        requestAnimationFrame: (f) => waiting.push(f),
+-    });
+-    page.window = page;
+-    return {
+-        box,
+-        play: (f, step) => vm.runInContext(`(${f})`, page)(step),
+-        frames: (n, ms) => {
+-            for (let i = 0; i < n; i++) {
+-                now += ms;
+-                for (const f of waiting.splice(0)) f(now);
+-            }
+-        },
+-    };
+-}
+-
+-test("the wheel's part: Movies then Series, down a list that grows then back up, and what its frames lose for 1 000 px", async () => {
+-    const {
+-        TOUT,
+-        garder,
+-        suivreImages,
+-        direImages,
+-    } = require('./measure-listes.cjs');
+-    const [, asked] = /^ +GESTES='([^']+)' probe_part molette /m.exec(
+-        fs.readFileSync(SOURCE, 'utf8')
+-    );
+-    assert.deepEqual(
+-        garder(TOUT, asked).map((e) => e.geste ?? 'aller'),
+-        [
+-            'aller',
+-            'films-categories-tri-ouvrir',
+-            'films-categories-tri-choisir',
+-            'films-molette-descente',
+-            'films-molette-remontee',
+-            'aller',
+-            'series-molette-descente',
+-            'series-molette-remontee',
+-        ]
+-    );
+-    assert.ok(
+-        !garder(TOUT).some((e) => e.glisse),
+-        'the wheel only when it is asked for'
+-    );
+-    const wheel = (name) => ({
+-        ...TOUT.find((e) => e.geste === name),
+-        sur: 'grid',
+-        glisse: 'card',
+-    });
+-    const down = wheel('films-molette-descente');
+-    // 200 cards, five to a row of 300 px: 12 000 px, past the end the list has now
+-    const page = pageOfCards();
+-    const ready = page.play(suivreImages, down);
+-    page.frames(31, 10);
+-    assert.equal((await ready).crans, 120);
+-    // 12 000 px in ten frames, two of them 70 ms long instead of 10: 120 ms lost, 10 for 1 000 px
+-    page.box.scrollTop = 12000;
+-    page.frames(8, 10);
+-    page.frames(2, 70);
+-    const said = page.play(direImages, down);
+-    page.frames(50, 10);
+-    const { parcouru, perdu, perdu1000, erreur } = await said;
+-    assert.deepEqual(
+-        { parcouru, perdu, perdu1000, erreur },
+-        { parcouru: 12000, perdu: 120, perdu1000: 10, erreur: undefined }
+-    );
+-    // Back up: never further than the top
+-    const above = pageOfCards();
+-    above.box.scrollTop = 900;
+-    const up = above.play(suivreImages, wheel('films-molette-remontee'));
+-    above.frames(31, 10);
+-    assert.equal((await up).crans, 9);
+-});
+-
+-test("window 4's gestures on a provider of this PC: measured by f4-passages.sh, then judged; without their ceilings, nothing measured", () => {
+-    const onThisPc = { lecture: 'gestes-lecture', places: 'gestes-place' };
+-    for (const [part, probe] of Object.entries(onThisPc)) {
+-        assert.ok(
+-            Object.keys(require(`./gestures-f4/${probe}/sonde.cjs`)).length
+-        );
+-        const file = [`${part}-ceilings-f4.json`];
+-        const only = [`--parties=${part}`];
+-        const r = run(only, {}, file);
+-        assert.deepEqual(r.ran, [`passages-f4-${part}`, `juge-${part}`], r.out);
+-        assert.equal(r.code, 0);
+-        assert.equal(run(only, { [`juge-${part}`]: 1 }, file).code, 1);
+-        assert.equal(run(only, { 'passages-f4': 1 }, file).code, 4);
+-        const mute = run([`--parties=import,${part}`], { import: 5 }, []);
+-        assert.deepEqual(mute.ran, ['import'], mute.out);
+-        assert.equal(mute.code, 5);
+-        assert.match(
+-            mute.out,
+-            new RegExp(`partie ${part} : pas encore de plafonds`)
+-        );
+-    }
+-});
+-
+ test("every suite of the gestures' probe loads from this folder, each with its own gestures", () => {
+     const seen = new Set();
+     for (const suite of ['', '2', '3', '4-f1', '5-f1', 'rouvrir']) {
