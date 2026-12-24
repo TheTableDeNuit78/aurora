@@ -656,6 +656,22 @@ describe('PortalChannelsListComponent — its gestures', () => {
             expect(found()).toEqual([51]);
         });
 
+        // A version chosen under a search shows until another word is typed:
+        // the panel tells its own, the sidebar's is the page's.
+        it.each([true, false])(
+            'tells the word typed over the picture, the panel’s: %s',
+            (panel) => {
+                const searchFor = jest.fn();
+                liveLines.set(eachRowItsLine({ searchFor }));
+                fixture.componentRef.setInput('fullscreenPanelCopy', panel);
+                fixture.componentRef.setInput('searchTermInput', 'canal 4k');
+                fixture.detectChanges();
+                expect(searchFor.mock.calls).toEqual(
+                    panel ? [['canal 4k']] : []
+                );
+            }
+        );
+
         // As its tile: « Sport » before « Sport 1 », though the line shows
         // « Sport FHD ».
         it('keeps a line at the place of its first version, whatever the sort', () => {

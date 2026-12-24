@@ -17,7 +17,9 @@ import {
     Injector,
     input,
     OnDestroy,
+    OnInit,
     output,
+    signal,
     untracked,
     viewChild,
 } from '@angular/core';
@@ -54,7 +56,10 @@ import {
 } from './epg-guide-source';
 import { EpgGuideToolbarComponent } from './epg-guide-toolbar.component';
 import { EpgGuideViewState } from './epg-guide-view-state';
-import { EpgGuideViewportController } from './epg-guide-viewport.controller';
+import {
+    EpgGuideViewportController,
+    essai,
+} from './epg-guide-viewport.controller';
 
 /**
  * Multi-channel programme guide. Reads everything from `EPG_GUIDE_SOURCE`;
@@ -80,7 +85,7 @@ import { EpgGuideViewportController } from './epg-guide-viewport.controller';
     styleUrl: './epg-guide.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class EpgGuideComponent implements OnDestroy {
+export class EpgGuideComponent implements OnInit, OnDestroy {
     private readonly source = inject(EPG_GUIDE_SOURCE);
     private readonly programsService = inject(EpgGuideProgramsService);
     private readonly settingsStore = inject(SettingsStore);
@@ -119,6 +124,8 @@ export class EpgGuideComponent implements OnDestroy {
     readonly onlyWithEpg = this.view.onlyWithEpg;
     readonly filter = this.view.filter;
     readonly rowHeightPx = this.view.rowHeightPx;
+    /** The rows around those on screen: drawn once the first image is there. */
+    readonly nearRows = signal(true);
 
     private readonly languageTick = injectTranslationTick();
     readonly currentLocale = computed(() => {
@@ -204,11 +211,16 @@ export class EpgGuideComponent implements OnDestroy {
         channelColumnPx: () => this.channelColumnPx,
         blocksFor: (row) => this.blocksFor(row),
         activeRow: () => this.activeRowIndex(),
-        nowLeftPx: () => this.view.nowLeftPx(),
+        arrivalRow: () => {
+            const hit = this.arrival();
+            return hit ? this.dialogs.rowOf(hit) : -1;
+        },
+        openingLeftPx: () => this.openingLeftPx(),
         ensureLoaded: (channels) => this.programsService.ensureLoaded(channels),
         setScrollLeft: (left) => this.view.scrollLeft.set(left),
         setLaneWidth: (px) =>
             this.changeZoom(() => this.view.laneWidthPx.set(px)),
+        drawNearRows: (drawn) => this.nearRows.set(drawn),
         afterRender: (callback) => this.afterNextGuideRender(callback),
     });
 
@@ -281,6 +293,11 @@ export class EpgGuideComponent implements OnDestroy {
         this.changeDetector.markForCheck();
     }
 
+    /** The day it opens on, before its first render asks for programmes. */
+    ngOnInit(): void {
+        if (essai() > 0 && this.arrival()) this.openingLeftPx();
+    }
+
     ngOnDestroy(): void {
         this.dialogs.close();
         this.view.destroy();
@@ -339,11 +356,16 @@ export class EpgGuideComponent implements OnDestroy {
     private arrive(): void {
         const hit = this.arrival();
         if (!hit) return this.jumpNow(false);
-        this.viewportController.scrollToNow(
-            this.view.goToProgramme(hit.program, this.offsetMinutes()),
-            false
-        );
+        this.viewportController.scrollToNow(this.openingLeftPx(), false);
         this.dialogs.openSearchResult(hit);
+    }
+
+    /** Where the lane opens: on the programme asked for, its day, else on now. */
+    private openingLeftPx(): number | null {
+        const hit = this.arrival();
+        return hit
+            ? this.view.goToProgramme(hit.program, this.offsetMinutes())
+            : this.view.nowLeftPx();
     }
 
     setScope(scopeId: string): void {
@@ -361,6 +383,7 @@ export class EpgGuideComponent implements OnDestroy {
     setOnlyWithEpg(value: boolean): void {
         this.view.onlyWithEpg.set(value);
         this.programsService.setCoverageRequested(value);
+        this.viewportController.showNewList();
     }
 
     setDensity(value: EpgGuideDensity): void {
@@ -387,7 +410,11 @@ export class EpgGuideComponent implements OnDestroy {
      * row's new index, or drops it when the filter hid that channel.
      */
     setFilter(value: string): void {
+        const { length } = this.rows();
         this.view.filter.set(value);
+        // A letter more that hides no channel: the rows stay.
+        if (this.rows().length !== length)
+            this.viewportController.showNewList();
     }
 
     onSearchQueryChange(query: string): void {
@@ -397,22 +424,30 @@ export class EpgGuideComponent implements OnDestroy {
     /**
      * C65 A (2): the one field's words filter the channels too, so they often
      * hide the very channel a hit belongs to. Then the field empties first —
-     * the row comes back — and the hit opens once it is rendered, focused and
-     * revealed as before; a channel the words do not hide is left as it is.
+     * the list comes back at that row — and the hit opens with it, focused; a
+     * channel the words do not hide is left as it is.
      */
     openSearchResult(hit: EpgGuideSearchHit): void {
         if (this.hiddenByField(hit)) {
-            this.clearField();
-            this.afterNextGuideRender(() => this.dialogs.openSearchResult(hit));
-            return;
+            this.clearField(hit);
+            if (essai() < 1) {
+                this.afterNextGuideRender(() =>
+                    this.dialogs.openSearchResult(hit)
+                );
+                return;
+            }
         }
         this.dialogs.openSearchResult(hit);
     }
 
-    /** C65 A (2): the one field holds both words — empty them together. */
-    clearField(): void {
-        this.setFilter('');
+    /**
+     * C65 A (2): the one field holds both words — empty them together. The
+     * whole list opens on the channel of `hit`, when there is one.
+     */
+    clearField(hit?: EpgGuideSearchHit): void {
+        this.view.filter.set('');
         this.search.setQuery('');
+        this.viewportController.showNewList(hit && this.dialogs.rowOf(hit));
     }
 
     private hiddenByField(hit: EpgGuideSearchHit): boolean {

@@ -8,8 +8,6 @@ import {
 import * as schema from '../../database/schema';
 import {
     noteDownloadStop,
-    placeLostLately,
-    streamsLetGo,
     streamsReading,
 } from '../../services/streams-let-go';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
@@ -25,40 +23,25 @@ import {
 } from './download-transfer-errors';
 
 /**
- * 3R-TELECHARGEMENT-COUPE-REPREND-LA-PLACE-F1: the provider keeps the newest
- * connection of an account and cuts the older one (measured on 30 Nov and
- * 22 Dec 2026). A parent who starts a film cuts the download; reconnected 1 s
- * later, it cut the parent, and so on. Hugo, 4 Oct 2026: « il faut pas que ça
- * coupe personne ». So the account is asked before a film's file is opened,
- * and the download waits while somebody has the place.
+ * DEFAUT-TELECHARGEMENT-ATTEND-LE-COMPTE (Hugo, 24 Dec 2026: « je pourrais dl
+ * meme si quelqu'un estdessus »): a download starts, and goes on after a cut,
+ * whoever is on the account. The provider keeps its newest connection and cuts
+ * the older one (measured on 30 Nov and 22 Dec 2026), so it may cut them: his
+ * choice, for the downloads alone — a film still asks first (« Compte plein »).
+ *
+ * What it never cuts is what he watches himself, here or on his phone (C226 b,
+ * idea 146): it waits for that alone.
  */
-export type Place = 'free' | 'full' | 'theirs' | 'unknown' | 'unreachable';
 
 /** The row's word while it waits; the list says it in the app's language. */
 export const WAITS_FOR_PLACE =
-    'DOWNLOAD_WAITS_FOR_PLACE: The account is in use, it then starts on its own';
+    'DOWNLOAD_WAITS_FOR_PLACE: Something plays on the account, it then starts on its own';
 
-/** How often a full account is asked again (the old Aurora's « Me prévenir »). */
+/** How often it looks again whether his film still has the place. */
 export const PLACE_CHECK_EVERY_MS = 30_000;
 const ANSWER_TIMEOUT_MS = 10_000;
-/**
- * A stream of this app's that stopped this lately is the place counted: nobody
- * had the time to come since. More than the 3 s a download paused for a film
- * waits after it (`PLAYBACK_PAUSE_RELEASE_DELAY_MS`).
- */
-const JUST_STOPPED_MS = 10_000;
 /** A pause or a cancel asked during a wait is heard within this. */
 const WAIT_STEP_MS = 250;
-
-/** What the account said, and when it was asked. */
-interface PlacesSaid {
-    readonly account: StreamAccount;
-    readonly askedAt: number;
-    readonly places: number;
-    readonly taken: number;
-    /** An answer before this one, in the same wait, was « full ». */
-    readonly wasFull: boolean;
-}
 
 export function isStopped(task: DownloadTask): boolean {
     return !!task.cancelRequested || !!task.pauseRequested;
@@ -75,11 +58,7 @@ export async function waitUnlessStopped(
     } while (left > 0 && !isStopped(task));
 }
 
-/**
- * Somebody has the account's place, now: what this app let go before is no
- * longer what the provider counts. Noted at once, never later: a film Hugo
- * closes meanwhile would be forgotten with it.
- */
+/** Somebody has the account's place: « Compte plein » must not take it for ours. */
 function losePlace(task: DownloadTask): void {
     noteDownloadStop(task.url, true);
     task.hasPlace = false;
@@ -120,116 +99,91 @@ function losesPlace(task: DownloadTask, error: unknown): boolean {
     );
 }
 
-/**
- * Before the first request: the places this app's own streams left, which the
- * provider still counts for some 5 min, are taken out. But an account may
- * never say more than its plan: Hugo's says « 1 » with two streams open
- * (measured on 22 Dec 2026). Exactly full, a film he closed a minute ago hides
- * the parent who came since: only a stream stopped just now is taken out, and
- * the download waits until the provider forgets the older ones
- * (3R-TELECHARGEMENT-APRES-UN-FILM-COUPE-UN-PARENT-F5).
- * Without an answer it starts, as a film does, except when a download has just
- * lost its place on this account: whoever took it may still have it.
- */
-export function waitForPlaceToStart(
-    db: DownloadsDatabase,
-    task: DownloadTask
-): Promise<Place> {
-    return waitWhileFull(
-        db,
-        task,
-        ({ account, askedAt, places, taken }) =>
-            taken > places
-                ? streamsLetGo(account)
-                : streamsLetGo(account, askedAt, JUST_STOPPED_MS),
-        placeLostLately
-    );
-}
-
-/**
- * After a cut, nothing is taken out: the place may have gone to whoever cut
- * the download (`PlaceAfterCutService`, the same rule for a film). When nobody
- * came, the provider forgets the cut connection after 5 min: the download
- * waits that long at worst. `letGo`: this app closed it itself, so one of the
- * places counted is its own — until the account is full without it: somebody
- * came, and the provider then drops the older connection.
- */
-export function waitForPlaceAfterCut(
-    db: DownloadsDatabase,
-    task: DownloadTask,
-    letGo = false
-): Promise<Place> {
-    return waitWhileFull(db, task, ({ wasFull }) =>
-        letGo && !wasFull ? 1 : 0
-    );
-}
-
-/**
- * The account's last answer, never a full one unless the task was stopped. The
- * row waits like a queued one — nobody then counts it as holding a place —
- * and the queue does not go on: the next download would take the place.
- */
-async function waitWhileFull(
-    db: DownloadsDatabase,
-    task: DownloadTask,
-    /** How many of the places taken this app left. */
-    ours: (said: PlacesSaid) => number,
-    /** Without an answer, may somebody have the place? */
-    taken: (account: StreamAccount) => boolean = () => false
-): Promise<Place> {
-    const account = xtreamAccountOfStream({
+/** The account it downloads from; none for a link of no account. */
+const accountOf = (task: DownloadTask): StreamAccount | null =>
+    xtreamAccountOfStream({
         streamUrl: task.url,
         userAgent: task.headers?.['User-Agent'],
     });
-    if (!account) return 'unknown';
 
-    let wasFull = false;
-    const ask = () =>
-        askPlace(task, account, (said) => ours({ ...said, wasFull }));
-    let place = await ask();
-    // Once it was full, no answer since says nothing of the place.
-    while (
-        place === 'full' ||
-        place === 'theirs' ||
-        (place === 'unreachable' && (wasFull || taken(account)))
-    ) {
-        const full = place !== 'unreachable';
-        if (place === 'theirs') losePlace(task);
-        if (isStopped(task)) return 'full';
-        if (!task.waitsForPlace || (full && !wasFull)) {
+/**
+ * Cut or refused, until it is back, the row waits like a queued one. Still
+ * « downloading », a film he starts meanwhile would take the place of whoever
+ * cut it for this download's, and cut them without « Compte plein ». The page
+ * hears of the place lost with that change of the row.
+ */
+export async function tellPlaceLost(
+    db: DownloadsDatabase,
+    task: DownloadTask
+): Promise<void> {
+    if (!accountOf(task)) return;
+    task.waitsForPlace = true;
+    await tellRow(db, task, 'queued', null);
+}
+
+/**
+ * Before a film's file is opened, the first time or after a cut. The row waits
+ * like a queued one — nobody then counts it as holding a place — and the queue
+ * does not go on: the next download would take the place.
+ */
+export async function waitForHisFilm(
+    db: DownloadsDatabase,
+    task: DownloadTask
+): Promise<void> {
+    const account = accountOf(task);
+    if (!account) return;
+
+    let told = false;
+    while (!isStopped(task) && (await hisFilmHasThePlace(task, account))) {
+        if (isStopped(task)) return;
+        if (!told) {
             console.warn(
-                `[Downloads] ${task.fileName}: ${full ? 'the account is in use' : 'the account does not answer'}, waits`
+                `[Downloads] ${task.fileName}: something plays on its account, waits`
             );
+            told = true;
             task.waitsForPlace = true;
-            await tellRow(db, task, 'queued', full ? WAITS_FOR_PLACE : null);
+            await tellRow(db, task, 'queued', WAITS_FOR_PLACE);
         }
-        wasFull ||= full;
         await waitUnlessStopped(task, PLACE_CHECK_EVERY_MS);
-        if (isStopped(task)) return 'full';
-        place = await ask();
     }
     if (task.waitsForPlace && !isStopped(task)) {
         task.waitsForPlace = false;
         await tellRow(db, task, 'downloading', null);
     }
-    return place;
 }
 
-async function askPlace(
+/**
+ * Nothing of his plays there: no, and nothing is asked. Otherwise the plan says
+ * whether it has another place; without an answer, his film is not risked. A
+ * plan that does not say its places never makes a download wait.
+ */
+async function hisFilmHasThePlace(
     task: DownloadTask,
-    account: StreamAccount,
-    ours: (said: Omit<PlacesSaid, 'wasFull'>) => number
-): Promise<Place> {
+    account: StreamAccount
+): Promise<boolean> {
+    if (streamsReading(account) === 0) return false;
+    const places = await askPlaces(task, account);
+    // Counted once it answered, which may take 10 s.
+    return streamsReading(account) >= places;
+}
+
+/**
+ * The places of the plan: all when the account does not say them, 1 when
+ * nothing of the account comes back (no answer, an error, a page).
+ */
+async function askPlaces(
+    task: DownloadTask,
+    account: StreamAccount
+): Promise<number> {
     const url = new URL(`${account.serverUrl}/player_api.php`);
     url.searchParams.set('username', account.username);
     url.searchParams.set('password', account.password);
     // What a pause or a cancel aborts.
     const abort = new AbortController();
     task.abortController = abort;
-    const askedAt = Date.now();
     try {
-        const { data, status } = await requestWithValidatedRedirects<{
-            user_info?: { active_cons?: unknown; max_connections?: unknown };
+        const { data } = await requestWithValidatedRedirects<{
+            user_info?: { max_connections?: unknown };
         } | null>(
             url.href,
             {
@@ -245,30 +199,15 @@ async function askPlace(
             },
             { allowPrivateNetworks: true }
         );
-        if (status >= 500) return 'unreachable';
-        const taken = count(data?.user_info?.active_cons);
-        const places = count(data?.user_info?.max_connections);
-        // A plan that does not say its places, or how many are taken.
-        if (taken === null || !places) return 'unknown';
-        const own = ours({ account, askedAt, places, taken });
-        const reading = streamsReading(account);
-        if (Math.max(taken - own, reading) < places) return 'free';
-        // Hugo's own film has it: nobody took it.
-        if (reading >= places) return 'full';
-        // What was not taken out, a film Hugo closed, may be what fills it, and
-        // nobody else.
-        return own > 0 || taken - streamsLetGo(account) >= places
-            ? 'theirs'
-            : 'full';
+        if (!data?.user_info) return 1;
+        const places = Number.parseInt(
+            String(data.user_info.max_connections ?? ''),
+            10
+        );
+        return places > 0 ? places : Number.POSITIVE_INFINITY;
     } catch {
-        return 'unreachable';
+        return 1;
     }
-}
-
-/** `"2"` → 2; missing or not a number → `null`. */
-function count(value: unknown): number | null {
-    const parsed = Number.parseInt(String(value ?? ''), 10);
-    return Number.isNaN(parsed) ? null : Math.max(0, parsed);
 }
 
 async function tellRow(

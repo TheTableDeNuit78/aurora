@@ -81,8 +81,7 @@ export function letFilmEndBeAsked(
 
 /**
  * Between two connections of the download: the end the player waits for. What
- * it throws is what the download itself would meet — the account is then asked
- * again before anything else is opened.
+ * it throws is what the download itself would meet, and is tried again as such.
  */
 export async function bringFilmEnd(
     task: DownloadTask,

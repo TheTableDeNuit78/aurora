@@ -2,6 +2,7 @@ import { ListRange } from '@angular/cdk/collections';
 import { DestroyRef, effect, untracked } from '@angular/core';
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { afterTheImage } from '@iptvnator/pipes';
 import { filter, Subscription, take } from 'rxjs';
 import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import { EpgGuideFocus } from './epg-guide-keyboard.controller';
@@ -31,16 +32,24 @@ export interface EpgGuideViewportHost {
     channelColumnPx(): number;
     blocksFor(row: number): TimelineRenderBlock[];
     activeRow(): number;
-    /** « Now » on the track; null when the day shown is another. */
-    nowLeftPx(): number | null;
+    /** The row of the programme it opens on; -1 when it opens on now. */
+    arrivalRow(): number;
+    /** The time it opens on (now, or that programme's), on the track; null
+     * when the day shown is another. */
+    openingLeftPx(): number | null;
     ensureLoaded(channels: readonly EpgGuideChannel[]): void;
     /** Reports the viewport's horizontal offset; drives the ruler and now-line. */
     setScrollLeft(left: number): void;
     /** Reports the visible lane right of the channel column (C65 A (1)). */
     setLaneWidth(px: number): void;
+    /** Whether the rows around those on screen are drawn too. */
+    drawNearRows(drawn: boolean): void;
     /** Run `callback` after the next render (`afterNextRender`). */
     afterRender(callback: () => void): void;
 }
+
+/** LA MESURE SEULE : 0 l'app d'avant, 1 la place, 2 la place et le tampon. */
+export const essai = (): number => (globalThis as { __f5?: number }).__f5 ?? 2;
 
 /**
  * Scrolling and lazy loading for the guide's virtual viewport: which rows the
@@ -53,6 +62,12 @@ export class EpgGuideViewportController {
     private pendingFocus: Subscription | null = null;
     /** Set once the lane shows a chosen time: jumped to now, or scrolled. */
     private placed = false;
+    /** Set while the rows have their place and the lane not yet its time. */
+    private arriving = false;
+    /** Set from another list chosen to its first render. */
+    private replacing = false;
+    /** Calls off the rows due around those on screen. */
+    private nearRowsDue: (() => void) | null = null;
 
     constructor(private readonly host: EpgGuideViewportHost) {}
 
@@ -61,16 +76,110 @@ export class EpgGuideViewportController {
      * its first rows are drawn. Call it in an injection context.
      */
     follow(destroyRef: DestroyRef, arrive: () => void): void {
+        destroyRef.onDestroy(() => this.nearRowsDue?.());
         effect(() => {
             const viewport = this.host.viewport();
             if (!viewport) return;
             untracked(() => {
                 this.watch(viewport, destroyRef);
+                this.expectFirstRows(viewport.elementRef.nativeElement);
+                const held = this.holdNearRows();
                 this.whenRowsRendered(viewport, destroyRef, () =>
-                    this.host.afterRender(arrive)
+                    this.host.afterRender(() => {
+                        arrive();
+                        if (held) this.drawNearRowsAfterTheImage();
+                    })
                 );
             });
         });
+    }
+
+    /**
+     * 5-DIRECT-F5: the CDK picks its first rows from the offset it reads a
+     * microtask after its first render. Opened at the top, then scrolled to
+     * the playing channel, the guide drew itself twice. Its spacer gets here
+     * the height the CDK is about to give it, so that the offset holds; after
+     * the render, which empties that height.
+     */
+    private expectFirstRows(element: HTMLElement): void {
+        if (essai() < 1) return;
+        this.host.afterRender(() => {
+            const top = this.openingTop();
+            if (!top || !this.fitSpacer(element)) return;
+            this.arriving = true;
+            element.scrollTop = top;
+        });
+    }
+
+    /** The spacer as tall as the rows are now, before the CDK's next render. */
+    private fitSpacer(element: HTMLElement): boolean {
+        const spacer = element.querySelector<HTMLElement>(
+            '.cdk-virtual-scroll-spacer'
+        );
+        if (!spacer) return false;
+        const height = this.host.rows().length * this.host.rowHeightPx();
+        spacer.style.height = `${height}px`;
+        return true;
+    }
+
+    /**
+     * The rows just became others: a word typed, a scope chosen, the channel
+     * of a search hit (`row`) brought back. Call it in the same task: drawn at
+     * the old offset, then scrolled, the list drew itself twice.
+     */
+    showNewList(row = -1): void {
+        const element = this.host.viewport()?.elementRef.nativeElement;
+        if (element) this.openListAt(this.topShowing(row, element.scrollTop));
+    }
+
+    private openListAt(wanted: number): void {
+        const viewport = this.host.viewport();
+        const element = viewport?.elementRef.nativeElement;
+        const height = element?.clientHeight;
+        if (essai() < 1 || !viewport || !element || !height) return;
+        if (!this.fitSpacer(element)) return;
+        const rowHeight = this.host.rowHeightPx();
+        const count = this.host.rows().length;
+        const top = Math.max(0, Math.min(wanted, count * rowHeight - height));
+        this.replacing = true;
+        this.host.afterRender(() => {
+            this.replacing = false;
+            this.loadRenderedRange();
+        });
+        element.scrollTop = top;
+        if (!this.holdNearRows()) return;
+        // The CDK keeps the rows it has as long as the new list is as long.
+        const start = Math.floor(top / rowHeight);
+        const end = Math.min(count, Math.ceil((top + height) / rowHeight));
+        viewport.setRenderedRange({ start, end });
+        viewport.setRenderedContentOffset(start * rowHeight);
+        this.drawNearRowsAfterTheImage();
+    }
+
+    /**
+     * 5-DIRECT-F5: up to eighteen rows nobody sees were drawn with the first
+     * image of a list; they come once it is there. A viewport that measures
+     * nothing (jsdom) has only those: they stay.
+     */
+    private holdNearRows(): boolean {
+        this.nearRowsDue?.();
+        this.nearRowsDue = null;
+        if (essai() < 2 || !this.screenHeight()) return false;
+        this.host.drawNearRows(false);
+        return true;
+    }
+
+    private drawNearRowsAfterTheImage(): void {
+        const element = this.host.viewport()?.elementRef.nativeElement;
+        const view = element?.ownerDocument.defaultView;
+        if (!view) return;
+        this.nearRowsDue = afterTheImage(view, () =>
+            this.host.drawNearRows(true)
+        );
+    }
+
+    private screenHeight(): number {
+        return this.host.viewport()?.elementRef.nativeElement.clientHeight ?? 0;
     }
 
     /**
@@ -84,13 +193,17 @@ export class EpgGuideViewportController {
             .pipe(takeUntilDestroyed(destroyRef))
             .subscribe((range) => {
                 this.renderedRange = range;
-                this.loadRenderedRange();
+                // The CDK goes through ranges it never draws on its way to
+                // another list: asked once it has it.
+                if (!this.replacing) this.loadRenderedRange();
             });
         const element = viewport.elementRef.nativeElement;
         viewport
             .elementScrolled()
             .pipe(takeUntilDestroyed(destroyRef))
             .subscribe(() => {
+                // The rows' own place: the lane is still at midnight.
+                if (this.arriving) return;
                 this.placed = true;
                 this.host.setScrollLeft(element.scrollLeft);
             });
@@ -104,7 +217,7 @@ export class EpgGuideViewportController {
      * look where `arrive` is about to scroll, instead of drawing midnight.
      */
     private expectNow(element: HTMLElement): void {
-        const now = this.host.nowLeftPx();
+        const now = this.host.openingLeftPx();
         const column = this.host.channelColumnPx();
         if (now === null || element.clientWidth <= column) return;
         this.host.setScrollLeft(
@@ -170,14 +283,18 @@ export class EpgGuideViewportController {
     /**
      * Request programmes for the rendered rows plus a buffer. Before the
      * viewport has measured itself (it reports nothing in a zero-sized host,
-     * e.g. jsdom) the first screenful is requested instead, so the guide is
-     * never blank waiting for a range that will not arrive.
+     * e.g. jsdom) the screenful it opens on is requested instead, so the guide
+     * is never blank waiting for a range that will not arrive.
      */
     loadRenderedRange(): void {
         const rows = this.host.rows();
+        const opensOn =
+            essai() < 1
+                ? 0
+                : Math.floor(this.openingTop() / this.host.rowHeightPx());
         const range = this.renderedRange ?? {
-            start: 0,
-            end: Math.min(rows.length, INITIAL_LOAD_ROWS),
+            start: opensOn,
+            end: Math.min(rows.length, opensOn + INITIAL_LOAD_ROWS),
         };
         const start = Math.max(0, range.start - EPG_GUIDE_ROW_BUFFER);
         const end = Math.min(rows.length, range.end + EPG_GUIDE_ROW_BUFFER);
@@ -199,7 +316,11 @@ export class EpgGuideViewportController {
         const height = viewport?.elementRef.nativeElement.clientHeight ?? 0;
         if (!viewport || height <= 0) return asked;
         const rowHeight = this.host.rowHeightPx();
-        const top = viewport.measureScrollOffset('top');
+        // Before its first rows, where it is about to open.
+        const top =
+            this.renderedRange || essai() < 1
+                ? viewport.measureScrollOffset('top')
+                : this.openingTop();
         const first = Math.floor(top / rowHeight) - start;
         const last = Math.ceil((top + height) / rowHeight) - start;
         // Nothing above them, or none of them asked: the order is right.
@@ -238,6 +359,7 @@ export class EpgGuideViewportController {
 
     /** Put the now-line into view, and the playing channel's row with it. */
     scrollToNow(nowLeftPx: number | null, animate: boolean): void {
+        this.arriving = false;
         const viewport = this.host.viewport();
         if (!viewport || nowLeftPx === null) {
             return;
@@ -267,6 +389,7 @@ export class EpgGuideViewportController {
      * after the next render, where the CDK sizes the new list.
      */
     placeNewList(): void {
+        this.openListAt(this.activeRowTop() ?? 0);
         this.host.afterRender(() => {
             const element = this.host.viewport()?.elementRef.nativeElement;
             if (!element) return;
@@ -276,6 +399,24 @@ export class EpgGuideViewportController {
                 false
             );
         });
+    }
+
+    /** Where the guide opens: on the playing channel, or on the programme
+     * asked for when that leaves its row off screen. */
+    private openingTop(): number {
+        return this.topShowing(
+            this.host.arrivalRow(),
+            this.activeRowTop() ?? 0
+        );
+    }
+
+    /** `top` when `row` is on screen there, else where the focus shows it. */
+    private topShowing(row: number, top: number): number {
+        const rowHeight = this.host.rowHeightPx();
+        return row >= 0 &&
+            guideRowNeedsReveal(row, rowHeight, top, this.screenHeight())
+            ? Math.max(0, row - FOCUS_ROW_MARGIN) * rowHeight
+            : top;
     }
 
     /**

@@ -1,3 +1,4 @@
+import type { ListRange } from '@angular/cdk/collections';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { registerLocaleData } from '@angular/common';
@@ -7,6 +8,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { By } from '@angular/platform-browser';
+import { afterTheImage } from '@iptvnator/pipes';
 import { SettingsStore } from '@iptvnator/services';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
@@ -649,6 +651,123 @@ describe('EpgGuideComponent', () => {
             opened.destroy();
         } finally {
             for (const spy of [follow, scroll, reveal]) spy.mockRestore();
+        }
+    });
+
+    // 5-DIRECT-F5: opened at the top, then scrolled to the playing channel (or
+    // to the programme asked for), the guide drew itself twice, and eighteen
+    // rows nobody sees each time; another list too.
+    it('draws a list once, where it is about to be: the rows on screen, then the ones near them after the image', async () => {
+        const height = jest
+            .spyOn(Element.prototype, 'clientHeight', 'get')
+            .mockImplementation(function (this: Element) {
+                return this.matches('cdk-virtual-scroll-viewport') ? 510 : 0;
+            });
+        try {
+            channels.set(
+                Array.from({ length: 100 }, (_unused, index) =>
+                    channel(`c${index}`, `c${index}`, index + 1)
+                )
+            );
+            activeChannelId.set('c60');
+            const opened = TestBed.createComponent(EpgGuideComponent);
+            const guide = opened.componentInstance;
+            expect(guide.rowHeightPx()).toBe(51);
+            opened.detectChanges();
+            const image = async (guideFixture: typeof opened) => {
+                await settle(guideFixture);
+                await new Promise<void>((done) => afterTheImage(window, done));
+                await settle(guideFixture);
+            };
+            const drawn: ListRange[] = [];
+            guide
+                .viewport()
+                ?.renderedRangeStream.subscribe((range) => drawn.push(range));
+            await image(opened);
+            // Ten rows of 51 px in 510, from three above the playing one.
+            expect(drawn).toEqual([
+                { start: 57, end: 67 },
+                { start: 45, end: 73 },
+            ]);
+
+            // A hit whose channel the words hide, in one render.
+            const rowsDrawn = (): number[] =>
+                Array.from(
+                    (opened.nativeElement as HTMLElement).querySelectorAll(
+                        'app-epg-guide-row'
+                    ),
+                    (row) => Number(row.getAttribute('aria-rowindex'))
+                );
+            const tenFrom = (first: number) =>
+                Array.from({ length: 10 }, (_unused, index) => first + index);
+            const loadPrograms = jest.spyOn(
+                TestBed.inject(EPG_GUIDE_SOURCE),
+                'loadPrograms'
+            );
+            const asked = () =>
+                loadPrograms.mock.calls.flatMap(([window]) => window.channels);
+            guide.setFilter('no such channel');
+            await image(opened);
+            expect(rowsDrawn()).toEqual([]);
+            loadPrograms.mockClear();
+            guide.openSearchResult({
+                channelId: 'c90',
+                program: nowProgram('c90'),
+            });
+            expect(dialogOpen).toHaveBeenCalledTimes(1);
+            opened.detectChanges();
+            expect(rowsDrawn()).toEqual(tenFrom(89));
+            expect(guide.focus()).toEqual({ row: 90, block: null });
+            // Its neighbours' programmes, not those of the top of the list.
+            expect(asked().length).toBeGreaterThan(0);
+            expect(asked().filter(({ number }) => number < 79)).toEqual([]);
+
+            // Eleven channels keep these words: the last ten are on screen.
+            guide.setFilter('channel c1');
+            opened.detectChanges();
+            expect(rowsDrawn()).toEqual(tenFrom(2));
+            opened.destroy();
+
+            // Idea 57: its row and its day at once, nothing asked for today.
+            loadPrograms.mockClear();
+            const noon = new Date();
+            noon.setDate(noon.getDate() + 1);
+            noon.setHours(12, 0, 0, 0);
+            const arrived = TestBed.createComponent(EpgGuideComponent);
+            arrived.componentRef.setInput('arrival', {
+                channelId: 'c80',
+                program: {
+                    ...nowProgram('c80'),
+                    start: noon.toISOString(),
+                    stop: new Date(noon.getTime() + 3_600_000).toISOString(),
+                },
+            });
+            arrived.detectChanges();
+            const viewport = arrived.componentInstance.viewport();
+            const element = viewport?.elementRef.nativeElement as HTMLElement;
+            // jsdom has no scrollTo.
+            element.scrollTo = ((to: ScrollToOptions) => {
+                element.scrollTop = to.top ?? element.scrollTop;
+                element.scrollLeft = to.left ?? element.scrollLeft;
+            }) as HTMLElement['scrollTo'];
+            const opens: ListRange[] = [];
+            viewport?.renderedRangeStream.subscribe((range) =>
+                opens.push(range)
+            );
+            await image(arrived);
+            expect(opens).toEqual([
+                { start: 78, end: 88 },
+                { start: 66, end: 94 },
+            ]);
+            expect(element.scrollTop).toBe(78 * 51);
+            expect(
+                loadPrograms.mock.calls.filter(
+                    ([{ fromMs }]) => fromMs < Date.now()
+                )
+            ).toEqual([]);
+            arrived.destroy();
+        } finally {
+            height.mockRestore();
         }
     });
 
