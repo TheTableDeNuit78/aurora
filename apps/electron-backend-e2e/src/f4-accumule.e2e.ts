@@ -84,6 +84,49 @@ const temoin =
         }, fuit);
     };
 
+const sansVideo = async (page: Page) => {
+    await page.waitForFunction(() => !document.querySelector('video'), null, {
+        timeout: 10_000,
+    });
+    await pause(400);
+};
+const ouvrirUneChaine: Pas = (page) =>
+    startAndConfirmPlayback(
+        page,
+        () =>
+            page
+                .locator('.channel-tile-name')
+                .filter({ visible: true })
+                .first()
+                .click({ timeout: 10_000 }),
+        1
+    );
+/** Un pas en arrière dans Direct : la chaîne s'arrête, les tuiles reviennent. */
+const quitterLaChaine: Pas = async (page) => {
+    await page.keyboard.press('Alt+ArrowLeft');
+    await sansVideo(page);
+    await page
+        .locator('.channel-tile-name')
+        .filter({ visible: true })
+        .first()
+        .waitFor({ timeout: 15_000 });
+};
+
+/** Son bouton l'ouvre et le ferme ; il attend qu'une chaîne joue. */
+const leGuide =
+    (ouvert: boolean): Pas =>
+    async (page) => {
+        await page.locator(T('xtream-epg-guide')).click({ timeout: 15_000 });
+        await page
+            .locator('app-epg-guide')
+            .first()
+            .waitFor({
+                state: ouvert ? 'visible' : 'detached',
+                timeout: 15_000,
+            });
+        await pause(400);
+    };
+
 const BOUCLES: Record<string, { avant?: Pas[]; pas: Pas[] }> = {
     'temoin-propre': { pas: [temoin(false)] },
     'temoin-fuite': { pas: [temoin(true)] },
@@ -98,10 +141,7 @@ const BOUCLES: Record<string, { avant?: Pas[]; pas: Pas[] }> = {
     },
     favoris: {
         pas: [
-            vers(
-                onglet('favorites'),
-                '.fav-family__title, .fav-empty__title'
-            ),
+            vers(onglet('favorites'), '.fav-family__title, .fav-empty__title'),
             ACCUEIL,
         ],
     },
@@ -121,11 +161,8 @@ const BOUCLES: Record<string, { avant?: Pas[]; pas: Pas[] }> = {
     series: { pas: [vers(onglet('series'), CARTE), ACCUEIL] },
     direct: { pas: [vers(onglet('live'), '.channel-tile-name'), ACCUEIL] },
     guide: {
-        pas: [
-            vers(onglet('live'), '.channel-tile-name'),
-            vers(T('xtream-epg-guide'), '.epg-guide-row__channel'),
-            ACCUEIL,
-        ],
+        avant: [vers(onglet('live'), '.channel-tile-name')],
+        pas: [ouvrirUneChaine, leGuide(true), leGuide(false), quitterLaChaine],
     },
     recherche: {
         pas: [
@@ -180,52 +217,27 @@ const BOUCLES: Record<string, { avant?: Pas[]; pas: Pas[] }> = {
                     page,
                     () =>
                         page
-                            .locator('app-content-hero button')
-                            .filter({ hasText: /^\s*(play|resume)/i })
+                            .locator('[data-testid="vod-primary-action"]')
+                            .filter({ visible: true })
                             .first()
                             .click({ timeout: 10_000 }),
                     1
                 );
                 await closePlayingDetail(page);
-                await page
-                    .locator('video')
-                    .first()
-                    .waitFor({ state: 'detached', timeout: 10_000 });
-                await pause(400);
+                await sansVideo(page);
             },
         ],
     },
     'ouvrir-une-chaine': {
         avant: [vers(onglet('live'), '.channel-tile-name')],
-        pas: [
-            async (page) => {
-                await startAndConfirmPlayback(
-                    page,
-                    () =>
-                        page
-                            .locator('.channel-tile-name')
-                            .first()
-                            .click({ timeout: 10_000 }),
-                    1
-                );
-                await page.keyboard.press('Escape');
-                await page
-                    .locator('video')
-                    .first()
-                    .waitFor({ state: 'detached', timeout: 10_000 });
-                await pause(400);
-            },
-        ],
+        pas: [ouvrirUneChaine, quitterLaChaine],
     },
 };
 
 function guetterMinuteurs(): void {
     const vivants = new Map<unknown, string>();
     (globalThis as unknown as { __minuteurs: unknown }).__minuteurs = vivants;
-    const w = window as unknown as Record<
-        string,
-        (...a: unknown[]) => unknown
-    >;
+    const w = window as unknown as Record<string, (...a: unknown[]) => unknown>;
     const poser = w['setInterval'];
     const oter = w['clearInterval'];
     w['setInterval'] = (...a: unknown[]) => {
@@ -264,15 +276,25 @@ async function compter(cdp: CDPSession): Promise<Releve> {
             functionDeclaration: fonction,
             returnByValue: true,
         });
+        if (lu.exceptionDetails)
+            throw new Error(
+                `compte ${prototype} : ${lu.exceptionDetails.exception?.description ?? lu.exceptionDetails.text}`
+            );
         return lu.result.value as R;
     };
     const pieces = await surTous<Compte>(
         'HTMLElement.prototype',
         `function () {
             const par = {};
-            for (const e of this)
-                if (!e.isConnected && e.localName.includes('-'))
-                    par[e.localName] = (par[e.localName] ?? 0) + 1;
+            for (const e of this) {
+                let nom = '';
+                try {
+                    if (!e.isConnected) nom = e.localName;
+                } catch {
+                    continue; // un prototype, pas un élément
+                }
+                if (nom.includes('-')) par[nom] = (par[nom] ?? 0) + 1;
+            }
             return par;
         }`
     );
@@ -300,6 +322,10 @@ async function compter(cdp: CDPSession): Promise<Releve> {
         includeCommandLineAPI: true,
         returnByValue: true,
     });
+    if (fenetre.exceptionDetails)
+        throw new Error(
+            `écoutes : ${fenetre.exceptionDetails.exception?.description ?? fenetre.exceptionDetails.text}`
+        );
     return {
         noeuds: nodes,
         ecoutes: jsEventListeners,
@@ -420,6 +446,8 @@ test('@electron @aurora ce que garde chaque page quittée (la 4, une mesure)', a
     const page = app.mainWindow;
     const lignes: string[] = [];
     const fuites: string[] = [];
+    const ratees: string[] = [];
+    const temoins: Record<string, string> = {};
     try {
         await page.setViewportSize({ width: 1600, height: 900 });
         await routePlayableStreams(page);
@@ -452,6 +480,7 @@ test('@electron @aurora ce que garde chaque page quittée (la 4, une mesure)', a
                     `    morceaux : ${dire(pieces)}`,
                     `    autres : ${dire(autres)}`
                 );
+                if (nom.startsWith('temoin')) temoins[nom] = dire(pieces);
                 if (pieces.length && !nom.startsWith('temoin')) {
                     fuites.push(`${nom} : ${dire(pieces)}`);
                     lignes.push(
@@ -464,6 +493,7 @@ test('@electron @aurora ce que garde chaque page quittée (la 4, une mesure)', a
                     );
                 }
             } catch (e) {
+                ratees.push(nom);
                 lignes.push(
                     `${nom.padEnd(20)} RATÉE — ${String((e as Error).message)
                         .split('\n')
@@ -501,5 +531,14 @@ test('@electron @aurora ce que garde chaque page quittée (la 4, une mesure)', a
     } finally {
         await closeElectronApp(app);
     }
+    if (
+        temoins['temoin-propre'] !== 'rien' ||
+        temoins['temoin-fuite'] !== 'app-temoin-accumule +1.0'
+    )
+        throw new Error(`LES TÉMOINS MENTENT : ${JSON.stringify(temoins)}`);
+    if (ratees.length)
+        throw new Error(
+            `RATÉES : ${ratees.join(', ')} ; GARDÉ : ${fuites.join(' ; ') || 'rien'}`
+        );
     if (fuites.length) throw new Error(`GARDÉ : ${fuites.join(' ; ')}`);
 });

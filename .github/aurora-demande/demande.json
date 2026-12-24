@@ -1,5 +1,5 @@
 {
- "source": "280c4820ddb8587cd742f036a0875f5c99f7b5e3",
+ "source": "92eb3c229b43165d0347c53daea6c7ab1e52195a",
  "lots": [
   "commit",
   "actor-view.component.spec.ts",
@@ -23,6 +23,8 @@
    "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.spec.ts"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [
+   "apps/electron-backend-e2e/src/f4-accumule.e2e.ts"
+  ]
  }
 }
