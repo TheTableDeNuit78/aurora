@@ -178,24 +178,28 @@ function shownVersion<T extends LiveLineRow>(
  * One line per channel, at the place of its first row: the version open, the
  * one chosen, the one with a star, or `defaultRank`'s. `elsewhere`: the
  * version chosen shows even when the list lacks it (it is filed in another
- * category) — never under a search, which shows what it found. Nothing to
- * join: the same array back.
+ * category) — under a search, which shows what it found, for these channels
+ * only (`liveChannelKey`). Nothing to join: the same array back.
  */
 export function liveLines<T extends LiveLineRow>(
     rows: readonly T[],
     wishes: LiveLineWishes<T>,
-    elsewhere: boolean
+    elsewhere: true | ReadonlySet<string>
 ): readonly T[] {
     const { firsts, several, places } = liveChannels(rows);
     const lines = [...firsts];
     for (const [place, versions] of several) {
-        lines[place] = shownVersion(versions, wishes, elsewhere);
+        lines[place] = shownVersion(
+            versions,
+            wishes,
+            elsewhere === true || elsewhere.has(liveChannelKey(versions[0]))
+        );
     }
     // The list has a single version of it, another may have been chosen.
-    for (const key of elsewhere ? wishes.chosen.keys() : []) {
+    for (const key of elsewhere === true ? wishes.chosen.keys() : elsewhere) {
         const place = places.get(key);
         if (place !== undefined && !several.has(place))
-            lines[place] = shownVersion([firsts[place]], wishes, elsewhere);
+            lines[place] = shownVersion([firsts[place]], wishes, true);
     }
     return sameLiveLines(rows, lines) ? rows : lines;
 }
