@@ -1,6 +1,5 @@
 import { Injectable } from '@angular/core';
 import { ElectronBridgeApi } from '@iptvnator/shared/interfaces';
-import { pageDatabase } from './page-database';
 
 type RuntimeElectronBridge = Partial<ElectronBridgeApi>;
 
@@ -84,6 +83,15 @@ export class RuntimeCapabilitiesService {
         return (
             this.hasElectronMethod('updateSettings') &&
             this.hasElectronMethod('resetHostConnectivityGuard')
+        );
+    }
+
+    /** Idea 148: only Windows says which program is in front of him. */
+    get supportsWaitDuringGames(): boolean {
+        return (
+            this.isWindows &&
+            this.hasElectronMethod('updateSettings') &&
+            this.hasElectronMethod('whenGameOver')
         );
     }
 
@@ -211,7 +219,7 @@ export class RuntimeCapabilitiesService {
             'dbSetAppState',
             'dbUpsertAppPlaylist',
             'dbUpsertAppPlaylists',
-        ].every((methodName) => this.hasDatabaseMethod(methodName));
+        ].every((methodName) => this.hasElectronMethod(methodName));
     }
 
     get supportsXtreamSqliteDataSource(): boolean {
@@ -245,12 +253,12 @@ export class RuntimeCapabilitiesService {
             'dbDeleteXtreamContent',
             'dbRestoreXtreamUserData',
             'dbRestoreXtreamFavorites',
-        ].every((methodName) => this.hasDatabaseMethod(methodName));
+        ].every((methodName) => this.hasElectronMethod(methodName));
     }
 
     get supportsPlaybackPositionStorage(): boolean {
         return playbackPositionStorageMethods.every((methodName) =>
-            this.hasDatabaseMethod(methodName)
+            this.hasElectronMethod(methodName)
         );
     }
 
@@ -296,18 +304,18 @@ export class RuntimeCapabilitiesService {
             'dbRemoveRecentItem',
             'dbRemoveRecentItemsBatch',
             'dbGetContentByXtreamId',
-        ].every((methodName) => this.hasDatabaseMethod(methodName));
+        ].every((methodName) => this.hasElectronMethod(methodName));
     }
 
     get supportsAppStateStorage(): boolean {
         return ['dbGetAppState', 'dbSetAppState'].every((methodName) =>
-            this.hasDatabaseMethod(methodName)
+            this.hasElectronMethod(methodName)
         );
     }
 
     get supportsStalkerPlaylistSqliteSync(): boolean {
         return ['dbGetPlaylist', 'dbCreatePlaylist'].every((methodName) =>
-            this.hasDatabaseMethod(methodName)
+            this.hasElectronMethod(methodName)
         );
     }
 
@@ -332,14 +340,6 @@ export class RuntimeCapabilitiesService {
             this.supportsXtreamSqliteDataSource ||
             this.hasElectronMethod('xtreamRequest')
         );
-    }
-
-    private hasDatabaseMethod(methodName: string): boolean {
-        const database =
-            typeof window === 'undefined'
-                ? undefined
-                : (pageDatabase() as Record<string, unknown> | undefined);
-        return typeof database?.[methodName] === 'function';
     }
 
     private hasElectronMethod(methodName: string): boolean {

@@ -103,8 +103,6 @@ export class PlaybackDiagnosticPanelComponent {
      */
     readonly isDesktop = input.required<boolean>();
     readonly playbackExternallyTransferable = input.required<boolean>();
-    /** In seconds, where « Réessayer » starts again; 0 for a channel. */
-    readonly startTime = input(0);
     readonly alternativeSources = input<readonly VodSourceDescriptor[]>([]);
     readonly pending = input(false);
     /**
@@ -226,19 +224,14 @@ export class PlaybackDiagnosticPanelComponent {
     private readonly host: HTMLElement = inject(ElementRef).nativeElement;
     constructor() {
         // The phone app offers the video to another player (mobile-shell, phone.js):
-        // it opens this address, under this title, where this one had stopped.
+        // it opens this address, under this title.
         afterRenderEffect(() => {
             const { code } = this.diagnostic();
             const { streamUrl, title } = untracked(this.playback);
             this.host.dispatchEvent(
                 new CustomEvent('iptvnator:playback-issue', {
                     bubbles: true,
-                    detail: {
-                        code,
-                        url: streamUrl,
-                        title,
-                        startTime: untracked(this.startTime),
-                    },
+                    detail: { code, url: streamUrl, title },
                 })
             );
         });

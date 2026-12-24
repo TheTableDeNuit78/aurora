@@ -7,6 +7,7 @@ import {
     inject,
     input,
     output,
+    untracked,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
@@ -22,11 +23,8 @@ import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import {
     channelNameWithoutFrames,
     EpgProgram,
-    readProviderRating,
 } from '@iptvnator/shared/interfaces';
 import {
-    PortalSeriesBadge,
-    PortalWatchState,
     getXtreamCatchupDays,
     isXtreamCatchupAvailable,
 } from '@iptvnator/portal/shared/util';
@@ -42,7 +40,7 @@ import {
 } from '@iptvnator/ui/components';
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
 import { PlaylistErrorViewComponent } from '../playlist-error-view/playlist-error-view.component';
-import { drawnCardPoster, GridPosterArtwork } from './grid-poster-artwork';
+import { GridPosterArtwork, tmdbPosterOf } from './grid-poster-artwork';
 import {
     createGridCardLabelReader,
     gridCardBadge,
@@ -52,37 +50,19 @@ import {
     gridCardTooltip,
 } from './grid-card-labels';
 import { createGridCardCountries } from './grid-card-countries';
+import { formatGridRating, resolveGridRating } from './grid-card-rating';
 import { createGridChannelTiles } from './grid-channel-tiles';
 import { gridFlightKey, gridPaintedPoster } from './grid-poster-flight';
 import { revealGridCard } from './grid-top-title';
 import { createGridTopTitleKeeper } from './grid-top-title-keeper';
 import { createGridFirstScreen } from './grid-first-screen';
+import type { GridChannelVersionOf } from './grid-channel-tiles';
+import type { GridListItem } from './grid-list-item';
 import { watchGridVisibleItems } from './grid-visible-items';
 import { createGridRows } from './grid-near-rows.controller';
 import { PosterDrawnDirective } from './poster-drawn.directive';
 
-export interface GridListItem {
-    id?: number | string;
-    is_series?: number | string | boolean;
-    xtream_id?: number | string;
-    series_id?: number | string;
-    stream_id?: number | string;
-    category_id?: number | string;
-    poster_url?: string;
-    cover?: string;
-    stream_icon?: string;
-    title?: string;
-    o_name?: string;
-    name?: string;
-    rating?: string | number;
-    rating_imdb?: string | number;
-    progress?: number;
-    watchState?: PortalWatchState;
-    seriesBadge?: PortalSeriesBadge | null;
-    tv_archive?: number | string | null;
-    tv_archive_duration?: number | string | null;
-    [key: string]: unknown;
-}
+export type { GridListItem } from './grid-list-item';
 
 /**
  * A card's menu asked for (C73 B): right click, or the menu key, whose event
@@ -100,27 +80,6 @@ export interface GridCardMenuRequest {
 export interface GridTileProgram {
     readonly program: EpgProgram;
     readonly progress?: number | null;
-}
-
-/**
- * Card rating badge text. Provider stand-ins (`"N/A"`, `"-"`) and an unrated
- * zero read as no rating — see `readProviderRating` — so the badge is hidden
- * and {@link resolveGridRating} can reach the generic `rating` behind them.
- */
-export function formatGridRating(value: unknown): string | undefined {
-    const text = readProviderRating(value);
-    if (text === undefined) {
-        return undefined;
-    }
-
-    const numericRating = Number.parseFloat(text);
-    return Number.isFinite(numericRating) ? numericRating.toFixed(1) : text;
-}
-
-export function resolveGridRating(
-    item: Pick<GridListItem, 'rating' | 'rating_imdb'>
-): string | undefined {
-    return formatGridRating(item.rating_imdb) ?? formatGridRating(item.rating);
 }
 
 /**
@@ -240,6 +199,13 @@ export class GridListComponent {
     readonly seenQuality = input<
         ((id: string | number | null | undefined) => string | null) | null
     >(null);
+    /**
+     * Told of the items a scroll is passing over, as they come. A function,
+     * never an output: a page that listens is checked again at each row.
+     */
+    readonly tilesPassing = input<
+        ((visible: readonly GridListItem[]) => void) | null
+    >(null);
     // Before its output: on destroy it still reports an empty slice.
     protected readonly visibleItems = watchGridVisibleItems(
         this.items,
@@ -247,7 +213,8 @@ export class GridListComponent {
         (visible) => this.visibleItemsChange.emit(visible),
         // A view or a size changes which channels are on screen, the
         // grid's box unchanged: the rows show other ones than the tiles.
-        () => [this.listRows(), this.settingsStore.coverSize?.()]
+        () => [this.listRows(), this.settingsStore.coverSize?.()],
+        (visible) => untracked(() => this.tilesPassing()?.(visible))
     );
     /** The items on screen once the grid is still (C88 A); `[]` when it goes. */
     readonly visibleItemsChange = output<readonly GridListItem[]>();
@@ -337,11 +304,29 @@ export class GridListComponent {
      */
     readonly countryScope = input<readonly object[] | null>(null);
     readonly countryLanguage = input('en');
+    /**
+     * Idea 44: the version a channel's line shows, « FHD » — the button that
+     * asks for its other ones ({@link versionMenuRequested}). Null (every
+     * other grid), or null for a channel: no button.
+     */
+    readonly channelVersion = input<GridChannelVersionOf<GridListItem> | null>(
+        null
+    );
+    readonly versionMenuRequested = output<{
+        readonly item: GridListItem;
+        readonly button: HTMLElement;
+    }>();
+    protected onVersionClick(event: Event, item: GridListItem): void {
+        event.stopPropagation();
+        const button = event.currentTarget as HTMLElement;
+        this.versionMenuRequested.emit({ item, button });
+    }
     /** Direct's tiles and rows: their name, their « 4K », and the words a voice user says. */
     protected readonly channelTiles = createGridChannelTiles(
         this.countryScope,
         this.countryLanguage,
-        () => this.categoryNames()
+        () => this.categoryNames(),
+        this.channelVersion
     );
     /** The old cards' names: the account's set and the language, or null. */
     private readonly cardCountries = createGridCardCountries(
@@ -446,13 +431,10 @@ export class GridListComponent {
      * address.
      */
     protected readonly shownPoster = (item: GridListItem) =>
-        drawnCardPoster(
-            this.artwork,
-            this.tmdbPosters,
-            item,
-            this.type(),
+        this.artwork.shown(
             this.resolvePoster(item),
-            this.usesArtworkPlaceholder()
+            this.usesArtworkPlaceholder(),
+            () => tmdbPosterOf(this.tmdbPosters, item, this.type())
         );
     protected readonly hasActiveSearch = computed(
         () => (this.searchTerm() ?? '').trim().length > 0

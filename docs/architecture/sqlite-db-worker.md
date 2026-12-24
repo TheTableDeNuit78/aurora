@@ -103,6 +103,15 @@ Worker operations use the shared table contract in
 `libs/shared/database/src/lib/schema.ts`, imported by worker code through
 `@iptvnator/shared/database/schema`.
 
+The main process sets that schema up as it opens the base (`initDatabase`), and
+only when the base does not say it is whole: `schema-whole.ts` keeps a hash of
+what the base holds, of the schema's generation and of SQLite's version in
+`application_id`. A step of the setup that fails and lets the app run on calls
+`noteSchemaStepFailed()`, so the next start tries again. Work on the rows that
+every start needs goes beside the setup (`tidyHeardFrench`), never inside it; a
+data migration to run once leaves its mark in `app_state`, which raises
+`SCHEMA_GENERATION` and so runs the setup.
+
 ## Worker Architecture
 
 ### Request flow
@@ -153,7 +162,8 @@ worker of the same bundle, gone once it answers
 (`DB_CHECK_OPERATIONS`), the choices of the titles to listen to and of the
 files to read, the sites the logos and posters come from
 (`services/moved-pictures.ts`), the catalog the PC puts on its server for the
-phone, and the titles heard read back from Firebase (`DB_LONG_READ_OPERATIONS`).
+phone, the titles whose French names are asked of TMDB, and the titles heard
+read back from Firebase (`DB_LONG_READ_OPERATIONS`).
 That catalog (`DB_PHONE_CATALOG`) comes back as text, in pieces whose memory is
 handed over: no row is copied, or rebuilt, in the main process.
 `DB_READ_BACK_HEARD` writes up to 100,000 rows: by short IMMEDIATE transactions
@@ -161,6 +171,23 @@ with a pause between two, so the other connections never wait long for their
 turn. That second worker prepares no search and starts no deletion, and what it
 writes that the long-lived worker keeps in memory is read again there
 (`DB_RELOAD_HEARD_FRENCH`).
+
+« Actualiser » and the daily update of an Xtream catalog run in a worker of
+their own too (`DB_SYNC_XTREAM_CATALOG_APART`,
+`services/xtream-catalog-sync-apart.ts`): reading the provider's list, then
+every title kept, and comparing them is one go no click can cut (665 ms for
+106,522 films, 21 Dec 2026). That worker commits 1,000 rows at a time, with a
+pause between two. The long-lived one is told when it begins and when it ends
+(`DB_BEGIN_CATALOG_SYNC_APART`, `DB_END_CATALOG_SYNC_APART`), for it keeps the
+revision the lists read ahead are judged on (`workers/catalog-revision.ts`):
+none in between, a new one at the end, even after a failure. A first import
+stays in the long-lived worker (`DB_SYNC_XTREAM_CATALOG`): its single
+transaction would keep a star or a position from being saved.
+
+Two connections then write at the same time. SQLite makes a transaction that
+begins wait for its turn (`busy_timeout`), but refuses at once one that has read
+and then writes. So every transaction of a database worker begins IMMEDIATE
+(`takeWriteLockFirst`, `workers/database.worker-connection.ts`).
 
 ### Packaged worker bootstrap
 
@@ -237,6 +264,8 @@ Initial M3U import profiling requires exact operation-specific phase pairs:
 - `DB_GET_APP_PLAYLIST`: `sqlite.read`, then `deserialize.playlist`. The first
   covers the awaited single-row SQLite select; the second covers
   `parseAppPlaylist`, including JSON parsing and persisted-field hydration.
+  Asked `asStored`, the worker decodes nothing: the second phase is still
+  told, with 0 items.
 
 Missing, partial, reordered, or cross-operation phase sequences fail closed.
 Markers carry item counts only and do not scan or copy the payload to compute
@@ -672,6 +701,11 @@ contain full parsed M3U channel lists. Full playlist reads must continue using
 `DB_GET_APP_PLAYLIST` for one playlist or `DB_GET_APP_PLAYLISTS` for legacy
 full-data workflows.
 
+`PlaylistsService.getPlaylistById` asks `DB_GET_APP_PLAYLIST` for the row
+`asStored` and decodes it in the page with the same `parseAppPlaylist`: the
+channels cross both process borders as one text. Decoded in the worker, a list
+of 10,000 channels was copied object by object twice (150 ms instead of 24).
+
 `DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS` is a dashboard-oriented M3U fast path.
 It resolves a playlist's favorite IDs to matching channel payloads inside the
 DB worker and returns only the matched channels plus favorite order metadata.
@@ -897,38 +931,6 @@ The worker build also aliases:
 These aliases avoid importing the shared database barrel from inside the worker,
 which would otherwise pull in runtime code that assumes the main Electron
 process environment.
-
-### The phone's worker
-
-`node apps/electron-backend/build-phone-worker.js` builds the same
-`database.worker.ts` for the page of the phone's app, into
-`dist/apps/phone-worker/phone-base.worker.js`, with the handlers of seven files
-of `events/database/` in front of it (`phone-worker.ts`). The page posts
-`{ id, channel, args }` — the name and the arguments of `ipcRenderer.invoke` —
-and hears `{ id, result }`, `{ id, error }` or, for a long operation,
-`{ event }` (`PhoneDatabaseMessage`). The channel comes from the bridge's name
-by rule: `databaseChannel('dbGetContent')` is `DB_GET_CONTENT`.
-
-The handlers, the operations and the schema are the PC's, unchanged; what they
-take from the PC is given by `src/app/workers/phone/`:
-
-1. `database.worker-connection` → `phone-worker-connection.ts`: each statement
-   is a synchronous request to the app (`POST /api/base`), which holds the
-   database. The schema is set up only when `user_version` is not
-   `SCHEMA_GENERATION`; a base of a higher generation is refused.
-2. `crypto`, `perf_hooks`, `v8`, `worker_threads` → `phone-node.ts`;
-   `process`, `setImmediate` and Node's timers (`unref`, `refresh`) →
-   `phone-node-globals.ts`.
-3. `electron`, `database-worker-client` and `database/connection` →
-   `phone-main-process.ts`: the handlers and the worker are one thread.
-4. What only the PC has (the checks of the file on disk, the read-back of the
-   titles heard, the accounts of the Aurora before this one) or has not come to
-   the phone yet (the provider's lists) → `phone-pc-only.ts`, which refuses.
-
-Any other module of Node reached from `database.worker.ts` stops this build,
-never the PC's: give its piece in `build-phone-worker.js`.
-`phone-worker.spec.ts` asks the built worker and the PC's the same things and
-compares the answers and the tables. Nothing loads the bundle yet.
 
 ### Worker path resolution
 

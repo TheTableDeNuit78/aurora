@@ -99,6 +99,7 @@ describe('CategoryManagementDialogComponent', () => {
         db.setAppState.mockResolvedValue(true);
         settings.showFrenchContentOnly.set(false);
         data.contentType = 'live';
+        data.known = null;
         await createDialog(true);
     });
 
@@ -199,6 +200,74 @@ describe('CategoryManagementDialogComponent', () => {
             expect(db.getAppState).not.toHaveBeenCalled();
             expect(db.setAppState).not.toHaveBeenCalled();
             expect(contentLanguageRevision()).toBe(before);
+        });
+
+        // 5-CATEGORIES-OUVRE-SUR-LA-LISTE-DEJA-LUE-F3: the page under the
+        // dialog had read the list to count it; the dialog opened on a
+        // spinner and read it again.
+        describe('on the list its page has read', () => {
+            let answer: (read: XCategoryFromDb[]) => void;
+            const checked = () =>
+                component.categories().map((c) => [c.id, c.selected]);
+            const rows = () =>
+                fixture.nativeElement.querySelectorAll('.category-item').length;
+
+            async function openKnown(sqlite: boolean): Promise<void> {
+                TestBed.resetTestingModule();
+                dataSource.getAllCategories.mockReturnValue(
+                    new Promise((resolve) => (answer = resolve))
+                );
+                data.known = { categories: mixed, shown: new Set([21, 23]) };
+                await createDialog(sqlite);
+            }
+
+            it('opens on it, then the base has the last word, but for the boxes changed meanwhile', async () => {
+                await openKnown(true);
+                expect(rows()).toBe(4);
+                expect(
+                    fixture.nativeElement.querySelector('mat-spinner')
+                ).toBeNull();
+                expect(checked()).toEqual([
+                    [21, true],
+                    [22, false],
+                    [23, true],
+                    [24, false],
+                ]);
+
+                component.toggleCategory(component.categories()[1]); // DE: shown
+                const saved = component.save();
+                await new Promise((resolve) => setTimeout(resolve));
+                expect(db.setAppState).not.toHaveBeenCalled();
+                expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+
+                // Hidden from another PC, and one more at the provider.
+                answer([
+                    { ...mixed[0], hidden: true },
+                    ...mixed.slice(1),
+                    { ...mixed[0], id: 25, xtream_id: 205, name: 'FR | Kids' },
+                ]);
+                await saved;
+                expect(checked()).toEqual([
+                    [21, false],
+                    [22, true],
+                    [23, true],
+                    [24, false],
+                    [25, true],
+                ]);
+                expect(db.updateCategoryVisibility.mock.calls).toEqual([
+                    [[21, 24], true, true],
+                    [[22, 23, 25], false, true],
+                ]);
+            });
+
+            it("reads first where the PC's base is not at hand", async () => {
+                await openKnown(false);
+                expect(rows()).toBe(0);
+                answer(mixed);
+                await new Promise((resolve) => setTimeout(resolve));
+                fixture.detectChanges();
+                expect(rows()).toBe(4);
+            });
         });
 
         // The worker applies a category shown by hand at once; the rows the
@@ -780,34 +849,6 @@ describe('CategoryManagementDialogComponent', () => {
                 )
             ).toHaveLength(5);
             expect(bulkButtons()).toHaveLength(2);
-        });
-
-        it('says no count of a category whose titles are not loaded, never « (0) »', async () => {
-            // Shown by hand, 303 is loaded; the hidden and the foreign, not.
-            data.itemCounts.set(303, 12);
-            await createPhoneDialog(true);
-            data.itemCounts.clear();
-
-            const text = (row: Element, part: string) =>
-                row.querySelector(part)?.textContent?.trim() ?? null;
-            const rows: Element[] = Array.from(
-                fixture.nativeElement.querySelectorAll('.category-item')
-            );
-            expect(
-                Object.fromEntries(
-                    rows.map((row) => [
-                        text(row, '.category-name'),
-                        text(row, '.item-count'),
-                    ])
-                )
-            ).toEqual({
-                // On the screen, and truly empty.
-                'FR | Info': '(0)',
-                'DE | Sport': null,
-                'IT | Cinema': '(12)',
-                'FR | Kids': null,
-                'PL | Kino': null,
-            });
         });
 
         it('sends the PC what its own dialog would write, in the provider’s ids', async () => {

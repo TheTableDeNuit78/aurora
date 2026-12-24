@@ -6,7 +6,6 @@ import {
     APP_MENU_OPEN,
     ACKNOWLEDGE_PLAYLIST_OPEN_REQUEST,
     ANNOUNCE_PLAYLIST_OPEN_LISTENER,
-    databaseChannel,
     OPEN_FILE,
     WINDOW_BACK_REQUESTED,
     WINDOW_MINI_FLOAT_POINTER,
@@ -108,10 +107,6 @@ describe('main preload DB IPC contract', () => {
                 channel,
                 ...forwardedArgs
             );
-            // The phone's page has no bridge: it asks by this rule (4.12).
-            if (!method.startsWith('db')) return;
-            expect(databaseChannel(method)).toBe(channel);
-            expect(args.slice(0, forwardedArgs.length)).toEqual(forwardedArgs);
         }
     );
 

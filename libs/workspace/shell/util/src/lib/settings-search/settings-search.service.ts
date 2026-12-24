@@ -59,9 +59,9 @@ export class SettingsSearchService {
             'startup-window-mode': runtime.supportsStartupWindowMode,
             'portal-connectivity-guard':
                 runtime.supportsPortalConnectivityGuard,
+            'wait-during-games': runtime.supportsWaitDuringGames,
             'vod-multi-source': this.vodSourceDiscovery.isAvailable,
             'pc-layout': !this.phone(),
-            'backup-page': !this.phone() || phoneApp() !== null,
             'hover-pointer': !this.fingerPhone(),
             'phone-app': phoneApp() !== null,
         };

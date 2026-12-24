@@ -37,6 +37,7 @@ import type {
 import { touchPhone } from '../../services/helpers/touch-phone';
 import { BOTTOM_TAB_KEYS } from '../workspace-shell-bottom-bar/workspace-shell-bottom-bar.component';
 import { moveMoreFocus } from './rail-more-keys';
+import { RailTabAheadDirective } from './rail-tab-ahead.directive';
 
 /**
  * The screens behind the star of a phone held upright (M1, the phone's
@@ -60,6 +61,7 @@ export const STAR_TAB_KEYS: readonly WorkspaceBarTabKey[] = [
         MatIcon,
         MatTooltip,
         NgTemplateOutlet,
+        RailTabAheadDirective,
         RouterLink,
         RouterLinkActive,
         TranslatePipe,

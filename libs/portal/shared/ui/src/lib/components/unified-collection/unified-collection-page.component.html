@@ -378,6 +378,7 @@
             <ng-container [ngTemplateOutlet]="loadingRows" />
         } @else if (favorites.historyRows(); as rows) {
             <app-unified-history-days
+                data-collection-list
                 [items]="rows"
                 [allItems]="visibleItems()"
                 [filter]="favorites.pill()"
@@ -392,6 +393,7 @@
         } @else if (favorites.showingAll()) {
             @if (hasLive() || hasMovies() || hasSeries()) {
                 <app-unified-favorites-families
+                    data-collection-list
                     [items]="visibleItems()"
                     [searchTerm]="workspaceSearchTerm()"
                     [sortMode]="favoritesSort.mode()"

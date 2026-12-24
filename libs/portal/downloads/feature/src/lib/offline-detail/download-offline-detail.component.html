@@ -39,17 +39,17 @@
                 }
             }
             @if (durationLabel(); as duration) {
-                <app-meta-chip>{{ duration }}</app-meta-chip>
+                <app-meta-chip>{{
+                    duration.key | translate: duration.params
+                }}</app-meta-chip>
             }
             @for (genre of genres(); track genre) {
                 <app-meta-chip>{{ genre }}</app-meta-chip>
             }
-            @if (metadata()?.rating; as rating) {
-                @if (positiveFinite(rating)) {
-                    <app-meta-chip variant="rating">
-                        <span aria-hidden="true">★</span> {{ rating }}
-                    </app-meta-chip>
-                }
+            @if (ratingLabel(); as rating) {
+                <app-meta-chip variant="rating">
+                    <span aria-hidden="true">★</span> {{ rating }}
+                </app-meta-chip>
             }
             @if (statusKey(); as key) {
                 <app-meta-chip variant="status">{{
@@ -105,6 +105,8 @@
                             ? 'offline-view-in-portal-unavailable'
                             : null
                     "
+                    appSheetPrefetch
+                    (sheetPrefetch)="askPortalAhead($event.urgent)"
                     (pressed)="viewInPortal()"
                 />
             </span>

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
+index 0f71c04..84479e2 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
+@@ -600,7 +600,6 @@ export function withSelection() {
+             setCategorySearchTerm(term: string): void {
+                 if (store.categorySearchTerm() === term) return;
+ 
+-                store.liveLines().searchFor(term);
+                 patchState(store, {
+                     categorySearchTerm: term,
+                     visibleCount: CATALOG_INITIAL_WINDOW,

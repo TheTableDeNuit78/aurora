@@ -1,5 +1,4 @@
 import { extractTmdbCertifications } from '@iptvnator/shared/tmdb/certifications';
-import { pickTrailerKey } from '@iptvnator/shared/tmdb/trailer';
 
 import {
     normalizeSeriesStatus,
@@ -26,17 +25,31 @@ import {
     unifiedTvCast,
 } from './tmdb-credits';
 import { extractYear } from '@iptvnator/shared/interfaces';
+import { shownOverview } from './tmdb-overview-merge';
 import { TmdbDetails, TmdbMovieDetails, TmdbTvDetails } from './tmdb.types';
 
 /**
  * Field-level merge of TMDB metadata into provider detail objects.
  * The provider stays authoritative for stream-related data; TMDB wins for
  * editorial fields (plot, cast, director, genres, rating, artwork) when it
- * has a value, otherwise the provider value is kept. Nothing is mutated.
+ * has a value, otherwise the provider value is kept (the plot: only when it
+ * has one in the app's language, `shownOverview`). Nothing is mutated.
  * People (cast, directors, creators) are extracted in `tmdb-credits.ts`.
  */
 
 const MAX_RECOMMENDATIONS = 12;
+
+/** Best YouTube trailer key: official trailer > any trailer > teaser */
+function pickTrailerKey(details: TmdbDetails): string {
+    const videos = (details.videos?.results ?? []).filter(
+        (video) => video.site === 'YouTube' && Boolean(video.key)
+    );
+    const best =
+        videos.find((video) => video.type === 'Trailer' && video.official) ??
+        videos.find((video) => video.type === 'Trailer') ??
+        videos.find((video) => video.type === 'Teaser');
+    return best?.key ?? '';
+}
 
 function recommendationList(details: TmdbDetails): TmdbRecommendation[] {
     return (details.recommendations?.results ?? [])
@@ -174,8 +187,8 @@ export function mergeVodInfoWithTmdb(
         tmdb_certifications: extractTmdbCertifications(details, 'movie'),
         tmdb_id: details.id,
         ...tmdbTitleField(details.title),
-        plot: prefer(details.overview, info.plot),
-        description: prefer(details.overview, info.description),
+        plot: shownOverview(details, info.plot, info.description),
+        description: shownOverview(details, info.description, info.plot),
         cast: prefer(cast, info.cast),
         actors: prefer(cast, info.actors),
         director: prefer(director, info.director),
@@ -231,7 +244,7 @@ export function mergeSerieInfoWithTmdb(
     return {
         ...info,
         tmdb_certifications: extractTmdbCertifications(details, 'tv'),
-        plot: prefer(details.overview, info.plot),
+        plot: shownOverview(details, info.plot),
         cast: prefer(cast, info.cast),
         director: prefer(creators, info.director),
         genre: prefer(genre, info.genre),
@@ -315,7 +328,7 @@ export function mergeStalkerInfoWithTmdb(
     return {
         ...info,
         tmdb_certifications: extractTmdbCertifications(details, mediaType),
-        description: prefer(details.overview, info.description),
+        description: shownOverview(details, info.description),
         actors: prefer(cast, info.actors),
         director: prefer(director, info.director),
         genre: prefer(genre, info.genre),

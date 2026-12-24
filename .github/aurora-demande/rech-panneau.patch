@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+index 8ab3fe9..52f4b14 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+@@ -316,7 +316,7 @@ export class PortalChannelsListComponent implements OnDestroy {
+         // the page's, which the store follows (idea 44).
+         effect(() => {
+             if (this.fullscreenPanelCopy())
+-                this.xtreamStore.liveLines().searchFor(this.searchTermInput());
++                this.searchTermInput();
+         });
+         // A changed display offset moves "now" in the provider's clock, so
+         // the visible previews are re-picked from the cached EPG. The first

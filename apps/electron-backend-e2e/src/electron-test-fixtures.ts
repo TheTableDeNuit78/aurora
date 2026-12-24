@@ -1,6 +1,7 @@
 import {
     _electron as electron,
     APIRequestContext,
+    ConsoleMessage,
     ElectronApplication,
     expect,
     Locator,
@@ -2008,11 +2009,32 @@ export async function saveSourceDialog(
     page: Page,
     dialog: Locator
 ): Promise<void> {
-    await dialog
-        .locator('mat-dialog-actions')
-        .getByRole('button', { name: 'Save', exact: true })
-        .click();
-    await page.waitForSelector('mat-dialog-container', { state: 'detached' });
+    // Refused, the app keeps the dialog and says why in its console only: a
+    // plain wait ended on « still there after 30 s », its reason lost.
+    const refusals: string[] = [];
+    const hear = (message: ConsoleMessage) => {
+        if (message.type() === 'error')
+            refusals.push(message.text().slice(0, 300));
+    };
+    page.on('console', hear);
+    try {
+        await dialog
+            .locator('mat-dialog-actions')
+            .getByRole('button', { name: 'Save', exact: true })
+            .click();
+        await expect
+            .poll(
+                async () =>
+                    (await page.locator('mat-dialog-container').count()) === 0
+                        ? 'closed'
+                        : `still open: ${refusals.join(' | ')}`,
+                // The success message read next stays 3 s only.
+                { timeout: 30_000, intervals: [100] }
+            )
+            .toBe('closed');
+    } finally {
+        page.off('console', hear);
+    }
     await expectPlaylistUpdatedToast(page);
 }
 

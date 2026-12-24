@@ -57,6 +57,7 @@ import {
 } from './settings-form.facade';
 import { SettingsAppearanceSectionComponent } from './settings-appearance-section.component';
 import { SettingsGeneralSectionComponent } from './settings-general-section.component';
+import { SettingsLastStatus } from './settings-last-status.service';
 import { SettingsSection } from './settings.models';
 import { SettingsNavigationFacade } from './settings-navigation.facade';
 import { buildSettingsOverview } from './settings-overview';
@@ -217,6 +218,7 @@ export class SettingsComponent
     readonly supportsStartupWindowMode = this.runtime.supportsStartupWindowMode;
     readonly supportsPortalConnectivityGuard =
         this.runtime.supportsPortalConnectivityGuard;
+    readonly supportsWaitDuringGames = this.runtime.supportsWaitDuringGames;
 
     /** Settings form object */
     readonly settingsForm = this.form.form;
@@ -306,6 +308,7 @@ export class SettingsComponent
     );
 
     constructor() {
+        inject(SettingsLastStatus).askAhead();
         // Section pages share one scroll container (`main.workspace-content`);
         // without this, opening a long section, scrolling, and switching to a
         // short one strands the viewport past the new page's content. Instant
@@ -387,7 +390,6 @@ export class SettingsComponent
         await this.form.loadSettings();
         this.form.hydrateFromStore();
         this.form.bindDashboardControlsEnabledState();
-        this.form.phoneDraft.restore();
         this.formReady.set(true);
         // No app version and no update status: Aurora has no automatic
         // updates (Hugo #434) and shows no version (17 Nov 2026 at 03:51).

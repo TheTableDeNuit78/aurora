@@ -4,7 +4,6 @@ import {
     Component,
     computed,
     DestroyRef,
-    DOCUMENT,
     effect,
     ElementRef,
     inject,
@@ -25,7 +24,6 @@ import type { CoverSize } from '@iptvnator/shared/interfaces';
 import {
     GridListComponent,
     InfiniteScrollDirective,
-    isTouchPage,
     PlaylistErrorViewComponent,
 } from '@iptvnator/portal/shared/ui';
 import {
@@ -57,11 +55,11 @@ import { createCatalogTopTitleReturn } from './catalog-top-title-return';
 import { createStalkerCatalogHandoff } from './stalker-catalog-handoff';
 import { createCategoryContentShowcase } from './category-content-showcase';
 import { createCatalogShowcaseToolbar } from './catalog-showcase-toolbar';
-import { createCatalogPhoneRefinements } from './catalog-phone-refinements';
 import { createCatalogPhoneSheets } from './catalog-phone-sheets';
 import { type CategoryContentItem } from './category-content-item';
 import { createCatalogListPlace } from './catalog-list-place';
 import { createCatalogListBack } from './catalog-list-back';
+import { keepCatalogPlaceUnderNotice } from './catalog-notice-place';
 
 @Component({
     selector: 'app-category-content-view',
@@ -211,12 +209,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
      * card's menu at once, so the hint names no right click there.
      */
     readonly phone = phoneUpright();
-    /**
-     * The rows near the screen only, by touch alone for now. On the PC the
-     * wheel up drew longer pictures with them (measured 23 Dec 2026: Films 49
-     * to 88 ms, Series 47 to 69): every card there until that is mended.
-     */
-    readonly nearRows = isTouchPage(inject(DOCUMENT));
     /** Its toolbar, the old one's controls (T7a F4). */
     readonly toolbar = createCatalogShowcaseToolbar({
         subtitle: this.categoryItemSubtitle,
@@ -267,10 +259,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         this.listKey,
         this.catalog
     );
-    /** Closed by Android, the phone app opens the list as narrowed as it was. */
-    private readonly phoneRefinements = createCatalogPhoneRefinements(
-        this.catalog
-    );
     private readonly routeCategory = signal<{ id: string | null } | null>(null);
     private initializedRoute: {
         category: { id: string | null };
@@ -279,6 +267,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     } | null = null;
 
     constructor() {
+        keepCatalogPlaceUnderNotice(() => this.gridList());
         effect(() => {
             const category = this.routeCategory();
             if (!category || this.catalog.routeReady?.() === false) {
@@ -310,7 +299,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
                     this.catalog.clearSelectedItem();
                 } else {
                     this.catalog.initialize(category.id);
-                    this.phoneRefinements.listOpened();
                     this.catalog.setSearchQuery?.(this.routeTerm());
                 }
                 this.stalkerHandoff.open(

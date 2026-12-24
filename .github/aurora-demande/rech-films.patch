@@ -1,0 +1,14 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
+index 9521cf9..c46e5b6 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
+@@ -167,8 +167,7 @@ export function injectLiveLines(
+         lineOf: (row) => lined(rowsOf(row), openId(), false)[0],
+         // A word typed in Films is none of Direct's.
+         searchFor(word) {
+-            if (store.selectedContentType() === 'live')
+-                versions.searchFor(word);
++            versions.searchFor(word);
+         },
+     };
+ 

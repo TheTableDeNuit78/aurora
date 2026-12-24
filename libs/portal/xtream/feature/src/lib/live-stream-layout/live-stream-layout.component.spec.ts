@@ -36,6 +36,7 @@ import {
 } from '@iptvnator/portal/shared/ui';
 import { PortalChannelsListComponent } from '../portal-channels-list/portal-channels-list.component';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
+import { eachRowItsLine } from './live-lines.test-fixture';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
@@ -103,6 +104,9 @@ describe('LiveStreamLayoutComponent', () => {
         setLiveSortMode: jest.fn(),
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
+        liveVersionRows: (): unknown[] =>
+            xtreamStore.selectItemsFromSelectedCategory(),
+        liveLines: jest.fn(() => eachRowItsLine()),
     };
 
     let routerEvents: Subject<unknown>;

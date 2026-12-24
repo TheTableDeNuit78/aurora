@@ -25,8 +25,9 @@ interface CachedProgram {
 /**
  * Same numbers `EpgQueueService` uses against real Xtream panels: two
  * requests in flight, 200 ms between starts. A programme is trusted for a
- * minute; a programme that ended is asked again, but never more often than
- * every 30 s in case the portal keeps returning the stale row.
+ * minute; a programme that ended since is asked again at once, and one that
+ * had ended when it was read (a portal returning the stale row) never more
+ * often than every 30 s.
  *
  * An answer with no programme expires sooner (`emptyTtlMs`) because the
  * collection resolver reports a failed portal and a channel with no guide
@@ -148,11 +149,14 @@ export class DashboardPortalLiveEpgService implements OnDestroy {
             return true;
         }
         const stopMs = dashboardPortalLiveEpgProgramStopMs(cached.program);
+        const clockMs = (atMs: number) =>
+            epgProviderClockMs(atMs, this.stateOffsetMinutes);
         return (
             stopMs !== null &&
-            epgProviderClockMs(now, this.stateOffsetMinutes) >= stopMs &&
-            now - cached.fetchedAt >=
-                DASHBOARD_PORTAL_LIVE_EPG_TIMING.endedRefetchFloorMs
+            clockMs(now) >= stopMs &&
+            (clockMs(cached.fetchedAt) < stopMs ||
+                now - cached.fetchedAt >=
+                    DASHBOARD_PORTAL_LIVE_EPG_TIMING.endedRefetchFloorMs)
         );
     }
 

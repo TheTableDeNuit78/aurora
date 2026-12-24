@@ -1,0 +1,196 @@
+{
+    "_lire": "Les plafonds en ms des gestes d’une fiche (5-FICHES-F4 et ses tâches) ; la fenêtre 4 seule écrit ce fichier. Médiane de 3 passages, du geste à ce qu'il change à l'écran (gestures-f4). Jugés par run-speed-locks.sh, partie « fiches » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. coutMax : normal − sans animations. reduitMax : sans animations, jugé si le témoin est sous le sien. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "Réglages, ouvrir la page Général, sans animations, que cette série ne touche pas",
+        "ecran": "reglages-page",
+        "tour": 2,
+        "mesure": "contenu",
+        "reduitMax": 50,
+        "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 22 (20–25), sans animations 30 (22–31)"
+    },
+    "verrous": [
+        {
+            "nom": "Fiche d’un film, ouvrir un film de sa saga",
+            "ligne": 53,
+            "ecran": "saga-ouvrir",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 49,
+            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 24 (19–28), sans animations 29 (22–32)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’un film, revenir d’un film de sa saga",
+            "ligne": 54,
+            "ecran": "saga-retour",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 46,
+            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 23 (18–26), sans animations 26 (23–27)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’un film, ouvrir un acteur, la 1re fois",
+            "ligne": 50,
+            "ecran": "acteur-ouvrir",
+            "tour": 1,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 73,
+            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 55 (53–66), sans animations 53 (51–71) ; avant, exe edfa57931c, 03:12 : normal 81 (71–82), sans animations 81 (75–82)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; le 2e tour ne tient pas ce gain, l’ancien code y passait déjà : c’est la 1re fois qui le tient (81 ms avant, il tombe)"
+        },
+        {
+            "nom": "Fiche d’un film, ouvrir un acteur",
+            "ligne": 50,
+            "ecran": "acteur-ouvrir",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 60,
+            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 38 (35–39), sans animations 40 (39–41)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’un acteur, la quitter",
+            "ligne": 54,
+            "ecran": "acteur-retour",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 70,
+            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 39 (35–47), sans animations 50 (35–53)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’un film, ouvrir ses versions",
+            "ligne": 60,
+            "ecran": "versions-ouvrir",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 31,
+            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 7 (7–9), sans animations 11 (10–12)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’un film, filtrer ses versions",
+            "ligne": 60,
+            "ecran": "versions-disponibles",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 26,
+            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 4 (4–5), sans animations 6 (6–6)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’un film, filtrer ses versions, tout affiché",
+            "ligne": 60,
+            "ecran": "versions-disponibles",
+            "tour": 2,
+            "mesure": "complet",
+            "coutMax": 21,
+            "reduitMax": 158,
+            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 136 (121–143), sans animations 135 (118–202)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’un film, remontrer toutes ses versions",
+            "ligne": 60,
+            "ecran": "versions-toutes",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 26,
+            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 6 (4–6), sans animations 6 (5–7)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’un film, fermer ses versions",
+            "ligne": 60,
+            "ecran": "versions-fermer",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 30,
+            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 7 (7–9), sans animations 10 (9–12)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’une série, ouvrir la liste des saisons",
+            "ligne": 52,
+            "ecran": "saison-menu",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 27,
+            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 7 (5–7), sans animations 7 (6–8)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’une série, changer de saison, la 1re fois",
+            "ligne": 52,
+            "ecran": "saison-changer",
+            "tour": 1,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 37,
+            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 15 (13–19), sans animations 17 (15–20) ; avant, exe edfa57931c, 03:12 : normal 74 (61–88), sans animations 75 (67–91)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; le 2e tour ne tient pas ce gain, l’ancien code y passait déjà : c’est la 1re fois qui le tient (75 ms avant, il tombe)"
+        },
+        {
+            "nom": "Fiche d’une série, changer de saison",
+            "ligne": 52,
+            "ecran": "saison-changer",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 34,
+            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 13 (10–15), sans animations 14 (13–15)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’une série, ouvrir une autre série de qui l’a créée, la 1re fois",
+            "ligne": 53,
+            "ecran": "createur-ouvrir",
+            "tour": 1,
+            "mesure": "contenu",
+            "coutMax": 24,
+            "reduitMax": 198,
+            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 174 (174–176), sans animations 170 (168–171)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’une série, revenir d’une autre série de qui l’a créée",
+            "ligne": 54,
+            "ecran": "createur-retour",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 101,
+            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 66 (56–80), sans animations 81 (60–95)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        }
+    ],
+    "sansPlafond": [
+        {
+            "nom": "Fiche d’un film, chercher dans ses versions",
+            "ecran": "versions-chercher",
+            "raison": "la fiche mesurée a moins de huit versions : ce champ n’y est pas (vod-sources-menu.component.ts)"
+        },
+        {
+            "nom": "Fiche d’un film, effacer la recherche dans ses versions",
+            "ecran": "versions-chercher-vider",
+            "raison": "la fiche mesurée a moins de huit versions : ce champ n’y est pas (vod-sources-menu.component.ts)"
+        },
+        {
+            "nom": "Fiche d’une série, ouvrir une autre série de qui l’a créée",
+            "ecran": "createur-ouvrir",
+            "tour": 2,
+            "raison": "peut-être plus lente qu’avant : 79 ms (67–98) puis 104 (76–120), six passages qui se croisent, 24 déc. 2026 ; à remesurer avant tout plafond (5-FICHE-CREATEUR-2E-OUVERTURE-PLUS-LENTE-F4)"
+        }
+    ]
+}

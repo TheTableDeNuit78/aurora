@@ -28,6 +28,7 @@ type RuntimeStub = Pick<
     | 'supportsProviderEpg'
     | 'supportsStartupWindowMode'
     | 'supportsPortalConnectivityGuard'
+    | 'supportsWaitDuringGames'
 >;
 
 function setup(
@@ -54,6 +55,7 @@ function setup(
                     supportsProviderEpg: false,
                     supportsStartupWindowMode: false,
                     supportsPortalConnectivityGuard: false,
+                    supportsWaitDuringGames: false,
                     ...runtime,
                 } satisfies RuntimeStub,
             },
@@ -83,6 +85,7 @@ const DESKTOP: Partial<RuntimeStub> = {
     supportsEpgDataManagement: true,
     supportsStartupWindowMode: true,
     supportsPortalConnectivityGuard: true,
+    supportsWaitDuringGames: true,
 };
 
 describe('SettingsSearchService', () => {
@@ -250,41 +253,6 @@ describe('SettingsSearchService', () => {
                 .find(({ entry }) => entry.id === 'source-server');
             expect(server?.sectionLabel).toBe('SETTINGS.NAV_SERVER_PHONE');
             expect(server?.label).toBe('SETTINGS.NAV_SERVER_PHONE');
-        });
-
-        // The mobile app, 4.2 (Hugo, 23 Dec 2026 at 03:22, #367): the app
-        // takes its Firebase backup itself; « Remove all » stays the PC's.
-        it('offers the Firebase backup and « Import » in the phone app, never « Remove all »', () => {
-            fakeDevice(true);
-            const app = globalThis as { AuroraPhone?: unknown };
-            app.AuroraPhone = { tell: jest.fn() };
-            try {
-                const { service } = setup(
-                    {},
-                    { ...FRENCH, 'SETTINGS.IMPORT_DATA': 'Importer' }
-                );
-                expect(service.visibleSections().map(({ id }) => id)).toContain(
-                    'backup'
-                );
-                expect(
-                    service
-                        .visibleEntries()
-                        .filter(({ section }) => section === 'backup')
-                        .map(({ id }) => id)
-                ).toEqual(['firebase-backup', 'import-export-data']);
-                expect(ids(service.search('firebase'))).toContain(
-                    'firebase-backup'
-                );
-                // It exports nothing yet: the row says « Importer » alone.
-                expect(
-                    service
-                        .search('importer')
-                        .find(({ entry }) => entry.id === 'import-export-data')
-                        ?.label
-                ).toBe('Importer');
-            } finally {
-                delete app.AuroraPhone;
-            }
         });
 
         it('finds « Connexion au PC » by « serveur » on a phone, whatever its texts say', () => {
@@ -473,6 +441,7 @@ describe('SettingsSearchService', () => {
         expect(entries).not.toContain('epg-view-mode');
         expect(entries).not.toContain('recording-folder');
         expect(entries).not.toContain('startup-window-mode');
+        expect(entries).not.toContain('wait-during-games');
         expect(entries).toContain('cover-size');
         expect(service.search('guide')).toEqual([]);
     });
@@ -499,15 +468,15 @@ describe('SettingsSearchService', () => {
 
         expect(entries).toContain('epg-view-mode');
         expect(entries).toContain('startup-window-mode');
+        expect(entries).toContain('wait-during-games');
         expect(entries).not.toContain('vod-auto-failover');
         // The PC shares its library, it never joins another server (C572 A).
         expect(entries).toContain('hosted-server');
         expect(entries).not.toContain('source-server');
-        // « L’app », and the Firebase backup the phone app reads itself.
-        const inPhoneApp = SETTINGS_SEARCH_ENTRIES.filter(({ requires }) =>
-            requires?.includes('phone-app')
+        const inPhoneApp = SETTINGS_SEARCH_ENTRIES.filter(
+            ({ section }) => section === 'phone-app'
         );
-        expect(inPhoneApp).toHaveLength(9);
+        expect(inPhoneApp).toHaveLength(7);
         expect(entries.length).toBe(
             SETTINGS_SEARCH_ENTRIES.length - 2 - inPhoneApp.length
         );
@@ -678,6 +647,16 @@ describe('SettingsSearchService', () => {
             const [first] = service.search(words);
             expect(first.entry.id).toBe('hidden-titles');
             expect(first.entry.section).toBe('general');
+        }
+    });
+
+    // Idea 44: by the words he says for it.
+    it('finds one line per channel by its doubles and its versions', () => {
+        const { service } = setup();
+        for (const words of ['doublon', 'version', 'hevc']) {
+            expect(
+                service.search(words).map(({ entry }) => entry.id)
+            ).toContain('one-line-per-channel');
         }
     });
 

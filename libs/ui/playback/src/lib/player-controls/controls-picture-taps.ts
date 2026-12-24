@@ -18,28 +18,13 @@ const JUMP_SECONDS = 10;
 
 type TapSide = 'left' | 'middle' | 'right';
 
-interface Tap {
-    readonly at: number;
-    readonly side: TapSide;
-    /** It asked for a jump, whether or not anything was left to jump in. */
-    readonly jumping: boolean;
-    /** The seconds jumped since the first touch of this gesture. */
-    readonly total: number;
-}
-
 /** What two touches on the picture can do, and one that slides. */
 export interface PictureTouches {
     readonly slide?: PictureSlide;
-    /**
-     * Whether two touches on that side jump (below 0: the left one). A film
-     * always; a live channel, while something is held that way.
-     */
-    canJump(way: number): boolean;
-    /**
-     * Jumps; `total` is what the touches of this gesture add up to. Returns
-     * the seconds it jumped: 0 when nothing did.
-     */
-    jump(seconds: number, total: number): number;
+    /** A film, not a live channel: two touches on a side jump. */
+    canJump(): boolean;
+    /** Jumps; `total` is what the touches of this gesture add up to. */
+    jump(seconds: number, total: number): void;
     isFullscreen(): boolean;
 }
 
@@ -55,12 +40,8 @@ export interface ControlsPictureTapsHandlers {
  * de l'écran, à avance ou au recul du 10 secondes, mais n'enlève plus le mode
  * plein écran »): the finger on the bare picture. One touch shows or hides
  * the controls; two on the left or right third jump 10 s, and each further
- * one 10 s more; two in the middle go fullscreen, and nothing here ever
- * leaves it.
- *
- * On a live channel (3.56) a side jumps only while the player holds something
- * that way, and is the middle otherwise. A finger that reaches the end of what
- * is held as it jumps goes nowhere further: never fullscreen by surprise.
+ * one 10 s more; two in the middle — anywhere on a live channel — go
+ * fullscreen, and nothing here ever leaves it.
  *
  * The gesture is told from the clicks themselves, not from `dblclick`, which
  * says neither the third touch nor which one was the first. Only a touch that
@@ -68,7 +49,7 @@ export interface ControlsPictureTapsHandlers {
  * would jump: elsewhere it answers at once.
  */
 export class ControlsPictureTaps {
-    private last: Tap | null = null;
+    private last: { at: number; side: TapSide; jumps: number } | null = null;
     private showTimer: ReturnType<typeof setTimeout> | undefined;
 
     constructor(private readonly handlers: ControlsPictureTapsHandlers) {}
@@ -80,23 +61,22 @@ export class ControlsPictureTaps {
     ): void {
         const { last, handlers } = this;
         const now = Date.now();
-        const within = last?.jumping ? NEXT_JUMP_MS : DOUBLE_TAP_MS;
-        const before = last && now - last.at <= within ? last : null;
-        const side = this.sideOf(event, picture, before);
-        const again = before?.side === side;
+        const side = this.sideOf(event, picture);
+        const within = last?.jumps ? NEXT_JUMP_MS : DOUBLE_TAP_MS;
+        const again = last?.side === side && now - last.at <= within;
         this.forget();
         if (again && side !== 'middle') {
-            const { total } = before;
+            const jumps = last.jumps + 1;
             const seconds = side === 'right' ? JUMP_SECONDS : -JUMP_SECONDS;
-            const made = handlers.touches?.jump(seconds, total + seconds) ?? 0;
-            this.last = { at: now, side, jumping: true, total: total + made };
+            this.last = { at: now, side, jumps };
+            handlers.touches?.jump(seconds, seconds * jumps);
             return;
         }
         if (again && handlers.touches?.isFullscreen() === false) {
             handlers.toggleFullscreen();
             return;
         }
-        this.last = { at: now, side, jumping: false, total: 0 };
+        this.last = { at: now, side, jumps: 0 };
         if (controlsWereVisible) {
             handlers.hideControls?.();
         } else if (side === 'middle') {
@@ -112,21 +92,12 @@ export class ControlsPictureTaps {
         this.last = null;
     }
 
-    /** `before`: the touch this one may follow. */
-    private sideOf(
-        event: MouseEvent,
-        picture: HTMLElement | null,
-        before: Tap | null
-    ): TapSide {
+    private sideOf(event: MouseEvent, picture: HTMLElement | null): TapSide {
         const box = picture?.getBoundingClientRect();
-        if (!box?.width) return 'middle';
+        if (!box?.width || !this.handlers.touches?.canJump()) return 'middle';
         const across = (event.clientX - box.left) / box.width;
-        if (across >= 1 / 3 && across <= 2 / 3) return 'middle';
-        const side = across < 1 / 3 ? 'left' : 'right';
-        if (before?.jumping && before.side === side) return side;
-        return this.handlers.touches?.canJump(side === 'left' ? -1 : 1)
-            ? side
-            : 'middle';
+        if (across < 1 / 3) return 'left';
+        return across > 2 / 3 ? 'right' : 'middle';
     }
 }
 
@@ -158,15 +129,12 @@ export class ControlsFingerJumps implements PictureTouches {
         });
     }
 
-    canJump(way: number): boolean {
-        const { jumps } = this.controls;
-        return way < 0 ? jumps.canGoBack() : jumps.canGoForward();
+    canJump(): boolean {
+        return this.controls.jumps.canSeek();
     }
 
-    jump(seconds: number, total: number): number {
-        const made = this.controls.jumps.by(seconds, total);
-        if (made !== 0) this.waiting.set(true);
-        return made;
+    jump(seconds: number, total: number): void {
+        if (this.controls.jumps.by(seconds, total)) this.waiting.set(true);
     }
 
     isFullscreen(): boolean {

@@ -1,183 +1,151 @@
 /**
- * The order of the start (main.ts): the page first. The phone's server is
- * another process; waited for, it kept the window hidden until it answered,
- * up to 20 s, at every start of a PC that shares its library
- * (5-LANCEMENT-SERVEUR-TELEPHONE-SANS-ATTENDRE-F4, 23 Dec 2026).
+ * What Aurora loads before its window (5-LANCEMENT-PAQUETS-APRES-LA-FENETRE-F4,
+ * 23 Dec 2026): everything main.ts imports at once is read and run while
+ * nothing is on the screen yet. The network client, the database and its
+ * native module, and ffmpeg wait for `app/startup/deferred-events.ts`, loaded
+ * while the page starts. One import is enough to bring them back — the whole
+ * `@iptvnator/shared/database` for one path, the phone's server for its
+ * start —, and nothing on the screen would say it. The script read before the
+ * page (main.preload.ts) is held the same way.
  */
-const mockStoreGet = jest.fn();
-const mockLoadMainWindow = jest.fn();
-const mockRestoreHostedServer = jest.fn();
-const mockFinishStartup = jest.fn();
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative, resolve } from 'node:path';
+import * as ts from 'typescript';
 
-jest.mock('electron', () => ({
-    app: { setName: jest.fn(), quit: jest.fn(), whenReady: async () => null },
-    BrowserWindow: jest.fn(),
-    ipcMain: {},
-}));
-jest.mock('./app/app', () => ({
-    __esModule: true,
-    default: {
-        main: jest.fn(),
-        mainWindow: null,
-        loadMainWindow: mockLoadMainWindow,
-        onMainWindowCreated: jest.fn(),
-    },
-}));
-jest.mock('./app/services/store.service', () => ({
-    HOSTED_SERVER_ENABLED: 'HOSTED_SERVER_ENABLED',
-    store: { get: mockStoreGet },
-}));
-jest.mock('./app/services/hosted-server.service', () => ({
-    registerHostedServerEvents: jest.fn(),
-    restoreHostedServer: mockRestoreHostedServer,
-    stopHostedServerOnQuit: jest.fn(),
-}));
-jest.mock('./app/startup/deferred-bootstrap', () => ({
-    createDeferredBootstrap: () => ({
-        module: null,
-        armOn: jest.fn(),
-        trigger: async () => ({
-            module: { finishStartupAfterFirstLoad: mockFinishStartup },
-        }),
-    }),
-}));
-// The rest of the start, stubbed so no profile, menu or network is touched.
-jest.mock('./app/services/electron-profile-bootstrap', () => ({}));
-jest.mock('./app/events/squirrel.events', () => ({
-    __esModule: true,
-    default: { handleEvents: () => false },
-}));
-jest.mock('./app/events/playlist-open.events', () => ({
-    __esModule: true,
-    default: { bootstrapPlaylistOpenEvents: jest.fn() },
-}));
-jest.mock('./app/events/window.events', () => ({
-    __esModule: true,
-    default: { bootstrapWindowEvents: jest.fn() },
-}));
-jest.mock('./app/services/debug-trace', () => ({
-    isPerformanceCaptureEnabled: () => false,
-    isSqlStatementCountEnabled: () => false,
-    isStartupTraceEnabled: () => false,
-    performanceCounters: {},
-    traceStartupPhase: jest.fn(),
-}));
-jest.mock('./app/services/performance-counters', () => ({
-    registerPerformanceCountersHandler: jest.fn(),
-}));
-jest.mock('./app/services/main-sql-statement-count', () => ({
-    countMainProcessSqlStatements: jest.fn(),
-}));
-jest.mock('./app/services/compile-cache', () => ({
-    readCompileCacheOutcome: jest.fn(),
-}));
-jest.mock('./app/util/network-defaults', () => ({
-    applyElectronNetworkDefaults: jest.fn(),
-}));
-jest.mock('./app/services/media-redemand-gate', () => ({
-    registerMediaRedemandGate: jest.fn(),
-}));
-jest.mock('./app/services/request-header-overrides.service', () => ({
-    registerStaticHeaderShims: jest.fn(),
-}));
-jest.mock('./app/services/moved-pictures', () => ({
-    keptMovedSites: jest.fn(),
-    redirectMovedPictures: jest.fn(),
-}));
-jest.mock('./app/services/window-close-guard.service', () => ({
-    bootstrapWindowCloseGuard: jest.fn(),
-}));
-jest.mock('./app/services/close-to-tray.service', () => ({
-    bootstrapCloseToTray: jest.fn(),
-}));
-jest.mock('./app/services/application-menu', () => ({
-    installApplicationMenu: jest.fn(),
-}));
-jest.mock('./app/services/native-title-bar', () => ({
-    hideNativeMenuBar: jest.fn(),
-}));
-jest.mock('./app/services/fallen-window', () => ({
-    reviveFallenWindow: jest.fn(),
-}));
-jest.mock('./app/services/app-user-model-id', () => ({
-    applyAppUserModelId: jest.fn(),
-}));
-jest.mock('./app/services/error-journal-install', () => ({
-    installErrorJournal: jest.fn(),
-}));
-jest.mock('./app/services/single-instance', () => ({
-    acquireSingleInstanceLock: () => true,
-}));
-jest.mock('./app/services/quit-hold', () => ({
-    holdQuitUntilSettled: jest.fn(),
-}));
-jest.mock('./app/services/playlist-open-request', () => ({
-    createPlaylistOpenRequest: jest.fn(),
-    extractPlaylistOpenRequestsFromArgv: () => [],
-    playlistOpenRequests: { enqueueAll: jest.fn() },
-}));
+const ROOT = resolve(__dirname, '../../..');
+const AFTER_THE_WINDOW = [
+    'axios',
+    'better-sqlite3',
+    'drizzle-orm',
+    'ffmpeg-static',
+];
 
-/** Runs main.ts, as Electron does, until nothing is left to run. */
-async function startAurora(sharesItsLibrary: boolean): Promise<void> {
-    mockStoreGet.mockImplementation((key: string, fallback: unknown) =>
-        key === 'HOSTED_SERVER_ENABLED' ? sharesItsLibrary : fallback
-    );
-    jest.isolateModules(() => {
-        require('./main');
+const { options } = ts.convertCompilerOptionsFromJson(
+    ts.readConfigFile(join(ROOT, 'tsconfig.base.json'), ts.sys.readFile).config
+        .compilerOptions,
+    ROOT
+);
+
+/** What a file loads at once: neither its types, nor its `import()`. */
+function importsOf(file: string): string[] {
+    const { outputText } = ts.transpileModule(readFileSync(file, 'utf8'), {
+        fileName: file,
+        compilerOptions: {
+            ...options,
+            module: ts.ModuleKind.ESNext,
+            target: ts.ScriptTarget.ESNext,
+        },
     });
-    for (let turn = 0; turn < 5; turn += 1) {
-        await new Promise((resolve) => setImmediate(resolve));
-    }
+    const asked: string[] = [];
+    for (const line of ts.createSourceFile(
+        file,
+        outputText,
+        ts.ScriptTarget.ESNext
+    ).statements)
+        if (
+            (ts.isImportDeclaration(line) || ts.isExportDeclaration(line)) &&
+            line.moduleSpecifier &&
+            ts.isStringLiteral(line.moduleSpecifier)
+        )
+            asked.push(line.moduleSpecifier.text);
+    return asked;
 }
 
-describe('the start of Aurora', () => {
-    beforeEach(() => {
-        jest.clearAllMocks();
-        mockLoadMainWindow.mockResolvedValue(undefined);
-        mockFinishStartup.mockResolvedValue(undefined);
-    });
+/** Every file of ours an entry loads at once, and who asks for each package. */
+function loadedAtOnceBy(entry: string) {
+    const files = new Set([join(__dirname, entry)]);
+    const packages = new Map<string, string>();
+    // A Set gives what is added to it while it is read.
+    for (const file of files)
+        for (const asked of importsOf(file)) {
+            const found = ts.resolveModuleName(
+                asked,
+                file,
+                options,
+                ts.sys
+            ).resolvedModule;
+            const from = relative(ROOT, file).replace(/\\/g, '/');
+            if (found && !found.isExternalLibraryImport)
+                files.add(resolve(found.resolvedFileName));
+            else if (/^(\.|@iptvnator\/)/.test(asked))
+                throw new Error(`${from} asks for ${asked}: not found`);
+            else if (!packages.has(asked)) packages.set(asked, from);
+        }
+    return { files, packages };
+}
 
-    it("loads the page, then finishes, while the phone's server is still starting", async () => {
-        mockRestoreHostedServer.mockReturnValue(new Promise(() => undefined));
+const SHARED_INDEX = join(ROOT, 'libs/shared/interfaces/src/index.ts');
 
-        await startAurora(true);
+describe('what Aurora loads before its window', () => {
+    it('holds no network client, no database and no ffmpeg', () => {
+        const { files, packages } = loadedAtOnceBy('main.ts');
 
-        expect(mockRestoreHostedServer).toHaveBeenCalledTimes(1);
-        expect(mockLoadMainWindow).toHaveBeenCalledTimes(1);
-        expect(mockLoadMainWindow.mock.invocationCallOrder[0]).toBeLessThan(
-            mockRestoreHostedServer.mock.invocationCallOrder[0]
+        // The walk is a real one: it goes through our files to the settings.
+        expect(files.size).toBeGreaterThan(40);
+        expect(packages.get('electron-conf/main')).toBe(
+            'apps/electron-backend/src/app/services/store.service.ts'
         );
-        expect(mockFinishStartup).toHaveBeenCalledTimes(1);
+        expect(
+            [...packages].filter(([name]) =>
+                AFTER_THE_WINDOW.some(
+                    (late) => name === late || name.startsWith(`${late}/`)
+                )
+            )
+        ).toEqual([]);
     });
 
-    it("starts the phone's server while the page is still loading", async () => {
-        mockLoadMainWindow.mockReturnValue(new Promise(() => undefined));
-        mockRestoreHostedServer.mockResolvedValue({ state: 'running' });
+    it('takes its few names where they are written, not the whole shared library', () => {
+        // Its index alone brings 148 files, for a name or two each time.
+        const { files } = loadedAtOnceBy('main.ts');
 
-        await startAurora(true);
-
-        expect(mockRestoreHostedServer).toHaveBeenCalledTimes(1);
+        expect([...files]).not.toContain(SHARED_INDEX);
     });
 
-    it("finishes the start, and says it, when the phone's server fails", async () => {
-        const said = jest.spyOn(console, 'error').mockImplementation();
-        const failure = new Error('no process');
-        mockRestoreHostedServer.mockRejectedValue(failure);
+    it('runs the script of the page on its few names too', () => {
+        // 5-LANCEMENT-SCRIPT-AVANT-LA-PAGE-F4: main.preload.ts is read and run
+        // before the first line of the page. A few constants brought it the
+        // whole index: 174 modules, 557 KB.
+        const { files, packages } = loadedAtOnceBy('app/api/main.preload.ts');
 
-        await startAurora(true);
-
-        expect(said).toHaveBeenCalledWith(
-            "The phone's server could not start:",
-            failure
+        expect([...files]).toContain(
+            join(ROOT, 'libs/shared/interfaces/src/lib/ipc-commands.ts')
         );
-        expect(mockFinishStartup).toHaveBeenCalledTimes(1);
-        said.mockRestore();
+        expect([...files]).not.toContain(SHARED_INDEX);
+        // The page's script has Electron alone at hand.
+        expect([...packages.keys()]).toEqual(['electron']);
     });
 
-    it("starts no phone's server on a PC that does not share its library", async () => {
-        await startAurora(false);
+    it('reads its settings without the schema checker, asked for a schema alone', () => {
+        // 5-LANCEMENT-AJV-POUR-RIEN-F4: electron-conf read all of `ajv` before
+        // the window, for a schema our settings do not have. Its patch
+        // (patches/electron-conf@1.3.0.patch) asks for it when there is one.
+        const settings = require.resolve('electron-conf/main');
+        const checker = require.resolve('ajv', { paths: [dirname(settings)] });
+        const asked = jest.fn(() => jest.requireActual(checker));
+        const dir = mkdtempSync(join(tmpdir(), 'aurora-settings-'));
+        try {
+            jest.isolateModules(() => {
+                jest.doMock('electron', () => ({}));
+                jest.doMock(checker, asked);
+                const { Conf } =
+                    jest.requireActual<typeof import('electron-conf/main')>(
+                        settings
+                    );
+                new Conf({ dir }).set('width', 'wide');
+                expect(new Conf({ dir }).get('width')).toBe('wide');
+                expect(asked).not.toHaveBeenCalled();
 
-        expect(mockRestoreHostedServer).not.toHaveBeenCalled();
-        expect(mockLoadMainWindow).toHaveBeenCalledTimes(1);
+                const properties = { width: { type: 'number' } };
+                const schema = { type: 'object', properties } as never;
+                expect(() => new Conf({ dir, schema })).toThrow(
+                    'Config schema violation: /width must be number'
+                );
+                expect(asked).toHaveBeenCalledTimes(1);
+            });
+        } finally {
+            jest.dontMock('electron').dontMock(checker);
+            rmSync(dir, { recursive: true, force: true });
+        }
     });
 });

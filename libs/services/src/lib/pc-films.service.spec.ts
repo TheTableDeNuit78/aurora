@@ -246,24 +246,32 @@ describe('PcDownloadsService (idea 143)', () => {
         expect(asked()).toBe(9);
     });
 
-    it('has the finished film among the PC’s before it leaves what comes down', async () => {
-        const { downloads, films, pc } = setUpDownloads();
-        const leave = downloads.watch();
-        await later(0);
-        const list = new Subject<unknown>();
-        pc.films = list;
-        pc.downloads = [];
+    it.each([
+        ['coming down', COMING, 1],
+        // Started again and finished by the PC between two reads.
+        ['paused', { ...COMING, status: 'paused' as const }, 5],
+    ])(
+        'has the finished film, last seen %s, among the PC’s before it leaves what comes down',
+        async (_said, last, reads) => {
+            const { downloads, films, pc } = setUpDownloads();
+            pc.downloads = [last];
+            const leave = downloads.watch();
+            await later(0);
+            const list = new Subject<unknown>();
+            pc.films = list;
+            pc.downloads = [];
 
-        await later(1);
-        expect(downloads.find('vod', 12, 'remote-1')).toEqual(COMING);
-        list.next([{ ...FILM, xtreamId: 12 }]);
-        list.complete();
-        await later(0);
+            await later(reads);
+            expect(downloads.find('vod', 12, 'remote-1')).toEqual(last);
+            list.next([{ ...FILM, xtreamId: 12 }]);
+            list.complete();
+            await later(0);
 
-        expect(films.find('vod', 12, 'remote-1')).toBeDefined();
-        expect(downloads.find('vod', 12, 'remote-1')).toBeUndefined();
-        leave();
-    });
+            expect(films.find('vod', 12, 'remote-1')).toBeDefined();
+            expect(downloads.find('vod', 12, 'remote-1')).toBeUndefined();
+            leave();
+        }
+    );
 
     it('sends the PC what its own button would, then each press; the list is new once it answered', async () => {
         const { downloads, http } = setUpDownloads();

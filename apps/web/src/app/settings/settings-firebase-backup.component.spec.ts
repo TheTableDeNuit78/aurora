@@ -11,6 +11,7 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { ConfirmDialogData, DialogService } from '@iptvnator/ui/components';
 import { SettingsFirebaseBackupComponent } from './settings-firebase-backup.component';
+import { SettingsLastStatus } from './settings-last-status.service';
 import {
     SIGNED_IN,
     answer,
@@ -119,7 +120,11 @@ describe('SettingsFirebaseBackupComponent', () => {
         ) as I18nFile;
     }
 
-    async function mount(electron: unknown): Promise<void> {
+    /** `settingsOpen`: the Settings page, open before its card is. */
+    async function mount(
+        electron: unknown,
+        settingsOpen: () => void = () => undefined
+    ): Promise<void> {
         host.electron = electron;
         await TestBed.configureTestingModule({
             imports: [
@@ -138,6 +143,8 @@ describe('SettingsFirebaseBackupComponent', () => {
                 },
             ],
         }).compileComponents();
+        settingsOpen();
+        await new Promise((resolve) => setTimeout(resolve, 0));
         fixture = TestBed.createComponent(SettingsFirebaseBackupComponent);
         fixture.detectChanges();
         await settle();
@@ -1002,6 +1009,127 @@ describe('SettingsFirebaseBackupComponent', () => {
         expect(find('state')?.textContent).toContain(`${KEY}STATE_SENDING`);
         fixture.destroy();
         expect(unsubscribe).toHaveBeenCalledTimes(1);
+    });
+
+    // 5-REGLAGES-SAUVEGARDE-ET-TELEPHONE-VIDES-D-ABORD-F3: at every visit,
+    // the card opened on its sign-in fields, signed in or not, until the main
+    // process had answered.
+    describe('before the main process has answered', () => {
+        type Bridge = ReturnType<typeof makeBridge>['bridge'];
+
+        /** Its next answer, held until told. */
+        function holdStatus(bridge: Bridge) {
+            let say!: (next: FirebaseBackupStatus) => void;
+            let fail!: (error: Error) => void;
+            bridge.firebaseBackupStatus.mockImplementationOnce(
+                () =>
+                    new Promise<FirebaseBackupStatus>((resolve, reject) => {
+                        say = resolve;
+                        fail = reject;
+                    })
+            );
+            return {
+                say: async (next: FirebaseBackupStatus) => {
+                    say(next);
+                    await settle();
+                },
+                fail: async () => {
+                    fail(new Error('ipc closed'));
+                    await settle();
+                },
+            };
+        }
+
+        /** Left, then opened again: its first image. */
+        function reopen(): void {
+            fixture.destroy();
+            fixture = TestBed.createComponent(SettingsFirebaseBackupComponent);
+            fixture.detectChanges();
+        }
+
+        it('opens again on what it said last, then leaves it the last word', async () => {
+            const { bridge } = makeBridge(SIGNED_IN);
+            await mount(bridge);
+            const answers = holdStatus(bridge);
+            reopen();
+            expect(find('state')?.textContent).toContain(`${KEY}STATE_READY`);
+            expect(find('email')).not.toBeNull();
+            expect(find('send-now')).not.toBeNull();
+            expect(find('password')).toBeNull();
+            await answers.say({ ...SIGNED_IN, state: 'needs-sign-in' });
+            expect(find('state')?.textContent).toContain(
+                `${KEY}STATE_NEEDS_SIGN_IN`
+            );
+            expect(find('password')).not.toBeNull();
+        });
+
+        it('opens again on what was said since it was left: signed in, then up to date', async () => {
+            const { bridge, push } = makeBridge(status());
+            await mount(bridge, () => {
+                const last = TestBed.inject(SettingsLastStatus);
+                last.askAhead();
+                last.askAhead();
+                expect(bridge.onFirebaseBackupStatus).toHaveBeenCalledTimes(1);
+            });
+            expect(find('password')).not.toBeNull();
+            push({ ...SIGNED_IN, state: 'restoring' });
+            await settle();
+            holdStatus(bridge);
+            reopen();
+            expect(find('state')?.textContent).toContain(
+                `${KEY}STATE_RESTORING`
+            );
+            expect(find('password')).toBeNull();
+            fixture.destroy();
+            push(SIGNED_IN);
+            holdStatus(bridge);
+            reopen();
+            expect(find('state')?.textContent).toContain(`${KEY}STATE_READY`);
+            expect(find('password')).toBeNull();
+        });
+
+        it('shows no field while nothing is known, then what it says', async () => {
+            const { bridge } = makeBridge(SIGNED_IN);
+            const answers = holdStatus(bridge);
+            await mount(bridge);
+            expect(find('state')).toBeNull();
+            expect(find('password')).toBeNull();
+            await answers.say(status());
+            expect(find('state')?.textContent).toContain(`${KEY}STATE_OFF`);
+            expect(find('password')).not.toBeNull();
+        });
+
+        it('shows the error and the fields when it cannot be read', async () => {
+            const { bridge } = makeBridge(SIGNED_IN);
+            const answers = holdStatus(bridge);
+            await mount(bridge);
+            await answers.fail();
+            expect(find('error')?.textContent).toContain(`${KEY}ERROR_UNKNOWN`);
+            expect(find('password')).not.toBeNull();
+        });
+
+        it('is on what the Settings page heard as it opened, at the first visit too', async () => {
+            const { bridge } = makeBridge(SIGNED_IN);
+            await mount(bridge, () => {
+                TestBed.inject(SettingsLastStatus).askAhead();
+                holdStatus(bridge);
+            });
+            expect(bridge.firebaseBackupStatus).toHaveBeenCalledTimes(2);
+            expect(find('state')?.textContent).toContain(`${KEY}STATE_READY`);
+            expect(find('password')).toBeNull();
+        });
+
+        it('a late answer to the Settings page never undoes what the card heard since', async () => {
+            const { bridge } = makeBridge(SIGNED_IN);
+            const early = holdStatus(bridge);
+            await mount(bridge, () =>
+                TestBed.inject(SettingsLastStatus).askAhead()
+            );
+            await early.say(status());
+            holdStatus(bridge);
+            reopen();
+            expect(find('state')?.textContent).toContain(`${KEY}STATE_READY`);
+        });
     });
 
     it('a sign-in that fails once the card is gone: nothing thrown, nothing scrolled', async () => {

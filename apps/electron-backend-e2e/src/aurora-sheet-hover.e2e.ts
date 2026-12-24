@@ -20,6 +20,10 @@ import {
     waitForXtreamWorkspaceReady,
     xtreamMockServer,
 } from './electron-test-fixtures';
+import {
+    holdIpcChannel,
+    launchElectronWithChannelHolds,
+} from './ipc-channel-hold';
 import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
 
 // ---------------------------------------------------------------------------
@@ -40,6 +44,9 @@ const TMDB_DELAY_MS = 150;
 /** How long an opened head is watched, frame by frame. */
 const WATCH_MS = 2_000;
 const overviewOf = (title: string) => `TMDB overview of ${title}.`;
+
+/** The database's row of one account. */
+const ACCOUNT_ROW = 'DB_GET_APP_PLAYLIST';
 
 const DETAIL_ACTIONS = ['get_vod_info', 'get_series_info'] as const;
 
@@ -151,6 +158,9 @@ async function startCountingPortal(
     const asked: string[] = [];
     const titles = new Map<string, string>();
     const tmdbIds = new Map<string, number>();
+    // A silent provider is asked again (askAgainWhileSilent): while one is on
+    // its way, the same detail counts once — what the page asked.
+    const onTheWay = new Map<string, number>();
     const server = createServer((request, response) => {
         const url = new URL(request.url ?? '/', 'http://proxy.invalid');
         const action = url.searchParams.get('action') ?? '';
@@ -162,8 +172,13 @@ async function startCountingPortal(
         const idParam = action === 'get_vod_info' ? 'vod_id' : 'series_id';
         const key = `${action}:${url.searchParams.get(idParam)}`;
         if (detail) {
-            asked.push(key);
-            trace(`provider ${key}`);
+            const already = onTheWay.get(key) ?? 0;
+            onTheWay.set(key, already + 1);
+            response.once('close', () =>
+                onTheWay.set(key, (onTheWay.get(key) ?? 1) - 1)
+            );
+            if (!already) asked.push(key);
+            trace(`provider ${key}${already ? ' (again)' : ''}`);
         }
         const headers = { ...request.headers, host: upstream.host };
         if (detail || renamed) delete headers['accept-encoding'];
@@ -502,7 +517,9 @@ async function recordHeads(page: Page, whole = false): Promise<void> {
             e2eHeadsAt: number[];
             e2ePressedAt: number;
             e2eRecording: boolean;
+            e2eGreyFrames: number;
         };
+        w.e2eGreyFrames = 0;
         w.e2eHeads = [];
         w.e2eHeadsAt = [];
         w.e2ePressedAt = 0;
@@ -518,6 +535,9 @@ async function recordHeads(page: Page, whole = false): Promise<void> {
                 .trim();
         const tick = () => {
             if (!w.e2eRecording) return;
+            if (document.querySelector('[data-test-id="hero-skeleton"]')) {
+                w.e2eGreyFrames += 1;
+            }
             const hero = document.querySelector('app-content-hero');
             const title = hero?.querySelector('.details__title');
             const head = hero
@@ -605,6 +625,13 @@ async function watchedHeads(page: Page, label: string): Promise<Head[]> {
         `[C145 d2] ${label}: ${shown.length} head(s) ${JSON.stringify(shown)}`
     );
     return shown;
+}
+
+/** The frames since `recordHeads` that showed a grey sheet. */
+function greyFrames(page: Page): Promise<number> {
+    return page.evaluate(
+        () => (window as unknown as { e2eGreyFrames: number }).e2eGreyFrames
+    );
 }
 
 /** One head, TMDB's, from its first frame: nothing pending, nothing moved. */
@@ -796,12 +823,14 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
     test('a home page, account search or global favourite card rested on: one request, before the click, and one head', async ({
         dataDir,
         request,
-    }) => {
+    }, testInfo) => {
         test.setTimeout(300_000);
         await resetMockServers(request, ['xtream']);
         const portal = await startCountingPortal();
         try {
-            const app = await launchElectronApp(dataDir);
+            const app = await launchElectronWithChannelHolds(dataDir, [
+                ACCOUNT_ROW,
+            ]);
             const page = app.mainWindow;
             try {
                 await page.setViewportSize({ width: 1600, height: 900 });
@@ -899,7 +928,8 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                 const restOn = async (
                     target: Locator,
                     label: string,
-                    stays: RegExp
+                    stays: RegExp,
+                    beforeClick?: () => Promise<void>
                 ) => {
                     await expect(target).toBeVisible({ timeout: 30_000 });
                     await page.mouse.move(1, 1);
@@ -925,10 +955,18 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                     );
                     await tmdbAnswers(page, tmdb);
                     await expect(page).toHaveURL(stays);
+                    await beforeClick?.();
                     await recordHeads(page);
                     trace(`${label}: click`);
                     await target.click();
-                    expectWholeAtOnce(await watchedHeads(page, label));
+                    const heads = await watchedHeads(page, label);
+                    await page.screenshot({
+                        path: testInfo.outputPath(
+                            `${label.split(' ')[0]}-sheet.png`
+                        ),
+                    });
+                    expect(await greyFrames(page), label).toBe(0);
+                    expectWholeAtOnce(heads);
                     expect(timesAsked(portal.asked.slice(asked), key)).toBe(1);
                 };
 
@@ -953,8 +991,13 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                     /\/workspace\/xtreams\/[^/]+\/search/
                 );
 
+                // 5-HISTORIQUE-FAVORIS-FICHE-GRISE-F3: this sheet waited
+                // for its account's row, grey 40 to 50 ms. The row is held
+                // back here: the sheet is whole without it, and no frame is
+                // grey. History opens its titles the same way.
                 await openGlobalFavorites(page);
                 await switchUnifiedCollectionContent(page, 'Movies');
+                let row!: Awaited<ReturnType<typeof holdIpcChannel>>;
                 await restOn(
                     page
                         .locator('app-content-card')
@@ -965,8 +1008,13 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                         })
                         .first(),
                     'favourite rested on',
-                    /\/workspace\/global-favorites/
+                    /\/workspace\/global-favorites/,
+                    async () => {
+                        row = await holdIpcChannel(app, ACCOUNT_ROW);
+                    }
                 );
+                await row.waitUntilHeld();
+                await row.release();
             } finally {
                 await closeElectronApp(app);
             }

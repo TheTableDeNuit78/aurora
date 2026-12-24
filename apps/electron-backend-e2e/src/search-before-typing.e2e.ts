@@ -19,9 +19,17 @@ import {
     xtreamMockServer,
 } from './electron-test-fixtures';
 import { guideImports, watchGuideImports } from './guide-imports.helpers';
+import {
+    holdIpcChannel,
+    launchElectronWithChannelHolds,
+} from './ipc-channel-hold';
 import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
 
 const term = 'Orbite';
+/** The programmes of the M3U favourites, asked of the guide's base. */
+const PROGRAMMES = 'EPG_GET_PROGRAMS_FOR_CHANNELS';
+/** « À la télé »: a word typed, looked for in the guide's base. */
+const ON_TV = 'DB_SEARCH_PROGRAMMES';
 /** The bar's loupe: the only search field left (R3, C215 a). */
 const barSearchFieldSelector =
     'app-workspace-shell-header .search-field input[type="search"]';
@@ -334,7 +342,10 @@ test('@electron @epg @xtream the old global search address leads an M3U list to 
             resourcePath: '/ce-soir.m3u',
         }
     );
-    const app = await launchElectronApp(dataDir);
+    const app = await launchElectronWithChannelHolds(dataDir, [
+        PROGRAMMES,
+        ON_TV,
+    ]);
     const page = app.mainWindow;
     try {
         await page.route('https://example.com/**', (route) => route.abort());
@@ -494,10 +505,42 @@ test('@electron @epg @xtream the old global search address leads an M3U list to 
         await programmes.click();
         await expect(page.getByTestId('xtream-epg-guide')).toBeEnabled();
         await expect(guidePage).toHaveCount(0);
+        // There before the guide is read again, never « Aucun résultat »
+        // meanwhile (5-RECHERCHE-REVENUE-TELE-ET-PHOTO-TARD-F3).
+        const onTvRead = await holdIpcChannel(app, ON_TV);
         await page.goBack();
+        await onTvRead.waitUntilHeld();
+        await page.screenshot({
+            path: test.info().outputPath('recherche-tele-revenue.png'),
+            animations: 'disabled',
+        });
         await expect(programmes).toHaveText(['Déjà commencé']);
-        await fillWorkspaceSearch(page, '');
+        await onTvRead.release();
+        await expect(programmes).toHaveText(['Déjà commencé']);
+
+        // The page opened again seven minutes later: the evening is there
+        // before the guide answers (5-RECHERCHE-CE-SOIR-REVENUE-VIDE-F3).
+        // Another page in between: the evening is asked as the search opens,
+        // a word typed or not.
+        await page.getByTestId('bar-tab-movies').click();
+        await expect(page).toHaveURL(/\/vod/);
+        await page.clock.setFixedTime(tomorrowAt(19, 12));
+        const programmesRead = await holdIpcChannel(app, PROGRAMMES);
+        await fillWorkspaceSearch(page, '', { submit: true });
+        await expect(before).toBeVisible();
+        await programmesRead.waitUntilHeld();
+        await page.locator(barSearchFieldSelector).blur();
+        await page.screenshot({
+            path: test.info().outputPath('recherche-ce-soir-revenue.png'),
+            animations: 'disabled',
+        });
         await expect(rows).toHaveCount(3);
+        await programmesRead.release();
+        await expect(rows.locator('.soir__quand .meta')).toHaveText([
+            'in 1 h 53',
+            'in 3 h 28',
+            'in 4 h 03',
+        ]);
 
         // A line opens its channel, as the home page's favourite card does.
         await rows.nth(0).click();

@@ -12,12 +12,47 @@ import {
     buildCatalogTitleIndex,
     lookupCatalogRows,
 } from '../tmdb-similar.util';
-import type { CatalogPlatform } from './known-platforms';
+import { type CatalogPlatform, LISTED_PLATFORMS } from './known-platforms';
 import {
     type PlatformKind,
     type PlatformTitle,
     PlatformTitlesService,
 } from './platform-titles.service';
+
+/** One key per screen: `…movie`, `…tv`. */
+export const CATALOG_PLATFORMS_STORAGE_PREFIX = 'aurora-catalog-platforms-';
+
+/** The platforms that screen showed last; the usual before its first visit. */
+function lastPlatforms(kind: PlatformKind): readonly CatalogPlatform[] {
+    try {
+        const saved: unknown = JSON.parse(
+            localStorage.getItem(CATALOG_PLATFORMS_STORAGE_PREFIX + kind) ??
+                'null'
+        );
+        if (Array.isArray(saved)) {
+            return saved.filter(
+                (own) => own?.key && own.label && own.ids?.length
+            );
+        }
+    } catch {
+        // A damaged list, or a storage that refuses: as on a first visit.
+    }
+    return LISTED_PLATFORMS;
+}
+
+function keepPlatforms(
+    kind: PlatformKind,
+    platforms: readonly CatalogPlatform[]
+): void {
+    try {
+        localStorage.setItem(
+            CATALOG_PLATFORMS_STORAGE_PREFIX + kind,
+            JSON.stringify(platforms)
+        );
+    } catch {
+        // A storage that refuses: the next visit waits for the answer.
+    }
+}
 
 /** What the platforms need of the Xtream store. */
 export interface XtreamPlatformsStore {
@@ -43,17 +78,6 @@ interface PlatformRun {
     readonly nextBatch: number;
     readonly more: boolean;
     readonly state: 'loading' | 'ready' | 'error';
-}
-
-/** A platform asked for before TMDB names them waits no longer. */
-const LISTED_WITHIN_MS = 8000;
-
-export interface XtreamPlatforms extends PortalCatalogPlatforms {
-    /** The key of the platform chosen, or about to be. */
-    readonly wanted: Signal<string | null>;
-    /** Chooses it as soon as TMDB names the platforms. */
-    chooseOnceListed(key: string): void;
-    restore(): void;
 }
 
 /**
@@ -90,7 +114,7 @@ export function rankPlatformTitles(
  */
 export function createXtreamPlatforms(
     store: XtreamPlatformsStore
-): XtreamPlatforms {
+): PortalCatalogPlatforms & { restore(): void } {
     const source = inject(PlatformTitlesService);
     const logger = createLogger('XtreamPlatforms');
     const kind = computed<PlatformKind | null>(() => {
@@ -98,11 +122,17 @@ export function createXtreamPlatforms(
         return type === 'vod' ? 'movie' : type === 'series' ? 'tv' : null;
     });
     const lists = signal<Partial<Record<PlatformKind, CatalogPlatform[]>>>({});
+    /**
+     * Those of the last visit until TMDB answers, the usual on the first: the
+     * row stands with the page. Come after the cards, it pushed them 48 px
+     * down (23 Dec 2026).
+     */
+    const offered = computed<readonly CatalogPlatform[]>(() => {
+        const of = kind();
+        if (!of || !source.available()) return [];
+        return lists()[of] ?? lastPlatforms(of);
+    });
     const run = signal<PlatformRun | null>(null);
-    /** Asked for before the platforms are known. */
-    const awaited = signal<{ kind: PlatformKind | null; key: string } | null>(
-        null
-    );
     /** The run on show: the store drops its filter when the tab changes. */
     const shown = computed(() => {
         const current = run();
@@ -182,66 +212,37 @@ export function createXtreamPlatforms(
         const of = kind();
         if (!of || !source.available() || untracked(lists)[of]) return;
         source.platforms(of).then(
-            (platforms) =>
-                lists.update((known) => ({ ...known, [of]: platforms })),
-            (error) => {
-                logger.warn('TMDB gave no platform', error);
-                awaited.set(null);
-            }
+            (platforms) => {
+                lists.update((known) => ({ ...known, [of]: platforms }));
+                keepPlatforms(of, platforms);
+            },
+            (error) => logger.warn('TMDB gave no platform', error)
         );
     });
 
-    const choose = (key: string | null): void => {
-        awaited.set(null);
-        const of = kind();
-        const platform = of && lists()[of]?.find((own) => own.key === key);
-        if (!of || !platform) {
-            run.set(null);
-            store.setPlatformFilter(null);
-            return;
-        }
-        if (shown()?.platform.key === key) return;
-        store.setPlatformFilter({ key: platform.key, ranks: new Map() });
-        void ask({
-            platform,
-            kind: of,
-            titles: [],
-            nextBatch: 0,
-            more: false,
-            state: 'loading',
-        });
-    };
-    effect(() => {
-        const wish = awaited();
-        const of = kind();
-        if (!wish || (of && of === wish.kind && !lists()[of])) return;
-        // On another screen since, whose platforms are not known: none.
-        untracked(() => choose(wish.key));
-    });
-
     return {
-        options: computed(() => {
-            const of = kind();
-            return of && source.available() ? (lists()[of] ?? []) : [];
-        }),
+        options: offered,
         chosen: computed(() => shown()?.platform ?? null),
-        choose,
-        wanted: computed(() => awaited()?.key ?? shown()?.platform.key ?? null),
-        chooseOnceListed(key: string): void {
-            const wish = { kind: kind(), key };
-            awaited.set(wish);
-            // No way out of it shows until then: a slow network must not hold
-            // the whole list back.
-            setTimeout(
-                () => awaited.update((now) => (now === wish ? null : now)),
-                LISTED_WITHIN_MS
-            );
+        choose(key: string | null): void {
+            const of = kind();
+            const platform = of && offered().find((own) => own.key === key);
+            if (!of || !platform) {
+                run.set(null);
+                store.setPlatformFilter(null);
+                return;
+            }
+            if (shown()?.platform.key === key) return;
+            store.setPlatformFilter({ key: platform.key, ranks: new Map() });
+            void ask({
+                platform,
+                kind: of,
+                titles: [],
+                nextBatch: 0,
+                more: false,
+                state: 'loading',
+            });
         },
-        searching: computed(
-            () =>
-                (awaited() !== null && source.available()) ||
-                (shown()?.state === 'loading' && empty())
-        ),
+        searching: computed(() => shown()?.state === 'loading' && empty()),
         appending: computed(() => shown()?.state === 'loading' && !empty()),
         failed: computed(() => shown()?.state === 'error' && empty()),
         appendFailed: computed(() => shown()?.state === 'error' && !empty()),

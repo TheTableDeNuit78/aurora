@@ -14,6 +14,7 @@ import {
     createInlinePlaybackPositionWriter,
     createLogger,
     createPendingPlaybackStart,
+    stampPlaybackPositionNow,
 } from '@iptvnator/portal/shared/util';
 import {
     XtreamPositionsAhead,
@@ -249,8 +250,27 @@ export class VodDetailsPlaybackService {
                 playlistId,
                 position
             ),
-        onSaved: (position) => this.positions.track(position),
+        onSaved: (position) => {
+            this.positions.track(position);
+            this.keepWhereLeft(position);
+        },
     });
+
+    /**
+     * 5-FICHE-FILM-JOUE-ICI-REPRENDRE-TARD-F3: the film's row, where its
+     * sheet looks before its own read lands ({@link knownPosition}). Both
+     * places held the row from before this playback: opened again, the sheet
+     * drew the old timecode (or no bar at all), then jumped to the new one.
+     * Under the ids of the copy played: another account's leaves the row of
+     * the page's own alone.
+     */
+    private keepWhereLeft(position: PlaybackPositionData): void {
+        const { playlistId, contentXtreamId } = position;
+        if (!playlistId) return;
+        const row = stampPlaybackPositionNow(position);
+        this.xtreamStore.showFilmPosition(playlistId, contentXtreamId, row);
+        this.positionsAhead.keep(playlistId, contentXtreamId, row);
+    }
 
     /**
      * @returns whether `currentTime` can be believed yet — see the writer's

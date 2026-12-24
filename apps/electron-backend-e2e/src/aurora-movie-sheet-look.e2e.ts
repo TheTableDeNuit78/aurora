@@ -418,11 +418,6 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora, with
         const row = page.locator('app-content-hero .action-buttons');
         expect(actionsBox.height).toBeCloseTo(39, 0);
         expect(await css(row, 'column-gap')).toBe('10px');
-        // The row as he sees it, before it is judged.
-        await page.screenshot({
-            animations: 'disabled',
-            path: test.info().outputPath('taille-film.png'),
-        });
         expect(
             await row
                 .locator('[data-testid]')
@@ -433,9 +428,6 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora, with
                 )
         ).toEqual([
             'vod-primary-action',
-            // « Bande-annonce », on every sheet (3.57): this film has none,
-            // YouTube looks for it.
-            'vod-trailer',
             // « Sur la télé » (C228 d), always offered in the app
             // (`TvCastService.available`: the bridge is there).
             'vod-send-to-tv',
@@ -466,20 +458,18 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora, with
         );
         expect((await box(play.locator('mat-icon'))).width).toBeCloseTo(16, 0);
 
-        // « Bande-annonce » (3.57) beside « Lire », ready once the detail is
-        // there; then « Sur la télé » (C228 d) before « Télécharger »: the
-        // row's 10 px on each side, as high as their neighbours.
-        const trailer = button('vod-trailer');
-        await expect(trailer).toHaveText('Trailer');
-        await expect(trailer).toBeEnabled();
-        const trailerBox = await box(trailer);
-        expect(trailerBox.x - (playBox.x + playBox.width)).toBeCloseTo(10, 0);
-        expect(trailerBox.height).toBeCloseTo(39, 0);
+        // « Sur la télé » (C228 d) sits between « Lire » and « Télécharger »,
+        // the row's 10 px on each side, as high as its neighbours.
         const tvBox = await box(button('vod-send-to-tv'));
-        expect(tvBox.x - (trailerBox.x + trailerBox.width)).toBeCloseTo(10, 0);
+        expect(tvBox.x - (playBox.x + playBox.width)).toBeCloseTo(10, 0);
         expect(tvBox.height).toBeCloseTo(39, 0);
 
         const download = button('vod-download-start');
+        // The row as he sees it, before it is judged.
+        await page.screenshot({
+            animations: 'disabled',
+            path: test.info().outputPath('taille-film.png'),
+        });
         // Its size too (idea 133): the mock scanned its films.
         await expect(download).toHaveText(
             /^\s*Download · about [\d.]+\s(MB|GB)\s*$/
@@ -873,6 +863,16 @@ test('@electron @aurora @tmdb with TMDB, a movie sheet shows the other films of 
                 path: test.info().outputPath('saga-row.png'),
             });
 
+            // 5-FICHE-DEPUIS-UNE-FICHE-AU-MILIEU-F4: one shell for both films,
+            // so the next one opened where the last one had been scrolled.
+            const shell = page.locator('app-portal-detail-shell');
+            const scrolled = () => shell.evaluate((el) => el.scrollTop);
+            const scrollDown = async () => {
+                await shell.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+                expect(await scrolled()).toBeGreaterThan(0);
+            };
+            await scrollDown();
+
             // A card opens its film, whose own saga row comes from the cache.
             await saga
                 .locator('.similar-card')
@@ -886,13 +886,21 @@ test('@electron @aurora @tmdb with TMDB, a movie sheet shows the other films of 
                 .poll(() => cardTitles(saga), { timeout: 20_000 })
                 .toEqual(['House of Tides', 'Black Harbor', 'Copper Rain']);
             expect(collectionRequests()).toBe(1);
+            expect(await scrolled()).toBe(0);
 
             // A film in no saga: no row, and nothing left of the last one.
+            // Back to a film already seen: its page is as tall at once, the
+            // very case that opened in its middle.
+            await scrollDown();
             await page.goBack();
             await expect(page.locator('.details__title')).toContainText(
                 'Black Harbor',
                 { timeout: 20_000 }
             );
+            await expect
+                .poll(() => cardTitles(saga), { timeout: 20_000 })
+                .toEqual(['House of Tides', 'White Room Six', 'Copper Rain']);
+            expect(await scrolled()).toBe(0);
             await similar
                 .locator('.similar-card')
                 .filter({ hasText: 'Signal Nine' })

@@ -10,6 +10,10 @@
  * answered at once with the bytes ffmpeg would have written for it
  * (`audio-relay-kept-boxes.ts`). A jump outside starts ffmpeg again, as
  * before. The element, its clock, its subtitles: nothing changes for them.
+ *
+ * 5-REPRISE-RELAYEE-IMAGE-CLE-F3: a run may start on the keyframe before the
+ * second asked (`fromKeyframe`). Its header waits for its first picture, which
+ * comes with it (`delay_moov`), and leaves with the element's 0 on it.
  */
 import type { ServerResponse } from 'node:http';
 import type { AudioRelaySounds } from './audio-relay-args';
@@ -21,6 +25,7 @@ import {
     readKeptHeader,
     rebasedMoof,
     restartedMoov,
+    sayStart,
 } from './audio-relay-kept-boxes';
 import type { RelayProcess } from './audio-relay.server';
 
@@ -98,6 +103,10 @@ export class KeptRelayRun {
     private endSeconds = 0;
     /** Where the last fragment converted starts. */
     private lastSeconds = 0;
+    /** The first second given with its sound: 0, or its keyframe's, before. */
+    private firstSeconds = 0;
+    /** Its keyframe is not read yet: nothing is sent. */
+    private waitsForKeyframe: boolean;
     /** Bytes that are no MP4 box: handed over as they come, never again. */
     private raw = false;
     private ended = false;
@@ -111,8 +120,11 @@ export class KeptRelayRun {
         private readonly headers: Record<string, string>,
         /** No request came back in time: ffmpeg is to be stopped. */
         private readonly onAbandoned: () => void,
-        private readonly limits: RelayKeptLimits = RELAY_KEPT_LIMITS
+        private readonly limits: RelayKeptLimits = RELAY_KEPT_LIMITS,
+        /** The second asked, to start on the keyframe before; null: exact. */
+        private readonly near: number | null = null
     ) {
+        this.waitsForKeyframe = near !== null;
         child.stdout?.on('data', (chunk: Buffer) => this.take(chunk));
     }
 
@@ -144,6 +156,7 @@ export class KeptRelayRun {
         if (at === null || !this.header || !this.ftyp) return false;
         const bases = this.basesAt(at);
         const moov = restartedMoov(this.header, bases, start - this.start);
+        sayStart(moov, start);
         this.moveTo(at);
         this.attach(response, bases);
         response.writeHead(200, this.headers);
@@ -157,6 +170,7 @@ export class KeptRelayRun {
     finish(): void {
         if (this.ended || this.stopped) return;
         this.ended = true;
+        this.waitsForKeyframe = false;
         const rest = this.splitter.rest();
         if (rest.length > 0 && !this.raw) this.keep(rest);
         this.pump();
@@ -228,6 +242,7 @@ export class KeptRelayRun {
         } catch {
             // Not what ffmpeg writes: the element judges it, as before.
             this.raw = true;
+            this.waitsForKeyframe = false;
             this.keep(this.splitter.rest());
             return;
         }
@@ -241,7 +256,33 @@ export class KeptRelayRun {
             // One fragment unread, and the clocks after it are not known.
             if (type === 'moof' && !fragment) this.header = null;
             this.keep(bytes, type === 'moof', fragment);
+            if (type === 'moof' && this.waitsForKeyframe)
+                this.startOnKeyframe(fragment);
         }
+    }
+
+    /**
+     * The first picture is read: the header kept becomes the one of a stream
+     * whose 0 is that picture, and says its second. A film without a picture,
+     * or a header not read: ffmpeg's own, whose 0 is `start`.
+     *
+     * A film without a list of its keyframes (MPEG-TS) is entered between two
+     * of them: its first picture comes after the second asked, its sound is
+     * there before. The 0 is then that second, as exact: nothing is skipped.
+     */
+    private startOnKeyframe(fragment: KeptFragment | null): void {
+        this.waitsForKeyframe = false;
+        const { header, near } = this;
+        const main = fragment?.main;
+        if (!header || !main?.sync || near === null) return;
+        const at = this.pieces.findIndex(({ bytes }) => bytes === header.moov);
+        const late = main.start > EPSILON_SECONDS;
+        const first = late ? near - this.start : main.start;
+        const moov = restartedMoov(header, new Map(), first);
+        if (at < 0 || !sayStart(moov, this.start + first)) return;
+        this.aheadBytes += moov.length - header.moov.length;
+        this.pieces[at] = { ...this.pieces[at], bytes: moov };
+        this.firstSeconds = first;
     }
 
     private keep(
@@ -258,7 +299,7 @@ export class KeptRelayRun {
 
     /** Sends what the element takes, drops what is too old, paces ffmpeg. */
     private pump(): void {
-        const reader = this.reader;
+        const reader = this.waitsForKeyframe ? null : this.reader;
         const end = () => this.dropped + this.pieces.length;
         while (reader && !reader.blocked && this.cursor < end()) {
             const piece = this.pieces[this.cursor - this.dropped];
@@ -319,7 +360,9 @@ export class KeptRelayRun {
         const last = this.ended
             ? this.endSeconds - ENDED_MARGIN_SECONDS
             : this.endSeconds;
-        if (!this.header || seconds < 0 || seconds > last) return null;
+        if (!this.header || this.waitsForKeyframe) return null;
+        if (seconds < this.firstSeconds - EPSILON_SECONDS || seconds > last)
+            return null;
         for (let i = this.pieces.length - 1; i >= 0; i--) {
             const main = this.pieces[i].fragment?.main;
             if (main?.sync && main.start <= seconds + EPSILON_SECONDS)

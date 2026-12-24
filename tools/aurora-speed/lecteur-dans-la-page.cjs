@@ -32,6 +32,29 @@ function revelerDansLaPage() {
 }
 
 /**
+ * Ce qui est plus bas que la fenêtre se fait défiler jusqu'à l'écran, comme par une main, AVANT le temps mesuré (la 1, 24 déc. 2026 : le format, tout en
+ * bas des réglages, était « rien à toucher »). Déjà à l'écran : rien ne bouge. Rend s'il a fallu.
+ */
+function amenerDansLaPage(sur) {
+    const tous = [...document.querySelectorAll(sur)]
+        .map((e) => [e, e.getBoundingClientRect()])
+        .filter(([, r]) => r.width > 0 && r.height > 0);
+    if (
+        !tous.length ||
+        tous.some(
+            ([, r]) =>
+                r.bottom > 0 &&
+                r.top < innerHeight &&
+                r.right > 0 &&
+                r.left < innerWidth
+        )
+    )
+        return false;
+    tous[0][0].scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    return true;
+}
+
+/**
  * sur : ce qu'on touche ; par : 'clic' (par défaut), 'image' (la souris sur l'image), 'souris' (elle bouge dessus), 'curseur' (valeur) ; touche : au clavier.
  * glisse : [dx, dy], tenu par son haut et tiré d'autant ; il a suivi quand il a fait la moitié du chemin, et se lâche une fois le temps pris.
  * puisHauteur : après la case cochée, la 1re image de l’autre qualité (« hauteur », en ms ; 15 s au plus).
@@ -375,4 +398,9 @@ function fichierDansLaPage() {
     };
 }
 
-module.exports = { revelerDansLaPage, gesteDansLaPage, fichierDansLaPage };
+module.exports = {
+    revelerDansLaPage,
+    amenerDansLaPage,
+    gesteDansLaPage,
+    fichierDansLaPage,
+};

@@ -39,6 +39,7 @@ import {
     SeasonContainerPlaybackToggleRequest,
     SeasonContainerSeasonPlaybackToggleRequest,
     SeasonContainerSeriesPlaybackToggleRequest,
+    SheetPrefetchDirective,
     SimilarRailComponent,
     VodMoreMenuComponent,
 } from '@iptvnator/ui/components';
@@ -147,6 +148,7 @@ interface StalkerSeriesPlaybackRequestContext {
         MetaChipComponent,
         NextEpisodeLineComponent,
         PortalDetailShellComponent,
+        SheetPrefetchDirective,
         SimilarRailComponent,
         VodMoreMenuComponent,
         PortalInlinePlayerComponent,

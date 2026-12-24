@@ -64,22 +64,6 @@
                 (pressed)="startPlayback()"
             />
         }
-        <!-- 3.57 (Hugo, 23 Dec 2026 at 13:46): on every sheet; without a
-             trailer, YouTube looks for it. Beside « Lire », like it. -->
-        @if (!playbackActive()) {
-            <app-detail-action-button
-                variant="secondary"
-                icon="smart_display"
-                [label]="'PORTALS.DETAIL.TRAILER' | translate"
-                [tooltip]="
-                    trailerEmbedUrl()
-                        ? null
-                        : ('PORTALS.DETAIL.TRAILER_SEARCH' | translate)
-                "
-                testId="m3u-vod-trailer"
-                (pressed)="openTrailer()"
-            />
-        }
     </ng-template>
 
     @if (inlinePlayback(); as playback) {

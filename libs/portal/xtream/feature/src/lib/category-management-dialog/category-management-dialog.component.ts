@@ -25,13 +25,9 @@ import {
     DatabaseService,
     RuntimeCapabilitiesService,
     SettingsStore,
-    XCategoryFromDb,
 } from '@iptvnator/services';
 import { createLogger } from '@iptvnator/portal/shared/util';
-import {
-    foldSearchText,
-    isForeignLanguageCategory,
-} from '@iptvnator/shared/interfaces';
+import { foldSearchText } from '@iptvnator/shared/interfaces';
 import {
     parseXtreamCategoryLanguageExceptions,
     serializeXtreamCategoryLanguageExceptions,
@@ -52,6 +48,12 @@ import {
     type CategoryWithSelection,
 } from './category-pc-list';
 import {
+    categoryRows,
+    confirmedRows,
+    waitForCategories,
+    type KnownCategories,
+} from './category-rows';
+import {
     firstOfGroups,
     groupByTag,
     type CategoryTagGroup,
@@ -61,6 +63,11 @@ export interface CategoryManagementDialogData {
     playlistId: string;
     contentType: 'live' | 'vod' | 'series';
     itemCounts: Map<number, number>;
+    /**
+     * In Electron, what the page under the dialog already knows of the list:
+     * drawn at once, then the base has the last word. None: read first.
+     */
+    known?: KnownCategories | null;
 }
 
 @Component({
@@ -183,11 +190,37 @@ export class CategoryManagementDialogComponent implements OnInit {
     /** A failed save, said above the footer until the next try. */
     readonly saveFailureKey = signal<string | null>(null);
 
+    /** The base's answer: a save waits for it. */
+    private loaded: Promise<void> = Promise.resolve();
+
     async ngOnInit(): Promise<void> {
-        await this.loadCategories();
+        this.drawKnown();
+        this.loaded = this.loadCategories();
+        await this.loaded;
+    }
+
+    /**
+     * 5-CATEGORIES-OUVRE-SUR-LA-LISTE-DEJA-LUE-F3: the first image has its
+     * rows. The dialog opened on a spinner, and read again the list its page
+     * had read to count it.
+     */
+    private drawKnown(): void {
+        const known = this.data.known;
+        if (
+            !known?.categories.length ||
+            !this.runtime.supportsXtreamSqliteDataSource
+        )
+            return;
+        this.categories.set(
+            categoryRows(known.categories, this.filtersLanguage(), (category) =>
+                known.shown.has(category.id)
+            )
+        );
+        this.isLoading.set(false);
     }
 
     private async loadCategories(): Promise<void> {
+        const drawn = this.categories();
         try {
             const type = this.getDbType();
             // In Electron, not one wait more than before: its base is the PC.
@@ -206,7 +239,14 @@ export class CategoryManagementDialogComponent implements OnInit {
                 );
                 return;
             }
-            const allCategories = await this.waitForCategories(type);
+            const allCategories = await waitForCategories(
+                () =>
+                    this.dataSource.getAllCategories(
+                        this.data.playlistId,
+                        type
+                    ),
+                this.data.itemCounts.size
+            );
             const frenchOnly = this.filtersLanguage();
             const shownByHand = frenchOnly
                 ? new Set(
@@ -215,21 +255,10 @@ export class CategoryManagementDialogComponent implements OnInit {
                           .map((row) => row.xtreamId)
                   )
                 : new Set<number>();
-            this.categories.set(
-                allCategories.map((c) => {
-                    const foreign =
-                        frenchOnly && isForeignLanguageCategory(c.name);
-                    return {
-                        ...c,
-                        foreign,
-                        // Checked means on screen: a foreign category is
-                        // only while it is shown by hand.
-                        selected:
-                            !c.hidden &&
-                            (!foreign || shownByHand.has(c.xtream_id)),
-                    };
-                })
+            const read = categoryRows(allCategories, frenchOnly, (category) =>
+                shownByHand.has(category.xtream_id)
             );
+            this.categories.update((now) => confirmedRows(drawn, now, read));
         } catch (error) {
             this.logger.error('Error loading categories', error);
         } finally {
@@ -250,30 +279,6 @@ export class CategoryManagementDialogComponent implements OnInit {
         }
     }
 
-    private async waitForCategories(
-        type: 'live' | 'movies' | 'series'
-    ): Promise<XCategoryFromDb[]> {
-        const retryDeadlineMs = Date.now() + 10000;
-        const expectedCategoryCount = this.data.itemCounts.size;
-
-        while (true) {
-            const categories = await this.dataSource.getAllCategories(
-                this.data.playlistId,
-                type
-            );
-
-            if (
-                categories.length > 0 ||
-                expectedCategoryCount === 0 ||
-                Date.now() >= retryDeadlineMs
-            ) {
-                return categories;
-            }
-
-            await new Promise((resolve) => setTimeout(resolve, 250));
-        }
-    }
-
     /** Another search: the note of « All » spoke of the list before it. */
     search(term: string): void {
         if (term !== this.searchTerm()) this.foreignNote.clear();
@@ -284,14 +289,9 @@ export class CategoryManagementDialogComponent implements OnInit {
         this.search('');
     }
 
-    /**
-     * Null when unknown: the titles of a category off the screen (hidden, or
-     * another language's) are not loaded, and « (0) » said it was empty.
-     */
-    getItemCount(category: CategoryWithSelection): number | null {
-        const count = this.data.itemCounts.get(Number(category.id));
-        if (count !== undefined) return count;
-        return category.hidden || category.foreign ? null : 0;
+    getItemCount(category: CategoryWithSelection): number {
+        const categoryId = Number(category.id);
+        return this.data.itemCounts.get(categoryId) ?? 0;
     }
 
     private getDbType(): 'live' | 'movies' | 'series' {
@@ -347,6 +347,7 @@ export class CategoryManagementDialogComponent implements OnInit {
         this.isSaving.set(true);
         this.saveFailureKey.set(null);
         try {
+            await this.loaded;
             const categories = this.categories();
             try {
                 await this.saveVisibility(categories);

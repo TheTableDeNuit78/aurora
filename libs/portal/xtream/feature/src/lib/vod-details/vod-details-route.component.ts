@@ -45,7 +45,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     registerContentMetadataBackfill,
-    xtreamDetailContentMetadata,
+    xtreamSheetIdentity,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -482,6 +482,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             playlistId: () => this.xtreamStore.currentPlaylist()?.id,
             xtreamId: () => this.selectedVodId(),
             info: () => this.selectedVodInfo(),
+            listTitle: () => xtreamVodListTitle(this.selectedItem()),
         });
     }
 
@@ -497,14 +498,12 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         this.hero.openSimilarRailItem(item);
     }
 
+    prepareTrailer(): void {
+        this.hero.prepareTrailer();
+    }
+
     openTrailer(): void {
-        const date = this.shownVodInfo()?.releasedate;
-        const fallback = this.fallbackView();
-        this.hero.openTrailer(
-            this.sheetHeading()?.title ??
-                (fallback && this.hero.heading(fallback.title).title),
-            detailYearLabel(date) ?? fallback?.year
-        );
+        this.hero.openTrailer();
     }
 
     openActor(member: TmdbEnrichedCastMember): void {
@@ -681,7 +680,10 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
                 playlist.id,
                 'movie',
                 this.selectedVodInfo()?.backdrop_path?.[0],
-                xtreamDetailContentMetadata(this.selectedVodInfo()) ?? undefined
+                xtreamSheetIdentity(
+                    this.selectedVodInfo(),
+                    xtreamVodListTitle(this.selectedItem())
+                )
             )
         );
 

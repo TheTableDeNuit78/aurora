@@ -1,110 +1,154 @@
 {
- "source": "db13b377045b68a93d2f90be29090d14b2fbd1c5",
+ "source": "c8903d25c00b261533aac80a321659bcf000b909",
  "lots": [
   "commit",
-  "reglages-461.cjs"
+  "recherche.json",
+  "recherche-e2e.json"
  ],
- "base": "0b7e49df2be385a579b68f3e498b37b2d77f44ea",
+ "base": "3029fbc0e2af89a95303ac4987e968b75fdb103e",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "captures": "apres",
+   "images": [
+    "direct-recherche-version.png"
+   ]
+  }
+ ],
+ "fausses": [
+  {
+   "id": "recherche-ecran",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "captures": "avant",
+   "images": [
+    "direct-recherche-version.png"
+   ],
+   "nom": "la HD choisie sous « 4k », la ligne dit encore la 4K",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
+    "de": 236,
+    "a": 237
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/web/src/app/settings/settings-change-tracking.spec.ts",
-   "apps/web/src/app/settings/settings-form.utils.spec.ts",
-   "apps/web/src/app/settings/settings-overview.spec.ts",
-   "apps/web/src/app/settings/settings.component.form.spec.ts",
-   "apps/web/src/app/settings/settings.component.search.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/live-twin-channels.util.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-elsewhere.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-platforms.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-root.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sections.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sort.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-filter.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-folds-once.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-streams.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "reglages-461-1",
+    "id": "rech-ancien",
     "specs": [
-     "apps/web/src/app/settings/settings.component.form.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts"
     ],
-    "tombe": "finds again what was changed and not saved",
-    "dit": "la page neuve ne remet rien"
+    "tombe": "shows the version chosen on a line the search found, until another word is typed",
+    "dit": ""
    },
    {
-    "id": "reglages-461-2",
+    "id": "rech-mot-retape",
     "specs": [
-     "apps/web/src/app/settings/settings.component.form.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts"
     ],
-    "tombe": "finds again what was changed and not saved",
-    "dit": "un changement pas gardé"
+    "tombe": "shows the version chosen on a line the search found, until another word is typed",
+    "dit": ""
    },
    {
-    "id": "reglages-461-3",
+    "id": "rech-deja-choisie",
     "specs": [
-     "apps/web/src/app/settings/settings.component.form.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts"
     ],
-    "tombe": "finds again what was changed and not saved",
-    "dit": "le remplissage du formulaire efface le brouillon"
+    "tombe": "shows the version chosen on a line the search found, until another word is typed",
+    "dit": ""
    },
    {
-    "id": "reglages-461-4",
+    "id": "rech-porte",
     "specs": [
-     "apps/web/src/app/settings/settings.component.form.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts"
     ],
-    "tombe": "finds again what was changed and not saved",
-    "dit": "un navigateur garde et remet aussi"
+    "tombe": "shows the version chosen on a line the search found, until another word is typed",
+    "dit": ""
    },
    {
-    "id": "reglages-461-5",
+    "id": "rech-films",
     "specs": [
-     "apps/web/src/app/settings/settings.component.form.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts"
     ],
-    "tombe": "finds again what was changed and not saved",
-    "dit": "un réglage parti arrête tout"
+    "tombe": "shows the version chosen on a line the search found, until another word is typed",
+    "dit": ""
    },
    {
-    "id": "reglages-461-6",
+    "id": "rech-deux",
     "specs": [
-     "apps/web/src/app/settings/settings.component.form.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/live-twin-channels.util.spec.ts"
     ],
-    "tombe": "finds again what was changed and not saved",
-    "dit": "remis sans la marque : ni barre ni question"
+    "tombe": "joins one same name filed in two categories, and keeps each category its own versions",
+    "dit": ""
    },
    {
-    "id": "reglages-461-7",
+    "id": "rech-voisines",
     "specs": [
-     "apps/web/src/app/settings/settings.component.form.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts"
     ],
-    "tombe": "brings back nothing once saved just before the app closed",
-    "dit": "la marque posée après la valeur : la barre reste pour rien"
+    "tombe": "keeps the neighbours of a line whose version was chosen under a search",
+    "dit": ""
    },
    {
-    "id": "reglages-461-8",
+    "id": "rech-panneau",
     "specs": [
-     "apps/web/src/app/settings/settings.component.form.spec.ts"
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
     ],
-    "tombe": "brings back nothing once discarded",
-    "dit": "annulé, il revient"
+    "tombe": "tells the word typed over the picture, the panel’s: true",
+    "dit": ""
    },
    {
-    "id": "reglages-461-9",
+    "id": "rech-colonne",
     "specs": [
-     "apps/web/src/app/settings/settings.component.form.spec.ts"
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
     ],
-    "tombe": "opens and counts on, whatever its storage does",
-    "dit": "un brouillon illisible ferme les Réglages"
-   },
-   {
-    "id": "reglages-461-10",
-    "specs": [
-     "apps/web/src/app/settings/settings.component.form.spec.ts"
-    ],
-    "tombe": "opens and counts on, whatever its storage does",
-    "dit": "une mémoire pleine arrête le compte"
+    "tombe": "tells the word typed over the picture, the panel’s: false",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "apps/web/src/app/settings/settings-form.facade.ts",
-   "apps/web/src/app/settings/settings-form.utils.ts",
-   "apps/web/src/app/settings/settings-phone-draft.ts",
-   "apps/web/src/app/settings/settings.component.form.spec.ts",
-   "apps/web/src/app/settings/settings.component.ts"
+   "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
+   "libs/portal/xtream/data-access/src/lib/live-twin-channels.util.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/live-version-lines.util.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-lines.test-fixture.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts"
   ]
  }
 }
