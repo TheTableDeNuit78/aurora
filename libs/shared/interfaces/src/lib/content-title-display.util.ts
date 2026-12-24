@@ -12,6 +12,7 @@ import {
     channelNameShown,
     channelsToldApartByCountry,
     channelTagShown,
+    createCountryComparison,
     type TitleCountries,
 } from './trailing-country.util';
 
@@ -189,6 +190,34 @@ export function accountTitlesToldApart(
         apartByAccount.set(account, apart);
     }
     return apart;
+}
+
+/** Titles read between two looks at the time left. */
+const PREPARED_AT_ONCE = 64;
+
+/**
+ * {@link accountTitlesToldApart} ahead of its page, a few titles at a time:
+ * each call goes on while `timeLeft()` leaves more than 2 ms, and says true
+ * once the set is made — here, or by a page that could not wait.
+ */
+export function prepareAccountTitlesToldApart(
+    account: readonly object[]
+): (timeLeft: () => number) => boolean {
+    const comparison = createCountryComparison();
+    let read = 0;
+    return (timeLeft) => {
+        while (!apartByAccount.has(account)) {
+            if (timeLeft() <= 2) return false;
+            const end = Math.min(account.length, read + PREPARED_AT_ONCE);
+            for (; read < end; read++) {
+                comparison.add(titleCountryEntry(accountTitle(account[read])));
+            }
+            if (read === account.length) {
+                apartByAccount.set(account, comparison.apart());
+            }
+        }
+        return true;
+    };
 }
 
 /**

@@ -41,6 +41,18 @@
         .content-card__language {
             @include language.frame;
         }
+
+        // A channel's logo, whole on the card's own ground, as on Home
+        // (`.rail__art--live`): filling the 2/3 poster cut « W9 » to « W ».
+        &.thumbnail-wrapper--channel {
+            background: var(--app-widget-bg, #1e2330);
+
+            .poster {
+                box-sizing: border-box;
+                padding: 26% 18%;
+                object-fit: contain;
+            }
+        }
     }
 
     .card-info {

@@ -115,6 +115,14 @@ Render rules:
    favorites load has completed for both Xtream-backed and playlist-backed
    favorites. This avoids first-paint partial counts such as a single Stalker
    favorite appearing before M3U favorites finish resolving.
+8. `lib-dashboard-pc-film` (idea 174) shows the film its PC plays, on a phone
+   joined to its PC, and the film its phone plays, on the PC: above the hero on
+   a phone held upright, under it on a wider page. The phone reads it every 15 s
+   while the page is in front, and as soon as the server is checked
+   (`onSourceVerified`) when the last read was not heard: a Home that opens
+   before that check has its card at once, never pushed down seconds later.
+   Never while hidden; the PC asks for nothing, its server's relay says it. See « The PC's film, continued on its phone » and « The phone's
+   film, continued on its PC » in `pwa-self-hosted.md`.
 
 ## Cinematic Hero
 
@@ -497,7 +505,7 @@ all, and none inside the hero.
        `globalFavoritesLoaded()` AND `continueWatchingSettled()`
        (`connectDashboardTmdbRails` in `rails/dashboard-tmdb-rails.ts`) so
        the batched title match never competes
-       for the worker at startup: one match runs a ranked FTS query per
+       for the worker at startup: one match runs an FTS query per
        title and a common single word holds the worker for seconds on a
        large catalog; issued before the playback positions, it queued them
        behind it and kept the Continue Watching and hero skeletons up for

@@ -1,5 +1,5 @@
 {
-    "_lire": "Les plafonds en ms des gestes de la fiche ouverte depuis l'Historique et du filtre « Non vus » de Films (les autres gestes de cette partie attendent leur mesure) (5-DEUX-VERROUS-CONTROLE-F1 ; la fenêtre 6 seule écrit ce fichier). Médiane de 3 passages, du geste à ce qu'il change à l'écran (gestures-f6/measure-suite-4.cjs, après gestures-f6/semer.cjs). Jugés par run-speed-locks.sh, partie « cadre » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. coutMax : normal − sans animations. reduitMax : sans animations, jugé si le témoin est sous le sien. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "_lire": "Les plafonds en ms des gestes de la fiche ouverte depuis l'Historique et du filtre « Non vus » de Films (les autres gestes de cette partie attendent leur mesure) (5-DEUX-VERROUS-CONTROLE-F1 ; la fenêtre 6 seule écrit ce fichier). Médiane de 3 passages, du geste à ce qu'il change à l'écran (gestures-f6/measure-suite-4.cjs, après gestures-f6/semer.cjs). Jugés par run-speed-locks.sh, partie « cadre » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. coutMax : normal − sans animations. reduitMax : sans animations, jugé si le témoin est sous le sien. normalMax : avec animations, jugé comme reduitMax, là où l'écart des deux varie trop d'un passage à l'autre pour être jugé. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
     "temoin": {
         "nom": "Réglages, ouvrir la page générale depuis le sommaire, sans animations, que cette série ne touche pas",
         "ecran": "reglages-page",
@@ -15,10 +15,10 @@
             "ecran": "historique-fiche-ouvrir",
             "tour": 1,
             "mesure": "contenu",
-            "coutMax": 41,
-            "reduitMax": 101,
-            "mesure_du": "exe e64a836cb8, 2026-12-23 14:11 : normal 102 (99–113), sans animations 81 (78–105)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "coutMax": 24,
+            "reduitMax": 60,
+            "mesure_du": "exe cbb7d011a6, le 24 déc. 2026 à 04:17, le rejeu des verrous : normal 44 (39–49), sans animations 40 (37–55). Avant, exe e64a836cb8, 2026-12-23 14:11 : normal 102 (99–113), sans animations 81 (78–105)",
+            "raison": "24 déc. 2026 : baissé de 101 à 60, et le coût des fondus de 41 à 24, à la mesure plus 20 ms : la fiche n'attend plus son éclair gris (5-HISTORIQUE-FAVORIS-FICHE-GRISE-F3, ea078334aa). 23 déc. 2026 : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386)"
         },
         {
             "nom": "Films, marquer un film vu, « Non vus » choisi et la liste descendue",
@@ -37,10 +37,10 @@
             "ecran": "filtre-fiche-retour",
             "tour": 1,
             "mesure": "contenu",
-            "coutMax": 20,
+            "normalMax": 160,
             "reduitMax": 198,
-            "mesure_du": "exe e64a836cb8, 2026-12-23 14:11 : normal 109 (94–158), sans animations 170 (119–216)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "mesure_du": "exe e64a836cb8, 2026-12-23 14:11 : normal 109 (94–158), sans animations 170 (119–216) ; exe cbb7d011a6, 2026-12-24 04:17 : normal 137 (100–147), sans animations 86 (81–152)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026). Depuis le 24 déc. 2026, 06:08 : normalMax 160 (137 plus un sixième) à la place de coutMax 20, qui tombait pour rien. La 1re fois, ce geste prend de 81 à 216 ms selon le passage (six avec animations, six sans, sur ces deux exe) : sur trois passages contre trois, l'écart des deux va de -70 à 61 ms, et il passait 20 dans 88 tirages sur 400, sans défaut. À 160, aucun des 120 tirages de trois temps relevés avec animations ne tombe. normalMax n'est jugé que si le témoin est sous le sien ; ce que coûtent les animations de ce geste reste tenu, même sous la charge, par les deux verrous du tour 2 (écart de -11 à 3 ms)."
         },
         {
             "nom": "Films, quitter une fiche, « Non vus » choisi et la liste descendue",
@@ -60,9 +60,9 @@
             "tour": 2,
             "mesure": "complet",
             "coutMax": 20,
-            "reduitMax": 184,
-            "mesure_du": "exe e64a836cb8, 2026-12-23 14:11 : normal 155 (150–156), sans animations 158 (147–173)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 114,
+            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:17 : sans animations 94 (79–100). Avant : exe e64a836cb8, 2026-12-23 14:11 : normal 155 (150–156), sans animations 158 (147–173)",
+            "raison": "baissé le 24 déc. 2026, 184 → 114 : 94 plus 20 ms (Hugo, 24 déc. 2026 à 15:40). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         }
     ]
 }

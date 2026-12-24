@@ -5,8 +5,22 @@
  */
 export const CATALOG_HEADER_BLOCK = '--catalog-header-block';
 
+/** The last header read: the next page's too, nearly always. */
+let lastHeight = 0;
+
+/** Once this frame is drawn, half a second later at most. Returns its cancel. */
+function onceDrawn(run: () => void): () => void {
+    if (typeof requestIdleCallback === 'function') {
+        const idle = requestIdleCallback(run, { timeout: 500 });
+        return () => cancelIdleCallback(idle);
+    }
+    const timer = setTimeout(run);
+    return () => clearTimeout(timer);
+}
+
 /** Written only when it changes: each write restyles the whole scroller. */
 function writeLine(scroller: HTMLElement, height: number): void {
+    lastHeight = height;
     const line = `${height}px`;
     if (scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK) !== line) {
         scroller.style.setProperty(CATALOG_HEADER_BLOCK, line);
@@ -36,6 +50,12 @@ export function readCatalogHeaderLine(page: HTMLElement): void {
  *
  * `lead` is the page's top (the showcase and the title); the header is its
  * sibling, and their parent is the box that scrolls. Returns the cleanup.
+ *
+ * Nothing drawn reads the line, only what scrolls later. So a height read
+ * waits for its frame to be drawn: written at once, it restyled all the
+ * scroller holds a second time in the frame that opens Films or Series (505
+ * elements, 10 ms, 5-FILMS-SERIES-IMAGE-PLUS-TARD-QU-EN-NOVEMBRE-F5). And the
+ * next page starts with it, before its first layout: nothing left to write.
  */
 export function watchCatalogHeaderLine(
     lead: HTMLElement,
@@ -48,13 +68,19 @@ export function watchCatalogHeaderLine(
     if (!scroller || !header || !Observer) {
         return () => undefined;
     }
+    if (lastHeight) {
+        writeLine(scroller, lastHeight);
+    }
+    let cancel: (() => void) | undefined;
     const observer = new Observer(([entry]) => {
         const height =
             entry?.borderBoxSize?.[0]?.blockSize ?? header.offsetHeight;
-        writeLine(scroller, height);
+        cancel?.();
+        cancel = onceDrawn(() => writeLine(scroller, height));
     });
     observer.observe(header, { box: 'border-box' });
     return () => {
+        cancel?.();
         observer.disconnect();
         scroller.style.removeProperty(CATALOG_HEADER_BLOCK);
     };

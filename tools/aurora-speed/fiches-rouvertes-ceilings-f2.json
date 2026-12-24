@@ -1,0 +1,183 @@
+{
+    "_lire": "Les plafonds des fiches rouvertes après une lecture faite ici (measure-fiches-rouvertes.cjs ; la fenêtre 2 seule écrit ce fichier) : les ms où la fiche, déjà à l'écran, montre une autre place que la bonne. Le film et les épisodes sont ceux de ce PC. Jugés par run-speed-locks.sh, partie « fiches-rouvertes », sur 3 passages sans animations, le même dossier donné deux fois : aucun coutMax ici. Aucun glob ceilings-*.json ne le prend. En tête, une fiche jamais ouverte chez un fournisseur qui se tait 1,6 s (« contenu », du clic à la fiche entière) : l’app redemande au lieu d’attendre. Un film rouvert de la grille n'a pas de plafond : l'ancien code y montrait déjà la bonne place. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "Réglages, ouvrir la page générale depuis le sommaire, sans animations, que ces fiches ne touchent pas",
+        "ecran": "reglages-page",
+        "tour": 2,
+        "mesure": "contenu",
+        "reduitMax": 42,
+        "mesure_du": "l'exe bd39e9139, 24 déc. 2026, 10:00 : 22 (16–25)"
+    },
+    "verrous": [
+        {
+            "nom": "Fiche d’un film joué ici, rouverte de l’Accueil : jamais « Lire » avant « Reprendre » (1er titre)",
+            "ligne": 1,
+            "ecran": "film-accueil",
+            "tour": 1,
+            "mesure": "boutonTrompeur",
+            "reduitMax": 0,
+            "commit": "5-FICHE-FILM-JOUE-ICI-REPRENDRE-TARD-F3 (d613d79a78)",
+            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 10:00 : l'exe cbb7d011a 6 (4–8), l'exe bd39e9139 0 (0–0) (avant-1224-0951, apres-1224-1000)",
+            "raison": "zéro, et non la mesure plus 20 ms : une mauvaise place ne se montre plus du tout, et l’ancien code la montrait 4 à 12 ms, sous 20"
+        },
+        {
+            "nom": "Fiche d’un film joué ici, rouverte de l’Accueil : jamais « Lire » avant « Reprendre » (2e titre)",
+            "ligne": 1,
+            "ecran": "film-accueil",
+            "tour": 2,
+            "mesure": "boutonTrompeur",
+            "reduitMax": 0,
+            "commit": "5-FICHE-FILM-JOUE-ICI-REPRENDRE-TARD-F3 (d613d79a78)",
+            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 10:00 : l'exe cbb7d011a 7 (4–8), l'exe bd39e9139 0 (0–0) (avant-1224-0951, apres-1224-1000)",
+            "raison": "zéro, et non la mesure plus 20 ms : une mauvaise place ne se montre plus du tout, et l’ancien code la montrait 4 à 12 ms, sous 20"
+        },
+        {
+            "nom": "Fiche d’une série commencée, rouverte de l’Accueil : jamais une autre saison d’abord (1er titre)",
+            "ligne": 1,
+            "ecran": "serie-accueil",
+            "tour": 1,
+            "mesure": "saisonTrompeur",
+            "reduitMax": 0,
+            "commit": "5-FICHE-SERIE-PROGRESSION-DES-LA-1RE-IMAGE-F4 (ccae3bd99e)",
+            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 10:00 : l'exe cbb7d011a 11 (9–12), l'exe bd39e9139 0 (0–0) (avant-1224-0951, apres-1224-1000)",
+            "raison": "zéro, et non la mesure plus 20 ms : une mauvaise place ne se montre plus du tout, et l’ancien code la montrait 4 à 12 ms, sous 20"
+        },
+        {
+            "nom": "Fiche d’une série commencée, rouverte de l’Accueil : jamais une autre saison d’abord (2e titre)",
+            "ligne": 1,
+            "ecran": "serie-accueil",
+            "tour": 2,
+            "mesure": "saisonTrompeur",
+            "reduitMax": 0,
+            "commit": "5-FICHE-SERIE-PROGRESSION-DES-LA-1RE-IMAGE-F4 (ccae3bd99e)",
+            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 10:00 : l'exe cbb7d011a 12 (10–12), l'exe bd39e9139 0 (0–0) (avant-1224-0951, apres-1224-1000)",
+            "raison": "zéro, et non la mesure plus 20 ms : une mauvaise place ne se montre plus du tout, et l’ancien code la montrait 4 à 12 ms, sous 20"
+        },
+        {
+            "nom": "Fiche d’une série commencée, rouverte de l’Accueil : jamais « Lire S01E01 » d’abord (1er titre)",
+            "ligne": 1,
+            "ecran": "serie-accueil",
+            "tour": 1,
+            "mesure": "boutonTrompeur",
+            "reduitMax": 0,
+            "commit": "5-FICHE-SERIE-PROGRESSION-DES-LA-1RE-IMAGE-F4 (ccae3bd99e)",
+            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 10:00 : l'exe cbb7d011a 11 (9–12), l'exe bd39e9139 0 (0–0) (avant-1224-0951, apres-1224-1000)",
+            "raison": "zéro, et non la mesure plus 20 ms : une mauvaise place ne se montre plus du tout, et l’ancien code la montrait 4 à 12 ms, sous 20"
+        },
+        {
+            "nom": "Fiche d’une série commencée, rouverte de l’Accueil : jamais « Lire S01E01 » d’abord (2e titre)",
+            "ligne": 1,
+            "ecran": "serie-accueil",
+            "tour": 2,
+            "mesure": "boutonTrompeur",
+            "reduitMax": 0,
+            "commit": "5-FICHE-SERIE-PROGRESSION-DES-LA-1RE-IMAGE-F4 (ccae3bd99e)",
+            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 10:00 : l'exe cbb7d011a 12 (10–12), l'exe bd39e9139 0 (0–0) (avant-1224-0951, apres-1224-1000)",
+            "raison": "zéro, et non la mesure plus 20 ms : une mauvaise place ne se montre plus du tout, et l’ancien code la montrait 4 à 12 ms, sous 20"
+        },
+        {
+            "nom": "Fiche d’une série commencée, rouverte de la grille : jamais une autre saison d’abord (1er titre)",
+            "ligne": 1,
+            "ecran": "serie-grille",
+            "tour": 1,
+            "mesure": "saisonTrompeur",
+            "reduitMax": 0,
+            "commit": "5-FICHE-SERIE-PROGRESSION-DES-LA-1RE-IMAGE-F4 (ccae3bd99e)",
+            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 10:00 : l'exe cbb7d011a 11 (7–12), l'exe bd39e9139 0 (0–0) (avant-1224-0951, apres-1224-1000)",
+            "raison": "zéro, et non la mesure plus 20 ms : une mauvaise place ne se montre plus du tout, et l’ancien code la montrait 4 à 12 ms, sous 20"
+        },
+        {
+            "nom": "Fiche d’une série commencée, rouverte de la grille : jamais une autre saison d’abord (2e titre)",
+            "ligne": 1,
+            "ecran": "serie-grille",
+            "tour": 2,
+            "mesure": "saisonTrompeur",
+            "reduitMax": 0,
+            "commit": "5-FICHE-SERIE-PROGRESSION-DES-LA-1RE-IMAGE-F4 (ccae3bd99e)",
+            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 10:00 : l'exe cbb7d011a 9 (8–10), l'exe bd39e9139 0 (0–0) (avant-1224-0951, apres-1224-1000)",
+            "raison": "zéro, et non la mesure plus 20 ms : une mauvaise place ne se montre plus du tout, et l’ancien code la montrait 4 à 12 ms, sous 20"
+        },
+        {
+            "nom": "Fiche d’une série commencée, rouverte de la grille : jamais « Lire S01E01 » d’abord (1er titre)",
+            "ligne": 1,
+            "ecran": "serie-grille",
+            "tour": 1,
+            "mesure": "boutonTrompeur",
+            "reduitMax": 0,
+            "commit": "5-FICHE-SERIE-PROGRESSION-DES-LA-1RE-IMAGE-F4 (ccae3bd99e)",
+            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 10:00 : l'exe cbb7d011a 11 (7–12), l'exe bd39e9139 0 (0–0) (avant-1224-0951, apres-1224-1000)",
+            "raison": "zéro, et non la mesure plus 20 ms : une mauvaise place ne se montre plus du tout, et l’ancien code la montrait 4 à 12 ms, sous 20"
+        },
+        {
+            "nom": "Fiche d’une série commencée, rouverte de la grille : jamais « Lire S01E01 » d’abord (2e titre)",
+            "ligne": 1,
+            "ecran": "serie-grille",
+            "tour": 2,
+            "mesure": "boutonTrompeur",
+            "reduitMax": 0,
+            "commit": "5-FICHE-SERIE-PROGRESSION-DES-LA-1RE-IMAGE-F4 (ccae3bd99e)",
+            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 10:00 : l'exe cbb7d011a 9 (8–10), l'exe bd39e9139 0 (0–0) (avant-1224-0951, apres-1224-1000)",
+            "raison": "zéro, et non la mesure plus 20 ms : une mauvaise place ne se montre plus du tout, et l’ancien code la montrait 4 à 12 ms, sous 20"
+        },
+        {
+            "nom": "Fiche d’un film jamais ouvert, le fournisseur muet 1,6 s : entière sans l’attendre (1er titre)",
+            "ligne": 1,
+            "ecran": "film-muet",
+            "tour": 1,
+            "mesure": "contenu",
+            "reduitMax": 526,
+            "commit": "5-FICHE-SURVOL-UNE-SECONDE-DE-TROP-F1 (01d617d167)",
+            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 11:21 : l'exe bd39e9139 1646 (1641–1655), l'exe b6c6c8a69 451 (449–453) (avant-1224-1039, apres-1224-1116)"
+        },
+        {
+            "nom": "Fiche d’un film jamais ouvert, le fournisseur muet 1,6 s : entière sans l’attendre (2e titre)",
+            "ligne": 1,
+            "ecran": "film-muet",
+            "tour": 2,
+            "mesure": "contenu",
+            "reduitMax": 501,
+            "commit": "5-FICHE-SURVOL-UNE-SECONDE-DE-TROP-F1 (01d617d167)",
+            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 11:21 : l'exe bd39e9139 1626 (1625–1626), l'exe b6c6c8a69 429 (426–430) (avant-1224-1039, apres-1224-1116)"
+        },
+        {
+            "nom": "Fiche d’une série jamais ouverte, le fournisseur muet 1,6 s : entière sans l’attendre (1er titre)",
+            "ligne": 1,
+            "ecran": "serie-muette",
+            "tour": 1,
+            "mesure": "contenu",
+            "reduitMax": 574,
+            "commit": "5-FICHE-SURVOL-UNE-SECONDE-DE-TROP-F1 (01d617d167)",
+            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 11:21 : l'exe bd39e9139 1692 (1666–1708), l'exe b6c6c8a69 492 (487–499) (avant-1224-1039, apres-1224-1116)"
+        },
+        {
+            "nom": "Fiche d’une série jamais ouverte, le fournisseur muet 1,6 s : entière sans l’attendre (2e titre)",
+            "ligne": 1,
+            "ecran": "serie-muette",
+            "tour": 2,
+            "mesure": "contenu",
+            "reduitMax": 565,
+            "commit": "5-FICHE-SURVOL-UNE-SECONDE-DE-TROP-F1 (01d617d167)",
+            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 11:21 : l'exe bd39e9139 1664 (1660–1673), l'exe b6c6c8a69 484 (473–519) (avant-1224-1039, apres-1224-1116)"
+        },
+        {
+            "nom": "« Bande-annonce » survolée puis cliquée, un faux YouTube aux temps fixes : la vidéo joue (1er titre)",
+            "ligne": 1,
+            "ecran": "film-annonce",
+            "tour": 1,
+            "mesure": "contenu",
+            "reduitMax": 144,
+            "commit": "5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (c4bfe41d6a)",
+            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 20:46 : l'exe a1a5051a3 762 (743–767), l'exe 437f7b2a2 123 (123–124) (avant-1224-2026, apres-1224-2043)"
+        },
+        {
+            "nom": "« Bande-annonce » survolée puis cliquée, un faux YouTube aux temps fixes : la vidéo joue (2e titre)",
+            "ligne": 1,
+            "ecran": "film-annonce",
+            "tour": 2,
+            "mesure": "contenu",
+            "reduitMax": 146,
+            "commit": "5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (c4bfe41d6a)",
+            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 20:46 : l'exe a1a5051a3 748 (748–759), l'exe 437f7b2a2 125 (122–125) (avant-1224-2026, apres-1224-2043)"
+        }
+    ]
+}

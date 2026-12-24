@@ -132,13 +132,17 @@ describe('EpgGuideNowPlayingComponent, Idée 2', () => {
         expect(text(host.querySelector('.now-playing__left'))).toBe(
             'EPG.GUIDE.LEFT_HOURS_MINUTES {"hours":1,"minutes":"03"}'
         );
-        const body = Array.from(
-            host.querySelector('.now-playing__body')!.children
-        ).map((child) => child.className);
-        expect(body).toEqual([
+        const inside = (selector: string) =>
+            Array.from(host.querySelector(selector)!.children).map(
+                (child) => child.className
+            );
+        expect(inside('.now-playing__body')).toEqual([
             'now-playing__eyebrow',
             'now-playing__title',
             'now-playing__tags',
+            'now-playing__rest',
+        ]);
+        expect(inside('.now-playing__rest')).toEqual([
             'now-playing__desc',
             'now-playing__progress',
         ]);

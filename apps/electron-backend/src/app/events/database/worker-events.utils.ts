@@ -1,9 +1,11 @@
 import { ipcMain } from 'electron';
 import { getDatabase } from '../../database/connection';
 import { databaseWorkerClient } from '../../services/database-worker-client';
+import { askAWorkerOfItsOwn } from '../../services/database-worker-of-its-own';
 import { holdUntilWritten } from '../../services/held-writes';
 import type {
     DbOperationEvent,
+    DbOwnWorkerOperation,
     DbWorkerOperation,
 } from '../../workers/database-worker.types';
 
@@ -70,6 +72,25 @@ export function handleWorkerRequest<TArgs extends unknown[]>(
     ipcMain.handle(channel, (event, ...args: TArgs) => {
         const answer = run(event, args);
         return heldAtQuit ? holdUntilWritten(answer) : answer;
+    });
+}
+
+/**
+ * `handleWorkerRequest` for a long read no click waits for: a database worker
+ * of its own answers it (`DB_LONG_READ_OPERATIONS`), the app's stays free.
+ */
+export function handleOwnWorkerRequest<TArgs extends unknown[]>(
+    channel: DbWorkerOperation & DbOwnWorkerOperation,
+    buildPayload: (...args: TArgs) => unknown
+): void {
+    ipcMain.handle(channel, async (_event, ...args: TArgs) => {
+        try {
+            await awaitSchemaReady();
+            return await askAWorkerOfItsOwn(channel, buildPayload(...args));
+        } catch (error) {
+            console.error(`Error handling ${channel}:`, error);
+            throw error;
+        }
     });
 }
 

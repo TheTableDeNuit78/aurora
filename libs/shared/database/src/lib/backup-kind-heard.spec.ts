@@ -167,7 +167,7 @@ const FIRST_MARKS_BODY = `
     out.firstMarks = heardMarks();
     outbox.ensureBackupOutbox(c);
     out.secondStart = heardMarks();
-    for (const m of outbox.readBackupMarks(c, 100000)) outbox.clearBackupMark(c, m);
+    outbox.clearBackupMarks(c, outbox.readBackupMarks(c, 100000));
     outbox.ensureBackupOutbox(c);
     out.afterSent = heardMarks();
     store.writeHeardFrench(c, 'p1', [['movie:14', { f: true, v: 'french', n: 'Nouveau', t: 400 }]]);

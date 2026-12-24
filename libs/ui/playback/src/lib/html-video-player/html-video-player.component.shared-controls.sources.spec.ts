@@ -521,6 +521,10 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
                     starts,
                 });
                 expect(edge - Number(hls.targetLatency)).toBeCloseTo(nearest);
+                // Or its player of adverts may start the channel before.
+                expect(hls.config).toMatchObject({
+                    enableInterstitialPlayback: false,
+                });
 
                 // Once: the list comes again every few seconds.
                 hls.targetLatency = 1;

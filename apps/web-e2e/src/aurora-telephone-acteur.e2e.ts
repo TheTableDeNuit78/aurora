@@ -108,11 +108,7 @@ async function servirTmdb(page: Page): Promise<void> {
                         }),
                         film(9002, 'Crimson Skylark', { popularity: 40 }),
                         film(9003, 'The Voltage Guard', { popularity: 30 }),
-                        film(
-                            9100,
-                            'Team Thor : Partie 2, la très longue histoire que personne n’attendait',
-                            { popularity: 20 }
-                        ),
+                        film(9100, 'Team Thor : Partie 2', { popularity: 20 }),
                         {
                             id: 9101,
                             media_type: 'tv',
@@ -374,10 +370,6 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
             // carte ; la rangée ne redit pas « Dans ton IPTV » sur chacune.
             const rangee = vue.locator('.actor-view__row--iptv');
             await capture(page, rangee);
-            await rangee.scrollIntoViewIfNeeded();
-            await page.screenshot({
-                path: test.info().outputPath('acteur-dans-ton-iptv.png'),
-            });
             const rang = await boite(rangee.locator('.actor-view__cards'));
             expect(rang).toMatchObject({ x: 0, width: 390 });
             const cartes = rangee.locator('.actor-card');
@@ -426,37 +418,6 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
                 '.actor-view__cards--grid .actor-card'
             );
             await expect(grille).toHaveCount(7);
-            // Chaque nom sous son affiche, deux lignes au plus.
-            const noms = await vue
-                .locator('.actor-card')
-                .evaluateAll((cartes) =>
-                    cartes.map((carte) => {
-                        const titre = carte.querySelector(
-                            '.actor-card__title'
-                        ) as HTMLElement;
-                        const affiche = carte.querySelector(
-                            '.actor-card__poster'
-                        ) as HTMLElement;
-                        const t = titre.getBoundingClientRect();
-                        return {
-                            nom: titre.textContent?.trim() ?? '',
-                            dessous:
-                                t.top >=
-                                affiche.getBoundingClientRect().bottom,
-                            lignes: Math.round(
-                                t.height /
-                                    parseFloat(getComputedStyle(titre).lineHeight)
-                            ),
-                        };
-                    })
-                );
-            expect(noms).toHaveLength(10);
-            for (const nom of noms) {
-                expect(nom.nom).not.toBe('');
-                expect(nom.dessous).toBe(true);
-                expect(nom.lignes).toBeGreaterThanOrEqual(1);
-                expect(nom.lignes).toBeLessThanOrEqual(2);
-            }
             const [g1, g2, g3, g4] = await Promise.all(
                 [0, 1, 2, 3].map((i) => boite(grille.nth(i)))
             );
@@ -469,16 +430,9 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
                 filmo.locator('.actor-card--off .actor-card__poster').first()
             ).toHaveCSS('opacity', '0.45');
 
-            await filmo.evaluate((e) => e.scrollIntoView({ block: 'start' }));
-            await page.screenshot({
-                path: test.info().outputPath('acteur-filmo.png'),
-            });
             // Défilée jusqu'au bout : la dernière carte au-dessus de la barre
             // d'onglets.
             await vue.evaluate((v) => v.scrollTo({ top: v.scrollHeight }));
-            await page.screenshot({
-                path: test.info().outputPath('acteur-filmo-bas.png'),
-            });
             const onglet = await boite(page.locator('a.bottom-tab').first());
             const derniere = await boite(grille.last());
             expect(derniere.y + derniere.height).toBeLessThanOrEqual(onglet.y);

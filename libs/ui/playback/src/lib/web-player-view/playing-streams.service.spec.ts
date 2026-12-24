@@ -10,6 +10,7 @@ import {
     AURORA_PLAYING_MAX_STOPPED,
     AURORA_PLAYING_STOPPED_MS,
 } from '@iptvnator/shared/interfaces';
+import { DownloadsJustEndedService } from './downloads-just-ended.service';
 import {
     notePlayingStream,
     PC_STOPS_SEND_MS,
@@ -781,7 +782,7 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
     let opened: { url: string; at: number }[];
     let streamsOpened: WritableSignal<number>;
     let downloads: WritableSignal<
-        { url: string; status: string; progress?: number }[]
+        { id: number; url: string; status: string; progress?: number }[]
     >;
     const start = () => {
         TestBed.configureTestingModule({
@@ -898,6 +899,25 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
         expect(send).toHaveBeenLastCalledWith([], [], [lost]);
     });
 
+    it('gives them at once for its phone to go on with the film, never twice; nothing on a phone (idea 174)', async () => {
+        const streams = start();
+        jest.advanceTimersByTime(PC_STOPS_SEND_MS);
+        streams.begin(FILM)();
+        TestBed.tick();
+        await streams.tellStopsNow();
+        expect(send).toHaveBeenCalledTimes(2);
+        expect(send).toHaveBeenLastCalledWith([
+            { url: FILM, at: T + PC_STOPS_SEND_MS },
+        ]);
+        jest.advanceTimersByTime(5 * PC_STOPS_SEND_MS);
+        expect(send).toHaveBeenCalledTimes(2);
+
+        TestBed.resetTestingModule();
+        delete host.electron;
+        await start().tellStopsNow();
+        expect(send).toHaveBeenCalledTimes(2);
+    });
+
     it('sends the stops of the last six minutes, the 64 most recent', () => {
         const streams = start();
         const edge = T + PC_STOPS_SEND_MS - AURORA_PLAYING_STOPPED_MS;
@@ -1002,13 +1022,13 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
 
         const pulled = 'http://x/movie/u/p/5.mkv';
         const others = [
-            { url: 'http://x/movie/u/p/6.mkv', status: 'queued' },
-            { url: 'http://x/movie/u/p/7.mkv', status: 'paused' },
-            { url: 'http://x/movie/u/p/8.mkv', status: 'completed' },
-            { url: 'http://x/movie/u/p/9.mkv', status: 'failed' },
+            { id: 6, url: 'http://x/movie/u/p/6.mkv', status: 'queued' },
+            { id: 7, url: 'http://x/movie/u/p/7.mkv', status: 'paused' },
+            { id: 8, url: 'http://x/movie/u/p/8.mkv', status: 'completed' },
+            { id: 9, url: 'http://x/movie/u/p/9.mkv', status: 'failed' },
         ];
         downloads.set([
-            { url: pulled, status: 'downloading', progress: 1 },
+            { id: 5, url: pulled, status: 'downloading', progress: 1 },
             ...others,
         ]);
         TestBed.tick();
@@ -1019,7 +1039,7 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
 
         // Its progress: a new list, the same addresses — nothing sent.
         downloads.set([
-            { url: pulled, status: 'downloading', progress: 2 },
+            { id: 5, url: pulled, status: 'downloading', progress: 2 },
             ...others,
         ]);
         TestBed.tick();
@@ -1037,7 +1057,7 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
         // The players stopped, the download done: the stops alone.
         stopPulled();
         stopFilm();
-        downloads.set([{ url: pulled, status: 'completed' }, ...others]);
+        downloads.set([{ id: 5, url: pulled, status: 'completed' }, ...others]);
         TestBed.tick();
         jest.advanceTimersByTime(PC_STOPS_SEND_MS);
         const at = T + 8 * PC_STOPS_SEND_MS;
@@ -1048,6 +1068,14 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
             ],
         ]);
         expect(send).toHaveBeenCalledTimes(4);
+        // Its end known since, though nothing had asked for it yet
+        // (DEFAUT-COMPTE-PLEIN-APRES-TELECHARGEMENT).
+        expect(
+            TestBed.inject(DownloadsJustEndedService).within(
+                AURORA_PLAYING_STOPPED_MS,
+                Date.now()
+            )
+        ).toEqual([{ url: pulled, at }]);
     });
 
     it('sends nothing, and waits on no probe, on the phone or without the bridge', () => {

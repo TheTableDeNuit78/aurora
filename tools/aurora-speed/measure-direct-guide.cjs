@@ -643,10 +643,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
     } = require('./direct-guide-flux.cjs');
     const flux = await arreterLesFlux(page);
     const voulu = process.env.GUIDE_IMPORTE === '1';
-    if (voulu)
-        await require('C:\\Users\\Hugo\\Desktop\\nouvelle-aurora\\notes\\fenetre-5-travail\\gestes-direct-guide\\guide-importe.cjs').allumerGuideImporte(
-            page
-        );
+    if (voulu) await require('./guide-importe.cjs').allumerGuideImporte(page);
     const guideImporte = await page
         .evaluate(
             () =>

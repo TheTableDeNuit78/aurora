@@ -80,7 +80,9 @@
                 ></span></span
         ></span>
     }
-    @for (item of blocks(); track item.key; let index = $index) {
+    @for (near of drawn(); track near.item.key) {
+        @let item = near.item;
+        @let index = near.index;
         @let replay = item.canCatchUp && item.block.when === 'past';
         <div
             class="epg-guide-row__block"

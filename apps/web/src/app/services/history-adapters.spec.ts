@@ -5,8 +5,7 @@ import {
     UnifiedFavoritesDataService,
     UnifiedRecentDataService,
 } from '@iptvnator/portal/shared/data-access';
-import { ClickedStars } from '@iptvnator/portal/shared/util';
-import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { HistorySyncClient } from '@iptvnator/services/history-sync';
 import {
@@ -53,6 +52,24 @@ function fixture(provider: HistoryScope['provider']) {
         record: (value: HistoryRecord) => (record = value),
         read: () => record,
     };
+}
+/**
+ * The page's own service, over these two readings. Built whole: made by hand,
+ * field by field, it lacked each one the service gained since, and `load`
+ * answered null without a word.
+ */
+function collectionOver(
+    recent: UnifiedRecentDataService,
+    favorites: UnifiedFavoritesDataService
+): UnifiedCollectionDataService {
+    TestBed.configureTestingModule({
+        providers: [
+            UnifiedCollectionDataService,
+            { provide: UnifiedRecentDataService, useValue: recent },
+            { provide: UnifiedFavoritesDataService, useValue: favorites },
+        ],
+    });
+    return TestBed.inject(UnifiedCollectionDataService);
 }
 const stalkerMetadata = {
     item: (_playlist: Playlist, item: StalkerPortalItem) => item,
@@ -223,33 +240,7 @@ describe('history provider projections', () => {
                     getPlaylistMeta: async () => projected,
                 }
             ) as UnifiedFavoritesDataService;
-            const collection = Object.assign(
-                Object.create(UnifiedCollectionDataService.prototype),
-                {
-                    favoritesData: favorites,
-                    recentData: recent,
-                    requestId: 0,
-                    request: signal(null),
-                    allItems: signal([]),
-                    isLoading: signal(true),
-                    isFirstLoad: signal(true),
-                    favoriteUidSet: signal(new Set<string>()),
-                    heartsKnown: signal(false),
-                    clickedStars: new ClickedStars(),
-                    heartWrites: new Map(),
-                    heartsWritten: 0,
-                    ownChanges: 0,
-                    reloadIndicator: {
-                        begin: () => undefined,
-                        settle: () => undefined,
-                    },
-                    // No row is on its way out here.
-                    leaving: {
-                        readingStarts: () => undefined,
-                        outOf: <T>(read: T) => read,
-                    },
-                }
-            ) as UnifiedCollectionDataService;
+            const collection = collectionOver(recent, favorites);
             const items = await collection.load({
                 mode: 'recent',
                 scope: 'playlist',
@@ -439,18 +430,7 @@ describe('history provider projections', () => {
                 Object.create(UnifiedFavoritesDataService.prototype),
                 { runtime, xtreamDataSource: dataSource }
             ) as UnifiedFavoritesDataService;
-            const collection = Object.assign(
-                Object.create(UnifiedCollectionDataService.prototype),
-                {
-                    favoriteUidSet: signal(new Set<string>()),
-                    clickedStars: new ClickedStars(),
-                    starNotes: { note: () => () => undefined },
-                    heartWrites: new Map(),
-                    heartsWritten: 0,
-                    ownChanges: 0,
-                    favoritesData: favorites,
-                }
-            ) as UnifiedCollectionDataService;
+            const collection = collectionOver(recent, favorites);
             await collection.toggleFavorite(item);
             expect(collection.favoriteUidSet().has(item.uid)).toBe(true);
             expect(add).toHaveBeenCalledWith(

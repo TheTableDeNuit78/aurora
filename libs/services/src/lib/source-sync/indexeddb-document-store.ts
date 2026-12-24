@@ -22,7 +22,7 @@ export function indexedDbDocumentStore(
             withIndexedDbCleanupOwnership(profile, operation),
         dbGetAppPlaylists: () =>
             firstValueFrom(db.getAll<Playlist>(DbStores.Playlists)),
-        dbGetAppPlaylist: (id) =>
+        dbGetAppPlaylist: (id: string): Promise<Playlist | null> =>
             firstValueFrom(db.getByID<Playlist>(DbStores.Playlists, id)).then(
                 (row) => row ?? null
             ),

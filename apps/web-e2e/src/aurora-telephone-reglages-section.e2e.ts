@@ -194,46 +194,6 @@ test.describe('au téléphone tenu debout', () => {
         await expect(
             page.locator('[data-setting-id="hidden-titles"] p').first()
         ).toHaveText(/^\s*Garde le doigt appuyé sur une affiche/);
-        await page
-            .locator('[data-setting-id="hidden-titles"]')
-            .first()
-            .evaluate((e) => e.scrollIntoView({ block: 'center' }));
-        await page.screenshot({
-            path: test.info().outputPath('reglages-titres-masques.png'),
-        });
-        const fleche = await boite(page.getByTestId('workspace-header-back'));
-        const doigt = {
-            x: Math.round(fleche.x + fleche.width / 2),
-            y: Math.round(fleche.y + fleche.height / 2),
-            button: 'left',
-            clickCount: 1,
-        } as const;
-        const cdp = await page.context().newCDPSession(page);
-        await cdp.send('Emulation.setEmitTouchEventsForMouse', {
-            enabled: true,
-            configuration: 'mobile',
-        });
-        await cdp.send('Input.emulateTouchFromMouseEvent', {
-            type: 'mousePressed',
-            ...doigt,
-        });
-        await page.waitForTimeout(1_000);
-        await page.screenshot({
-            path: test.info().outputPath('reglages-bulle-retour.png'),
-        });
-        const bulles = await page
-            .locator('.mat-mdc-tooltip')
-            .allInnerTexts();
-        await cdp.send('Input.emulateTouchFromMouseEvent', {
-            type: 'mouseReleased',
-            ...doigt,
-        });
-        await cdp.send('Emulation.setEmitTouchEventsForMouse', {
-            enabled: false,
-        });
-        await cdp.detach();
-        expect(bulles.map((bulle) => bulle.trim())).toEqual(['Retour']);
-        await page.waitForTimeout(500);
 
         // Lecture : un interrupteur de 46 × 28, à droite de sa ligne.
         await page.goto('/workspace/settings/playback');

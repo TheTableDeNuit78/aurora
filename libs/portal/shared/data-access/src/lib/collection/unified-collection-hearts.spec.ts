@@ -166,6 +166,125 @@ describe('the hearts of the history', () => {
     );
 });
 
+// 5-FAVORIS-HISTORIQUE-DES-LE-SURVOL-F3: a first visit, and each one after a
+// film watched or a star clicked, opened on a grey page.
+describe.each(['favorites', 'recent'] as const)(
+    'the rows of « %s » read before their page opens',
+    (mode) => {
+        const film: UnifiedCollectionItem = {
+            uid: 'xtream::list::movie:42',
+            name: 'Film',
+            contentType: 'movie',
+            sourceType: 'xtream',
+            playlistId: 'list',
+            playlistName: 'List',
+            xtreamId: 42,
+        };
+        const request = {
+            mode,
+            scope: 'playlist',
+            playlistId: 'list',
+            portalType: 'xtream',
+            sources: 'one catalog',
+        } as const;
+        let answers: Array<(rows: UnifiedCollectionItem[]) => void>;
+        let readRows: jest.Mock;
+        const newPage = () =>
+            TestBed.runInInjectionContext(
+                () => new UnifiedCollectionDataService()
+            );
+        const turn = () => new Promise((resolve) => setTimeout(resolve));
+
+        beforeEach(() => {
+            answers = [];
+            readRows = jest.fn(
+                () =>
+                    new Promise<UnifiedCollectionItem[]>((resolve) =>
+                        answers.push(resolve)
+                    )
+            );
+            const favorites = {
+                getFavorites: jest.fn().mockResolvedValue([film]),
+                membershipUid: (row: UnifiedCollectionItem) => row.uid,
+                isXtreamFavorite: async () => true,
+            };
+            TestBed.configureTestingModule({
+                providers: [
+                    {
+                        provide: UnifiedFavoritesDataService,
+                        useValue:
+                            mode === 'favorites'
+                                ? { ...favorites, getFavorites: readRows }
+                                : favorites,
+                    },
+                    {
+                        provide: UnifiedRecentDataService,
+                        useValue: { getRecentItems: readRows },
+                    },
+                ],
+            });
+        });
+
+        it('are on its first image with their hearts, and not read twice', async () => {
+            const ahead = newPage().readAhead(request);
+            // The pointer comes and goes meanwhile.
+            await newPage().readAhead(request);
+            answers[0]([film]);
+            await ahead;
+            await newPage().readAhead(request);
+            expect(readRows.mock.calls).toEqual([
+                ['playlist', 'list', 'xtream'],
+            ]);
+
+            const page = newPage();
+            expect(page.showLastVisit(request)).toEqual([film]);
+            expect(page.shownHearts()?.has(film.uid)).toBe(true);
+        });
+
+        it('reach the page opened while they are read, without a second reading behind', async () => {
+            const ahead = newPage().readAhead(request);
+            const page = newPage();
+            expect(page.showLastVisit(request)).toBeNull();
+            const opened = page.load(request);
+            await turn();
+            expect(readRows).toHaveBeenCalledTimes(1);
+            answers[0]([film]);
+            await expect(opened).resolves.toEqual([film]);
+            expect(page.isFirstLoad()).toBe(false);
+            await ahead;
+
+            // Asked again on screen, they are read again.
+            const again = page.load(request);
+            answers[1]([]);
+            await expect(again).resolves.toEqual([]);
+        });
+
+        it('are read again by the page when the saved lists changed meanwhile', async () => {
+            const ahead = newPage().readAhead(request);
+            window.dispatchEvent(
+                new Event(
+                    mode === 'favorites'
+                        ? 'iptvnator-favorites-changed'
+                        : 'iptvnator-history-changed'
+                )
+            );
+            const page = newPage();
+            const opened = page.load(request);
+            await turn();
+            expect(readRows).toHaveBeenCalledTimes(2);
+            answers[0]([]);
+            await ahead;
+            answers[1]([film]);
+            await expect(opened).resolves.toEqual([film]);
+        });
+
+        it('are not asked before the sources are known', async () => {
+            await newPage().readAhead({ ...request, sources: null });
+            expect(readRows).not.toHaveBeenCalled();
+        });
+    }
+);
+
 // 5-FAVORIS-HISTORIQUE-OTER-AU-CLIC-F1: the row waited for its write, which
 // has taken up to 5.8 s on a busy base.
 describe('a row taken off a collection, before the base answers', () => {
@@ -173,10 +292,16 @@ describe('a row taken off a collection, before the base answers', () => {
         uid,
         name: uid,
         contentType: 'movie',
-        sourceType: 'm3u',
+        sourceType: 'xtream',
         playlistId: 'list',
         playlistName: 'List',
+        xtreamId: uid === 'two' ? 2 : 1,
+        xtreamIdentity: { tmdbId: 949 },
     });
+    const notes = () =>
+        Object.values(
+            JSON.parse(localStorage.getItem('xtream-clicked-stars') ?? '{}')
+        );
     const saved = ['one', 'two', 'three'].map(row);
     const favorites = {
         mode: 'favorites',
@@ -224,6 +349,8 @@ describe('a row taken off a collection, before the base answers', () => {
         await expect(off).rejects.toThrow('busy');
         expect(uids()).toEqual(['one', 'two', 'three']);
         expect([...collection.favoriteUidSet()].sort()).toEqual(uids().sort());
+        // Refused, it is not taken off at the next start either.
+        expect(notes()).toEqual([]);
     });
 
     it('stays off a list read before it was saved, not the next one', async () => {
@@ -265,11 +392,23 @@ describe('a row taken off a collection, before the base answers', () => {
         expect(uids()).toEqual(['two', 'one', 'three']);
     });
 
-    it('is not shown by the page opened again meanwhile', async () => {
+    // Aurora closed or reloaded meanwhile brought the favorite back
+    // (xtream-favorites-restore.e2e.ts:245, 23 Dec 2026).
+    it('is not shown by the page opened again meanwhile, and is noted for the next start until it is saved', async () => {
         expect(newPage().showLastVisit(favorites)).toEqual(saved);
         const off = collection.removeItem('favorites', row('two'));
         expect(newPage().showLastVisit(favorites)).toBeNull();
+        expect(notes()).toEqual([
+            expect.objectContaining({
+                playlistId: 'list',
+                type: 'movie',
+                xtreamId: 2,
+                starred: false,
+                identity: { tmdbId: 949 },
+            }),
+        ]);
         end();
         await off;
+        expect(notes()).toEqual([]);
     });
 });

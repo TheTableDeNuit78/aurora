@@ -373,11 +373,12 @@ export class XtreamSheetPrefetch {
             lineAsked = true;
             this.askAiring(key, source, id);
         };
+        const rows = this.positionsAhead.readSeries(this.store, source, id);
         await this.ask<XtreamSerieDetails>(
             key,
             source,
             () => this.api.getSeriesInfo(source.credentials, id),
-            (answer) => this.seriesPass(key, source, id, answer, askLine)
+            (answer) => this.seriesPass(key, source, id, answer, rows, askLine)
         );
         if (!lineAsked) this.askAiring(key, source, id);
     }
@@ -448,12 +449,13 @@ export class XtreamSheetPrefetch {
         source: SheetAheadSource,
         id: string,
         answer: XtreamSerieDetails,
+        rows: ReturnType<XtreamPositionsAhead['readSeries']>,
         askLine: () => void
     ): Promise<TmdbPass> {
         // Both local, and once the provider answered: it never waits for them.
         const [helpers, positions] = await Promise.all([
             import('./xtream-tmdb-enrichment'),
-            this.store.seriesRowsAhead(source.playlistId, Number(id)),
+            rows,
         ]);
         const { item, sheet } = this.seriesSheet(source.playlistId, id, answer);
         const drawn = sheet.drawSeries(item);

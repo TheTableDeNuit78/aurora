@@ -40,6 +40,7 @@ import {
     importNoteKeyOf,
     KNOWN_ERRORS,
 } from './settings-firebase-backup.words';
+import { SettingsLastStatus } from './settings-last-status.service';
 
 /**
  * Settings → Backup: Hugo's Firebase backup (3R-FIREBASE), on the PC only.
@@ -132,6 +133,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
     private readonly dialogs = inject(DialogService);
     private readonly translate = inject(TranslateService);
     private readonly bridge = firebaseCardBridge();
+    private readonly last = inject(SettingsLastStatus);
 
     readonly available = this.bridge !== null;
     readonly status = signal<FirebaseBackupStatus | null>(null);
@@ -217,11 +219,14 @@ export class SettingsFirebaseBackupComponent implements OnInit {
             (this.sendingNow() || this.status()?.state === 'sending')
     );
 
-    /** The fields: not signed in, or the sign-in to do again. */
+    /**
+     * The fields: not signed in, or the sign-in to do again; not known yet,
+     * none, unless it could not be read.
+     */
     readonly showFields = computed(() => {
         const status = this.status();
+        if (status === null) return this.error() !== null;
         return (
-            status === null ||
             !status.configured ||
             status.state === 'needs-sign-in' ||
             status.state === 'needs-backup-key'
@@ -283,6 +288,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
             this.show(status)
         );
         if (stop) this.destroyRef.onDestroy(stop);
+        if (this.last.backup) this.show(this.last.backup);
         void bridge.firebaseBackupStatus().then(
             (status) => this.show(status),
             () => this.error.set('unknown')
@@ -524,6 +530,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
     /** The status; the empty fields filled from it (never the password). */
     private show(status: FirebaseBackupStatus): void {
         this.status.set(status);
+        this.last.backup = status;
         if (status.configured) {
             // Connected: the last restore's note is over for good.
             this.importNoteGone.set(this.importSummary());

@@ -18,5 +18,6 @@ export * from './lib/video-player/sidebar/sidebar.component';
 export * from './lib/vod-details/vod-details.component';
 export * from './lib/web-player-view/electron-stream-headers.service';
 export * from './lib/web-player-view/web-player-view.component';
+export * from './lib/web-player-view/downloads-just-ended.service';
 export * from './lib/web-player-view/playing-anywhere.service';
 export * from './lib/web-player-view/playing-streams.service';

@@ -18,7 +18,9 @@ import {
     HOSTED_MIRROR_HEADER,
     HOSTED_MIRROR_INCOMING,
     HOSTED_SERVER_ACCESS_CODE,
+    HOSTED_SERVER_PC_FILM,
     HOSTED_SERVER_PC_STOPS,
+    HOSTED_SERVER_TAKE_PHONE_FILM,
     HOSTED_SERVER_TMDB_KEY,
     HOSTED_SERVER_CONTROL,
     HOSTED_SERVER_PORT,
@@ -44,9 +46,6 @@ import { getHostedServerAccessCode } from './hosted-server-session';
 import {
     noteDownloadCut,
     noteDownloadStop,
-    noteStops,
-    placeLostLately,
-    streamsLetGo,
     streamsReading,
 } from './streams-let-go';
 import {
@@ -866,14 +865,7 @@ describe('desktop hosted server lifecycle', () => {
                 { url: 'file:///C:/secret.txt', at: 2 },
                 { url: FILM, at: 3 },
             ]);
-            // What a download that starts must not take for somebody else's,
-            // the time the provider counts them.
-            const account = { username: 'u', password: 'p' };
-            expect(streamsLetGo(account, 4)).toBe(2);
-            expect(streamsLetGo({ ...account, password: 'x' }, 4)).toBe(0);
-            expect(streamsLetGo(account, 2 + 6 * 60_000)).toBe(1);
             invoke(HOSTED_SERVER_PC_STOPS, []);
-            expect(streamsLetGo(account, 4)).toBe(0);
             expect(posted).toEqual([
                 { pcStops: [{ url: FILM, at: 1 }] },
                 {
@@ -886,7 +878,8 @@ describe('desktop hosted server lifecycle', () => {
             ]);
             // 4-IDEE-13 (2/2): what the page reads, its second argument, with
             // them — each address once, what is not one left out; reading
-            // nothing, the message as it was.
+            // nothing, the message as it was. A download waits for it.
+            const account = { username: 'u', password: 'p' };
             invoke(HOSTED_SERVER_PC_STOPS, [], event, [
                 FILM,
                 FILM,
@@ -907,20 +900,11 @@ describe('desktop hosted server lifecycle', () => {
                 { pcStops: [] },
             ]);
             // 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: the places lost, its third
-            // argument, for the phone; and a download that starts takes no
-            // stop from before for its own, the phone's included.
+            // argument, for the phone.
             const stops = [1, 3].map((at) => ({ url: FILM, at }));
             const lost = { url: FILM, at: 2 };
             invoke(HOSTED_SERVER_PC_STOPS, stops, event, undefined, [lost, 42]);
             expect(posted.pop()).toEqual({ pcStops: stops, pcLost: [lost] });
-            noteStops('phone', stops);
-            expect(streamsLetGo(account, 4)).toBe(2);
-            expect(placeLostLately(account, 4)).toBe(true);
-            const other = { ...account, password: 'x' };
-            expect(placeLostLately(other, 4)).toBe(false);
-            noteStops('phone', []);
-            invoke(HOSTED_SERVER_PC_STOPS, stops);
-            expect(streamsLetGo(account, 4)).toBe(2);
             invoke(HOSTED_SERVER_PC_STOPS, []);
             // Its answer: the downloads the provider cut, waiting or ended, for
             // the page's own starts; not one that stopped by itself.
@@ -930,10 +914,35 @@ describe('desktop hosted server lifecycle', () => {
             noteDownloadCut(cut, now - 7 * 60_000);
             noteDownloadCut(cut, now);
             noteDownloadStop(ended, true, now);
-            noteDownloadStop('http://provider.test/movie/cut/p/5.mp4');
-            expect(invoke(HOSTED_SERVER_PC_STOPS, [])).toEqual([
+            const done = 'http://provider.test/movie/cut/p/5.mp4';
+            noteDownloadStop(done, false, now);
+            const film = { url: FILM, at: now + 1 };
+            expect(invoke(HOSTED_SERVER_PC_STOPS, [film])).toEqual([
                 { url: cut, at: now },
                 { url: ended, at: now },
+            ]);
+            // That one goes to the phone with the page's stops, his place too
+            // (DEFAUT-COMPTE-PLEIN-APRES-TELECHARGEMENT); six minutes, no more.
+            expect(posted.pop()).toEqual({
+                pcStops: [{ url: done, at: now }, film],
+            });
+            noteDownloadStop(ended, true, now + 6 * 60_000);
+            invoke(HOSTED_SERVER_PC_STOPS, []);
+            expect(posted.pop()).toEqual({ pcStops: [] });
+            // Idea 174: the film it plays, from its main page alone; null
+            // once closed.
+            expect(() =>
+                invoke(
+                    HOSTED_SERVER_PC_FILM,
+                    { title: 'Le film' },
+                    { sender: webContents, senderFrame: {} }
+                )
+            ).toThrow('Invalid hosted server request');
+            invoke(HOSTED_SERVER_PC_FILM, { title: 'Le film' });
+            invoke(HOSTED_SERVER_PC_FILM, null);
+            expect(posted.slice(-2)).toEqual([
+                { pcFilm: { title: 'Le film' } },
+                { pcFilm: null },
             ]);
             // Never in the store, never in the server's environment.
             expect(JSON.stringify([...settings.values()])).not.toContain(FILM);
@@ -958,12 +967,14 @@ describe('desktop hosted server lifecycle', () => {
                 { ...event, sender: { mainFrame } }
             )
         ).toThrow('Invalid hosted server request');
-        expect(() =>
-            invoke(HOSTED_SERVER_ACCESS_CODE, undefined, {
-                ...event,
-                senderFrame: {},
-            })
-        ).toThrow('Invalid hosted server request');
+        for (const asked of [
+            HOSTED_SERVER_ACCESS_CODE,
+            // Idea 174: a phone's film, closed there.
+            HOSTED_SERVER_TAKE_PHONE_FILM,
+        ])
+            expect(() =>
+                invoke(asked, undefined, { ...event, senderFrame: {} })
+            ).toThrow('Invalid hosted server request');
         expect(() => control('restart')).toThrow(
             'Invalid hosted server command'
         );

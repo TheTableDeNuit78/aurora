@@ -12,7 +12,7 @@
 # Before and after every pass, `.claude/hooks/mode-jeu.cjs` (Hugo, 26 Nov 2026 at 01:00: « je vais joue ca va fausser des trucs »):
 # if he plays, exit 5 (nothing measured) or 6 (thrown away). An exe that raised the base's schema generation during the pass
 # (schema-generation.cjs, read before and after): exit 7, thrown away — it measured a migration of the copy, not the app.
-# `.aurora/profil-copie-gen<N>`, when there is one, serves the exes of generation N in place of profil-copie (below).
+# `.aurora/profil-copie-gen<N>`, when there is one, serves the exes of generation N in place of profil-copie; SPEED_COPY names another (below).
 # Faster between passes (window 5, 27 Nov 2026, Hugo at 20:32: « faudrait voir si on peut ameliorer le temps d'attente »; measured
 # in a 24 s pass: `joue` 4.2 s before and 4.2 s after, the copy 1.2 s, the wait for the exe up to 1 s):
 #   - the profile comes back by mirror-profile.cjs (0.5 s): byte-identical to profil-copie, only what the previous pass changed rewritten;
@@ -73,6 +73,24 @@ if [ -n "$COMMIT_EXE" ]; then
         COPIE_DE=$COPIE_DE-gen$GEN_EXE
         DITE=" de profil-copie-gen$GEN_EXE"
     fi
+fi
+# SPEED_COPY=<profil-copie-…, a folder of .aurora>: that copy in place of profil-copie (window 1, 24 Dec 2026,
+# 5-MESURES-BASE-PLUS-LEGERE-QUE-LA-SIENNE-F1: the base of profil-copie weighs 83 MB, Hugo's 935). Refused, exit 4, nothing opens: any other
+# folder, a copy plugged on his online backup (the exe would write there), a copy at another generation than the exe's.
+if [ -n "${SPEED_COPY:-}" ]; then
+    case "$SPEED_COPY" in
+        */* | *\\* | *..*) echo "SPEED_COPY : un nom de dossier de .aurora, pas un chemin ($SPEED_COPY)"; exit 4 ;;
+        profil-copie*) ;;
+        *) echo "SPEED_COPY : seulement une copie « profil-copie… » ($SPEED_COPY)"; exit 4 ;;
+    esac
+    COPIE_DE=$MAIN/.aurora/$SPEED_COPY
+    [ -d "$COPIE_DE" ] || { echo "SPEED_COPY : aucun dossier $COPIE_DE"; exit 4; }
+    [ -f "$COPIE_DE/firebase-backup.json" ] && { echo "SPEED_COPY : $SPEED_COPY est branchée sur la sauvegarde en ligne"; exit 4; }
+    GEN_COPIE=$(node "$HERE/schema-generation.cjs" "$COPIE_DE" 2>/dev/null)
+    if [ -n "${GEN_EXE:-}" ] && [ "$GEN_COPIE" != "$GEN_EXE" ]; then
+        echo "SPEED_COPY : $SPEED_COPY est à la génération ${GEN_COPIE:-inconnue}, l'exe à la $GEN_EXE"; exit 4
+    fi
+    DITE=" de $SPEED_COPY"
 fi
 # GARDER_PROFIL=1: reuse the previous pass's profile, its image cache warm with what that pass showed (to tell a cold cache from a
 # slower app: the copy's cache holds what Hugo last saw, so a new order of a list starts cold there).

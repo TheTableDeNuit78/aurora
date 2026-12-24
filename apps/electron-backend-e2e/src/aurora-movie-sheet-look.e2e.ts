@@ -863,6 +863,16 @@ test('@electron @aurora @tmdb with TMDB, a movie sheet shows the other films of 
                 path: test.info().outputPath('saga-row.png'),
             });
 
+            // 5-FICHE-DEPUIS-UNE-FICHE-AU-MILIEU-F4: one shell for both films,
+            // so the next one opened where the last one had been scrolled.
+            const shell = page.locator('app-portal-detail-shell');
+            const scrolled = () => shell.evaluate((el) => el.scrollTop);
+            const scrollDown = async () => {
+                await shell.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+                expect(await scrolled()).toBeGreaterThan(0);
+            };
+            await scrollDown();
+
             // A card opens its film, whose own saga row comes from the cache.
             await saga
                 .locator('.similar-card')
@@ -876,13 +886,21 @@ test('@electron @aurora @tmdb with TMDB, a movie sheet shows the other films of 
                 .poll(() => cardTitles(saga), { timeout: 20_000 })
                 .toEqual(['House of Tides', 'Black Harbor', 'Copper Rain']);
             expect(collectionRequests()).toBe(1);
+            expect(await scrolled()).toBe(0);
 
             // A film in no saga: no row, and nothing left of the last one.
+            // Back to a film already seen: its page is as tall at once, the
+            // very case that opened in its middle.
+            await scrollDown();
             await page.goBack();
             await expect(page.locator('.details__title')).toContainText(
                 'Black Harbor',
                 { timeout: 20_000 }
             );
+            await expect
+                .poll(() => cardTitles(saga), { timeout: 20_000 })
+                .toEqual(['House of Tides', 'White Room Six', 'Copper Rain']);
+            expect(await scrolled()).toBe(0);
             await similar
                 .locator('.similar-card')
                 .filter({ hasText: 'Signal Nine' })

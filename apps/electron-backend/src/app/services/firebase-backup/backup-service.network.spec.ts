@@ -81,7 +81,7 @@ describe('FirebaseBackupService and the network (3R-FIREBASE-HORS-LIGNE-ETAT)', 
         const base: BackupBase = {
             readMarks: () => [],
             readItem: () => null,
-            clearMark: () => true,
+            clearMarks: () => undefined,
             localAccountIds: () => [],
             apply: () => NOTHING,
         };

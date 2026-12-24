@@ -282,17 +282,6 @@ test.describe('@telephone les fiches des Favoris, téléphone tenu debout', () =
             // 3R-TEL-FAVORIS-CHAINES-BORD-DOUBLE-F6 : le logo sous le nom de
             // sa famille, à 16 px du bord (favoris.html) ; il était à 32.
             await pictureForCase(page, '3R-TEL-FAVORIS-CHAINES-BORD-DOUBLE-F6');
-            await page.screenshot({
-                path: test.info().outputPath('favoris-chaine.png'),
-            });
-            await choisir(page, 'movie', 1, true);
-            await page.screenshot({
-                path: test.info().outputPath('favoris-touche-films.png'),
-            });
-            await choisir(page, 'all', 4, true);
-            await page.screenshot({
-                path: test.info().outputPath('favoris-touche-tout.png'),
-            });
             const nom = await boite(
                 page.locator('.fav-family--channels .fav-family__title')
             );
