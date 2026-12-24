@@ -7,6 +7,10 @@
 // Le retard ne tient rien : il compte aussi le temps où la fiche n'a pas encore ses boutons (30 à 60 ms) et sa liste d'épisodes, bâtie exprès après
 // elle, sous le bas de l'écran (270 à 460 ms). Il est le même avant et après ces corrections (24 déc. 2026, 10:10).
 // Les corrections tenues : d613d79a78 (le film joué ici), ccae3bd99e (la série commencée, sa saison à la 1re image).
+// En tête de chaque passage, une fiche JAMAIS ouverte chez un fournisseur qui se tait (5-FICHE-SURVOL-UNE-SECONDE-DE-TROP-F1) : la 1re demande de
+// chaque fiche attend 1,6 s, la suivante non. « contenu » : du clic à la fiche entière, sa pastille grise partie. Ce que le plafond tient : l'app
+// redemande au lieu d'attendre (ask-again-while-silent.ts). En tête, parce que l'app ne connaît pas encore ce serveur : elle attend toujours le
+// même temps (400 ms) avant de redemander. MESURE_MUETTES_SEULES=1 : elles et le témoin, sans rien jouer (une demi-minute par passage).
 // Le témoin : la page Général des Réglages (measure-lecteur.cjs), que rien de tout cela ne touche.
 //   SPEED_PROVIDER_PORT=<port> node measure-fiches-rouvertes.cjs <port de l'exe> <sortie.json> [--sans-animations]
 // Code 0 : mesuré ; 1 : un geste raté, dit.
@@ -75,6 +79,30 @@ const GESTES = [
     { geste: 'serie-accueil', marques: SERIE, place: PLACES.un, saison: /2/ },
     { geste: 'serie-grille', marques: SERIE, place: PLACES.deux, saison: /2/ },
 ];
+
+/** Le silence du vrai fournisseur, mesuré : 1 595 ms avant le premier octet, une demande sur vingt. */
+const MUET = 1600;
+const GRISE = [
+    { nom: 'grise', sel: T('hero-pending-chip'), lire: 'data-test-id' },
+];
+const MUETTES = [
+    { geste: 'film-muet', onglets: 'movies' },
+    { geste: 'serie-muette', onglets: 'series' },
+];
+
+/** `tues` : les demandes de cette fiche que le faux fournisseur a laissées sans réponse. Aucune : elle était déjà là, rien n'est mesuré. */
+function jugerMuette(r, tues) {
+    if (r.erreur) return r;
+    const { suite, valeur, tard } = r.marques.grise;
+    const erreur = !tues
+        ? 'le fournisseur ne s’est pas tu : la fiche était déjà demandée'
+        : suite[0][1] === null
+          ? 'la fiche n’a jamais été grise'
+          : valeur !== null
+            ? 'la fiche est restée grise'
+            : null;
+    return erreur ? { ...r, erreur } : { ...r, contenu: r.fiche + tard };
+}
 
 /** Ce que la fiche montre à la fin doit être la place laissée : sinon la mesure compare deux choses fausses. */
 function juger(g, r) {
@@ -241,6 +269,13 @@ async function fermer(page) {
     await pause(1000);
 }
 
+const fournisseur = async (demande) =>
+    (
+        await fetch(
+            `http://127.0.0.1:${process.env.SPEED_PROVIDER_PORT}/mesure?${demande}`
+        )
+    ).json();
+
 async function etapes(page, sortie, noter, garder) {
     const image = (nom) =>
         page
@@ -289,6 +324,31 @@ async function etapes(page, sortie, noter, garder) {
         if (tour === 1 || r.erreur) await image(geste);
         if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);
     };
+    /** Un clic sec sur une carte jamais touchée, la souris au coin : ni survol, ni fiche gardée. */
+    const muette = async ({ geste, onglets }, tour) => {
+        garder();
+        await aller(page, ACCUEIL, '.rails-page');
+        await page.mouse.move(2, 2);
+        await aller(page, onglet(onglets), CARTE);
+        const { tues } = await fournisseur(`muet=${MUET}`);
+        let r = await page
+            .evaluate(rouvrirDansLaPage, {
+                geste,
+                sur: CARTE,
+                n: tour + 1,
+                fiche: FICHE,
+                marques: GRISE,
+                calme: 2 * MUET,
+            })
+            .catch((x) => ({
+                ecran: geste,
+                erreur: String(x.message).split('\n')[0].slice(0, 200),
+            }));
+        r = jugerMuette(r, (await fournisseur('muet=0')).tues - tues);
+        noter({ ...r, tour });
+        if (tour === 1 || r.erreur) await image(geste);
+        if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);
+    };
     const jouerPuisFermer = async (bouton, seconde) => {
         garder();
         await aller(page, bouton, LECTEUR);
@@ -297,6 +357,14 @@ async function etapes(page, sortie, noter, garder) {
         await aller(page, ACCUEIL, '.rails-page');
     };
 
+    // Un passage arrêté en route a pu le laisser muet : le même sert les trois.
+    await fournisseur('muet=0');
+    const seules = process.env.MESURE_MUETTES_SEULES === '1';
+    for (const tour of [1, 2]) {
+        if (seules) await temoin(tour);
+        for (const m of MUETTES) await muette(m, tour);
+    }
+    if (seules) return garder();
     for (const tour of [1, 2]) {
         await temoin(tour);
         for (const [sorte, onglets, bouton] of [
@@ -411,6 +479,7 @@ module.exports = {
     PLACES,
     attenduDe,
     juger,
+    jugerMuette,
     memeTitre,
     numeroDansLaRangee,
     rangDe,

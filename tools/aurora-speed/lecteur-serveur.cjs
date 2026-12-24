@@ -4,6 +4,8 @@
 //   node lecteur-serveur.cjs <port>           sert, jusqu'à ce qu'on l'arrête ; « prêt » quand il écoute
 // Le film : 5 min, 1080p, 25 images/s, ~4 Mb/s, deux sons AAC (français 440 Hz, anglais 880 Hz). Le même en HLS, 2 min, deux qualités (1080 et 480).
 // Une série aussi (la 2, 24 déc. 2026, measure-fiches-rouvertes.cjs) : trois saisons de 300 épisodes, chacun joue le même film.
+// Muet à la demande (la 2, 24 déc. 2026) : /mesure?muet=<ms>, et la 1re demande de chaque fiche attend ce temps, les suivantes non ; « tues » les
+// compte. Le vrai fournisseur fait pareil par moments (8 demandes sur 160 à plus d'une seconde, la même redemandée répond aussitôt).
 // Jamais une adresse écrite dans la sortie : celles de l'app portent le nom et le mot de passe du compte.
 'use strict';
 const fs = require('node:fs');
@@ -162,7 +164,10 @@ function servir(port) {
         films: 0,
         pannes: 0,
         inconnus: 0,
+        muet: 0,
+        tues: 0,
     };
+    const demandees = new Set();
     const serveur = http.createServer((q, r) => {
         const u = new URL(q.url, 'http://127.0.0.1');
         const tete = {
@@ -182,6 +187,10 @@ function servir(port) {
         if (u.pathname === '/mesure') {
             if (['mp4', 'm3u8'].includes(u.searchParams.get('extension')))
                 etat.extension = u.searchParams.get('extension');
+            if (u.searchParams.has('muet')) {
+                etat.muet = Number(u.searchParams.get('muet'));
+                demandees.clear();
+            }
             return json(200, etat);
         }
         if (u.pathname === '/player_api.php') {
@@ -194,7 +203,15 @@ function servir(port) {
                           u.searchParams.get('vod_id'),
                           etat.extension
                       );
-            if (/^get_(vod|series)_info$/.test(action ?? '')) etat.fiches++;
+            if (/^get_(vod|series)_info$/.test(action ?? '')) {
+                etat.fiches++;
+                if (etat.muet && !demandees.has(u.search)) {
+                    demandees.add(u.search);
+                    etat.tues++;
+                    const reponse = setTimeout(() => json(200, o), etat.muet);
+                    return r.on('close', () => clearTimeout(reponse));
+                }
+            }
             if (!o) etat.pannes++;
             return o ? json(200, o) : json(503, {});
         }

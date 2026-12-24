@@ -7,8 +7,9 @@
  * `@iptvnator/shared/database` for one path, the phone's server for its
  * start —, and nothing on the screen would say it.
  */
-import { readFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative, resolve } from 'node:path';
 import * as ts from 'typescript';
 
 const ROOT = resolve(__dirname, '../../..');
@@ -98,5 +99,38 @@ describe('what Aurora loads before its window', () => {
         expect([...files]).not.toContain(
             join(ROOT, 'libs/shared/interfaces/src/index.ts')
         );
+    });
+
+    it('reads its settings without the schema checker, asked for a schema alone', () => {
+        // 5-LANCEMENT-AJV-POUR-RIEN-F4: electron-conf read all of `ajv` before
+        // the window, for a schema our settings do not have. Its patch
+        // (patches/electron-conf@1.3.0.patch) asks for it when there is one.
+        const settings = require.resolve('electron-conf/main');
+        const checker = require.resolve('ajv', { paths: [dirname(settings)] });
+        const asked = jest.fn(() => jest.requireActual(checker));
+        const dir = mkdtempSync(join(tmpdir(), 'aurora-settings-'));
+        try {
+            jest.isolateModules(() => {
+                jest.doMock('electron', () => ({}));
+                jest.doMock(checker, asked);
+                const { Conf } =
+                    jest.requireActual<typeof import('electron-conf/main')>(
+                        settings
+                    );
+                new Conf({ dir }).set('width', 'wide');
+                expect(new Conf({ dir }).get('width')).toBe('wide');
+                expect(asked).not.toHaveBeenCalled();
+
+                const properties = { width: { type: 'number' } };
+                const schema = { type: 'object', properties } as never;
+                expect(() => new Conf({ dir, schema })).toThrow(
+                    'Config schema violation: /width must be number'
+                );
+                expect(asked).toHaveBeenCalledTimes(1);
+            });
+        } finally {
+            jest.dontMock('electron').dontMock(checker);
+            rmSync(dir, { recursive: true, force: true });
+        }
     });
 });
