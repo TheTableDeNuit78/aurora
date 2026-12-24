@@ -7,6 +7,7 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { injectTranslationTick } from '@iptvnator/services';
 import { GLOBAL_SEARCH_MIN_LENGTH } from '@iptvnator/shared/interfaces';
 import {
+    isWorkspaceActorPage,
     WorkspacePortalContext,
     WorkspaceSearchCapability,
 } from '@iptvnator/workspace/shell/util';
@@ -98,6 +99,16 @@ export class WorkspaceShellSearchService {
         pageField: boolean;
     } | null>(() => {
         const route = this.routeState.currentRoute();
+        // An actor's page (DEFAUT-ACTEUR-LOUPE): the magnifier was off there,
+        // alone of the account's pages. No list to filter, as « Nouveautés »
+        // below; a Stalker portal's too, whose bar does the same (C217 a).
+        if (
+            route.context &&
+            route.section === null &&
+            isWorkspaceActorPage(this.routeState.currentUrl())
+        ) {
+            return { context: route.context, from: null, pageField: false };
+        }
         if (route.kind === 'portal' && route.context?.provider === 'xtreams') {
             if (
                 route.section === 'vod' ||
@@ -296,7 +307,9 @@ export class WorkspaceShellSearchService {
         const wholeAccount = this.wholeAccount();
         if (wholeAccount) {
             this.accountQuery.set({ path: '', value: '' });
-            this.xtreamStore.setSearchTerm(trimmedValue);
+            if (wholeAccount.context.provider === 'xtreams') {
+                this.xtreamStore.setSearchTerm(trimmedValue);
+            }
             void this.router.navigate(
                 this.accountSearchTarget(wholeAccount.context),
                 {
