@@ -29,6 +29,7 @@ import {
     XtreamCredentials,
 } from '../services/xtream-api.service';
 import { CatalogReadAhead } from './catalog-read-ahead';
+import { workOutRowsAhead } from './catalog-rows-ahead';
 import {
     DbCategoryType,
     IXtreamDataSource,
@@ -519,6 +520,11 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
             {
                 key: `${playlistId}:content:${type}`,
                 read: () => this.dbService.getXtreamContent(playlistId, type),
+                ready: (rows) =>
+                    workOutRowsAhead(
+                        type === 'movie' ? 'vod' : type,
+                        rows as readonly object[]
+                    ),
             },
         ]);
     }

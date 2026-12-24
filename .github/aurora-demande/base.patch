@@ -1,210 +1,490 @@
-diff --git a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-index 9d12c66f..e4c04dfd 100644
---- a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-@@ -179,8 +179,6 @@ it('keeps the titles written as typed ahead of those found without their accents
-         let reads = 0;
-         let ordered = 0;
-         let everyTitle = 0;
--        // … and how often the titles the indexes hold are read.
--        let held = 0;
-         // The rows of the longest read.
-         let longest = 0;
-         const prepare = sqlite.prepare.bind(sqlite);
-@@ -195,7 +193,6 @@ it('keeps the titles written as typed ahead of those found without their accents
-             return statement;
-         };
-         const logQuery = (query) => {
--            if (/SELECT rowid AS id FROM content_title_fts|SELECT id FROM content WHERE title >=/.test(query)) held += 1;
-             if (!query.includes('from "content"')) return;
-             reads += 1;
-             if (query.includes('order by')) ordered += 1;
-@@ -236,9 +233,9 @@ it('keeps the titles written as typed ahead of those found without their accents
-         const on = await search('noel');
-         filter.setFrenchContentOnlyFilter(false);
-         const counted = async (term) => {
--            reads = ordered = everyTitle = held = 0;
-+            reads = ordered = everyTitle = 0;
-             const titles = await search(term);
--            return { titles, reads, ordered, everyTitle, held };
-+            return { titles, reads, ordered, everyTitle };
-         };
-         const precise = await counted('diary');
-         const many = await counted('noel');
-@@ -258,12 +255,6 @@ it('keeps the titles written as typed ahead of those found without their accents
-         const frLongest = longest;
-         const picture = await search('4k');
-         const alone = await counted("l'");
--        // More titles than are gathered (10 000), unless only the French ones are shown.
--        sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10001) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 20000 + i, 1, 20000 + i, 'FR - Packed ' || i, 'movie', '1700020000' FROM n");
--        const packed = await counted('packed');
--        filter.setFrenchContentOnlyFilter(true);
--        const packedFrench = await counted('packed');
--        filter.setFrenchContentOnlyFilter(false);
-         // The index as an open that could not rebuild it leaves it: the plain table, empty.
-         sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content_title_folded', content_rowid='id', tokenize='trigram')");
-         const unbuilt = await search('diary');
-@@ -275,7 +266,7 @@ it('keeps the titles written as typed ahead of those found without their accents
-         sqlite.exec("DROP VIEW content_title_folded; CREATE VIEW content_title_folded AS SELECT id, replace(title, 'ł', 'l') AS title FROM content");
-         rebuiltOn('content_title_folded');
-         const olderLetters = await search('cœur des hommes');
--        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, short, crowded, nothing, jo, fr, frLongest, picture, alone, packed, packedFrench, unbuilt, rawLetters, olderLetters }));
-+        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, short, crowded, nothing, jo, fr, frLongest, picture, alone, unbuilt, rawLetters, olderLetters }));
-         sqlite.close();
-     `;
-     const {
-@@ -293,8 +284,6 @@ it('keeps the titles written as typed ahead of those found without their accents
-         frLongest,
-         picture,
-         alone,
--        packed,
--        packedFrench,
-         unbuilt,
-         rawLetters,
-         olderLetters,
-@@ -336,7 +325,7 @@ it('keeps the titles written as typed ahead of those found without their accents
-     // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): one query, through the index,
-     // instead of a read of every title and then the index — with the title
-     // written as typed still first, though it is stored last.
--    const once = { reads: 1, ordered: 1, everyTitle: 0, held: 1 };
-+    const once = { reads: 1, ordered: 1, everyTitle: 0 };
-     expect(precise).toEqual({
-         titles: ['The Noel Diary', 'Mon Diàry'],
-         ...once,
-@@ -375,21 +364,13 @@ it('keeps the titles written as typed ahead of those found without their accents
-     expect(short['la œu']).toEqual({ titles: ['La Noéuse'], ...once });
-     // Too many titles to read them all: the typed pass, over those the index
-     // gives, which stops at its places. No title in the index: none is read.
--    // The index is read once for them (24 Dec 2026), not three times: looked
--    // at, counted, then read again by the pass.
--    expect(crowded).toMatchObject({
--        reads: 1,
--        ordered: 0,
--        everyTitle: 0,
--        held: 1,
--    });
-+    expect(crowded).toMatchObject({ reads: 1, ordered: 0, everyTitle: 0 });
-     expect(crowded.titles).toHaveLength(50);
-     expect(nothing).toEqual({
-         titles: [],
-         reads: 0,
-         ordered: 0,
-         everyTitle: 0,
--        held: 1,
-     });
-     // Idea 117: two letters find the names that start with them, the very
-     // word first, and never by the label the cards do not show.
-@@ -403,19 +384,7 @@ it('keeps the titles written as typed ahead of those found without their accents
-     expect(frLongest).toBe(2);
-     expect(picture).toEqual(['|4K| RELAX']);
-     // One letter, on the way to « l'homme »: nothing is read.
--    expect(alone).toEqual({
--        titles: [],
--        reads: 0,
--        ordered: 0,
--        everyTitle: 0,
--        held: 0,
--    });
--    // 24 Dec 2026: 10 001 titles cost more to gather than every title to read …
--    expect(packed).toMatchObject({ everyTitle: 1, held: 1 });
--    expect(packed.titles).toHaveLength(50);
--    // … except when only the French ones are shown.
--    expect(packedFrench).toMatchObject({ everyTitle: 0, held: 1 });
--    expect(packedFrench.titles).toHaveLength(50);
-+    expect(alone).toEqual({ titles: [], reads: 0, ordered: 0, everyTitle: 0 });
-     // An index that is not whole is not trusted: every title is read.
-     expect(unbuilt).toEqual(['The Noel Diary']);
-     expect(rawLetters).toEqual(['Le Cœur des hommes']);
-diff --git a/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts b/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
-index 1661a7c6..aa5ec253 100644
---- a/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
-+++ b/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
-@@ -20,13 +20,8 @@ import {
-  * « the », « ing »…
-  */
- const FEW_TITLES = 2_500;
--/** Beyond (« the », 23 466 titles), gathering them costs more than it saves … */
--const MANY_TITLES = 10_000;
--/**
-- * … but later when only the French ones are shown (24 Dec 2026): fewer titles
-- * fill the places, so reading every title goes further before it stops.
-- */
--const MANY_TITLES_FRENCH_ONLY = 25_000;
-+/** Beyond (« 202 », 76 578 titles), gathering them costs more than it saves. */
-+const MANY_TITLES = 25_000;
- /** Sorts after every title that starts with what stands before it. */
- const LAST_CHARACTER = '\u{10FFFF}';
+diff --git a/libs/portal/xtream/data-access/src/index.ts b/libs/portal/xtream/data-access/src/index.ts
+index 4ef21681..d8b6daf6 100644
+--- a/libs/portal/xtream/data-access/src/index.ts
++++ b/libs/portal/xtream/data-access/src/index.ts
+@@ -14,4 +14,3 @@ export * from './lib/xtream-state';
+ export * from './lib/streaming-platforms.util';
+ export * from './lib/live-twin-channels.util';
+ export * from './lib/live-section-titles.util';
+-export * from './lib/merge-duplicates-saved.util';
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts
+index 4976e59c..25bb3a84 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts
+@@ -1,9 +1,4 @@
+-import { accountTitlesToldApart } from '@iptvnator/shared/interfaces';
+-import { MERGE_DUPLICATES_STORAGE_PREFIX } from '../merge-duplicates-saved.util';
+-import { mergeWhenOn } from '../stores/features/with-selection-content.util';
+-import type { XtreamSelectionItem } from '../stores/features/with-selection.models';
+ import { CatalogReadAhead } from './catalog-read-ahead';
+-import { workOutRowsAhead } from './catalog-rows-ahead';
  
-@@ -110,12 +105,8 @@ function titlesHeldByIndexes(searchTerm: string): SQL | null {
-     );
+ describe('the lists read ahead of a first visit', () => {
+     let revision: number | null;
+@@ -121,24 +116,6 @@ describe('the lists read ahead of a first visit', () => {
+         expect(await taken).toBeUndefined();
+     });
+ 
+-    it('hands its rows over once read, never those it did not read', async () => {
+-        const ready = jest.fn();
+-        const rows = ['film'];
+-        const begin = (key: string, read: () => Promise<unknown[]>) =>
+-            ahead.start([{ key, read, ready }]);
+-        await begin('a:movie', async () => rows);
+-        expect(ready).toHaveBeenCalledTimes(1);
+-        expect(ready.mock.calls[0][0]).toBe(rows);
+-        expect(await ahead.take('a:movie')).toBe(rows);
+-
+-        await begin('b:movie', async () => {
+-            throw new Error('the database is busy');
+-        });
+-        revision = null;
+-        await begin('c:movie', async () => rows);
+-        expect(ready).toHaveBeenCalledTimes(1);
+-    });
+-
+     it('leaves a failed read to the usual one', async () => {
+         await start('a:movie', async () => {
+             throw new Error('the database is busy');
+@@ -146,105 +123,3 @@ describe('the lists read ahead of a first visit', () => {
+         expect(await ahead.take('a:movie')).toBeUndefined();
+     });
+ });
+-
+-type Idle = (deadline: { timeRemaining(): number }) => void;
+-
+-describe('what the first image of Films works out, done while the home rests', () => {
+-    const browser = globalThis as { requestIdleCallback?: unknown };
+-    const own = browser.requestIdleCallback;
+-    let waiting: Idle[];
+-    let reads: number;
+-
+-    /** `count` films, each name read counted: two copies of each, one abroad. */
+-    const films = (count: number): XtreamSelectionItem[] =>
+-        Array.from({ length: count }, (_, at) => {
+-            const name = `FR - Film ${at >> 1} (2021)`;
+-            const title = at % 2 ? `${name} FHD` : `${name} 4K`;
+-            return {
+-                get title() {
+-                    reads++;
+-                    return at === 1 ? 'FR - Film 0 (US) (2021)' : title;
+-                },
+-            } as XtreamSelectionItem;
+-        });
+-    /** One idle moment, long enough for `looks` looks at the time left. */
+-    const rest = (looks = Number.POSITIVE_INFINITY) => {
+-        const run = waiting.shift();
+-        run?.({ timeRemaining: () => (looks-- > 0 ? 40 : 0) });
+-    };
+-    /** What the page asks of its titles at the click. */
+-    const open = (rows: XtreamSelectionItem[], merge = true) => {
+-        reads = 0;
+-        const shown = mergeWhenOn('vod', { vod: merge, series: false }, rows);
+-        return { shown, apart: accountTitlesToldApart(rows), reads };
+-    };
+-
+-    beforeEach(() => {
+-        reads = 0;
+-        waiting = [];
+-        browser.requestIdleCallback = (run: Idle) => waiting.push(run);
+-        localStorage.setItem(MERGE_DUPLICATES_STORAGE_PREFIX + 'vod', '1');
+-    });
+-    afterEach(() => {
+-        browser.requestIdleCallback = own;
+-        localStorage.clear();
+-    });
+-
+-    it('leaves the click no title to read, and the same page', () => {
+-        const rows = films(300);
+-        workOutRowsAhead('vod', rows);
+-        expect(reads).toBe(0);
+-        rest();
+-        expect(waiting).toHaveLength(0);
+-
+-        const ready = open(rows);
+-        expect(ready.reads).toBe(0);
+-        const asBefore = open(films(300));
+-        expect(asBefore.reads).toBeGreaterThan(0);
+-        expect(ready.shown).toHaveLength(asBefore.shown.length);
+-        expect(ready.apart).toEqual(asBefore.apart);
+-    });
+-
+-    it('gives the page back between two slices, and goes on at the next rest', () => {
+-        const rows = films(300);
+-        workOutRowsAhead('vod', rows);
+-        rest(1);
+-        expect(reads).toBeGreaterThan(0);
+-        expect(reads).toBeLessThan(300);
+-        let rests = 1;
+-        while (waiting.length > 0 && rests < 50) {
+-            const before = reads;
+-            rest(1);
+-            expect(reads - before).toBeLessThan(300);
+-            rests++;
+-        }
+-        expect(rests).toBeGreaterThan(5);
+-        expect(open(rows).reads).toBe(0);
+-    });
+-
+-    it('a click in the middle gets the whole page', () => {
+-        const rows = films(300);
+-        workOutRowsAhead('vod', rows);
+-        rest(2);
+-        const { shown, apart } = open(rows);
+-        const asBefore = open(films(300));
+-        expect(shown).toHaveLength(asBefore.shown.length);
+-        expect(apart).toEqual(asBefore.apart);
+-        while (waiting.length > 0) rest();
+-        expect(open(rows).apart).toBe(apart);
+-    });
+-
+-    it('reads no duplicate key for a screen that keeps them all', () => {
+-        localStorage.clear();
+-        const rows = films(300);
+-        workOutRowsAhead('vod', rows);
+-        rest();
+-        expect(open(rows, false).reads).toBe(0);
+-        expect(open(rows, true).reads).toBeGreaterThan(0);
+-    });
+-
+-    it('asks for no rest without a title', () => {
+-        workOutRowsAhead('series', []);
+-        expect(waiting).toHaveLength(0);
+-    });
+-});
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
+index b1794239..52d566f0 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
+@@ -8,8 +8,6 @@ export interface ListToRead {
+     /** Its account first: `forget` lets go of an account's keys. */
+     readonly key: string;
+     readonly read: () => Promise<unknown[]>;
+-    /** Its rows are here: what their page needs can be worked out ahead. */
+-    readonly ready?: (rows: readonly unknown[]) => void;
  }
  
--/** `ids`: a JSON list. */
--const isInList = (ids: string): SQL =>
--    sql`${schema.content.id} IN (SELECT value FROM json_each(${ids}))`;
--
- export const isOneOf = (ids: readonly number[]): SQL =>
--    isInList(JSON.stringify(ids));
-+    sql`${schema.content.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
- 
  /**
-  * The titles to ask a search's conditions of, instead of every title of the
-@@ -124,15 +115,10 @@ export const isOneOf = (ids: readonly number[]): SQL =>
-  * every title has to be read: nothing holds them all, too many, or an index
-  * that is not whole. A term of two letters: all of them, uncounted, for
-  * `searchContent` to rank.
-- *
-- * Read once, counted and given in one answer (24 Dec 2026): looked at, counted,
-- * then read again by the search, a very common start (« the l », « fr r »)
-- * cost more than reading every title.
-  */
- export async function readHeldTitles(
-     db: AppDatabase,
--    searchTerm: string,
--    frenchOnly: boolean
-+    searchTerm: string
- ): Promise<{ few: boolean; count?: number; condition: SQL } | null> {
-     try {
-         const titles = titlesHeldByIndexes(searchTerm);
-@@ -145,17 +131,19 @@ export async function readHeldTitles(
-         if (createShortTermRank(searchTerm)) {
-             return { few: true, condition: all };
+@@ -37,14 +35,12 @@ export class CatalogReadAhead {
          }
--        const most = frenchOnly ? MANY_TITLES_FRENCH_ONLY : MANY_TITLES;
-+        const found = (await db.all(
-+            sql`${titles} LIMIT ${FEW_TITLES + 1}`
-+        )) as { id: number }[];
-+        if (found.length <= FEW_TITLES) {
-+            const ids = found.map(({ id }) => id);
-+            return { few: true, count: ids.length, condition: isOneOf(ids) };
-+        }
-         const [held] = (await db.all(
--            sql`SELECT count(*) AS count, json_group_array(id) AS ids FROM (${titles} LIMIT ${most + 1})`
--        )) as { count: number; ids: string }[];
--        return held.count > most
-+            sql`SELECT count(*) AS count FROM (${titles} LIMIT ${MANY_TITLES + 1})`
-+        )) as { count: number }[];
-+        return held.count > MANY_TITLES
-             ? null
--            : {
--                  few: held.count <= FEW_TITLES,
--                  count: held.count,
--                  condition: isInList(held.ids),
--              };
-+            : { few: false, count: held.count, condition: all };
-     } catch {
-         return null;
+         const revision = this.revisionOrNull();
+         let before: Promise<unknown> = revision;
+-        for (const { key, read, ready } of wanted) {
++        for (const { key, read } of wanted) {
+             const held = this.lists.get(key);
+             const rows = before.then(() => this.rowsOf(revision, held, read));
+             this.lists.set(key, { revision, rows });
+             // Its taker sees a failure; one never taken is never unhandled.
+-            before = rows
+-                .then((read) => read && ready?.(read))
+-                .catch(() => undefined);
++            before = rows.catch(() => undefined);
+         }
+         await before;
      }
-diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
-index 965971e9..13cc9b8a 100644
---- a/apps/electron-backend/src/app/database/operations/content.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
-@@ -823,7 +823,7 @@ export async function searchContent(
-         return rows.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
+index d1997541..3f4ab1ce 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
+@@ -1,4 +1,3 @@
+-import { accountTitlesToldApart } from '@iptvnator/shared/interfaces';
+ import {
+     ElectronXtreamDataSourceHarness,
+     setupElectronXtreamDataSource,
+@@ -225,28 +224,6 @@ describe('ElectronXtreamDataSource (delegation)', () => {
+             }
+         );
+ 
+-        it('hands the visit its titles already worked out (5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3)', async () => {
+-            let reads = 0;
+-            const row = {
+-                get title() {
+-                    reads++;
+-                    return 'FR - Synthetic film (US)';
+-                },
+-            };
+-            harness.dbService.getXtreamContent.mockResolvedValue([row]);
+-            await harness.dataSource.readAhead(playlistId, 'movie');
+-            await new Promise((resolve) => setTimeout(resolve, 20));
+-            expect(reads).toBeGreaterThan(0);
+-            reads = 0;
+-            accountTitlesToldApart(
+-                (await harness.dataSource.getCachedContent(
+-                    playlistId,
+-                    'movie'
+-                )) as object[]
+-            );
+-            expect(reads).toBe(0);
+-        });
+-
+         it('reads nothing the store already holds, until it leaves', async () => {
+             const { getXtreamContent } = harness.dbService;
+             await visit('movie');
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+index dc37ae14..46b58e9e 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+@@ -29,7 +29,6 @@ import {
+     XtreamCredentials,
+ } from '../services/xtream-api.service';
+ import { CatalogReadAhead } from './catalog-read-ahead';
+-import { workOutRowsAhead } from './catalog-rows-ahead';
+ import {
+     DbCategoryType,
+     IXtreamDataSource,
+@@ -520,11 +519,6 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
+             {
+                 key: `${playlistId}:content:${type}`,
+                 read: () => this.dbService.getXtreamContent(playlistId, type),
+-                ready: (rows) =>
+-                    workOutRowsAhead(
+-                        type === 'movie' ? 'vod' : type,
+-                        rows as readonly object[]
+-                    ),
+             },
+         ]);
+     }
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts
+index 97d14d00..622a8ca3 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts
+@@ -1,6 +1,8 @@
+ import { signal } from '@angular/core';
+-import { MERGE_DUPLICATES_STORAGE_PREFIX } from '@iptvnator/portal/xtream/data-access';
+-import { createXtreamMergeDuplicates } from './xtream-merge-duplicates';
++import {
++    createXtreamMergeDuplicates,
++    MERGE_DUPLICATES_STORAGE_PREFIX,
++} from './xtream-merge-duplicates';
+ 
+ function fakeStore() {
+     const selectedContentType = signal('vod');
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.ts b/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.ts
+index 866b1312..2fadd1ba 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.ts
+@@ -1,9 +1,9 @@
+ import { computed, Signal } from '@angular/core';
+ import type { PortalCatalogMergeDuplicates } from '@iptvnator/portal/shared/util';
+-import {
+-    MERGE_DUPLICATES_STORAGE_PREFIX,
+-    mergeDuplicatesSaved,
+-} from '@iptvnator/portal/xtream/data-access';
++
++/** One key per screen: `…vod`, `…series` (the old `xh:merge:movies`). */
++export const MERGE_DUPLICATES_STORAGE_PREFIX =
++    'aurora-catalog-merge-duplicates-';
+ 
+ type MergeScreen = 'vod' | 'series';
+ 
+@@ -17,6 +17,17 @@ export interface XtreamMergeDuplicatesStore {
+ const screenOf = (type: string): MergeScreen | null =>
+     type === 'vod' || type === 'series' ? type : null;
+ 
++function readSaved(screen: MergeScreen): boolean {
++    try {
++        return (
++            localStorage.getItem(MERGE_DUPLICATES_STORAGE_PREFIX + screen) ===
++            '1'
++        );
++    } catch {
++        return false;
++    }
++}
++
+ /**
+  * The old toolbar's « Sans doublons » on Xtream's Films and Series (C61 2 B,
+  * Hugo, 18 Nov 2026 at 12:55; `films.md` § 2.2 point 9): off by default,
+@@ -48,8 +59,8 @@ export function createXtreamMergeDuplicates(
+             }
+         },
+         restore(): void {
+-            store.setMergeDuplicates('vod', mergeDuplicatesSaved('vod'));
+-            store.setMergeDuplicates('series', mergeDuplicatesSaved('series'));
++            store.setMergeDuplicates('vod', readSaved('vod'));
++            store.setMergeDuplicates('series', readSaved('series'));
+         },
      };
-     const selectOwnNames = async () => {
--        const held = await readHeldTitles(db, searchTerm, !!frenchOnly);
-+        const held = await readHeldTitles(db, searchTerm);
-         if (held?.count === 0) return [];
-         if (held?.few) {
-             try {
+ }
+diff --git a/libs/shared/interfaces/src/lib/content-title-display.util.spec.ts b/libs/shared/interfaces/src/lib/content-title-display.util.spec.ts
+index 27eec4ff..15ec598a 100644
+--- a/libs/shared/interfaces/src/lib/content-title-display.util.spec.ts
++++ b/libs/shared/interfaces/src/lib/content-title-display.util.spec.ts
+@@ -1,7 +1,6 @@
+ import {
+     NEW_TITLE_DAYS,
+     accountTitlesToldApart,
+-    prepareAccountTitlesToldApart,
+     categoryLanguageShown,
+     isNewTitle,
+     titleCountryEntry,
+@@ -269,38 +268,6 @@ describe('accountTitlesToldApart (D798, the account as the store holds it)', ()
+         expect(accountTitlesToldApart(next).size).toBe(0);
+         expect(accountTitlesToldApart([]).size).toBe(0);
+     });
+-
+-    it('is the same set made ahead by slices, or by the page that comes first', () => {
+-        const account = () => [
+-            { name: 'EN - Shameless' },
+-            ...Array.from({ length: 200 }, (_, at) => ({
+-                name: `Film ${at}`,
+-            })),
+-            { name: 'EN - Shameless (US)' },
+-        ];
+-        const whole = accountTitlesToldApart(account());
+-        const sliced = account();
+-        const step = prepareAccountTitlesToldApart(sliced);
+-        const oneLook = () => {
+-            let looks = 1;
+-            return step(() => (looks-- > 0 ? 40 : 0));
+-        };
+-        expect(step(() => 0)).toBe(false);
+-        expect([oneLook(), oneLook(), oneLook()]).toEqual([
+-            false,
+-            false,
+-            false,
+-        ]);
+-        expect(oneLook()).toBe(true);
+-        expect(whole.size).toBe(1);
+-        expect(accountTitlesToldApart(sliced)).toEqual(whole);
+-
+-        const opened = account();
+-        const late = prepareAccountTitlesToldApart(opened);
+-        const shownFirst = accountTitlesToldApart(opened);
+-        expect(late(() => 40)).toBe(true);
+-        expect(accountTitlesToldApart(opened)).toBe(shownFirst);
+-    });
+ });
+ 
+ // D1202: a title without a tag wears its category's language, written as a
+diff --git a/libs/shared/interfaces/src/lib/content-title-display.util.ts b/libs/shared/interfaces/src/lib/content-title-display.util.ts
+index 23759ebc..39dbc9f1 100644
+--- a/libs/shared/interfaces/src/lib/content-title-display.util.ts
++++ b/libs/shared/interfaces/src/lib/content-title-display.util.ts
+@@ -12,7 +12,6 @@ import {
+     channelNameShown,
+     channelsToldApartByCountry,
+     channelTagShown,
+-    createCountryComparison,
+     type TitleCountries,
+ } from './trailing-country.util';
+ 
+@@ -192,34 +191,6 @@ export function accountTitlesToldApart(
+     return apart;
+ }
+ 
+-/** Titles read between two looks at the time left. */
+-const PREPARED_AT_ONCE = 64;
+-
+-/**
+- * {@link accountTitlesToldApart} ahead of its page, a few titles at a time:
+- * each call goes on while `timeLeft()` leaves more than 2 ms, and says true
+- * once the set is made — here, or by a page that could not wait.
+- */
+-export function prepareAccountTitlesToldApart(
+-    account: readonly object[]
+-): (timeLeft: () => number) => boolean {
+-    const comparison = createCountryComparison();
+-    let read = 0;
+-    return (timeLeft) => {
+-        while (!apartByAccount.has(account)) {
+-            if (timeLeft() <= 2) return false;
+-            const end = Math.min(account.length, read + PREPARED_AT_ONCE);
+-            for (; read < end; read++) {
+-                comparison.add(titleCountryEntry(accountTitle(account[read])));
+-            }
+-            if (read === account.length) {
+-                apartByAccount.set(account, comparison.apart());
+-            }
+-        }
+-        return true;
+-    };
+-}
+-
+ /**
+  * The old Aurora's home page wrote a catalog name clean — "FR - Trance" as
+  * "Trance" under a framed "FR", "Dune (2021) [4K]" as "Dune" (`nomEcrit`,
+diff --git a/libs/shared/interfaces/src/lib/trailing-country.util.ts b/libs/shared/interfaces/src/lib/trailing-country.util.ts
+index 4e62edae..4108e094 100644
+--- a/libs/shared/interfaces/src/lib/trailing-country.util.ts
++++ b/libs/shared/interfaces/src/lib/trailing-country.util.ts
+@@ -187,54 +187,35 @@ function firstWord(base: string): string {
+  * when its first word is one of theirs — the rest are never folded whole.
+  */
+ export function channelsToldApartByCountry(
+-    names: Iterable<CountryEntry>
++    names: Iterable<{ readonly prefix: string | null; readonly name: string }>
+ ): ReadonlySet<string> {
+-    const comparison = createCountryComparison();
+-    for (const entry of names) comparison.add(entry);
+-    return comparison.apart();
+-}
+-
+-interface CountryEntry {
+-    readonly prefix: string | null;
+-    readonly name: string;
+-}
+-
+-/** {@link channelsToldApartByCountry}, its names given one at a time. */
+-export function createCountryComparison(): {
+-    add(entry: CountryEntry): void;
+-    /** Once every name is given. */
+-    apart(): ReadonlySet<string>;
+-} {
+     const codes = new Map<string, string>();
+     const firstWords = new Set<string>();
+     const apart = new Set<string>();
+-    const others: CountryEntry[] = [];
+-    return {
+-        add(entry) {
+-            const country = entry.name.includes('(')
+-                ? channelTrailingCountry(entry.name)
+-                : null;
+-            if (!country) {
+-                others.push(entry);
+-                return;
+-            }
+-            const base = country.before + country.after;
+-            const key = keyOf(entry.prefix, base);
+-            const seen = codes.get(key);
+-            if (seen === undefined) codes.set(key, country.code);
+-            else if (seen !== country.code) apart.add(key);
+-            firstWords.add(firstWord(base));
+-        },
+-        apart() {
+-            if (codes.size === 0) return apart;
+-            for (const { prefix, name } of others) {
+-                if (!firstWords.has(firstWord(name))) continue;
+-                const key = keyOf(prefix, name);
+-                if (codes.has(key)) apart.add(key);
+-            }
+-            return apart;
+-        },
+-    };
++    const others: { readonly prefix: string | null; readonly name: string }[] =
++        [];
++    for (const entry of names) {
++        const country = entry.name.includes('(')
++            ? channelTrailingCountry(entry.name)
++            : null;
++        if (!country) {
++            others.push(entry);
++            continue;
++        }
++        const base = country.before + country.after;
++        const key = keyOf(entry.prefix, base);
++        const seen = codes.get(key);
++        if (seen === undefined) codes.set(key, country.code);
++        else if (seen !== country.code) apart.add(key);
++        firstWords.add(firstWord(base));
++    }
++    if (codes.size === 0) return apart;
++    for (const { prefix, name } of others) {
++        if (!firstWords.has(firstWord(name))) continue;
++        const key = keyOf(prefix, name);
++        if (codes.has(key)) apart.add(key);
++    }
++    return apart;
+ }
+ 
+ export interface TitleCountries {

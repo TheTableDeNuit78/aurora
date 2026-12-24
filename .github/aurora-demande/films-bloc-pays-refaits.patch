@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/content-title-display.util.ts b/libs/shared/interfaces/src/lib/content-title-display.util.ts
+--- a/libs/shared/interfaces/src/lib/content-title-display.util.ts
++++ b/libs/shared/interfaces/src/lib/content-title-display.util.ts
+@@ -206,7 +206,7 @@ export function prepareAccountTitlesToldApart(
+     const comparison = createCountryComparison();
+     let read = 0;
+     return (timeLeft) => {
+-        while (!apartByAccount.has(account)) {
++        while (read < account.length) {
+             if (timeLeft() <= 2) return false;
+             const end = Math.min(account.length, read + PREPARED_AT_ONCE);
+             for (; read < end; read++) {

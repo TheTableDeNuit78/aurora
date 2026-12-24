@@ -1,56 +1,107 @@
 {
- "source": "f8da7d73b5fd218959212820734d7cbcdd8f562b",
+ "source": "07a41dcd51ef3b26b555b49a0666396981e285de",
  "lots": [
   "commit",
-  "content-search-accents.sqlite.spec.ts",
-  "lot-lecture.json"
+  "catalog-read-ahead.spec.ts",
+  "electron-xtream-data-source.delegation.spec.ts",
+  "electron-xtream-data-source.spec.ts",
+  "with-selection-merge-duplicates.spec.ts",
+  "content-title-display.util.spec.ts",
+  "trailing-country.util.spec.ts",
+  "xtream-merge-duplicates.spec.ts",
+  "xtream-catalog-facade.service.spec.ts",
+  "xtream-sheet-countries.spec.ts",
+  "dashboard-catalog-ahead.spec.ts",
+  "lot-films-bloc.json"
  ],
- "base": "bd39e913938f06100f77a6e9f37a061d72aa8ac9",
+ "base": "cd726afb990067df3211892a840cbe0cb7eab505",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-sheet-countries.spec.ts",
+   "libs/shared/interfaces/src/lib/content-title-display.util.spec.ts",
+   "libs/shared/interfaces/src/lib/trailing-country.util.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts"
   ],
   "fausses": [
    {
-    "id": "lecture-trois-fois",
+    "id": "films-bloc-pas-donnees",
     "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
     ],
-    "tombe": "keeps the titles written as typed ahead of those found without their accents, on SQLite",
+    "tombe": "hands the visit its titles already worked out",
     "dit": ""
    },
    {
-    "id": "lecture-coupee",
+    "id": "films-bloc-cles-oubliees",
     "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
     ],
-    "tombe": "keeps the titles written as typed ahead of those found without their accents, on SQLite",
+    "tombe": "leaves the click no title to read, and the same page",
     "dit": ""
    },
    {
-    "id": "filtre-oublie",
+    "id": "films-bloc-cles-toujours",
     "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
     ],
-    "tombe": "keeps the titles written as typed ahead of those found without their accents, on SQLite",
+    "tombe": "reads no duplicate key for a screen that keeps them all",
     "dit": ""
    },
    {
-    "id": "filtre-toujours",
+    "id": "films-bloc-d-un-trait",
     "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
     ],
-    "tombe": "keeps the titles written as typed ahead of those found without their accents, on SQLite",
+    "tombe": "gives the page back between two slices",
+    "dit": ""
+   },
+   {
+    "id": "films-bloc-pays-oublies",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+    ],
+    "tombe": "leaves the click no title to read, and the same page",
+    "dit": ""
+   },
+   {
+    "id": "films-bloc-pays-refaits",
+    "specs": [
+     "libs/shared/interfaces/src/lib/content-title-display.util.spec.ts"
+    ],
+    "tombe": "is the same set made ahead by slices",
+    "dit": ""
+   },
+   {
+    "id": "films-bloc-rien-donne-quand-meme",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+    ],
+    "tombe": "hands its rows over once read, never those it did not read",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-held-titles.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.ts"
+   "libs/portal/xtream/data-access/src/index.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts",
+   "libs/portal/xtream/data-access/src/lib/merge-duplicates-saved.util.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.ts",
+   "libs/shared/interfaces/src/lib/content-title-display.util.spec.ts",
+   "libs/shared/interfaces/src/lib/content-title-display.util.ts",
+   "libs/shared/interfaces/src/lib/trailing-country.util.ts"
   ]
  }
 }
