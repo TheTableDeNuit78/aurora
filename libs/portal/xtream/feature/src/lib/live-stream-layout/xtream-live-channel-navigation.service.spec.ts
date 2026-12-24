@@ -22,7 +22,10 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { foldSearchText } from '@iptvnator/shared/interfaces';
 import {
+    liveChannelKey,
+    liveLines as linesOfChannels,
     type XtreamLiveLines,
+    XtreamLiveVersionsService,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { SettingsStore } from '@iptvnator/services';
@@ -264,6 +267,45 @@ describe('XtreamLiveChannelNavigationService', () => {
         liveStreams.set([chosen, one]);
         service.sortMode.set('server');
         expect(service.displayedChannels()).toEqual([chosen, one]);
+    });
+
+    // DEFAUT-RECHERCHE-QUALITE-VERSION-CHOISIE (Hugo, 24 Dec 2026 at 22:49):
+    // the FHD chosen under « sport 4k » left ⏮ ⏭ alone with it.
+    it('keeps the neighbours of a line whose version was chosen under a search', () => {
+        const [fourK, kids, fhd] = [
+            'Sport 4K',
+            'Sport 4K Kids',
+            'Sport FHD',
+        ].map((title, index) => ({
+            xtream_id: 30 + index,
+            category_id: '10',
+            title,
+        }));
+        const versions = TestBed.inject(XtreamLiveVersionsService);
+        const wishes = {
+            open: fhd.xtream_id,
+            chosen: new Map([[liveChannelKey(fhd), fhd]]),
+            starred: new Set<number>(),
+        };
+        liveStreams.set([fourK, kids, fhd]);
+        liveLines.set(
+            eachRowItsLine({
+                oneLine: signal(true),
+                linesOf: ((rows: readonly (typeof fhd)[]) =>
+                    linesOfChannels(
+                        rows,
+                        wishes,
+                        versions.picked()
+                    )) as unknown as XtreamLiveLines['linesOf'],
+            })
+        );
+        query.next(convertToParamMap({ q: 'sport 4k' }));
+        expect(service.displayedChannels()).toEqual([fourK, kids]);
+
+        versions.choose(fhd);
+        service.capture(fhd);
+        expect(service.remoteChannels()).toEqual([fhd, kids]);
+        localStorage.removeItem('aurora-live-versions');
     });
 
     // The lock of the cause (3R-FILTRES-PLI-LENTEUR-F5): the zapping reads

@@ -604,6 +604,21 @@ describe('GridListComponent, the rows near the screen', () => {
         expect(cards().length).toBeLessThan(60);
     });
 
+    // DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR (24 Dec 2026): the phone's
+    // channels, every one drawn, their page aside beside the mini.
+    it('is where it was left when its page is put back in the document', async () => {
+        await open(movies(120, 31_000), false);
+        await scrollTo(OFFSET + 2000);
+        const place = host.parentElement;
+        host.remove();
+        host.scrollTop = 0;
+        FakeResizeObserver.resized();
+        await render();
+        place?.append(host);
+        FakeResizeObserver.resized();
+        expect(host.scrollTop).toBe(OFFSET + 2000);
+    });
+
     it('draws every card on a hidden page, then the near rows once shown', async () => {
         layout.hidden = true;
         await open(movies(120, 19_000));

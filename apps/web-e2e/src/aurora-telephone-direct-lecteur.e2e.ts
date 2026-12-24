@@ -23,6 +23,8 @@ import {
  */
 
 const COMPTE = { username: 'marketing', password: 'marketing' };
+/** Une catégorie de 60 chaînes : plus que les 50 qu'une liste dessine d'abord. */
+const LONGUE = { username: 'longue', password: 'longue' };
 const LANGUE = 'iptvnator:preferred-language';
 const DEBOUT = { width: 390, height: 844 };
 const COUCHE = { width: 844, height: 390 };
@@ -46,8 +48,8 @@ async function boite(locator: Locator) {
 }
 
 /** Le compte, l'app en français, les chaînes du Direct. */
-async function leDirect(page: Page): Promise<void> {
-    await addXtreamPortal(page, COMPTE);
+async function leDirect(page: Page, compte = COMPTE): Promise<void> {
+    await addXtreamPortal(page, compte);
     await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
     await page.goto(page.url().replace(/\/vod.*$/, '/live'));
     await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
@@ -380,6 +382,60 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             await page.screenshot({
                 path: test.info().outputPath('direct-couche-emission.png'),
             });
+        });
+
+        // DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR (24 déc. 2026) : les chaînes
+        // revenaient en haut ; et Films ne rendait que les 50 premières.
+        test('une longue catégorie de chaînes, la dernière joue en petit ; un tour à l’Accueil, puis dans Films, « en grand » : les chaînes sont là où on les a laissées', async ({
+            page,
+        }, testInfo) => {
+            test.setTimeout(90_000);
+            await chainesQuiJouent(page);
+            await leDirect(page, LONGUE);
+            await page.getByTestId('context-drawer-toggle').tap();
+            const categorie = page
+                .locator('.context-panel .category-item')
+                .last();
+            await expect(categorie).toBeVisible({ timeout: 10_000 });
+            await categorie.tap();
+            await expect(categorie).toHaveAttribute('aria-current', 'true');
+
+            const chaines = page.locator('app-grid-list#live-channel-tiles');
+            const place = () =>
+                chaines.evaluate((grille) => Math.round(grille.scrollTop));
+            await expect(async () => {
+                await chaines.evaluate((grille) =>
+                    grille.scrollTo({ top: grille.scrollHeight })
+                );
+                expect(await tuiles(page).count()).toBe(60);
+            }).toPass({ timeout: 15_000 });
+            await jouer(page, 59);
+            await reduire(page);
+            await expect(mini(page)).toBeVisible();
+            await expect(tuiles(page).last()).toBeInViewport();
+            const laissees = await place();
+
+            for (const [par, onglet, adresse] of [
+                ['accueil', 'bottom-tab-home', /\/workspace\/dashboard/],
+                ['films', 'bottom-tab-movies', /\/vod/],
+            ] as const) {
+                await page.getByTestId(onglet).tap();
+                await expect(page).toHaveURL(adresse);
+                await expect(chaines).toHaveCount(0);
+                await (await boutonDuMini(page, 'mini-expand')).click();
+                await toutLEcran(page, DEBOUT);
+                await expect(
+                    page.locator('video[data-marque="chaine-59"]')
+                ).toHaveCount(1);
+                await reduire(page);
+                await expect(mini(page)).toBeVisible();
+                await expect(tuiles(page).first()).toBeAttached();
+                await page.screenshot({
+                    path: testInfo.outputPath(`chaines-retour-${par}.png`),
+                });
+                expect(await place(), par).toBe(laissees);
+                await expect(tuiles(page), par).toHaveCount(60);
+            }
         });
 
         test('une chaîne tombée : le mini le dit en une ligne, sans pause, jusqu’au plus petit ; en grand, la carte entière', async ({
