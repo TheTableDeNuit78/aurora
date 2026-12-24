@@ -66,7 +66,7 @@ const SUITE_1 = [
         geste: 'onglet-movies',
         ligne: 8,
         sur: '[data-test-id="bar-tab-movies"], [data-test-id="rail-more-tab-movies"]',
-        bascule: 'aria-current',
+        vu: '.is-active[data-test-id="bar-tab-movies"], .is-active[data-test-id="rail-more-tab-movies"]',
         facultatif: true,
     },
     {
@@ -76,7 +76,7 @@ const SUITE_1 = [
         geste: 'onglet-series',
         ligne: 8,
         sur: '[data-test-id="bar-tab-series"], [data-test-id="rail-more-tab-series"]',
-        bascule: 'aria-current',
+        vu: '.is-active[data-test-id="bar-tab-series"], .is-active[data-test-id="rail-more-tab-series"]',
         facultatif: true,
     },
     {
@@ -86,7 +86,7 @@ const SUITE_1 = [
         geste: 'onglet-live',
         ligne: 8,
         sur: '[data-test-id="bar-tab-live"], [data-test-id="rail-more-tab-live"]',
-        bascule: 'aria-current',
+        vu: '.is-active[data-test-id="bar-tab-live"], .is-active[data-test-id="rail-more-tab-live"]',
         facultatif: true,
     },
     {
@@ -101,7 +101,7 @@ const SUITE_1 = [
         geste: 'onglet-favorites',
         ligne: 8,
         sur: '[data-test-id="bar-tab-favorites"], [data-test-id="rail-more-tab-favorites"]',
-        bascule: 'aria-current',
+        vu: '.is-active[data-test-id="bar-tab-favorites"], .is-active[data-test-id="rail-more-tab-favorites"]',
         facultatif: true,
     },
     {
@@ -111,7 +111,7 @@ const SUITE_1 = [
         geste: 'onglet-downloads',
         ligne: 8,
         sur: '[data-test-id="bar-tab-downloads"], [data-test-id="rail-more-tab-downloads"]',
-        bascule: 'aria-current',
+        vu: '.is-active[data-test-id="bar-tab-downloads"], .is-active[data-test-id="rail-more-tab-downloads"]',
         facultatif: true,
     },
     {
@@ -125,7 +125,7 @@ const SUITE_1 = [
         geste: 'onglet-history',
         ligne: 8,
         sur: '[data-test-id="bar-tab-history"], [data-test-id="rail-more-tab-history"]',
-        bascule: 'aria-current',
+        vu: '.is-active[data-test-id="bar-tab-history"], .is-active[data-test-id="rail-more-tab-history"]',
         facultatif: true,
     },
     {
@@ -135,7 +135,7 @@ const SUITE_1 = [
         geste: 'onglet-accounts',
         ligne: 8,
         sur: '[data-test-id="bar-tab-accounts"], [data-test-id="rail-more-tab-accounts"]',
-        bascule: 'aria-current',
+        vu: '.is-active[data-test-id="bar-tab-accounts"], .is-active[data-test-id="rail-more-tab-accounts"]',
         facultatif: true,
     },
     {
@@ -398,12 +398,6 @@ const SUITE_1 = [
     {
         va: '[data-test-id="groups-content-back"]',
         jusqua: 'app-grid-list mat-card, app-grid-list [data-test-id="channel-tile-title"]',
-    },
-    // Back to the account: an opened M3U source stays the active one, and the next round's bar has neither Films nor Séries. The accounts page makes
-    // the account active again (poster-account-activation.ts; window 1, 24 Dec 2026: three waits failed in each second round, so no pass was ever clean).
-    {
-        va: '[data-test-id="bar-tab-accounts"], [data-test-id="rail-more-tab-accounts"]',
-        jusqua: '[data-test-id="account-add"]',
     },
 ];
 // Le témoin, au début de chaque tour de chaque suite : une page des Réglages qu'on ouvre, que la série 5 ne change pas (vu dans git par la 4, 22 déc., 22:52).

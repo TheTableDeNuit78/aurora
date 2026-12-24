@@ -1,5 +1,5 @@
 {
- "source": "70907f71aa6c9ce1f63855290db4a654a558696e",
+ "source": "cd2714ecc338d7699c6d47653b57dbd585c9a939",
  "lots": [
   "commit",
   "fausses.cjs"
@@ -10,47 +10,142 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/check-speed-locks.test.mjs",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.focus.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.sheet-image.phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "juge-cadre-1",
+    "id": "onglet-1",
     "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
     ],
-    "tombe": "a button drawn only with the animations is judged on them alone",
-    "dit": "l’ancien juge : la pause de la vitrine tombe toujours, « rien mesuré »"
+    "tombe": "never inside the frame itself",
+    "dit": "la page part dans l’image même : elle retient le dessin de l’onglet"
    },
    {
-    "id": "juge-cadre-2",
+    "id": "onglet-2",
     "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
     ],
-    "tombe": "a button drawn only with the animations is judged on them alone",
-    "dit": "tout verrou sans l’autre côté est épargné, même sans le mot"
+    "tombe": "when no frame is ever drawn",
+    "dit": "aucune image dessinée : la page ne s’ouvre jamais"
    },
    {
-    "id": "juge-cadre-3",
+    "id": "onglet-3",
     "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
     ],
-    "tombe": "a button drawn only with the animations is judged on them alone",
-    "dit": "un bouton perdu des deux côtés passe"
+    "tombe": "opens the page only once that is drawn",
+    "dit": "la page part au clic, l’onglet s’allume avec elle (l’ancien temps)"
    },
    {
-    "id": "juge-cadre-4",
+    "id": "onglet-4",
     "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
     ],
-    "tombe": "a button drawn only with the animations is judged on them alone",
-    "dit": "le mot sans son plafond : plus rien ne juge, et c’est vert"
+    "tombe": "opens the page only once that is drawn",
+    "dit": "l’onglet cliqué ne s’allume pas"
+   },
+   {
+    "id": "onglet-5",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
+    ],
+    "tombe": "gives the light back when the page never comes",
+    "dit": "une page refusée : l’onglet reste allumé pour rien"
+   },
+   {
+    "id": "onglet-6",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
+    ],
+    "tombe": "keeps the light on the last tab clicked",
+    "dit": "la page d’avant éteint l’onglet cliqué après elle"
+   },
+   {
+    "id": "onglet-7",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
+    ],
+    "tombe": "keeps the light on the last tab clicked",
+    "dit": "deux clics : les deux pages s’ouvrent"
+   },
+   {
+    "id": "onglet-8",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
+    ],
+    "tombe": "waits for nothing on the tab already open",
+    "dit": "l’onglet déjà ouvert attend une image pour rien"
+   },
+   {
+    "id": "onglet-9",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
+    ],
+    "tombe": "opens nothing once the bar is gone",
+    "dit": "la barre partie, la page s’ouvre quand même"
+   },
+   {
+    "id": "onglet-10",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts"
+    ],
+    "tombe": "lights the tab just clicked alone",
+    "dit": "la barre du haut ne regarde pas l’onglet cliqué"
+   },
+   {
+    "id": "onglet-11",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts"
+    ],
+    "tombe": "lights the tab just clicked alone",
+    "dit": "la roue des Réglages reste allumée avec l’onglet cliqué"
+   },
+   {
+    "id": "onglet-12",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts"
+    ],
+    "tombe": "lights the tab just clicked alone",
+    "dit": "aria-current ment : il dit la page ouverte avant qu’elle le soit"
+   },
+   {
+    "id": "onglet-13",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.spec.ts"
+    ],
+    "tombe": "lights the tab just touched alone",
+    "dit": "la barre du bas du téléphone ne regarde pas l’onglet touché"
+   },
+   {
+    "id": "onglet-14",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+    ],
+    "tombe": "hands a phone's titled screen its name",
+    "dit": "le cadre ne donne pas l’onglet cliqué à la barre"
    }
   ],
   "formes": [
-   "tools/aurora-speed/cadre-ceilings-f6.json",
-   "tools/aurora-speed/check-speed-locks.mjs",
-   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/once-drawn.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
    "tools/aurora-speed/gestures-f6/measure-suite-4.cjs"
   ]
  }

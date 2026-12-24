@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
+index 15e69dc4..e5bb0bbf 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
+@@ -329,7 +329,6 @@ export class WorkspaceBarService {
+             void go();
+             return;
+         }
+-        this.openingTab.set(key);
+         const callOff = onceDrawn(window, () => {
+             void go().finally(() => {
+                 // Another tab clicked meanwhile has the light.

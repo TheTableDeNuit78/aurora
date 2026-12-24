@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html
+index e829eff6..9b5d82fc 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html
+@@ -214,7 +214,7 @@
+         [class.is-active]="isLit"
+         [class.is-disabled]="tab.disabled"
+         [class.is-overflowing]="overflowKeys().has(tab.key)"
+-        [attr.aria-current]="isActive ? 'page' : null"
++        [attr.aria-current]="isLit ? 'page' : null"
+         [attr.aria-disabled]="tab.disabled ? 'true' : null"
+         [attr.href]="hrefOf(tab)"
+         (click)="onTabClick(tab, $event)"

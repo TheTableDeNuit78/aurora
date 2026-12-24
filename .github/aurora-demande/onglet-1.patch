@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/once-drawn.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/once-drawn.ts
+index b73f08aa..c1c5ab51 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/once-drawn.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/once-drawn.ts
+@@ -15,7 +15,7 @@ export function onceDrawn(view: Window, run: () => void): () => void {
+     let timer = 0;
+     const frame = view.requestAnimationFrame(() => {
+         view.clearTimeout(timer);
+-        timer = view.setTimeout(run);
++        run();
+     });
+     timer = view.setTimeout(() => {
+         view.cancelAnimationFrame(frame);

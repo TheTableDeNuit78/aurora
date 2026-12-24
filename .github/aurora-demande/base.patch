@@ -1,521 +1,670 @@
-diff --git a/tools/aurora-speed/cadre-ceilings-f6.json b/tools/aurora-speed/cadre-ceilings-f6.json
-index ee26a7dc..8dc644e3 100644
---- a/tools/aurora-speed/cadre-ceilings-f6.json
-+++ b/tools/aurora-speed/cadre-ceilings-f6.json
-@@ -1,5 +1,5 @@
- {
--    "_lire": "Les plafonds en ms des gestes du cadre de l'app, de « Mauvaise fiche ? » et d'une source M3U de 10 000 chaînes ; attendent leur mesure : favoris-apres-etoile, m3u-tout-trier, m3u-tout-trier-retour (5-DEUX-VERROUS-CONTROLE-F1 ; écrit par la fenêtre 6, puis la 1). Médiane de 3 passages, du geste à ce qu'il change à l'écran (gestures-f6/measure-suite-4.cjs, après gestures-f6/semer.cjs). Jugés par run-speed-locks.sh, partie « cadre » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. coutMax : normal − sans animations. reduitMax : sans animations, jugé si le témoin est sous le sien. normalMax : avec animations, jugé comme reduitMax, là où l'écart des deux varie trop d'un passage à l'autre pour être jugé. seulAvecAnimations : le bouton n’existe qu’avec elles, normalMax seul le juge. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
-+    "_lire": "Les plafonds en ms des gestes de la fiche ouverte depuis l'Historique et du filtre « Non vus » de Films (les autres gestes de cette partie attendent leur mesure) (5-DEUX-VERROUS-CONTROLE-F1 ; la fenêtre 6 seule écrit ce fichier). Médiane de 3 passages, du geste à ce qu'il change à l'écran (gestures-f6/measure-suite-4.cjs, après gestures-f6/semer.cjs). Jugés par run-speed-locks.sh, partie « cadre » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. coutMax : normal − sans animations. reduitMax : sans animations, jugé si le témoin est sous le sien. normalMax : avec animations, jugé comme reduitMax, là où l'écart des deux varie trop d'un passage à l'autre pour être jugé. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
-     "temoin": {
-         "nom": "Réglages, ouvrir la page générale depuis le sommaire, sans animations, que cette série ne touche pas",
-         "ecran": "reglages-page",
-@@ -9,171 +9,6 @@
-         "mesure_du": "exe e64a836cb8, 2026-12-23 14:11 : normal 37 (26–41), sans animations 33 (32–39)"
-     },
-     "verrous": [
--        {
--            "nom": "Accueil, mettre la vitrine en pause",
--            "ligne": 20,
--            "ecran": "vitrine-pause",
--            "tour": 2,
--            "mesure": "contenu",
--            "normalMax": 26,
--            "seulAvecAnimations": true,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 6 (5–6), absent sans animations",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026). Ce bouton n’existe qu’avec les animations : normalMax seul le juge"
--        },
--        {
--            "nom": "Accueil, passer au titre suivant de la vitrine avec la flèche",
--            "ligne": 20,
--            "ecran": "vitrine-fleche",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 30,
--            "reduitMax": 27,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 17 (16–23), sans animations 7 (5–8)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Accueil, choisir un titre de la vitrine par son point",
--            "ligne": 20,
--            "ecran": "vitrine-point",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 33,
--            "reduitMax": 25,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 18 (18–19), sans animations 5 (5–9)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Accueil, faire repartir la vitrine",
--            "ligne": 20,
--            "ecran": "vitrine-reprendre",
--            "tour": 2,
--            "mesure": "contenu",
--            "normalMax": 25,
--            "seulAvecAnimations": true,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 5 (4–6), absent sans animations",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026). Ce bouton n’existe qu’avec les animations : normalMax seul le juge"
--        },
--        {
--            "nom": "Accueil, avancer dans une rangée avec sa flèche",
--            "ligne": 22,
--            "ecran": "rangee-droite",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 26,
--            "reduitMax": 36,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 22 (17–22), sans animations 16 (16–28)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Accueil, avancer dans une rangée avec sa flèche, tout affiché",
--            "ligne": 22,
--            "ecran": "rangee-droite",
--            "tour": 2,
--            "mesure": "complet",
--            "coutMax": 22,
--            "reduitMax": 607,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 522 (518–524), sans animations 520 (519–520)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Accueil, reculer dans une rangée avec sa flèche",
--            "ligne": 22,
--            "ecran": "rangee-gauche",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 38,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 18 (18–19), sans animations 18 (17–26)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Accueil, reculer dans une rangée avec sa flèche, tout affiché",
--            "ligne": 22,
--            "ecran": "rangee-gauche",
--            "tour": 2,
--            "mesure": "complet",
--            "coutMax": 20,
--            "reduitMax": 607,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 519 (518–519), sans animations 520 (518–522)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Barre du haut, cliquer sur Films, l’onglet s’allume",
--            "ligne": 8,
--            "ecran": "onglet-movies",
--            "tour": 1,
--            "mesure": "contenu",
--            "coutMax": 34,
--            "reduitMax": 100,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 94 (90–111), sans animations 80 (79–93)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Barre du haut, cliquer sur Séries, l’onglet s’allume",
--            "ligne": 8,
--            "ecran": "onglet-series",
--            "tour": 1,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 119,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 97 (86–100), sans animations 99 (91–108)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Barre du haut, cliquer sur Direct, l’onglet s’allume",
--            "ligne": 8,
--            "ecran": "onglet-live",
--            "tour": 1,
--            "mesure": "contenu",
--            "reduitMax": 91,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 77 (63–101), sans animations 71 (61–71)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; normalMax à la place de coutMax 26, qui tombait pour rien dans 26 tirages sur 100 de ces passages",
--            "normalMax": 101
--        },
--        {
--            "nom": "Barre du haut, cliquer sur Favoris, l’onglet s’allume",
--            "ligne": 8,
--            "ecran": "onglet-favorites",
--            "tour": 1,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 52,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 27 (27–45), sans animations 32 (30–32)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Barre du haut, cliquer sur Téléchargements, l’onglet s’allume",
--            "ligne": 8,
--            "ecran": "onglet-downloads",
--            "tour": 1,
--            "mesure": "contenu",
--            "coutMax": 23,
--            "reduitMax": 41,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 24 (21–33), sans animations 21 (21–26)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Barre du haut, cliquer sur Historique, l’onglet s’allume",
--            "ligne": 8,
--            "ecran": "onglet-history",
--            "tour": 1,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 34,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 14 (12–17), sans animations 14 (11–14)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Barre du haut, cliquer sur Comptes, l’onglet s’allume",
--            "ligne": 8,
--            "ecran": "onglet-accounts",
--            "tour": 1,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 38,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 18 (16–20), sans animations 18 (13–19)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
-         {
-             "nom": "Historique, ouvrir la fiche d’un film",
-             "ligne": 119,
-@@ -185,28 +20,6 @@
-             "mesure_du": "exe cbb7d011a6, le 24 déc. 2026 à 04:17, le rejeu des verrous : normal 44 (39–49), sans animations 40 (37–55). Avant, exe e64a836cb8, 2026-12-23 14:11 : normal 102 (99–113), sans animations 81 (78–105)",
-             "raison": "24 déc. 2026 : baissé de 101 à 60, et le coût des fondus de 41 à 24, à la mesure plus 20 ms : la fiche n'attend plus son éclair gris (5-HISTORIQUE-FAVORIS-FICHE-GRISE-F3, ea078334aa). 23 déc. 2026 : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386)"
-         },
--        {
--            "nom": "Films, élargir la colonne des catégories d’un cran",
--            "ligne": 14,
--            "ecran": "colonne-elargir",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 23,
--            "reduitMax": 24,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 7 (7–8), sans animations 4 (2–6)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Films, resserrer la colonne des catégories d’un cran",
--            "ligne": 14,
--            "ecran": "colonne-resserrer",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 24,
--            "reduitMax": 22,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 6 (6–6), sans animations 2 (2–3)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
-         {
-             "nom": "Films, marquer un film vu, « Non vus » choisi et la liste descendue",
-             "ligne": 37,
-@@ -250,204 +63,6 @@
-             "reduitMax": 114,
-             "mesure_du": "exe cbb7d011a6, 2026-12-24 04:17 : sans animations 94 (79–100). Avant : exe e64a836cb8, 2026-12-23 14:11 : normal 155 (150–156), sans animations 158 (147–173)",
-             "raison": "baissé le 24 déc. 2026, 184 → 114 : 94 plus 20 ms (Hugo, 24 déc. 2026 à 15:40). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Mauvaise fiche ?, ouvrir la fenêtre, la recherche prête",
--            "ligne": 59,
--            "ecran": "mauvaise-fiche-ouvrir",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 42,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 18 (18–21), sans animations 22 (18–22)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Mauvaise fiche ?, choisir un autre titre proposé",
--            "ligne": 59,
--            "ecran": "mauvaise-fiche-choisir",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 22,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 2 (1–2), sans animations 2 (2–3)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Mauvaise fiche ?, taper un titre, la recherche part",
--            "ligne": 59,
--            "ecran": "mauvaise-fiche-chercher",
--            "tour": 1,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 24,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 3 (3–3), sans animations 4 (4–4)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Mauvaise fiche ?, revenir à « Automatique »",
--            "ligne": 59,
--            "ecran": "mauvaise-fiche-mode",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 27,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 4 (4–5), sans animations 7 (5–8)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Mauvaise fiche ?, enregistrer, la fenêtre se ferme",
--            "ligne": 59,
--            "ecran": "mauvaise-fiche-enregistrer",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 28,
--            "reduitMax": 49,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 37 (31–47), sans animations 29 (19–30)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Playlists M3U, ouvrir le menu du tri de la page",
--            "ligne": 133,
--            "ecran": "sources-trier-ouvrir",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 26,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 5 (4–5), sans animations 6 (5–6)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Playlists M3U, changer le tri de la page",
--            "ligne": 133,
--            "ecran": "sources-trier",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 24,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 3 (3–3), sans animations 4 (4–6)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Playlists M3U, ouvrir une source de 10 000 chaînes, ses tuiles",
--            "ligne": 80,
--            "ecran": "m3u-ouvrir",
--            "tour": 2,
--            "mesure": "contenu",
--            "reduitMax": 277,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 260 (227–280), sans animations 232 (225–277)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; reduitMax relevé de 271 à 277, un temps déjà vu sur ce même exe ; normalMax à la place de coutMax 48, qui tombait pour rien dans 7 tirages sur 100 de ces passages",
--            "normalMax": 303
--        },
--        {
--            "nom": "Playlists M3U, ouvrir les groupes, 100 groupes, la 1re fois",
--            "ligne": 80,
--            "ecran": "m3u-groupes-ouvrir",
--            "tour": 1,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 301,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 200 (193–230), sans animations 258 (235–271)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Playlists M3U, ouvrir les groupes, 100 groupes",
--            "ligne": 80,
--            "ecran": "m3u-groupes-ouvrir",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 250,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 192 (172–199), sans animations 214 (211–221)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Playlists M3U, choisir un groupe",
--            "ligne": 80,
--            "ecran": "m3u-groupe-choisir",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 32,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 11 (11–13), sans animations 12 (12–19)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Playlists M3U, ouvrir la gestion des groupes, 100 groupes",
--            "ligne": 81,
--            "ecran": "m3u-gerer-ouvrir",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 39,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 15 (14–16), sans animations 19 (18–20)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Playlists M3U, cocher un groupe dans la gestion",
--            "ligne": 81,
--            "ecran": "m3u-gerer-cocher",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 22,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 2 (2–2), sans animations 2 (2–3)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Playlists M3U, chercher un groupe dans la gestion",
--            "ligne": 81,
--            "ecran": "m3u-gerer-chercher",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 21,
--            "reduitMax": 27,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 8 (5–9), sans animations 7 (6–8)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Playlists M3U, effacer la recherche dans la gestion",
--            "ligne": 81,
--            "ecran": "m3u-gerer-chercher-vider",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 27,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 6 (6–7), sans animations 7 (6–7)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Playlists M3U, enregistrer la gestion, elle se ferme",
--            "ligne": 81,
--            "ecran": "m3u-gerer-enregistrer",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 71,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 33 (29–55), sans animations 51 (51–55)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Playlists M3U, replier la colonne des groupes",
--            "ligne": 80,
--            "ecran": "m3u-plier",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 29,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 5 (5–6), sans animations 9 (8–10)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
--        },
--        {
--            "nom": "Playlists M3U, rouvrir la colonne des groupes",
--            "ligne": 80,
--            "ecran": "m3u-deplier",
--            "tour": 2,
--            "mesure": "contenu",
--            "coutMax": 20,
--            "reduitMax": 29,
--            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 5 (5–9), sans animations 9 (8–11)",
--            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
-         }
-     ]
- }
-diff --git a/tools/aurora-speed/check-speed-locks.mjs b/tools/aurora-speed/check-speed-locks.mjs
-index 9bd50135..36039475 100644
---- a/tools/aurora-speed/check-speed-locks.mjs
-+++ b/tools/aurora-speed/check-speed-locks.mjs
-@@ -10,8 +10,6 @@
- //   - calme { temoinMax, reduitMax }: a tighter ceiling without animations, judged only when the witness is at or under
- //     temoinMax — a quiet machine. The launch needs both: 404 ms on a quiet machine (witness 23), 527-536 ms under the
- //     other windows' load (witness 32-34), so one ceiling is either too loose to see a slip or falls on load alone.
--//   - seulAvecAnimations: a button drawn only with the animations (the hero's pause and play, window 1, 24 Dec 2026): the reduced series
--//     has nothing to read, normalMax alone judges it. Without that word on the lock, a side that saw nothing still makes it fall.
- // Every window keeps its own ceilings-<window>.json (never the same file); a ceiling is raised only with a written reason.
- // Usage: node tools/aurora-speed/check-speed-locks.mjs <normal dir> <reduced dir> [ceilings-*.json …]
- // The window measured (measure.cjs's « vue », window 4, 15 Dec 2026, 3R-VERROUS-TOMBES-12DEC-F5): printed first; when the passes
-@@ -171,10 +169,7 @@ export function judge(normalPasses, reducedPasses, ceilings) {
-         const n = stat(normalPasses, lock);
-         const r = stat(reducedPasses, lock);
-         const faults = [];
--        const oneSide = lock.seulAvecAnimations === true;
--        if (!n || (!r && !oneSide)) faults.push('rien mesuré');
--        else if (oneSide && typeof lock.normalMax !== 'number')
--            faults.push('aucun plafond à juger');
-+        if (!n || !r) faults.push('rien mesuré');
-         const cost = n && r ? n.med - r.med : null;
-         const mismatch = sheetMismatch(
-             sheetSeen([...normalPasses, ...reducedPasses], lock).state,
-diff --git a/tools/aurora-speed/check-speed-locks.test.mjs b/tools/aurora-speed/check-speed-locks.test.mjs
-index 9d7137f3..9f0bdce1 100644
---- a/tools/aurora-speed/check-speed-locks.test.mjs
-+++ b/tools/aurora-speed/check-speed-locks.test.mjs
-@@ -282,57 +282,6 @@ test('a pass that saw nothing makes its lock fall', () => {
-     assert.deepEqual(r.rows[0].faults, ['rien mesuré']);
- });
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.html
+index f72440cb..221e9fd8 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.html
+@@ -9,7 +9,7 @@
+             <a
+                 class="bottom-tab"
+                 [attr.data-test-id]="'bottom-tab-' + tab.key"
+-                [class.is-active]="litTab() === tab.key && !tab.disabled"
++                [class.is-active]="isActive"
+                 [class.is-disabled]="tab.disabled"
+                 [attr.aria-current]="isActive ? 'page' : null"
+                 [attr.aria-disabled]="tab.disabled ? 'true' : null"
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.spec.ts
+index c2137225..7611f3f8 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.spec.ts
+@@ -187,21 +187,6 @@ describe('WorkspaceShellBottomBarComponent', () => {
+         ).toHaveLength(1);
+     });
  
--test('a button drawn only with the animations is judged on them alone, and only when its lock says so', () => {
--    const pass = (pause, witness = 30) => ({
--        etapes: [
--            { ecran: 'temoin', tour: 2, contenu: witness },
--            { ecran: 'pause', tour: 2, ...pause },
--        ],
+-    // 5-ONGLET-S-ALLUME-AU-CLIC-F1
+-    it('lights the tab just touched alone, before its page is there', () => {
+-        onDevice(true);
+-        const fixture = render(TOP_TABS, 'movies');
+-        const host: HTMLElement = fixture.nativeElement;
+-        const keys = (selector: string) =>
+-            [...host.querySelectorAll<HTMLElement>(selector)].map(
+-                (link) => link.dataset['testId']
+-            );
+-        fixture.componentRef.setInput('openingTab', 'series');
+-        fixture.detectChanges();
+-        expect(keys('a.is-active')).toEqual(['bottom-tab-series']);
+-        expect(keys('a[aria-current]')).toEqual(['bottom-tab-movies']);
 -    });
--    const three = (p) => [p, p, p];
--    const absent = three(pass({ absent: true, passe: 'absent' }));
--    const lock = {
--        nom: 'pause',
--        ecran: 'pause',
--        tour: 2,
--        mesure: 'contenu',
--        normalMax: 26,
--        seulAvecAnimations: true,
--    };
--    const faults = (normal, plus = {}, reduced = absent) =>
--        judge(normal, reduced, {
--            temoin: {
--                ecran: 'temoin',
--                tour: 2,
--                mesure: 'contenu',
--                reduitMax: 53,
--            },
--            verrous: [{ ...lock, ...plus }],
--        }).rows[0].faults;
--    assert.deepEqual(faults(three(pass({ contenu: 26 }))), []);
--    assert.deepEqual(faults(three(pass({ contenu: 27 }))), ['normal 27 > 26']);
--    // Gone with the animations too: the button is lost, not spared
--    assert.deepEqual(faults(absent), ['rien mesuré']);
--    // The word is what spares the other side, and it needs its ceiling
--    assert.deepEqual(
--        faults(three(pass({ contenu: 5 })), { seulAvecAnimations: undefined }),
--        ['rien mesuré']
--    );
--    assert.deepEqual(
--        faults(three(pass({ contenu: 5 })), { normalMax: undefined }),
--        ['aucun plafond à juger']
--    );
--    // Under load, no absolute ceiling is judged, this one neither
--    assert.deepEqual(
--        faults(
--            three(pass({ contenu: 90 })),
--            {},
--            three(pass({ absent: true }, 80))
--        ),
--        []
--    );
--});
 -
- test('the launch has no step: its measures are read from each pass’s demarrage', () => {
-     const passes = [835, 812, 860].map((ms) => ({
-         demarrage: { premierRegard: 370, accueilContenu: ms },
+     it("opens a screen on a tap, as the top bar's tab does", () => {
+         onDevice(true);
+         const fixture = render(TOP_TABS, 'home');
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.ts
+index bca8a452..ff5e110d 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.ts
+@@ -39,9 +39,6 @@ export const BOTTOM_TAB_KEYS: readonly WorkspaceBarTabKey[] = [
+ export class WorkspaceShellBottomBarComponent {
+     readonly tabs = input<WorkspaceBarTab[]>([]);
+     readonly activeTab = input<WorkspaceBarTabKey | null>(null);
+-    /** The tab just touched, its page on the way: lit at once. */
+-    readonly openingTab = input<WorkspaceBarTabKey | null>(null);
+-    readonly litTab = computed(() => this.openingTab() ?? this.activeTab());
+     readonly tabSelected = output<WorkspaceBarTabKey>();
+ 
+     readonly phone = touchPhone();
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html
+index e829eff6..6e5a6ae5 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html
+@@ -94,14 +94,13 @@
+                  keyboard list (18 Dec 2026 at 23:19) left it for good. -->
+             @for (tab of panelTabs(); track tab.key) {
+                 @let isActive = activeTab() === tab.key && !tab.disabled;
+-                @let isLit = litTab() === tab.key && !tab.disabled;
+                 <a
+                     class="rail-more-link"
+                     [appRailTabAhead]="
+                         tab.disabled || isActive ? null : tab.key
+                     "
+                     [attr.data-test-id]="'rail-more-tab-' + tab.key"
+-                    [class.is-active]="isLit"
++                    [class.is-active]="isActive"
+                     [class.is-disabled]="tab.disabled"
+                     [attr.aria-current]="isActive ? 'page' : null"
+                     [attr.aria-disabled]="tab.disabled ? 'true' : null"
+@@ -143,7 +142,7 @@
+             class="bar-round rail-star"
+             [attr.href]="hrefOf(tab)"
+             (click)="onTabClick(tab, $event)"
+-            [class.is-active]="starLit()"
++            [class.is-active]="starActive()"
+             [attr.aria-current]="starActive() ? 'page' : null"
+             [matTooltip]="
+                 'WORKSPACE.SHELL.BAR.FAVORITES_AND_HISTORY' | translate
+@@ -169,7 +168,7 @@
+                     ? '/workspace/settings/backup'
+                     : '/workspace/settings'
+             "
+-            [class.is-active]="isSettingsRoute() && openingTab() === null"
++            [class.is-active]="isSettingsRoute()"
+             [matTooltip]="
+                 (backupStopped()
+                     ? 'WORKSPACE.SHELL.BAR.SETTINGS_BACKUP_STOPPED'
+@@ -204,14 +203,13 @@
+      nothing. -->
+ <ng-template #barTab let-tab let-id="id">
+     @let isActive = activeTab() === tab.key && !tab.disabled;
+-    @let isLit = litTab() === tab.key && !tab.disabled;
+     <a
+         class="bar-tab"
+         [appRailTabAhead]="tab.disabled || isActive ? null : tab.key"
+         [attr.id]="id ?? null"
+         [attr.data-rail-key]="tab.key"
+         [attr.data-test-id]="'bar-tab-' + tab.key"
+-        [class.is-active]="isLit"
++        [class.is-active]="isActive"
+         [class.is-disabled]="tab.disabled"
+         [class.is-overflowing]="overflowKeys().has(tab.key)"
+         [attr.aria-current]="isActive ? 'page' : null"
+@@ -219,7 +217,7 @@
+         [attr.href]="hrefOf(tab)"
+         (click)="onTabClick(tab, $event)"
+     >
+-        @if (isLit) {
++        @if (isActive) {
+             <span class="bar-pastille" aria-hidden="true"></span>
+         }
+         {{ tab.label }}
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts
+index 7cbd0a03..53f2ad86 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts
+@@ -81,10 +81,6 @@ export class WorkspaceShellRailComponent {
+     readonly overShowcase = input(false);
+     readonly tabs = input<WorkspaceBarTab[]>([]);
+     readonly activeTab = input<WorkspaceBarTabKey | null>(null);
+-    /** The tab just clicked, its page on the way (`WorkspaceBarService`). */
+-    readonly openingTab = input<WorkspaceBarTabKey | null>(null);
+-    /** The one tab lit: the one clicked, then the open screen's. */
+-    readonly litTab = computed(() => this.openingTab() ?? this.activeTab());
+     /** The account's pages without a tab, listed under "More". */
+     readonly moreLinks = input<PortalRailLink[]>([]);
+     readonly downloadsCount = input(0);
+@@ -183,16 +179,11 @@ export class WorkspaceShellRailComponent {
+                 (tab) => tab.key === 'favorites' && tab.disabled !== true
+             ) ?? null
+     );
+-    /** Favoris or Historique is open. */
++    /** Favoris or Historique is open: the star is lit. */
+     readonly starActive = computed(() => {
+         const active = this.activeTab();
+         return active !== null && STAR_TAB_KEYS.includes(active);
+     });
+-    /** The star is lit: one of them is open, or just clicked. */
+-    readonly starLit = computed(() => {
+-        const lit = this.litTab();
+-        return lit !== null && STAR_TAB_KEYS.includes(lit);
+-    });
+     /** Its id, which the bar's nav owns (`aria-owns`). */
+     readonly pinnedTabId = 'rail-pinned-tab';
+     /** The screens "More" always lists (« Playlists M3U »). */
+@@ -233,11 +224,11 @@ export class WorkspaceShellRailComponent {
+     /** The open screen sits under "More": the button shows it as open. */
+     readonly moreHasActive = computed(() => {
+         this.navigationTick();
+-        const lit = this.litTab();
++        const active = this.activeTab();
+         if (
+-            lit &&
+-            (this.overflowKeys().has(lit) ||
+-                this.moreTabs().some((tab) => tab.key === lit))
++            active &&
++            (this.overflowKeys().has(active) ||
++                this.moreTabs().some((tab) => tab.key === active))
+         ) {
+             return true;
+         }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts
+index 5ae34f04..d9554a3d 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts
+@@ -193,40 +193,6 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
+         );
+     });
+ 
+-    // 5-ONGLET-S-ALLUME-AU-CLIC-F1: the tab clicked is lit before its page is
+-    // there, for the eye alone — `aria-current` says the page really open.
+-    it('lights the tab just clicked alone, its page still on the way', async () => {
+-        await render();
+-        fixture.componentRef.setInput('openingTab', 'home');
+-        fixture.detectChanges();
+-        const lit = () =>
+-            [...element().querySelectorAll<HTMLElement>('.is-active')].map(
+-                (link) => link.dataset['testId']
+-            );
+-        expect(lit()).toEqual(['bar-tab-home']);
+-        expect(tab('home').querySelector('.bar-pastille')).not.toBeNull();
+-        expect(tab('favorites').querySelector('.bar-pastille')).toBeNull();
+-        expect(tab('home').hasAttribute('aria-current')).toBe(false);
+-        expect(tab('favorites').getAttribute('aria-current')).toBe('page');
+-
+-        // From the Settings, their wheel goes out with the click too.
+-        fixture.componentRef.setInput('isSettingsRoute', true);
+-        fixture.detectChanges();
+-        expect(lit()).toEqual(['bar-tab-home']);
+-
+-        // Under « ⋯ », its button is lit with it.
+-        FakeIntersectionObserver.last().report({ home: 0 });
+-        fixture.detectChanges();
+-        expect(more().classList).toContain('is-active');
+-
+-        // The page never came: the open one has the light again.
+-        fixture.componentRef.setInput('isSettingsRoute', false);
+-        fixture.componentRef.setInput('openingTab', null);
+-        fixture.detectChanges();
+-        expect(tab('favorites').classList).toContain('is-active');
+-        expect(more().classList).not.toContain('is-active');
+-    });
+-
+     // No tab of the real bar has a query any more (C125 took the recordings'
+     // `filter=recording`); one that has keeps it in its link.
+     it('writes a tab’s query into its link', async () => {
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts
+index ac31b1ec..c473c51c 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts
+@@ -56,12 +56,6 @@ describe('WorkspaceBarService', () => {
+     const runtime = { supportsDownloads: true, isElectron: false };
+     let sourcesView: SourcesViewStateService;
+ 
+-    /** A click on a tab, its light drawn: its page starts to open. */
+-    function open(key: WorkspaceBarTabKey): void {
+-        service.open(key);
+-        jest.advanceTimersByTime(50);
+-    }
+-
+     function guideAction(active: boolean, disabled = false) {
+         const run = jest.fn();
+         shortcut.set({
+@@ -76,10 +70,7 @@ describe('WorkspaceBarService', () => {
+         return run;
+     }
+ 
+-    afterEach(() => jest.useRealTimers());
+-
+     beforeEach(() => {
+-        jest.useFakeTimers();
+         localStorage.clear();
+         url.set('/workspace/dashboard');
+         context.set(XTREAM);
+@@ -280,124 +271,17 @@ describe('WorkspaceBarService', () => {
+     });
+ 
+     it('opens a screen by its path and query', () => {
+-        open('downloads');
++        service.open('downloads');
+         expect(navigate).toHaveBeenCalledWith(['/workspace/downloads'], {
+             queryParams: undefined,
+         });
+-        open('movies');
++        service.open('movies');
+         expect(navigate).toHaveBeenLastCalledWith(
+             ['/workspace', 'xtreams', 'p1', 'vod'],
+             { queryParams: undefined }
+         );
+     });
+ 
+-    // 5-ONGLET-S-ALLUME-AU-CLIC-F1: a page is built in one go, up to 100 ms,
+-    // and the tab lit with it, in the same frame.
+-    describe('lights the tab clicked before its page is built', () => {
+-        /** Where the page of each navigation stands: ended by the test. */
+-        let ends: ((done: boolean) => void)[];
+-
+-        beforeEach(() => {
+-            ends = [];
+-            navigate.mockImplementation(
+-                () => new Promise<boolean>((resolve) => ends.push(resolve))
+-            );
+-        });
+-
+-        /** The page of the n-th navigation is there, or refused. */
+-        async function end(index: number, done = true): Promise<void> {
+-            ends[index](done);
+-            await Promise.resolve();
+-            await Promise.resolve();
+-            await Promise.resolve();
+-        }
+-
+-        it('at once, and opens the page only once that is drawn', async () => {
+-            const drawn: string[] = [];
+-            window.requestAnimationFrame(() => {
+-                drawn.push(`frame, ${navigate.mock.calls.length} page`);
+-            });
+-            service.open('movies');
+-            expect(service.openingTab()).toBe('movies');
+-            expect(service.activeTab()).toBe('home');
+-            expect(navigate).not.toHaveBeenCalled();
+-
+-            jest.advanceTimersByTime(50);
+-            expect(drawn).toEqual(['frame, 0 page']);
+-            expect(navigate).toHaveBeenCalledTimes(1);
+-            expect(service.openingTab()).toBe('movies');
+-
+-            url.set('/workspace/xtreams/p1/vod');
+-            await end(0);
+-            expect(service.openingTab()).toBeNull();
+-            expect(service.activeTab()).toBe('movies');
+-        });
+-
+-        it('never inside the frame itself, which would hold its drawing', () => {
+-            const frames: FrameRequestCallback[] = [];
+-            const request = jest
+-                .spyOn(window, 'requestAnimationFrame')
+-                .mockImplementation((run) => frames.push(run));
+-            service.open('movies');
+-            frames[0](0);
+-            expect(navigate).not.toHaveBeenCalled();
+-            jest.advanceTimersByTime(1);
+-            expect(navigate).toHaveBeenCalledTimes(1);
+-            // The late way out is off: one page, not two.
+-            jest.advanceTimersByTime(500);
+-            expect(navigate).toHaveBeenCalledTimes(1);
+-            request.mockRestore();
+-        });
+-
+-        it('opens the page all the same when no frame is ever drawn', () => {
+-            const request = jest
+-                .spyOn(window, 'requestAnimationFrame')
+-                .mockImplementation(() => 1);
+-            service.open('movies');
+-            jest.advanceTimersByTime(99);
+-            expect(navigate).not.toHaveBeenCalled();
+-            jest.advanceTimersByTime(1);
+-            expect(navigate).toHaveBeenCalledTimes(1);
+-            request.mockRestore();
+-        });
+-
+-        it('gives the light back when the page never comes', async () => {
+-            open('movies');
+-            await end(0, false);
+-            expect(service.openingTab()).toBeNull();
+-            expect(service.activeTab()).toBe('home');
+-        });
+-
+-        it('keeps the light on the last tab clicked', async () => {
+-            service.open('movies');
+-            open('series');
+-            // Films had not started: it never does.
+-            expect(navigate).toHaveBeenCalledTimes(1);
+-            expect(navigate.mock.calls[0][0]).toContain('series');
+-
+-            // Séries under way, Direct clicked: Séries ending takes nothing.
+-            open('live');
+-            await end(0, false);
+-            expect(service.openingTab()).toBe('live');
+-            await end(1);
+-            expect(service.openingTab()).toBeNull();
+-        });
+-
+-        it('waits for nothing on the tab already open', () => {
+-            url.set('/workspace/xtreams/p1/vod/12');
+-            service.open('movies');
+-            expect(service.openingTab()).toBeNull();
+-            expect(navigate).toHaveBeenCalledTimes(1);
+-        });
+-
+-        it('opens nothing once the bar is gone', () => {
+-            service.open('movies');
+-            TestBed.resetTestingModule();
+-            jest.advanceTimersByTime(500);
+-            expect(navigate).not.toHaveBeenCalled();
+-        });
+-    });
+-
+     // Idea 106: « tu es loin dans la liste des films, tu recliques sur
+     // « Films » : la page remonte tout en haut ».
+     it.each<[string, string, WorkspaceBarTabKey, boolean]>([
+@@ -412,7 +296,7 @@ describe('WorkspaceBarService', () => {
+     ])('brings the page of its own tab to the top: %s', (_, path, key, top) => {
+         url.set(path);
+         back.set(backTarget(true));
+-        open(key);
++        service.open(key);
+         expect(toTop).toHaveBeenCalledTimes(top ? 1 : 0);
+         // The router still hears each click (`setupListOnSameTab`).
+         expect(navigate).toHaveBeenCalledTimes(1);
+@@ -421,7 +305,7 @@ describe('WorkspaceBarService', () => {
+     it('leaves the list where it was under a title opened in its place', () => {
+         url.set('/workspace/global-recent');
+         back.set(backTarget(false));
+-        open('history');
++        service.open('history');
+         expect(toTop).not.toHaveBeenCalled();
+         expect(navigate).toHaveBeenCalledTimes(1);
+     });
+@@ -438,13 +322,13 @@ describe('WorkspaceBarService', () => {
+             'live',
+             'downloads',
+         ]);
+-        open('home');
+-        open('movies');
+-        open('live');
+-        open('accounts');
+-        open('m3u');
++        service.open('home');
++        service.open('movies');
++        service.open('live');
++        service.open('accounts');
++        service.open('m3u');
+         expect(navigate).not.toHaveBeenCalled();
+-        open('downloads');
++        service.open('downloads');
+         expect(navigate).toHaveBeenCalledTimes(1);
+         expect(navigate).toHaveBeenCalledWith(['/workspace/downloads'], {
+             queryParams: undefined,
+@@ -453,12 +337,12 @@ describe('WorkspaceBarService', () => {
+ 
+     it('takes the guide away with the live tab, and leaves a closed one', () => {
+         url.set('/workspace/xtreams/p1/live');
+-        const shown = guideAction(true);
+-        open('live');
+-        expect(shown).toHaveBeenCalledTimes(1);
++        const open = guideAction(true);
++        service.open('live');
++        expect(open).toHaveBeenCalledTimes(1);
+ 
+         const closed = guideAction(false);
+-        open('live');
++        service.open('live');
+         expect(closed).not.toHaveBeenCalled();
+         expect(navigate).not.toHaveBeenCalled();
+     });
+@@ -466,7 +350,7 @@ describe('WorkspaceBarService', () => {
+     it('never runs a disabled guide', () => {
+         url.set('/workspace/xtreams/p1/live');
+         const run = guideAction(true, true);
+-        open('live');
++        service.open('live');
+         expect(run).not.toHaveBeenCalled();
+         expect(navigate).not.toHaveBeenCalled();
+     });
+@@ -474,7 +358,7 @@ describe('WorkspaceBarService', () => {
+     it('opens the live page from elsewhere with the live tab', () => {
+         url.set('/workspace/xtreams/p1/vod');
+         guideAction(false);
+-        open('live');
++        service.open('live');
+         expect(navigate).toHaveBeenCalledWith(
+             ['/workspace', 'xtreams', 'p1', 'live'],
+             { queryParams: undefined }
+@@ -482,9 +366,9 @@ describe('WorkspaceBarService', () => {
+     });
+ 
+     it('sets the Sources type for "Playlists M3U", and clears it for "Comptes"', () => {
+-        open('m3u');
++        service.open('m3u');
+         expect(sourcesView.type()).toBe('m3u');
+-        open('accounts');
++        service.open('accounts');
+         expect(sourcesView.type()).toBe('all');
+         expect(navigate).toHaveBeenCalledTimes(2);
+     });
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
+index 15e69dc4..b472039b 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
+@@ -1,11 +1,4 @@
+-import {
+-    computed,
+-    DestroyRef,
+-    effect,
+-    inject,
+-    Injectable,
+-    signal,
+-} from '@angular/core';
++import { computed, effect, inject, Injectable, signal } from '@angular/core';
+ import { Router } from '@angular/router';
+ import { TranslateService } from '@ngx-translate/core';
+ import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+@@ -34,7 +27,6 @@ import {
+     WorkspaceBarTabKey,
+     WorkspaceBarTabsInput,
+ } from './helpers/workspace-bar-tabs';
+-import { onceDrawn } from './helpers/once-drawn';
+ import { touchPhone } from './helpers/touch-phone';
+ import { GUIDE_ACTION_IDS } from './helpers/workspace-shell-constants';
+ import { BOTTOM_TAB_KEYS } from '../components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component';
+@@ -107,7 +99,6 @@ export class WorkspaceBarService {
+     });
+ 
+     constructor() {
+-        inject(DestroyRef).onDestroy(() => this.callOffOpening?.());
+         // The next start draws this bar before the settings are read (C588 B,
+         // `app-startup-status`); it leaves out what only « ⋯ » lists.
+         effect(() =>
+@@ -132,16 +123,6 @@ export class WorkspaceBarService {
+         });
+     });
+ 
+-    /**
+-     * The tab just clicked, until its page is there: the bars light it at
+-     * once. Its page takes up to 100 ms to build, in one go, and the tab lit
+-     * with it, in the same frame: the click seemed unheard all that time
+-     * (5-ONGLET-S-ALLUME-AU-CLIC-F1). For the eye alone: `aria-current` and
+-     * the bar's own rules follow `activeTab`, the page really open.
+-     */
+-    readonly openingTab = signal<WorkspaceBarTabKey | null>(null);
+-    private callOffOpening: (() => void) | null = null;
+-
+     /**
+      * The "Back" pill under the bar: a page's own Back always; the generic
+      * history one only off the bar's screens, as the old Aurora showed it
+@@ -305,41 +286,9 @@ export class WorkspaceBarService {
+             this.scrollMemory.toTop();
+         }
+ 
+-        this.lightThenGo(key, () =>
+-            this.router.navigate([...tab.path], {
+-                queryParams: tab.queryParams,
+-            })
+-        );
+-    }
+-
+-    /**
+-     * Lights the tab, lets that be drawn, then opens its page. The tab of the
+-     * screen already open goes at once: nothing to light. The last click wins
+-     * over one whose page has not started yet; a page that never comes (a
+-     * refused leave, a failure) gives the light back to the one on show.
+-     */
+-    private lightThenGo(
+-        key: WorkspaceBarTabKey,
+-        go: () => Promise<boolean>
+-    ): void {
+-        this.callOffOpening?.();
+-        this.callOffOpening = null;
+-        if (this.activeTab() === key) {
+-            this.openingTab.set(null);
+-            void go();
+-            return;
+-        }
+-        this.openingTab.set(key);
+-        const callOff = onceDrawn(window, () => {
+-            void go().finally(() => {
+-                // Another tab clicked meanwhile has the light.
+-                if (this.callOffOpening === callOff) {
+-                    this.callOffOpening = null;
+-                    this.openingTab.set(null);
+-                }
+-            });
++        void this.router.navigate([...tab.path], {
++            queryParams: tab.queryParams,
+         });
+-        this.callOffOpening = callOff;
+     }
+ 
+     /**
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
+index 530271a9..85b9236e 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
+@@ -47,7 +47,6 @@
+         [overShowcase]="barOverShowcase()"
+         [tabs]="bar.tabs()"
+         [activeTab]="bar.activeTab()"
+-        [openingTab]="bar.openingTab()"
+         [moreLinks]="bar.moreLinks()"
+         [downloadsCount]="facade.activeDownloadsCount()"
+         [isSettingsRoute]="facade.isSettingsRoute()"
+@@ -182,7 +181,6 @@
+             [attr.inert]="drawerOpen && !categoryPage ? '' : null"
+             [tabs]="bar.tabs()"
+             [activeTab]="bar.activeTab()"
+-            [openingTab]="bar.openingTab()"
+             (tabSelected)="contextDrawer.close(); bar.open($event)"
+         />
+     }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
+index 61f8adff..583cfec9 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
+@@ -63,7 +63,6 @@ class MockWorkspaceShellRailComponent {
+     readonly overShowcase = input(false);
+     readonly tabs = input<unknown[]>([]);
+     readonly activeTab = input<string | null>(null);
+-    readonly openingTab = input<string | null>(null);
+     readonly moreLinks = input<unknown[]>([]);
+     readonly downloadsCount = input(0);
+     readonly isSettingsRoute = input(false);
+@@ -184,14 +183,12 @@ class MockWorkspaceShellImportOverlayComponent {}
+ class MockWorkspaceShellBottomBarComponent {
+     readonly tabs = input<unknown[]>([]);
+     readonly activeTab = input<string | null>(null);
+-    readonly openingTab = input<string | null>(null);
+     readonly tabSelected = output<string>();
+ }
+ 
+ class MockWorkspaceBarService {
+     readonly tabs = signal([]);
+     readonly activeTab = signal(null);
+-    readonly openingTab = signal<string | null>(null);
+     readonly moreLinks = signal([]);
+     readonly pageBack = signal<unknown>(null);
+     readonly phoneTitle = signal<string | null>(null);
+@@ -353,11 +350,6 @@ describe('WorkspaceShellComponent', () => {
+         const header = child(fixture, MockWorkspaceShellHeaderComponent);
+         const rail = child(fixture, MockWorkspaceShellRailComponent);
+         expect(header.phoneTitle()).toBeNull();
+-        // The tab just clicked reaches the bar before its page is open.
+-        bar.openingTab.set('movies');
+-        fixture.detectChanges();
+-        expect(rail.openingTab()).toBe('movies');
+-        expect(rail.activeTab()).toBeNull();
+         expect(rail.pageTitled()).toBe(false);
+         expect(header.showContextDrawerToggle()).toBe(true);
+ 
 diff --git a/tools/aurora-speed/gestures-f6/measure-suite-4.cjs b/tools/aurora-speed/gestures-f6/measure-suite-4.cjs
-index e51ad2e7..1a5473c7 100644
+index a25be970..1a5473c7 100644
 --- a/tools/aurora-speed/gestures-f6/measure-suite-4.cjs
 +++ b/tools/aurora-speed/gestures-f6/measure-suite-4.cjs
-@@ -399,12 +399,6 @@ const SUITE_1 = [
-         va: '[data-test-id="groups-content-back"]',
-         jusqua: 'app-grid-list mat-card, app-grid-list [data-test-id="channel-tile-title"]',
+@@ -66,7 +66,7 @@ const SUITE_1 = [
+         geste: 'onglet-movies',
+         ligne: 8,
+         sur: '[data-test-id="bar-tab-movies"], [data-test-id="rail-more-tab-movies"]',
+-        vu: '.is-active[data-test-id="bar-tab-movies"], .is-active[data-test-id="rail-more-tab-movies"]',
++        bascule: 'aria-current',
+         facultatif: true,
      },
--    // Back to the account: an opened M3U source stays the active one, and the next round's bar has neither Films nor Séries. The accounts page makes
--    // the account active again (poster-account-activation.ts; window 1, 24 Dec 2026: three waits failed in each second round, so no pass was ever clean).
--    {
--        va: '[data-test-id="bar-tab-accounts"], [data-test-id="rail-more-tab-accounts"]',
--        jusqua: '[data-test-id="account-add"]',
--    },
- ];
- // Le témoin, au début de chaque tour de chaque suite : une page des Réglages qu'on ouvre, que la série 5 ne change pas (vu dans git par la 4, 22 déc., 22:52).
- // Il dit si la machine est chargée ; un geste de la série pris pour témoin ferait lire « machine chargée » à sa propre lenteur. Le même que le sien (essai.cjs les compare).
+     {
+@@ -76,7 +76,7 @@ const SUITE_1 = [
+         geste: 'onglet-series',
+         ligne: 8,
+         sur: '[data-test-id="bar-tab-series"], [data-test-id="rail-more-tab-series"]',
+-        vu: '.is-active[data-test-id="bar-tab-series"], .is-active[data-test-id="rail-more-tab-series"]',
++        bascule: 'aria-current',
+         facultatif: true,
+     },
+     {
+@@ -86,7 +86,7 @@ const SUITE_1 = [
+         geste: 'onglet-live',
+         ligne: 8,
+         sur: '[data-test-id="bar-tab-live"], [data-test-id="rail-more-tab-live"]',
+-        vu: '.is-active[data-test-id="bar-tab-live"], .is-active[data-test-id="rail-more-tab-live"]',
++        bascule: 'aria-current',
+         facultatif: true,
+     },
+     {
+@@ -101,7 +101,7 @@ const SUITE_1 = [
+         geste: 'onglet-favorites',
+         ligne: 8,
+         sur: '[data-test-id="bar-tab-favorites"], [data-test-id="rail-more-tab-favorites"]',
+-        vu: '.is-active[data-test-id="bar-tab-favorites"], .is-active[data-test-id="rail-more-tab-favorites"]',
++        bascule: 'aria-current',
+         facultatif: true,
+     },
+     {
+@@ -111,7 +111,7 @@ const SUITE_1 = [
+         geste: 'onglet-downloads',
+         ligne: 8,
+         sur: '[data-test-id="bar-tab-downloads"], [data-test-id="rail-more-tab-downloads"]',
+-        vu: '.is-active[data-test-id="bar-tab-downloads"], .is-active[data-test-id="rail-more-tab-downloads"]',
++        bascule: 'aria-current',
+         facultatif: true,
+     },
+     {
+@@ -125,7 +125,7 @@ const SUITE_1 = [
+         geste: 'onglet-history',
+         ligne: 8,
+         sur: '[data-test-id="bar-tab-history"], [data-test-id="rail-more-tab-history"]',
+-        vu: '.is-active[data-test-id="bar-tab-history"], .is-active[data-test-id="rail-more-tab-history"]',
++        bascule: 'aria-current',
+         facultatif: true,
+     },
+     {
+@@ -135,7 +135,7 @@ const SUITE_1 = [
+         geste: 'onglet-accounts',
+         ligne: 8,
+         sur: '[data-test-id="bar-tab-accounts"], [data-test-id="rail-more-tab-accounts"]',
+-        vu: '.is-active[data-test-id="bar-tab-accounts"], .is-active[data-test-id="rail-more-tab-accounts"]',
++        bascule: 'aria-current',
+         facultatif: true,
+     },
+     {

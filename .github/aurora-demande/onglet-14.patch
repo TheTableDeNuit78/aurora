@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
+index 530271a9..206880d2 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
+@@ -47,7 +47,6 @@
+         [overShowcase]="barOverShowcase()"
+         [tabs]="bar.tabs()"
+         [activeTab]="bar.activeTab()"
+-        [openingTab]="bar.openingTab()"
+         [moreLinks]="bar.moreLinks()"
+         [downloadsCount]="facade.activeDownloadsCount()"
+         [isSettingsRoute]="facade.isSettingsRoute()"

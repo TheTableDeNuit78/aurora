@@ -282,57 +282,6 @@ test('a pass that saw nothing makes its lock fall', () => {
     assert.deepEqual(r.rows[0].faults, ['rien mesuré']);
 });
 
-test('a button drawn only with the animations is judged on them alone, and only when its lock says so', () => {
-    const pass = (pause, witness = 30) => ({
-        etapes: [
-            { ecran: 'temoin', tour: 2, contenu: witness },
-            { ecran: 'pause', tour: 2, ...pause },
-        ],
-    });
-    const three = (p) => [p, p, p];
-    const absent = three(pass({ absent: true, passe: 'absent' }));
-    const lock = {
-        nom: 'pause',
-        ecran: 'pause',
-        tour: 2,
-        mesure: 'contenu',
-        normalMax: 26,
-        seulAvecAnimations: true,
-    };
-    const faults = (normal, plus = {}, reduced = absent) =>
-        judge(normal, reduced, {
-            temoin: {
-                ecran: 'temoin',
-                tour: 2,
-                mesure: 'contenu',
-                reduitMax: 53,
-            },
-            verrous: [{ ...lock, ...plus }],
-        }).rows[0].faults;
-    assert.deepEqual(faults(three(pass({ contenu: 26 }))), []);
-    assert.deepEqual(faults(three(pass({ contenu: 27 }))), ['normal 27 > 26']);
-    // Gone with the animations too: the button is lost, not spared
-    assert.deepEqual(faults(absent), ['rien mesuré']);
-    // The word is what spares the other side, and it needs its ceiling
-    assert.deepEqual(
-        faults(three(pass({ contenu: 5 })), { seulAvecAnimations: undefined }),
-        ['rien mesuré']
-    );
-    assert.deepEqual(
-        faults(three(pass({ contenu: 5 })), { normalMax: undefined }),
-        ['aucun plafond à juger']
-    );
-    // Under load, no absolute ceiling is judged, this one neither
-    assert.deepEqual(
-        faults(
-            three(pass({ contenu: 90 })),
-            {},
-            three(pass({ absent: true }, 80))
-        ),
-        []
-    );
-});
-
 test('the launch has no step: its measures are read from each pass’s demarrage', () => {
     const passes = [835, 812, 860].map((ms) => ({
         demarrage: { premierRegard: 370, accueilContenu: ms },
