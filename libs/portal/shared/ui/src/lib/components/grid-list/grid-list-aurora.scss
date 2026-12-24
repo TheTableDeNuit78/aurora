@@ -144,15 +144,15 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
         }
 
         // The old `.mediaTitle`: 13px, 1.35, two lines, the page's ink.
-        // Drawn over the lifted poster's shadow, which dimmed it.
         .title {
-            position: relative;
             margin-top: 6px;
             padding: 0;
             text-align: start;
             font-size: 13px;
             line-height: 1.35;
             color: var(--app-heading-color, var(--mat-sys-on-surface));
+            // Drawn over the lifted poster's shadow, which dimmed it.
+            position: relative;
         }
     }
 
