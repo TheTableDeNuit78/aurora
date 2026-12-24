@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -2021,7 +2021,7 @@ export function withContent() {
+                     // Set before that answer: what drops it meanwhile (a
+                     // reset, its categories read again) drops it for good.
+                     warmContentPrefetch = prefetch;
+-                    void reloadIfChangedSinceAsked(ctx.playlistId, [
++                    if (page) void reloadIfChangedSinceAsked(ctx.playlistId, [
+                         ...(page ? [page.categories] : []),
+                         ...reads.values(),
+                     ]);

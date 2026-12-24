@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
+@@ -70,7 +70,7 @@ export class CatalogReadAhead {
+         const given = this.trusted;
+         if (given === null) return true;
+         // One click's answer: the next list asks again.
+-        this.trusted = this.asked = null;
++        this.trusted = null;
+         return (await this.revisionOrNull()) === given;
+     }
+ 

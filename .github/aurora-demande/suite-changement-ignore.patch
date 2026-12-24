@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -1004,7 +1004,7 @@ export function withContent() {
+                     given.map((read) => read.catch(() => undefined))
+                 );
+                 if (
+-                    (await dataSource.aheadStillTrue()) ||
++                    (await dataSource.aheadStillTrue()) !== undefined ||
+                     getCredentialsFromStore()?.playlistId !== playlistId
+                 ) {
+                     return;

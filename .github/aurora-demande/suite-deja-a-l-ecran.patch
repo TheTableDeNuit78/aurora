@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -1924,7 +1924,7 @@ export function withContent() {
+                     if (
+                         !usesSqlite ||
+                         !dataSource.askAhead ||
+-                        (store.isContentInitialized() &&
++                        (!usesSqlite &&
+                             getPortalStore().playlistId?.() === playlistId) ||
+                         store.activeImportSessionId() ||
+                         hasPendingRestoreOrReadFailure(playlistId) ||

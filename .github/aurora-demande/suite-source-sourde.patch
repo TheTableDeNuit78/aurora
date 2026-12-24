@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+@@ -527,7 +527,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
+     }
+ 
+     askAhead(): Promise<void> {
+-        return this.ahead.ask();
++        return Promise.resolve();
+     }
+ 
+     aheadStillTrue(): Promise<boolean> {

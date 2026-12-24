@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -977,7 +977,6 @@ export function withContent() {
+                 playlistId: string
+             ): ReturnType<typeof readCatalogStatuses> | null => {
+                 const asked = statusesAsked;
+-                statusesAsked = null;
+                 if (
+                     asked?.playlistId !== playlistId ||
+                     Date.now() - asked.at > ASKED_MS

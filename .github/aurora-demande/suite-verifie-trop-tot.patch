@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -1001,7 +1001,7 @@ export function withContent() {
+             ): Promise<void> => {
+                 if (!dataSource.aheadStillTrue) return;
+                 await Promise.all(
+-                    given.map((read) => read.catch(() => undefined))
++                    given.slice(0, 0)
+                 );
+                 if (
+                     (await dataSource.aheadStillTrue()) ||

@@ -1,119 +1,191 @@
 {
- "source": "7ed24dff83f56de230bf316e473cb3b7d9b917e6",
+ "source": "4a4372b5aa9e37cc025976118e354694104b03e0",
  "lots": [
   "commit",
-  "lot-avance2.json",
+  "lot-suite.json",
+  "app.routes.spec.ts",
+  "global-collection-ahead.spec.ts",
   "catalog-read-ahead.spec.ts",
   "electron-xtream-data-source.delegation.spec.ts",
+  "with-content.feature.warm-reads.spec.ts",
+  "workspace-shell-rail.top-bar.spec.ts",
   "electron-xtream-data-source.spec.ts",
-  "with-selection-live-twins.spec.ts",
-  "with-selection-merge-duplicates.spec.ts",
-  "streaming-platforms.util.spec.ts",
-  "xtream-catalog-facade.service.spec.ts",
-  "xtream-merge-duplicates.spec.ts",
-  "xtream-sheet-countries.spec.ts",
-  "content-title-display.util.spec.ts",
-  "trailing-country.util.spec.ts",
+  "with-content.feature.spec.ts",
+  "with-content.feature.warm-status.spec.ts",
+  "xtream-workspace-route-session.service.spec.ts",
   "dashboard-catalog-ahead.spec.ts"
  ],
- "base": "60afd83c70553e1a6ed33c63d8a0d9caf01f20f5",
+ "base": "35597acef5c5c7f444f85a6cb95a943edbabc962",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
+   "apps/web/src/app/app.routes.spec.ts",
+   "apps/web/src/app/global-collection-ahead.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/streaming-platforms.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-sheet-countries.spec.ts",
-   "libs/shared/interfaces/src/lib/content-title-display.util.spec.ts",
-   "libs/shared/interfaces/src/lib/trailing-country.util.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts"
   ],
   "fausses": [
    {
-    "id": "avance2-pas-donnees",
+    "id": "suite-numero-redemande",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+    ],
+    "tombe": "gives the list without asking, and says after",
+    "dit": ""
+   },
+   {
+    "id": "suite-jamais-verifie",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+    ],
+    "tombe": "hears of a change come since",
+    "dit": ""
+   },
+   {
+    "id": "suite-reponse-resservie",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+    ],
+    "tombe": "hears of a change come since",
+    "dit": ""
+   },
+   {
+    "id": "suite-reponse-trop-vieille",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+    ],
+    "tombe": "asks again once late, or when a change was under way",
+    "dit": ""
+   },
+   {
+    "id": "suite-source-sourde",
     "specs": [
      "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
     ],
-    "tombe": "hands the visit its titles already worked out",
+    "tombe": "opens on the answer asked at the tab, checked after",
     "dit": ""
    },
    {
-    "id": "avance2-direct-oublie",
+    "id": "suite-imports-redemandes",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
-    "tombe": "leaves the click no title to read, and the same page",
+    "tombe": "shows the films with no question left, still true",
     "dit": ""
    },
    {
-    "id": "avance2-cles-oubliees",
+    "id": "suite-changement-ignore",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
-    "tombe": "leaves the click no title to read, and the same page",
+    "tombe": "shows the films with no question left, still true: false",
     "dit": ""
    },
    {
-    "id": "avance2-cles-toujours",
+    "id": "suite-sans-page-jamais-verifiee",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
-    "tombe": "reads no duplicate key for a screen that keeps them all",
+    "tombe": "checks the lists of a page that shows none ahead, once all are read",
     "dit": ""
    },
    {
-    "id": "avance2-d-un-trait",
+    "id": "suite-verifie-trop-tot",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
-    "tombe": "gives the page back between two slices",
+    "tombe": "checks the lists of a page that shows none ahead, once all are read",
     "dit": ""
    },
    {
-    "id": "avance2-pays-oublies",
+    "id": "suite-restauration-ignoree",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
-    "tombe": "leaves the click no title to read, and the same page",
+    "tombe": "asks nothing for the account already on screen",
     "dit": ""
    },
    {
-    "id": "avance2-pays-refaits",
+    "id": "suite-autre-compte",
     "specs": [
-     "libs/shared/interfaces/src/lib/content-title-display.util.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
-    "tombe": "is the same set made ahead by slices",
+    "tombe": "asks them again for another account, once late, and the next time",
     "dit": ""
    },
    {
-    "id": "avance2-rien-donne-quand-meme",
+    "id": "suite-servie-deux-fois",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
-    "tombe": "hands its rows over once read, never those it did not read",
+    "tombe": "asks them again for another account, once late, and the next time",
+    "dit": ""
+   },
+   {
+    "id": "suite-deja-a-l-ecran",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+    ],
+    "tombe": "asks nothing for the account already on screen",
+    "dit": ""
+   },
+   {
+    "id": "suite-menu-muet",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts"
+    ],
+    "tombe": "asks for Favoris and Historique as the pointer or the keyboard reaches their tab",
+    "dit": ""
+   },
+   {
+    "id": "suite-appui-oublie",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts"
+    ],
+    "tombe": "asks for Favoris and Historique as the pointer or the keyboard reaches their tab",
+    "dit": ""
+   },
+   {
+    "id": "suite-route-coupee",
+    "specs": [
+     "apps/web/src/app/app.routes.spec.ts"
+    ],
+    "tombe": "reads Favoris and Historique ahead in the desktop app alone",
+    "dit": ""
+   },
+   {
+    "id": "suite-m3u-aussi",
+    "specs": [
+     "apps/web/src/app/global-collection-ahead.spec.ts"
+    ],
+    "tombe": "asks what a catalog’s click will ask with an M3U source open",
     "dit": ""
    }
   ],
   "formes": [
-   "libs/portal/xtream/data-access/src/index.ts",
+   "apps/web/src/app/app.routes.spec.ts",
+   "apps/web/src/app/app.routes.ts",
+   "apps/web/src/app/catalog-tab-ahead.ts",
+   "apps/web/src/app/global-collection-ahead.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts",
-   "libs/portal/xtream/data-access/src/lib/merge-duplicates-saved.util.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.ts",
-   "libs/shared/interfaces/src/lib/content-title-display.util.spec.ts",
-   "libs/shared/interfaces/src/lib/content-title-display.util.ts",
-   "libs/shared/interfaces/src/lib/trailing-country.util.ts"
+   "libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/rail-tab-ahead.directive.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts",
+   "libs/workspace/shell/util/src/lib/bar-page-ahead.ts"
   ]
  }
 }

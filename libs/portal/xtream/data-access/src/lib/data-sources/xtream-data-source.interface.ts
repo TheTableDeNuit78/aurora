@@ -379,6 +379,15 @@ export interface IXtreamDataSource {
      */
     readAhead?(playlistId: string, type: 'movie' | 'series'): Promise<void>;
 
+    /**
+     * The pointer reaches a page's tab: whether the lists read ahead are
+     * still true is asked now, its click then waits for no answer.
+     */
+    askAhead?(): Promise<void>;
+
+    /** Whether the lists given on that answer are true now. */
+    aheadStillTrue?(): Promise<boolean>;
+
     // =========================================================================
     // Search Operations
     // =========================================================================

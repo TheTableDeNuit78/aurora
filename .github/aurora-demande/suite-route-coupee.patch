@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/app.routes.ts b/apps/web/src/app/app.routes.ts
+--- a/apps/web/src/app/app.routes.ts
++++ b/apps/web/src/app/app.routes.ts
+@@ -142,7 +142,7 @@ export function resolveBarPageAhead(
+     return (page) => {
+         if (page === 'catalog') {
+             import('./catalog-tab-ahead')
+-                .then((c) => injector.get(c.CatalogTabAhead).ask())
++                .then((c) => void injector.get(c.CatalogTabAhead))
+                 .catch(unheard);
+             return;
+         }

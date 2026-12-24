@@ -526,6 +526,14 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         ]);
     }
 
+    askAhead(): Promise<void> {
+        return this.ahead.ask();
+    }
+
+    aheadStillTrue(): Promise<boolean> {
+        return this.ahead.stillTrue();
+    }
+
     // =========================================================================
     // Search Operations
     // =========================================================================

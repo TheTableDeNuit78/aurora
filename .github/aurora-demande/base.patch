@@ -1,494 +1,604 @@
-diff --git a/libs/portal/xtream/data-access/src/index.ts b/libs/portal/xtream/data-access/src/index.ts
-index 4ef21681..d8b6daf6 100644
---- a/libs/portal/xtream/data-access/src/index.ts
-+++ b/libs/portal/xtream/data-access/src/index.ts
-@@ -14,4 +14,3 @@ export * from './lib/xtream-state';
- export * from './lib/streaming-platforms.util';
- export * from './lib/live-twin-channels.util';
- export * from './lib/live-section-titles.util';
--export * from './lib/merge-duplicates-saved.util';
+diff --git a/apps/web/src/app/app.routes.spec.ts b/apps/web/src/app/app.routes.spec.ts
+index 5748747d..6e13d7ad 100644
+--- a/apps/web/src/app/app.routes.spec.ts
++++ b/apps/web/src/app/app.routes.spec.ts
+@@ -322,19 +322,6 @@ describe('app routes', () => {
+             providers: [{ provide: GlobalCollectionAhead, useValue: { ask } }],
+         });
+         const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
+-        // 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3.
+-        const { CatalogTabAhead } = await import('./catalog-tab-ahead');
+-        const askCatalog = jest.fn(async () => undefined);
+-        resolveBarPageAhead(
+-            { supportsPortalActivityStorage: true },
+-            Injector.create({
+-                providers: [
+-                    { provide: CatalogTabAhead, useValue: { ask: askCatalog } },
+-                ],
+-            })
+-        )('catalog');
+-        await settled();
+-        expect(askCatalog).toHaveBeenCalledTimes(1);
+ 
+         const elsewhere = resolveBarPageAhead(
+             { supportsPortalActivityStorage: false },
+diff --git a/apps/web/src/app/app.routes.ts b/apps/web/src/app/app.routes.ts
+index e3b90aca..4f1832a1 100644
+--- a/apps/web/src/app/app.routes.ts
++++ b/apps/web/src/app/app.routes.ts
+@@ -140,12 +140,6 @@ export function resolveBarPageAhead(
+     const unheard = () => undefined;
+     if (!runtime.supportsPortalActivityStorage) return unheard;
+     return (page) => {
+-        if (page === 'catalog') {
+-            import('./catalog-tab-ahead')
+-                .then((c) => injector.get(c.CatalogTabAhead).ask())
+-                .catch(unheard);
+-            return;
+-        }
+         import('./global-collection-route.component').catch(unheard);
+         import('./global-collection-ahead')
+             .then((c) => injector.get(c.GlobalCollectionAhead).ask(page))
+diff --git a/apps/web/src/app/global-collection-ahead.spec.ts b/apps/web/src/app/global-collection-ahead.spec.ts
+index 51664bdc..055d5f8d 100644
+--- a/apps/web/src/app/global-collection-ahead.spec.ts
++++ b/apps/web/src/app/global-collection-ahead.spec.ts
+@@ -16,8 +16,6 @@ import type {
+     UnifiedCollectionItem,
+ } from '@iptvnator/portal/shared/util';
+ import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+-import { CatalogTabAhead } from './catalog-tab-ahead';
+ import { GlobalCollectionAhead } from './global-collection-ahead';
+ 
+ const XTREAM = { _id: 'xtream', serverUrl: 'http://one.example' };
+@@ -114,24 +112,6 @@ describe('GlobalCollectionAhead', () => {
+         ).toEqual([film]);
+     });
+ 
+-    // 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3: Films, Séries and Direct.
+-    it.each([
+-        ['an Xtream account open', XTREAM, 'xtreams', [['xtream']]],
+-        ['an M3U source open', M3U, 'playlists', []],
+-        ['none open', null, null, []],
+-    ] as Array<[string, object | null, PortalProvider | null, string[][]]>)(
+-        'asks what a catalog’s click will ask with %s',
+-        async (_case, open, provider, asked) => {
+-            const askWarmContentAhead = jest.fn(async () => undefined);
+-            TestBed.overrideProvider(XtreamStore, {
+-                useValue: { askWarmContentAhead },
+-            });
+-            ahead([XTREAM, M3U], open, provider);
+-            await TestBed.inject(CatalogTabAhead).ask();
+-            expect(askWarmContentAhead.mock.calls).toEqual(asked);
+-        }
+-    );
+-
+     // An M3U list is a whole file, a Stalker one its portal: the click reads
+     // them, never the pointer passing by.
+     it.each([
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts
-index 777a9b39..25bb3a84 100644
+index d72026de..777a9b39 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts
-@@ -1,10 +1,4 @@
--import { accountTitlesToldApart } from '@iptvnator/shared/interfaces';
--import { MERGE_DUPLICATES_STORAGE_PREFIX } from '../merge-duplicates-saved.util';
--import { mergeWhenOn } from '../stores/features/with-selection-content.util';
--import type { XtreamSelectionItem } from '../stores/features/with-selection.models';
--import { channelNamesRead } from '../streaming-platforms.util';
- import { CatalogReadAhead } from './catalog-read-ahead';
--import { workOutRowsAhead } from './catalog-rows-ahead';
+@@ -3,7 +3,7 @@ import { MERGE_DUPLICATES_STORAGE_PREFIX } from '../merge-duplicates-saved.util'
+ import { mergeWhenOn } from '../stores/features/with-selection-content.util';
+ import type { XtreamSelectionItem } from '../stores/features/with-selection.models';
+ import { channelNamesRead } from '../streaming-platforms.util';
+-import { ASKED_MS, CatalogReadAhead } from './catalog-read-ahead';
++import { CatalogReadAhead } from './catalog-read-ahead';
+ import { workOutRowsAhead } from './catalog-rows-ahead';
  
  describe('the lists read ahead of a first visit', () => {
-     let revision: number | null;
-@@ -122,24 +116,6 @@ describe('the lists read ahead of a first visit', () => {
+@@ -122,58 +122,6 @@ describe('the lists read ahead of a first visit', () => {
          expect(await taken).toBeUndefined();
      });
  
--    it('hands its rows over once read, never those it did not read', async () => {
--        const ready = jest.fn();
--        const rows = ['film'];
--        const begin = (key: string, read: () => Promise<unknown[]>) =>
--            ahead.start([{ key, read, ready }]);
--        await begin('a:movie', async () => rows);
--        expect(ready).toHaveBeenCalledTimes(1);
--        expect(ready.mock.calls[0][0]).toBe(rows);
--        expect(await ahead.take('a:movie')).toBe(rows);
+-    // 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3: the click waited for this answer.
+-    describe('asked as the pointer reaches its tab', () => {
+-        let asks: number;
 -
--        await begin('b:movie', async () => {
--            throw new Error('the database is busy');
+-        beforeEach(async () => {
+-            asks = 0;
+-            ahead = new CatalogReadAhead(async () => {
+-                asks++;
+-                return revision;
+-            });
+-            await start('a:movie', async () => ['film']);
+-            await ahead.ask();
+-            asks = 0;
 -        });
--        revision = null;
--        await begin('c:movie', async () => rows);
--        expect(ready).toHaveBeenCalledTimes(1);
--    });
+-        afterEach(() => jest.restoreAllMocks());
 -
-     it('leaves a failed read to the usual one', async () => {
-         await start('a:movie', async () => {
-             throw new Error('the database is busy');
-@@ -147,111 +123,3 @@ describe('the lists read ahead of a first visit', () => {
-         expect(await ahead.take('a:movie')).toBeUndefined();
-     });
- });
--
--type Idle = (deadline: { timeRemaining(): number }) => void;
--
--describe('what the first image of Films works out, done while the home rests', () => {
--    const browser = globalThis as { requestIdleCallback?: unknown };
--    const own = browser.requestIdleCallback;
--    let waiting: Idle[];
--    let reads: number;
--
--    /** `count` films, each name read counted: two copies of each, one abroad. */
--    const films = (count: number): XtreamSelectionItem[] =>
--        Array.from({ length: count }, (_, at) => {
--            const name = `FR - Film ${at >> 1} (2021)`;
--            const title = at % 2 ? `${name} FHD` : `${name} 4K`;
--            return {
--                get title() {
--                    reads++;
--                    return at === 1 ? 'FR - Film 0 (US) (2021)' : title;
--                },
--            } as XtreamSelectionItem;
+-        it('gives the list without asking, and says after whether it is still true', async () => {
+-            expect(await ahead.take('a:movie')).toEqual(['film']);
+-            expect(asks).toBe(0);
+-            expect(await ahead.stillTrue()).toBe(true);
+-            expect(asks).toBe(1);
+-            // Said once: nothing else was given on that answer.
+-            expect(await ahead.stillTrue()).toBe(true);
+-            expect(asks).toBe(1);
 -        });
--    /** One idle moment, long enough for `looks` looks at the time left. */
--    const rest = (looks = Number.POSITIVE_INFINITY) => {
--        const run = waiting.shift();
--        run?.({ timeRemaining: () => (looks-- > 0 ? 40 : 0) });
--    };
--    /** What the page asks of its titles at the click. */
--    const open = (rows: XtreamSelectionItem[], merge = true) => {
--        reads = 0;
--        const shown = mergeWhenOn('vod', { vod: merge, series: false }, rows);
--        return { shown, apart: accountTitlesToldApart(rows), reads };
--    };
 -
--    beforeEach(() => {
--        reads = 0;
--        waiting = [];
--        browser.requestIdleCallback = (run: Idle) => waiting.push(run);
--        localStorage.setItem(MERGE_DUPLICATES_STORAGE_PREFIX + 'vod', '1');
--    });
--    afterEach(() => {
--        browser.requestIdleCallback = own;
--        localStorage.clear();
--    });
+-        it('hears of a change come since', async () => {
+-            revision = 8;
+-            expect(await ahead.take('a:movie')).toEqual(['film']);
+-            expect(await ahead.stillTrue()).toBe(false);
+-            // That answer is never used again.
+-            await start('b:movie', async () => ['other film']);
+-            expect(await ahead.take('b:movie')).toEqual(['other film']);
+-        });
 -
--    it('leaves the click no title to read, and the same page', () => {
--        const rows = films(300);
--        workOutRowsAhead('movie', rows);
--        expect(reads).toBe(0);
--        rest();
--        expect(waiting).toHaveLength(0);
+-        it('asks again once late, or when a change was under way', async () => {
+-            const late = Date.now() + ASKED_MS + 1;
+-            const clock = jest.spyOn(Date, 'now').mockReturnValue(late);
+-            expect(await ahead.take('a:movie')).toEqual(['film']);
+-            expect(asks).toBe(1);
+-            clock.mockRestore();
 -
--        const ready = open(rows);
--        expect(ready.reads).toBe(0);
--        const asBefore = open(films(300));
--        expect(asBefore.reads).toBeGreaterThan(0);
--        expect(ready.shown).toHaveLength(asBefore.shown.length);
--        expect(ready.apart).toEqual(asBefore.apart);
--
--        // Direct's channels: their names, that « Tout » sorts by.
--        const known = channelNamesRead();
--        workOutRowsAhead('live', [{ title: 'FR - Ahead 2', category_id: 1 }]);
--        while (waiting.length > 0) rest();
--        expect(channelNamesRead()).toBe(known + 1);
+-            await start('b:movie', async () => ['other film']);
+-            revision = null;
+-            await ahead.ask();
+-            revision = 7;
+-            asks = 0;
+-            expect(await ahead.take('b:movie')).toEqual(['other film']);
+-            expect(asks).toBe(1);
+-        });
 -    });
 -
--    it('gives the page back between two slices, and goes on at the next rest', () => {
--        const rows = films(300);
--        workOutRowsAhead('movie', rows);
--        rest(1);
--        expect(reads).toBeGreaterThan(0);
--        expect(reads).toBeLessThan(300);
--        let rests = 1;
--        while (waiting.length > 0 && rests < 50) {
--            const before = reads;
--            rest(1);
--            expect(reads - before).toBeLessThan(300);
--            rests++;
--        }
--        expect(rests).toBeGreaterThan(5);
--        expect(open(rows).reads).toBe(0);
--    });
--
--    it('a click in the middle gets the whole page', () => {
--        const rows = films(300);
--        workOutRowsAhead('movie', rows);
--        rest(2);
--        const { shown, apart } = open(rows);
--        const asBefore = open(films(300));
--        expect(shown).toHaveLength(asBefore.shown.length);
--        expect(apart).toEqual(asBefore.apart);
--        while (waiting.length > 0) rest();
--        expect(open(rows).apart).toBe(apart);
--    });
--
--    it('reads no duplicate key for a screen that keeps them all', () => {
--        localStorage.clear();
--        const rows = films(300);
--        workOutRowsAhead('movie', rows);
--        rest();
--        expect(open(rows, false).reads).toBe(0);
--        expect(open(rows, true).reads).toBeGreaterThan(0);
--    });
--
--    it('asks for no rest without a title', () => {
--        workOutRowsAhead('series', []);
--        expect(waiting).toHaveLength(0);
--    });
--});
+     it('hands its rows over once read, never those it did not read', async () => {
+         const ready = jest.fn();
+         const rows = ['film'];
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
-index b1794239..52d566f0 100644
+index fae6b56e..b1794239 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
-@@ -8,8 +8,6 @@ export interface ListToRead {
-     /** Its account first: `forget` lets go of an account's keys. */
-     readonly key: string;
-     readonly read: () => Promise<unknown[]>;
--    /** Its rows are here: what their page needs can be worked out ahead. */
--    readonly ready?: (rows: readonly unknown[]) => void;
+@@ -4,9 +4,6 @@ interface ListAhead {
+     readonly rows: Promise<unknown[] | null>;
  }
  
- /**
-@@ -37,14 +35,12 @@ export class CatalogReadAhead {
-         }
-         const revision = this.revisionOrNull();
-         let before: Promise<unknown> = revision;
--        for (const { key, read, ready } of wanted) {
-+        for (const { key, read } of wanted) {
-             const held = this.lists.get(key);
-             const rows = before.then(() => this.rowsOf(revision, held, read));
-             this.lists.set(key, { revision, rows });
-             // Its taker sees a failure; one never taken is never unhandled.
--            before = rows
--                .then((read) => read && ready?.(read))
--                .catch(() => undefined);
-+            before = rows.catch(() => undefined);
-         }
+-/** How long what the pointer asked at a tab may answer its click. */
+-export const ASKED_MS = 2000;
+-
+ export interface ListToRead {
+     /** Its account first: `forget` lets go of an account's keys. */
+     readonly key: string;
+@@ -26,11 +23,6 @@ export class CatalogReadAhead {
+     private readonly lists = new Map<string, ListAhead>();
+     /** The store holds these until it leaves their account: no more reads. */
+     private readonly taken = new Set<string>();
+-    /** The revision answered as the pointer reached a tab. */
+-    private asked: { readonly at: number; readonly revision: number } | null =
+-        null;
+-    /** The one a list was given on, not asked again since. */
+-    private trusted: number | null = null;
+ 
+     constructor(private readonly revision: () => Promise<number | null>) {}
+ 
+@@ -57,23 +49,6 @@ export class CatalogReadAhead {
          await before;
      }
+ 
+-    /** The pointer reaches a tab: its click then waits for no answer. */
+-    async ask(): Promise<void> {
+-        if (this.lists.size === 0) return;
+-        const at = Date.now();
+-        const revision = await this.revisionOrNull();
+-        this.asked = revision === null ? null : { at, revision };
+-    }
+-
+-    /** Whether the lists given on an answer asked before are true now. */
+-    async stillTrue(): Promise<boolean> {
+-        const given = this.trusted;
+-        if (given === null) return true;
+-        // One click's answer: the next list asks again.
+-        this.trusted = this.asked = null;
+-        return (await this.revisionOrNull()) === given;
+-    }
+-
+     /** The list read ahead, if it is still true; undefined: read it. */
+     async take<T>(key: string): Promise<T[] | undefined> {
+         const ahead = this.lists.get(key);
+@@ -89,9 +64,10 @@ export class CatalogReadAhead {
+                 return undefined;
+             }
+             // After the rows, never beside them: a change between the two
+-            // answers would go unseen. Asked at the tab: `stillTrue` sees it.
+-            const now = this.askedAtTheTab() ?? (await this.revision());
+-            return now === (await ahead.revision) ? (rows as T[]) : undefined;
++            // answers would go unseen.
++            return (await this.revision()) === (await ahead.revision)
++                ? (rows as T[])
++                : undefined;
+         } catch {
+             return undefined;
+         }
+@@ -106,11 +82,6 @@ export class CatalogReadAhead {
+         }
+     }
+ 
+-    private askedAtTheTab(): number | null {
+-        if (!this.asked || Date.now() - this.asked.at > ASKED_MS) return null;
+-        return (this.trusted = this.asked.revision);
+-    }
+-
+     /** The rows already held while they are still true, else a new read. */
+     private async rowsOf(
+         asked: Promise<number | null>,
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
-index d1997541..3f4ab1ce 100644
+index 714f69ab..d1997541 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
-@@ -1,4 +1,3 @@
--import { accountTitlesToldApart } from '@iptvnator/shared/interfaces';
- import {
-     ElectronXtreamDataSourceHarness,
-     setupElectronXtreamDataSource,
-@@ -225,28 +224,6 @@ describe('ElectronXtreamDataSource (delegation)', () => {
-             }
-         );
+@@ -247,17 +247,6 @@ describe('ElectronXtreamDataSource (delegation)', () => {
+             expect(reads).toBe(0);
+         });
  
--        it('hands the visit its titles already worked out (5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3)', async () => {
--            let reads = 0;
--            const row = {
--                get title() {
--                    reads++;
--                    return 'FR - Synthetic film (US)';
--                },
--            };
--            harness.dbService.getXtreamContent.mockResolvedValue([row]);
+-        it('opens on the answer asked at the tab, checked after (5-FILMS-1ER-CLIC-DESSIN-VIDE-F3)', async () => {
+-            const { getCatalogRevision } = harness.dbService;
 -            await harness.dataSource.readAhead(playlistId, 'movie');
--            await new Promise((resolve) => setTimeout(resolve, 20));
--            expect(reads).toBeGreaterThan(0);
--            reads = 0;
--            accountTitlesToldApart(
--                (await harness.dataSource.getCachedContent(
--                    playlistId,
--                    'movie'
--                )) as object[]
--            );
--            expect(reads).toBe(0);
+-            await harness.dataSource.askAhead();
+-            getCatalogRevision.mockClear();
+-            expect((await visit('movie')).reads).toBe(0);
+-            expect(getCatalogRevision).not.toHaveBeenCalled();
+-            getCatalogRevision.mockResolvedValue(2);
+-            expect(await harness.dataSource.aheadStillTrue()).toBe(false);
 -        });
 -
          it('reads nothing the store already holds, until it leaves', async () => {
              const { getXtreamContent } = harness.dbService;
              await visit('movie');
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
-index 8a4434a9..46b58e9e 100644
+index d6d8d9b5..8a4434a9 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
-@@ -29,7 +29,6 @@ import {
-     XtreamCredentials,
- } from '../services/xtream-api.service';
- import { CatalogReadAhead } from './catalog-read-ahead';
--import { workOutRowsAhead } from './catalog-rows-ahead';
- import {
-     DbCategoryType,
-     IXtreamDataSource,
-@@ -520,8 +519,6 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
-             {
-                 key: `${playlistId}:content:${type}`,
-                 read: () => this.dbService.getXtreamContent(playlistId, type),
--                ready: (rows) =>
--                    workOutRowsAhead(type, rows as readonly object[]),
-             },
+@@ -526,14 +526,6 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
          ]);
      }
-diff --git a/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts
-index 97d14d00..622a8ca3 100644
---- a/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts
-@@ -1,6 +1,8 @@
- import { signal } from '@angular/core';
--import { MERGE_DUPLICATES_STORAGE_PREFIX } from '@iptvnator/portal/xtream/data-access';
--import { createXtreamMergeDuplicates } from './xtream-merge-duplicates';
-+import {
-+    createXtreamMergeDuplicates,
-+    MERGE_DUPLICATES_STORAGE_PREFIX,
-+} from './xtream-merge-duplicates';
  
- function fakeStore() {
-     const selectedContentType = signal('vod');
-diff --git a/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.ts b/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.ts
-index 866b1312..2fadd1ba 100644
---- a/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.ts
-+++ b/libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.ts
-@@ -1,9 +1,9 @@
- import { computed, Signal } from '@angular/core';
- import type { PortalCatalogMergeDuplicates } from '@iptvnator/portal/shared/util';
--import {
--    MERGE_DUPLICATES_STORAGE_PREFIX,
--    mergeDuplicatesSaved,
--} from '@iptvnator/portal/xtream/data-access';
-+
-+/** One key per screen: `…vod`, `…series` (the old `xh:merge:movies`). */
-+export const MERGE_DUPLICATES_STORAGE_PREFIX =
-+    'aurora-catalog-merge-duplicates-';
+-    askAhead(): Promise<void> {
+-        return this.ahead.ask();
+-    }
+-
+-    aheadStillTrue(): Promise<boolean> {
+-        return this.ahead.stillTrue();
+-    }
+-
+     // =========================================================================
+     // Search Operations
+     // =========================================================================
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+index f61126dc..d4509f23 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+@@ -379,15 +379,6 @@ export interface IXtreamDataSource {
+      */
+     readAhead?(playlistId: string, type: 'movie' | 'series'): Promise<void>;
  
- type MergeScreen = 'vod' | 'series';
- 
-@@ -17,6 +17,17 @@ export interface XtreamMergeDuplicatesStore {
- const screenOf = (type: string): MergeScreen | null =>
-     type === 'vod' || type === 'series' ? type : null;
- 
-+function readSaved(screen: MergeScreen): boolean {
-+    try {
-+        return (
-+            localStorage.getItem(MERGE_DUPLICATES_STORAGE_PREFIX + screen) ===
-+            '1'
-+        );
-+    } catch {
-+        return false;
-+    }
-+}
-+
- /**
-  * The old toolbar's « Sans doublons » on Xtream's Films and Series (C61 2 B,
-  * Hugo, 18 Nov 2026 at 12:55; `films.md` § 2.2 point 9): off by default,
-@@ -48,8 +59,8 @@ export function createXtreamMergeDuplicates(
-             }
-         },
-         restore(): void {
--            store.setMergeDuplicates('vod', mergeDuplicatesSaved('vod'));
--            store.setMergeDuplicates('series', mergeDuplicatesSaved('series'));
-+            store.setMergeDuplicates('vod', readSaved('vod'));
-+            store.setMergeDuplicates('series', readSaved('series'));
-         },
-     };
- }
-diff --git a/libs/shared/interfaces/src/lib/content-title-display.util.spec.ts b/libs/shared/interfaces/src/lib/content-title-display.util.spec.ts
-index 27eec4ff..15ec598a 100644
---- a/libs/shared/interfaces/src/lib/content-title-display.util.spec.ts
-+++ b/libs/shared/interfaces/src/lib/content-title-display.util.spec.ts
-@@ -1,7 +1,6 @@
+-    /**
+-     * The pointer reaches a page's tab: whether the lists read ahead are
+-     * still true is asked now, its click then waits for no answer.
+-     */
+-    askAhead?(): Promise<void>;
+-
+-    /** Whether the lists given on that answer are true now. */
+-    aheadStillTrue?(): Promise<boolean>;
+-
+     // =========================================================================
+     // Search Operations
+     // =========================================================================
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index 8af1c4d3..4cdbb175 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -36,7 +36,6 @@ import {
+     XTREAM_DATA_SOURCE,
+     XtreamCategoryFromDb,
+ } from '../../data-sources/xtream-data-source.interface';
+-import { ASKED_MS } from '../../data-sources/catalog-read-ahead';
  import {
-     NEW_TITLE_DAYS,
-     accountTitlesToldApart,
--    prepareAccountTitlesToldApart,
-     categoryLanguageShown,
-     isNewTitle,
-     titleCountryEntry,
-@@ -269,38 +268,6 @@ describe('accountTitlesToldApart (D798, the account as the store holds it)', ()
-         expect(accountTitlesToldApart(next).size).toBe(0);
-         expect(accountTitlesToldApart([]).size).toBe(0);
-     });
+     XtreamApiService,
+     XtreamCredentials,
+@@ -297,13 +296,6 @@ export function withContent() {
+                  */
+                 statuses: ReturnType<typeof readCatalogStatuses> | null;
+             } | null = null;
+-            // The import statuses asked as the pointer reached a tab of an
+-            // account not open yet: its click takes them once, for a moment.
+-            let statusesAsked: {
+-                readonly playlistId: string;
+-                readonly at: number;
+-                readonly byType: ReadonlyMap<ContentType, XtreamImportStatus>;
+-            } | null = null;
+             // 5-FILMS-F3 (fenêtre 3, 22 Dec 2026): the type
+             // `publishWarmContent` showed before the provider answered. The
+             // initialization that follows neither reads nor shows it again.
+@@ -972,47 +964,6 @@ export function withContent() {
+                 }
+             };
+ 
+-            /** The same, asked at the tab: null once late or for another. */
+-            const takeStatusesAsked = (
+-                playlistId: string
+-            ): ReturnType<typeof readCatalogStatuses> | null => {
+-                const asked = statusesAsked;
+-                statusesAsked = null;
+-                if (
+-                    asked?.playlistId !== playlistId ||
+-                    Date.now() - asked.at > ASKED_MS
+-                ) {
+-                    return null;
+-                }
+-                return Promise.resolve(
+-                    importTypes
+-                        .filter(isEnabled)
+-                        .map((type) => asked.byType.get(type) ?? 'idle')
+-                );
+-            };
 -
--    it('is the same set made ahead by slices, or by the page that comes first', () => {
--        const account = () => [
--            { name: 'EN - Shameless' },
--            ...Array.from({ length: 200 }, (_, at) => ({
--                name: `Film ${at}`,
--            })),
--            { name: 'EN - Shameless (US)' },
--        ];
--        const whole = accountTitlesToldApart(account());
--        const sliced = account();
--        const step = prepareAccountTitlesToldApart(sliced);
--        const oneLook = () => {
--            let looks = 1;
--            return step(() => (looks-- > 0 ? 40 : 0));
+-            /**
+-             * Lists given on an answer asked at the tab, shown or not: changed
+-             * since, they are read again, as after any change.
+-             */
+-            const reloadIfChangedSinceAsked = async (
+-                playlistId: string,
+-                given: readonly Promise<unknown>[]
+-            ): Promise<void> => {
+-                if (!dataSource.aheadStillTrue) return;
+-                await Promise.all(
+-                    given.map((read) => read.catch(() => undefined))
+-                );
+-                if (
+-                    (await dataSource.aheadStillTrue()) ||
+-                    getCredentialsFromStore()?.playlistId !== playlistId
+-                ) {
+-                    return;
+-                }
+-                await methods.reloadCategories();
+-                await methods.reloadCachedContent();
+-            };
+-
+             /**
+              * Every enabled catalog finished its import, so a saved read that
+              * returns rows is exactly what `loadContent` (Electron data
+@@ -1914,45 +1865,6 @@ export function withContent() {
+                     await hydrateCachedContentForScope(scope);
+                 },
+ 
+-                /**
+-                 * The pointer reaches the tab of an account not open yet: what
+-                 * its click asks the database before showing the list read
+-                 * ahead — whole, and still true — is asked now. The page then
+-                 * opens on its titles, never on an empty image first.
+-                 */
+-                async askWarmContentAhead(playlistId: string): Promise<void> {
+-                    if (
+-                        !usesSqlite ||
+-                        !dataSource.askAhead ||
+-                        (store.isContentInitialized() &&
+-                            getPortalStore().playlistId?.() === playlistId) ||
+-                        store.activeImportSessionId() ||
+-                        hasPendingRestoreOrReadFailure(playlistId) ||
+-                        hasCancelledPlaylistInitializationLock(playlistId)
+-                    ) {
+-                        return;
+-                    }
+-                    const at = Date.now();
+-                    const [statuses] = await Promise.all([
+-                        Promise.all(
+-                            importTypes.map((type) =>
+-                                databaseService.getXtreamImportStatus(
+-                                    playlistId,
+-                                    toStreamType(type)
+-                                )
+-                            )
+-                        ),
+-                        dataSource.askAhead(),
+-                    ]);
+-                    statusesAsked = {
+-                        playlistId,
+-                        at,
+-                        byType: new Map(
+-                            importTypes.map((type, i) => [type, statuses[i]])
+-                        ),
+-                    };
+-                },
+-
+                 /**
+                  * Starts reading the scope's saved catalogs while the route
+                  * waits for the provider status, when every catalog finished
+@@ -1980,9 +1892,7 @@ export function withContent() {
+                     }
+                     // Asked before the rows, answered with them: a catalog
+                     // that is not whole drops what was read.
+-                    const statuses =
+-                        takeStatusesAsked(ctx.playlistId) ??
+-                        readCatalogStatuses(ctx.playlistId);
++                    const statuses = readCatalogStatuses(ctx.playlistId);
+ 
+                     // The page's categories first: the database answers one
+                     // read at a time, and the page waits for both.
+@@ -2021,10 +1931,6 @@ export function withContent() {
+                     // Set before that answer: what drops it meanwhile (a
+                     // reset, its categories read again) drops it for good.
+                     warmContentPrefetch = prefetch;
+-                    void reloadIfChangedSinceAsked(ctx.playlistId, [
+-                        ...(page ? [page.categories] : []),
+-                        ...reads.values(),
+-                    ]);
+                     const whole = areAllCompleted(await statuses);
+                     if (!whole && warmContentPrefetch === prefetch) {
+                         warmContentPrefetch = null;
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
+index c7d262a9..85826a61 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
+@@ -520,99 +520,6 @@ describe('withContent warm start reads the saved catalogs together', () => {
+             expect(store.contentLoadStateByType().vod).not.toBe('ready');
+         });
+ 
+-        // 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3: these questions left the page empty
+-        // for one image, its films already in memory.
+-        describe('its questions asked as the pointer reaches the tab', () => {
+-            let still: ReturnType<typeof createDeferred<boolean>>;
+-            let aheadStillTrue: jest.Mock;
+-            const statuses = () =>
+-                databaseService.getXtreamImportStatus.mock.calls.length;
+-
+-            beforeEach(async () => {
+-                still = createDeferred<boolean>();
+-                aheadStillTrue = jest.fn(() => still.promise);
+-                Object.assign(dataSource, {
+-                    askAhead: jest.fn().mockResolvedValue(undefined),
+-                    aheadStillTrue,
+-                });
+-                await store.askWarmContentAhead('playlist-1');
+-                expect(statuses()).toBe(3);
+-                databaseService.getXtreamImportStatus.mockClear();
+-            });
+-            afterEach(() => jest.restoreAllMocks());
+-
+-            it.each([true, false])(
+-                'shows the films with no question left, still true: %s',
+-                async (same) => {
+-                    await store.prefetchWarmContent('vod');
+-                    await store.publishWarmContent();
+-                    expect(store.vodStreams()).toEqual(MOVIES);
+-                    expect(statuses()).toBe(0);
+-
+-                    liveGate.resolve(LIVE);
+-                    await store.initializeContent();
+-                    const changed = [{ stream_id: 9, name: 'Film changé' }];
+-                    dataSource.getContent.mockImplementation(
+-                        async (_id: string, _to: unknown, type: StreamType) =>
+-                            type === 'movie' ? changed : ROWS[type]
+-                    );
+-                    still.resolve(same);
+-                    await flush();
+-                    expect(store.vodStreams()).toEqual(same ? MOVIES : changed);
+-                }
+-            );
+-
+-            it('checks the lists of a page that shows none ahead, once all are read', async () => {
+-                await store.prefetchWarmContent('search');
+-                await flush();
+-                expect(aheadStillTrue).not.toHaveBeenCalled();
+-                liveGate.resolve(LIVE);
+-                await flush();
+-                expect(aheadStillTrue).toHaveBeenCalledTimes(1);
+-            });
+-
+-            it('asks them again for another account, once late, and the next time', async () => {
+-                const clock = jest.spyOn(Date, 'now');
+-                clock.mockReturnValue(Date.now() + 60_000);
+-                await store.prefetchWarmContent('vod');
+-                expect(statuses()).toBe(3);
+-                clock.mockRestore();
+-
+-                await store.askWarmContentAhead('playlist-2');
+-                databaseService.getXtreamImportStatus.mockClear();
+-                await store.prefetchWarmContent('vod');
+-                expect(statuses()).toBe(3);
+-
+-                await store.askWarmContentAhead('playlist-1');
+-                await store.prefetchWarmContent('vod');
+-                databaseService.getXtreamImportStatus.mockClear();
+-                await store.prefetchWarmContent('vod');
+-                expect(statuses()).toBe(3);
+-            });
+-
+-            it('shows nothing ahead of an import left halfway', async () => {
+-                databaseService.getXtreamImportStatus.mockResolvedValue('idle');
+-                await store.askWarmContentAhead('playlist-1');
+-                await store.prefetchWarmContent('vod');
+-                await store.publishWarmContent();
+-                expect(store.vodStreams()).toEqual([]);
+-            });
+-
+-            it('asks nothing for the account already on screen, nor before a restore', async () => {
+-                pendingRestoreService.getOrThrow.mockReturnValueOnce(
+-                    PENDING_RESTORE_STATE
+-                );
+-                await store.askWarmContentAhead('playlist-1');
+-                expect(statuses()).toBe(0);
+-
+-                liveGate.resolve(LIVE);
+-                await store.initializeContent();
+-                databaseService.getXtreamImportStatus.mockClear();
+-                await store.askWarmContentAhead('playlist-1');
+-                expect(statuses()).toBe(0);
+-            });
+-        });
+-
+         it('reads the shown section again when a restore arrived since', async () => {
+             await store.prefetchWarmContent('vod');
+             await store.publishWarmContent();
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/rail-tab-ahead.directive.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/rail-tab-ahead.directive.ts
+index ccfadb59..c201dafe 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/rail-tab-ahead.directive.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/rail-tab-ahead.directive.ts
+@@ -12,9 +12,6 @@ import {
+ import type { WorkspaceBarTabKey } from '../../services/helpers/workspace-bar-tabs';
+ 
+ const PAGES_AHEAD: Partial<Record<WorkspaceBarTabKey, BarPageAhead>> = {
+-    movies: 'catalog',
+-    series: 'catalog',
+-    live: 'catalog',
+     favorites: 'favorites',
+     history: 'recent',
+ };
+@@ -45,18 +42,10 @@ export class RailTabAheadDirective {
+         const focused = () => {
+             if (link.matches(':focus-visible')) reached();
+         };
+-        // What a catalog's tab asks is good for a moment: once more as the
+-        // button goes down, a pointer may have rested there.
+-        const pressed = () => {
+-            const key = this.appRailTabAhead();
+-            if (key && PAGES_AHEAD[key] === 'catalog') ask('catalog');
 -        };
--        expect(step(() => 0)).toBe(false);
--        expect([oneLook(), oneLook(), oneLook()]).toEqual([
--            false,
--            false,
--            false,
+         link.addEventListener('pointerenter', reached);
+-        link.addEventListener('pointerdown', pressed);
+         link.addEventListener('focus', focused);
+         inject(DestroyRef).onDestroy(() => {
+             link.removeEventListener('pointerenter', reached);
+-            link.removeEventListener('pointerdown', pressed);
+             link.removeEventListener('focus', focused);
+         });
+     }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts
+index d9554a3d..b8bb38ac 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts
+@@ -312,19 +312,6 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
+         fixture.detectChanges();
+         reach(tab('favorites'));
+         expect(asked).toHaveBeenCalledTimes(4);
+-
+-        // 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3: what a catalog's tab asks is good for
+-        // a moment, so once more as the button goes down; a list, never.
+-        asked.mockClear();
+-        fixture.componentRef.setInput('tabs', [
+-            TABS[3],
+-            { ...TABS[0], key: 'movies' },
 -        ]);
--        expect(oneLook()).toBe(true);
--        expect(whole.size).toBe(1);
--        expect(accountTitlesToldApart(sliced)).toEqual(whole);
--
--        const opened = account();
--        const late = prepareAccountTitlesToldApart(opened);
--        const shownFirst = accountTitlesToldApart(opened);
--        expect(late(() => 40)).toBe(true);
--        expect(accountTitlesToldApart(opened)).toBe(shownFirst);
--    });
- });
+-        fixture.detectChanges();
+-        reach(tab('movies'));
+-        reach(tab('movies'), 'pointerdown');
+-        reach(tab('history'), 'pointerdown');
+-        expect(asked.mock.calls).toEqual([['catalog'], ['catalog']]);
+     });
  
- // D1202: a title without a tag wears its category's language, written as a
-diff --git a/libs/shared/interfaces/src/lib/content-title-display.util.ts b/libs/shared/interfaces/src/lib/content-title-display.util.ts
-index 23759ebc..39dbc9f1 100644
---- a/libs/shared/interfaces/src/lib/content-title-display.util.ts
-+++ b/libs/shared/interfaces/src/lib/content-title-display.util.ts
-@@ -12,7 +12,6 @@ import {
-     channelNameShown,
-     channelsToldApartByCountry,
-     channelTagShown,
--    createCountryComparison,
-     type TitleCountries,
- } from './trailing-country.util';
+     it('moves the downloads count onto More with its tab', async () => {
+diff --git a/libs/workspace/shell/util/src/lib/bar-page-ahead.ts b/libs/workspace/shell/util/src/lib/bar-page-ahead.ts
+index d234248c..e31f4bfe 100644
+--- a/libs/workspace/shell/util/src/lib/bar-page-ahead.ts
++++ b/libs/workspace/shell/util/src/lib/bar-page-ahead.ts
+@@ -1,7 +1,7 @@
+ import { InjectionToken } from '@angular/core';
  
-@@ -192,34 +191,6 @@ export function accountTitlesToldApart(
-     return apart;
- }
+ /** The bar's pages whose list can be read before they open. */
+-export type BarPageAhead = 'favorites' | 'recent' | 'catalog';
++export type BarPageAhead = 'favorites' | 'recent';
  
--/** Titles read between two looks at the time left. */
--const PREPARED_AT_ONCE = 64;
--
--/**
-- * {@link accountTitlesToldApart} ahead of its page, a few titles at a time:
-- * each call goes on while `timeLeft()` leaves more than 2 ms, and says true
-- * once the set is made — here, or by a page that could not wait.
-- */
--export function prepareAccountTitlesToldApart(
--    account: readonly object[]
--): (timeLeft: () => number) => boolean {
--    const comparison = createCountryComparison();
--    let read = 0;
--    return (timeLeft) => {
--        while (!apartByAccount.has(account)) {
--            if (timeLeft() <= 2) return false;
--            const end = Math.min(account.length, read + PREPARED_AT_ONCE);
--            for (; read < end; read++) {
--                comparison.add(titleCountryEntry(accountTitle(account[read])));
--            }
--            if (read === account.length) {
--                apartByAccount.set(account, comparison.apart());
--            }
--        }
--        return true;
--    };
--}
--
  /**
-  * The old Aurora's home page wrote a catalog name clean — "FR - Trance" as
-  * "Trance" under a framed "FR", "Dune (2021) [4K]" as "Dune" (`nomEcrit`,
-diff --git a/libs/shared/interfaces/src/lib/trailing-country.util.ts b/libs/shared/interfaces/src/lib/trailing-country.util.ts
-index 4e62edae..4108e094 100644
---- a/libs/shared/interfaces/src/lib/trailing-country.util.ts
-+++ b/libs/shared/interfaces/src/lib/trailing-country.util.ts
-@@ -187,54 +187,35 @@ function firstWord(base: string): string {
-  * when its first word is one of theirs — the rest are never folded whole.
-  */
- export function channelsToldApartByCountry(
--    names: Iterable<CountryEntry>
-+    names: Iterable<{ readonly prefix: string | null; readonly name: string }>
- ): ReadonlySet<string> {
--    const comparison = createCountryComparison();
--    for (const entry of names) comparison.add(entry);
--    return comparison.apart();
--}
--
--interface CountryEntry {
--    readonly prefix: string | null;
--    readonly name: string;
--}
--
--/** {@link channelsToldApartByCountry}, its names given one at a time. */
--export function createCountryComparison(): {
--    add(entry: CountryEntry): void;
--    /** Once every name is given. */
--    apart(): ReadonlySet<string>;
--} {
-     const codes = new Map<string, string>();
-     const firstWords = new Set<string>();
-     const apart = new Set<string>();
--    const others: CountryEntry[] = [];
--    return {
--        add(entry) {
--            const country = entry.name.includes('(')
--                ? channelTrailingCountry(entry.name)
--                : null;
--            if (!country) {
--                others.push(entry);
--                return;
--            }
--            const base = country.before + country.after;
--            const key = keyOf(entry.prefix, base);
--            const seen = codes.get(key);
--            if (seen === undefined) codes.set(key, country.code);
--            else if (seen !== country.code) apart.add(key);
--            firstWords.add(firstWord(base));
--        },
--        apart() {
--            if (codes.size === 0) return apart;
--            for (const { prefix, name } of others) {
--                if (!firstWords.has(firstWord(name))) continue;
--                const key = keyOf(prefix, name);
--                if (codes.has(key)) apart.add(key);
--            }
--            return apart;
--        },
--    };
-+    const others: { readonly prefix: string | null; readonly name: string }[] =
-+        [];
-+    for (const entry of names) {
-+        const country = entry.name.includes('(')
-+            ? channelTrailingCountry(entry.name)
-+            : null;
-+        if (!country) {
-+            others.push(entry);
-+            continue;
-+        }
-+        const base = country.before + country.after;
-+        const key = keyOf(entry.prefix, base);
-+        const seen = codes.get(key);
-+        if (seen === undefined) codes.set(key, country.code);
-+        else if (seen !== country.code) apart.add(key);
-+        firstWords.add(firstWord(base));
-+    }
-+    if (codes.size === 0) return apart;
-+    for (const { prefix, name } of others) {
-+        if (!firstWords.has(firstWord(name))) continue;
-+        const key = keyOf(prefix, name);
-+        if (codes.has(key)) apart.add(key);
-+    }
-+    return apart;
- }
- 
- export interface TitleCountries {
+  * Asked by the bar when the pointer or the keyboard reaches a page's tab,
