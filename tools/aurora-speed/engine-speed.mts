@@ -1,12 +1,13 @@
 // The engine's speed locks (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5; Hugo, 23 Dec 2026 at 12:10: « N'oublie pas de mettre des
-// verrous, surtout sur les chiffres. »). Six slownesses corrected in series 5 have no gesture of their own on a screen: their cause
+// verrous, surtout sur les chiffres. »). Seven slownesses corrected in series 5 have no gesture of their own on a screen: their cause
 // is locked by a jest test, this is their ceiling, in ms, on the app's own code, without a window or the network:
 //   guide-entier     a channel's full guide decoded three times (XtreamEpgNormalizer.normalizeFullEpgItems), 807 programmes, FRANCE 4's size;
 //   connexion-gardee five requests in a row to a portal (requestWithValidatedRedirects), each new connection answered 30 ms late;
 //   nouveautes       600 titles read by their numbers (getContentByXtreamIds) among 106 522 movies;
 //   en-ce-moment     what 500 channels show now, read three times (EpgQueryService.getCurrentProgramsBatch), eight days of programmes each;
 //   recherche-telephone  the phone's search among 106 522 titles it already folded (searchTitles);
-//   catalogue-telephone  what the main process is held for when the phone's catalog reaches it, 106 522 films (phoneCatalogText).
+//   catalogue-telephone  what the main process is held for when the phone's catalog reaches it, 106 522 films (phoneCatalogText);
+//   envoi-sauvegarde 500 favourites sent to the backup, three times (sendBackupMarks), a client that answers at once (window 1, 24 Dec).
 // The portal is this process's own, on 127.0.0.1; the database is a file in the temporary folder, removed at the end. One warm-up round
 // first. The witness runs none of the app's code: the guide written to JSON and read back; it only tells a loaded machine from a slower
 // app (engine-ceiling.mjs).
@@ -53,6 +54,12 @@ const { searchTitles } = await import(
     url(
         'libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts'
     )
+);
+const { clearBackupMarks, readBackupItem, readBackupMarks } = await import(
+    url('libs/shared/database/src/index.ts')
+);
+const { sendBackupMarks } = await import(
+    backend('services/firebase-backup/backup-sender.ts')
 );
 const schema = await import(backend('database/schema.ts'));
 const { closeDatabase, getDatabasePath, initDatabase } = await import(
@@ -210,6 +217,8 @@ const asked = Array.from(
     (_, at) => 1 + ((at * 7919) % MOVIES)
 );
 const channels = Array.from({ length: CHANNELS }, (_, at) => `chaine-${at}.fr`);
+// As many as one request of the backup carries (BACKUP_MAX_PATHS).
+const FAVOURITES = 500;
 
 function fill(file: string): void {
     const sqlite = new Database(file);
@@ -226,6 +235,9 @@ function fill(file: string): void {
         );
         const movie = sqlite.prepare(
             "INSERT INTO content (category_id, title, xtream_id, type, poster_url, rating, added) VALUES (?, ?, ?, 'movie', ?, '7.1', '1766000000')"
+        );
+        const favourite = sqlite.prepare(
+            "INSERT INTO favorites (playlist_id, type, xtream_id, title) VALUES ('p', 'movie', ?, ?)"
         );
         const channel = sqlite.prepare(
             'INSERT INTO epg_channels (id, display_name, source_url) VALUES (?, ?, ?)'
@@ -246,6 +258,8 @@ function fill(file: string): void {
                     at,
                     `https://img.invalid/${at}.jpg`
                 );
+            for (let at = 1; at <= FAVOURITES; at += 1)
+                favourite.run(at, `Film inventé ${at}`);
             const step = PROGRAMME_MINUTES * 60_000;
             // Seven days behind now and one ahead, as the guide is kept.
             const first = Date.parse('2026-12-16T12:00:00.000Z');
@@ -371,6 +385,67 @@ async function catalogArrives(rowByRow: boolean): Promise<number> {
     return took;
 }
 
+// 7. The backup's send, in the process that answers the clicks. Three in a round, each with its own marks: one alone would let the 20 ms
+// a ceiling leaves at least hide the old way.
+const SENDS = 3;
+const KEY_SEPARATOR = String.fromCharCode(0x1f);
+
+/** `oneByOne`: each value read and each mark removed by a request of its own, prepared again every time, until 24 Dec 2026. */
+async function backupSends(
+    sqlite: InstanceType<typeof Database>,
+    oneByOne: boolean
+): Promise<number> {
+    const mark = sqlite.prepare(
+        "INSERT INTO backup_outbox (kind, item_key, op, changed_at) VALUES ('favorite', ?, 'put', ?)"
+    );
+    const left = sqlite.prepare('SELECT count(*) AS n FROM backup_outbox');
+    let took = 0;
+    for (let send = 0; send < SENDS; send += 1) {
+        sqlite.exec('DELETE FROM backup_outbox');
+        sqlite.transaction(() => {
+            for (let at = 1; at <= FAVOURITES; at += 1)
+                mark.run(['p', 'movie', String(at)].join(KEY_SEPARATOR), NOW);
+        })();
+        let said = { sent: 0, error: null as unknown };
+        took += await timed(async () => {
+            said = await sendBackupMarks({
+                client: { update: async (session: unknown) => session },
+                session: { uid: 'u' },
+                key: Buffer.alloc(32, 7),
+                deviceId: 'pc-mesure',
+                readMarks: (limit: number) => readBackupMarks(sqlite, limit),
+                // A base never seen keeps no request ready (`preparedOnce`).
+                readItem: (one: unknown) =>
+                    readBackupItem(
+                        oneByOne
+                            ? {
+                                  prepare: (text: string) =>
+                                      sqlite.prepare(text),
+                              }
+                            : sqlite,
+                        one
+                    ),
+                clearMarks: (
+                    marks: { kind: string; key: string; seq: number }[]
+                ) => {
+                    if (!oneByOne) return clearBackupMarks(sqlite, marks);
+                    for (const { kind, key, seq } of marks)
+                        sqlite
+                            .prepare(
+                                'DELETE FROM backup_outbox WHERE kind = ? AND item_key = ? AND seq = ?'
+                            )
+                            .run(kind, key, seq);
+                    return marks.length;
+                },
+            });
+        });
+        const { n } = left.get() as { n: number };
+        if (said.sent !== FAVOURITES || said.error !== null || n !== 0)
+            throw new Error(`backup: ${JSON.stringify(said)}, ${n} marks left`);
+    }
+    return took;
+}
+
 function witness(): void {
     for (let at = 0; at < 20; at += 1)
         if (
@@ -446,6 +521,11 @@ try {
             name: 'catalogue-telephone',
             now: () => catalogArrives(false),
             before: () => catalogArrives(true),
+        },
+        {
+            name: 'envoi-sauvegarde',
+            now: () => backupSends(db.$client, false),
+            before: () => backupSends(db.$client, true),
         },
     ];
     for (let round = -1; round < ROUNDS; round += 1) {

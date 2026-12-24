@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The engine's speed locks (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5): engine-speed.mts in this copy's Electron as node
-# (better-sqlite3 is built for Electron), six gestures of the app's own code judged on engine-ceilings-f5.json with a witness timed
+# (better-sqlite3 is built for Electron), seven gestures of the app's own code judged on engine-ceilings-f5.json with a witness timed
 # beside them, round by round. No window, no Aurora.exe, nothing asked of the network: a portal of this PC, a database file in the
 # temporary folder, removed at the end. Refuses while Hugo plays (hugo-joue.sh) and says so when he started meanwhile. One heavy
 # command at a time.

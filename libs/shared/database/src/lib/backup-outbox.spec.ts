@@ -241,20 +241,66 @@ describe('the backup outbox (3R-FIREBASE)', () => {
             position(sqlite, 'p1', 101, 10);
             const [sent] = outbox.readBackupMarks(sqlite);
             position(sqlite, 'p1', 101, 20);
-            out.stale = outbox.clearBackupMark(sqlite, sent);
+            out.stale = outbox.clearBackupMarks(sqlite, [sent]);
             const [newer] = outbox.readBackupMarks(sqlite);
             out.kept = newer.seq > sent.seq;
-            out.cleared = outbox.clearBackupMark(sqlite, newer);
+            out.cleared = outbox.clearBackupMarks(sqlite, [newer]);
             out.empty = outbox.readBackupMarks(sqlite).length;
             position(sqlite, 'p1', 101, 30);
             out.next = outbox.readBackupMarks(sqlite)[0].seq > newer.seq;
         `);
         expect(out).toEqual({
-            stale: false,
+            stale: 0,
             kept: true,
-            cleared: true,
+            cleared: 1,
             empty: 0,
             next: true,
+        });
+    });
+
+    // One write each held the process that answers the clicks for 31 ms at 500
+    // (5-SAUVEGARDE-ENVOI-UN-PAR-UN-F1).
+    it('the marks of a batch go in one write, the one changed meanwhile stays', () => {
+        const out = runOnSqlite<Record<string, unknown>>(`
+            const sqlite = open();
+            outbox.ensureBackupOutbox(sqlite);
+            sqlite.exec('DELETE FROM backup_outbox');
+            for (let id = 1; id <= 40; id += 1) position(sqlite, 'p1', id, 10);
+            const sent = outbox.readBackupMarks(sqlite);
+            position(sqlite, 'p1', 7, 20);
+            const prepare = sqlite.prepare.bind(sqlite);
+            const transaction = sqlite.transaction.bind(sqlite);
+            out.prepared = 0;
+            out.writes = 0;
+            out.alone = 0;
+            sqlite.prepare = (sql) => {
+                out.prepared += 1;
+                const statement = prepare(sql);
+                const run = statement.run.bind(statement);
+                statement.run = (...values) => {
+                    if (!sqlite.inTransaction) out.alone += 1;
+                    return run(...values);
+                };
+                return statement;
+            };
+            sqlite.transaction = (work) => {
+                out.writes += 1;
+                return transaction(work);
+            };
+            out.nothing = outbox.clearBackupMarks(sqlite, []);
+            out.nothingWrites = out.writes;
+            out.cleared = outbox.clearBackupMarks(sqlite, sent);
+            sqlite.prepare = prepare;
+            out.left = marks(sqlite).map((m) => m[1]);
+        `);
+        expect(out).toEqual({
+            nothing: 0,
+            nothingWrites: 0,
+            prepared: 1,
+            writes: 1,
+            alone: 0,
+            cleared: 39,
+            left: ['p1|vod|7'],
         });
     });
 
