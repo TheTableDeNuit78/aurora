@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+index 9b120a368..5e69fe77f 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+@@ -62,6 +62,7 @@ export function warmPlayerSound(
+         };
+         sound.addEventListener('canplaythrough', drop, { once: true });
+         sound.src = SILENCE;
++        void sound.play();
+     };
+     // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).
+     warmPlayerChunk(router, load, schedule);

@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+index 9b120a368..5d318fe35 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+@@ -54,7 +54,7 @@ export function warmPlayerSound(
+     if (!window.electron) return;
+     const load = async () => {
+         const sound = doc.createElement('audio');
+-        sound.preload = 'auto';
++        sound.preload = 'metadata';
+         // Ready: the process is there, and stays without this sound.
+         const drop = () => {
+             sound.removeAttribute('src');

@@ -34,6 +34,39 @@ export function warmPlayerChunk(
         .subscribe(warm);
 }
 
+/** 50 ms of silence (8-bit WAV): a sound has to hold something to get ready. */
+const SILENCE = `data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACA${'gICA'.repeat(133)}`;
+
+/**
+ * 5-FILM-1ER-LANCE-PLUS-LENT-F7: the first film of a session showed its
+ * picture after 214 to 239 ms, the next ones after 89 to 93. Chromium plays
+ * sound in a process of its own, started once, by the first sound it meets
+ * (`audio_service.cc`), and gets a film's picture ready only after its sound
+ * (`renderer_impl.cc`): that first film waited for the process. So a silence
+ * is loaded at rest and never played: nothing is heard, no device is opened.
+ * The PC only: on a phone, the browser plays sound by itself.
+ */
+export function warmPlayerSound(
+    router: Pick<Router, 'events' | 'navigated'>,
+    doc: Document,
+    schedule?: (run: () => void) => void
+): void {
+    if (!window.electron) return;
+    const load = async () => {
+        const sound = doc.createElement('audio');
+        sound.preload = 'auto';
+        // Ready: the process is there, and stays without this sound.
+        const drop = () => {
+            sound.removeAttribute('src');
+            sound.load();
+        };
+        sound.addEventListener('canplaythrough', drop, { once: true });
+        sound.src = SILENCE;
+    };
+    // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).
+    warmPlayerChunk(router, load, schedule);
+}
+
 type XtreamFeature = typeof import('@iptvnator/portal/xtream/feature');
 
 /**

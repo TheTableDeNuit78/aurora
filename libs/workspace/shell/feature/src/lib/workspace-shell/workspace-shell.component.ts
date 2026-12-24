@@ -39,7 +39,11 @@ import { watchPhonePageScroll } from './services/helpers/phone-page-scroll';
 import { WorkspaceShellFacade } from './services/workspace-shell.facade';
 import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
 import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
-import { warmBarPages, warmPlayerChunk } from './warm-player-chunk';
+import {
+    warmBarPages,
+    warmPlayerChunk,
+    warmPlayerSound,
+} from './warm-player-chunk';
 import { warmSheetSymbols } from './warm-symbol-font';
 import { WorkspaceShellRouteStateService } from './services/workspace-shell-route-state.service';
 import { WorkspaceShellSearchSyncService } from './services/workspace-shell-search-sync.service';
@@ -224,6 +228,7 @@ export class WorkspaceShellComponent {
         // The sheets' « ★ » the same way: the first sheet's first layout no
         // longer waits for its system font (H26 4-6).
         warmSheetSymbols(router, inject(DOCUMENT));
+        warmPlayerSound(router, inject(DOCUMENT));
 
         // A route swap lands in one task (workspace-route-swap.e2e.ts): the
         // router puts the new page in at once, but this shell's own layout —
