@@ -1,7 +1,6 @@
 name: 'Aurora — tous les essais'
 
-# UN ESSAI DE LA 8, SUR SA BRANCHE SEULE (25 déc. 2026 ; Hugo #2877) : combien coûte la préparation d'une machine, combien elle coûterait avec un
-# disque tout prêt, et ce que jest met vraiment, projet par projet, sans puis avec son cache de traduction. Il ne remplace pas le workflow.
+# UN ESSAI DE LA 8, SUR SA BRANCHE SEULE (25 déc. 2026 ; Hugo #2877) : le disque tout prêt, monté de deux façons. Il ne remplace pas le workflow.
 on:
     push:
         branches:
@@ -18,16 +17,20 @@ env:
     NX_SKIP_NX_CACHE: true
     NX_NO_CLOUD: true
     NX_DAEMON: false
+    PLAYWRIGHT_BROWSERS_PATH: '0'
+    COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
 
 jobs:
-    # Comme aujourd'hui, étape par étape ; puis le même contenu dans un disque virtuel, gardé pour le job d'après.
-    fabriquer:
-        name: Fabriquer le disque
+    faire:
+        name: Faire le disque (${{ matrix.facon }})
         runs-on: windows-latest
         timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                facon: [dossier, lien]
         env:
-            PLAYWRIGHT_BROWSERS_PATH: '0'
-            COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+            AURORA_DISQUE_FACON: ${{ matrix.facon }}
         steps:
             - uses: actions/checkout@v7
 
@@ -40,62 +43,28 @@ jobs:
                   node-version-file: '.nvmrc'
                   cache: 'pnpm'
 
-            - name: Dire la machine
-              shell: powershell
-              run: |
-                  $c = Get-CimInstance Win32_Processor | Select-Object -First 1
-                  $d = (Get-MpComputerStatus -ErrorAction SilentlyContinue).RealTimeProtectionEnabled
-                  $n = (Get-ChildItem $env:RUNNER_TOOL_CACHE\node -Directory | ForEach-Object Name) -join ', '
-                  $v = (Get-Volume | Where-Object DriveLetter | ForEach-Object { "$($_.DriveLetter): $([math]::Round($_.SizeRemaining/1GB)) Go libres" }) -join ', '
-                  Write-Output "::notice title=La machine::$($c.Name) ; antivirus $d ; node gardés : $n ; $v ; magasin pnpm : $(pnpm store path)"
+            - name: Le faire
+              run: node .github/scripts/aurora-prepa.mjs faire
 
-            - name: Le disque neuf
-              run: node .github/scripts/aurora-prepa.mjs creer
-
-            - name: Installer dans le disque
-              run: pnpm install --frozen-lockfile
-
-            - name: Electron dans le disque
-              shell: bash
-              run: |
-                  for attente in 0 5 15 30; do
-                    sleep "$attente"
-                    if pnpm exec install-electron; then exit 0; fi
-                  done
-                  exit 1
-
-            - name: Chromium dans le disque
-              run: pnpm exec playwright install chromium
-
-            - name: node et pnpm dans le disque
-              shell: bash
-              run: |
-                  node .github/scripts/aurora-prepa.mjs ranger
-                  export COREPACK_HOME="$(cygpath -m "$PWD")/node_modules/.aurora-outils/corepack"
-                  node_modules/.aurora-outils/node/corepack.cmd install
-                  node_modules/.aurora-outils/node/corepack.cmd enable --install-directory "$(cygpath -m "$PWD")/node_modules/.aurora-outils/node"
-                  ls node_modules/.aurora-outils/node | head -40
-
-            - name: Fermer le disque
-              run: node .github/scripts/aurora-prepa.mjs detacher
-
-            - name: Garder le disque
+            - name: Le garder
               uses: actions/cache/save@v6
               with:
                   path: ${{ runner.temp }}/aurora-disque
-                  key: aurora-disque-essai-${{ github.run_id }}
+                  key: aurora-disque-essai-${{ matrix.facon }}-${{ github.run_id }}
 
     monter:
-        name: Monter le disque (${{ matrix.n }})
-        needs: fabriquer
+        name: S'en servir (${{ matrix.facon }})
+        needs: faire
+        if: ${{ !cancelled() }}
         runs-on: windows-latest
         timeout-minutes: 30
         strategy:
             fail-fast: false
             matrix:
-                n: [1, 2]
+                facon: [dossier, lien]
         env:
-            PLAYWRIGHT_BROWSERS_PATH: '0'
+            AURORA_DISQUE_FACON: ${{ matrix.facon }}
+            IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS: '1'
         steps:
             - uses: actions/checkout@v7
 
@@ -103,91 +72,47 @@ jobs:
               uses: actions/cache/restore@v6
               with:
                   path: ${{ runner.temp }}/aurora-disque
-                  key: aurora-disque-essai-${{ github.run_id }}
+                  key: aurora-disque-essai-${{ matrix.facon }}-${{ github.run_id }}
+                  fail-on-cache-miss: true
 
             - name: Le disque monté
-              run: |
-                  node .github/scripts/aurora-prepa.mjs monter
-                  node .github/scripts/aurora-prepa.mjs prendre
+              run: node .github/scripts/aurora-prepa.mjs monter
+
+            - name: L'installation, déjà faite
+              run: node .github/scripts/aurora-prepa.mjs installer
 
             - name: Dire les outils
               shell: bash
               run: |
-                  echo "::notice title=Les outils du disque::node $(node --version) ($(command -v node)) ; pnpm $(pnpm --version) ; nx $(pnpm exec nx --version | tr '\n' ' ') ; electron $(cat node_modules/electron/dist/version)"
+                  echo "::notice title=Les outils du disque ${{ matrix.facon }}::node $(node --version) ($(command -v node)) ; pnpm $(pnpm --version) ; nx $(pnpm exec nx --version | tr '\n' ' ') ; app $(cat node_modules/electron/dist/version) ; en plus : $(node .github/scripts/aurora-prepa.mjs dire)"
 
-            # rien à refaire : pnpm le dit en une seconde, ou il répare et l'étape est longue
-            - name: L'installation, déjà faite
-              shell: bash
-              run: |
-                  c=0; pnpm install --frozen-lockfile --offline > deja.txt 2>&1 || c=$?
-                  echo "::notice title=Installer sur le disque monté::code $c ; $(tail -12 deja.txt | tr '\r\n' '  ' | cut -c1-600)"
+            - name: Install Chromium
+              run: pnpm exec playwright install chromium
 
             - name: Des essais vrais (Chromium, node, Angular, base)
               shell: bash
               run: |
                   export TEMP="$RUNNER_TEMP" TMP="$RUNNER_TEMP"
-                  c=0; NX_PROFILE=profil.json pnpm exec nx run-many --target=test --projects=services,m3u-utils,database,performance-tools --parallel=3 --output-style=static > verif.txt 2>&1 || c=$?
+                  c=0; NX_PROFILE=profil.json pnpm exec nx run-many --target=test --projects=services,m3u-utils,database,performance-tools,packaging --parallel=3 --output-style=static > verif.txt 2>&1 || c=$?
                   sed 's/\x1b\[[0-9;]*m//g' verif.txt | tail -200
-                  [ "$c" = 0 ] || echo "::error title=Des essais tombent sur le disque::$(sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE '(^| )FAIL |● |not ok|✖|Cannot find|EXDEV|EPERM|Error' | head -40 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')"
-                  node .github/scripts/aurora-durees.mjs profil.json "Essais sur le disque (${{ matrix.n }})"
+                  [ "$c" = 0 ] || echo "::error title=Des essais tombent sur le disque ${{ matrix.facon }}::$(sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE '(^| )FAIL |● |not ok|✖|Cannot find|EXDEV|EPERM|Error' | head -40 | cut -c1-300 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')"
+                  node .github/scripts/aurora-durees.mjs profil.json "Essais sur le disque ${{ matrix.facon }}"
                   exit $c
 
-    jest:
-        name: Jest mesuré (${{ matrix.shard }}/6)
-        runs-on: windows-latest
-        timeout-minutes: 45
-        strategy:
-            fail-fast: false
-            matrix:
-                shard: [1, 2, 3, 4, 5, 6]
-        steps:
-            - uses: actions/checkout@v7
-
-            - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
-
-            - name: Setup Node.js
-              uses: actions/setup-node@v7
-              with:
-                  node-version-file: '.nvmrc'
-                  cache: 'pnpm'
-
-            - name: Install Dependencies
-              run: pnpm install --frozen-lockfile
-
-            - name: Install Chromium
-              run: pnpm exec playwright install chromium
-
-            - name: Les projets de cette machine
-              shell: bash
-              run: |
-                  pnpm exec nx show projects --with-target test --json > projets.json
-                  echo "PROJETS=$(node .github/scripts/aurora-tranche-jest.mjs ${{ matrix.shard }}/${{ strategy.job-total }} projets.json)" >> "$GITHUB_ENV"
-
-            - name: Jest à froid
-              shell: bash
-              run: |
-                  export TEMP="$RUNNER_TEMP" TMP="$RUNNER_TEMP" JEST_CACHE_DIRECTORY="$RUNNER_TEMP/aurora-jest"
-                  g=${{ github.run_number }}; c=0
-                  NX_PROFILE=froid.json NODE_OPTIONS="--test-randomize --test-random-seed=$g" pnpm exec nx run-many --target=test --projects="$PROJETS" --parallel=3 --output-style=static -- --randomize --seed=$g > verif.txt 2>&1 || c=$?
-                  sed 's/\x1b\[[0-9;]*m//g' verif.txt | tail -100
-                  node .github/scripts/aurora-durees.mjs froid.json "Jest à froid ${{ matrix.shard }}" "$RUNNER_TEMP/aurora-jest"
-                  exit $c
-
-            - name: Garder le cache de jest
-              if: ${{ !cancelled() }}
-              uses: actions/cache/save@v6
-              with:
-                  path: ${{ runner.temp }}/aurora-jest
-                  key: aurora-jest-essai-${{ matrix.shard }}-${{ github.run_id }}
-
-            - name: Jest avec son cache
+            - name: Le build, le cliquet et les contrôles
               if: ${{ !cancelled() }}
               shell: bash
               run: |
-                  export TEMP="$RUNNER_TEMP" TMP="$RUNNER_TEMP" JEST_CACHE_DIRECTORY="$RUNNER_TEMP/aurora-jest"
-                  g=${{ github.run_number }}; c=0
-                  NX_PROFILE=chaud.json NODE_OPTIONS="--test-randomize --test-random-seed=$g" pnpm exec nx run-many --target=test --projects="$PROJETS" --parallel=3 --output-style=static -- --randomize --seed=$g > verif.txt 2>&1 || c=$?
-                  sed 's/\x1b\[[0-9;]*m//g' verif.txt | tail -100
-                  node .github/scripts/aurora-durees.mjs chaud.json "Jest avec cache ${{ matrix.shard }}"
+                  c=0; { pnpm exec nx run web:build --configuration=production --output-style=static && pnpm run perf:initial-bytes:check; } > verif.txt 2>&1 || c=$?
+                  [ "$c" = 0 ] || echo "::error title=Le build tombe sur le disque ${{ matrix.facon }}::$(sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE 'error|ERROR|FAIL|initialBytes|EPERM' | head -40 | cut -c1-300 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')"
+                  node .github/scripts/aurora-controles.mjs || c=1
+                  exit $c
+
+            - name: Un essai d'écran dans Electron
+              if: ${{ !cancelled() }}
+              shell: bash
+              run: |
+                  c=0; pnpm nx run electron-backend-e2e:e2e --output-style=static -- src/aurora-downloads-tabs.e2e.ts --reporter=list > verif.txt 2>&1 || c=$?
+                  tail -60 verif.txt
+                  echo "::notice title=Un écran sur le disque ${{ matrix.facon }}::code $c ; $(sed 's/\x1b\[[0-9;]*m//g' verif.txt | tail -12 | cut -c1-200 | sed 's/%/%25/g' | tr '\r\n' '  ')"
                   exit $c
