@@ -34,8 +34,10 @@ import {
     scheduleWeeklyDatabaseCheck,
 } from '../services/database-damage-check';
 import DatabaseEvents from '../events/database.events';
+import { askGameBeforeStarting } from '../events/database/download-game';
 import { showDownloadsOnIcon } from '../events/database/download-icon';
 import { settleLeftMoves } from '../events/database/download-relocate-journal';
+import { holdDownloads } from '../events/database/download-runtime';
 import {
     resetStaleDownloads,
     setMainWindow as setDownloadsMainWindow,
@@ -60,12 +62,17 @@ import {
     shutdownCast,
     stopCastBeforeQuit,
 } from '../events/cast.events';
-import { registerChannelLogoHandlers } from '../events/channel-logo.events';
 import { registerConnectivityGuardHandlers } from '../events/connectivity-guard.events';
 import { registerErrorReportHandlers } from '../events/error-report.events';
 import { openConnectionsAhead } from '../services/connections-ahead';
 import { traceStartupPhase } from '../services/debug-trace';
 import { databaseWorkerClient } from '../services/database-worker-client';
+import {
+    followGames,
+    isGameRunning,
+    registerGameMode,
+    stopGameMode,
+} from '../services/game/game-mode';
 import { settleHeldWrites } from '../services/held-writes';
 import {
     connectHostedTv,
@@ -138,8 +145,6 @@ export function bootstrapDeferredEvents(): void {
     registerM3uSourceProbe();
     registerSourceProbeCancellation();
     registerConnectivityGuardHandlers();
-    // C678 B: the light line around a channel's logo.
-    registerChannelLogoHandlers();
     // IDEE-199: « Copier le rapport » of the settings.
     registerErrorReportHandlers();
     // Idea 172: the connection a fiche's film starts on, open before its click.
@@ -150,6 +155,11 @@ export function bootstrapDeferredEvents(): void {
     registerFirebaseBackupListsEvents();
     // 4-15-B: Windows says the titles he was waiting for, Aurora not in front.
     registerWaitedArrivalNotices(() => App.mainWindow);
+    // Idea 148: while he plays, the downloads wait. Windows is first asked by
+    // the first of them, never at the start.
+    registerGameMode();
+    askGameBeforeStarting(isGameRunning);
+    followGames(holdDownloads);
     DatabaseEvents.bootstrapDatabaseEvents();
     EpgEvents.bootstrapEpgEvents();
 
@@ -229,6 +239,8 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
 
 /** Tears down sessions and the DB worker; safe when nothing was started. */
 export function shutdownDeferredServices(): void {
+    // First: nothing that waits for the end of a game starts now.
+    stopGameMode();
     // The phone's server is a process of its own: it would outlive Aurora.
     stopHostedServerOnQuit();
     // A running ffmpeg would outlive Aurora on Windows.

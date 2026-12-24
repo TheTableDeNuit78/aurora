@@ -11,6 +11,8 @@ import { BACKUP_SETTING_PREFIX } from './backup-settings';
  * only when its text changed, so nothing is sent again for a list that did not
  * move.
  *
+ * Idea 44 (23 Dec 2026): the versions chosen for a channel are such a row too.
+ *
  * 3R-SAUVEGARDE-TITRES-CACHES-RECHERCHES-F1 (22 Dec 2026): the titles hidden
  * one by one and the searches he waits for live there too, and were in no
  * backup: a row each, the same way. The TMDB sheets chosen by hand joined them
@@ -33,6 +35,7 @@ const listKey = (name: keyof BackupLists): string =>
 const LIST_NAMES: readonly (keyof BackupLists)[] = [
     'homeHidden',
     'hiddenTitles',
+    'liveVersions',
     'waitedSearches',
     'sheetChoices',
 ];

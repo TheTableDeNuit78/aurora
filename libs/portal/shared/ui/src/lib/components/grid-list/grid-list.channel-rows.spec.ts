@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ChannelLogoOutlines } from '@iptvnator/pipes';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
 import { drawnIcon, iconDrawing } from '@iptvnator/ui/icons/testing';
@@ -127,18 +126,9 @@ describe('GridListComponent — the old list view of Direct (auroraTiles + listR
         expect(golf.getAttribute('aria-label')).toBe('522 FR GOLF+');
         expect(golf.getAttribute('title')).toBe('FR: GOLF+');
 
-        const logo = curacao.querySelector('.channel-row-logo img');
-        expect(logo?.getAttribute('src')).toBe(
-            'https://logos.example/curacao.png'
-        );
-        // DEFAUT-LOGOS-SOMBRES-CASE-NOIRE: its light line, for a square of 40.
-        const outline = jest
-            .spyOn(TestBed.inject(ChannelLogoOutlines), 'of')
-            .mockResolvedValue(null);
-        logo?.dispatchEvent(new Event('load'));
-        expect(outline.mock.calls).toEqual([
-            ['https://logos.example/curacao.png', 40],
-        ]);
+        expect(
+            curacao.querySelector('.channel-row-logo img')?.getAttribute('src')
+        ).toBe('https://logos.example/curacao.png');
         expect(text(curacao, '.channel-row-number')).toEqual([]);
         expect(text(curacao, '.channel-row-prefix')).toEqual(['NL']);
         expect(text(curacao, '.channel-row-title')).toEqual([

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
+index a1c81123..a626e2ea 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
+@@ -256,7 +256,7 @@ export function injectXtreamGuideSchedules(
+             window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+         ): EpgProgram[] | undefined {
+             const item = scopedRows().get(id);
+-            if (!item || !session() || !memory.isFrom(revision().origin))
++            if (!item || !session())
+                 return undefined;
+             const last = cache.last(scheduleKey(item))?.programs;
+             const shown = last?.filter((program) =>

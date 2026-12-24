@@ -122,7 +122,7 @@ const BODY = `
 
     // The window's lists: a row each, only the one that moved rewritten.
     const three = open();
-    const given = { homeHidden: '["a"]', hiddenTitles: '[{"type":"vod","name":"x"}]', waitedSearches: '[{"term":"dune"}]', sheetChoices: '[["k","v"]]' };
+    const given = { homeHidden: '["a"]', hiddenTitles: '[{"type":"vod","name":"x"}]', waitedSearches: '[{"term":"dune"}]', sheetChoices: '[["k","v"]]', liveVersions: '[["c","n"]]' };
     out.threeChanged = [
         lists.keepBackupLists(three, given),
         lists.keepBackupLists(three, given),
@@ -200,14 +200,15 @@ describe('backup-lists (3R-FIREBASE-TOUT-PETIT)', () => {
         expect(out.notTextRead).toEqual({});
     });
 
-    it('keeps the hidden titles, the waited searches and the chosen sheets in a row each, and reads each back alone', () => {
+    it('keeps the hidden titles, the waited searches, the chosen sheets and versions in a row each, and reads each back alone', () => {
         const kept = {
             homeHidden: '["a"]',
             hiddenTitles: '[{"type":"vod","name":"x"}]',
             waitedSearches: '[]',
             sheetChoices: '[["k","v"]]',
+            liveVersions: '[["c","n"]]',
         };
-        expect(out.threeChanged).toEqual([4, 0, 1, 0]);
+        expect(out.threeChanged).toEqual([5, 0, 1, 0]);
         expect(out.threeRows).toEqual({
             'aurora:settings:lists.homeHidden': JSON.stringify(kept.homeHidden),
             'aurora:settings:lists.hiddenTitles': JSON.stringify(
@@ -219,12 +220,16 @@ describe('backup-lists (3R-FIREBASE-TOUT-PETIT)', () => {
             'aurora:settings:lists.sheetChoices': JSON.stringify(
                 kept.sheetChoices
             ),
+            'aurora:settings:lists.liveVersions': JSON.stringify(
+                kept.liveVersions
+            ),
         });
         expect(out.threeRead).toEqual(kept);
         expect(out.threeBrokenRead).toEqual({
             homeHidden: kept.homeHidden,
             waitedSearches: kept.waitedSearches,
             sheetChoices: kept.sheetChoices,
+            liveVersions: kept.liveVersions,
         });
     });
 

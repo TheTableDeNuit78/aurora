@@ -219,10 +219,9 @@
                             [state]="row.state"
                         >
                             <span class="logo-chaine" aria-hidden="true">
+                                {{ row.initials }}
                                 @if (row.logo) {
                                     <img
-                                        appLogoLoaded
-                                        [appChannelLogoOutline]="34"
                                         [src]="row.logo"
                                         alt=""
                                         loading="lazy"
@@ -231,7 +230,6 @@
                                         #logo
                                     />
                                 }
-                                <span>{{ row.initials }}</span>
                             </span>
                             <span class="ligne__texte">
                                 <span class="ligne__titre">{{

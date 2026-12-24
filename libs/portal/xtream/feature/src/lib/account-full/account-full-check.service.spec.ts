@@ -32,6 +32,11 @@ import {
 import { AccountFullSheetComponent } from './account-full-sheet.component';
 import { ACCOUNT_AHEAD_FRESH_MS } from './account-place-ahead';
 import { CONNECTION_AHEAD_FRESH_MS } from './connection-ahead';
+import {
+    OTHERS_SEEN_KEY,
+    OTHERS_SEEN_MS,
+    OthersSeenService,
+} from './others-seen.service';
 import { PlaybackDownloadPauseService } from './playback-download-pause.service';
 
 const ACCOUNT = {
@@ -42,6 +47,24 @@ const ACCOUNT = {
 };
 const MY_FILM = 'http://x.example/movie/u/p/9.mp4';
 const OTHER_ACCOUNT_CHANNEL = 'http://x.example/live/someone/else/1.ts';
+const DOWNLOADING: DownloadItem = {
+    id: 3,
+    playlistId: 'mine',
+    xtreamId: 3,
+    contentType: 'vod',
+    title: 'Le film',
+    url: 'http://x.example/movie/u/p/3.mp4',
+    status: 'downloading',
+};
+/** The app's list of downloads becomes `rows`. */
+const downloadsBecome = (rows: DownloadItem[]) => {
+    TestBed.tick();
+    const list = TestBed.inject(DownloadsService).downloads as WritableSignal<
+        DownloadItem[]
+    >;
+    list.set(rows);
+    TestBed.tick();
+};
 
 function setup(
     userInfo: unknown,
@@ -52,6 +75,7 @@ function setup(
     // each setup is an app that knows nothing yet, not the previous one
     // reopened (that case: playing-streams.service.spec.ts).
     localStorage.removeItem('aurora-stopped-streams');
+    localStorage.removeItem(OTHERS_SEEN_KEY);
     const getAccountInfo = jest.fn().mockResolvedValue({
         user_info: userInfo,
     });
@@ -237,10 +261,197 @@ describe('AccountFullCheckService (compte plein)', () => {
         await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
         expect(open).toHaveBeenCalledTimes(1);
 
-        // He starts anyway, then closes: his own place again.
+        // He starts anyway, then closes: his own place, for ten seconds;
+        // whoever cut him may be back after that.
         streams.begin(MY_FILM, () => Date.now() + 1)();
         await expect(service.confirmStart(ACCOUNT)).resolves.toBe(true);
         expect(open).toHaveBeenCalledTimes(1);
+        jest.useFakeTimers({ now: Date.now() + 11_000 });
+        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+    });
+
+    // DEFAUT-PARENT-COUPE-SIX-MINUTES (C655 = 3, Hugo, 23 Dec 2026; C684 = A,
+    // 24 Dec at 20:41): he closes a film, a parent starts one, he starts
+    // another within six minutes: the parent was cut without a word.
+    describe('somebody else seen on the account in the last three hours', () => {
+        const NOBODY = { active_cons: '0', max_connections: '1' };
+        const playlist = {
+            id: ACCOUNT._id,
+            serverUrl: ACCOUNT.serverUrl,
+            username: ACCOUNT.username,
+            password: ACCOUNT.password,
+        };
+        /** Somebody watches now; then the evening goes on, `laterMs` later. */
+        const seenThen = async (laterMs: number) => {
+            jest.useFakeTimers();
+            const app = setup(FULL);
+            await expect(app.service.confirmStart(ACCOUNT)).resolves.toBe(
+                false
+            );
+            jest.setSystemTime(Date.now() + laterMs);
+            app.open.mockClear();
+            return app;
+        };
+        /** His film closed `agoMs` ago. */
+        const closed = (streams: PlayingStreamsService, agoMs: number) =>
+            streams.begin(MY_FILM, () => Date.now() - agoMs)();
+        /** On the PC, a fiche only looked at. */
+        const looksAt = async (service: AccountFullCheckService) => {
+            const before = window.electron;
+            window.electron = {} as typeof window.electron;
+            try {
+                service.askAhead(playlist);
+                await jest.advanceTimersByTimeAsync(0);
+            } finally {
+                window.electron = before;
+            }
+        };
+
+        it('asks before a start even after his own film closed two minutes ago', async () => {
+            const { service, streams, open } = await seenThen(2 * 60 * 60_000);
+            closed(streams, 2 * 60_000);
+            await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+            expect(open).toHaveBeenCalledWith(
+                AccountFullSheetComponent,
+                expect.objectContaining({ data: { kind: 'other-device' } })
+            );
+        });
+
+        it('asks nothing for his film closed a few seconds ago: nobody had the time to come', async () => {
+            const { service, streams, open } = await seenThen(60_000);
+            closed(streams, 5_000);
+            await expect(service.confirmStart(ACCOUNT)).resolves.toBe(true);
+            // Nor for a download cancelled a few seconds ago; a minute, yes.
+            jest.setSystemTime(Date.now() + 60_000);
+            downloadsBecome([DOWNLOADING]);
+            downloadsBecome([]);
+            await expect(service.confirmStart(ACCOUNT)).resolves.toBe(true);
+            expect(open).not.toHaveBeenCalled();
+            jest.setSystemTime(Date.now() + 60_000);
+            await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+        });
+
+        it('asks nothing more after three hours, however often he starts films meanwhile', async () => {
+            const { service, streams, open } = await seenThen(
+                OTHERS_SEEN_MS - 60_000
+            );
+            // His own place, asked about: not somebody seen again.
+            closed(streams, 2 * 60_000);
+            await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+            jest.setSystemTime(Date.now() + 60_000);
+            open.mockClear();
+            closed(streams, 2 * 60_000);
+            await expect(service.confirmStart(ACCOUNT)).resolves.toBe(true);
+            expect(open).not.toHaveBeenCalled();
+        });
+
+        it('knows it again once Aurora is closed and opened, and not on another account', async () => {
+            const kept = await seenThen(60_000);
+            // The user name alone, never the password.
+            const written = localStorage.getItem(OTHERS_SEEN_KEY) ?? '';
+            expect(JSON.parse(written)).toEqual({ u: expect.any(Number) });
+            const reopened = TestBed.runInInjectionContext(
+                () => new OthersSeenService()
+            );
+            expect(reopened.lately(ACCOUNT)).toBe(true);
+            kept.streams.begin(
+                OTHER_ACCOUNT_CHANNEL,
+                () => Date.now() - 2 * 60_000
+            )();
+            await expect(
+                kept.service.confirmStart({
+                    ...ACCOUNT,
+                    username: 'someone',
+                    password: 'else',
+                })
+            ).resolves.toBe(true);
+        });
+
+        it('sees somebody on a fiche only looked at, on the PC', async () => {
+            jest.useFakeTimers();
+            const { service, streams, open } = setup(FULL);
+            await looksAt(service);
+            expect(open).not.toHaveBeenCalled();
+            jest.setSystemTime(Date.now() + 60 * 60_000);
+            closed(streams, 2 * 60_000);
+            await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+        });
+
+        // Cut because his internet went: what the fiche finds counted may be
+        // his own dead connection.
+        it.each([
+            ['nobody', NOBODY, true],
+            ['somebody', FULL, false],
+        ])(
+            'waits for the next fiche to be sure just after a cut: %s there',
+            async (_, answer, starts) => {
+                jest.useFakeTimers();
+                const { service, streams, getAccountInfo } = setup(FULL);
+                const close = streams.begin(MY_FILM);
+                streams.placeLost(MY_FILM);
+                close();
+                await looksAt(service);
+                jest.setSystemTime(Date.now() + 5.2 * 60_000);
+                getAccountInfo.mockResolvedValue({ user_info: answer });
+                await looksAt(service);
+                getAccountInfo.mockResolvedValue({ user_info: FULL });
+                jest.setSystemTime(Date.now() + 60 * 60_000);
+                closed(streams, 2 * 60_000);
+                await expect(service.confirmStart(ACCOUNT)).resolves.toBe(
+                    starts
+                );
+            }
+        );
+
+        it('sees nobody in what is his: a film just closed, a download, his phone', async () => {
+            jest.useFakeTimers();
+            const { service, streams, getAccountInfo } = setup(FULL, false);
+            const nobodySeen = async (starts: boolean) => {
+                await looksAt(service);
+                await expect(service.confirmStart(ACCOUNT)).resolves.toBe(
+                    starts
+                );
+                expect(localStorage.getItem(OTHERS_SEEN_KEY)).toBeNull();
+                jest.setSystemTime(Date.now() + RELEASED_STREAM_GRACE_MS);
+            };
+            closed(streams, 60_000);
+            await nobodySeen(true);
+            downloadsBecome([DOWNLOADING]);
+            downloadsBecome([{ ...DOWNLOADING, status: 'completed' }]);
+            await nobodySeen(true);
+            phoneSays([MY_FILM], []);
+            await nobodySeen(false);
+            phoneSays([], []);
+            getAccountInfo.mockResolvedValue({ user_info: NOBODY });
+            await nobodySeen(true);
+        });
+    });
+
+    // DEFAUT-COMPTE-PLEIN-APRES-TELECHARGEMENT: the provider counts a finished
+    // download as long as a film closed.
+    it.each(['completed', 'paused', 'cancelled'] as const)(
+        'does not take a download just %s for another device, for six minutes',
+        async (end) => {
+            jest.useFakeTimers();
+            const { service, open } = setup(FULL, false, [DOWNLOADING]);
+            // A cancelled one leaves the list.
+            downloadsBecome(
+                end === 'cancelled' ? [] : [{ ...DOWNLOADING, status: end }]
+            );
+            await expect(service.confirmStart(ACCOUNT)).resolves.toBe(true);
+            expect(open).not.toHaveBeenCalled();
+            jest.setSystemTime(Date.now() + RELEASED_STREAM_GRACE_MS);
+            await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+        }
+    );
+
+    it('takes the place of a download the provider cut for somebody else’s', async () => {
+        const { service } = setup(FULL, false, [DOWNLOADING]);
+        // It waits for its place, or gave up.
+        for (const status of ['queued', 'failed'] as const) {
+            downloadsBecome([{ ...DOWNLOADING, status }]);
+            await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
+        }
     });
 
     describe('the place Hugo’s phone just let go (C407 D)', () => {

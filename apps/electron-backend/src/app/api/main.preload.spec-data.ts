@@ -599,12 +599,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [],
     },
     {
-        method: 'channelLogoBytes',
-        args: ['https://logos.example/france-3.png'],
-        channel: 'CHANNEL_LOGO:BYTES',
-        forwardedArgs: ['https://logos.example/france-3.png'],
-    },
-    {
         method: 'readSoundTracks',
         args: [],
         channel: 'SOUND_TRACKS_READ',

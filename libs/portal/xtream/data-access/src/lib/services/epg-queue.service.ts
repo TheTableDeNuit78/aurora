@@ -88,7 +88,12 @@ export class EpgQueueService implements OnDestroy {
     private readonly inFlight = new Set<number>();
     /** Bumped by invalidate() so a stale in-flight result is discarded. */
     private readonly invalidationEpoch = new Map<number, number>();
-    private readonly epgChannelByStreamId = new Map<number, string>();
+    /**
+     * The version asked in a stream's place (`EpgQueueEntry.guideStreamId`).
+     * Never pruned: a row that shows its old answer again (`recall`) is asked
+     * for without its entry, and its own version has no guide.
+     */
+    private readonly guideStreams = new Map<number, number>();
     private readonly xmltvPreviewByStreamId = new Map<number, EpgItem>();
     /**
      * Shown from this PC's guide, or from the answer before, the provider's
@@ -195,7 +200,6 @@ export class EpgQueueService implements OnDestroy {
     invalidate(streamId: number): void {
         this.answers.forget(streamId);
         this.failureTimestamps.delete(streamId);
-        this.epgChannelByStreamId.delete(streamId);
         this.xmltvPreviewByStreamId.delete(streamId);
         this.awaitingProvider.delete(streamId);
         this.inFlight.delete(streamId);
@@ -376,10 +380,9 @@ export class EpgQueueService implements OnDestroy {
         entry: EpgQueueEntry,
         programmes: ReadonlyMap<string, EpgItem>
     ): void {
-        const { streamId } = entry;
-        const id = entry.epgChannelId?.trim();
-        if (id) this.epgChannelByStreamId.set(streamId, id);
-        else this.epgChannelByStreamId.delete(streamId);
+        const { streamId, guideStreamId } = entry;
+        if (guideStreamId) this.guideStreams.set(streamId, guideStreamId);
+        else this.guideStreams.delete(streamId);
         const item = programmeOf(entry, programmes);
         if (item) this.xmltvPreviewByStreamId.set(streamId, item);
         else this.xmltvPreviewByStreamId.delete(streamId);
@@ -411,7 +414,7 @@ export class EpgQueueService implements OnDestroy {
     }
 
     private pruneEphemeralMaps(visibleIds: Set<number>): void {
-        for (const id of [...this.epgChannelByStreamId.keys()]) {
+        for (const id of [...this.xmltvPreviewByStreamId.keys()]) {
             // getCached() honors TTL: a too old answer keeps no preview alive.
             // Those waiting for their provider stand in for an empty answer.
             if (
@@ -419,7 +422,6 @@ export class EpgQueueService implements OnDestroy {
                 !this.awaitingProvider.has(id) &&
                 this.getCached(id) === null
             ) {
-                this.epgChannelByStreamId.delete(id);
                 this.xmltvPreviewByStreamId.delete(id);
             }
         }
@@ -463,7 +465,7 @@ export class EpgQueueService implements OnDestroy {
         const offsetMinutes = this.epgOffsetMinutes();
         const outcome = await this.requestPreviewWindow(
             credentials,
-            streamId,
+            this.guideStreams.get(streamId) ?? streamId,
             offsetMinutes
         );
         try {

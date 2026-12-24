@@ -10,7 +10,6 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
-import { ChannelLogoOutlines } from '@iptvnator/pipes';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import {
     DashboardDataService,
@@ -42,18 +41,6 @@ import {
 async function diskCountLoaded(): Promise<void> {
     await import('@iptvnator/portal/downloads/feature');
     await new Promise((resolve) => setTimeout(resolve, 0));
-}
-
-/** The PC's sheet, as the browser gets it. */
-function pcSheet(): string {
-    const { compile } = createRequire(
-        resolve('node_modules/@angular/build/package.json')
-    )('sass') as { compile(path: string): { css: string } };
-    return compile(
-        resolve(
-            'apps/web/src/app/search-before-typing/search-before-typing.component.scss'
-        )
-    ).css;
 }
 
 /** 20 Nov 2026 at hh:mm, local time. */
@@ -377,49 +364,6 @@ describe('SearchBeforeTypingComponent', () => {
             expect(texts(host, '.logo-chaine')[1]).toBe('ON7');
         });
 
-        // DEFAUT-LOGOS-SOMBRES-CASE-NOIRE (24 Dec 2026, C674 D): the logo's own
-        // fill hid the letters under it; a line around it would frame the slot.
-        it('draws a logo’s own shape, a thin light line around it, over letters that show until it has painted', async () => {
-            const css = pcSheet();
-            const own = css
-                .split('}')
-                .find((block) =>
-                    block.split('{')[0].trim().endsWith('.logo-chaine img')
-                );
-            expect(own).toContain('object-fit: contain');
-            expect(own).not.toContain('background');
-            const outline = jest
-                .spyOn(TestBed.inject(ChannelLogoOutlines), 'of')
-                .mockResolvedValue(null);
-
-            const sheet = document.createElement('style');
-            sheet.textContent = css;
-            document.head.append(sheet);
-            const slot = async () => {
-                const host = render();
-                await settle();
-                fixture.detectChanges();
-                const one = host.querySelectorAll('.logo-chaine')[1];
-                const logo = one.querySelector('img') as HTMLImageElement;
-                const letters = one.querySelector('span') as HTMLElement;
-                expect(letters.textContent?.trim()).toBe('ON7');
-                expect(getComputedStyle(letters).visibility).toBe('visible');
-                return { logo, letters };
-            };
-
-            const painted = await slot();
-            painted.logo.dispatchEvent(new Event('load'));
-            expect(getComputedStyle(painted.letters).visibility).toBe('hidden');
-            // Its slot is 34 wide.
-            expect(outline.mock.calls).toEqual([[painted.logo.src, 34]]);
-
-            const broken = await slot();
-            broken.logo.dispatchEvent(new Event('error'));
-            expect(getComputedStyle(broken.logo).display).toBe('none');
-            expect(getComputedStyle(broken.letters).visibility).toBe('visible');
-            sheet.remove();
-        });
-
         it('shows what was last read from the first picture, the guides asked again behind (5-RECHERCHE-CE-SOIR-REVENUE-VIDE-F3)', async () => {
             tonightGuides.known.mockReturnValue(guides.slice(1));
             const host = render();
@@ -695,8 +639,15 @@ describe('SearchBeforeTypingComponent', () => {
     // 3R-RECHERCHE-A-REPRENDRE-IMAGE-CASSEE-F6: the sheet gave the poster a
     // `display`, which won over the `hidden` a failed one gets.
     it('leaves the slot bare when a poster does not come, never the browser’s broken image', () => {
+        const { compile } = createRequire(
+            resolve('node_modules/@angular/build/package.json')
+        )('sass') as { compile(path: string): { css: string } };
         const sheet = document.createElement('style');
-        sheet.textContent = pcSheet();
+        sheet.textContent = compile(
+            resolve(
+                'apps/web/src/app/search-before-typing/search-before-typing.component.scss'
+            )
+        ).css;
         document.head.append(sheet);
         continueWatching.set([recentItem(1, 'Sous la Glace', 'movie')]);
         const poster = render().querySelector('.ligne__affiche img') as Element;

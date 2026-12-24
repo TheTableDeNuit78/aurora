@@ -273,6 +273,21 @@ export interface ElectronBridgeDialogFilter {
     extensions: string[];
 }
 
+/** Idea 3: where the picture is in its window, in shares of its size. */
+export interface ElectronBridgePicturePlace {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+}
+
+/** Idea 3: a photo of it, four bytes a pixel, the colours first. */
+export interface ElectronBridgePictureStill {
+    data: Uint8Array;
+    width: number;
+    height: number;
+}
+
 export interface ElectronBridgeWindowState {
     isMaximized: boolean;
     isFullScreen: boolean;
@@ -954,6 +969,20 @@ export interface ElectronBridgeApi
         lost?: import('./aurora-playing').AuroraElsewhereStop[],
         players?: string[]
     ) => Promise<import('./aurora-playing').AuroraElsewhereStop[]>;
+    /**
+     * Idea 174: the film or episode the PC's player plays (null: none), kept
+     * in memory by the main process for its server's phone.
+     */
+    hostedServerPcFilm?: (
+        film: import('./aurora-playing-film').AuroraPlayingFilm | null
+    ) => Promise<void>;
+    /**
+     * Idea 174, the other way: this phone closes its player and gives its
+     * film (null: it plays none any more). Null: the phone does not answer.
+     */
+    hostedServerTakePhoneFilm?: (device: string) => Promise<{
+        film: import('./phone-app-film').PhoneAppFilm | null;
+    } | null>;
     /** T3 (C245 b): accounts the phone added or changed on the PC's server. */
     onHostedMirrorIncoming?: (
         callback: (
@@ -1005,6 +1034,11 @@ export interface ElectronBridgeApi
      */
     databaseCheckRunning?: () => Promise<boolean>;
     /**
+     * Idea 148 — resolves once he plays no game, at once when he does not;
+     * `true` when it had to wait.
+     */
+    whenGameOver?: () => Promise<boolean>;
+    /**
      * 4b-1 b — the pin of the mini out of the app: its little window kept
      * over the other windows (`true`) or let go behind them. Resolves with
      * the state the little window is in (`false` when there is none).
@@ -1016,6 +1050,13 @@ export interface ElectronBridgeApi
      * Returns the unsubscribe.
      */
     onMiniFloatPointer?: (callback: (over: boolean) => void) => () => void;
+    /**
+     * Idea 3: a photo of the calling page at that place, for the black bars
+     * of a film it shows but may not read; null when there is none.
+     */
+    photographPicture?: (
+        place: ElectronBridgePicturePlace
+    ) => Promise<ElectronBridgePictureStill | null>;
     /**
      * Platform Back gestures the window receives, forwarded from the main
      * process. Subscribe-only: the renderer runs the workspace Back (or
@@ -1236,11 +1277,6 @@ export interface ElectronBridgeApi
      * hidden (IDEE-199), and says how many they are. Optional, as above.
      */
     copyErrorReport?: () => Promise<{ success: boolean; errors: number }>;
-    /**
-     * The bytes of a logo the page shows, to draw its light line (C678 B);
-     * null when the address gives no picture. Older preloads lack it.
-     */
-    channelLogoBytes?: (address: string) => Promise<Uint8Array | null>;
     xtreamRequest: (
         payload: ElectronBridgeXtreamRequestPayload
     ) => Promise<ElectronBridgeXtreamResult>;

@@ -8,6 +8,7 @@ import { NEVER, Subject, of } from 'rxjs';
 import {
     EpgQueueService,
     FavoritesService,
+    type XtreamLiveLines,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
@@ -16,6 +17,7 @@ import {
     ChannelListItemComponent,
     EpgMappingDialogComponent,
 } from '@iptvnator/ui/components';
+import { eachRowItsLine } from '../live-stream-layout/live-lines.test-fixture';
 import { PortalChannelsListComponent } from './portal-channels-list.component';
 
 // What each gesture on the list costs, apart from
@@ -26,6 +28,12 @@ describe('PortalChannelsListComponent — its gestures', () => {
     let fixture: ComponentFixture<PortalChannelsListComponent>;
     const selectedChannels = signal<unknown[]>([]);
     const currentPlaylist = signal<unknown>(null);
+    /** Every version of the category, which a search reads (idea 44). */
+    const versionRows = signal<unknown[]>([]);
+    const liveLines = signal(eachRowItsLine());
+    const categorySearchTerm = signal('');
+    const liveCategories = signal<unknown[]>([]);
+    const toggleFavorite = jest.fn().mockResolvedValue(true);
     const epgQueueService = {
         epgResult$: NEVER,
         enterAccount: jest.fn(),
@@ -40,7 +48,12 @@ describe('PortalChannelsListComponent — its gestures', () => {
     beforeEach(async () => {
         testWindow.electron = { platform: 'darwin' };
         selectedChannels.set([]);
+        versionRows.set([]);
+        liveLines.set(eachRowItsLine());
+        categorySearchTerm.set('');
+        liveCategories.set([]);
         currentPlaylist.set(null);
+        toggleFavorite.mockClear();
         epgQueueService.invalidate.mockClear();
 
         await TestBed.configureTestingModule({
@@ -54,7 +67,10 @@ describe('PortalChannelsListComponent — its gestures', () => {
                     provide: XtreamStore,
                     useValue: {
                         selectItemsFromSelectedCategory: selectedChannels,
-                        getCategoriesBySelectedType: signal([]),
+                        liveVersionRows: versionRows,
+                        liveLines,
+                        categorySearchTerm,
+                        getCategoriesBySelectedType: liveCategories,
                         selectedItem: signal(null),
                         epgItems: signal([]),
                         selectedTypeContentLoading: signal(false),
@@ -62,7 +78,7 @@ describe('PortalChannelsListComponent — its gestures', () => {
                         currentPlaylist,
                         selectedCategoryId: signal(1),
                         setSelectedCategory: jest.fn(),
-                        toggleFavorite: jest.fn().mockResolvedValue(true),
+                        toggleFavorite,
                     },
                 },
                 {
@@ -111,6 +127,7 @@ describe('PortalChannelsListComponent — its gestures', () => {
             counted(3, 'TF1 Séries'),
         ]);
         fixture.componentRef.setInput('sortMode', 'name-asc');
+        versionRows.set(selectedChannels());
         const type = (term: string) => {
             fixture.componentRef.setInput('searchTermInput', term);
             return fixture.componentInstance
@@ -278,6 +295,14 @@ describe('PortalChannelsListComponent — its gestures', () => {
             epgQueueService.recall.mockImplementation((id: number) =>
                 id === 2 ? [onAir('2 heard')] : null
             );
+            // Idea 44: the third has no guide of its own, its sister has.
+            const sister = { xtream_id: 303, epg_channel_id: 'tf1.hd' };
+            liveLines.set(
+                eachRowItsLine({
+                    guideLenderOf: (row) =>
+                        row.xtream_id === 3 ? sister : null,
+                })
+            );
             selectedChannels.set(channels(1, 60));
             await draw();
             expect((await titles()).slice(0, 3)).toEqual([
@@ -292,7 +317,14 @@ describe('PortalChannelsListComponent — its gestures', () => {
             expect(reads[0].ids).not.toContain(1);
             // This PC stands in when its provider has nothing to say any more.
             expect(reads[0].ids).toContain(2);
-            expect(reads[0].ids).toContain(3);
+            expect(
+                epgQueueService.showFromThisPc.mock.lastCall?.[0]
+            ).toContainEqual({
+                streamId: 3,
+                epgChannelId: 'tf1.hd',
+                playlistId: 'playlist-1',
+                guideStreamId: 303,
+            });
 
             // The list moves on while that read runs.
             scroll(21, 24);
@@ -395,6 +427,146 @@ describe('PortalChannelsListComponent — its gestures', () => {
             currentPlaylist.set({ id: 'playlist-2' });
             await reads[0].answer([31, 32]);
             expect(await titles()).toEqual([null, null]);
+        });
+    });
+
+    // Idea 44: one row per channel, its version on a button.
+    describe('one row per channel', () => {
+        const hd = { title: 'CANAL+ HD', xtream_id: 50 };
+        const fourK = {
+            title: 'CANAL+ 4K',
+            xtream_id: 51,
+            tv_archive: 1,
+            tv_archive_duration: 3,
+        };
+
+        it('writes the version of a row on its button, plays the one its menu picks, and moves the star of the version that has it', async () => {
+            liveLines.set(
+                eachRowItsLine({
+                    oneLine: signal(true),
+                    qualityOf: (row) => (row.xtream_id === 50 ? 'HD' : null),
+                    optionsOf: () => [
+                        { row: fourK, quality: '4K', name: null },
+                        { row: hd, quality: 'HD', name: null },
+                    ],
+                    starredOf: <T>() => fourK as unknown as T,
+                })
+            );
+            selectedChannels.set([hd]);
+            currentPlaylist.set({ id: 'playlist-1' });
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            // jsdom gives the list no height: no row would be drawn.
+            const viewport = fixture.componentInstance.viewport();
+            Object.defineProperty(
+                viewport?.elementRef.nativeElement,
+                'clientHeight',
+                { configurable: true, value: 520 }
+            );
+            viewport?.checkViewportSize();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            const picked = jest.fn();
+            fixture.componentInstance.versionChosen.subscribe(picked);
+            const button = fixture.nativeElement.querySelector(
+                '[data-test-id="channel-version"]'
+            ) as HTMLElement;
+            expect(button.textContent?.trim()).toBe('HD');
+
+            button.click();
+            await Promise.resolve();
+            fixture.detectChanges();
+            const options = [
+                ...document.querySelectorAll<HTMLElement>(
+                    '[data-test-id="live-version-option"]'
+                ),
+            ];
+            expect(
+                options.map((option) => option.getAttribute('aria-checked'))
+            ).toEqual(['false', 'true']);
+            // Only the 4K has a replay: its line of the menu says so.
+            expect(
+                options.map((option) =>
+                    option
+                        .querySelector('[data-test-id="live-version-replay"]')
+                        ?.textContent?.trim()
+                )
+            ).toEqual(['CHANNELS.CATCHUP_AVAILABLE_DAYS', undefined]);
+            options[0].click();
+            expect(picked).toHaveBeenCalledWith({ line: hd, row: fourK });
+
+            const { favorites } = fixture.componentInstance;
+            fixture.componentInstance.toggleFavorite(
+                new MouseEvent('click'),
+                hd
+            );
+            expect(favorites.has('live:50')).toBe(false);
+            expect(toggleFavorite.mock.lastCall?.[0]).toBe(51);
+        });
+
+        it('finds a version that has no row of its own', () => {
+            selectedChannels.set([hd]);
+            versionRows.set([hd, fourK]);
+            const found = () =>
+                fixture.componentInstance
+                    .filteredChannels()
+                    .map((channel) => channel.xtream_id);
+
+            expect(found()).toEqual([50]);
+            fixture.componentRef.setInput('searchTermInput', 'canal+ 4k');
+            expect(found()).toEqual([51]);
+        });
+
+        // As its tile: « Sport » before « Sport 1 », though the line shows
+        // « Sport FHD ».
+        it('keeps a line at the place of its first version, whatever the sort', () => {
+            const fhd = { title: 'Sport FHD', xtream_id: 60 };
+            const one = { title: 'Sport 1', xtream_id: 61 };
+            const plain = { title: 'Sport', xtream_id: 62 };
+            const linesOf = jest.fn((rows: readonly unknown[]) =>
+                rows
+                    .filter((row) => row !== fhd)
+                    .map((row) => (row === plain ? fhd : row))
+            );
+            liveLines.set(
+                eachRowItsLine({
+                    oneLine: signal(true),
+                    linesOf: linesOf as unknown as XtreamLiveLines['linesOf'],
+                })
+            );
+            selectedChannels.set([fhd, one]);
+            versionRows.set([fhd, one, plain]);
+            const sorted = (mode: string) => {
+                fixture.componentRef.setInput('sortMode', mode);
+                return fixture.componentInstance
+                    .filteredChannels()
+                    .map((channel) => channel.xtream_id);
+            };
+
+            expect(sorted('server')).toEqual([60, 61]);
+            expect(sorted('name-asc')).toEqual([60, 61]);
+            expect(sorted('name-desc')).toEqual([61, 60]);
+            // In the provider's order too, though the version it shows is
+            // filed with the 4K ones, which go last in « Tout ».
+            liveCategories.set([
+                { category_id: '2', category_name: '|EU| FRANCE 4K' },
+            ]);
+            selectedChannels.set([
+                { title: 'Sport 4K', xtream_id: 63, category_id: '2' },
+                one,
+            ]);
+            expect(sorted('server')).toEqual([63, 61]);
+            // Direct's search on, the panel's field empty: only what it found.
+            categorySearchTerm.set('sport');
+            sorted('name-asc');
+            expect(linesOf).toHaveBeenLastCalledWith([plain, one, fhd], {
+                searched: true,
+            });
+            // Another list handed in keeps its own order.
+            fixture.componentRef.setInput('channelsOverride', [plain, one]);
+            expect(sorted('name-desc')).toEqual([61, 62]);
         });
     });
 });

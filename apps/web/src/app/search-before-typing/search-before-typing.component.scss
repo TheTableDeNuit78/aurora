@@ -366,16 +366,7 @@
         width: 100%;
         height: 100%;
         object-fit: contain;
-    }
-
-    // The letters show until the logo has painted, as on Direct's tiles, then
-    // leave the slot to it: its clear parts never show them.
-    &:has(img.is-loaded) {
         background: #17171d;
-    }
-
-    img.is-loaded + span {
-        visibility: hidden;
     }
 }
 

@@ -65,7 +65,6 @@ export const CONNECTIVITY_GUARD_RESET = 'CONNECTIVITY_GUARD_RESET';
 
 // IDEE-199: the errors kept on this PC, put in the clipboard
 export const ERROR_REPORT_COPY = 'ERROR_REPORT:COPY';
-export const CHANNEL_LOGO_BYTES = 'CHANNEL_LOGO:BYTES';
 
 // Display sleep: while a built-in video player is playing, the renderer asks
 // the main process to hold a powerSaveBlocker so the screen stays awake
@@ -114,6 +113,8 @@ export const WINDOW_MINI_FLOAT_ON_TOP = 'WINDOW:MINI_FLOAT_ON_TOP';
 // To Aurora's page: whether the mouse is over the little window, whose own page
 // never sees it where the window is dragged by (idea 2).
 export const WINDOW_MINI_FLOAT_POINTER = 'WINDOW:MINI_FLOAT_POINTER';
+// Idea 3: a photo of the film's picture, to measure its black bars.
+export const WINDOW_PHOTOGRAPH_PICTURE = 'WINDOW:PHOTOGRAPH_PICTURE';
 
 // Close guard: while active, closing/quitting the app is intercepted in the
 // main process and handed to the renderer for a save/discard/stay decision
@@ -182,3 +183,6 @@ export const FIREBASE_BACKUP_READ_LISTS = 'FIREBASE_BACKUP:READ_LISTS';
 // checked (and rebuilt if it must), asked by the startup screen that waits
 // for it; answered without the base.
 export const DATABASE_CHECK_RUNNING = 'DATABASE:CHECK_RUNNING';
+
+// Idea 148: answered once no game runs (`game-mode.ts`).
+export const GAME_WHEN_OVER = 'GAME:WHEN_OVER';

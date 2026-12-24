@@ -1,53 +1,44 @@
 {
- "source": "7639356ebe6b6224409709a7ac0e922e93aad664",
+ "source": "6c64c5e1b03ada6ea15677c90aada5a4d05b9558",
  "lots": [
   "commit",
-  "grid-list.channel-tiles.spec.ts",
-  "photo-e2e.json"
+  "fausses.cjs",
+  "run-speed-locks.test.cjs",
+  "measure-fiches-rouvertes.test.cjs",
+  "check-speed-locks.test.mjs"
  ],
- "base": "778a87a59ad165cc753c04ff4cde64c127a39033",
+ "base": "1d6059a052e757b8e5e09d5f9b8dadc50f90e5b0",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "captures": "apres",
-   "images": [
-    "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-apres.png",
-    "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-liste-apres.png",
-    "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-soir-apres.png"
-   ]
-  }
- ],
- "fausses": [
-  {
-   "id": "avant",
-   "e2e": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "l'ancien code : aucun contour",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
-    "de": 505,
-    "a": 506
-   },
-   "captures": "avant",
-   "images": [
-    "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-avant.png",
-    "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-liste-avant.png",
-    "DEFAUT-LOGOS-SOMBRES-CASE-NOIRE-soir-avant.png"
-   ]
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/measure-fiches-rouvertes.test.cjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "guide-origine-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
+    ],
+    "tombe": "opens again on what it read",
+    "dit": "un autre catalogue ou un autre compte : le Guide dessine encore les anciens programmes"
+   },
+   {
+    "id": "guide-origine-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
+    ],
+    "tombe": "discards replies and stops scans after changing the playlist or guide source",
+    "dit": "un autre catalogue ou un autre compte : le lecteur reçoit encore l’ancien programme"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
-   "apps/xtream-mock-server/src/app/generators/live.generator.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "tools/aurora-speed/fiches-rouvertes-ceilings-f2.json"
   ]
  }
 }

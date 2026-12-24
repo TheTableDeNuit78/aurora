@@ -22,6 +22,9 @@ export const STARTUP_WINDOW_MODE = 'STARTUP_WINDOW_MODE';
 /** Desktop portal request cooldown; absent means enabled. */
 export const PORTAL_CONNECTIVITY_GUARD = 'PORTAL_CONNECTIVITY_GUARD';
 
+/** Idea 148: downloads and updates wait while he plays; absent means on. */
+export const WAIT_DURING_GAMES = 'WAIT_DURING_GAMES';
+
 /**
  * "Show French content only"; absent means on (Hugo, 17 Nov 2026: « coché
  * d'office »). Mirrored from the renderer's settings because the database
@@ -89,6 +92,7 @@ export type StoreType = {
     [MINI_FLOAT_KEPT_WIDTH]: number;
     [STARTUP_WINDOW_MODE]: StartupWindowMode;
     [PORTAL_CONNECTIVITY_GUARD]: boolean;
+    [WAIT_DURING_GAMES]: boolean;
     [FRENCH_CONTENT_ONLY]: boolean;
     [NATIVE_THEME_MODE]: NativeThemeMode;
     [TRUSTED_LOCAL_EPG_SOURCES]: string[];
