@@ -914,11 +914,21 @@ describe('desktop hosted server lifecycle', () => {
             noteDownloadCut(cut, now - 7 * 60_000);
             noteDownloadCut(cut, now);
             noteDownloadStop(ended, true, now);
-            noteDownloadStop('http://provider.test/movie/cut/p/5.mp4');
-            expect(invoke(HOSTED_SERVER_PC_STOPS, [])).toEqual([
+            const done = 'http://provider.test/movie/cut/p/5.mp4';
+            noteDownloadStop(done, false, now);
+            const film = { url: FILM, at: now + 1 };
+            expect(invoke(HOSTED_SERVER_PC_STOPS, [film])).toEqual([
                 { url: cut, at: now },
                 { url: ended, at: now },
             ]);
+            // That one goes to the phone with the page's stops, his place too
+            // (DEFAUT-COMPTE-PLEIN-APRES-TELECHARGEMENT); six minutes, no more.
+            expect(posted.pop()).toEqual({
+                pcStops: [{ url: done, at: now }, film],
+            });
+            noteDownloadStop(ended, true, now + 6 * 60_000);
+            invoke(HOSTED_SERVER_PC_STOPS, []);
+            expect(posted.pop()).toEqual({ pcStops: [] });
             // Idea 174: the film it plays, from its main page alone; null
             // once closed.
             expect(() =>

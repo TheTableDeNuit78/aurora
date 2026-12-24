@@ -7,7 +7,7 @@ import {
     type AuroraElsewhereStop,
     type HostedServerParentMessage,
 } from '@iptvnator/shared/interfaces';
-import { downloadsCut, noteReading } from './streams-let-go';
+import { downloadsCut, downloadsEnded, noteReading } from './streams-let-go';
 
 interface PcStopsWorker {
     postMessage(message: HostedServerParentMessage): void;
@@ -28,17 +28,24 @@ interface PcStopsWorker {
  *
  * 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: and the places it knows lost, its
  * phone's stops from before hiding whoever took them; left out without any.
+ *
+ * DEFAUT-COMPTE-PLEIN-APRES-TELECHARGEMENT (24 Dec 2026): with the page's
+ * stops, the downloads that ended: a film started on the phone just after one
+ * said « un autre appareil ». The page says its list again at each end.
  */
 export function createHostedPcStops() {
     let stops: AuroraElsewhereStop[] = [];
     let playing: string[] = [];
     let lost: AuroraElsewhereStop[] = [];
     let worker: PcStopsWorker | undefined;
-    const message = (): HostedServerParentMessage => ({
-        pcStops: stops,
-        ...(playing.length ? { pcPlaying: playing } : {}),
-        ...(lost.length ? { pcLost: lost } : {}),
-    });
+    const message = () =>
+        ({
+            pcStops: [...stops, ...downloadsEnded()]
+                .sort((a, b) => a.at - b.at)
+                .slice(-AURORA_PLAYING_MAX_STOPPED),
+            ...(playing.length ? { pcPlaying: playing } : {}),
+            ...(lost.length ? { pcLost: lost } : {}),
+        }) satisfies HostedServerParentMessage;
     return {
         /**
          * From the PC page: its stops now, oldest first, what it reads and
@@ -67,8 +74,9 @@ export function createHostedPcStops() {
         /** The server is ready: it takes them at once. */
         attach(process: PcStopsWorker): void {
             worker = process;
-            if (stops.length || playing.length || lost.length)
-                process.postMessage(message());
+            const now = message();
+            if (now.pcStops.length || playing.length || lost.length)
+                process.postMessage(now);
         },
         /** The server exited: the next one takes them when ready. */
         detach(process: PcStopsWorker): void {

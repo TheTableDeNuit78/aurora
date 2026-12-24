@@ -2117,7 +2117,7 @@
             "NOT_A_FILM": "Ton fournisseur a envoyé un message au lieu de la vidéo. Vérifie ton compte, puis réessaie.",
             "UNREACHABLE": "Ton fournisseur ne répond pas. Vérifie ta connexion, puis réessaie.",
             "GAME_RUNNING": "Tu joues : il partira à la fin de ta partie.",
-            "ACCOUNT_IN_USE": "Tu regardes quelque chose sur ton compte : il partira tout seul après.",
+            "ACCOUNT_IN_USE": "Tu regardes quelque chose sur ton compte : il partira tout seul après.",
             "ARCHIVE": "L’archive n’est pas arrivée en entier : connexion coupée, émission plus disponible ou disque plein. Réessaie."
         },
         "NOTICE": {

@@ -65,6 +65,17 @@ export function downloadsCut(now = Date.now()): AuroraElsewhereStop[] {
         .map(({ url, at }) => ({ url, at }));
 }
 
+/**
+ * The downloads that left a place of Hugo's a moment ago, for his phone: its
+ * « Compte plein » took it for another device's, never for the film his PC
+ * had just downloaded (DEFAUT-COMPTE-PLEIN-APRES-TELECHARGEMENT).
+ */
+export function downloadsEnded(now = Date.now()): AuroraElsewhereStop[] {
+    return downloads
+        .filter((end) => !end.lost && isRecent(end, now))
+        .map(({ url, at }) => ({ url, at }));
+}
+
 type Account = Pick<StreamAccount, 'username' | 'password'>;
 
 function isOn(account: Account, url: string): boolean {
