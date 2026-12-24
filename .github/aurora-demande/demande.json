@@ -1,57 +1,57 @@
 {
- "source": "d37c24da79a4b81c9f32c0f74e978f0027017cb1",
+ "source": "b818253c3743d74b2fba2d5af7a92c50b82922c0",
  "lots": [
   "commit",
-  "survol-type.json",
-  "survol-ecran.json"
+  "phone-page-scroll.spec.ts",
+  "molette-banc-ecran.json"
  ],
  "base": "a76ffa3d659fed93d3e3c02b62a64ba2019556df",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/molette-jetable-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "films-sous-la-souris.png"
+    "molette-descente.png",
+    "molette-remontee.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-home-star.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "survol-ecran-sans-marque",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/molette-jetable-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "nom": "à la molette, chaque affiche qui passe sous la souris bouge, comme avant",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-    "de": 559,
-    "a": 560
-   }
+   "machine": 2,
+   "images": [
+    "molette-descente.png",
+    "molette-remontee.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/molette-jetable-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "molette-fonctions.png",
+    "molette-calques.png"
+   ]
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/entrance-first-frame.spec.ts",
    "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
   ],
   "fausses": [],
   "formes": [
    "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
    "apps/electron-backend-e2e/src/card-hover.helpers.ts",
+   "apps/electron-backend-e2e/src/molette-jetable-1.e2e.ts",
+   "apps/electron-backend-e2e/src/molette-jetable-2.e2e.ts",
+   "apps/electron-backend-e2e/src/molette-jetable-3.e2e.ts",
+   "apps/electron-backend-e2e/src/molette-jetable.helpers.ts",
    "apps/web/src/app/entrance-first-frame.spec.ts",
    "libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss",
    "libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss",
