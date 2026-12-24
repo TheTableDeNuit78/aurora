@@ -1,5 +1,5 @@
 {
- "source": "0cc243d79fa53d47e70c7ebe4ab00d59a5aa0b9e",
+ "source": "058826ac87b56eebfe8ee434f84aecc941451237",
  "lots": [
   "commit",
   "warm-player-chunk.spec.ts",
@@ -9,7 +9,7 @@
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f7-premier-film-un.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f7-code-garde-un.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
@@ -19,7 +19,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f7-premier-film-deux.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f7-code-garde-deux.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
@@ -29,24 +29,32 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f7-premier-film-trace.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f7-code-garde-trois.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
     "sonde-mesures.png",
-    "sonde-traces.png",
     "sonde-details.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f7-premier-film-profil.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f7-code-garde-vrai-un.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
     "sonde-mesures.png",
-    "sonde-profils.png",
+    "sonde-details.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f7-code-garde-vrai-deux.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
+   "images": [
+    "sonde-mesures.png",
     "sonde-details.png"
    ]
   }

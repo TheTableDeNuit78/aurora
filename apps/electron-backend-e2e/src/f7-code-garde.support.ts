@@ -1,6 +1,13 @@
-import type { APIRequestContext, CDPSession, Page } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+    cpSync,
+    mkdtempSync,
+    readdirSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import { createServer, request as forwardRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -17,13 +24,11 @@ import {
     xtreamMockServer,
 } from './electron-test-fixtures';
 
-// UNE MESURE JETABLE, jamais commitée (la 7, 24 déc. 2026) : pourquoi le premier
-// film lancé de la séance montre son image en 214 à 239 ms dans l'exe, et les
-// suivants en 89 à 93 (5-FILM-1ER-LANCE-PLUS-LENT-F7). Dans chaque lancement de
-// l'app : un film, un autre, puis le premier de nouveau. « chauffé » : une petite
-// vidéo a joué hors de la vue avant le premier film (la part de Chromium).
-export type Cote = 'tel quel' | 'chauffé' | 'son chargé' | 'trace' | 'profil';
-const FILMS = [0, 1, 0];
+// UNE MESURE JETABLE, jamais commitée (la 7, 25 déc. 2026) : ce que coûte le code que V8 prépare au
+// premier clic, et jette au bout de trois minutes. « exe » : l'app d'aujourd'hui ; « gardé » : V8 ne jette
+// plus rien ; « nommé » : gardé, et les fonctions du premier film dites aux fichiers chargés au repos ;
+// « partout » : dites à tous les fichiers, ceux du lancement compris.
+export type Cote = 'exe' | 'gardé' | 'nommé' | 'partout';
 
 const id = (nom: string) => `[data-test-id="${nom}"], [data-testid="${nom}"]`;
 const ACCUEIL = id('bar-brand');
@@ -51,8 +56,10 @@ interface Trace {
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const maintenant = () => performance.timeOrigin + performance.now();
-const milieu = (l: number[]) =>
-    [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
+
+const LARGE = 137;
+const HAUT = 136;
+const COTE = 8;
 
 /** Le film de la mesure de l'exe (mp4, H.264 1080p, deux sons AAC), en court. */
 function fabriquer(secondes: number, taille: string): Buffer {
@@ -340,32 +347,6 @@ function lancer([lire, lecteur, dit]: string[]): Promise<Releve> {
     });
 }
 
-/** Une petite vidéo jouée hors de la vue, puis ôtée. */
-function chauffer(adresse: string): Promise<number> {
-    const debut = performance.now();
-    const v = document.createElement('video');
-    v.style.cssText =
-        'position:fixed;left:-99px;top:0;width:16px;height:16px;opacity:0';
-    v.volume = 0;
-    v.src = adresse;
-    document.body.append(v);
-    return new Promise((fini, rate) => {
-        setTimeout(
-            () => rate(new Error('la petite vidéo ne joue pas')),
-            15_000
-        );
-        v.requestVideoFrameCallback(() => {
-            const ms = performance.now() - debut;
-            v.pause();
-            v.removeAttribute('src');
-            v.load();
-            v.remove();
-            fini(ms);
-        });
-        v.play().catch(rate);
-    });
-}
-
 /** Un silence chargé, jamais joué : ce que fait la correction (warmPlayerSound). */
 function chargerSon(): Promise<number> {
     const debut = performance.now();
@@ -411,145 +392,6 @@ async function toucher(page: Page, sur: string, repere: string, n = 0) {
     await pause(1000);
 }
 
-/** Les demandes de la page au programme : leur nom, leur départ, leur durée. */
-async function suivreLeProgramme(
-    app: Awaited<ReturnType<typeof launchElectronApp>>
-) {
-    await app.electronApp.evaluate(({ ipcMain }) => {
-        type Suite = (...a: unknown[]) => unknown;
-        const vus: { quoi: string; a: number; ms: number }[] = [];
-        (globalThis as unknown as { __demandes: typeof vus }).__demandes = vus;
-        const { _invokeHandlers: tous } = ipcMain as unknown as {
-            _invokeHandlers: Map<string, Suite>;
-        };
-        const heure = () => performance.timeOrigin + performance.now();
-        for (const [nom, vraie] of Array.from(tous))
-            tous.set(nom, async (...a: unknown[]) => {
-                const debut = heure();
-                try {
-                    return await vraie(...a);
-                } finally {
-                    vus.push({ quoi: nom, a: debut, ms: heure() - debut });
-                }
-            });
-    });
-    return () =>
-        app.electronApp.evaluate(() =>
-            (
-                globalThis as unknown as {
-                    __demandes: { quoi: string; a: number; ms: number }[];
-                }
-            ).__demandes.splice(0)
-        );
-}
-
-interface Evenement {
-    ph: string;
-    name: string;
-    pid: number;
-    tid: number;
-    ts: number;
-    dur?: number;
-    args?: Record<string, Record<string, unknown> | string | number>;
-}
-const FAMILLES = [
-    ...['toplevel', 'blink', 'blink.user_timing', 'devtools.timeline', 'v8'],
-    ...['disabled-by-default-v8.compile', 'media', 'audio', 'gpu', 'loading'],
-    ...['cc', 'viz', 'ipc', 'mojom', 'browser', 'navigation', 'net', 'ui'],
-];
-
-/** Du clic à l'image : le temps de chaque chose, par processus et par fil. */
-function lireTrace(fichier: string) {
-    const { traceEvents: tous } = JSON.parse(readFileSync(fichier, 'utf8')) as {
-        traceEvents: Evenement[];
-    };
-    const noms = new Map<string, string>();
-    for (const e of tous)
-        if (e.ph === 'M' && /^(process|thread)_name$/.test(e.name))
-            noms.set(
-                e.name === 'process_name' ? `${e.pid}` : `${e.pid}/${e.tid}`,
-                String(e.args?.['name'])
-            );
-    const quand = (nom: string) => tous.find((e) => e.name === nom)?.ts ?? 0;
-    const clic = quand('sonde-clic');
-    const image = quand('sonde-image');
-    const somme = new Map<string, { ms: number; n: number }>();
-    const gros: { t: number; dit: string }[] = [];
-    for (const e of tous) {
-        if (e.ph !== 'X' || e.ts < clic || e.ts > image) continue;
-        const ms = (e.dur ?? 0) / 1000;
-        const fil = `${noms.get(`${e.pid}`) ?? e.pid}/${noms.get(`${e.pid}/${e.tid}`) ?? e.tid}`;
-        const cle = `${fil.replace(/CrRendererMain/, 'page').slice(0, 44)} ${e.name}`;
-        const vu = somme.get(cle) ?? { ms: 0, n: 0 };
-        somme.set(cle, { ms: vu.ms + ms, n: vu.n + 1 });
-        if (ms < 4) continue;
-        const d = (e.args?.['data'] ?? e.args?.['beginData'] ?? {}) as Record<
-            string,
-            unknown
-        >;
-        const plus = [d['functionName'], d['url'], d['type'], d['elementCount']]
-            .filter(Boolean)
-            .map((x) => String(x).split('/').pop()?.slice(0, 40))
-            .join(' ');
-        const t = (e.ts - clic) / 1000;
-        gros.push({
-            t,
-            dit: `${t.toFixed(0)}+${ms.toFixed(0)} ${cle} ${plus}`,
-        });
-    }
-    return {
-        duree: (image - clic) / 1000,
-        somme,
-        gros: gros.sort((a, b) => a.t - b.t).map(({ dit }) => dit),
-    };
-}
-
-/** Le temps de chaque fonction de la page, en propre et avec ce qu'elle appelle. */
-async function profiler(
-    cdp: CDPSession,
-    geste: () => Promise<Releve>
-): Promise<{
-    r: Releve;
-    propre: Map<string, number>;
-    tout: Map<string, number>;
-}> {
-    await cdp.send('Profiler.enable');
-    await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
-    await cdp.send('Profiler.start');
-    const r = await geste();
-    const { profile } = await cdp.send('Profiler.stop');
-    const par = new Map(profile.nodes.map((n) => [n.id, n]));
-    const pere = new Map<number, number>();
-    for (const n of profile.nodes)
-        for (const c of n.children ?? []) pere.set(c, n.id);
-    const nom = (i: number) => {
-        const f = par.get(i)?.callFrame;
-        return f
-            ? `${f.functionName || '(sans nom)'} ${f.url.split('/').pop()?.split('?')[0] ?? ''}:${f.lineNumber + 1}:${f.columnNumber}`
-            : '?';
-    };
-    const propre = new Map<string, number>();
-    const tout = new Map<string, number>();
-    let t = 0;
-    (profile.samples ?? []).forEach((i, k) => {
-        const pas = (profile.timeDeltas?.[k] ?? 0) / 1000;
-        t += pas;
-        if (t > r.marques[IMAGE] + 30) return;
-        propre.set(nom(i), (propre.get(nom(i)) ?? 0) + pas);
-        const vus = new Set<string>();
-        for (let j: number | undefined = i; j !== undefined; j = pere.get(j))
-            vus.add(nom(j));
-        for (const n of vus) tout.set(n, (tout.get(n) ?? 0) + pas);
-    });
-    return { r, propre, tout };
-}
-
-// Un relevé en carrés gris de 8 points, quatre gris : GitHub rend une image en
-// JPEG de 1 100 points au plus, où un texte aussi long ne se lit plus. Décodé
-// par lire-carres.cjs.
-const LARGE = 137;
-const HAUT = 136;
-const COTE = 8;
 async function ecrire(chemin: string, lignes: string[]): Promise<void> {
     const place = Math.floor((LARGE * HAUT) / 4);
     let n = lignes.length;
@@ -583,24 +425,289 @@ async function ecrire(chemin: string, lignes: string[]): Promise<void> {
         .toFile(chemin);
 }
 
-/** Ce que le premier film a de plus que le deuxième, du plus gros au plus petit. */
-function ecarts(
-    un: Map<string, number>,
-    deux: Map<string, number>,
-    seuil: number
-): string[] {
-    return [...new Set([...un.keys(), ...deux.keys()])]
-        .map((nom) => ({ nom, a: un.get(nom) ?? 0, b: deux.get(nom) ?? 0 }))
-        .filter(
-            ({ nom, a, b }) => a - b >= seuil && !/^\((idle|root)/.test(nom)
-        )
-        .sort((x, y) => y.a - y.b - (x.a - x.b))
-        .map(({ nom, a, b }) => `${a.toFixed(1)} | ${b.toFixed(1)} | ${nom}`);
+/** Les outils du paquet (5-LANCEMENT-CODE-GARDE-F4) : les mêmes que ceux de l'exe. */
+interface Fonction {
+    start: number;
+    end: number;
+    position: number;
+    fingerprint: string;
+}
+const { hintLine, listFunctions, removeHints } =
+    require('../../../tools/packaging/startup-code-hints.cjs') as {
+        hintLine(positions: number[]): string;
+        listFunctions(code: string): Fonction[];
+        removeHints(code: string): string;
+    };
+const { readStartupFunctions } =
+    require('../../../tools/packaging/electron-before-pack.cjs') as {
+        readStartupFunctions(): Set<string>;
+    };
+const WEB = join(__dirname, '../../../dist/apps/web');
+const ECRANS = /^(main|chunk|polyfills)-[\w-]+\.js$/;
+
+/** Le code de la page tel que nx l'a bâti, et la place de chaque fonction : lu une fois. */
+function lireLesEcrans() {
+    const ecrans = new Map<string, { code: string; fonctions: Fonction[] }>();
+    for (const nom of readdirSync(WEB).filter((n) => ECRANS.test(n))) {
+        const code = removeHints(readFileSync(join(WEB, nom), 'utf8'));
+        ecrans.set(nom, { code, fonctions: listFunctions(code) });
+    }
+    return ecrans;
+}
+type Ecrans = ReturnType<typeof lireLesEcrans>;
+
+/** Chaque fichier dit d'abord ses fonctions de la liste, comme dans le paquet. */
+function nommer(ecrans: Ecrans, liste: Set<string>): number {
+    let nommees = 0;
+    for (const [nom, { code, fonctions }] of ecrans) {
+        const places = fonctions
+            .filter((f) => liste.has(f.fingerprint))
+            .map((f) => f.position);
+        nommees += places.length;
+        writeFileSync(
+            join(WEB, nom),
+            places.length ? hintLine(places) + code : code
+        );
+    }
+    return nommees;
 }
 
-/** Une part de la mesure : ces lancements-là, l'un après l'autre. */
+/** Un clic, puis chaque image de la page jusqu'à ce que le repère se voie. */
+function ouvrir([sur, repere, rang]: [
+    string,
+    string,
+    number,
+]): Promise<number> {
+    const vu = (s: string) =>
+        Array.from(document.querySelectorAll<HTMLElement>(s)).filter(
+            (e) => e.getBoundingClientRect().width > 0
+        );
+    return new Promise((fini, rate) => {
+        if (vu(repere).length) return rate(new Error(`${repere} déjà là`));
+        const bouton = vu(sur)[rang];
+        if (!bouton) return rate(new Error(`${sur} absent`));
+        requestAnimationFrame(() => {
+            const debut = performance.now();
+            bouton.click();
+            const image = () => {
+                const ms = performance.now() - debut;
+                if (vu(repere).length) fini(ms);
+                else if (ms > 25_000) rate(new Error(`${repere} ne vient pas`));
+                else requestAnimationFrame(image);
+            };
+            requestAnimationFrame(image);
+        });
+    });
+}
+
+/** Les deux premières dates du lancement, dites par Chromium. */
+function premieresImages(): Promise<number[]> {
+    return new Promise((fini) => {
+        let grande = 0;
+        new PerformanceObserver((l) => {
+            for (const e of l.getEntries()) grande = e.startTime;
+        }).observe({ type: 'largest-contentful-paint', buffered: true });
+        setTimeout(
+            () =>
+                fini([
+                    performance.getEntriesByName('first-contentful-paint')[0]
+                        ?.startTime ?? 0,
+                    grande,
+                ]),
+            300
+        );
+    });
+}
+
+/** Un ramassage entier de la mémoire (`--expose-gc`), puis ce qui reste, en Mo. */
+async function ramasser(): Promise<number> {
+    const w = window as unknown as {
+        gc(o: { type: string; execution: string }): Promise<void>;
+    };
+    await w.gc({ type: 'major', execution: 'async' });
+    return (
+        (performance as unknown as { memory: { usedJSHeapSize: number } })
+            .memory.usedJSHeapSize / 1048576
+    );
+}
+
+/** La mémoire de la page chaque seconde, et chacun de ses ramassages (une chute de 2 Mo). */
+function guetterLaMemoire(secondes: number): Promise<string> {
+    const lire = () =>
+        (performance as unknown as { memory: { usedJSHeapSize: number } })
+            .memory.usedJSHeapSize / 1048576;
+    return new Promise((fini) => {
+        const chutes: string[] = [];
+        let avant = lire();
+        let n = 0;
+        const horloge = setInterval(() => {
+            const mo = lire();
+            if (avant - mo > 2)
+                chutes.push(`${n} s : ${avant.toFixed(0)}→${mo.toFixed(0)}`);
+            avant = mo;
+            if (++n < secondes) return;
+            clearInterval(horloge);
+            fini(`${mo.toFixed(1)} Mo ; ramassages : ${chutes.join(', ')}`);
+        }, 1000);
+    });
+}
+
+type App = Awaited<ReturnType<typeof launchElectronApp>>;
+
+/** De l'Accueil à l'image du film : l'onglet Films, une fiche, « Regarder ». */
+async function untour(page: Page, carte: number, rester = 0) {
+    const pret = (sur: string, n: number) =>
+        page.waitForFunction(
+            ([s, i]) =>
+                Array.from(document.querySelectorAll<HTMLElement>(s)).filter(
+                    (e) => e.getBoundingClientRect().width > 0
+                ).length > i,
+            [sur, n] as const,
+            { timeout: 40_000 }
+        );
+    const ms: Record<string, number> = {};
+    await pret(ONGLET, 0);
+    ms['onglet Films'] = await page.evaluate(ouvrir, [ONGLET, CARTE, 0]);
+    await pret(CARTE, carte);
+    await pause(1500);
+    ms['fiche'] = await page.evaluate(ouvrir, [CARTE, LIRE, carte]);
+    await pause(2500);
+    const { marques } = await page.evaluate(lancer, [LIRE, LECTEUR, IMAGE]);
+    ms['film : lecteur créé'] = marques['page : lecteur créé'];
+    ms['film : image'] = marques[IMAGE];
+    let vie = '';
+    if (rester) {
+        await page.evaluate((s) => {
+            const v = document.querySelector<HTMLVideoElement>(s);
+            if (v) v.loop = true;
+        }, LECTEUR);
+        vie = await page.evaluate(guetterLaMemoire, rester);
+    }
+    await page.evaluate(
+        (s) => document.querySelector<HTMLElement>(s)?.click(),
+        FERMER
+    );
+    await page.waitForFunction((s) => !document.querySelector(s), LECTEUR, {
+        timeout: 20_000,
+    });
+    await pause(700);
+    await toucher(page, ACCUEIL, '.rails-page');
+    return { ms, vie };
+}
+
+/** Prêt à mesurer : la page au repos, et le son déjà là (la correction d'à côté). */
+async function preparer(app: App) {
+    const page = app.mainWindow;
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page
+        .locator(ONGLET)
+        .first()
+        .waitFor({ state: 'visible', timeout: 60_000 });
+    await pause(5000);
+    await page.evaluate(guetter);
+    await page.evaluate(chargerSon);
+    return page;
+}
+
+/** Les fonctions que le premier tour appelle, et que la page n'avait jamais appelées. */
+async function releverLeTour(profil: string, ecrans: Ecrans) {
+    const app = await launchElectronApp(profil, {
+        args: ['--js-flags=--no-flush-bytecode'],
+    });
+    try {
+        const cdp = await app.electronApp
+            .context()
+            .newCDPSession(app.mainWindow);
+        const fichier = (url: string) =>
+            /\/web\/([^/?#]+\.js)$/.exec(url)?.[1] ?? '';
+        // Ce que le lancement a chargé : le reste vient au repos.
+        const lancement = new Set<string>();
+        cdp.on('Debugger.scriptParsed', ({ url }) =>
+            lancement.add(fichier(url))
+        );
+        await cdp.send('Debugger.enable');
+        await cdp.send('Debugger.disable');
+        await cdp.send('Profiler.enable');
+        await cdp.send('Profiler.startPreciseCoverage', {
+            callCount: true,
+            detailed: false,
+        });
+        const page = await preparer(app);
+        const prendre = async () => {
+            const { result } = await cdp.send('Profiler.takePreciseCoverage');
+            const vues = new Set<string>();
+            for (const { url, functions } of result)
+                for (const { ranges } of functions)
+                    if (fichier(url) && ranges[0].count)
+                        vues.add(
+                            `${fichier(url)}|${ranges[0].startOffset}|${ranges[0].endOffset}`
+                        );
+            return vues;
+        };
+        const avant = await prendre();
+        await untour(page, 0);
+        const pendant = [...(await prendre())].filter((f) => !avant.has(f));
+
+        const demarrage = readStartupFunctions();
+        const fois = new Map<string, number>();
+        for (const { fonctions } of ecrans.values())
+            for (const { fingerprint } of fonctions)
+                fois.set(fingerprint, (fois.get(fingerprint) ?? 0) + 1);
+        const garder = (cles: string[]) => {
+            const appelees = new Map<string, number>();
+            for (const cle of cles) {
+                const [nom, debut, fin] = cle.split('|');
+                const f = ecrans
+                    .get(nom)
+                    ?.fonctions.find(
+                        (x) =>
+                            x.end === Number(fin) &&
+                            Number(debut) >= x.start &&
+                            Number(debut) <= x.position
+                    );
+                if (f && !demarrage.has(f.fingerprint))
+                    appelees.set(
+                        f.fingerprint,
+                        (appelees.get(f.fingerprint) ?? 0) + 1
+                    );
+            }
+            return new Set(
+                [...appelees]
+                    .filter(([e, n]) => n * 2 >= (fois.get(e) ?? 0))
+                    .map(([e]) => e)
+            );
+        };
+        const auRepos = pendant.filter((c) => !lancement.has(c.split('|')[0]));
+        const parFichier = new Map<string, number[]>();
+        for (const cle of pendant) {
+            const [nom, debut, fin] = cle.split('|');
+            const [n, o] = parFichier.get(nom) ?? [0, 0];
+            parFichier.set(nom, [n + 1, o + Number(fin) - Number(debut)]);
+        }
+        const partout = garder(pendant);
+        const nomme = garder(auRepos);
+        const dit = [
+            `appelées au 1er tour, jamais avant : ${pendant.length}, dont ${auRepos.length} dans un fichier chargé au repos ; ${lancement.size} fichiers au lancement`,
+            `à nommer : ${nomme.size} (au repos), ${partout.size} (partout) ; le démarrage en nomme déjà ${demarrage.size}`,
+            ...[...parFichier]
+                .sort((a, b) => b[1][0] - a[1][0])
+                .slice(0, 25)
+                .map(
+                    ([nom, [n, o]]) =>
+                        `  ${nom} ${lancement.has(nom) ? 'LANCEMENT' : 'repos'} : ${n} fonctions, ${Math.round(o / 1024)} ko (les imbriquées comptées deux fois)`
+                ),
+        ];
+        return { nomme, partout, dit };
+    } finally {
+        await closeElectronApp(app);
+    }
+}
+
+/** Une part de la mesure : ces côtés-là, l'un après l'autre, sur la même machine. */
 export async function mesurer(
-    lancements: Cote[],
+    cotes: Cote[],
+    vraieDuree: boolean,
     { dataDir, request }: { dataDir: string; request: APIRequestContext }
 ): Promise<void> {
     test.setTimeout(1_500_000);
@@ -609,13 +716,15 @@ export async function mesurer(
         fabriquer(40, '1920x1080'),
         fabriquer(1, '160x90')
     );
-    const copies = mkdtempSync(join(tmpdir(), 'aurora-premier-film-profils-'));
+    const copies = mkdtempSync(join(tmpdir(), 'aurora-code-garde-profils-'));
     const mesures: string[] = [];
-    const traces: string[] = [];
-    const profils: string[] = [];
     const details: string[] = [];
     const temps = new Map<string, number[]>();
+    const noter = (cle: string, ms: number) =>
+        temps.set(cle, [...(temps.get(cle) ?? []), ms]);
+    let ecrans: Ecrans | undefined;
     try {
+        ecrans = lireLesEcrans();
         const depart = await launchElectronApp(dataDir);
         await addXtreamPortal(depart.mainWindow, {
             username: 'user1',
@@ -625,143 +734,59 @@ export async function mesurer(
         await waitForXtreamWorkspaceReady(depart.mainWindow);
         await pause(3000);
         await closeElectronApp(depart);
+        const profil = (nom: string) => {
+            cpSync(dataDir, join(copies, nom), { recursive: true });
+            return join(copies, nom);
+        };
 
-        for (const [rang, cote] of lancements.entries()) {
-            const profil = join(copies, String(rang));
-            cpSync(dataDir, profil, { recursive: true });
-            const app = await launchElectronApp(profil);
-            const page = app.mainWindow;
+        const demarrage = readStartupFunctions();
+        const listes: Partial<Record<Cote, Set<string>>> = {};
+        if (cotes.includes('nommé') || cotes.includes('partout')) {
+            nommer(ecrans, new Set());
+            const releve = await releverLeTour(profil('releve'), ecrans);
+            details.push(...releve.dit);
+            listes['nommé'] = new Set([...demarrage, ...releve.nomme]);
+            listes['partout'] = new Set([...demarrage, ...releve.partout]);
+        }
+        for (const [rang, cote] of cotes.entries()) {
+            const nommees = nommer(ecrans, listes[cote] ?? demarrage);
+            const jeter = vraieDuree ? '' : '--bytecode-old-time=40';
+            const reglages = [
+                vraieDuree ? '' : '--expose-gc',
+                cote === 'exe' ? jeter : '--no-flush-bytecode',
+            ]
+                .filter(Boolean)
+                .join(' ');
+            const app = await launchElectronApp(profil(String(rang)), {
+                args: [
+                    '--enable-precise-memory-info',
+                    ...(reglages ? [`--js-flags=${reglages}`] : []),
+                ],
+            });
             try {
-                await page.setViewportSize({ width: 1600, height: 900 });
-                await page.emulateMedia({ reducedMotion: 'reduce' });
-                await page
-                    .locator(ONGLET)
-                    .first()
-                    .waitFor({ state: 'visible', timeout: 60_000 });
-                await pause(5000);
-                const demandes = await suivreLeProgramme(app);
-                await page.evaluate(guetter);
-                if (cote === 'chauffé') {
-                    const ms = await page.evaluate(
-                        chauffer,
-                        `${serveur.origine}/petit/film.mp4`
-                    );
-                    details.push(`${rang} petite vidéo : ${ms.toFixed(0)} ms`);
-                }
-                if (cote === 'son chargé') {
-                    const ms = await page.evaluate(chargerSon);
+                const page = await preparer(app);
+                const [une, grande] = await page.evaluate(premieresImages);
+                noter(`${cote}|lancement : 1re peinture|1`, une);
+                noter(`${cote}|lancement : la plus grande|1`, grande);
+                const tour = async (n: number, carte: number, rester = 0) => {
+                    const { ms, vie } = await untour(page, carte, rester);
+                    for (const [quoi, x] of Object.entries(ms))
+                        noter(`${cote}|${quoi}|${n}`, x);
+                    if (vie) details.push(`${cote}, ${rester} s : ${vie}`);
+                };
+                await tour(1, 0);
+                await tour(2, 1, vraieDuree ? 300 : 0);
+                if (!vraieDuree) {
+                    const mo = [await page.evaluate(ramasser)];
+                    await pause(45_000);
+                    mo.push(await page.evaluate(ramasser));
+                    await pause(1200);
+                    mo.push(await page.evaluate(ramasser));
                     details.push(
-                        `${rang} silence chargé : ${ms.toFixed(0)} ms`
+                        `${cote}, ${nommees} fonctions nommées ; mémoire après chaque ramassage : ${mo.map((x) => x.toFixed(1)).join(' ')} Mo`
                     );
                 }
-                const processus = await app.electronApp.evaluate(
-                    ({ app: principal }) =>
-                        principal
-                            .getAppMetrics()
-                            .map(({ type, serviceName }) => serviceName ?? type)
-                );
-                details.push(
-                    `${rang} ${cote}, avant le 1er film : ${processus.join(', ')}`
-                );
-                const cdp = await app.electronApp.context().newCDPSession(page);
-                const lues: ReturnType<typeof lireTrace>[] = [];
-                const pris: Awaited<ReturnType<typeof profiler>>[] = [];
-                for (const [tour, carte] of FILMS.entries()) {
-                    await toucher(page, ACCUEIL, '.rails-page');
-                    await toucher(page, ONGLET, CARTE);
-                    await toucher(page, CARTE, LIRE, carte);
-                    await pause(1500);
-                    serveur.traces.length = 0;
-                    await demandes();
-                    const geste = () =>
-                        page.evaluate(lancer, [LIRE, LECTEUR, IMAGE]);
-                    let r: Releve;
-                    if (cote === 'trace') {
-                        await app.electronApp.evaluate(
-                            ({ contentTracing }, familles) =>
-                                contentTracing.startRecording({
-                                    included_categories: familles,
-                                }),
-                            FAMILLES
-                        );
-                        r = await geste();
-                        const fichier = await app.electronApp.evaluate(
-                            ({ contentTracing }) =>
-                                contentTracing.stopRecording()
-                        );
-                        lues.push(lireTrace(fichier));
-                        rmSync(fichier, { force: true });
-                    } else if (cote === 'profil') {
-                        const p = await profiler(cdp, geste);
-                        pris.push(p);
-                        r = p.r;
-                    } else r = await geste();
-                    const { origine } = r;
-                    const dites = [
-                        ...serveur.traces,
-                        ...(await demandes()),
-                    ].filter(({ a }) => a >= origine);
-                    for (const { quoi, a } of serveur.traces)
-                        if (a >= origine && !(quoi in r.marques))
-                            r.marques[quoi] = a - origine;
-                    const cle = `${cote}, film ${tour + 1}`;
-                    for (const [nom, ms] of Object.entries(r.marques)) {
-                        const l = temps.get(`${cle}|${nom}`) ?? [];
-                        temps.set(`${cle}|${nom}`, [...l, ms]);
-                    }
-                    const image = r.marques[IMAGE];
-                    details.push(
-                        `=== ${rang} ${cle} : ${image.toFixed(0)}`,
-                        `images : ${r.images
-                            .slice(0, 40)
-                            .filter((x) => x > 25)
-                            .join(' ')}`,
-                        ...r.longues.map((l) => `longue ${l}`),
-                        `chargés : ${r.charges
-                            .filter((c) => parseInt(c, 10) <= image)
-                            .join(' | ')}`,
-                        `demandés : ${dites
-                            .filter(({ a }) => a - origine <= image)
-                            .sort((x, y) => x.a - y.a)
-                            .map(
-                                ({ quoi, a, ms }: Trace) =>
-                                    `${(a - origine).toFixed(0)}${ms === undefined ? '' : `+${ms.toFixed(0)}`} ${quoi}`
-                            )
-                            .join(' | ')}`
-                    );
-                    await page.evaluate(
-                        (s) => document.querySelector<HTMLElement>(s)?.click(),
-                        FERMER
-                    );
-                    await page.waitForFunction(
-                        (s) => !document.querySelector(s),
-                        LECTEUR,
-                        { timeout: 20_000 }
-                    );
-                    await pause(700);
-                }
-                if (lues.length > 1) {
-                    const ms = (l: (typeof lues)[number]) =>
-                        new Map([...l.somme].map(([nom, v]) => [nom, v.ms]));
-                    traces.push(
-                        `=== ${rang} TRACE, film 1 ${lues[0].duree.toFixed(0)} ms, film 2 ${lues[1].duree.toFixed(0)} : en plus au premier (ms du 1er | du 2e | quoi)`,
-                        ...ecarts(ms(lues[0]), ms(lues[1]), 1.5).slice(0, 90),
-                        `=== ${rang} TRACE, film 1, de 4 ms et plus`,
-                        ...lues[0].gros.slice(0, 110),
-                        `=== ${rang} TRACE, film 2, de 4 ms et plus`,
-                        ...lues[1].gros.slice(0, 50)
-                    );
-                }
-                if (pris.length > 1)
-                    profils.push(
-                        `=== ${rang} PROFIL, en propre (film 1 | film 2)`,
-                        ...ecarts(pris[0].propre, pris[1].propre, 0.8).slice(
-                            0,
-                            60
-                        ),
-                        `=== ${rang} PROFIL, avec ce qu'elles appellent`,
-                        ...ecarts(pris[0].tout, pris[1].tout, 3).slice(0, 110)
-                    );
+                await tour(3, 0);
             } finally {
                 await closeElectronApp(app);
             }
@@ -770,32 +795,27 @@ export async function mesurer(
         mesures.unshift(`ERREUR : ${String(erreur).slice(0, 900)}`);
         throw erreur;
     } finally {
-        const noms = [
-            ...new Set([...temps.keys()].map((cle) => cle.split('|')[1])),
+        if (ecrans) nommer(ecrans, new Set());
+        const quois = [
+            ...new Set(
+                [...temps.keys()].map((c) => c.split('|').slice(1).join('|'))
+            ),
         ];
-        const cles = [
-            ...new Set([...temps.keys()].map((cle) => cle.split('|')[0])),
-        ];
-        mesures.push(`étape : ${cles.join(' ; ')} (le milieu, puis tous)`);
-        for (const nom of noms.sort(
-            (a, b) =>
-                milieu(temps.get(`${cles[0]}|${a}`) ?? [9e4]) -
-                milieu(temps.get(`${cles[0]}|${b}`) ?? [9e4])
-        ))
+        mesures.push(
+            `${vraieDuree ? 'VRAIE DURÉE (300 s de film)' : 'SEUIL À 40 s'} — ${cotes.join(' ; ')} ; tour 1 : la 1re fois, 2 : aussitôt, 3 : après l'attente`
+        );
+        for (const quoi of quois.sort())
             mesures.push(
-                `${nom} : ${cles
-                    .map((cle) => {
-                        const l = temps.get(`${cle}|${nom}`);
-                        return l
-                            ? `${milieu(l).toFixed(0)} (${l.map((x) => x.toFixed(0)).join(' ')})`
-                            : '—';
-                    })
+                `${quoi} : ${cotes
+                    .map((c) =>
+                        (temps.get(`${c}|${quoi}`) ?? [])
+                            .map((x) => x.toFixed(0))
+                            .join(' ')
+                    )
                     .join(' ; ')}`
             );
         const ranger = (nom: string) => test.info().outputPath(nom);
         await ecrire(ranger('sonde-mesures.png'), mesures);
-        await ecrire(ranger('sonde-traces.png'), traces);
-        await ecrire(ranger('sonde-profils.png'), profils);
         await ecrire(ranger('sonde-details.png'), details);
         serveur.fermer();
         rmSync(copies, { recursive: true, force: true });
