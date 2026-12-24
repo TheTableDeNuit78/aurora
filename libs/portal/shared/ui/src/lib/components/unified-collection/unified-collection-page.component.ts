@@ -68,6 +68,7 @@ import {
     setupCollectionViewStateSync,
 } from './unified-collection-history';
 import { createCollectionModeLabels } from './unified-collection-labels';
+import { createCollectionListPlace } from './unified-collection-list-place';
 import { setupCollectionLoad } from './unified-collection-load';
 import { setupHistoryClearPhoneAction } from './unified-collection-phone-bar';
 import { createCollectionRowActions } from './unified-collection-row-actions';
@@ -291,12 +292,18 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         detailTemplate: this.detailTemplate,
         onOpen: (contentType) => this.selectedContentType.set(contentType),
         onClear: () => this.autoSelectContentType(),
+        onCover: () => this.listPlace.note(),
         page: this.hostElement.nativeElement,
     });
     readonly selectedDetailItem = this.detailState.item;
     readonly detailContext = this.detailState.context;
     readonly detailSheets = this.detailState.sheets;
     readonly isDetailPending = this.detailState.isPending;
+    private readonly listPlace = createCollectionListPlace({
+        page: this.hostElement.nativeElement,
+        isLoading: this.isLoading,
+        detail: this.detailState,
+    });
 
     constructor() {
         // Back on Favourites or the history, its pictures draw in the first
@@ -305,7 +312,10 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         // The phone's « Tout vider » in the bar.
         setupHistoryClearPhoneAction(this.favorites, this.visibleItems);
         const isOnScreen = () => this.isOnScreen();
-        const restoreView = () => this.viewStateSync.restore();
+        const restoreView = () => {
+            this.viewStateSync.restore();
+            this.listPlace.arrive();
+        };
         setupListOnSameTab(this.detailState, { isOnScreen, restoreView });
 
         if (typeof window !== 'undefined') {

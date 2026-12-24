@@ -8,7 +8,6 @@ import {
     ElementRef,
     inject,
     Injector,
-    linkedSignal,
     signal,
     untracked,
     viewChild,
@@ -62,6 +61,10 @@ import {
 import { phoneUpright } from '@iptvnator/ui/components';
 
 import { type SearchCard, type SearchExtraCard } from './search-card';
+import {
+    IN_PORTAL_RESULTS_CHUNK,
+    injectDrawnResults,
+} from './search-drawn-results';
 import { injectHeldAnswer, withoutUntickedTypes } from './search-held-answer';
 import { orderedForPhone, searchPhoneGroups } from './search-phone';
 import { injectSearchOnTv } from './search-on-tv';
@@ -105,13 +108,6 @@ const GROUP_TITLE_KEYS: Record<SearchExtraGroup['kind'], string> = {
     recent: 'PORTALS.SEARCH_VIEW.GROUP_RECENT',
     sources: 'PORTALS.SEARCH_VIEW.GROUP_SOURCES',
 };
-
-/**
- * Render window for the account's search, which receives its complete result
- * set in one response. The window grows via the layout's `nearEnd` scroll
- * hook.
- */
-const IN_PORTAL_RESULTS_CHUNK = 60;
 
 /**
  * The account's search: the loupe's page, `/workspace/xtreams/<id>/search`.
@@ -430,11 +426,11 @@ export class SearchResultsComponent implements AfterViewInit {
         excludeHidden: this.excludeHidden,
     });
 
-    /** Resets to the first chunk whenever a new result set replaces the old. */
-    private readonly inPortalVisibleCount = linkedSignal({
-        source: () => this.shownSearchResults(),
-        computation: () => IN_PORTAL_RESULTS_CHUNK,
-    });
+    /** Back to the first chunk at each question asked, never at its answers. */
+    private readonly inPortalVisibleCount = injectDrawnResults(
+        () => this.searchResetIdentity(),
+        () => this.layoutElement()?.nativeElement
+    );
 
     /**
      * A phone held upright: the results by type, Films, Séries, TV en direct

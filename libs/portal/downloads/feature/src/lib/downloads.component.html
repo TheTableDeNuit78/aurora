@@ -228,7 +228,11 @@
                 </nav>
             }
 
-            <main class="downloads__content" data-test-id="downloads-content">
+            <main
+                class="downloads__content"
+                data-test-id="downloads-content"
+                data-workspace-scroll-key="downloads-active"
+            >
                 @if (!isAvailable()) {
                     <div class="downloads__message">
                         <mat-icon

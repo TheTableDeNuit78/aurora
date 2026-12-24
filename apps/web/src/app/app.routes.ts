@@ -274,6 +274,9 @@ export const routes: Routes = [
             },
             {
                 path: 'downloads',
+                // Back from a sheet: the list where it was left, « En cours »
+                // or « Sur le disque ».
+                data: { [WORKSPACE_KEEP_SCROLL_ON_BACK]: true },
                 loadComponent: () =>
                     import('@iptvnator/portal/downloads/feature').then(
                         (c) => c.DownloadsComponent
