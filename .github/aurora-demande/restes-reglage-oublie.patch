@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
+index 9bf7f4c..f480ac5 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
+@@ -205,7 +205,7 @@ export function injectLiveLines(
+             const own = rows.filter(
+                 (item) => Number(item.category_id) === categoryId
+             );
+-            if (store.selectedContentType() !== 'live' || !oneLine())
++            if (store.selectedContentType() !== 'live')
+                 return own;
+             const channels = own as unknown as readonly LiveLineRow[];
+             const lent = new Map<LiveLineRow, LiveLineRow>();

@@ -1,0 +1,21 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index 2ebfa99..d1617e5 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -1324,6 +1324,7 @@ export class LiveStreamLayoutComponent
+         listed?: () => readonly XtreamLiveChannelItem[]
+     ): void {
+         const row = choice.row as XtreamLiveChannelItem;
++        const early = listed?.();
+         this.channelVersions.choose(row);
+         const playing = this.playingLiveCopy();
+         const standIn = this.liveStandIn();
+@@ -1340,7 +1341,7 @@ export class LiveStreamLayoutComponent
+             return;
+         }
+         this.versionAsked = choice;
+-        this.playLive(row, true, queue ?? listed?.(), !!queue);
++        this.playLive(row, true, queue ?? early, !!queue);
+     }
+ 
+     /** The player's « Version »; none under a programme replayed. */

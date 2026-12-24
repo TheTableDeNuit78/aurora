@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
+index 9bf7f4c..16aca56 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
+@@ -223,7 +223,7 @@ export function injectLiveLines(
+                 const version = lent.get(row);
+                 if (version) filed.push(version);
+             }
+-            return filed as unknown as XtreamSelectionItem[];
++            return [...channels, ...lent.values()] as unknown as XtreamSelectionItem[];
+         },
+         /** The open page's titles: Direct's by lines, the others as they are. */
+         contentOf(kept: Signal<XtreamSelectionItem[]>) {

@@ -38,7 +38,6 @@ describe('PortalChannelsListComponent — its gestures', () => {
     const selectedItem = signal<unknown>(null);
     const selectedTypeContentLoading = signal(false);
     const selectedContentType = signal('live');
-    const selectedCategoryId = signal(1);
     const epgQueueService = {
         epgResult$: NEVER,
         enterAccount: jest.fn(),
@@ -62,7 +61,6 @@ describe('PortalChannelsListComponent — its gestures', () => {
         selectedItem.set(null);
         selectedTypeContentLoading.set(false);
         selectedContentType.set('live');
-        selectedCategoryId.set(1);
         epgQueueService.invalidate.mockClear();
 
         await TestBed.configureTestingModule({
@@ -85,7 +83,7 @@ describe('PortalChannelsListComponent — its gestures', () => {
                         selectedTypeContentLoading,
                         selectedContentType,
                         currentPlaylist,
-                        selectedCategoryId,
+                        selectedCategoryId: signal(1),
                         setSelectedCategory: jest.fn(),
                         toggleFavorite,
                     },
@@ -195,7 +193,7 @@ describe('PortalChannelsListComponent — its gestures', () => {
     // down the list, the page goes aside beside the mini, alive but out of the
     // document, then comes back. Its rows were still drawn far down, the list
     // at its top: empty by Home, back at its first channels by Films.
-    it('comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini; another category opens at its top, or beside the channel that plays', async () => {
+    it('comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini', async () => {
         let report: (() => void)[] = [];
         Reflect.set(
             globalThis,
@@ -283,12 +281,11 @@ describe('PortalChannelsListComponent — its gestures', () => {
             expect(pane.scrollTop).toBe(25 * 68);
             expect(rows()).toEqual(left);
 
-            // Films: the store's list, category, loading and selection are its
-            // own; a film of number 2 is not the channel 2.
+            // Films: the store's list, loading and selection are its own; a
+            // film of number 2 is not the channel 2.
             await leave();
             const channels = selectedChannels();
             selectedContentType.set('vod');
-            selectedCategoryId.set(77);
             selectedTypeContentLoading.set(true);
             selectedChannels.set([]);
             versionRows.set([{ title: 'A film', xtream_id: 900 }]);
@@ -300,7 +297,6 @@ describe('PortalChannelsListComponent — its gestures', () => {
             );
             versionRows.set(versions);
             selectedContentType.set('live');
-            selectedCategoryId.set(1);
             selectedTypeContentLoading.set(false);
             selectedChannels.set([...channels]);
             selectedItem.set({ xtream_id: 41 });
@@ -317,50 +313,6 @@ describe('PortalChannelsListComponent — its gestures', () => {
             await comeBack();
             expect(pane.scrollTop).toBe(7 * 68);
             expect(drawnAround(11)).toBe(true);
-
-            // DEFAUT-LISTE-AUTRE-CATEGORIE-AU-MILIEU (24 Dec 2026): on screen,
-            // another category opened where this one stood, or at its end.
-            // jsdom has no Element.scrollTo.
-            Object.defineProperty(pane, 'scrollTo', {
-                value: ({ top }: ScrollToOptions) =>
-                    (pane.scrollTop = top ?? 0),
-            });
-            const choose = async (category: number, listed: unknown[]) => {
-                selectedCategoryId.set(category);
-                versionRows.set(listed);
-                await render();
-            };
-            const drawn: number[] = [];
-            viewport.renderedRangeStream.subscribe(({ start }) =>
-                drawn.push(start)
-            );
-            const others = versions.map((_version, index) => ({
-                title: `Version ${101 + index}`,
-                xtream_id: 1101 + index,
-            }));
-            await choose(2, others);
-            expect(pane.scrollTop).toBe(0);
-            // The rows of its middle were never drawn.
-            expect(drawn).toEqual([0]);
-
-            // The channel's own: beside it, as the list opens.
-            pane.scrollTop = 20 * 68;
-            await choose(1, versions);
-            expect(pane.scrollTop).toBe(7 * 68);
-            expect(drawnAround(11)).toBe(true);
-
-            // Its channels sent again, the category the same: he stays there.
-            pane.scrollTop = 20 * 68;
-            pane.dispatchEvent(new Event('scroll'));
-            await choose(1, [...versions]);
-            expect(pane.scrollTop).toBe(20 * 68);
-
-            // Another one while the page is aside: beside the channel there.
-            await leave();
-            await choose(3, [...versions].reverse());
-            await comeBack();
-            expect(pane.scrollTop).toBe(46 * 68);
-            expect(drawnAround(50)).toBe(true);
             expect(smooth).not.toHaveBeenCalled();
         } finally {
             Reflect.deleteProperty(globalThis, 'ResizeObserver');

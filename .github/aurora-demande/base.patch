@@ -1,290 +1,209 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts
-index 146f9ea12..d64952839 100644
---- a/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts
-@@ -8,7 +8,6 @@ import {
-     test,
-     waitForXtreamWorkspaceReady,
- } from './electron-test-fixtures';
--import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
- import {
-     configureLiveFormat,
-     expectLiveFormatPlaying,
-@@ -105,10 +104,6 @@ async function expectDirectGrid(page: Page): Promise<void> {
-  * bottom of a long list, Direct is left while the mini plays it, then comes
-  * back: its list stands where it was left. It came back empty by Accueil, at
-  * its first channels by Films.
-- *
-- * DEFAUT-LISTE-AUTRE-CATEGORIE-AU-MILIEU (24 Dec 2026): then the other
-- * category, chosen while that channel plays, opened at its end. It opens at
-- * its top; the channel's own, beside the channel.
-  */
- async function listKeptThroughDetours(page: Page): Promise<void> {
-     await addXtreamPortal(page, {
-@@ -157,31 +152,10 @@ async function listKeptThroughDetours(page: Page): Promise<void> {
-         await expect(last, by).toBeInViewport();
-         await expect(last.locator('.channel-name'), by).toHaveText(channel);
-     }
--
--    const category = (id: string) =>
--        page.locator(
--            `app-workspace-context-panel .category-item[data-category-id="${id}"]`
--        );
--    const [own, other] = (await readVisibleSidebarCategories(page)).filter(
--        ({ id }) => /^\d+$/u.test(id)
--    );
--    await expect(category(own.id)).toHaveAttribute('aria-current', 'true');
--    await category(other.id).click();
--    await expect(category(other.id)).toHaveAttribute('aria-current', 'true');
--    await settle(page);
--    await page.screenshot({
--        path: test.info().outputPath('liste-chaines-autre-categorie.png'),
--    });
--    expect(await top(), 'another category').toBe(0);
--    await category(own.id).click();
--    await expect(category(own.id)).toHaveAttribute('aria-current', 'true');
--    await settle(page);
--    await expect(last.locator('.channel-name')).toHaveText(channel);
--    await expect(last).toBeInViewport();
- }
- 
- test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () => {
--    test("a channel playing in Direct: the first « précédent » gives the grid back, the next one goes to Séries; Accueil → Comptes, then « précédent »: Accueil again; a channel that will not load: « précédent » leaves the player's error for the grid; a long list of channels left and opened again: where it was left, another category at its top", async ({
-+    test("a channel playing in Direct: the first « précédent » gives the grid back, the next one goes to Séries; Accueil → Comptes, then « précédent »: Accueil again; a channel that will not load: « précédent » leaves the player's error for the grid; a long list of channels left and opened again: where it was left", async ({
-         dataDir,
-         request,
-     }) => {
-diff --git a/apps/xtream-mock-server/src/app/aurora-scenarios.ts b/apps/xtream-mock-server/src/app/aurora-scenarios.ts
-index e1f2360c3..b6db5a6c2 100644
---- a/apps/xtream-mock-server/src/app/aurora-scenarios.ts
-+++ b/apps/xtream-mock-server/src/app/aurora-scenarios.ts
-@@ -253,9 +253,9 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
-     'longue:longue': {
-         name: 'long-channel-list',
-         description:
--            'Two channel categories of 60, each channel looping a real MPEG-TS clip — a channel far down the list, Direct left then opened again (DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR), the other category chosen (DEFAUT-LISTE-AUTRE-CATEGORIE-AU-MILIEU)',
-+            'One channel category of 60, each looping a real MPEG-TS clip — a channel far down the list, Direct left then opened again (DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR)',
-         seed: 6060,
--        categoryCount: { live: 2, vod: 1, series: 1 },
-+        categoryCount: { live: 1, vod: 1, series: 1 },
-         itemsPerCategory: 60,
-         seasonsPerSeries: 1,
-         episodesPerSeason: 1,
-diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts
-index 1549229a2..2ac3f51b9 100644
---- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts
-@@ -38,7 +38,6 @@ describe('PortalChannelsListComponent — its gestures', () => {
-     const selectedItem = signal<unknown>(null);
-     const selectedTypeContentLoading = signal(false);
-     const selectedContentType = signal('live');
--    const selectedCategoryId = signal(1);
-     const epgQueueService = {
-         epgResult$: NEVER,
-         enterAccount: jest.fn(),
-@@ -62,7 +61,6 @@ describe('PortalChannelsListComponent — its gestures', () => {
-         selectedItem.set(null);
-         selectedTypeContentLoading.set(false);
-         selectedContentType.set('live');
--        selectedCategoryId.set(1);
-         epgQueueService.invalidate.mockClear();
- 
-         await TestBed.configureTestingModule({
-@@ -85,7 +83,7 @@ describe('PortalChannelsListComponent — its gestures', () => {
-                         selectedTypeContentLoading,
-                         selectedContentType,
-                         currentPlaylist,
--                        selectedCategoryId,
-+                        selectedCategoryId: signal(1),
-                         setSelectedCategory: jest.fn(),
-                         toggleFavorite,
-                     },
-@@ -195,7 +193,7 @@ describe('PortalChannelsListComponent — its gestures', () => {
-     // down the list, the page goes aside beside the mini, alive but out of the
-     // document, then comes back. Its rows were still drawn far down, the list
-     // at its top: empty by Home, back at its first channels by Films.
--    it('comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini; another category opens at its top, or beside the channel that plays', async () => {
-+    it('comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini', async () => {
-         let report: (() => void)[] = [];
-         Reflect.set(
-             globalThis,
-@@ -283,12 +281,11 @@ describe('PortalChannelsListComponent — its gestures', () => {
-             expect(pane.scrollTop).toBe(25 * 68);
-             expect(rows()).toEqual(left);
- 
--            // Films: the store's list, category, loading and selection are its
--            // own; a film of number 2 is not the channel 2.
-+            // Films: the store's list, loading and selection are its own; a
-+            // film of number 2 is not the channel 2.
-             await leave();
-             const channels = selectedChannels();
-             selectedContentType.set('vod');
--            selectedCategoryId.set(77);
-             selectedTypeContentLoading.set(true);
-             selectedChannels.set([]);
-             versionRows.set([{ title: 'A film', xtream_id: 900 }]);
-@@ -300,7 +297,6 @@ describe('PortalChannelsListComponent — its gestures', () => {
-             );
-             versionRows.set(versions);
-             selectedContentType.set('live');
--            selectedCategoryId.set(1);
-             selectedTypeContentLoading.set(false);
-             selectedChannels.set([...channels]);
-             selectedItem.set({ xtream_id: 41 });
-@@ -317,50 +313,6 @@ describe('PortalChannelsListComponent — its gestures', () => {
-             await comeBack();
-             expect(pane.scrollTop).toBe(7 * 68);
-             expect(drawnAround(11)).toBe(true);
--
--            // DEFAUT-LISTE-AUTRE-CATEGORIE-AU-MILIEU (24 Dec 2026): on screen,
--            // another category opened where this one stood, or at its end.
--            // jsdom has no Element.scrollTo.
--            Object.defineProperty(pane, 'scrollTo', {
--                value: ({ top }: ScrollToOptions) =>
--                    (pane.scrollTop = top ?? 0),
--            });
--            const choose = async (category: number, listed: unknown[]) => {
--                selectedCategoryId.set(category);
--                versionRows.set(listed);
--                await render();
--            };
--            const drawn: number[] = [];
--            viewport.renderedRangeStream.subscribe(({ start }) =>
--                drawn.push(start)
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
+index 9bf7f4cd3..9521cf97d 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts
+@@ -193,38 +193,6 @@ export function injectLiveLines(
+     return {
+         lines,
+         shown,
+-        /**
+-         * The titles a category files. In Direct, with the version chosen of
+-         * a channel beside its own when another category files that one: its
+-         * line shows it, a word typed over the category finds it.
+-         */
+-        filedIn(
+-            rows: XtreamSelectionItem[],
+-            categoryId: number
+-        ): XtreamSelectionItem[] {
+-            const own = rows.filter(
+-                (item) => Number(item.category_id) === categoryId
 -            );
--            const others = versions.map((_version, index) => ({
--                title: `Version ${101 + index}`,
--                xtream_id: 1101 + index,
--            }));
--            await choose(2, others);
--            expect(pane.scrollTop).toBe(0);
--            // The rows of its middle were never drawn.
--            expect(drawn).toEqual([0]);
--
--            // The channel's own: beside it, as the list opens.
--            pane.scrollTop = 20 * 68;
--            await choose(1, versions);
--            expect(pane.scrollTop).toBe(7 * 68);
--            expect(drawnAround(11)).toBe(true);
--
--            // Its channels sent again, the category the same: he stays there.
--            pane.scrollTop = 20 * 68;
--            pane.dispatchEvent(new Event('scroll'));
--            await choose(1, [...versions]);
--            expect(pane.scrollTop).toBe(20 * 68);
--
--            // Another one while the page is aside: beside the channel there.
--            await leave();
--            await choose(3, [...versions].reverse());
--            await comeBack();
--            expect(pane.scrollTop).toBe(46 * 68);
--            expect(drawnAround(50)).toBe(true);
-             expect(smooth).not.toHaveBeenCalled();
-         } finally {
-             Reflect.deleteProperty(globalThis, 'ResizeObserver');
-diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts
-index 43dc31807..f21e1fe93 100644
---- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts
-+++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts
-@@ -1,6 +1,5 @@
- import type { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
- import {
--    afterNextRender,
-     afterRenderEffect,
-     computed,
-     effect,
-@@ -24,8 +23,6 @@ interface ListedChannels {
-     readonly loading: boolean;
-     readonly items: XtreamChannelListItem[];
-     readonly categories: ReturnType<Store['getCategoriesBySelectedType']>;
--    /** The category chosen; null: all of them. */
--    readonly category: unknown;
-     readonly term: string;
- }
- 
-@@ -38,15 +35,13 @@ export function injectListedChannels(
-         loading: store.selectedTypeContentLoading(),
-         items: store.selectItemsFromSelectedCategory() as XtreamChannelListItem[],
-         categories: store.getCategoriesBySelectedType(),
--        category: store.selectedCategoryId(),
-         term: term(),
-     }));
- }
- 
- /**
-  * Keeps the list by the channel that plays: asked to show it, chosen
-- * elsewhere, or changed from the mini while the page is aside. Another
-- * category opens at its top, or beside that channel.
-+ * elsewhere, or changed from the mini while the page is aside.
-  *
-  * Must run in an injection context.
-  */
-@@ -54,7 +49,6 @@ export function placeListByChannel(list: {
-     readonly viewport: Signal<CdkVirtualScrollViewport | undefined>;
-     readonly pane: Signal<ChannelScrollFocusDirective | undefined>;
-     readonly channels: Signal<readonly XtreamChannelListItem[]>;
--    readonly category: Signal<unknown>;
-     readonly revealRequest: Signal<{
-         readonly channelId: number;
-         readonly sequence: number;
-@@ -168,48 +162,4 @@ export function placeListByChannel(list: {
-         }
-         viewport.scrollToIndex(selectedIndex, 'smooth');
-     });
--
--    // Another category hands its channels to the same viewport, and the CDK
--    // keeps its scroll: they opened in their middle, or at their end
--    // (DEFAUT-LISTE-AUTRE-CATEGORIE-AU-MILIEU, 24 Dec 2026). They open as a
--    // list just born does. At the top first, before they are drawn: the rows
--    // of the middle never are, nor their programmes asked for.
--    let listedIn: {
--        category: unknown;
--        viewport: CdkVirtualScrollViewport;
--    } | null = null;
--    effect(() => {
--        const category = list.category();
--        const viewport = list.viewport();
--        if (!viewport) return;
--        const before = listedIn;
--        listedIn = { category, viewport };
--        // Just born, it opens beside the channel above.
--        if (before?.viewport !== viewport || before.category === category)
--            return;
--        untracked(() => {
--            const channels = list.channels();
--            const rowHeight = list.rowHeight();
--            const playing = selectedChannelId();
--            const index = channels.findIndex(
--                (item) => Number(item.xtream_id) === playing
--            );
--            const first = Math.max(0, index - ROWS_ABOVE_PLAYING);
--            const detour = list.pane()?.detour;
--            if (detour && detour.asideTop() !== null) {
--                detour.comeBackAt(first * rowHeight);
--                return;
+-            if (store.selectedContentType() !== 'live' || !oneLine())
+-                return own;
+-            const channels = own as unknown as readonly LiveLineRow[];
+-            const lent = new Map<LiveLineRow, LiveLineRow>();
+-            for (const [channel, version] of chosen()) {
+-                const here = liveChannelRows(channels, channel);
+-                const name = liveTwinKeyOf(version);
+-                // Its name filed here too: this category's own row says it.
+-                const said = here.some((row) => liveTwinKeyOf(row) === name);
+-                if (here.length > 0 && !said) lent.set(here[0], version);
 -            }
--            const standAt = (row: number): void => {
--                viewport.scrollToOffset(row * rowHeight);
--                // As many rows as before: the CDK would wait for the scroll
--                // to be told, an empty list meanwhile.
--                viewport.checkViewportSize();
--            };
--            standAt(0);
--            if (first === 0) return;
--            viewport.setTotalContentSize(channels.length * rowHeight);
--            afterNextRender(() => standAt(first), { injector });
+-            if (lent.size === 0) return own;
+-            const filed: LiveLineRow[] = [];
+-            for (const row of channels) {
+-                filed.push(row);
+-                const version = lent.get(row);
+-                if (version) filed.push(version);
+-            }
+-            return filed as unknown as XtreamSelectionItem[];
+-        },
+         /** The open page's titles: Direct's by lines, the others as they are. */
+         contentOf(kept: Signal<XtreamSelectionItem[]>) {
+             const channels = shown(
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts
+index 7c2807f3f..9052cc5c7 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts
+@@ -257,7 +257,7 @@ describe('Direct shows one line per channel, whatever its versions (idea 44)', (
+         expect(store.selectItemsFromSelectedCategory()).toBe(before);
+     });
+ 
+-    it('shows the version chosen in another category, which a search there finds, never one it did not find', () => {
++    it('shows the version chosen in another category, never one a search did not find', () => {
+         const fhd = {
+             xtream_id: 10,
+             category_id: '2',
+@@ -270,24 +270,13 @@ describe('Direct shows one line per channel, whatever its versions (idea 44)', (
+         expect(shown()).toEqual([1, 3, 6, 7, 10]);
+         store.setCategorySearchTerm('canal+ 4k');
+         expect(shown()).toEqual([8]);
+-        // The line said the FHD: a word that finds it leaves it there.
+         store.setCategorySearchTerm('canal');
+-        expect(shown()).toEqual([10]);
++        expect(shown()).toEqual([9]);
+         // That category has a single version of it, and shows the one chosen.
+         store.setCategorySearchTerm('');
+         store.setSelectedCategory(2);
+         versions.choose(row(8));
+         expect(shown()).toEqual([2, 8]);
+-        // « 4k » typed there finds it, at its line's place.
+-        const w9 = { xtream_id: 12, category_id: '2', title: 'FR - W9 4K' };
+-        patchState(store, { liveStreams: [...channels, fhd, w9] });
+-        store.setCategorySearchTerm('4k');
+-        expect(shown()).toEqual([8, 12]);
+-        // A line per version: the category's own, none lent.
+-        store.setCategorySearchTerm('');
+-        oneLinePerChannel.set(false);
+-        expect(shown()).toEqual([2, 10, 12]);
+-        oneLinePerChannel.set(true);
+ 
+         // The name chosen is filed here too: this category's own row, unless
+         // the other category's plays.
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
+index 7ed99db4a..0f71c04aa 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
+@@ -201,8 +201,12 @@ export function withSelection() {
+                 if (!categoryId) {
+                     return sortedContent();
+                 }
+-                const rows = getVisibleContentForType(categoryType);
+-                return inOrder(live.filedIn(rows, categoryId), categoryType);
++                return inOrder(
++                    getVisibleContentForType(categoryType).filter(
++                        (item) => Number(item.category_id) === categoryId
++                    ),
++                    categoryType
++                );
+             });
+             // 3R-LISTE-CHERCHE-TITRE-MONTRE-F1: a film answers to the name
+             // its card shows too, and the search folds a list once: a new
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
+index f1c964686..404107a89 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
+@@ -26,7 +26,6 @@ export class StubPortalChannelsListComponent {
+     readonly sortMode = input<'server' | 'name-asc' | 'name-desc'>('server');
+     readonly channelsOverride = input<unknown[] | null>(null);
+     readonly searchTermInput = input('');
+-    readonly fullscreenPanelCopy = input(false);
+     readonly revealRequest = input<unknown>(null);
+     /** The channel whose start waits (3R-CASE-ROND-SONDE). */
+     readonly startingIds = input<ReadonlySet<string> | null>(null);
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+index 37a65bf16..01903123c 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+@@ -516,13 +516,7 @@
+         (playbackRequested)="
+             onLiveTileClick($event, fullscreenList.filteredChannels())
+         "
+-        (versionChosen)="
+-            chooseLiveVersion(
+-                $event,
+-                undefined,
+-                fullscreenList.filteredChannels
+-            )
+-        "
++        (versionChosen)="chooseLiveVersion($event)"
+     />
+ </ng-template>
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index 2ebfa99d3..15dcce13c 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -1315,13 +1315,11 @@ export class LiveStreamLayoutComponent
+      * (`onLiveTileClick`): the provider is not asked again. A copy of one
+      * very same name that took over is that version too; one of another name
+      * starts as itself: its line then says it. `queue`: picked in the
+-     * player, what ⏮ ⏭ go on with; the list open meanwhile stays. `listed`:
+-     * the list it was picked in, over the picture; its line shows it by then.
++     * player, what ⏮ ⏭ go on with; the list open meanwhile stays.
+      */
+     chooseLiveVersion(
+         choice: LiveVersionChoice,
+-        queue?: readonly XtreamLiveChannelItem[],
+-        listed?: () => readonly XtreamLiveChannelItem[]
++        queue?: readonly XtreamLiveChannelItem[]
+     ): void {
+         const row = choice.row as XtreamLiveChannelItem;
+         this.channelVersions.choose(row);
+@@ -1340,7 +1338,7 @@ export class LiveStreamLayoutComponent
+             return;
+         }
+         this.versionAsked = choice;
+-        this.playLive(row, true, queue ?? listed?.(), !!queue);
++        this.playLive(row, true, queue, !!queue);
+     }
+ 
+     /** The player's « Version »; none under a programme replayed. */
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
+index 7f4debda3..120c5a084 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
+@@ -1,4 +1,4 @@
+-import { getDebugNode, signal } from '@angular/core';
++import { signal } from '@angular/core';
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { By } from '@angular/platform-browser';
+ import { NetworkStatusService } from '@iptvnator/services';
+@@ -10,7 +10,6 @@ import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.
+ import {
+     playlist,
+     sampleChannel,
+-    type StubPortalChannelsListComponent,
+     StubWebPlayerViewComponent,
+ } from './live-stream-layout-stubs.spec-data';
+ import { XtreamSeenQualityService } from './xtream-seen-quality.service';
+@@ -275,29 +274,6 @@ describe('Direct plays the version that plays, for a channel that just failed',
+         component.chooseLiveVersion({ line: fhd, row: hd });
+         expect(component.activePlayback()?.streamUrl).toBe(urlOf(hd.xtream_id));
+         expect(xtreamStore.setSelectedCategory.mock.calls).toEqual([[1]]);
+-
+-        // Picked in the list over the picture: ⏮ ⏭ go on in what its own word
+-        // found, the version picked in its line, not in the category.
+-        xtreamStore.selectedItem.set(hd);
+-        const panel = component['fullscreenChannelPanelTemplate']();
+-        const view = panel?.createEmbeddedView({
+-            searchTerm: signal('france'),
+-        } as never);
+-        view?.detectChanges();
+-        const list: StubPortalChannelsListComponent = getDebugNode(
+-            view?.rootNodes.find((node) => node instanceof HTMLElement)
+-        )?.componentInstance;
+-        const picked = () =>
+-            localStorage.getItem('aurora-live-versions')?.includes('2 fhd');
+-        Object.defineProperty(list, 'filteredChannels', {
+-            value: () => [tf1, picked() ? fhd : hd],
 -        });
--    });
- }
-diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
-index e7c556b2e..779187d8b 100644
---- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
-@@ -344,7 +344,6 @@ export class PortalChannelsListComponent implements OnDestroy {
-             viewport: this.viewport,
-             pane: this.pane,
-             channels: this.filteredChannels,
--            category: computed(() => this.listed().category),
-             revealRequest: this.revealRequest,
-             rowHeight: () => this.channelItemSize,
-         });
+-        list.versionChosen.emit({ line: hd, row: fhd });
+-        expect(component.activePlayback()?.streamUrl).toBe(
+-            urlOf(fhd.xtream_id)
+-        );
+-        expect(zapped()).toEqual([tf1, fhd]);
+-        view?.destroy();
+         localStorage.removeItem('aurora-live-versions');
+         xtreamStore.liveLines.mockImplementation(() => eachRowItsLine());
+     });

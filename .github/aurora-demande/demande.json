@@ -1,114 +1,92 @@
 {
- "source": "990c7250a906e9faadafc4a96ecfbec1794cd317",
+ "source": "493cd893abf7f7d893fd9fb324da768413538b43",
  "lots": [
   "commit",
-  "liste.json",
-  "liste-e2e.json"
+  "restes.json"
  ],
  "base": "a76ffa3d659fed93d3e3c02b62a64ba2019556df",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-back.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "captures": "apres",
-   "images": [
-    "liste-chaines-autre-categorie.png"
-   ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": true
-  }
- ],
- "fausses": [
-  {
-   "id": "liste-ecran",
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-back.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "captures": "avant",
-   "images": [
-    "liste-chaines-autre-categorie.png"
-   ],
-   "nom": "une autre catégorie s’ouvre là où était la précédente",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-live-back.e2e.ts",
-    "de": 175,
-    "a": 176
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/xtream-mock-server/src/app/server.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/live-twin-channels.util.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-elsewhere.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-platforms.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-root.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sections.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sort.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-filter.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-folds-once.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-streams.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.spec.ts",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
   ],
   "fausses": [
    {
-    "id": "liste-ancienne",
+    "id": "restes-pas-pretee",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts"
     ],
-    "tombe": "comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini; another category opens at its top, or beside the channel that plays",
+    "tombe": "shows the version chosen in another category, which a search there finds, never one it did not find",
     "dit": ""
    },
    {
-    "id": "liste-toujours-en-haut",
+    "id": "restes-reglage-oublie",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts"
     ],
-    "tombe": "comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini; another category opens at its top, or beside the channel that plays",
+    "tombe": "shows the version chosen in another category, which a search there finds, never one it did not find",
     "dit": ""
    },
    {
-    "id": "liste-suit-les-chaines",
+    "id": "restes-a-la-fin",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts"
     ],
-    "tombe": "comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini; another category opens at its top, or beside the channel that plays",
+    "tombe": "shows the version chosen in another category, which a search there finds, never one it did not find",
     "dit": ""
    },
    {
-    "id": "liste-milieu-dessine",
+    "id": "restes-meme-nom",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts"
     ],
-    "tombe": "comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini; another category opens at its top, or beside the channel that plays",
+    "tombe": "shows the version chosen in another category, which a search there finds, never one it did not find",
     "dit": ""
    },
    {
-    "id": "liste-a-part",
+    "id": "restes-panneau-ancien",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts"
     ],
-    "tombe": "comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini; another category opens at its top, or beside the channel that plays",
+    "tombe": "plays the version he picks itself, even one that just failed, and keeps the line’s category open",
     "dit": ""
    },
    {
-    "id": "liste-categorie-de-films",
+    "id": "restes-liste-avant",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts"
     ],
-    "tombe": "comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini; another category opens at its top, or beside the channel that plays",
+    "tombe": "plays the version he picks itself, even one that just failed, and keeps the line’s category open",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-live-back.e2e.ts",
-   "apps/xtream-mock-server/src/app/aurora-scenarios.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts"
   ]
  }
 }
