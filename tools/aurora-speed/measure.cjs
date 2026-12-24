@@ -31,6 +31,9 @@
 // read anything), Live, then Series again (the witness: a warm visit that A does not touch). The other tours never see it.
 // MESURE_DIRECT_D_ABORD=1 (window 4, 24 Dec 2026, 5-DIRECT-1RE-VISITE-LUE-D-AVANCE-F4): the same with Live first — nothing else opened
 // before it, so its categories and channels are read at the click unless the home page read them —, Movies, then Live again (the witness).
+// MESURE_HORS_ACCUEIL=1 (window 4, 24 Dec 2026, 5-PAGES-LUES-D-AVANCE-HORS-DE-L-ACCUEIL-F4): the tours of « Series first », but after the
+// catalog changed while another page than Home was open: Favorites opened, the catalog's number raised in the pass's copy (no provider
+// asked), 4 s, then Series — read again at the click unless the app read it ahead there. "prepare": that number, before and after.
 // MESURE_DEMARRAGE_SEUL=1 (window 1, 24 Dec 2026): the launch and nothing else, "etapes" left empty — about 10 s a pass.
 // MESURE_CODE=1 (window 4, 27 Nov 2026, 4-R5): the "fiche" tours also list the scripts asked from the click to the address
 // ("codeAvantAdresse") and to the content ("codeAvantContenu"), read from CDP's Network domain (code-du-clic.cjs), and every
@@ -41,6 +44,7 @@ const fs = require('fs');
 const { chromium } = require('@playwright/test');
 const { beforePage, portFile } = require('./before-page.cjs');
 const { codeEntre } = require('./code-du-clic.cjs');
+const { ECRANS } = require('./measure-pages.cjs');
 const CODE_APRES_CLIC_MS = 1500;
 const [port, sortie, option] = process.argv.slice(2);
 if (!port || !sortie) {
@@ -516,6 +520,38 @@ async function ficheSurvol(page, ecran) {
     };
 }
 
+// Le catalogue change pendant que Favoris est ouvert, comme une mise à jour de l'heure : une écriture de la base qui monte son numéro,
+// puis l'annonce que l'app se fait à elle-même. La clé ne sert à rien d'autre, et ne vit que dans la copie du profil de ce passage.
+const AVANCE_MS = 4000;
+async function changerLeCatalogueHorsAccueil(page) {
+    // L'Accueil finit d'abord de lire d'avance : c'est cette lecture-là que le changement périme.
+    await pause(AVANCE_MS);
+    await page
+        .locator('[data-test-id="bar-tab-favorites"]')
+        .evaluate((onglet) => onglet.click());
+    await page
+        .locator(ECRANS.favoris.contenu)
+        .first()
+        .waitFor({ state: 'visible', timeout: 15000 });
+    await pause(2000);
+    const prepare = await page.evaluate(async () => {
+        const avant = await window.electron.dbGetCatalogRevision();
+        await window.electron.dbSetAppState(
+            'aurora-mesure-hors-accueil',
+            String(Date.now())
+        );
+        const apres = await window.electron.dbGetCatalogRevision();
+        window.dispatchEvent(new CustomEvent('aurora-xtream-catalog-changed'));
+        return { avant, apres, page: location.href.replace(/^.*?#/, '#') };
+    });
+    if (!(prepare.apres > prepare.avant))
+        throw new Error(
+            `le numéro du catalogue n'a pas monté : ${JSON.stringify(prepare)}`
+        );
+    await pause(AVANCE_MS);
+    return prepare;
+}
+
 (async () => {
     const nav = await connecter();
     let page = null;
@@ -579,9 +615,12 @@ async function ficheSurvol(page, ecran) {
         ['films', '/vod$', 1],
         ['direct', '/live$', 2],
     ];
+    const horsAccueil = process.env.MESURE_HORS_ACCUEIL === '1';
+    if (horsAccueil)
+        resultat.prepare = await changerLeCatalogueHorsAccueil(page);
     const tours = demarrageSeul
         ? []
-        : process.env.MESURE_SERIES_D_ABORD === '1'
+        : process.env.MESURE_SERIES_D_ABORD === '1' || horsAccueil
           ? seriesDAbord
           : process.env.MESURE_DIRECT_D_ABORD === '1'
             ? directDAbord

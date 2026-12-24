@@ -5,8 +5,13 @@ import fs, { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import vm from 'node:vm';
 import { judgePhonePage } from './phone-page-ceiling.mjs';
-import { auroraStarts, unpackPage } from './phone-page-server.mjs';
+import {
+    auroraStarts,
+    FIRST_SCREEN,
+    unpackPage,
+} from './phone-page-server.mjs';
 
 const CEILINGS = {
     ouverture: { maxMs: 1000, maxKo: 1400, maxDemandes: 77 },
@@ -181,6 +186,51 @@ test('the page comes out of the archive byte for byte, its folders too, and noth
             'index.html',
         ]);
     }));
+
+test('the browser gets a text that runs on its own: the time of the first image without the splash, kept', () => {
+    const shown = new Set(['initial-splash']);
+    const frames = [];
+    let changed;
+    let watched;
+    let now = 0;
+    // Nothing else than a browser's own names: one more (tsx's `__name`) and the text does not run.
+    const browser = vm.createContext({
+        document: {
+            querySelector: (s) =>
+                s === 'app-root *' && shown.has('app') ? {} : null,
+            getElementById: (id) => (shown.has(id) ? {} : null),
+        },
+        MutationObserver: class {
+            constructor(callback) {
+                changed = callback;
+            }
+            observe(_page, options) {
+                watched = options;
+            }
+        },
+        performance: { now: () => now },
+        requestAnimationFrame: (frame) => frames.push(frame),
+    });
+    browser.window = browser;
+    vm.runInContext(FIRST_SCREEN, browser);
+    assert.ok(watched.childList && watched.subtree);
+    changed();
+    shown.add('app');
+    changed();
+    assert.equal(frames.length, 0);
+    shown.delete('initial-splash');
+    changed();
+    changed();
+    assert.equal(browser.firstScreen, undefined);
+    for (now of [420, 437]) frames.shift()();
+    assert.equal(browser.firstScreen, 420);
+    changed();
+    assert.equal(frames.length, 0);
+
+    const speed = new URL('./phone-page-speed.mts', import.meta.url);
+    const sent = readFileSync(speed, 'utf8').match(/addInitScript\(.*\)/g);
+    assert.deepEqual(sent, ['addInitScript({ content: FIRST_SCREEN })']);
+});
 
 test('an archive without the page, or a file of the page kept out of it, is refused', () =>
     inFolder((dir) => {
