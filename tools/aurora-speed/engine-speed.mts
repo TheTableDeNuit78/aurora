@@ -1,5 +1,5 @@
 // The engine's speed locks (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5; Hugo, 23 Dec 2026 at 12:10: « N'oublie pas de mettre des
-// verrous, surtout sur les chiffres. »). Seven slownesses corrected in series 5 have no gesture of their own on a screen: their cause
+// verrous, surtout sur les chiffres. »). Nine slownesses corrected in series 5 have no gesture of their own on a screen: their cause
 // is locked by a jest test, this is their ceiling, in ms, on the app's own code, without a window or the network:
 //   guide-entier     a channel's full guide decoded three times (XtreamEpgNormalizer.normalizeFullEpgItems), 807 programmes, FRANCE 4's size;
 //   connexion-gardee five requests in a row to a portal (requestWithValidatedRedirects), each new connection answered 30 ms late;
@@ -7,7 +7,9 @@
 //   en-ce-moment     what 500 channels show now, read three times (EpgQueryService.getCurrentProgramsBatch), eight days of programmes each;
 //   recherche-telephone  the phone's search among 106 522 titles it already folded (searchTitles);
 //   catalogue-telephone  what the main process is held for when the phone's catalog reaches it, 106 522 films (phoneCatalogText);
-//   envoi-sauvegarde 500 favourites sent to the backup, three times (sendBackupMarks), a client that answers at once (window 1, 24 Dec).
+//   envoi-sauvegarde 500 favourites sent to the backup, three times (sendBackupMarks), a client that answers at once (window 1, 24 Dec);
+//   couverture-guide which of 500 channels have a programme that day, asked four times (EpgGuideQueryService.getProgramCoverage);
+//   liens-du-guide   the links made by hand, for the 10 000 channels of a list, read three times (getEpgMappingsBatch).
 // The portal is this process's own, on 127.0.0.1; the database is a file in the temporary folder, removed at the end. One warm-up round
 // first. The witness runs none of the app's code: the guide written to JSON and read back; it only tells a loaded machine from a slower
 // app (engine-ceiling.mjs).
@@ -31,7 +33,9 @@ import { median } from './import-ceiling.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const url = (file: string) => pathToFileURL(resolve(ROOT, file)).href;
 const backend = (file: string) => url(`apps/electron-backend/src/app/${file}`);
-const { and, sql } = await import(url('node_modules/drizzle-orm/index.js'));
+const { and, gt, inArray, lt, sql } = await import(
+    url('node_modules/drizzle-orm/index.js')
+);
 const { default: Database } = await import(
     url('node_modules/better-sqlite3/lib/index.js')
 );
@@ -46,6 +50,14 @@ const { getContentByXtreamId, getContentByXtreamIds } = await import(
 );
 const { EpgQueryService } = await import(
     backend('events/epg-query.service.ts')
+);
+const { EpgGuideQueryService, guideWindowCondition, normalizeGuideWindow } =
+    await import(backend('events/epg-guide-query.service.ts'));
+const { slackBounds } = await import(
+    backend('events/epg-guide-window.util.ts')
+);
+const { getEpgMappingsBatch } = await import(
+    backend('database/operations/epg-mapping.operations.ts')
 );
 const { handedOver, phoneCatalogText } = await import(
     backend('database/operations/phone-catalog-text.ts')
@@ -217,6 +229,12 @@ const asked = Array.from(
     (_, at) => 1 + ((at * 7919) % MOVIES)
 );
 const channels = Array.from({ length: CHANNELS }, (_, at) => `chaine-${at}.fr`);
+/** The channels of a large list, a few of them linked to the guide by hand. */
+const listed = Array.from(
+    { length: 10_000 },
+    (_, at) => `Chaîne de la liste ${at}`
+);
+const LINKS = 50;
 // As many as one request of the backup carries (BACKUP_MAX_PATHS).
 const FAVOURITES = 500;
 
@@ -245,7 +263,12 @@ function fill(file: string): void {
         const programme = sqlite.prepare(
             'INSERT INTO epg_programs (channel_id, start, stop, title, description, source_url) VALUES (?, ?, ?, ?, ?, ?)'
         );
+        const link = sqlite.prepare(
+            'INSERT INTO epg_channel_mappings (channel_key, epg_channel_id) VALUES (?, ?)'
+        );
         sqlite.transaction(() => {
+            for (let at = 0; at < LINKS; at += 1)
+                link.run(listed[at * 200], channels[at]);
             sqlite.exec(
                 "INSERT INTO playlists (id, name, type, serverUrl, username, password) VALUES ('p', 'p', 'xtream', 'http://x.invalid', 'u', 'p')"
             );
@@ -322,12 +345,59 @@ async function airingNow(): Promise<void> {
     }
 }
 
-/** Until 22 Dec 2026: the two exact hours alone, worked out for every programme a channel keeps. */
-function airingWithoutBounds(now: string) {
-    return and(
-        sql`datetime(${schema.epgPrograms.start}) <= datetime(${now})`,
-        sql`datetime(${schema.epgPrograms.stop}) >= datetime(${now})`
+/** Until 24 Dec 2026: the hours worked out for every programme the slack holds, four days of them, channel by channel. */
+function airingWithinTheSlack(
+    this: Record<string, (...given: unknown[]) => unknown>,
+    db: Awaited<ReturnType<typeof openFilled>>,
+    channelIds: string[],
+    now: string,
+    sourceUrls: string[],
+    options: { legacyOnly?: boolean } = {}
+): Promise<unknown[]> {
+    const { channelId, start, stop } = schema.epgPrograms;
+    const at = Date.parse(now);
+    const { fromSlackIso, toSlackIso } = slackBounds(at, at);
+    const onAir = and(
+        inArray(channelId, channelIds),
+        lt(start, toSlackIso),
+        gt(stop, fromSlackIso),
+        sql`datetime(${start}) <= datetime(${now})`,
+        sql`datetime(${stop}) > datetime(${now})`
     );
+    return db
+        .select()
+        .from(schema.epgPrograms)
+        .where(this['withProgramSourceScope'](onAir, sourceUrls, options))
+        .groupBy(channelId)
+        .limit(channelIds.length);
+}
+
+// Asked four times, and the links three: once, the 20 ms a ceiling leaves at least would let the old way pass.
+const COVERAGE_READS = 4;
+const guideReader = new EpgGuideQueryService(epg, '[engine speed]');
+const guideDay = {
+    channelIds: channels,
+    fromMs: Date.parse('2026-12-23T00:00:00.000Z'),
+    toMs: Date.parse('2026-12-24T00:00:00.000Z'),
+};
+async function guideCoverage(read: () => Promise<unknown[]>): Promise<void> {
+    for (let at = 0; at < COVERAGE_READS; at += 1) {
+        const { length } = await read();
+        if (length !== CHANNELS)
+            throw new Error(`channels covered: ${length} of ${CHANNELS}`);
+    }
+}
+
+const LINK_READS = 3;
+async function guideLinks(
+    read: () => Promise<{ size?: number; length?: number }>
+): Promise<void> {
+    for (let at = 0; at < LINK_READS; at += 1) {
+        const links = await read();
+        const count = links.size ?? links.length;
+        if (count !== LINKS)
+            throw new Error(`links read: ${count} of ${LINKS}`);
+    }
 }
 
 // 5. The phone's search. Its lists are folded once, ahead of the first term; the warm-up round does it here.
@@ -506,8 +576,8 @@ try {
             before: () =>
                 withBefore(
                     EpgQueryService.prototype,
-                    'isAiringAt',
-                    airingWithoutBounds,
+                    'selectCurrentProgramsForChannelIds',
+                    airingWithinTheSlack,
                     () => timed(airingNow)
                 ),
         },
@@ -526,6 +596,52 @@ try {
             name: 'envoi-sauvegarde',
             now: () => backupSends(db.$client, false),
             before: () => backupSends(db.$client, true),
+        },
+        {
+            name: 'couverture-guide',
+            now: () =>
+                timed(() =>
+                    guideCoverage(() =>
+                        guideReader.getProgramCoverage(guideDay)
+                    )
+                ),
+            // Until 24 Dec 2026: every programme of the day read, for a yes or a no.
+            before: () =>
+                timed(() =>
+                    guideCoverage(() =>
+                        db
+                            .selectDistinct({
+                                channelId: schema.epgPrograms.channelId,
+                            })
+                            .from(schema.epgPrograms)
+                            .where(
+                                guideWindowCondition(
+                                    channels,
+                                    normalizeGuideWindow(guideDay, CHANNELS)
+                                )
+                            )
+                    )
+                ),
+        },
+        {
+            name: 'liens-du-guide',
+            now: () =>
+                timed(() => guideLinks(() => getEpgMappingsBatch(db, listed))),
+            // Until 24 Dec 2026: looked up by the key of each channel of the list.
+            before: () =>
+                timed(() =>
+                    guideLinks(() =>
+                        db
+                            .select()
+                            .from(schema.epgChannelMappings)
+                            .where(
+                                inArray(
+                                    schema.epgChannelMappings.channelKey,
+                                    listed
+                                )
+                            )
+                    )
+                ),
         },
     ];
     for (let round = -1; round < ROUNDS; round += 1) {

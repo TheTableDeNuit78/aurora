@@ -18,12 +18,15 @@
  *
  * A film's address may lead to an HLS list, whose own addresses start from
  * where it was read: ffmpeg is then sent to the film's address, as without
- * this server.
+ * this server. So it is for a certificate not taken here: ffmpeg checks it
+ * too, but knows the authorities and the missing links Windows knows, which
+ * Node does not — that film had its sound before this server.
  */
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Readable } from 'node:stream';
+import { describeXtreamConnectionFailure } from '@iptvnator/shared/interfaces';
 import { createPlaylistAgentFactory } from '../../util/secure-https';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
 import type { AudioRelaySource } from './audio-relay-args';
@@ -153,8 +156,8 @@ class KeptEnds {
     /** The film's length, once a provider that serves ranges said it. */
     total: number | null = null;
     type = 'application/octet-stream';
-    /** Not a film in one file: a list, which ffmpeg reads at its address. */
-    list = false;
+    /** ffmpeg reads it at its address: a list, or a certificate not taken. */
+    direct = false;
     private head = new KeptSpan(true);
     private tail = new KeptSpan(false);
 
@@ -226,6 +229,11 @@ function rangedTotal(answer: RelaySourceAnswer, from: number): number | null {
         String(answer.headers['content-range'] ?? '').trim()
     );
     return said && Number(said[1]) === from ? Number(said[2]) : null;
+}
+
+/** Reached, but its certificate or its TLS was not taken here. */
+function distrusted(error: unknown): boolean {
+    return describeXtreamConnectionFailure(error).kind === 'tls';
 }
 
 /** Not past the film's end (416), which ffmpeg takes for what it is. */
@@ -334,17 +342,23 @@ export class RelaySources {
         const { range } = request.headers;
         const from = askedFrom(range);
         const { ends } = road;
-        if (ends.list) return sendTo(road.film, response);
+        if (ends.direct) return sendTo(road.film, response);
         const kept = from === null ? [] : ends.read(from);
         if (from === null || ends.total === null || kept.length === 0) {
-            const answer = await this.ask(road, request, range, signal);
+            const answer = await this.ask(road, request, range, signal).catch(
+                (error: unknown) => {
+                    if (road.opened || !distrusted(error)) throw error;
+                    return null;
+                }
+            );
             if (
-                from === 0 &&
-                answer.status < 400 &&
-                (await startsAsText(answer.body, signal))
+                !answer ||
+                (from === 0 &&
+                    answer.status < 400 &&
+                    (await startsAsText(answer.body, signal)))
             ) {
-                ends.list = true;
-                answer.body.destroy();
+                ends.direct = true;
+                answer?.body.destroy();
                 return sendTo(road.film, response);
             }
             if (road.opened && refused(answer)) {

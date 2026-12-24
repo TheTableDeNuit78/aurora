@@ -108,6 +108,19 @@ describe('injectXtreamLiveFavoriteCount', () => {
         window.dispatchEvent(new Event('iptvnator-favorites-changed'));
         await settle();
         expect(count()).toBe(1);
+
+        // Until that reading answers, the account's last count stays.
+        getFavorites.mockReturnValueOnce(NEVER);
+        window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+        await settle();
+        expect(count()).toBe(1);
+
+        // Another account's is not known yet: not this one's.
+        getFavorites.mockReturnValueOnce(NEVER);
+        fixture.componentInstance.playlistId.set('account-2');
+        await settle();
+        expect(getFavorites).toHaveBeenLastCalledWith('account-2', false);
+        expect(count()).toBe(0);
     });
 
     it('counts none without an account, nor after leaving one', async () => {
