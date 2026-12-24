@@ -655,6 +655,8 @@
         "SUBTITLES_AFTER_BACK_DESCRIPTION": "Si tu recules de 30 secondes ou moins, ils s'affichent jusqu'à l'endroit où tu en étais.",
         "STRIP_COUNTRY_PREFIX": "Retirer les préfixes de pays des noms de chaînes",
         "STRIP_COUNTRY_PREFIX_DESCRIPTION": "Supprime les préfixes de pays ou de groupe comme \"US | \" ou \"UK - \" des noms des chaînes en direct dans toute l'application.",
+        "ONE_LINE_PER_CHANNEL": "Une seule ligne par chaîne",
+        "ONE_LINE_PER_CHANNEL_DESCRIPTION": "Dans Direct, « CANAL+ » apparaît une seule fois, et non une fois par qualité. Le petit bouton à côté de son nom choisit entre la HD, la FHD, la 4K et la HEVC.",
         "SHOW_LIVE_SECTION_TITLES": "Montrer les faux titres de Direct",
         "SHOW_LIVE_SECTION_TITLES_DESCRIPTION": "Les séparateurs comme « ##### SPORT ##### » que ton fournisseur range parmi les chaînes, dans Direct, le guide et la recherche. Cachés d'office : ils ne lancent rien.",
         "SHOW_STALKER_PORTALS": "Portails Stalker",
@@ -812,6 +814,7 @@
             "MUTED": "Son coupé",
             "VOLUME": "Volume",
             "VOLUME_LABEL": "Volume {{percent}} %",
+            "VERSION": "Version",
             "AUDIO_TRACKS": "Pistes audio",
             "SUBTITLES": "Sous-titres",
             "SUBTITLES_OFF": "Désactivés",
@@ -1035,6 +1038,8 @@
         "TURN_PHONE_BACK_TEXT": "Aurora se tient debout. Un film, lui, se regarde couché."
     },
     "CHANNELS": {
+        "CHOOSE_VERSION": "Choisir la version",
+        "VERSION_NO_QUALITY": "Qualité non précisée",
         "SHOW_PLAYING_CHANNEL": "Afficher la chaîne en cours",
         "ALL_CHANNELS": "Toutes les chaînes",
         "BACK_TO_ALL_CHANNELS": "Revenir à toutes les chaînes",
@@ -2112,7 +2117,7 @@
             "NOT_A_FILM": "Ton fournisseur a envoyé un message au lieu de la vidéo. Vérifie ton compte, puis réessaie.",
             "UNREACHABLE": "Ton fournisseur ne répond pas. Vérifie ta connexion, puis réessaie.",
             "GAME_RUNNING": "Tu joues : il partira à la fin de ta partie.",
-            "ACCOUNT_IN_USE": "Ton compte est occupé, ou il compte encore ta dernière lecture (environ 5 min). Il partira tout seul.",
+            "ACCOUNT_IN_USE": "Tu regardes quelque chose sur ton compte : il partira tout seul après.",
             "ARCHIVE": "L’archive n’est pas arrivée en entier : connexion coupée, émission plus disponible ou disque plein. Réessaie."
         },
         "NOTICE": {

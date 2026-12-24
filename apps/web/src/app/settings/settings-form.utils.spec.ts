@@ -111,6 +111,17 @@ describe('settings form utils — strip country prefix', () => {
         ).toBe(false);
     });
 
+    // Idea 44: one line per channel in Direct, unless the settings say no.
+    it('defaults one line per channel on and carries an opt-out', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        const saved = () =>
+            createSettingsFromFormValue(form, {} as Settings).oneLinePerChannel;
+        expect(form.get('oneLinePerChannel')?.value).toBe(true);
+        expect(saved()).toBe(true);
+        form.patchValue({ oneLinePerChannel: false });
+        expect(saved()).toBe(false);
+    });
+
     // C546 D: « Portails Stalker », off unless the settings say on.
     it('defaults the Stalker portals off and carries an opt-in', () => {
         const form = createSettingsForm(new FormBuilder(), true);

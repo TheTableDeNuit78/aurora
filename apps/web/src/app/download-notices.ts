@@ -31,7 +31,7 @@ export interface EndedDownloads {
     readonly failed: readonly DownloadItem[];
 }
 
-/** Nothing comes any more, or only once somebody leaves the account. */
+/** Nothing comes any more, or only once his film leaves the account. */
 export function queueAtRest(list: readonly DownloadItem[]): boolean {
     if (list.some(({ status }) => status === 'downloading')) return false;
     const queued = list.filter(({ status }) => status === 'queued');

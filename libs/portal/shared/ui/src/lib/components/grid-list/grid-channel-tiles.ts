@@ -49,8 +49,16 @@ function spoken(
     return programme ? `${shown}, ${programme}` : shown;
 }
 
-/** The badge after the name, as it is written. */
-const ultraHd = (shown: GridChannelTile) => (shown.ultraHd ? '4K' : null);
+/** What stands after the name, as it is written: its badge, its version. */
+const after = (shown: GridChannelTile) => [
+    shown.ultraHd ? '4K' : null,
+    shown.version,
+];
+
+/** A channel's version, for its button (`GridChannelTile.version`). */
+export type GridChannelVersionOf<T = GridChannelTileSource> = (
+    item: T
+) => string | null;
 
 /**
  * The account's channels, on Direct (D798, `trailing-country.util.ts` of
@@ -58,12 +66,14 @@ const ultraHd = (shown: GridChannelTile) => (shown.ultraHd ? '4K' : null);
  * row's name is written only where it tells two of them apart, in full in
  * `language`. A null `scope` (every other grid): the names stay as the
  * provider wrote them. `categoryNames` (the page's, by `String(category_id)`)
- * gives each channel its category, for « 4K »; none, no badge.
+ * gives each channel its category, for « 4K »; none, no badge. `versionOf`:
+ * the versions Direct joined on one line (idea 44); none, no button.
  */
 export function createGridChannelTiles(
     scope: Signal<readonly object[] | null>,
     language: Signal<string>,
-    categoryNames: () => ReadonlyMap<string, string> | null = () => null
+    categoryNames: () => ReadonlyMap<string, string> | null = () => null,
+    versionOf: () => GridChannelVersionOf<never> | null = () => null
 ): GridChannelTiles {
     const countries = computed<TitleCountries | null>(() => {
         const channels = scope();
@@ -77,6 +87,7 @@ export function createGridChannelTiles(
             readonly title: string;
             readonly countries: TitleCountries | null;
             readonly categoryName: string | null;
+            readonly version: string | null;
             readonly tile: GridChannelTile;
         }
     >();
@@ -90,19 +101,28 @@ export function createGridChannelTiles(
             category == null
                 ? null
                 : (categoryNames()?.get(String(category)) ?? null);
+        const version = versionOf()?.(item as never) ?? null;
         const cached = cache.get(item);
         if (
             cached?.title === title &&
             cached.countries === current &&
-            cached.categoryName === categoryName
+            cached.categoryName === categoryName &&
+            cached.version === version
         ) {
             return cached.tile;
         }
-        const made = gridChannelTile(item, title, current, categoryName);
+        const made = gridChannelTile(
+            item,
+            title,
+            current,
+            categoryName,
+            version
+        );
         cache.set(item, {
             title,
             countries: current,
             categoryName,
+            version,
             tile: made,
         });
         return made;
@@ -112,14 +132,14 @@ export function createGridChannelTiles(
         tileLabel(item, title, programme, seen) {
             const shown = tile(item, title);
             return spoken(
-                [shown.prefix, shown.number, shown.name, ultraHd(shown), seen],
+                [shown.prefix, shown.number, shown.name, ...after(shown), seen],
                 programme
             );
         },
         rowLabel(item, title, programme, seen) {
             const shown = tile(item, title);
             return spoken(
-                [shown.number, shown.prefix, shown.name, ultraHd(shown), seen],
+                [shown.number, shown.prefix, shown.name, ...after(shown), seen],
                 programme
             );
         },

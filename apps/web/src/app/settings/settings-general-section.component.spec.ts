@@ -38,6 +38,7 @@ describe('SettingsGeneralSectionComponent language select', () => {
             stripCountryPrefix: new FormControl(false),
             showFrenchContentOnly: new FormControl(true),
             showLiveSectionTitles: new FormControl(false),
+            oneLinePerChannel: new FormControl(true),
             showStalkerPortals: new FormControl(false),
             ...extra,
         });
@@ -122,6 +123,29 @@ describe('SettingsGeneralSectionComponent language select', () => {
         expect(await toggle.isChecked()).toBe(false);
         await toggle.toggle();
         expect(form.value.showLiveSectionTitles).toBe(true);
+    });
+
+    // Idea 44: Direct's versions on their own lines again, for who wants them.
+    it('shows « one line per channel » on in the same card, and turns it off in the form', async () => {
+        const { fixture, form } = await render(Language.FRENCH);
+        const toggle = await TestbedHarnessEnvironment.loader(
+            fixture
+        ).getHarness(
+            MatSlideToggleHarness.with({
+                selector: '[data-test-id="one-line-per-channel-toggle"]',
+            })
+        );
+        const row = (fixture.nativeElement as HTMLElement).querySelector(
+            '[data-setting-id="one-line-per-channel"]'
+        );
+        expect(
+            row
+                ?.closest('.settings-card')
+                ?.querySelector('[data-setting-id="show-live-section-titles"]')
+        ).not.toBeNull();
+        expect(await toggle.isChecked()).toBe(true);
+        await toggle.toggle();
+        expect(form.value.oneLinePerChannel).toBe(false);
     });
 
     // C546 D (Hugo, 14 Dec 2026 at 13:28: « juste le désactiver […] dans un

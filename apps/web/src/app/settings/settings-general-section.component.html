@@ -291,6 +291,28 @@
                     ></mat-slide-toggle>
                 </div>
             </div>
+            <!-- Idea 44: Direct's channels, their versions on one line. -->
+            <div class="setting-item" data-setting-id="one-line-per-channel">
+                <div class="setting-item__meta">
+                    <h4 id="one-line-per-channel-label">
+                        {{ 'SETTINGS.ONE_LINE_PER_CHANNEL' | translate }}
+                    </h4>
+                    <p id="one-line-per-channel-description">
+                        {{
+                            'SETTINGS.ONE_LINE_PER_CHANNEL_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        formControlName="oneLinePerChannel"
+                        aria-labelledby="one-line-per-channel-label"
+                        aria-describedby="one-line-per-channel-description"
+                        data-test-id="one-line-per-channel-toggle"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
         </div>
     </section>
 

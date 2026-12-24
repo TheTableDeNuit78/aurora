@@ -33,6 +33,8 @@ import {
 
 const LANGUE = 'iptvnator:preferred-language';
 const COMPTE = { username: 'marketing', password: 'marketing' };
+/** Un compte dont une chaîne a deux versions : le bouton « FHD » (idée 44). */
+const VERSIONS = { username: 'versions', password: 'versions' };
 const DEBOUT = { width: 390, height: 844 };
 const GROS = 130;
 const CHARGE = { timeout: 20_000 };
@@ -565,6 +567,25 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
                     await expect(
                         page.locator('app-playlist-info')
                     ).toBeVisible();
+                },
+            ],
+            [
+                'Direct, une chaîne à deux versions',
+                async () => {
+                    // En dernier : ce second compte ajouterait ses onglets à
+                    // l'Historique et aux Favoris.
+                    await addXtreamPortal(page, VERSIONS);
+                    const lui = page.url().replace(/\/vod.*$/, '');
+                    await ouvrir(page, `${lui}/live`, '.channel-version');
+                },
+            ],
+            [
+                'Direct, le menu des versions',
+                async () => {
+                    await page.locator('.channel-version').first().tap();
+                    await expect(
+                        page.getByTestId('live-version-option')
+                    ).toHaveText([/^\s*FHD\b/, /^\s*HD\b/]);
                 },
             ],
         ]);

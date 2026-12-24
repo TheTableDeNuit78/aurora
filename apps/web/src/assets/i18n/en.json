@@ -655,6 +655,8 @@
         "SUBTITLES_AFTER_BACK_DESCRIPTION": "Go back 30 seconds or less, and they show up to where you were.",
         "STRIP_COUNTRY_PREFIX": "Strip country prefixes from channel names",
         "STRIP_COUNTRY_PREFIX_DESCRIPTION": "Removes country/group prefixes like \"US | \" or \"UK - \" from live channel names throughout the app.",
+        "ONE_LINE_PER_CHANNEL": "One line per channel",
+        "ONE_LINE_PER_CHANNEL_DESCRIPTION": "In Live TV, “CANAL+” shows once, not once per quality. The small button next to its name picks HD, FHD, 4K or HEVC.",
         "SHOW_LIVE_SECTION_TITLES": "Show Live TV section titles",
         "SHOW_LIVE_SECTION_TITLES_DESCRIPTION": "The separators like \"##### SPORT #####\" your provider lists among channels, in Live TV, the guide and the search. Hidden by default: they play nothing.",
         "SHOW_STALKER_PORTALS": "Stalker portals",
@@ -812,6 +814,7 @@
             "MUTED": "Muted",
             "VOLUME": "Volume",
             "VOLUME_LABEL": "Volume {{percent}}%",
+            "VERSION": "Version",
             "AUDIO_TRACKS": "Audio tracks",
             "SUBTITLES": "Subtitles",
             "SUBTITLES_OFF": "Off",
@@ -1035,6 +1038,8 @@
         "TURN_PHONE_BACK_TEXT": "Aurora stands upright. A film, though, plays lying down."
     },
     "CHANNELS": {
+        "CHOOSE_VERSION": "Choose the version",
+        "VERSION_NO_QUALITY": "Quality not stated",
         "SHOW_PLAYING_CHANNEL": "Show playing channel",
         "ALL_CHANNELS": "All channels",
         "BACK_TO_ALL_CHANNELS": "Back to all channels",
@@ -2112,7 +2117,7 @@
             "NOT_A_FILM": "Your provider sent a message instead of the video. Check your account, then try again.",
             "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
             "GAME_RUNNING": "You are playing: it will start once your game is over.",
-            "ACCOUNT_IN_USE": "Your account is in use, or still counts what you played last (some 5 min). It starts on its own.",
+            "ACCOUNT_IN_USE": "You are watching something on your account: it starts on its own after it.",
             "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
         },
         "NOTICE": {
