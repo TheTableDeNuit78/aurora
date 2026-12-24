@@ -270,6 +270,33 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
         }
     );
 
+    // DEFAUT-NOUVEAUTES-LOUPE: the magnifier was off on « Nouveautés » (Hugo,
+    // 29 Nov 2026 at 18:05: « qu'importe l'écran où je suis »). The page has
+    // no list to filter: no field of its own, no `depuis` to put first.
+    it('on Nouveautés the bar opens the active account search', () => {
+        goTo('/workspace/new-titles');
+
+        expect(service.canUseSearch()).toBe(true);
+        expect(service.searchesWholeAccount()).toBe(true);
+        expect(service.listSearch.pageField?.()).toBe(false);
+
+        service.onSearchEnter(' dune ');
+
+        expect(setSearchTerm).toHaveBeenCalledWith('dune');
+        expect(navigate).toHaveBeenCalledWith(
+            ['/workspace', 'xtreams', 'pl-9', 'search'],
+            { queryParams: { q: 'dune' } }
+        );
+    });
+
+    it('on Nouveautés the bar stays off without an Xtream account active', () => {
+        activeAccount.set({ provider: 'playlists', playlistId: 'm3u-1' });
+        goTo('/workspace/new-titles');
+
+        expect(service.searchesWholeAccount()).toBe(false);
+        expect(service.canUseSearch()).toBe(false);
+    });
+
     // C203 (Hugo, 29 Nov 2026 at 18:13: « Quand on est réglage, on cherche
     // que dans réglage »): Settings keeps its own search.
     it.each(['/workspace/settings', '/workspace/settings/playback'])(

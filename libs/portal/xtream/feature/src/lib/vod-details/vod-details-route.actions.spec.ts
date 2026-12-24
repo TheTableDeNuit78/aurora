@@ -644,6 +644,9 @@ describe('VodDetailsRouteComponent fallback actions', () => {
     it('binds the detail heart to the displayed metadata identity', async () => {
         const item = richItem();
         if (item.info && !Array.isArray(item.info)) item.info.tmdb_id = 200;
+        // DEFAUT-ETOILE-ANNEE: the list's name, never the detail's own.
+        const listTitle = 'FR - Metadata movie (2025)';
+        if (item.movie_data) item.movie_data.name = listTitle;
         selectedItem.set(item);
         fixture.detectChanges();
         await fixture.whenStable();
@@ -656,7 +659,16 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             'playlist-1',
             'movie',
             undefined,
-            expect.objectContaining({ tmdbId: 200, releaseYear: 2025 })
+            { tmdbId: 200, releaseYear: 2025, listTitle }
+        );
+        const store = TestBed.inject(XtreamStore) as unknown as {
+            checkFavoriteStatus: jest.Mock;
+        };
+        expect(store.checkFavoriteStatus).toHaveBeenLastCalledWith(
+            650020,
+            'playlist-1',
+            'movie',
+            { tmdbId: 200, releaseYear: 2025, listTitle }
         );
     });
 

@@ -111,10 +111,17 @@ export class WorkspaceShellSearchService {
                 : undefined;
             return page ? { context: route.context, ...page } : null;
         }
-        if (SEARCHES_ACTIVE_ACCOUNT.has(route.kind)) {
+        // « Nouveautés » too: it has no list to filter, so no field of its
+        // own, and no group of its own to put first in the results.
+        const isNewTitles = route.kind === 'new-titles';
+        if (isNewTitles || SEARCHES_ACTIVE_ACCOUNT.has(route.kind)) {
             const account = this.routeState.railContext();
             if (account?.provider === 'xtreams') {
-                return { context: account, from: route.kind, pageField: true };
+                return {
+                    context: account,
+                    from: isNewTitles ? null : route.kind,
+                    pageField: !isNewTitles,
+                };
             }
         }
         return null;

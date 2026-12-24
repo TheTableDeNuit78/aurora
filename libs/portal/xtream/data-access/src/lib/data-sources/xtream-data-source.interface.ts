@@ -21,6 +21,7 @@ import {
     StreamType,
     XtreamCredentials,
 } from '../services/xtream-api.service';
+import type { XtreamSheetIdentity } from '../xtream-content-metadata.util';
 
 // Re-export for backward compatibility
 export type { PlaybackPositionData };
@@ -49,7 +50,7 @@ export interface TypedXtreamCollectionRef {
      * metadata patch: a cold PWA Favorite save applies it as its backfill
      * would (3R-E2E-XTREAM-FAVORITES-RESTORE-INSTABLE-F4).
      */
-    readonly identity?: Readonly<ContentMetadataPatch>;
+    readonly identity?: Readonly<XtreamSheetIdentity>;
 }
 export type XtreamCollectionRef = number | TypedXtreamCollectionRef;
 

@@ -60,9 +60,9 @@
             "tour": 2,
             "mesure": "complet",
             "coutMax": 20,
-            "reduitMax": 184,
-            "mesure_du": "exe e64a836cb8, 2026-12-23 14:11 : normal 155 (150–156), sans animations 158 (147–173)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 114,
+            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:17 : sans animations 94 (79–100). Avant : exe e64a836cb8, 2026-12-23 14:11 : normal 155 (150–156), sans animations 158 (147–173)",
+            "raison": "baissé le 24 déc. 2026, 184 → 114 : 94 plus 20 ms (Hugo, 24 déc. 2026 à 15:40). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         }
     ]
 }

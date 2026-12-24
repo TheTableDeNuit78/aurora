@@ -502,7 +502,7 @@ describe('VodDetailsComponent offline playback', () => {
                         releasedate: '2026-01-02',
                         genre: 'Drama, Thriller',
                         rating_imdb: '7.455',
-                        rating_kinopoisk: '7.1',
+                        rating_kinopoisk: '7.128',
                         tmdb_countries: [{ code: 'IT', name: 'Italy' }],
                     },
                 },
@@ -594,7 +594,8 @@ describe('VodDetailsComponent offline playback', () => {
             expect(text('.details__credits')).toContain('Nadia Rook');
             expect(text('.details__credits')).toContain('Mara Venn');
             expect(text('.details__meta')).not.toContain('Nadia Rook');
-            expect(text('.details__meta')).toContain('7.1');
+            // To one decimal, as the « ★ » is.
+            expect(text('.details__meta-item .value')).toBe('7.1');
         });
 
         it('lines up Play, Download in words, the star, watched, then ⋯', async () => {

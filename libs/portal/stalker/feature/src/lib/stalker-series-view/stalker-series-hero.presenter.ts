@@ -103,6 +103,11 @@ export class StalkerSeriesHeroPresenter {
         ratingChipLabel(this.info()?.rating_imdb)
     );
 
+    /** Kinopoisk's own, written as the « ★ » is: never « 7.455 ». */
+    readonly kinopoiskRating = computed(() =>
+        ratingChipLabel(this.info()?.rating_kinopoisk)
+    );
+
     /**
      * The old sheet's « 3 saison(s) »: the seasons that have episodes, a lazy
      * series' seasons still to load included. Null while the list is on its

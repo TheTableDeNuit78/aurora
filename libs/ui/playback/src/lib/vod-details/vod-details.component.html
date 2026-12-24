@@ -78,12 +78,12 @@
     </ng-template>
 
     <ng-template appDetailMeta>
-        @if (meta.ratingKinopoisk) {
+        @if (hero.kinopoiskRating(); as kinopoisk) {
             <div class="details__meta-item">
                 <span class="label">{{
                     'XTREAM.KINOPOISK_RATING' | translate
                 }}</span>
-                <span class="value">{{ meta.ratingKinopoisk }}</span>
+                <span class="value">{{ kinopoisk }}</span>
             </div>
         }
     </ng-template>
