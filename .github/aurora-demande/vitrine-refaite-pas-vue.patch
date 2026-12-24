@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-vitrine.cjs b/tools/aurora-speed/measure-vitrine.cjs
+index 7a262c5..a8e46b1 100644
+--- a/tools/aurora-speed/measure-vitrine.cjs
++++ b/tools/aurora-speed/measure-vitrine.cjs
+@@ -107,7 +107,7 @@ function jugerCategorie(ecran, { l, fin }) {
+     return {
+         ecran,
+         contenu: neuves.ms,
+-        refaites: l.some((x) => x.hero !== avant.hero) ? 1 : 0,
++        refaites: 0,
+         sansImage,
+     };
+ }

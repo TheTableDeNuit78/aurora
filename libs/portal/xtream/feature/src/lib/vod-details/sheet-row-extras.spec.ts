@@ -36,12 +36,10 @@ describe('sheetRowExtras', () => {
         return { address, extras };
     }
 
-    // No timer: the read ends in microtasks. A real setTimeout let a machine
-    // that froze for Jest's 15 s fail a test that waits for nothing.
     const settle = async () => {
         for (let turn = 0; turn < 6; turn += 1) {
             TestBed.tick();
-            for (let step = 0; step < 10; step += 1) await Promise.resolve();
+            await new Promise<void>((resolve) => setTimeout(resolve));
         }
     };
 

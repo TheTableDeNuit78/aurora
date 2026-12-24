@@ -1,9 +1,8 @@
 {
- "source": "0b8f265b43a0b4d7bb21b4140e7ab61b821325d2",
+ "source": "f74680938162666d0b3c91e129f03aada9472a8e",
  "lots": [
   "commit",
-  "sonde.json",
-  "fiche.json"
+  "vitrine.json"
  ],
  "base": "e9807074e5347af97652c5a941ba3f2038f1a715",
  "copie": null,
@@ -11,57 +10,38 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts",
-   "tools/aurora-speed/measure-defile.test.cjs",
-   "tools/aurora-speed/measure-programmes.test.cjs",
-   "tools/aurora-speed/semer-programmes.test.cjs"
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [
    {
-    "id": "sonde-seuil-ote",
+    "id": "vitrine-code-oublie",
     "specs": [
-     "tools/aurora-speed/measure-programmes.test.cjs"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "une chaîne sans programme sur ce PC ne compte pas ; trop peu d’autres, rien ne se juge",
+    "tombe": "the other suites of window 1's gestures",
     "dit": ""
    },
    {
-    "id": "fiche-machine-figee",
+    "id": "vitrine-saut-pas-compte",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "ANCIENNE ATTENTE gives nothing for a title without a row, or a read that failed",
+    "tombe": "Movies' big picture",
     "dit": ""
    },
    {
-    "id": "fiche-erreur-relancee",
+    "id": "vitrine-refaite-pas-vue",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "gives nothing for a title without a row, or a read that failed",
-    "dit": ""
-   },
-   {
-    "id": "fiche-lue-sur-le-web",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts"
-    ],
-    "tombe": "reads nothing on the web: its list rows carry what the provider sent",
-    "dit": ""
-   },
-   {
-    "id": "fiche-annee-perdue",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts"
-    ],
-    "tombe": "reads the open title's row once, and gives its backdrop and year",
+    "tombe": "Movies' big picture",
     "dit": ""
    }
   ],
   "formes": [
-   "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts",
-   "tools/aurora-speed/measure-programmes.cjs",
-   "tools/aurora-speed/measure-programmes.test.cjs"
+   "tools/aurora-speed/measure-vitrine.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ]
  }
 }

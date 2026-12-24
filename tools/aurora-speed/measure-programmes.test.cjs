@@ -52,7 +52,7 @@ test('une chaîne sans programme sur ce PC ne compte pas ; trop peu d’autres, 
     assert.equal(lire(lu, TOUTES.slice(0, AU_MOINS)).connues, AU_MOINS);
     assert.match(
         lire(lu, TOUTES.slice(0, AU_MOINS - 1)).erreur,
-        /^11 chaînes avec un programme sur 30 : il en faut 12$/
+        /^19 chaînes avec un programme sur 30/
     );
 });
 

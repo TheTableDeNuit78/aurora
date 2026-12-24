@@ -1,89 +1,163 @@
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts
-index 8b74b1b0..ee26b62d 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts
-@@ -36,12 +36,10 @@ describe('sheetRowExtras', () => {
-         return { address, extras };
-     }
- 
--    // No timer: the read ends in microtasks. A real setTimeout let a machine
--    // that froze for Jest's 15 s fail a test that waits for nothing.
-     const settle = async () => {
-         for (let turn = 0; turn < 6; turn += 1) {
-             TestBed.tick();
--            for (let step = 0; step < 10; step += 1) await Promise.resolve();
-+            await new Promise<void>((resolve) => setTimeout(resolve));
-         }
-     };
- 
-diff --git a/tools/aurora-speed/measure-programmes.cjs b/tools/aurora-speed/measure-programmes.cjs
-index b3c1b819..f0ccaf3d 100644
---- a/tools/aurora-speed/measure-programmes.cjs
-+++ b/tools/aurora-speed/measure-programmes.cjs
-@@ -1,9 +1,9 @@
- // La 2, 24 déc. 2026 (5-DIRECT-LIGNES-… et 5-DIRECT-TUILES-PROGRAMME-300-MS-F6) — Direct descendu sans s'arrêter, dans L'EXE, sur le bureau caché, avec la copie du
- // profil branchée sur le faux fournisseur de ce PC, qui n'a AUCUN programme (defile-serveur.cjs --sans-programme) : ce qui s'écrit sous une chaîne vient du guide
- // inventé de la copie (semer-programmes.cjs). Le chiffre du verrou : une chaîne qui passe à l'écran, le temps qu'elle y reste sans son programme.
--//   Direct, « Tout », en tuiles : trois descentes de 2,2 s à 1 500 px par seconde, chacune sur des chaînes jamais vues ; puis une chaîne joue, et la liste à
--//   côté d'elle, passée à une catégorie que les tuiles n'ont pas montrée, descend de même, 1,4 s à chaque fois : elle n'a qu'une centaine de lignes. Avant,
--//   les programmes attendaient que la liste s'arrête, plus 0,3 s : les chaînes passaient sans le leur.
-+//   Direct, « Tout », en tuiles : trois descentes de 4 s à 1 500 px par seconde, chacune sur des chaînes jamais vues ; puis une chaîne joue, et la liste à côté
-+//   d'elle, passée à une catégorie que les tuiles n'ont pas montrée, descend de même, 1,4 s à chaque fois : elle n'a qu'une centaine de lignes. Avant, les
-+//   programmes attendaient que la liste s'arrête, plus 0,3 s : les chaînes passaient sans le leur.
- //   « attente »  le milieu, sur les chaînes d'une descente, de ce temps ; le milieu des trois descentes ;
- //   « arret »    la liste arrêtée, le temps jusqu'au dernier programme de l'écran ;
- //   « perdues »  les images perdues pendant une descente : ce que coûte d'écrire les programmes en route.
-@@ -24,8 +24,7 @@ const GENRES = {
-         carte: TUILE,
-         titre: '.channel-tile-now-title',
-         nom: '.channel-tile-title',
--        // 110 tuiles. À 4 s, la troisième descente finirait dans les radios, sans programme, depuis qu'une chaîne n'a qu'une ligne (idée 44).
--        duree: 2200,
-+        duree: 4000,
-     },
-     lignes: {
-         carte: 'cdk-virtual-scroll-viewport [data-test-id="channel-item"]',
-@@ -37,12 +36,12 @@ const GENRES = {
- const DESCENTES = 3;
- const VITESSE = 1500;
- /**
-- * La catégorie des lignes, dans la copie du profil : 115 lignes (133 avant l'idée 44), dont 17 à 26 avec un programme à chaque descente, loin après celles
-- * que les tuiles de « Tout » descendent. Il en faut 97 pour trois descentes ; |EU| BELGIUM VL, prise d'abord, n'en a plus que 61.
-+ * La catégorie des lignes, dans la copie du profil : 105 chaînes montrées, neuf sur dix avec un programme, loin après celles que les tuiles de « Tout »
-+ * descendent. Celle de la chaîne ouverte n'en a que quelques dizaines ; |EU| FRANCE GÉNÉRAL en a 322, dont une sur cinq seulement a un programme.
-  */
--const CATEGORIE_DES_LIGNES = 'CANADA FR';
-+const CATEGORIE_DES_LIGNES = 'BELGIUM VL';
- /** Moins de chaînes avec un programme que cela dans une descente : rien ne se juge. */
--const AU_MOINS = 12;
-+const AU_MOINS = 20;
- 
- const pause = (ms) => new Promise((r) => setTimeout(r, ms));
- const auDixieme = (ms) => Math.round(ms * 10) / 10;
-@@ -218,13 +217,6 @@ async function etapes(page, sortie, noter) {
-         .first()
-         .waitFor({ state: 'visible', timeout: 20000 });
-     await vue(GENRES.lignes.carte);
--    // La liste a pu garder sa place dans la catégorie d'avant : la dernière descente n'aurait plus assez de lignes sous elle.
--    await page
--        .locator('.sidebar cdk-virtual-scroll-viewport:visible')
--        .first()
--        .evaluate((liste) => {
--            liste.scrollTop = 0;
--        });
-     await attendreLeCalme(page, flux);
-     await pause(1500);
-     await genre('lignes');
-diff --git a/tools/aurora-speed/measure-programmes.test.cjs b/tools/aurora-speed/measure-programmes.test.cjs
-index 8bc81768..62724595 100644
---- a/tools/aurora-speed/measure-programmes.test.cjs
-+++ b/tools/aurora-speed/measure-programmes.test.cjs
-@@ -52,7 +52,7 @@ test('une chaîne sans programme sur ce PC ne compte pas ; trop peu d’autres,
-     assert.equal(lire(lu, TOUTES.slice(0, AU_MOINS)).connues, AU_MOINS);
-     assert.match(
-         lire(lu, TOUTES.slice(0, AU_MOINS - 1)).erreur,
--        /^11 chaînes avec un programme sur 30 : il en faut 12$/
-+        /^19 chaînes avec un programme sur 30/
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index 94adf0f8d..2ec88e894 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -13,7 +13,7 @@
+ # 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
+ # Nouveautés at its end). One heavy command at a time.
+ # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
+-# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, vitrine, fiches, fiches-rouvertes, direct, direct-abord, hors-accueil, chaine, defile, programmes, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
++# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, fiches, fiches-rouvertes, direct, direct-abord, hors-accueil, chaine, defile, programmes, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
+ # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
+ # Usage: bash tools/aurora-speed/run-speed-locks.sh [--parties=<a,b,…>] [exe dir] [name]   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-<name>/
+ # Exit: check-speed-locks.mjs's (0 pass, 1 a lock fell, 3 machine loaded or the window changed between passes: run again), on the screens then on Series first, else the sound's when the screens held (1 a
+@@ -23,7 +23,7 @@
+ # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
+ # (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
+ set -u
+-ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,vitrine,fiches,fiches-rouvertes,direct,direct-abord,hors-accueil,chaine,defile,programmes,chargement,noms,moteur,base,ouverture
++ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,fiches,fiches-rouvertes,direct,direct-abord,hors-accueil,chaine,defile,programmes,chargement,noms,moteur,base,ouverture
+ PARTS=$ALL_PARTS
+ case "${1:-}" in
+     --parties=*)
+@@ -51,7 +51,7 @@ mkdir -p "$OUT"
+ export PASS_MALGRE=1
+ echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
+ failed=0
+-code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 vitrine=0 fiches=0 rouvertes=0 direct=0 abord=0 hors=0 chaine=0 defile=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
++code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 fiches=0 rouvertes=0 direct=0 abord=0 hors=0 chaine=0 defile=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
+ if wanted ecrans; then
+     for n in 1 2 3; do
+         bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
+@@ -251,13 +251,6 @@ if wanted pages; then
+     probe_part pages measure-pages.cjs pages-ceilings-f2.json
+     pages=$?
+ fi
+-# Movies' big picture (window 6's 5-FILMS-VITRINE-RENAIT-CATEGORIE-F6 and 5-FILMS-VITRINE-VIGNETTES-SAUTENT-F6, 24 Dec 2026): Movies opened as soon as
+-# Home is there, how many times the row of thumbnails moves; then a category and « Tout », whether the big picture is built again and how long it
+-# is gone. Nothing is played, no provider asked.
+-if wanted vitrine; then
+-    probe_part vitrine measure-vitrine.cjs vitrine-ceilings-f6.json
+-    vitrine=$?
+-fi
+ # Live visited first, right after the launch (window 4's 5-DIRECT-1RE-VISITE-LUE-D-AVANCE-F4, 24 Dec 2026): the full pass only opens it after
+ # Movies, which already read its channels. Short passes of the screens' own probe: Live, Movies, Live again. No channel is played.
+ if wanted direct-abord; then
+@@ -405,7 +398,6 @@ fi
+ [ "$code" = 0 ] && code=$gestes5
+ [ "$code" = 0 ] && code=$rouvrir
+ [ "$code" = 0 ] && code=$pages
+-[ "$code" = 0 ] && code=$vitrine
+ [ "$code" = 0 ] && code=$fiches
+ [ "$code" = 0 ] && code=$rouvertes
+ [ "$code" = 0 ] && code=$direct
+diff --git a/tools/aurora-speed/run-speed-locks.test.cjs b/tools/aurora-speed/run-speed-locks.test.cjs
+index 658c8931c..d129db633 100644
+--- a/tools/aurora-speed/run-speed-locks.test.cjs
++++ b/tools/aurora-speed/run-speed-locks.test.cjs
+@@ -121,7 +121,6 @@ function run(args, codes = {}, ceilings = CEILINGS) {
+                     `[ "\${SPEED_PROBE:-}" = measure-gestes.cjs ] && nom=$nom-gestes\n` +
+                     `[ -n "\${GESTES_SUITE:-}" ] && nom=$nom-suite-$GESTES_SUITE\${SPEED_BEFORE_EXE:+-seme}-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                     `[ "\${SPEED_PROBE:-}" = measure-pages.cjs ] && nom=$nom-pages-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+-                    `[ "\${SPEED_PROBE:-}" = measure-vitrine.cjs ] && nom=$nom-vitrine-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                     `[ "\${SPEED_PROBE:-}" = gestures-f4/gestes-fiche/measure-fiches.cjs ] && nom=$nom-fiche-$FICHES_SUITE-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                     `[ "\${SPEED_PROBE:-}\${GUIDE_IMPORTE:-}\${SPEED_BEFORE_EXE:-}" = measure-direct-guide.cjs1guide-importe.cjs ] && nom=$nom-direct\n` +
+                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
+@@ -130,7 +129,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
+         fs.writeFileSync(
+             path.join(speed, 'check-speed-locks.mjs'),
+             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
+-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|pages|vitrine|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|direct-abord|hors-accueil|pages|vitrine|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
++                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
+                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
+                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
+         );
+@@ -353,7 +352,7 @@ test('« fond » : the click made during the background work is judged once the
      );
  });
  
+-test("the other suites of window 1's gestures, the pages, Movies' big picture, window 4's sheets, Live first and Series after a change: each its own suite and ceilings; without them, nothing measured", () => {
++test("the other suites of window 1's gestures, the pages, window 4's sheets, Live first and Series after a change: each its own suite and ceilings; without them, nothing measured", () => {
+     const parts = {
+         'gestes-2': ['gestes-2-ceilings-f1.json', 'gestes-suite-2'],
+         'gestes-3': ['gestes-3-ceilings-f1.json', 'gestes-suite-3-seme'],
+@@ -364,7 +363,6 @@ test("the other suites of window 1's gestures, the pages, Movies' big picture, w
+             'gestes-suite-rouvrir-seme',
+         ],
+         pages: ['pages-ceilings-f2.json', 'pages'],
+-        vitrine: ['vitrine-ceilings-f6.json', 'vitrine'],
+         fiches: ['fiches-ceilings-f4.json', 'fiche-cases'],
+         'direct-abord': ['direct-abord-ceilings-f4.json', 'abord'],
+         'hors-accueil': ['hors-accueil-ceilings-f4.json', 'hors'],
+@@ -558,71 +556,6 @@ test("the pages' probe refuses a content already there before the click: it woul
+     assert.equal(clicks, 0);
+ });
+ 
+-test("Movies' big picture: a thumbnail that moves, a picture built again and the time without it are counted; nothing seen is an error, never a zero", () => {
+-    const { jugerDepart, jugerCategorie } = require('./measure-vitrine.cjs');
+-    const seen = (ms, hero, image, rangee, cartes) => ({
+-        ms,
+-        hero,
+-        image,
+-        rangee,
+-        cartes,
+-    });
+-    const start = (...l) => jugerDepart({ l, fin: 7000 });
+-    const moved = start(
+-        seen(0, null, false, null, null),
+-        seen(1085, 1, false, null, 'a'),
+-        seen(1546, 1, true, '900+100', 'a'),
+-        seen(1623, 1, true, '800+200', 'a'),
+-        // The same place seen again is no jump
+-        seen(1700, 1, true, '800+200', 'b'),
+-        seen(2042, 1, true, '600+400', 'b')
+-    );
+-    assert.deepEqual(
+-        [moved.sauts, moved.montree, moved.posee, moved.contenu],
+-        [2, 1546, 2042, 1085]
+-    );
+-    const still = start(
+-        seen(0, null, false, null, null),
+-        seen(900, 1, false, '500+500', 'a'),
+-        seen(1400, 1, true, '500+500', 'a')
+-    );
+-    assert.deepEqual([still.sauts, still.posee], [0, 900]);
+-    assert.match(start(seen(0, 1, true, null, 'a')).erreur, /vignette/);
+-    assert.match(start(seen(0, 1, true, '500+500', null)).erreur, /affiche/);
+-
+-    const opened = (...l) =>
+-        jugerCategorie('vitrine-categorie', { l, fin: 2500 });
+-    const rebuilt = opened(
+-        seen(0, 1, true, 'p', 'a'),
+-        seen(293, null, false, null, null),
+-        seen(348, 2, false, 'p', 'b'),
+-        seen(372, 2, true, 'p', 'b')
+-    );
+-    assert.deepEqual(
+-        [rebuilt.refaites, rebuilt.sansImage, rebuilt.contenu],
+-        [1, 79, 348]
+-    );
+-    const kept = opened(
+-        seen(0, 1, true, 'p', 'a'),
+-        seen(180, 1, true, 'p', 'b')
+-    );
+-    assert.deepEqual(
+-        [kept.refaites, kept.sansImage, kept.contenu],
+-        [0, 0, 180]
+-    );
+-    // Gone for good: counted to the end
+-    const gone = opened(
+-        seen(0, 1, true, 'p', 'a'),
+-        seen(500, 1, false, 'p', 'b')
+-    );
+-    assert.equal(gone.sansImage, 2000);
+-    assert.match(opened(seen(0, 1, true, 'p', 'a')).erreur, /cartes/);
+-    assert.match(
+-        opened(seen(0, 1, false, 'p', 'a'), seen(9, 1, false, 'p', 'b')).erreur,
+-        /avant le clic/
+-    );
+-});
+-
+ test("a sheet's gestures (window 4): every one has its ceiling or the reason it has none, and no profile but the bench's own is opened", (t) => {
+     const probe = path.join(
+         __dirname,
