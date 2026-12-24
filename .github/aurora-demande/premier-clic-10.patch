@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index 6734881a..c62d7170 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -347,7 +347,7 @@ fi
+ # The first click on Movies, the pointer on its tab first, then Movies open while its lists are read again (window 3's
+ # 5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3, 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3 and 5-FILMS-DOUBLONS-RELUS-LISTE-NEUVE-F3, 24 Dec 2026). No stream.
+ if wanted premier-clic; then
+-    probe_part premier-clic measure-premier-clic.cjs premier-clic-ceilings-f3.json
++    probe_part premier-clic measure-premier-clic.cjs gestes-ceilings-f1.json
+     premierclic=$?
+ fi
+ # Direct scrolled without a stop (window 2's 5-DIRECT-LIGNES-… and 5-DIRECT-TUILES-PROGRAMME-300-MS-F6, 24 Dec 2026): how long a channel that passes

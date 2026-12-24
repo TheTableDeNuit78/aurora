@@ -1,8 +1,8 @@
 {
- "source": "103827d27d37d590839aae38c5c9348d54c4b426",
+ "source": "b94d1de2e916b9cfcf099089371ec955e758aeb6",
  "lots": [
   "commit",
-  "tel-liste-deux.json"
+  "fausses-clic.cjs"
  ],
  "base": "e9807074e5347af97652c5a941ba3f2038f1a715",
  "copie": null,
@@ -10,31 +10,121 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts"
+   "tools/aurora-speed/measure-defile.test.cjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "premier-clic-1",
+    "specs": [
+     "tools/aurora-speed/measure-defile.test.cjs"
+    ],
+    "tombe": "le premier clic : la 1re affiche",
+    "dit": "les images de la page vide ne se comptent plus"
+   },
+   {
+    "id": "premier-clic-2",
+    "specs": [
+     "tools/aurora-speed/measure-defile.test.cjs"
+    ],
+    "tombe": "le premier clic : la 1re affiche",
+    "dit": "moins de cinq affiches passe pour un bon temps"
+   },
+   {
+    "id": "premier-clic-3",
+    "specs": [
+     "tools/aurora-speed/measure-defile.test.cjs"
+    ],
+    "tombe": "une liste relue : le milieu des relectures",
+    "dit": "une relecture que l’écran n’a pas montrée compte quand même"
+   },
+   {
+    "id": "premier-clic-4",
+    "specs": [
+     "tools/aurora-speed/measure-defile.test.cjs"
+    ],
+    "tombe": "une liste relue : le milieu des relectures",
+    "dit": "la page change alors que rien n’a changé, et c’est un bon temps"
+   },
+   {
+    "id": "premier-clic-5",
+    "specs": [
+     "tools/aurora-speed/measure-defile.test.cjs"
+    ],
+    "tombe": "une liste relue : le milieu des relectures",
+    "dit": "la pire relecture au lieu du milieu"
+   },
+   {
+    "id": "premier-clic-6",
+    "specs": [
+     "tools/aurora-speed/measure-defile.test.cjs"
+    ],
+    "tombe": "une liste relue : le milieu des relectures",
+    "dit": "le travail du repos compté dans celui de la relecture"
+   },
+   {
+    "id": "premier-clic-7",
+    "specs": [
+     "tools/aurora-speed/measure-defile.test.cjs"
+    ],
+    "tombe": "le film renommé : dans une copie de mesure seulement",
+    "dit": "une copie branchée à la sauvegarde en ligne s’écrit quand même"
+   },
+   {
+    "id": "premier-clic-8",
+    "specs": [
+     "tools/aurora-speed/measure-defile.test.cjs"
+    ],
+    "tombe": "le film renommé : dans une copie de mesure seulement",
+    "dit": "une série renommée à la place du film"
+   },
+   {
+    "id": "premier-clic-9",
+    "specs": [
+     "tools/aurora-speed/measure-defile.test.cjs"
+    ],
+    "tombe": "le film renommé : dans une copie de mesure seulement",
+    "dit": "tous les films renommés à la fois"
+   },
+   {
+    "id": "premier-clic-10",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "with --parties, only the parts asked for run",
+    "dit": "la partie jugée sur les plafonds d’une autre"
+   },
+   {
+    "id": "premier-clic-11",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "with --parties, only the parts asked for run",
+    "dit": "la partie mesurée par la sonde d’une autre"
+   },
+   {
+    "id": "premier-clic-12",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the code of a part that fell comes out",
+    "dit": "le verrou du premier clic tombe, et le rejeu dit quand même « tout tient »"
+   }
+  ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-saved-catalog.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec-helpers.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.selection.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts",
-   "libs/services/src/lib/xtream-open-catalogs.ts"
+   "tools/aurora-speed/f4-passages.sh",
+   "tools/aurora-speed/gestures-f4/gestes-lecture/dans-la-page.cjs",
+   "tools/aurora-speed/gestures-f4/gestes-lecture/serveur.cjs",
+   "tools/aurora-speed/gestures-f4/gestes-lecture/sonde.cjs",
+   "tools/aurora-speed/gestures-f4/gestes-place/dans-la-page.cjs",
+   "tools/aurora-speed/gestures-f4/gestes-place/serveur.cjs",
+   "tools/aurora-speed/gestures-f4/gestes-place/sonde.cjs",
+   "tools/aurora-speed/measure-defile.cjs",
+   "tools/aurora-speed/measure-defile.test.cjs",
+   "tools/aurora-speed/measure-listes.cjs",
+   "tools/aurora-speed/measure-premier-clic.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ]
  }
 }

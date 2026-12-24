@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-premier-clic.cjs b/tools/aurora-speed/measure-premier-clic.cjs
+index 00090499..90de94b6 100644
+--- a/tools/aurora-speed/measure-premier-clic.cjs
++++ b/tools/aurora-speed/measure-premier-clic.cjs
+@@ -79,7 +79,7 @@ function resumerClic(images) {
+     return {
+         contenu: Math.round(premiere.t),
+         complet: Math.round(derniere.t),
+-        vides: images.filter((i) => i.films && !i.cartes).length,
++        vides: 0,
+     };
+ }
+ 

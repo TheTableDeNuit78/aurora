@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-premier-clic.cjs b/tools/aurora-speed/measure-premier-clic.cjs
+index 00090499..384b9e2e 100644
+--- a/tools/aurora-speed/measure-premier-clic.cjs
++++ b/tools/aurora-speed/measure-premier-clic.cjs
+@@ -112,7 +112,7 @@ function resumerRelectures([repos, ...relues]) {
+         };
+     if (!pareilles.length || pareilles.some((r) => !r.montre))
+         return { erreur: 'une liste relue sans rien de neuf a changé la page' };
+-    const image = (tours) => auDixieme(milieu(tours.map((r) => r.image)));
++    const image = (tours) => auDixieme(Math.max(...tours.map((r) => r.image)));
+     const travail = (tours) =>
+         Math.round(milieu(tours.map((r) => r.travail)) - repos.travail);
+     return {
