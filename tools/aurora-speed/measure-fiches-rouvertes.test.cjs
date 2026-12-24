@@ -24,6 +24,16 @@ const {
     fauxTmdb,
 } = require('./fiches-rouvertes-tmdb.cjs');
 
+const {
+    ORIGINE,
+    SURVOL,
+    YOUTUBE,
+    annonceDansLaPage,
+    brancherYoutube,
+    jugerAnnonce,
+    lecteurDansLeCadre,
+} = require('./fiches-rouvertes-annonce.cjs');
+
 const MARQUES = [{ nom: 'barre', sel: '.barre', lire: 'aria-valuenow' }];
 
 /** Une page où toucher la carte ouvre la fiche ; `scene` : [ms, valeur de la barre] après le clic (null : aucune barre). */
@@ -255,6 +265,148 @@ test('branché dans la page : chaque réponse attend autant, les saisons se comp
     assert.equal(routes.size, 0);
 });
 
+/** `quoi` avec ces noms posés comme dans une page, puis ôtés. */
+async function dansUnePage(noms, quoi) {
+    const avant = Object.keys(noms).map((nom) => [
+        nom,
+        Object.getOwnPropertyDescriptor(globalThis, nom),
+    ]);
+    for (const [nom, value] of Object.entries(noms))
+        Object.defineProperty(globalThis, nom, {
+            value,
+            configurable: true,
+            writable: true,
+        });
+    try {
+        return await quoi();
+    } finally {
+        for (const [nom, d] of avant)
+            if (d) Object.defineProperty(globalThis, nom, d);
+            else delete globalThis[nom];
+    }
+}
+
+const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const ORDRE = JSON.stringify({ event: 'command', func: 'playVideo', args: [] });
+
+test('le faux lecteur de YouTube : seul avec autoplay, sinon à l’ordre, sourd avant d’être prêt, et une seule fois', async () => {
+    const jouer = async (search, ordres) => {
+        const dits = [];
+        let entendre;
+        await dansUnePage(
+            {
+                location: { search },
+                document: { body: { style: {} } },
+                parent: { postMessage: (m) => dits.push(JSON.parse(m)) },
+                addEventListener: (_, f) => void (entendre = f),
+            },
+            async () => {
+                lecteurDansLeCadre({ pret: 60, video: 10 });
+                for (const ms of ordres) {
+                    await attendre(ms);
+                    entendre({ data: ORDRE });
+                }
+                await attendre(120);
+            }
+        );
+        return dits;
+    };
+    const joue = { event: 'infoDelivery', info: { playerState: 1 } };
+    assert.deepEqual(await jouer('?autoplay=1', []), [joue]);
+    assert.deepEqual(await jouer('?enablejsapi=1', [0]), [], 'pas prêt');
+    assert.deepEqual(await jouer('?enablejsapi=1', [0, 100, 0]), [joue]);
+});
+
+test('branché : la page du lecteur attend autant, chaque lecteur de la fenêtre se compte, celui du fond d’une fiche non', async () => {
+    const routes = new Map();
+    const page = {
+        route: async (quoi, f) => void routes.set(quoi, f),
+        unroute: async (quoi) => void routes.delete(quoi),
+    };
+    const { vu, debrancher } = await brancherYoutube(page, {
+        page: 60,
+        pret: 1,
+        video: 1,
+    });
+    const demander = async (suite) => {
+        let rendu;
+        await routes.get(YOUTUBE)({
+            request: () => ({ url: () => `${ORIGINE}/embed/x?${suite}` }),
+            fulfill: async (r) => void (rendu = r),
+        });
+        return rendu;
+    };
+    const debut = performance.now();
+    assert.match((await demander('autoplay=1')).body, /playVideo/);
+    assert.ok(performance.now() - debut >= 55, 'répondu trop tôt');
+    await demander('autoplay=1&loop=1');
+    assert.equal(vu.demandees, 1);
+    await debrancher();
+    assert.equal(routes.size, 0);
+    assert.ok(SURVOL >= 150 + 600, 'le clic partirait avant le lecteur prêt');
+});
+
+test('du clic à la vidéo de la fenêtre, jamais celle d’un autre lecteur ; un lecteur demandé deux fois est raté', async () => {
+    const siens = {};
+    const ouvrirAnnonce = (messages, bouton = true) => {
+        let entendre;
+        return dansUnePage(
+            {
+                document: {
+                    querySelectorAll: () =>
+                        bouton
+                            ? [
+                                  {
+                                      getBoundingClientRect: () => ({
+                                          width: 10,
+                                      }),
+                                      click: () =>
+                                          messages.forEach(([ms, m]) =>
+                                              setTimeout(
+                                                  () => entendre?.(m),
+                                                  ms
+                                              )
+                                          ),
+                                  },
+                              ]
+                            : [],
+                    querySelector: () => ({ contentWindow: siens }),
+                },
+                addEventListener: (_, f) => void (entendre = f),
+                removeEventListener: () => void (entendre = null),
+            },
+            () =>
+                annonceDansLaPage({
+                    bouton: '.b',
+                    origine: ORIGINE,
+                    delai: 200,
+                })
+        );
+    };
+    const joue = (source, etat = 1) => ({
+        origin: ORIGINE,
+        source,
+        data: JSON.stringify({ info: { playerState: etat } }),
+    });
+    const { contenu } = await ouvrirAnnonce([
+        [5, joue({})],
+        [10, joue(siens, 3)],
+        [80, joue(siens)],
+    ]);
+    assert.ok(contenu >= 75 && contenu < 180, `${contenu}`);
+    assert.match((await ouvrirAnnonce([[5, joue({})]])).erreur, /ne joue pas/);
+    assert.match((await ouvrirAnnonce([], false)).erreur, /pas à l’écran/);
+
+    assert.deepEqual(jugerAnnonce({ contenu: 140 }, 1, 1), {
+        contenu: 140,
+        demandeeAuSurvol: true,
+    });
+    assert.equal(jugerAnnonce({ contenu: 740 }, 0, 1).demandeeAuSurvol, false);
+    const deux = jugerAnnonce({ contenu: 740 }, 1, 2);
+    assert.match(deux.erreur, /2 fois/);
+    assert.equal(deux.contenu, undefined);
+});
+
 test('un nombre par repère pour le juge des plafonds, et le pire ; un geste raté n’en a aucun', () => {
     const r = resumer(
         vu({
@@ -326,7 +478,7 @@ test('un fournisseur muet : du clic à la fiche entière ; une fiche déjà là,
     }
 });
 
-test('muet : la première demande de chaque fiche attend, la même redemandée répond aussitôt, puis il ne l’est plus', async () => {
+test('une bande-annonce seulement à la demande ; muet : la première demande de chaque fiche attend, la même redemandée répond aussitôt, puis il ne l’est plus', async () => {
     const serveur = await servir(0);
     const adresse = `http://127.0.0.1:${serveur.port}`;
     const fiche = async (id) => {
@@ -340,7 +492,17 @@ test('muet : la première demande de chaque fiche attend, la même redemandée r
     };
     const muet = async (ms) =>
         (await fetch(`${adresse}/mesure?muet=${ms}`)).json();
+    const annonce = async (demande) => {
+        await fetch(`${adresse}/mesure?${demande}`);
+        const r = await fetch(
+            `${adresse}/player_api.php?action=get_vod_info&vod_id=6`
+        );
+        return (await r.json()).info.youtube_trailer;
+    };
     try {
+        assert.equal(await annonce(''), undefined);
+        assert.match(await annonce('annonce=1'), /^[\w-]{6,}$/);
+        assert.equal(await annonce('annonce=0'), undefined);
         assert.equal(await fiche(7), false);
         await muet(300);
         assert.deepEqual(await Promise.all([fiche(7), fiche(8)]), [true, true]);

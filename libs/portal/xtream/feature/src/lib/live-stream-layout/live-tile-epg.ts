@@ -14,6 +14,7 @@ import {
 import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     EpgQueueService,
+    type LiveLineRow,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -46,7 +47,10 @@ import { ThisPcGuide } from '../portal-channels-list/this-pc-guide';
 interface TileChannel {
     readonly xtream_id: number;
     readonly epg_channel_id?: string | null;
+    /** The version whose guide the tile shows, having none (idea 44). */
+    readonly lender: TileGuide | null;
 }
+type TileGuide = Pick<TileChannel, 'xtream_id' | 'epg_channel_id'>;
 
 export interface LiveTileEpg {
     /** Per `String(xtream_id)`, for the grid; null while the guide is off. */
@@ -63,7 +67,8 @@ export interface LiveTileEpg {
 
 /** The tiles the queue can ask for: a provider stream id, a positive integer. */
 function tileChannels(
-    items: readonly Record<string, unknown>[]
+    items: readonly Record<string, unknown>[],
+    lenderOf: (item: Record<string, unknown>) => TileGuide | null
 ): TileChannel[] {
     const channels: TileChannel[] = [];
     for (const item of items) {
@@ -74,6 +79,7 @@ function tileChannels(
             xtream_id: id,
             epg_channel_id:
                 typeof epgChannelId === 'string' ? epgChannelId : null,
+            lender: lenderOf(item),
         });
     }
     return channels;
@@ -119,6 +125,10 @@ export function injectLiveTileEpg(): LiveTileEpg {
         );
     const playlist = () => untracked(store.currentPlaylist);
     const isOn = () => untracked(enabled);
+    const lenderOf = (item: Record<string, unknown>): TileGuide | null =>
+        untracked(() =>
+            store.liveLines().guideLenderOf(item as unknown as LiveLineRow)
+        );
 
     const set = (changes: Map<string, GridTileProgram | null>): void => {
         if (changes.size === 0) return;
@@ -172,6 +182,8 @@ export function injectLiveTileEpg(): LiveTileEpg {
         queue,
         playlistId: () => (isOn() ? (playlist()?.id ?? null) : null),
         onScreen: () => onScreen,
+        entryOf: (channel, playlistId) =>
+            epgQueueEntryFor(channel, playlistId, channel.lender),
         lacks,
         show,
         failed: (error) => logger.warn('Guide of this PC not read', error),
@@ -189,7 +201,7 @@ export function injectLiveTileEpg(): LiveTileEpg {
         queue
             .enqueue(
                 channels.map((channel) =>
-                    epgQueueEntryFor(channel, account.id)
+                    epgQueueEntryFor(channel, account.id, channel.lender)
                 ),
                 new Set(tiles.map((channel) => channel.xtream_id)),
                 xtreamCredentialsOf(account)
@@ -281,7 +293,7 @@ export function injectLiveTileEpg(): LiveTileEpg {
             credentials: xtreamCredentialsOf(account),
             visibleStreamIds: visible.map((channel) => channel.xtream_id),
             staleEntries: stale.map((channel) =>
-                epgQueueEntryFor(channel, account.id)
+                epgQueueEntryFor(channel, account.id, channel.lender)
             ),
         };
     };
@@ -329,12 +341,12 @@ export function injectLiveTileEpg(): LiveTileEpg {
     return {
         programs: () => (enabled() ? shown() : null),
         onVisible(items) {
-            visible = onScreen = tileChannels(items);
+            visible = onScreen = tileChannels(items, lenderOf);
             thisPcGuide.rested();
             load(visible);
         },
         onPassing(items) {
-            onScreen = tileChannels(items);
+            onScreen = tileChannels(items, lenderOf);
             thisPcGuide.follow();
         },
     };

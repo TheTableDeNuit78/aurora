@@ -6,6 +6,7 @@
 // Une série aussi (la 2, 24 déc. 2026, measure-fiches-rouvertes.cjs) : trois saisons de 300 épisodes, chacun joue le même film.
 // Muet à la demande (la 2, 24 déc. 2026) : /mesure?muet=<ms>, et la 1re demande de chaque fiche attend ce temps, les suivantes non ; « tues » les
 // compte. Le vrai fournisseur fait pareil par moments (8 demandes sur 160 à plus d'une seconde, la même redemandée répond aussitôt).
+// Une bande-annonce à la demande (la 2, 24 déc. 2026) : /mesure?annonce=1, et chaque film dit la sienne ; annonce=0 : plus aucun.
 // Jamais une adresse écrite dans la sortie : celles de l'app portent le nom et le mot de passe du compte.
 'use strict';
 const fs = require('node:fs');
@@ -22,6 +23,8 @@ const SECONDES = 300;
 const SECONDES_HLS = 120;
 const SAISONS = 3;
 const EPISODES = 300;
+/** Un numéro que YouTube n'a pas : le banc répond à sa place (fiches-rouvertes-annonce.cjs). */
+const ANNONCE = 'mesure-annonce';
 const TYPES = {
     '.mp4': 'video/mp4',
     '.m3u8': 'application/vnd.apple.mpegurl',
@@ -166,6 +169,7 @@ function servir(port) {
         inconnus: 0,
         muet: 0,
         tues: 0,
+        annonce: false,
     };
     const demandees = new Set();
     const serveur = http.createServer((q, r) => {
@@ -191,6 +195,8 @@ function servir(port) {
                 etat.muet = Number(u.searchParams.get('muet'));
                 demandees.clear();
             }
+            if (u.searchParams.has('annonce'))
+                etat.annonce = u.searchParams.get('annonce') === '1';
             return json(200, etat);
         }
         if (u.pathname === '/player_api.php') {
@@ -203,6 +209,8 @@ function servir(port) {
                           u.searchParams.get('vod_id'),
                           etat.extension
                       );
+            if (etat.annonce && action === 'get_vod_info')
+                o.info.youtube_trailer = ANNONCE;
             if (/^get_(vod|series)_info$/.test(action ?? '')) {
                 etat.fiches++;
                 if (etat.muet && !demandees.has(u.search)) {

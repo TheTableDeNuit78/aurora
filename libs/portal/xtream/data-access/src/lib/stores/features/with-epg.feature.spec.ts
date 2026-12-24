@@ -48,6 +48,8 @@ interface TestStoreSetup {
     /** Portal transport present (default true, as in both runtimes). */
     providerEpg?: boolean;
     selectedItem: { xtream_id: number; epg_channel_id?: string | null };
+    /** The version whose guide the channel shows (idea 44). */
+    guideLender?: { xtream_id: number; epg_channel_id: string };
     preferUploaded?: boolean;
     epgOffsetMinutes?: number;
 }
@@ -58,6 +60,7 @@ function configureStore(setup: TestStoreSetup) {
         withState({
             currentPlaylist: { ...PLAYLIST, userAgent: setup.userAgent },
             selectedItem: setup.selectedItem,
+            liveLines: { guideLenderOf: () => setup.guideLender ?? null },
         }),
         withEpg()
     );
@@ -301,6 +304,22 @@ describe('withEpg', () => {
             await settled();
             expect(store.epgItems()).toEqual([]);
         });
+    });
+
+    it('reads the guide of the version that has one, for a channel without (idea 44)', async () => {
+        const { store, xtreamApiService, fallbackService } = configureStore({
+            selectedItem: { xtream_id: 101 },
+            guideLender: { xtream_id: 202, epg_channel_id: 'rtl.de' },
+        });
+        xtreamApiService.getFullEpg.mockResolvedValue([]);
+        fallbackService.getProgramsForChannel.mockResolvedValue([]);
+
+        await store.loadEpg();
+
+        expect(xtreamApiService.getFullEpg.mock.lastCall?.[1]).toBe(202);
+        expect(fallbackService.getProgramsForChannel).toHaveBeenCalledWith(
+            'rtl.de'
+        );
     });
 
     it('returns empty when Xtream is empty and epg_channel_id is missing', async () => {

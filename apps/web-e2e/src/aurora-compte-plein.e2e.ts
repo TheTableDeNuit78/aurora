@@ -25,6 +25,9 @@ import {
  */
 
 const COMPTE = { username: 'plein', password: 'plein' };
+/** Ce que l'app garde sur le disque : `OTHERS_SEEN_KEY`, `STOPPED_STREAMS_KEY`. */
+const QUELQU_UN_VU = 'aurora-others-seen';
+const FILMS_LACHES = 'aurora-stopped-streams';
 
 async function api<T>(
     request: APIRequestContext,
@@ -161,7 +164,7 @@ test.beforeEach(async ({ page, request }) => {
     await interceptXtreamRequests(page);
 });
 
-test('@compte-plein la fiche d’un film demande avant de lancer ; Aurora rouverte reconnaît le film qu’elle vient de lâcher', async ({
+test('@compte-plein la fiche d’un film demande avant de lancer ; Aurora rouverte reconnaît le film qu’elle vient de lâcher, et demande un soir où quelqu’un d’autre était là', async ({
     page,
     request,
 }, testInfo) => {
@@ -213,6 +216,14 @@ test('@compte-plein la fiche d’un film demande avant de lancer ; Aurora rouver
     // comme le vrai le film d'avant.
     const lu = () =>
         video(page).evaluate((el) => (el as HTMLVideoElement).currentSrc);
+    // Un jour où l'app n'a vu personne d'autre : ce qu'elle a noté à la
+    // première feuille est mis de côté, pour la suite.
+    const vu = await page.evaluate((cle) => {
+        const note = localStorage.getItem(cle);
+        localStorage.removeItem(cle);
+        return note;
+    }, QUELQU_UN_VU);
+    expect(vu).toContain(`"${COMPTE.username}":`);
     // Aurora fermée pendant le film, puis rouverte aussitôt.
     await page.reload();
     await expect(lire).toBeEnabled({ timeout: 15_000 });
@@ -225,6 +236,34 @@ test('@compte-plein la fiche d’un film demande avant de lancer ; Aurora rouver
         animations: 'disabled',
         path: testInfo.outputPath('compte-plein-relance.png'),
     });
+
+    // DEFAUT-PARENT-COUPE-SIX-MINUTES (C655 = 3, C684 = A, Hugo, 24 déc. 2026 à
+    // 20:41) : le même film, lâché il y a une minute, un soir où quelqu'un
+    // d'autre était là : la place peut être la sienne, l'app demande.
+    await page.addInitScript(
+        ({ cle, note, laches }) => {
+            localStorage.setItem(cle, note);
+            const arrets: { at: number }[] = JSON.parse(
+                localStorage.getItem(laches) ?? '[]'
+            );
+            localStorage.setItem(
+                laches,
+                JSON.stringify(
+                    arrets.map((arret) => ({ ...arret, at: arret.at - 60_000 }))
+                )
+            );
+        },
+        { cle: QUELQU_UN_VU, note: vu ?? '', laches: FILMS_LACHES }
+    );
+    await page.reload();
+    await expect(lire).toBeEnabled({ timeout: 15_000 });
+    // Le film est bien parmi ceux que l'app sait à elle, comme juste avant.
+    expect(
+        await page.evaluate((cle) => localStorage.getItem(cle), FILMS_LACHES)
+    ).toContain(`/${film.stream_id}.`);
+    await lire.click();
+    await expect(feuille(page)).toBeVisible({ timeout: 10_000 });
+    await expect(lecteur(page)).toHaveCount(0);
 });
 
 test('@compte-plein la fiche d’une série demande avant le premier épisode, pas avant le suivant', async ({

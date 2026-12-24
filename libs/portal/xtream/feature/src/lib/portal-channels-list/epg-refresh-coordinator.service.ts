@@ -19,6 +19,7 @@ export interface EpgRefreshContribution {
         streamId: number;
         epgChannelId?: string | null;
         playlistId?: string | null;
+        guideStreamId?: number | null;
     }[];
 }
 
@@ -39,15 +40,25 @@ export function xtreamCredentialsOf(playlist: {
     };
 }
 
-/** One queue entry for a channel row. */
+interface GuidedChannel {
+    xtream_id: number;
+    epg_channel_id?: string | null;
+}
+
+/**
+ * One queue entry for a channel row. `lender`: the version of the channel
+ * whose guide the row shows, having none of its own (idea 44).
+ */
 export function epgQueueEntryFor(
-    channel: { xtream_id: number; epg_channel_id?: string | null },
-    playlistId: string | null | undefined
+    channel: GuidedChannel,
+    playlistId: string | null | undefined,
+    lender: GuidedChannel | null = null
 ) {
     return {
         streamId: channel.xtream_id,
-        epgChannelId: channel.epg_channel_id ?? null,
+        epgChannelId: (lender ?? channel).epg_channel_id ?? null,
         playlistId: playlistId ?? null,
+        ...(lender && { guideStreamId: lender.xtream_id }),
     };
 }
 

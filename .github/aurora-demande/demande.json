@@ -1,89 +1,57 @@
 {
- "source": "4a74145034a236e78e5009f861196c33fde16736",
+ "source": "70907f71aa6c9ce1f63855290db4a654a558696e",
  "lots": [
   "commit",
-  "content-hero.component.spec.ts",
-  "content-hero.phone.spec.ts",
-  "detail-action-phone.spec.ts",
-  "detail-action-shapes.spec.ts",
-  "vod-more-menu.component.spec.ts",
-  "season-container.phone.spec.ts",
-  "fausses-tel.json",
-  "tel-e2e.json"
+  "fausses.cjs"
  ],
- "base": "27d8bb9a869c0e5ca355018fd7f333e1747a25f9",
+ "base": "e9807074e5347af97652c5a941ba3f2038f1a715",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "captures": "apres",
-   "images": [
-    "gros-Films-une-fiche.png",
-    "gros-Séries-une-fiche.png"
-   ]
-  }
- ],
- "fausses": [
-  {
-   "id": "tel-gros-avant",
-   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "l’Accueil, le catalogue et une fiche",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-    "de": 347,
-    "a": 348
-   },
-   "captures": "avant",
-   "images": [
-    "gros-Films-une-fiche.png",
-    "gros-Séries-une-fiche.png"
-   ]
-  },
-  {
-   "id": "tel-gros-ronds",
-   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "l’Accueil, le catalogue et une fiche",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-    "de": 347,
-    "a": 348
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts",
-   "libs/ui/components/src/lib/content-hero/content-hero.phone.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-action-phone.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-action-shapes.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts"
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [
    {
-    "id": "tel-suite-avant",
+    "id": "juge-cadre-1",
     "specs": [
-     "libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "renders description content when ResizeObserver is unavailable",
-    "dit": "le résumé mesuré avant son dessin, comme avant"
+    "tombe": "a button drawn only with the animations is judged on them alone",
+    "dit": "l’ancien juge : la pause de la vitrine tombe toujours, « rien mesuré »"
+   },
+   {
+    "id": "juge-cadre-2",
+    "specs": [
+     "tools/aurora-speed/check-speed-locks.test.mjs"
+    ],
+    "tombe": "a button drawn only with the animations is judged on them alone",
+    "dit": "tout verrou sans l’autre côté est épargné, même sans le mot"
+   },
+   {
+    "id": "juge-cadre-3",
+    "specs": [
+     "tools/aurora-speed/check-speed-locks.test.mjs"
+    ],
+    "tombe": "a button drawn only with the animations is judged on them alone",
+    "dit": "un bouton perdu des deux côtés passe"
+   },
+   {
+    "id": "juge-cadre-4",
+    "specs": [
+     "tools/aurora-speed/check-speed-locks.test.mjs"
+    ],
+    "tombe": "a button drawn only with the animations is judged on them alone",
+    "dit": "le mot sans son plafond : plus rien ne juge, et c’est vert"
    }
   ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts",
-   "libs/ui/components/src/lib/content-hero/content-hero.component.ts",
-   "libs/ui/components/src/lib/content-hero/content-hero.phone.scss",
-   "libs/ui/components/src/lib/content-hero/content-hero.phone.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-action-button.component.scss",
-   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss",
-   "libs/ui/components/src/lib/season-container/season-container.component.scss"
+   "tools/aurora-speed/cadre-ceilings-f6.json",
+   "tools/aurora-speed/check-speed-locks.mjs",
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/gestures-f6/measure-suite-4.cjs"
   ]
  }
 }

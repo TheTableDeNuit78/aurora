@@ -22,6 +22,7 @@ import {
     createSeriesHeroState,
     DETAIL_SIMILAR_SOURCE,
     mergeSimilarRailItems,
+    type TrailerDialogData,
     TrailerDialogService,
     type SeriesHeroQuickStart,
     type SimilarRailItem,
@@ -177,11 +178,24 @@ export class StalkerSeriesHeroPresenter {
             : null
     );
 
+    /**
+     * The pointer rests on the trailer's button (5-BANDE-ANNONCE-DES-LE-SURVOL-F3).
+     * Pressed at once, nothing is prepared: the modal's own player starts by itself.
+     */
+    prepareTrailer(): void {
+        const trailer = this.trailer();
+        if (trailer) this.trailerDialog.prepare(trailer);
+    }
+
     openTrailer(): void {
+        const trailer = this.trailer();
+        if (trailer) this.trailerDialog.open(trailer);
+    }
+
+    private trailer(): TrailerDialogData | null {
         const embedUrl = this.trailerEmbedUrl();
-        if (embedUrl) {
-            this.trailerDialog.open({ embedUrl, title: this.hero.title() });
-        }
+        if (!embedUrl) return null;
+        return { embedUrl, title: this.hero.title() };
     }
 
     openSimilarRailItem(item: SimilarRailItem): void {

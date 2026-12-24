@@ -158,6 +158,26 @@
             "reduitMax": 565,
             "commit": "5-FICHE-SURVOL-UNE-SECONDE-DE-TROP-F1 (01d617d167)",
             "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 11:21 : l'exe bd39e9139 1664 (1660–1673), l'exe b6c6c8a69 484 (473–519) (avant-1224-1039, apres-1224-1116)"
+        },
+        {
+            "nom": "« Bande-annonce » survolée puis cliquée, un faux YouTube aux temps fixes : la vidéo joue (1er titre)",
+            "ligne": 1,
+            "ecran": "film-annonce",
+            "tour": 1,
+            "mesure": "contenu",
+            "reduitMax": 144,
+            "commit": "5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (c4bfe41d6a)",
+            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 20:46 : l'exe a1a5051a3 762 (743–767), l'exe 437f7b2a2 123 (123–124) (avant-1224-2026, apres-1224-2043)"
+        },
+        {
+            "nom": "« Bande-annonce » survolée puis cliquée, un faux YouTube aux temps fixes : la vidéo joue (2e titre)",
+            "ligne": 1,
+            "ecran": "film-annonce",
+            "tour": 2,
+            "mesure": "contenu",
+            "reduitMax": 146,
+            "commit": "5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (c4bfe41d6a)",
+            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 20:46 : l'exe a1a5051a3 748 (748–759), l'exe 437f7b2a2 125 (122–125) (avant-1224-2026, apres-1224-2043)"
         }
     ]
 }

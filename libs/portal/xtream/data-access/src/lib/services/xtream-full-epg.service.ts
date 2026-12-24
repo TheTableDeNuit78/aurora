@@ -37,12 +37,19 @@ export class XtreamFullEpgService {
         {
             unpaced,
             meanwhile,
+            guideStreamId = streamId,
             ...options
         }: Pick<XtreamRequestOptions, 'signal' | 'sessionId'> & {
             /** Called once read, when the provider was not asked. */
             unpaced?: () => void;
             /** Given this PC's programmes, read before the provider answers. */
             meanwhile?: (programs: EpgItem[]) => void;
+            /**
+             * Idea 44: the version of the channel whose guide is read, this
+             * one having none of its own. A guide tied by hand to
+             * `streamId` goes first.
+             */
+            guideStreamId?: number;
         } = {}
     ): Promise<EpgItem[]> {
         options.signal?.throwIfAborted();
@@ -54,7 +61,11 @@ export class XtreamFullEpgService {
                 const mapping = await window.electron?.getEpgMapping?.(
                     buildXtreamEpgMappingKey(id, streamId)
                 );
-                epgChannelId = mapping?.epgChannelId?.trim() || epgChannelId;
+                const mapped = mapping?.epgChannelId?.trim();
+                if (mapped) {
+                    epgChannelId = mapped;
+                    guideStreamId = streamId;
+                }
             } catch {
                 // Keep the provider's EPG identifier if mapping lookup fails.
             }
@@ -67,7 +78,7 @@ export class XtreamFullEpgService {
             meanwhile,
             fetchProvider: () => {
                 asked = true;
-                return this.api.getFullEpg(credentials, streamId, {
+                return this.api.getFullEpg(credentials, guideStreamId, {
                     ...options,
                     suppressErrorLog: true,
                 });

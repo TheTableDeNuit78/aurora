@@ -399,6 +399,12 @@ const SUITE_1 = [
         va: '[data-test-id="groups-content-back"]',
         jusqua: 'app-grid-list mat-card, app-grid-list [data-test-id="channel-tile-title"]',
     },
+    // Back to the account: an opened M3U source stays the active one, and the next round's bar has neither Films nor Séries. The accounts page makes
+    // the account active again (poster-account-activation.ts; window 1, 24 Dec 2026: three waits failed in each second round, so no pass was ever clean).
+    {
+        va: '[data-test-id="bar-tab-accounts"], [data-test-id="rail-more-tab-accounts"]',
+        jusqua: '[data-test-id="account-add"]',
+    },
 ];
 // Le témoin, au début de chaque tour de chaque suite : une page des Réglages qu'on ouvre, que la série 5 ne change pas (vu dans git par la 4, 22 déc., 22:52).
 // Il dit si la machine est chargée ; un geste de la série pris pour témoin ferait lire « machine chargée » à sa propre lenteur. Le même que le sien (essai.cjs les compare).

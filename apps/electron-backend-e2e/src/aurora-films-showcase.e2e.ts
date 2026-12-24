@@ -9,7 +9,7 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import { brightestPoint, hoveredCard } from './card-hover.helpers';
+import { brightestPoint, frameLines, hoveredCard } from './card-hover.helpers';
 import {
     holdIpcChannel,
     launchElectronWithChannelHolds,
@@ -530,6 +530,13 @@ test.describe("Films as the old Aurora's", () => {
             });
             expect(pointed.veil).toEqual(pointed.poster);
             expect(pointed.round).toEqual([0, 0]);
+            // Lifted, the first row's poster keeps its top line: the header
+            // stuck over the grid is not painted down to it.
+            const frame = await frameLines(
+                first.locator('.card-thumbnail-container')
+            );
+            expect(frame.side).toBeGreaterThan(100);
+            expect(frame.top).toBeGreaterThan(frame.side * 0.9);
 
             // Elsewhere the round takes the theme's action colour, its arrow
             // the ink IPTVnator sets on it: at least 3:1 (white on dark's

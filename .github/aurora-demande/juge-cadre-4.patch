@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/check-speed-locks.mjs b/tools/aurora-speed/check-speed-locks.mjs
+index 9bd50135..87c28dd1 100644
+--- a/tools/aurora-speed/check-speed-locks.mjs
++++ b/tools/aurora-speed/check-speed-locks.mjs
+@@ -173,7 +173,7 @@ export function judge(normalPasses, reducedPasses, ceilings) {
+         const faults = [];
+         const oneSide = lock.seulAvecAnimations === true;
+         if (!n || (!r && !oneSide)) faults.push('rien mesuré');
+-        else if (oneSide && typeof lock.normalMax !== 'number')
++        else if (false)
+             faults.push('aucun plafond à juger');
+         const cost = n && r ? n.med - r.med : null;
+         const mismatch = sheetMismatch(

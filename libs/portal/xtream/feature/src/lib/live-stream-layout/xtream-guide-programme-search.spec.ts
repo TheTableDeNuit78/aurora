@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import type {
     EpgProgram,
     ProgrammeSearchHit,
 } from '@iptvnator/shared/interfaces';
+import { eachRowItsLine } from './live-lines.test-fixture';
 import {
     searchXtreamGuide,
     type XtreamGuideSearch,
@@ -73,6 +75,7 @@ describe('the programme search of an account guide', () => {
             scoped: looked,
             looksAtAll: false,
             items: [...looked, ...others],
+            lines: eachRowItsLine(),
             reader: {
                 order: () => null,
                 read,
@@ -290,6 +293,61 @@ describe('the programme search of an account guide', () => {
         expect(
             lines(await search({ scoped: looked, items: [hevc, elsewhere] }))
         ).toEqual(['7 @ 20']);
+    });
+
+    // The guide on this PC knows every version of a channel; Direct and its
+    // guide show one, which may have no guide of its own.
+    it('opens the version a line shows, says a programme once and reads a channel once, one line per channel (idea 44)', async () => {
+        const fhd = channel(10, 7, 'FR - CANAL+ FHD');
+        const fourK = channel(11, 7, 'FR - CANAL+ 4K');
+        const hevc = channel(12, 9, 'FR - CANAL+ HEVC');
+        const arte = channel(20, 8, 'FR - ARTE FHD');
+        const arteHd = channel(21, 8, 'FR - ARTE HD');
+        const versions = [
+            [fhd, fourK, hevc],
+            [arte, arteHd],
+        ];
+        const rowsOf = <T>(row: T) =>
+            versions.find((own) => own.includes(row as never)) as T[];
+        const oneLine = {
+            items: [fhd, fourK, hevc, arte, arteHd],
+            lines: eachRowItsLine({
+                oneLine: signal(true),
+                linesOf: <T>() => [fhd, arte] as T[],
+                rowsOf,
+                lineOf: (row) => rowsOf(row)[0],
+            }),
+        };
+        dbSearchProgrammes.mockResolvedValue([
+            answer(20, [hevc, fourK]),
+            // The same one, in the guide of another version.
+            answer(20, [hevc], 'In other words.'),
+            answer(21, [arteHd]),
+        ]);
+        read.mockResolvedValue([program(20, null), program(21, null)]);
+
+        const inCategory = await search({ ...oneLine, scoped: [fhd] });
+        expect(dbSearchProgrammes).toHaveBeenLastCalledWith(
+            expect.objectContaining({ ahead: [10, 11, 12] })
+        );
+        expect(lines(inCategory)).toEqual([
+            '10 @ 20',
+            '20 @ 21',
+            '10 @ 21',
+            '20 @ 20',
+        ]);
+        expect(readChannels()).toEqual([10, 20]);
+        expect(report.mock.calls[0][0]).toMatchObject({ total: 2 });
+
+        // A favorite is the exact version starred, not the one its line shows.
+        read.mockClear().mockResolvedValue([]);
+        const favorite = await search({ ...oneLine, scoped: [fourK] });
+        expect(lines(favorite)).toEqual(['11 @ 20', '20 @ 21']);
+        expect(readChannels()).toEqual([11, 20]);
+        // Two of them starred: the one whose guide has it.
+        expect(
+            lines(await search({ ...oneLine, scoped: [fhd, fourK] }))
+        ).toEqual(['11 @ 20', '20 @ 21']);
     });
 
     it('says once a programme the channels give again', async () => {

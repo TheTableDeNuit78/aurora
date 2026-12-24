@@ -108,6 +108,8 @@
                 icon="smart_display"
                 [label]="'PORTALS.DETAIL.TRAILER' | translate"
                 testId="vod-trailer"
+                appSheetPrefetch
+                (sheetPrefetch)="$event.urgent || prepareTrailer()"
                 (pressed)="openTrailer()"
             />
         }
