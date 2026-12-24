@@ -119,7 +119,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
         fs.writeFileSync(
             path.join(speed, 'check-speed-locks.mjs'),
             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-.|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-.|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
+                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
         );
@@ -332,6 +332,10 @@ test("the other suites of window 1's gestures, the pages and window 4's sheets: 
         'gestes-3': ['gestes-3-ceilings-f1.json', 'gestes-suite-3-seme'],
         'gestes-4': ['gestes-4-ceilings-f1.json', 'gestes-suite-4-f1'],
         'gestes-5': ['gestes-5-ceilings-f1.json', 'gestes-suite-5-f1-seme'],
+        'gestes-rouvrir': [
+            'gestes-rouvrir-ceilings-f4.json',
+            'gestes-suite-rouvrir-seme',
+        ],
         pages: ['pages-ceilings-f2.json', 'pages'],
         fiches: ['fiches-ceilings-f4.json', 'fiche-cases'],
     };
@@ -373,7 +377,7 @@ test("the other suites of window 1's gestures, the pages and window 4's sheets: 
 
 test("every suite of the gestures' probe loads from this folder, each with its own gestures", () => {
     const seen = new Set();
-    for (const suite of ['', '2', '3', '4-f1', '5-f1']) {
+    for (const suite of ['', '2', '3', '4-f1', '5-f1', 'rouvrir']) {
         const r = spawnSync(
             process.execPath,
             [path.join(__dirname, 'measure-gestes.cjs'), '--liste'],

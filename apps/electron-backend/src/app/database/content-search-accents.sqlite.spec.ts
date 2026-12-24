@@ -179,6 +179,8 @@ it('keeps the titles written as typed ahead of those found without their accents
         let reads = 0;
         let ordered = 0;
         let everyTitle = 0;
+        // … and how often the titles the indexes hold are read.
+        let held = 0;
         // The rows of the longest read.
         let longest = 0;
         const prepare = sqlite.prepare.bind(sqlite);
@@ -193,6 +195,7 @@ it('keeps the titles written as typed ahead of those found without their accents
             return statement;
         };
         const logQuery = (query) => {
+            if (/SELECT rowid AS id FROM content_title_fts|SELECT id FROM content WHERE title >=/.test(query)) held += 1;
             if (!query.includes('from "content"')) return;
             reads += 1;
             if (query.includes('order by')) ordered += 1;
@@ -233,9 +236,9 @@ it('keeps the titles written as typed ahead of those found without their accents
         const on = await search('noel');
         filter.setFrenchContentOnlyFilter(false);
         const counted = async (term) => {
-            reads = ordered = everyTitle = 0;
+            reads = ordered = everyTitle = held = 0;
             const titles = await search(term);
-            return { titles, reads, ordered, everyTitle };
+            return { titles, reads, ordered, everyTitle, held };
         };
         const precise = await counted('diary');
         const many = await counted('noel');
@@ -248,6 +251,7 @@ it('keeps the titles written as typed ahead of those found without their accents
         sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'FR - Crowded ' || i, 'movie', '1700005000' FROM n");
         const crowded = await counted('crowded');
         const nothing = await counted('crowded diary');
+        const common = await counted('fr c');
         // Two letters: a whole word stored after 200 longer ones, and a label more titles have than are read.
         const jo = await counted('jo');
         longest = 0;
@@ -266,7 +270,7 @@ it('keeps the titles written as typed ahead of those found without their accents
         sqlite.exec("DROP VIEW content_title_folded; CREATE VIEW content_title_folded AS SELECT id, replace(title, 'ł', 'l') AS title FROM content");
         rebuiltOn('content_title_folded');
         const olderLetters = await search('cœur des hommes');
-        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, short, crowded, nothing, jo, fr, frLongest, picture, alone, unbuilt, rawLetters, olderLetters }));
+        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, short, crowded, nothing, common, jo, fr, frLongest, picture, alone, unbuilt, rawLetters, olderLetters }));
         sqlite.close();
     `;
     const {
@@ -279,6 +283,7 @@ it('keeps the titles written as typed ahead of those found without their accents
         short,
         crowded,
         nothing,
+        common,
         jo,
         fr,
         frLongest,
@@ -325,7 +330,7 @@ it('keeps the titles written as typed ahead of those found without their accents
     // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): one query, through the index,
     // instead of a read of every title and then the index — with the title
     // written as typed still first, though it is stored last.
-    const once = { reads: 1, ordered: 1, everyTitle: 0 };
+    const once = { reads: 1, ordered: 1, everyTitle: 0, held: 1 };
     expect(precise).toEqual({
         titles: ['The Noel Diary', 'Mon Diàry'],
         ...once,
@@ -364,14 +369,26 @@ it('keeps the titles written as typed ahead of those found without their accents
     expect(short['la œu']).toEqual({ titles: ['La Noéuse'], ...once });
     // Too many titles to read them all: the typed pass, over those the index
     // gives, which stops at its places. No title in the index: none is read.
-    expect(crowded).toMatchObject({ reads: 1, ordered: 0, everyTitle: 0 });
+    // The index is read once for them (24 Dec 2026), not three times: looked
+    // at, counted, then read again by the pass.
+    expect(crowded).toMatchObject({
+        reads: 1,
+        ordered: 0,
+        everyTitle: 0,
+        held: 1,
+    });
     expect(crowded.titles).toHaveLength(50);
     expect(nothing).toEqual({
         titles: [],
         reads: 0,
         ordered: 0,
         everyTitle: 0,
+        held: 1,
     });
+    // As many, without a word of 3 letters: every title is read instead, which
+    // stops at its places at once.
+    expect(common).toMatchObject({ everyTitle: 1, held: 1 });
+    expect(common.titles).toHaveLength(50);
     // Idea 117: two letters find the names that start with them, the very
     // word first, and never by the label the cards do not show.
     // Two reads: the titles, then the whole rows of the places alone.
@@ -384,7 +401,13 @@ it('keeps the titles written as typed ahead of those found without their accents
     expect(frLongest).toBe(2);
     expect(picture).toEqual(['|4K| RELAX']);
     // One letter, on the way to « l'homme »: nothing is read.
-    expect(alone).toEqual({ titles: [], reads: 0, ordered: 0, everyTitle: 0 });
+    expect(alone).toEqual({
+        titles: [],
+        reads: 0,
+        ordered: 0,
+        everyTitle: 0,
+        held: 0,
+    });
     // An index that is not whole is not trusted: every title is read.
     expect(unbuilt).toEqual(['The Noel Diary']);
     expect(rawLetters).toEqual(['Le Cœur des hommes']);

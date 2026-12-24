@@ -1,4 +1,4 @@
-<div class="actor-view">
+<div #page class="actor-view">
     <!-- On a phone held upright the bar lies on the page's top; this pixel
          tells it when the portrait reaches its foot (`actor-view.phone.scss`). -->
     <div #barMark class="actor-view__bar-mark" aria-hidden="true"></div>
@@ -215,7 +215,7 @@
                         }"
                     />
                 </div>
-                <div class="actor-view__cards actor-view__cards--rail">
+                <div #rail class="actor-view__cards actor-view__cards--rail">
                     @for (card of iptvVisible(); track card.key) {
                         <ng-container
                             [ngTemplateOutlet]="cardView"

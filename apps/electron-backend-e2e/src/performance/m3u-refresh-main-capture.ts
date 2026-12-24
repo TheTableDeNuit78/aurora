@@ -533,7 +533,10 @@ export async function installMainCapture(
                     'performance.timeOrigin + performance.now()'
                 );
                 const after = nowEpochMs();
-                if (typeof renderer !== 'number' || !Number.isFinite(renderer)) {
+                if (
+                    typeof renderer !== 'number' ||
+                    !Number.isFinite(renderer)
+                ) {
                     continue;
                 }
                 const uncertaintyMs = (after - before) / 2;
@@ -726,7 +729,12 @@ export async function installMainCapture(
             message: JsonRecord
         ): 'database.worker' | 'playlist-refresh.worker' | null => {
             if (typeof message['operation'] === 'string') {
-                return 'database.worker';
+                // « Actualiser » writes the catalog in a worker of its own
+                // (`xtream-catalog-sync-apart.ts`). The bench measures the
+                // one the clicks wait for, which is told by two marks.
+                return message['operation'] === 'DB_SYNC_XTREAM_CATALOG_APART'
+                    ? null
+                    : 'database.worker';
             }
             const payload = message['payload'];
             return typeof payload === 'object' &&

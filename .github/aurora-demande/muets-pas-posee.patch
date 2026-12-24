@@ -1,9 +1,0 @@
-diff --git a/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts b/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
---- a/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
-+++ b/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
-@@ -15,4 +15,4 @@
- getElectronUserDataPath(); // E2E: creates <dir>/user-data, as before
- app.setPath('userData', profile.userData);
- keepSeenImages(app.commandLine, profile.userData);
--openPicturePlaces(app.commandLine);
-+void openPicturePlaces;

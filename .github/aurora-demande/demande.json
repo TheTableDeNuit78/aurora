@@ -1,88 +1,47 @@
 {
- "source": "98e62f6e4868800de67d574f394d866e1482e922",
+ "source": "a348ff085fbea01750c55f8fae26354555045455",
  "lots": [
   "commit",
-  "logos-muets.json",
-  "logos-muets-e2e.json"
+  "content-search-accents.sqlite.spec.ts",
+  "lot-lecture.json"
  ],
- "base": "b66c1824eb2a03c34ecc668261571894bb9e909b",
+ "base": "ea57f06f9a1bb118944caf8166a7be0d66851b13",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 1
-  }
- ],
- "fausses": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 2,
-   "id": "muets-ecran-sans",
-   "patch": "muets-pas-posee.patch",
-   "nom": "the logos of Direct come while two sites of logos stay silent",
-   "lieu": null
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 3,
-   "id": "muets-ecran-dix",
-   "patch": "muets-dix-places.patch",
-   "nom": "the logos of Direct come while two sites of logos stay silent",
-   "lieu": null
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
   ],
   "fausses": [
    {
-    "id": "muets-pas-posee",
+    "id": "lecture-trois-fois",
     "specs": [
-     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
     ],
-    "tombe": "lets 60 pictures come at once, alone",
+    "tombe": "keeps the titles written as typed ahead of those found without their accents, on SQLite",
     "dit": ""
    },
    {
-    "id": "muets-options-perdues",
+    "id": "lecture-coupee",
     "specs": [
-     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
     ],
-    "tombe": "lets 60 pictures come at once, after the features already given",
+    "tombe": "keeps the titles written as typed ahead of those found without their accents, on SQLite",
     "dit": ""
    },
    {
-    "id": "muets-limite-ecrasee",
+    "id": "lecture-courte-comme-longue",
     "specs": [
-     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
     ],
-    "tombe": "lets 60 pictures come at once, not over a limit already given",
-    "dit": ""
-   },
-   {
-    "id": "muets-dix-places",
-    "specs": [
-     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
-    ],
-    "tombe": "lets 60 pictures come at once, alone",
+    "tombe": "keeps the titles written as typed ahead of those found without their accents, on SQLite",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts",
-   "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts",
-   "apps/electron-backend/src/app/services/electron-profile-bootstrap.ts",
-   "apps/electron-backend/src/app/services/picture-places.ts"
+   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-held-titles.ts"
   ]
  }
 }

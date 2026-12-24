@@ -414,7 +414,7 @@ export class FirebaseBackupRunner {
                 clockOffsetMs: this.clock.offsetMs,
                 readMarks: this.deps.readMarks,
                 readItem: this.deps.readItem,
-                clearMark: this.deps.clearMark,
+                clearMarks: this.deps.clearMarks,
                 // 3R-FIREBASE-ENVOI-SANS-ECRASER: never over a newer change.
                 heard: this.listening,
                 onLocalError: (failure) =>

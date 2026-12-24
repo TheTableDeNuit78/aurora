@@ -1395,6 +1395,11 @@ export interface ElectronBridgeApi
         playlistId: string
     ) => Promise<{ live: number; movie: number; series: number }>;
     /**
+     * 5-FILMS-F3: the saved catalogs' revision, null while one may be
+     * changing. Optional: without it, no list is read ahead.
+     */
+    dbGetCatalogRevision?: () => Promise<number | null>;
+    /**
      * D798: per type, the keys (`titlesToldApartByCountry`) of a playlist's
      * films and series that a closing country tells apart, read in the
      * database worker as the grids list them. Optional: without it, the home

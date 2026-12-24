@@ -1,271 +1,184 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts b/apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts
-index d7e6b16d..d2097509 100644
---- a/apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts
-@@ -5,7 +5,6 @@ import {
-     closeElectronApp,
-     expect,
-     launchElectronApp,
--    openWorkspaceSection,
-     resetMockServers,
-     restPointerOffTheCards,
-     test,
-@@ -33,7 +32,7 @@ const POSTER_SVG =
-     '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450">' +
-     '<rect width="300" height="450" fill="#7a3b2e"/></svg>';
+diff --git a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+index 72e9a81a..e4c04dfd 100644
+--- a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+@@ -179,8 +179,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+         let reads = 0;
+         let ordered = 0;
+         let everyTitle = 0;
+-        // … and how often the titles the indexes hold are read.
+-        let held = 0;
+         // The rows of the longest read.
+         let longest = 0;
+         const prepare = sqlite.prepare.bind(sqlite);
+@@ -195,7 +193,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+             return statement;
+         };
+         const logQuery = (query) => {
+-            if (/SELECT rowid AS id FROM content_title_fts|SELECT id FROM content WHERE title >=/.test(query)) held += 1;
+             if (!query.includes('from "content"')) return;
+             reads += 1;
+             if (query.includes('order by')) ordered += 1;
+@@ -236,9 +233,9 @@ it('keeps the titles written as typed ahead of those found without their accents
+         const on = await search('noel');
+         filter.setFrenchContentOnlyFilter(false);
+         const counted = async (term) => {
+-            reads = ordered = everyTitle = held = 0;
++            reads = ordered = everyTitle = 0;
+             const titles = await search(term);
+-            return { titles, reads, ordered, everyTitle, held };
++            return { titles, reads, ordered, everyTitle };
+         };
+         const precise = await counted('diary');
+         const many = await counted('noel');
+@@ -251,7 +248,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+         sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'FR - Crowded ' || i, 'movie', '1700005000' FROM n");
+         const crowded = await counted('crowded');
+         const nothing = await counted('crowded diary');
+-        const common = await counted('fr c');
+         // Two letters: a whole word stored after 200 longer ones, and a label more titles have than are read.
+         const jo = await counted('jo');
+         longest = 0;
+@@ -270,7 +266,7 @@ it('keeps the titles written as typed ahead of those found without their accents
+         sqlite.exec("DROP VIEW content_title_folded; CREATE VIEW content_title_folded AS SELECT id, replace(title, 'ł', 'l') AS title FROM content");
+         rebuiltOn('content_title_folded');
+         const olderLetters = await search('cœur des hommes');
+-        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, short, crowded, nothing, common, jo, fr, frLongest, picture, alone, unbuilt, rawLetters, olderLetters }));
++        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, short, crowded, nothing, jo, fr, frLongest, picture, alone, unbuilt, rawLetters, olderLetters }));
+         sqlite.close();
+     `;
+     const {
+@@ -283,7 +279,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+         short,
+         crowded,
+         nothing,
+-        common,
+         jo,
+         fr,
+         frLongest,
+@@ -330,7 +325,7 @@ it('keeps the titles written as typed ahead of those found without their accents
+     // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): one query, through the index,
+     // instead of a read of every title and then the index — with the title
+     // written as typed still first, though it is stored last.
+-    const once = { reads: 1, ordered: 1, everyTitle: 0, held: 1 };
++    const once = { reads: 1, ordered: 1, everyTitle: 0 };
+     expect(precise).toEqual({
+         titles: ['The Noel Diary', 'Mon Diàry'],
+         ...once,
+@@ -369,26 +364,14 @@ it('keeps the titles written as typed ahead of those found without their accents
+     expect(short['la œu']).toEqual({ titles: ['La Noéuse'], ...once });
+     // Too many titles to read them all: the typed pass, over those the index
+     // gives, which stops at its places. No title in the index: none is read.
+-    // The index is read once for them (24 Dec 2026), not three times: looked
+-    // at, counted, then read again by the pass.
+-    expect(crowded).toMatchObject({
+-        reads: 1,
+-        ordered: 0,
+-        everyTitle: 0,
+-        held: 1,
+-    });
++    expect(crowded).toMatchObject({ reads: 1, ordered: 0, everyTitle: 0 });
+     expect(crowded.titles).toHaveLength(50);
+     expect(nothing).toEqual({
+         titles: [],
+         reads: 0,
+         ordered: 0,
+         everyTitle: 0,
+-        held: 1,
+     });
+-    // As many, without a word of 3 letters: every title is read instead, which
+-    // stops at its places at once.
+-    expect(common).toMatchObject({ everyTitle: 1, held: 1 });
+-    expect(common.titles).toHaveLength(50);
+     // Idea 117: two letters find the names that start with them, the very
+     // word first, and never by the label the cards do not show.
+     // Two reads: the titles, then the whole rows of the places alone.
+@@ -401,13 +384,7 @@ it('keeps the titles written as typed ahead of those found without their accents
+     expect(frLongest).toBe(2);
+     expect(picture).toEqual(['|4K| RELAX']);
+     // One letter, on the way to « l'homme »: nothing is read.
+-    expect(alone).toEqual({
+-        titles: [],
+-        reads: 0,
+-        ordered: 0,
+-        everyTitle: 0,
+-        held: 0,
+-    });
++    expect(alone).toEqual({ titles: [], reads: 0, ordered: 0, everyTitle: 0 });
+     // An index that is not whole is not trusted: every title is read.
+     expect(unbuilt).toEqual(['The Noel Diary']);
+     expect(rawLetters).toEqual(['Le Cœur des hommes']);
+diff --git a/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts b/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
+index 4f4a6d53..aa5ec253 100644
+--- a/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
++++ b/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
+@@ -20,8 +20,8 @@ import {
+  * « the », « ing »…
+  */
+ const FEW_TITLES = 2_500;
+-/** Beyond (« the », 23 466 titles), gathering them costs more than it saves. */
+-const MANY_TITLES = 10_000;
++/** Beyond (« 202 », 76 578 titles), gathering them costs more than it saves. */
++const MANY_TITLES = 25_000;
+ /** Sorts after every title that starts with what stands before it. */
+ const LAST_CHARACTER = '\u{10FFFF}';
  
--async function createDeadPosterPortal(logoOf?: (index: number) => string) {
-+async function createDeadPosterPortal() {
-     const state = { broken: [] as string[] };
-     let origin = '';
-     const server = createServer(async (request, response) => {
-@@ -69,24 +68,6 @@ async function createDeadPosterPortal(logoOf?: (index: number) => string) {
-                     );
-                 return;
-             }
--            if (action === 'get_live_streams' && logoOf) {
--                const items = await result.json();
--                response
--                    .writeHead(result.status, {
--                        'content-type': 'application/json',
--                    })
--                    .end(
--                        JSON.stringify(
--                            Array.isArray(items)
--                                ? items.map((item, index) => ({
--                                      ...item,
--                                      stream_icon: logoOf(index),
--                                  }))
--                                : items
--                        )
--                    );
--                return;
--            }
-             const payload = Buffer.from(await result.arrayBuffer());
-             response
-                 .writeHead(result.status, {
-@@ -124,31 +105,6 @@ async function createDeadPosterPortal(logoOf?: (index: number) => string) {
-     };
+@@ -105,12 +105,8 @@ function titlesHeldByIndexes(searchTerm: string): SQL | null {
+     );
  }
  
--/** A site of pictures of its own; a silent one takes the call and never answers. */
--async function createPictureSite(silent: boolean) {
--    const server = createServer((_request, response) => {
--        if (silent) return;
--        response
--            .writeHead(200, { 'content-type': 'image/svg+xml' })
--            .end(POSTER_SVG);
--    });
--    await new Promise<void>((resolve, reject) => {
--        server.once('error', reject);
--        server.listen(0, '127.0.0.1', resolve);
--    });
--    const address = server.address();
--    if (!address || typeof address === 'string')
--        throw new Error('Missing fixture port');
--    return {
--        origin: `http://127.0.0.1:${address.port}`,
--        close: () =>
--            new Promise<void>((resolve, reject) => {
--                server.close((error) => (error ? reject(error) : resolve()));
--                server.closeAllConnections();
--            }),
--    };
--}
+-/** `ids`: a JSON list. */
+-const isInList = (ids: string): SQL =>
+-    sql`${schema.content.id} IN (SELECT value FROM json_each(${ids}))`;
 -
- /** TMDB's answer, from `page.route()`; the addresses it was asked. */
- async function serveTmdb(page: Page): Promise<string[]> {
-     const asked: string[] = [];
-@@ -246,89 +202,3 @@ test('@electron @aurora a film card whose poster breaks under a TMDB file name d
-         await portal.close();
+ export const isOneOf = (ids: readonly number[]): SQL =>
+-    isInList(JSON.stringify(ids));
++    sql`${schema.content.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
+ 
+ /**
+  * The titles to ask a search's conditions of, instead of every title of the
+@@ -119,10 +115,6 @@ export const isOneOf = (ids: readonly number[]): SQL =>
+  * every title has to be read: nothing holds them all, too many, or an index
+  * that is not whole. A term of two letters: all of them, uncounted, for
+  * `searchContent` to rank.
+- *
+- * Read once, counted and given in one answer (24 Dec 2026): looked at, counted,
+- * then read again by the search, a very common start (« the l », « fr r »)
+- * cost more than reading every title.
+  */
+ export async function readHeldTitles(
+     db: AppDatabase,
+@@ -139,22 +131,19 @@ export async function readHeldTitles(
+         if (createShortTermRank(searchTerm)) {
+             return { few: true, condition: all };
+         }
+-        // A short start this common (« en a ») is soon found among every title.
+-        const most = getSearchWordPlans(searchTerm).some(
+-            buildHeldWordFtsMatchQuery
+-        )
+-            ? MANY_TITLES
+-            : FEW_TITLES;
++        const found = (await db.all(
++            sql`${titles} LIMIT ${FEW_TITLES + 1}`
++        )) as { id: number }[];
++        if (found.length <= FEW_TITLES) {
++            const ids = found.map(({ id }) => id);
++            return { few: true, count: ids.length, condition: isOneOf(ids) };
++        }
+         const [held] = (await db.all(
+-            sql`SELECT count(*) AS count, json_group_array(id) AS ids FROM (${titles} LIMIT ${most + 1})`
+-        )) as { count: number; ids: string }[];
+-        return held.count > most
++            sql`SELECT count(*) AS count FROM (${titles} LIMIT ${MANY_TITLES + 1})`
++        )) as { count: number }[];
++        return held.count > MANY_TITLES
+             ? null
+-            : {
+-                  few: held.count <= FEW_TITLES,
+-                  count: held.count,
+-                  condition: isInList(held.ids),
+-              };
++            : { few: false, count: held.count, condition: all };
+     } catch {
+         return null;
      }
- });
--
--// 5-LOGOS-SERVEUR-MUET-RETIENT-LES-AUTRES-F3: Chromium asks for 10 pictures at
--// once, 6 a site, and a site that no longer answers keeps its places. Two of
--// them held all ten: do the logos of the site that answers still come?
--test('@electron @aurora the logos of Direct come while two sites of logos stay silent', async ({
--    dataDir,
--    request,
--}) => {
--    test.setTimeout(150_000);
--    await resetMockServers(request, ['xtream']);
--    const sites = [
--        await createPictureSite(true),
--        await createPictureSite(true),
--        await createPictureSite(false),
--    ];
--    const alive = sites[2].origin;
--    const portal = await createDeadPosterPortal(
--        (index) => `${sites[index % 3].origin}/${index}.svg`
--    );
--    const app = await launchElectronApp(dataDir);
--    const page = app.mainWindow;
--    try {
--        await page.setViewportSize({ width: 1600, height: 900 });
--        await addXtreamPortal(page, {
--            name: 'Silent logos',
--            serverUrl: portal.origin,
--            username: 'user1',
--            password: 'pass1',
--        });
--        await waitForXtreamWorkspaceReady(page);
--        await openWorkspaceSection(page, 'Live TV');
--        const tiles = page.locator(
--            'app-grid-list.live-all-items-grid mat-card.grid-card--tile'
--        );
--        await expect(tiles.first()).toBeVisible({ timeout: 30_000 });
--        /** On screen now: how many logos of the live site, and how many drawn. */
--        const logos = () =>
--            tiles.evaluateAll((all, origin) => {
--                const shown = all
--                    .filter((tile) => {
--                        const { top, bottom } = tile.getBoundingClientRect();
--                        return bottom > 0 && top < innerHeight;
--                    })
--                    .flatMap((tile) => [
--                        ...tile.querySelectorAll<HTMLImageElement>(
--                            '.channel-tile-logo img'
--                        ),
--                    ]);
--                const wanted = shown.filter((img) =>
--                    img.src.startsWith(origin)
--                );
--                return {
--                    silent: shown.length - wanted.length,
--                    wanted: wanted.length,
--                    drawn: wanted.filter((img) => img.naturalWidth > 0).length,
--                };
--            }, alive);
--        const allCame = async (where: string) => {
--            const start = Date.now();
--            await expect
--                .poll(
--                    async () => {
--                        const { wanted, drawn } = await logos();
--                        return wanted > 0 && drawn === wanted;
--                    },
--                    { message: where, timeout: 8_000, intervals: [50] }
--                )
--                .toBe(true);
--            const seen = JSON.stringify(await logos());
--            console.log(`LOGOS ${where} ${seen} ${Date.now() - start} ms`);
--        };
--        await allCame('at the top');
--        expect((await logos()).silent).toBeGreaterThan(11);
--        // Further down, the logos were asked for before they were on screen.
--        await tiles.first().hover();
--        for (let turn = 0; turn < 8; turn++) {
--            await page.mouse.wheel(0, 400);
--            await page.waitForTimeout(100);
--        }
--        await allCame('further down');
--    } finally {
--        await closeElectronApp(app);
--        await portal.close();
--        await Promise.all(sites.map((site) => site.close()));
--    }
--});
-diff --git a/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts b/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts
-index 97b0d9ec..deb736ee 100644
---- a/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts
-+++ b/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts
-@@ -1,6 +1,5 @@
- const mockSetPath = jest.fn();
- const mockHasSwitch = jest.fn();
--const mockGetSwitchValue = jest.fn();
- const mockAppendSwitch = jest.fn();
- const mockStatfs = jest.fn();
- 
-@@ -13,7 +12,6 @@ jest.mock('electron', () => ({
-         setPath: (...args: unknown[]) => mockSetPath(...args),
-         commandLine: {
-             hasSwitch: (...args: unknown[]) => mockHasSwitch(...args),
--            getSwitchValue: (...args: unknown[]) => mockGetSwitchValue(...args),
-             appendSwitch: (...args: unknown[]) => mockAppendSwitch(...args),
-         },
-     },
-@@ -29,11 +27,6 @@ jest.mock('@iptvnator/shared/database', () => ({
- 
- /** What `statfsSync` says of a disk with that many GiB free. */
- const freeGiB = (gib: number) => ({ bavail: gib * 256 * 1024, bsize: 4096 });
--/** The values this launch gave to one switch, in order. */
--const given = (name: string) =>
--    mockAppendSwitch.mock.calls
--        .filter(([switchName]) => switchName === name)
--        .map(([, value]) => value);
- 
- describe('Electron profile bootstrap (Aurora)', () => {
-     const saved = {
-@@ -48,8 +41,6 @@ describe('Electron profile bootstrap (Aurora)', () => {
-         jest.resetModules();
-         jest.clearAllMocks();
-         mockHasSwitch.mockReturnValue(false);
--        // Electron's answer for a switch nobody gave.
--        mockGetSwitchValue.mockReturnValue('');
-         mockStatfs.mockReturnValue(freeGiB(400));
-         delete process.env.IPTVNATOR_DATA_DIR;
-         delete process.env.IPTVNATOR_E2E_DATA_DIR;
-@@ -81,7 +72,9 @@ describe('Electron profile bootstrap (Aurora)', () => {
-         await import('./electron-profile-bootstrap');
-         expect(mockStatfs).toHaveBeenCalledTimes(1);
-         expect(mockStatfs.mock.calls[0][0]).toBe(mockSetPath.mock.calls[0][1]);
--        expect(given('disk-cache-size')).toEqual(['1610612736']);
-+        expect(mockAppendSwitch.mock.calls).toEqual([
-+            ['disk-cache-size', '1610612736'],
-+        ]);
-     });
- 
-     it.each<[string, () => unknown]>([
-@@ -96,7 +89,7 @@ describe('Electron profile bootstrap (Aurora)', () => {
-         mockStatfs.mockImplementation(disk);
-         await import('./electron-profile-bootstrap');
-         expect(mockSetPath).toHaveBeenCalledTimes(1);
--        expect(given('disk-cache-size')).toEqual([]);
-+        expect(mockAppendSwitch).not.toHaveBeenCalled();
-     });
- 
-     it('keeps the size given on the command line', async () => {
-@@ -104,24 +97,6 @@ describe('Electron profile bootstrap (Aurora)', () => {
-             (name: string) => name === 'disk-cache-size'
-         );
-         await import('./electron-profile-bootstrap');
--        expect(given('disk-cache-size')).toEqual([]);
--    });
--
--    // 5-LOGOS-SERVEUR-MUET-RETIENT-LES-AUTRES-F3: that Chromium obeys it is
--    // seen in the real app (aurora-card-tmdb-twin.e2e.ts).
--    const PLACES =
--        'ThrottleDelayable:MaxDelayableRequests1/60/EffectiveConnectionType1/4G' +
--        '/MaxDelayableRequests2/60/EffectiveConnectionType2/Unknown';
--
--    it.each([
--        ['alone', '', [PLACES]],
--        ['after the features already given', 'A,B:c/1', [`A,B:c/1,${PLACES}`]],
--        ['not over a limit already given', 'ThrottleDelayable:x/1', []],
--    ])('lets 60 pictures come at once, %s', async (_how, before, expected) => {
--        mockGetSwitchValue.mockImplementation((name: string) =>
--            name === 'enable-features' ? before : ''
--        );
--        await import('./electron-profile-bootstrap');
--        expect(given('enable-features')).toEqual(expected);
-+        expect(mockAppendSwitch).not.toHaveBeenCalled();
-     });
- });
-diff --git a/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts b/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
-index 65d150e8..c867e5cc 100644
---- a/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
-+++ b/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
-@@ -4,7 +4,6 @@ import {
-     IPTVNATOR_DATA_DIR_ENV,
- } from '@iptvnator/shared/database';
- import { resolveAuroraProfile } from './aurora-profile';
--import { openPicturePlaces } from './picture-places';
- import { keepSeenImages } from './seen-images-cache';
- 
- // Aurora's own folders, before anything creates the data root.
-@@ -15,4 +14,3 @@ if (!process.env[IPTVNATOR_DATA_DIR_ENV]?.trim())
- getElectronUserDataPath(); // E2E: creates <dir>/user-data, as before
- app.setPath('userData', profile.userData);
- keepSeenImages(app.commandLine, profile.userData);
--openPicturePlaces(app.commandLine);

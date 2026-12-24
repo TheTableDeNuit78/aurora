@@ -1,0 +1,73 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts b/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
+--- a/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
++++ b/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
+@@ -20,8 +20,8 @@ import {
+  * « the », « ing »…
+  */
+ const FEW_TITLES = 2_500;
+-/** Beyond (« the », 23 466 titles), gathering them costs more than it saves. */
+-const MANY_TITLES = 10_000;
++/** Beyond (« 202 », 76 578 titles), gathering them costs more than it saves. */
++const MANY_TITLES = 25_000;
+ /** Sorts after every title that starts with what stands before it. */
+ const LAST_CHARACTER = '\u{10FFFF}';
+ 
+@@ -105,12 +105,8 @@ function titlesHeldByIndexes(searchTerm: string): SQL | null {
+     );
+ }
+ 
+-/** `ids`: a JSON list. */
+-const isInList = (ids: string): SQL =>
+-    sql`${schema.content.id} IN (SELECT value FROM json_each(${ids}))`;
+-
+ export const isOneOf = (ids: readonly number[]): SQL =>
+-    isInList(JSON.stringify(ids));
++    sql`${schema.content.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
+ 
+ /**
+  * The titles to ask a search's conditions of, instead of every title of the
+@@ -119,10 +115,6 @@ export const isOneOf = (ids: readonly number[]): SQL =>
+  * every title has to be read: nothing holds them all, too many, or an index
+  * that is not whole. A term of two letters: all of them, uncounted, for
+  * `searchContent` to rank.
+- *
+- * Read once, counted and given in one answer (24 Dec 2026): looked at, counted,
+- * then read again by the search, a very common start (« the l », « fr r »)
+- * cost more than reading every title.
+  */
+ export async function readHeldTitles(
+     db: AppDatabase,
+@@ -139,22 +131,19 @@ export async function readHeldTitles(
+         if (createShortTermRank(searchTerm)) {
+             return { few: true, condition: all };
+         }
+-        // A short start this common (« en a ») is soon found among every title.
+-        const most = getSearchWordPlans(searchTerm).some(
+-            buildHeldWordFtsMatchQuery
+-        )
+-            ? MANY_TITLES
+-            : FEW_TITLES;
++        const found = (await db.all(
++            sql`${titles} LIMIT ${FEW_TITLES + 1}`
++        )) as { id: number }[];
++        if (found.length <= FEW_TITLES) {
++            const ids = found.map(({ id }) => id);
++            return { few: true, count: ids.length, condition: isOneOf(ids) };
++        }
+         const [held] = (await db.all(
+-            sql`SELECT count(*) AS count, json_group_array(id) AS ids FROM (${titles} LIMIT ${most + 1})`
+-        )) as { count: number; ids: string }[];
+-        return held.count > most
++            sql`SELECT count(*) AS count FROM (${titles} LIMIT ${MANY_TITLES + 1})`
++        )) as { count: number }[];
++        return held.count > MANY_TITLES
+             ? null
+-            : {
+-                  few: held.count <= FEW_TITLES,
+-                  count: held.count,
+-                  condition: isInList(held.ids),
+-              };
++            : { few: false, count: held.count, condition: all };
+     } catch {
+         return null;
+     }
