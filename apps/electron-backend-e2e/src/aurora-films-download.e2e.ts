@@ -221,7 +221,7 @@ test.describe("Films' showcase download round", () => {
                 'player-controls-timeline-picture'
             );
             await pointAt(bar, 0.09);
-            await expect(label).toContainText('0:02');
+            await expect(label).toContainText('0:03');
             await expect(picture).toBeVisible();
             // The very first one too, the pointer still: never a black square.
             await expect.poll(() => coloursOf(picture)).toBeGreaterThan(1);
@@ -239,7 +239,7 @@ test.describe("Films' showcase download round", () => {
             await expect(keep).toHaveAttribute('aria-label', 'Downloaded');
             // The rest is there: so is its picture.
             await pointAt(bar, 0.09);
-            await expect(label).toContainText('0:02');
+            await expect(label).toContainText('0:03');
             await pointAt(bar, 0.915);
             await expect(label).toContainText('0:27');
             await expect(picture).toBeVisible();

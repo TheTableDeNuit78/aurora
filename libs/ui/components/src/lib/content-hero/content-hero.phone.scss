@@ -172,12 +172,19 @@
     // their name); the primary, and a word in the row, across it.
     .action-buttons {
         display: grid;
+        // Not centred: a name on two lines leaves every round on top.
+        align-items: stretch;
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 16px 4px;
 
         ::ng-deep > [data-variant='primary'],
         ::ng-deep > [role='status'] {
             grid-column: 1 / -1;
+        }
+
+        // A download's square has no name: it stays in the middle of its row.
+        ::ng-deep > app-detail-icon-button {
+            align-self: center;
         }
     }
 

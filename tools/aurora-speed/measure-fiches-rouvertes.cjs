@@ -15,6 +15,9 @@
 // la 2, que personne n'a encore demandée à TMDB. « imageTard » et « resumeTard » : quand sa première ligne a son image et son résumé. Le survol les demande
 // (5aa9e2f2b4) ; avant, il redemandait la 1, et les lignes restaient grises le temps que TMDB réponde : une seconde ici (fiches-rouvertes-tmdb.cjs).
 //   FICHES_ROUVERTES_SUITE=saison : ce geste seul, avec le témoin.
+// Et, en dernier, « film-annonce » (la 2, 24 déc. 2026, 5-BANDE-ANNONCE-DES-LE-SURVOL-F3) : la souris posée sur « Bande-annonce », puis le clic.
+// « contenu » : du clic à la vidéo qui joue, chez un faux YouTube aux temps fixes (fiches-rouvertes-annonce.cjs). L'app charge le lecteur dès le
+// survol ; avant, rien n'était demandé avant le clic.   FICHES_ROUVERTES_SUITE=annonce : ce geste seul, avec le témoin.
 // Le témoin : la page Général des Réglages (measure-lecteur.cjs), que rien de tout cela ne touche.
 //   SPEED_PROVIDER_PORT=<port> node measure-fiches-rouvertes.cjs <port de l'exe> <sortie.json> [--sans-animations]
 // Code 0 : mesuré ; 1 : un geste raté, dit.
@@ -35,12 +38,21 @@ const {
 } = require('./lecteur-dans-la-page.cjs');
 const { rouvrirDansLaPage } = require('./fiches-rouvertes-dans-la-page.cjs');
 const { DELAI, brancherTmdb } = require('./fiches-rouvertes-tmdb.cjs');
+const {
+    ORIGINE,
+    SURVOL,
+    annonceDansLaPage,
+    brancherYoutube,
+    jugerAnnonce,
+} = require('./fiches-rouvertes-annonce.cjs');
 
 const ACCUEIL = T('bar-brand');
 const CARTE = 'app-grid-list mat-card:not(.grid-card--tile)';
 const LECTEUR = 'app-web-player-view video';
 const FERMER = `.player-shell__actions button:has(${icone('close')})`;
 const LIRE = T('vod-primary-action');
+const ANNONCE = T('vod-trailer');
+const FERMER_ANNONCE = T('trailer-dialog-close');
 const EPISODE = T('episode-play-target');
 const REPRENDRE = T('series-quick-start');
 const RANGEE =
@@ -423,10 +435,48 @@ async function etapes(page, sortie, noter, garder, suite) {
         }
     };
 
-    // Un passage arrêté en route a pu le laisser muet : le même sert les trois.
-    await fournisseur('muet=0');
+    /** Un film neuf, dont le fournisseur dit la bande-annonce ; TMDB n'en connaît aucune, sinon la sienne passerait devant. */
+    const annonce = async (tour) => {
+        garder();
+        const geste = 'film-annonce';
+        const tmdb = await brancherTmdb(page, 0);
+        const youtube = await brancherYoutube(page);
+        await fournisseur('annonce=1');
+        try {
+            await aller(page, onglet('movies'), CARTE);
+            // Les gestes d'avant ont pris les quatre premiers films.
+            await aller(page, CARTE, ANNONCE, tour + 3);
+            await titreCalme(page);
+            await page.locator(ANNONCE).first().hover({ timeout: 10000 });
+            await pause(SURVOL);
+            const auSurvol = youtube.vu.demandees;
+            const r = jugerAnnonce(
+                await page.evaluate(annonceDansLaPage, {
+                    bouton: ANNONCE,
+                    origine: ORIGINE,
+                }),
+                auSurvol,
+                youtube.vu.demandees
+            );
+            noter({ ecran: geste, tour, ...r });
+            if (tour === 1 || r.erreur) await image(geste);
+            if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);
+            await page.locator(FERMER_ANNONCE).click({ timeout: 10000 });
+            await page
+                .locator('.trailer__frame')
+                .waitFor({ state: 'detached', timeout: 10000 });
+            await page.mouse.move(2, 2);
+        } finally {
+            await fournisseur('annonce=0');
+            await youtube.debrancher();
+            await tmdb.debrancher();
+        }
+    };
+
+    // Un passage arrêté en route a pu le laisser muet, ou avec une bande-annonce : le même sert les trois.
+    await fournisseur('muet=0&annonce=0');
     const seules = process.env.MESURE_MUETTES_SEULES === '1';
-    if (suite !== 'saison')
+    if (!suite)
         for (const tour of [1, 2]) {
             if (seules) await temoin(tour);
             for (const m of MUETTES) await muette(m, tour);
@@ -434,7 +484,7 @@ async function etapes(page, sortie, noter, garder, suite) {
     if (seules) return garder();
     for (const tour of [1, 2]) {
         await temoin(tour);
-        if (suite === 'saison') continue;
+        if (suite) continue;
         for (const [sorte, onglets, bouton] of [
             ['film', 'movies', LIRE],
             ['serie', 'series', EPISODE],
@@ -471,7 +521,9 @@ async function etapes(page, sortie, noter, garder, suite) {
             await rouvrir(`${sorte}-grille`, tour, CARTE, n, titre);
         }
     }
-    for (const tour of [1, 2]) await saisonSuivante(tour);
+    if (suite !== 'annonce')
+        for (const tour of [1, 2]) await saisonSuivante(tour);
+    if (suite !== 'saison') for (const tour of [1, 2]) await annonce(tour);
     garder();
 }
 
