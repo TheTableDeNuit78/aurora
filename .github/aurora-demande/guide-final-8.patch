@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+@@ -191,7 +191,7 @@
+                 this.renderedRange = range;
+                 // The CDK goes through ranges it never draws on its way to
+                 // another list: asked once it has it.
+-                if (!this.replacing) this.loadRenderedRange();
++                this.loadRenderedRange();
+             });
+         const element = viewport.elementRef.nativeElement;
+         viewport

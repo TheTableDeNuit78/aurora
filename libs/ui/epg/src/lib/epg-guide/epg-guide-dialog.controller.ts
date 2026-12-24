@@ -115,8 +115,8 @@ export class EpgGuideDialogController {
     }
 
     /** The row of the hit's channel; -1 when the guide does not show it. */
-    rowOf(hit: EpgGuideSearchHit): number {
-        return hit.channelId === null
+    rowOf(hit?: EpgGuideSearchHit | null): number {
+        return !hit || hit.channelId === null
             ? -1
             : this.host
                   .rows()

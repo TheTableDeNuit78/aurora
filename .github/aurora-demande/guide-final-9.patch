@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+@@ -139,8 +139,7 @@
+         const top = Math.max(0, Math.min(wanted, count * rowHeight - height));
+         this.replacing = true;
+         this.host.afterRender(() => {
+-            this.replacing = false;
+-            this.loadRenderedRange();
++            this.replacing = false;
+         });
+         element.scrollTop = top;
+         this.holdNearRows();

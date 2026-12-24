@@ -1,0 +1,1000 @@
+diff --git a/libs/ui/components/src/lib/check-list/after-the-image.ts b/libs/ui/components/src/lib/check-list/after-the-image.ts
+index 920c4c05a..fa3575d22 100644
+--- a/libs/ui/components/src/lib/check-list/after-the-image.ts
++++ b/libs/ui/components/src/lib/check-list/after-the-image.ts
+@@ -1,2 +1,22 @@
+-// `libs/ui/epg` reads it too, and cannot import this library (a loop).
+-export { afterTheImage } from '@iptvnator/pipes';
++/**
++ * Runs `run` once the image under way is drawn and the page is idle: a frame's
++ * own callback runs before it is drawn, the task after it once it is. What it
++ * returns calls it off.
++ */
++export function afterTheImage(view: Window, run: () => void): () => void {
++    let timer = 0;
++    let idle = 0;
++    const frame = view.requestAnimationFrame(() => {
++        timer = view.setTimeout(() => {
++            // Safari has none.
++            if (typeof view.requestIdleCallback === 'function') {
++                idle = view.requestIdleCallback(run, { timeout: 200 });
++            } else run();
++        });
++    });
++    return () => {
++        view.cancelAnimationFrame(frame);
++        view.clearTimeout(timer);
++        if (idle) view.cancelIdleCallback(idle);
++    };
++}
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.ts
+index c6ccfe9b9..61a3d18f2 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.ts
+@@ -114,23 +114,18 @@ export class EpgGuideDialogController {
+             ?.watch(channel, item.block.program, this.host.rows());
+     }
+ 
+-    /** The row of the hit's channel; -1 when the guide does not show it. */
+-    rowOf(hit?: EpgGuideSearchHit | null): number {
+-        return !hit || hit.channelId === null
+-            ? -1
+-            : this.host
+-                  .rows()
+-                  .findIndex((row) => searchHitMatchesRow(hit, row));
+-    }
+-
+     /**
+      * Open a search hit. When the host resolved the hit's row, focus and reveal
+      * it and label the dialog with that channel; an unresolved hit still opens,
+      * just without a channel.
+      */
+     openSearchResult(hit: EpgGuideSearchHit): void {
+-        const rowIndex = this.rowOf(hit);
+-        const channel = rowIndex < 0 ? null : this.host.rows()[rowIndex];
++        const rows = this.host.rows();
++        const rowIndex =
++            hit.channelId === null
++                ? -1
++                : rows.findIndex((row) => searchHitMatchesRow(hit, row));
++        const channel = rowIndex < 0 ? null : rows[rowIndex];
+         if (channel) {
+             this.host.focusRow(rowIndex);
+         }
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.ts
+index 97f9efab1..43abaa083 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.ts
+@@ -39,27 +39,6 @@ export interface EpgGuideKeyboardHost {
+     dismiss?(): boolean;
+ }
+ 
+-/**
+- * Whether a key aimed at `target` belongs to the guide. The listener is on
+- * the document, so anything focused elsewhere — the docked player, the
+- * header — keeps its own keys; only the guide's own subtree and an
+- * unfocused page are ours. `document.body` is the target right after the
+- * `G` shortcut opened the guide, and a synthetic event carries no target
+- * at all.
+- */
+-export function guideOwnsTarget(
+-    guide: HTMLElement,
+-    target: EventTarget | null
+-): boolean {
+-    if (target === null) return true;
+-    if (!(target instanceof Node)) return false;
+-    return (
+-        target === document.body ||
+-        target === document.documentElement ||
+-        guide.contains(target)
+-    );
+-}
+-
+ /**
+  * Controls the guide must not steal keys from: form fields, buttons, menu and
+  * listbox items, links and editable content — anywhere the browser or a
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+index cd208e847..3e960f36a 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+@@ -194,18 +194,6 @@ export class EpgGuideViewState {
+             : visible;
+     }
+ 
+-    /** C65 A (2): whether that row is there without the field's words. */
+-    showsWithoutWords(
+-        channels: readonly EpgGuideChannel[],
+-        isCovered: (channelId: string) => boolean,
+-        isIt: (channel: EpgGuideChannel) => boolean
+-    ): boolean {
+-        return (
+-            this.filter().trim() !== '' &&
+-            this.filterRows(channels, isCovered, false, '').some(isIt)
+-        );
+-    }
+-
+     stepDay(direction: EpgDateNavigationDirection): void {
+         this.dayKey.set(shiftEpgDateKey(this.dayKey(), direction));
+     }
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
+index b7d267e18..84c8d2543 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
+@@ -63,10 +63,7 @@ interface Harness {
+     ensureLoaded: jest.Mock;
+     setScrollLeft: jest.Mock;
+     setLaneWidth: jest.Mock;
+-    drawNearRows: jest.Mock;
+     scrollToIndex: jest.Mock;
+-    setRenderedRange: jest.Mock;
+-    spacer: HTMLElement;
+     checkViewportSize: jest.Mock;
+     scrollTo: jest.Mock;
+ }
+@@ -92,11 +89,7 @@ function harness(rowCount = 100): Harness {
+     Object.defineProperty(element, 'clientHeight', { value: 400 });
+     Object.defineProperty(element, 'scrollLeft', { value: 0, writable: true });
+     element.scrollTo = scrollTo as unknown as HTMLElement['scrollTo'];
+-    const spacer = document.createElement('div');
+-    spacer.className = 'cdk-virtual-scroll-spacer';
+-    element.append(spacer);
+     const scrollToIndex = jest.fn();
+-    const setRenderedRange = jest.fn();
+     const checkViewportSize = jest.fn();
+     const viewport = {
+         elementRef: { nativeElement: element },
+@@ -104,14 +97,11 @@ function harness(rowCount = 100): Harness {
+         elementScrolled: () => scrolled$.asObservable(),
+         measureScrollOffset: jest.fn(() => 0),
+         scrollToIndex,
+-        setRenderedRange,
+-        setRenderedContentOffset: jest.fn(),
+         checkViewportSize,
+     } as unknown as CdkVirtualScrollViewport;
+     const ensureLoaded = jest.fn();
+     const setScrollLeft = jest.fn();
+     const setLaneWidth = jest.fn();
+-    const drawNearRows = jest.fn();
+     const rows = channels(rowCount);
+     const guide = document.createElement('div');
+     const host: EpgGuideViewportHost = {
+@@ -122,12 +112,10 @@ function harness(rowCount = 100): Harness {
+         channelColumnPx: () => CHANNEL_COLUMN_PX,
+         blocksFor: () => [block(0, 100), block(2000, 300)],
+         activeRow: () => 40,
+-        arrivalRow: () => -1,
+-        openingLeftPx: () => null,
++        nowLeftPx: () => null,
+         ensureLoaded,
+         setScrollLeft,
+         setLaneWidth,
+-        drawNearRows,
+         afterRender: (callback) => callback(),
+     };
+     return {
+@@ -142,10 +130,7 @@ function harness(rowCount = 100): Harness {
+         ensureLoaded,
+         setScrollLeft,
+         setLaneWidth,
+-        drawNearRows,
+         scrollToIndex,
+-        setRenderedRange,
+-        spacer,
+         checkViewportSize,
+         scrollTo,
+     };
+@@ -316,22 +301,14 @@ describe('EpgGuideViewportController', () => {
+         }
+     });
+ 
+-    it('requests the screenful it opens on before the viewport reports a range', () => {
+-        const { controller, ensureLoaded, host } = harness();
++    it('requests the first screenful before the viewport reports a range', () => {
++        const { controller, ensureLoaded } = harness();
+         controller.loadRenderedRange();
+-        // 30 rows from the playing one (40, three above it), with the buffer
+-        // on both sides; those about to be on screen first.
+-        const asked = ensureLoaded.mock.calls[0][0];
+-        expect(asked).toHaveLength(30 + 2 * EPG_GUIDE_ROW_BUFFER);
+-        expect(asked[0].id).toBe('c37');
+-
+-        // Nothing plays: the top of the list, clamped.
+-        host.activeRow = () => -1;
+-        controller.loadRenderedRange();
+-        expect(ensureLoaded.mock.calls[1][0]).toHaveLength(
++        // 30 initial rows, extended by the buffer, clamped to the row count.
++        expect(ensureLoaded.mock.calls[0][0]).toHaveLength(
+             30 + EPG_GUIDE_ROW_BUFFER
+         );
+-        expect(ensureLoaded.mock.calls[1][0][0].id).toBe('c0');
++        expect(ensureLoaded.mock.calls[0][0][0].id).toBe('c0');
+     });
+ 
+     it('buffers the rendered range on both sides and clamps at the ends', () => {
+@@ -438,43 +415,21 @@ describe('EpgGuideViewportController', () => {
+ 
+     it('waits for the first rendered rows before the initial jump, once, and has them drawn where it lands', () => {
+         const test = harness();
+-        test.host.openingLeftPx = () => 900;
+-        const renders: Array<() => void> = [];
+-        const render = () => renders.splice(0).forEach((done) => done());
+-        test.host.afterRender = (callback) => renders.push(callback);
+-        const callback = jest.fn(() => test.controller.scrollToNow(900, false));
++        test.host.nowLeftPx = () => 900;
++        const callback = jest.fn();
+         TestBed.runInInjectionContext(() =>
+             test.controller.follow(test.destroyRef, callback)
+         );
+         TestBed.tick();
+-        const left = 900 - 800 / 3;
+-        expect(test.setScrollLeft.mock.calls).toEqual([[left]]);
+-
+-        // The rows too: row 40, three above it. Not before the CDK's first
+-        // render, which empties the height its spacer is given.
+-        expect(test.element.scrollTop).toBe(0);
+-        render();
+-        expect(test.spacer.style.height).toBe('6000px');
+-        expect(test.element.scrollTop).toBe(37 * 60);
+-        // Its event says nothing of the lane, still at midnight.
+-        test.scrolled$.next(new Event('scroll'));
+-        expect(test.setScrollLeft.mock.calls).toEqual([[left]]);
++        expect(test.setScrollLeft.mock.calls).toEqual([[900 - 800 / 3]]);
+ 
+         // The CDK reports an empty range before it has measured itself.
+         test.renderedRange$.next({ start: 0, end: 0 });
+-        render();
+         expect(callback).not.toHaveBeenCalled();
+ 
+-        test.renderedRange$.next({ start: 37, end: 44 });
+-        test.renderedRange$.next({ start: 38, end: 45 });
+-        render();
++        test.renderedRange$.next({ start: 0, end: 12 });
++        test.renderedRange$.next({ start: 4, end: 16 });
+         expect(callback).toHaveBeenCalledTimes(1);
+-        test.element.scrollLeft = 640;
+-        test.scrolled$.next(new Event('scroll'));
+-        expect(test.setScrollLeft).toHaveBeenLastCalledWith(640);
+-        // The rows around come after the image (epg-guide.component.spec.ts).
+-        expect(test.drawNearRows.mock.calls).toEqual([[false]]);
+-        test.destroy();
+     });
+ 
+     it('closes cleanly when the viewport completes without ever rendering rows', async () => {
+@@ -640,26 +595,10 @@ describe('EpgGuideViewportController after a scope switch', () => {
+         test.host.afterRender = (callback) => renders.push(callback);
+         test.element.scrollLeft = 1234;
+ 
+-        test.controller.watch(test.viewport, test.destroyRef);
+         test.controller.placeNewList();
+         expect(test.scrollTo).not.toHaveBeenCalled();
+-        // Drawn there at once, and only what is on screen (400px).
+-        expect(test.spacer.style.height).toBe('6000px');
+-        expect(test.element.scrollTop).toBe(2220);
+-        expect(test.setRenderedRange.mock.calls).toEqual([
+-            [{ start: 37, end: 44 }],
+-        ]);
+-        // On its way there the CDK draws nothing for a while: those rows'
+-        // programmes are asked for once, when they are there.
+-        test.renderedRange$.next({ start: 0, end: 0 });
+-        test.renderedRange$.next({ start: 37, end: 44 });
+-        expect(test.ensureLoaded).not.toHaveBeenCalled();
+ 
+         renders.forEach((render) => render());
+-        expect(test.ensureLoaded).toHaveBeenCalledTimes(1);
+-        expect(test.ensureLoaded.mock.calls[0][0]).toHaveLength(
+-            7 + 2 * EPG_GUIDE_ROW_BUFFER
+-        );
+         // Row 40, three rows of margin, 60px rows, as on opening.
+         expect(test.scrollTo).toHaveBeenCalledWith({
+             left: 1234,
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+index 765cbfb7b..bcc121098 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+@@ -2,7 +2,6 @@ import { ListRange } from '@angular/cdk/collections';
+ import { DestroyRef, effect, untracked } from '@angular/core';
+ import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
+ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+-import { afterTheImage } from '@iptvnator/pipes';
+ import { filter, Subscription, take } from 'rxjs';
+ import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
+ import { EpgGuideFocus } from './epg-guide-keyboard.controller';
+@@ -32,18 +31,13 @@ export interface EpgGuideViewportHost {
+     channelColumnPx(): number;
+     blocksFor(row: number): TimelineRenderBlock[];
+     activeRow(): number;
+-    /** The row of the programme it opens on; -1 when it opens on now. */
+-    arrivalRow(): number;
+-    /** The time it opens on (now, or that programme's), on the track; null
+-     * when the day shown is another. */
+-    openingLeftPx(): number | null;
++    /** « Now » on the track; null when the day shown is another. */
++    nowLeftPx(): number | null;
+     ensureLoaded(channels: readonly EpgGuideChannel[]): void;
+     /** Reports the viewport's horizontal offset; drives the ruler and now-line. */
+     setScrollLeft(left: number): void;
+     /** Reports the visible lane right of the channel column (C65 A (1)). */
+     setLaneWidth(px: number): void;
+-    /** Whether the rows around those on screen are drawn too. */
+-    drawNearRows(drawn: boolean): void;
+     /** Run `callback` after the next render (`afterNextRender`). */
+     afterRender(callback: () => void): void;
+ }
+@@ -59,12 +53,6 @@ export class EpgGuideViewportController {
+     private pendingFocus: Subscription | null = null;
+     /** Set once the lane shows a chosen time: jumped to now, or scrolled. */
+     private placed = false;
+-    /** Set while the rows have their place and the lane not yet its time. */
+-    private arriving = false;
+-    /** Set from another list chosen to its first render. */
+-    private replacing = false;
+-    /** Calls off the rows due around those on screen. */
+-    private nearRowsDue: (() => void) | null = null;
+ 
+     constructor(private readonly host: EpgGuideViewportHost) {}
+ 
+@@ -73,111 +61,18 @@ export class EpgGuideViewportController {
+      * its first rows are drawn. Call it in an injection context.
+      */
+     follow(destroyRef: DestroyRef, arrive: () => void): void {
+-        destroyRef.onDestroy(() => this.nearRowsDue?.());
+         effect(() => {
+             const viewport = this.host.viewport();
+             if (!viewport) return;
+             untracked(() => {
+                 this.watch(viewport, destroyRef);
+-                this.expectFirstRows(viewport.elementRef.nativeElement);
+-                const held = this.holdNearRows();
+                 this.whenRowsRendered(viewport, destroyRef, () =>
+-                    this.host.afterRender(() => {
+-                        arrive();
+-                        if (held) this.drawNearRowsAfterTheImage();
+-                    })
++                    this.host.afterRender(arrive)
+                 );
+             });
+         });
+     }
+ 
+-    /**
+-     * 5-DIRECT-F5: the CDK picks its first rows from the offset it reads a
+-     * microtask after its first render. Opened at the top, then scrolled to
+-     * the playing channel, the guide drew itself twice. Its spacer gets here
+-     * the height the CDK is about to give it, so that the offset holds; after
+-     * the render, which empties that height.
+-     */
+-    private expectFirstRows(element: HTMLElement): void {
+-        this.host.afterRender(() => {
+-            const top = this.openingTop();
+-            if (!top || !this.fitSpacer(element)) return;
+-            this.arriving = true;
+-            element.scrollTop = top;
+-        });
+-    }
+-
+-    /** The spacer as tall as the rows are now, before the CDK's next render. */
+-    private fitSpacer(element: HTMLElement): boolean {
+-        const spacer = element.querySelector<HTMLElement>(
+-            '.cdk-virtual-scroll-spacer'
+-        );
+-        if (!spacer) return false;
+-        const height = this.host.rows().length * this.host.rowHeightPx();
+-        spacer.style.height = `${height}px`;
+-        return true;
+-    }
+-
+-    /**
+-     * The rows just became others: a word typed, a scope chosen, the channel
+-     * of a search hit (`row`) brought back. Call it in the same task: drawn at
+-     * the old offset, then scrolled, the list drew itself twice.
+-     */
+-    showNewList(row = -1): void {
+-        const element = this.host.viewport()?.elementRef.nativeElement;
+-        if (element) this.openListAt(this.topShowing(row, element.scrollTop));
+-    }
+-
+-    private openListAt(wanted: number): void {
+-        const viewport = this.host.viewport();
+-        const element = viewport?.elementRef.nativeElement;
+-        const height = element?.clientHeight;
+-        if (!viewport || !element || !height) return;
+-        if (!this.fitSpacer(element)) return;
+-        const rowHeight = this.host.rowHeightPx();
+-        const count = this.host.rows().length;
+-        const top = Math.max(0, Math.min(wanted, count * rowHeight - height));
+-        this.replacing = true;
+-        this.host.afterRender(() => {
+-            this.replacing = false;
+-            this.loadRenderedRange();
+-        });
+-        element.scrollTop = top;
+-        this.holdNearRows();
+-        // The CDK keeps the rows it has as long as the new list is as long.
+-        const start = Math.floor(top / rowHeight);
+-        const end = Math.min(count, Math.ceil((top + height) / rowHeight));
+-        viewport.setRenderedRange({ start, end });
+-        viewport.setRenderedContentOffset(start * rowHeight);
+-        this.drawNearRowsAfterTheImage();
+-    }
+-
+-    /**
+-     * 5-DIRECT-F5: up to eighteen rows nobody sees were drawn with the first
+-     * image of a list; they come once it is there. A viewport that measures
+-     * nothing (jsdom) has only those: they stay.
+-     */
+-    private holdNearRows(): boolean {
+-        this.nearRowsDue?.();
+-        this.nearRowsDue = null;
+-        if (!this.screenHeight()) return false;
+-        this.host.drawNearRows(false);
+-        return true;
+-    }
+-
+-    private drawNearRowsAfterTheImage(): void {
+-        const element = this.host.viewport()?.elementRef.nativeElement;
+-        const view = element?.ownerDocument.defaultView;
+-        if (!view) return;
+-        this.nearRowsDue = afterTheImage(view, () =>
+-            this.host.drawNearRows(true)
+-        );
+-    }
+-
+-    private screenHeight(): number {
+-        return this.host.viewport()?.elementRef.nativeElement.clientHeight ?? 0;
+-    }
+-
+     /**
+      * Reload as the viewport renders new rows, mirror its horizontal offset and
+      * re-measure it when the host resizes — all until the host is destroyed.
+@@ -189,17 +84,13 @@ export class EpgGuideViewportController {
+             .pipe(takeUntilDestroyed(destroyRef))
+             .subscribe((range) => {
+                 this.renderedRange = range;
+-                // The CDK goes through ranges it never draws on its way to
+-                // another list: asked once it has it.
+-                if (!this.replacing) this.loadRenderedRange();
++                this.loadRenderedRange();
+             });
+         const element = viewport.elementRef.nativeElement;
+         viewport
+             .elementScrolled()
+             .pipe(takeUntilDestroyed(destroyRef))
+             .subscribe(() => {
+-                // The rows' own place: the lane is still at midnight.
+-                if (this.arriving) return;
+                 this.placed = true;
+                 this.host.setScrollLeft(element.scrollLeft);
+             });
+@@ -213,7 +104,7 @@ export class EpgGuideViewportController {
+      * look where `arrive` is about to scroll, instead of drawing midnight.
+      */
+     private expectNow(element: HTMLElement): void {
+-        const now = this.host.openingLeftPx();
++        const now = this.host.nowLeftPx();
+         const column = this.host.channelColumnPx();
+         if (now === null || element.clientWidth <= column) return;
+         this.host.setScrollLeft(
+@@ -279,15 +170,14 @@ export class EpgGuideViewportController {
+     /**
+      * Request programmes for the rendered rows plus a buffer. Before the
+      * viewport has measured itself (it reports nothing in a zero-sized host,
+-     * e.g. jsdom) the screenful it opens on is requested instead, so the guide
+-     * is never blank waiting for a range that will not arrive.
++     * e.g. jsdom) the first screenful is requested instead, so the guide is
++     * never blank waiting for a range that will not arrive.
+      */
+     loadRenderedRange(): void {
+         const rows = this.host.rows();
+-        const opensOn = Math.floor(this.openingTop() / this.host.rowHeightPx());
+         const range = this.renderedRange ?? {
+-            start: opensOn,
+-            end: Math.min(rows.length, opensOn + INITIAL_LOAD_ROWS),
++            start: 0,
++            end: Math.min(rows.length, INITIAL_LOAD_ROWS),
+         };
+         const start = Math.max(0, range.start - EPG_GUIDE_ROW_BUFFER);
+         const end = Math.min(rows.length, range.end + EPG_GUIDE_ROW_BUFFER);
+@@ -309,10 +199,7 @@ export class EpgGuideViewportController {
+         const height = viewport?.elementRef.nativeElement.clientHeight ?? 0;
+         if (!viewport || height <= 0) return asked;
+         const rowHeight = this.host.rowHeightPx();
+-        // Before its first rows, where it is about to open.
+-        const top = this.renderedRange
+-            ? viewport.measureScrollOffset('top')
+-            : this.openingTop();
++        const top = viewport.measureScrollOffset('top');
+         const first = Math.floor(top / rowHeight) - start;
+         const last = Math.ceil((top + height) / rowHeight) - start;
+         // Nothing above them, or none of them asked: the order is right.
+@@ -351,7 +238,6 @@ export class EpgGuideViewportController {
+ 
+     /** Put the now-line into view, and the playing channel's row with it. */
+     scrollToNow(nowLeftPx: number | null, animate: boolean): void {
+-        this.arriving = false;
+         const viewport = this.host.viewport();
+         if (!viewport || nowLeftPx === null) {
+             return;
+@@ -381,7 +267,6 @@ export class EpgGuideViewportController {
+      * after the next render, where the CDK sizes the new list.
+      */
+     placeNewList(): void {
+-        this.openListAt(this.activeRowTop() ?? 0);
+         this.host.afterRender(() => {
+             const element = this.host.viewport()?.elementRef.nativeElement;
+             if (!element) return;
+@@ -393,24 +278,6 @@ export class EpgGuideViewportController {
+         });
+     }
+ 
+-    /** Where the guide opens: on the playing channel, or on the programme
+-     * asked for when that leaves its row off screen. */
+-    private openingTop(): number {
+-        return this.topShowing(
+-            this.host.arrivalRow(),
+-            this.activeRowTop() ?? 0
+-        );
+-    }
+-
+-    /** `top` when `row` is on screen there, else where the focus shows it. */
+-    private topShowing(row: number, top: number): number {
+-        const rowHeight = this.host.rowHeightPx();
+-        return row >= 0 &&
+-            guideRowNeedsReveal(row, rowHeight, top, this.screenHeight())
+-            ? Math.max(0, row - FOCUS_ROW_MARGIN) * rowHeight
+-            : top;
+-    }
+-
+     /**
+      * The fixed-size strategy's `scrollToIndex` offset for the playing row,
+      * applied in the same call as the horizontal one (see `scrollElementTo`);
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html
+index a8562eeb3..97609dbc5 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html
+@@ -150,8 +150,8 @@
+         [attr.aria-label]="'EPG.GUIDE.TITLE' | translate"
+         [attr.aria-rowcount]="rows().length"
+         [itemSize]="rowHeightPx()"
+-        [minBufferPx]="nearRows() ? rowHeightPx() * 6 : 0"
+-        [maxBufferPx]="nearRows() ? rowHeightPx() * 12 : 0"
++        [minBufferPx]="rowHeightPx() * 6"
++        [maxBufferPx]="rowHeightPx() * 12"
+     >
+         <app-epg-guide-row
+             *cdkVirtualFor="
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts
+index 6db7f0a82..5a768890d 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts
+@@ -1,4 +1,3 @@
+-import type { ListRange } from '@angular/cdk/collections';
+ import { readFileSync } from 'node:fs';
+ import { resolve } from 'node:path';
+ import { registerLocaleData } from '@angular/common';
+@@ -11,22 +10,13 @@ import { By } from '@angular/platform-browser';
+ import { SettingsStore } from '@iptvnator/services';
+ import { EpgProgram } from '@iptvnator/shared/interfaces';
+ import { TranslateService } from '@ngx-translate/core';
+-import { Observable, of } from 'rxjs';
++import { Observable, of, Subject } from 'rxjs';
+ import type {
+     EpgItemDialogAction,
+     EpgItemDialogData,
+ } from '../epg-item-description/epg-item-description.component';
+ import { EpgProgrammeDialogService } from '../epg-programme-dialog.service';
+ import { EpgGuideComponent } from './epg-guide.component';
+-import {
+-    channel,
+-    keydown,
+-    nowProgram,
+-    pastTheImage,
+-    settle,
+-    tomorrowNoon,
+-    untranslated,
+-} from './epg-guide.component.spec-fixtures';
+ import { EpgGuideSheetService } from './epg-guide-sheet.service';
+ import {
+     EPG_GUIDE_DENSITY_KEY,
+@@ -42,6 +32,41 @@ import {
+     EpgGuideSource,
+ } from './epg-guide-source';
+ 
++function channel(
++    id: string,
++    epgKey: string | null = id,
++    number = 1
++): EpgGuideChannel {
++    return { id, number, name: `Channel ${id}`, logoUrl: null, epgKey };
++}
++
++function nowProgram(channelId: string): EpgProgram {
++    const start = new Date(Date.now() - 10 * 60_000);
++    const stop = new Date(Date.now() + 20 * 60_000);
++    return {
++        start: start.toISOString(),
++        stop: stop.toISOString(),
++        channel: channelId,
++        title: `${channelId} now`,
++        desc: null,
++        category: null,
++    };
++}
++
++function keydown(key: string, target?: EventTarget): KeyboardEvent {
++    const event = new KeyboardEvent('keydown', { key, cancelable: true });
++    if (target) {
++        Object.defineProperty(event, 'target', { value: target });
++    }
++    return event;
++}
++
++async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
++    fixture.detectChanges();
++    await fixture.whenStable();
++    fixture.detectChanges();
++}
++
+ describe('EpgGuideComponent', () => {
+     let fixture: ComponentFixture<EpgGuideComponent>;
+     let component: EpgGuideComponent;
+@@ -113,7 +138,19 @@ describe('EpgGuideComponent', () => {
+                 },
+                 {
+                     provide: TranslateService,
+-                    useValue: untranslated(),
++                    useValue: {
++                        currentLang: 'en',
++                        defaultLang: 'en',
++                        // Plain subjects: `TranslatePipe` reads `event.lang`
++                        // off every emission, so a replayed `null` would throw
++                        // inside its subscriber on the first render.
++                        onLangChange: new Subject(),
++                        onTranslationChange: new Subject(),
++                        onDefaultLangChange: new Subject(),
++                        instant: (key: string) => key,
++                        get: (key: string) => of(key),
++                        stream: (key: string) => of(key),
++                    },
+                 },
+             ],
+         });
+@@ -615,111 +652,6 @@ describe('EpgGuideComponent', () => {
+         }
+     });
+ 
+-    // 5-DIRECT-F5: opened at the top, then scrolled to the playing channel (or
+-    // to the programme asked for), the guide drew itself twice, and eighteen
+-    // rows nobody sees each time; another list too.
+-    it('draws a list once, where it is about to be: the rows on screen, then the ones near them after the image', async () => {
+-        const height = jest
+-            .spyOn(Element.prototype, 'clientHeight', 'get')
+-            .mockImplementation(function (this: Element) {
+-                return this.matches('cdk-virtual-scroll-viewport') ? 510 : 0;
+-            });
+-        try {
+-            channels.set(
+-                Array.from({ length: 100 }, (_unused, index) =>
+-                    channel(`c${index}`, `c${index}`, index + 1)
+-                )
+-            );
+-            activeChannelId.set('c60');
+-            const opened = TestBed.createComponent(EpgGuideComponent);
+-            const guide = opened.componentInstance;
+-            expect(guide.rowHeightPx()).toBe(51);
+-            opened.detectChanges();
+-            const drawn: ListRange[] = [];
+-            guide
+-                .viewport()
+-                ?.renderedRangeStream.subscribe((range) => drawn.push(range));
+-            await pastTheImage(opened);
+-            // Ten rows of 51 px in 510, from three above the playing one.
+-            expect(drawn).toEqual([
+-                { start: 57, end: 67 },
+-                { start: 45, end: 73 },
+-            ]);
+-
+-            // A hit whose channel the words hide, in one render.
+-            const rowsDrawn = (): number[] =>
+-                Array.from(
+-                    (opened.nativeElement as HTMLElement).querySelectorAll(
+-                        'app-epg-guide-row'
+-                    ),
+-                    (row) => Number(row.getAttribute('aria-rowindex'))
+-                );
+-            const tenFrom = (first: number) =>
+-                Array.from({ length: 10 }, (_unused, index) => first + index);
+-            const loadPrograms = jest.spyOn(
+-                TestBed.inject(EPG_GUIDE_SOURCE),
+-                'loadPrograms'
+-            );
+-            const asked = () =>
+-                loadPrograms.mock.calls.flatMap(([window]) => window.channels);
+-            guide.setFilter('no such channel');
+-            await pastTheImage(opened);
+-            expect(rowsDrawn()).toEqual([]);
+-            loadPrograms.mockClear();
+-            guide.openSearchResult({
+-                channelId: 'c90',
+-                program: nowProgram('c90'),
+-            });
+-            expect(dialogOpen).toHaveBeenCalledTimes(1);
+-            opened.detectChanges();
+-            expect(rowsDrawn()).toEqual(tenFrom(89));
+-            expect(guide.focus()).toEqual({ row: 90, block: null });
+-            // Its neighbours' programmes, not those of the top of the list.
+-            expect(asked().length).toBeGreaterThan(0);
+-            expect(asked().filter(({ number }) => number < 79)).toEqual([]);
+-
+-            // Eleven channels keep these words: the last ten are on screen.
+-            guide.setFilter('channel c1');
+-            opened.detectChanges();
+-            expect(rowsDrawn()).toEqual(tenFrom(2));
+-            opened.destroy();
+-
+-            // Idea 57: its row and its day at once, nothing asked for today.
+-            loadPrograms.mockClear();
+-            const arrived = TestBed.createComponent(EpgGuideComponent);
+-            arrived.componentRef.setInput('arrival', {
+-                channelId: 'c80',
+-                program: tomorrowNoon('c80'),
+-            });
+-            arrived.detectChanges();
+-            const viewport = arrived.componentInstance.viewport();
+-            const element = viewport?.elementRef.nativeElement as HTMLElement;
+-            // jsdom has no scrollTo.
+-            element.scrollTo = ((to: ScrollToOptions) => {
+-                element.scrollTop = to.top ?? element.scrollTop;
+-                element.scrollLeft = to.left ?? element.scrollLeft;
+-            }) as HTMLElement['scrollTo'];
+-            const opens: ListRange[] = [];
+-            viewport?.renderedRangeStream.subscribe((range) =>
+-                opens.push(range)
+-            );
+-            await pastTheImage(arrived);
+-            expect(opens).toEqual([
+-                { start: 78, end: 88 },
+-                { start: 66, end: 94 },
+-            ]);
+-            expect(element.scrollTop).toBe(78 * 51);
+-            expect(
+-                loadPrograms.mock.calls.filter(
+-                    ([{ fromMs }]) => fromMs < Date.now()
+-                )
+-            ).toEqual([]);
+-            arrived.destroy();
+-        } finally {
+-            height.mockRestore();
+-        }
+-    });
+-
+     it('places the new list once when the scope changes, not the offset of the old one', () => {
+         // Found on 19 Nov 2026 at 20:36: from « News » to « All channels »,
+         // the guide kept the old list's vertical offset and showed channels
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+index 8993225e3..b124643e4 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+@@ -17,9 +17,7 @@ import {
+     Injector,
+     input,
+     OnDestroy,
+-    OnInit,
+     output,
+-    signal,
+     untracked,
+     viewChild,
+ } from '@angular/core';
+@@ -37,10 +35,7 @@ import {
+     searchHitMatchesRow,
+ } from './epg-guide-dialog.controller';
+ import { EpgGuideFocusController } from './epg-guide-focus.controller';
+-import {
+-    EpgGuideKeyboardController,
+-    guideOwnsTarget,
+-} from './epg-guide-keyboard.controller';
++import { EpgGuideKeyboardController } from './epg-guide-keyboard.controller';
+ import {
+     EPG_GUIDE_CHANNEL_COLUMN_PX,
+     EpgGuideDensity,
+@@ -85,7 +80,7 @@ import { EpgGuideViewportController } from './epg-guide-viewport.controller';
+     styleUrl: './epg-guide.component.scss',
+     changeDetection: ChangeDetectionStrategy.OnPush,
+ })
+-export class EpgGuideComponent implements OnInit, OnDestroy {
++export class EpgGuideComponent implements OnDestroy {
+     private readonly source = inject(EPG_GUIDE_SOURCE);
+     private readonly programsService = inject(EpgGuideProgramsService);
+     private readonly settingsStore = inject(SettingsStore);
+@@ -124,8 +119,6 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
+     readonly onlyWithEpg = this.view.onlyWithEpg;
+     readonly filter = this.view.filter;
+     readonly rowHeightPx = this.view.rowHeightPx;
+-    /** The rows around those on screen: drawn once the first image is there. */
+-    readonly nearRows = signal(true);
+ 
+     private readonly languageTick = injectTranslationTick();
+     readonly currentLocale = computed(() => {
+@@ -180,8 +173,7 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
+         blockCount: (row) => this.blocksFor(row).length,
+         activeRow: () => this.activeRowIndex(),
+         isBlocked: () => this.dialog.openDialogs.length > 0,
+-        isOwnedTarget: (target) =>
+-            guideOwnsTarget(this.hostElement.nativeElement, target),
++        isOwnedTarget: (target) => this.ownsTarget(target),
+         play: (row) => this.commitRow(this.rows()[row]),
+         details: (row, block) =>
+             this.openDetails(this.rows()[row], this.blocksFor(row)[block]),
+@@ -212,13 +204,11 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
+         channelColumnPx: () => this.channelColumnPx,
+         blocksFor: (row) => this.blocksFor(row),
+         activeRow: () => this.activeRowIndex(),
+-        arrivalRow: () => this.dialogs.rowOf(this.arrival()),
+-        openingLeftPx: () => this.openingLeftPx(),
++        nowLeftPx: () => this.view.nowLeftPx(),
+         ensureLoaded: (channels) => this.programsService.ensureLoaded(channels),
+         setScrollLeft: (left) => this.view.scrollLeft.set(left),
+         setLaneWidth: (px) =>
+             this.changeZoom(() => this.view.laneWidthPx.set(px)),
+-        drawNearRows: (drawn) => this.nearRows.set(drawn),
+         afterRender: (callback) => this.afterNextGuideRender(callback),
+     });
+ 
+@@ -291,11 +281,6 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
+         this.changeDetector.markForCheck();
+     }
+ 
+-    /** The day it opens on, before its first render asks for programmes. */
+-    ngOnInit(): void {
+-        if (this.arrival()) this.openingLeftPx();
+-    }
+-
+     ngOnDestroy(): void {
+         this.dialogs.close();
+         this.view.destroy();
+@@ -354,18 +339,13 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
+     private arrive(): void {
+         const hit = this.arrival();
+         if (!hit) return this.jumpNow(false);
+-        this.viewportController.scrollToNow(this.openingLeftPx(), false);
++        this.viewportController.scrollToNow(
++            this.view.goToProgramme(hit.program, this.offsetMinutes()),
++            false
++        );
+         this.dialogs.openSearchResult(hit);
+     }
+ 
+-    /** Where the lane opens: on the programme asked for, its day, else on now. */
+-    private openingLeftPx(): number | null {
+-        const hit = this.arrival();
+-        return hit
+-            ? this.view.goToProgramme(hit.program, this.offsetMinutes())
+-            : this.view.nowLeftPx();
+-    }
+-
+     setScope(scopeId: string): void {
+         this.source.setScope(scopeId);
+         this.focus.set(null);
+@@ -381,7 +361,6 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
+     setOnlyWithEpg(value: boolean): void {
+         this.view.onlyWithEpg.set(value);
+         this.programsService.setCoverageRequested(value);
+-        this.viewportController.showNewList();
+     }
+ 
+     setDensity(value: EpgGuideDensity): void {
+@@ -408,11 +387,7 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
+      * row's new index, or drops it when the filter hid that channel.
+      */
+     setFilter(value: string): void {
+-        const { length } = this.rows();
+         this.view.filter.set(value);
+-        // A letter more that hides no channel: the rows stay.
+-        if (this.rows().length !== length)
+-            this.viewportController.showNewList();
+     }
+ 
+     onSearchQueryChange(query: string): void {
+@@ -422,33 +397,37 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
+     /**
+      * C65 A (2): the one field's words filter the channels too, so they often
+      * hide the very channel a hit belongs to. Then the field empties first —
+-     * the list comes back at that row — and the hit opens with it, focused; a
+-     * channel the words do not hide is left as it is.
++     * the row comes back — and the hit opens once it is rendered, focused and
++     * revealed as before; a channel the words do not hide is left as it is.
+      */
+     openSearchResult(hit: EpgGuideSearchHit): void {
+-        if (this.hiddenByField(hit)) this.clearField(hit);
++        if (this.hiddenByField(hit)) {
++            this.clearField();
++            this.afterNextGuideRender(() => this.dialogs.openSearchResult(hit));
++            return;
++        }
+         this.dialogs.openSearchResult(hit);
+     }
+ 
+-    /**
+-     * C65 A (2): the one field holds both words — empty them together. The
+-     * whole list opens on the channel of `hit`, when there is one.
+-     */
+-    clearField(hit?: EpgGuideSearchHit): void {
+-        this.view.filter.set('');
++    /** C65 A (2): the one field holds both words — empty them together. */
++    clearField(): void {
++        this.setFilter('');
+         this.search.setQuery('');
+-        this.viewportController.showNewList(this.dialogs.rowOf(hit));
+     }
+ 
+     private hiddenByField(hit: EpgGuideSearchHit): boolean {
++        if (hit.channelId === null || !this.filter().trim()) return false;
++        const owns = (row: EpgGuideChannel) => searchHitMatchesRow(hit, row);
+         return (
+-            hit.channelId !== null &&
+-            this.dialogs.rowOf(hit) < 0 &&
+-            this.view.showsWithoutWords(
+-                this.source.channels(),
+-                (channelId) => this.programsService.isCovered(channelId),
+-                (row) => searchHitMatchesRow(hit, row)
+-            )
++            !this.rows().some(owns) &&
++            this.view
++                .filterRows(
++                    this.source.channels(),
++                    (channelId) => this.programsService.isCovered(channelId),
++                    false,
++                    ''
++                )
++                .some(owns)
+         );
+     }
+ 
+@@ -489,6 +468,24 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
+         this.rowActivation.pointerCommit(channel);
+     }
+ 
++    /**
++     * Whether a key aimed at `target` belongs to the guide. The listener is on
++     * the document, so anything focused elsewhere — the docked player, the
++     * header — keeps its own keys; only the guide's own subtree and an
++     * unfocused page are ours. `document.body` is the target right after the
++     * `G` shortcut opened the guide, and a synthetic event carries no target
++     * at all.
++     */
++    private ownsTarget(target: EventTarget | null): boolean {
++        if (target === null) return true;
++        if (!(target instanceof Node)) return false;
++        return (
++            target === document.body ||
++            target === document.documentElement ||
++            this.hostElement.nativeElement.contains(target)
++        );
++    }
++
+     private revealRow(rowIndex: number): void {
+         this.focus.set({ row: rowIndex, block: null });
+         this.viewportController.revealFocus(this.focus());
+diff --git a/libs/ui/epg/tsconfig.lib.json b/libs/ui/epg/tsconfig.lib.json
+index 83ed32cf4..03dbd1884 100644
+--- a/libs/ui/epg/tsconfig.lib.json
++++ b/libs/ui/epg/tsconfig.lib.json
+@@ -8,9 +8,5 @@
+         "types": []
+     },
+     "include": ["src/**/*.ts"],
+-    "exclude": [
+-        "src/**/*.spec.ts",
+-        "src/**/*.test.ts",
+-        "src/**/*.spec-fixtures.ts"
+-    ]
++    "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts"]
+ }
+diff --git a/libs/ui/pipes/src/index.ts b/libs/ui/pipes/src/index.ts
+index fc4e3ba6b..dc356dee0 100644
+--- a/libs/ui/pipes/src/index.ts
++++ b/libs/ui/pipes/src/index.ts
+@@ -1,4 +1,3 @@
+-export * from './lib/after-the-image';
+ export * from './lib/count-format.util';
+ export * from './lib/date-format.util';
+ export * from './lib/logo-loaded.directive';

@@ -48,9 +48,6 @@ export interface EpgGuideViewportHost {
     afterRender(callback: () => void): void;
 }
 
-/** LA MESURE SEULE : 0 l'app d'avant, 1 la place, 2 la place et le tampon. */
-export const essai = (): number => (globalThis as { __f5?: number }).__f5 ?? 2;
-
 /**
  * Scrolling and lazy loading for the guide's virtual viewport: which rows the
  * programme cache is asked about, where "now" and the keyboard focus are
@@ -102,7 +99,6 @@ export class EpgGuideViewportController {
      * the render, which empties that height.
      */
     private expectFirstRows(element: HTMLElement): void {
-        if (essai() < 1) return;
         this.host.afterRender(() => {
             const top = this.openingTop();
             if (!top || !this.fitSpacer(element)) return;
@@ -136,7 +132,7 @@ export class EpgGuideViewportController {
         const viewport = this.host.viewport();
         const element = viewport?.elementRef.nativeElement;
         const height = element?.clientHeight;
-        if (essai() < 1 || !viewport || !element || !height) return;
+        if (!viewport || !element || !height) return;
         if (!this.fitSpacer(element)) return;
         const rowHeight = this.host.rowHeightPx();
         const count = this.host.rows().length;
@@ -147,7 +143,7 @@ export class EpgGuideViewportController {
             this.loadRenderedRange();
         });
         element.scrollTop = top;
-        if (!this.holdNearRows()) return;
+        this.holdNearRows();
         // The CDK keeps the rows it has as long as the new list is as long.
         const start = Math.floor(top / rowHeight);
         const end = Math.min(count, Math.ceil((top + height) / rowHeight));
@@ -164,7 +160,7 @@ export class EpgGuideViewportController {
     private holdNearRows(): boolean {
         this.nearRowsDue?.();
         this.nearRowsDue = null;
-        if (essai() < 2 || !this.screenHeight()) return false;
+        if (!this.screenHeight()) return false;
         this.host.drawNearRows(false);
         return true;
     }
@@ -288,10 +284,7 @@ export class EpgGuideViewportController {
      */
     loadRenderedRange(): void {
         const rows = this.host.rows();
-        const opensOn =
-            essai() < 1
-                ? 0
-                : Math.floor(this.openingTop() / this.host.rowHeightPx());
+        const opensOn = Math.floor(this.openingTop() / this.host.rowHeightPx());
         const range = this.renderedRange ?? {
             start: opensOn,
             end: Math.min(rows.length, opensOn + INITIAL_LOAD_ROWS),
@@ -317,10 +310,9 @@ export class EpgGuideViewportController {
         if (!viewport || height <= 0) return asked;
         const rowHeight = this.host.rowHeightPx();
         // Before its first rows, where it is about to open.
-        const top =
-            this.renderedRange || essai() < 1
-                ? viewport.measureScrollOffset('top')
-                : this.openingTop();
+        const top = this.renderedRange
+            ? viewport.measureScrollOffset('top')
+            : this.openingTop();
         const first = Math.floor(top / rowHeight) - start;
         const last = Math.ceil((top + height) / rowHeight) - start;
         // Nothing above them, or none of them asked: the order is right.

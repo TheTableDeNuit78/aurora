@@ -37,7 +37,10 @@ import {
     searchHitMatchesRow,
 } from './epg-guide-dialog.controller';
 import { EpgGuideFocusController } from './epg-guide-focus.controller';
-import { EpgGuideKeyboardController } from './epg-guide-keyboard.controller';
+import {
+    EpgGuideKeyboardController,
+    guideOwnsTarget,
+} from './epg-guide-keyboard.controller';
 import {
     EPG_GUIDE_CHANNEL_COLUMN_PX,
     EpgGuideDensity,
@@ -56,10 +59,7 @@ import {
 } from './epg-guide-source';
 import { EpgGuideToolbarComponent } from './epg-guide-toolbar.component';
 import { EpgGuideViewState } from './epg-guide-view-state';
-import {
-    EpgGuideViewportController,
-    essai,
-} from './epg-guide-viewport.controller';
+import { EpgGuideViewportController } from './epg-guide-viewport.controller';
 
 /**
  * Multi-channel programme guide. Reads everything from `EPG_GUIDE_SOURCE`;
@@ -180,7 +180,8 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
         blockCount: (row) => this.blocksFor(row).length,
         activeRow: () => this.activeRowIndex(),
         isBlocked: () => this.dialog.openDialogs.length > 0,
-        isOwnedTarget: (target) => this.ownsTarget(target),
+        isOwnedTarget: (target) =>
+            guideOwnsTarget(this.hostElement.nativeElement, target),
         play: (row) => this.commitRow(this.rows()[row]),
         details: (row, block) =>
             this.openDetails(this.rows()[row], this.blocksFor(row)[block]),
@@ -211,10 +212,7 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
         channelColumnPx: () => this.channelColumnPx,
         blocksFor: (row) => this.blocksFor(row),
         activeRow: () => this.activeRowIndex(),
-        arrivalRow: () => {
-            const hit = this.arrival();
-            return hit ? this.dialogs.rowOf(hit) : -1;
-        },
+        arrivalRow: () => this.dialogs.rowOf(this.arrival()),
         openingLeftPx: () => this.openingLeftPx(),
         ensureLoaded: (channels) => this.programsService.ensureLoaded(channels),
         setScrollLeft: (left) => this.view.scrollLeft.set(left),
@@ -295,7 +293,7 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
 
     /** The day it opens on, before its first render asks for programmes. */
     ngOnInit(): void {
-        if (essai() > 0 && this.arrival()) this.openingLeftPx();
+        if (this.arrival()) this.openingLeftPx();
     }
 
     ngOnDestroy(): void {
@@ -428,15 +426,7 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
      * channel the words do not hide is left as it is.
      */
     openSearchResult(hit: EpgGuideSearchHit): void {
-        if (this.hiddenByField(hit)) {
-            this.clearField(hit);
-            if (essai() < 1) {
-                this.afterNextGuideRender(() =>
-                    this.dialogs.openSearchResult(hit)
-                );
-                return;
-            }
-        }
+        if (this.hiddenByField(hit)) this.clearField(hit);
         this.dialogs.openSearchResult(hit);
     }
 
@@ -447,22 +437,18 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
     clearField(hit?: EpgGuideSearchHit): void {
         this.view.filter.set('');
         this.search.setQuery('');
-        this.viewportController.showNewList(hit && this.dialogs.rowOf(hit));
+        this.viewportController.showNewList(this.dialogs.rowOf(hit));
     }
 
     private hiddenByField(hit: EpgGuideSearchHit): boolean {
-        if (hit.channelId === null || !this.filter().trim()) return false;
-        const owns = (row: EpgGuideChannel) => searchHitMatchesRow(hit, row);
         return (
-            !this.rows().some(owns) &&
-            this.view
-                .filterRows(
-                    this.source.channels(),
-                    (channelId) => this.programsService.isCovered(channelId),
-                    false,
-                    ''
-                )
-                .some(owns)
+            hit.channelId !== null &&
+            this.dialogs.rowOf(hit) < 0 &&
+            this.view.showsWithoutWords(
+                this.source.channels(),
+                (channelId) => this.programsService.isCovered(channelId),
+                (row) => searchHitMatchesRow(hit, row)
+            )
         );
     }
 
@@ -501,24 +487,6 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
     pointerCommitRow(channel: EpgGuideChannel): void {
         this.dialogs.closeSheet();
         this.rowActivation.pointerCommit(channel);
-    }
-
-    /**
-     * Whether a key aimed at `target` belongs to the guide. The listener is on
-     * the document, so anything focused elsewhere — the docked player, the
-     * header — keeps its own keys; only the guide's own subtree and an
-     * unfocused page are ours. `document.body` is the target right after the
-     * `G` shortcut opened the guide, and a synthetic event carries no target
-     * at all.
-     */
-    private ownsTarget(target: EventTarget | null): boolean {
-        if (target === null) return true;
-        if (!(target instanceof Node)) return false;
-        return (
-            target === document.body ||
-            target === document.documentElement ||
-            this.hostElement.nativeElement.contains(target)
-        );
     }
 
     private revealRow(rowIndex: number): void {

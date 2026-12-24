@@ -1,0 +1,11 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+@@ -293,7 +293,6 @@
+ 
+     /** The day it opens on, before its first render asks for programmes. */
+     ngOnInit(): void {
+-        if (this.arrival()) this.openingLeftPx();
+     }
+ 
+     ngOnDestroy(): void {

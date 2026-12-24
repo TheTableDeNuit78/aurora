@@ -1,0 +1,11 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+@@ -381,7 +381,6 @@
+      * after the next render, where the CDK sizes the new list.
+      */
+     placeNewList(): void {
+-        this.openListAt(this.activeRowTop() ?? 0);
+         this.host.afterRender(() => {
+             const element = this.host.viewport()?.elementRef.nativeElement;
+             if (!element) return;

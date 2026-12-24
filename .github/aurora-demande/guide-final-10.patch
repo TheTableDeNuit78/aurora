@@ -1,0 +1,14 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+@@ -312,8 +312,8 @@
+         // Before its first rows, where it is about to open.
+         const top = this.renderedRange
+             ? viewport.measureScrollOffset('top')
+-            : this.openingTop();
+-        const first = Math.floor(top / rowHeight) - start;
++            : viewport.measureScrollOffset('top');
++        const first = Math.floor(top / rowHeight) - start;
+         const last = Math.ceil((top + height) / rowHeight) - start;
+         // Nothing above them, or none of them asked: the order is right.
+         if (first <= 0 || first >= asked.length) return asked;

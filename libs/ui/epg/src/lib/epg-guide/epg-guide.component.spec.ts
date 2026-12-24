@@ -8,17 +8,25 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { By } from '@angular/platform-browser';
-import { afterTheImage } from '@iptvnator/pipes';
 import { SettingsStore } from '@iptvnator/services';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { Observable, of, Subject } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import type {
     EpgItemDialogAction,
     EpgItemDialogData,
 } from '../epg-item-description/epg-item-description.component';
 import { EpgProgrammeDialogService } from '../epg-programme-dialog.service';
 import { EpgGuideComponent } from './epg-guide.component';
+import {
+    channel,
+    keydown,
+    nowProgram,
+    pastTheImage,
+    settle,
+    tomorrowNoon,
+    untranslated,
+} from './epg-guide.component.spec-fixtures';
 import { EpgGuideSheetService } from './epg-guide-sheet.service';
 import {
     EPG_GUIDE_DENSITY_KEY,
@@ -33,41 +41,6 @@ import {
     EpgGuideSearchHit,
     EpgGuideSource,
 } from './epg-guide-source';
-
-function channel(
-    id: string,
-    epgKey: string | null = id,
-    number = 1
-): EpgGuideChannel {
-    return { id, number, name: `Channel ${id}`, logoUrl: null, epgKey };
-}
-
-function nowProgram(channelId: string): EpgProgram {
-    const start = new Date(Date.now() - 10 * 60_000);
-    const stop = new Date(Date.now() + 20 * 60_000);
-    return {
-        start: start.toISOString(),
-        stop: stop.toISOString(),
-        channel: channelId,
-        title: `${channelId} now`,
-        desc: null,
-        category: null,
-    };
-}
-
-function keydown(key: string, target?: EventTarget): KeyboardEvent {
-    const event = new KeyboardEvent('keydown', { key, cancelable: true });
-    if (target) {
-        Object.defineProperty(event, 'target', { value: target });
-    }
-    return event;
-}
-
-async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-}
 
 describe('EpgGuideComponent', () => {
     let fixture: ComponentFixture<EpgGuideComponent>;
@@ -140,19 +113,7 @@ describe('EpgGuideComponent', () => {
                 },
                 {
                     provide: TranslateService,
-                    useValue: {
-                        currentLang: 'en',
-                        defaultLang: 'en',
-                        // Plain subjects: `TranslatePipe` reads `event.lang`
-                        // off every emission, so a replayed `null` would throw
-                        // inside its subscriber on the first render.
-                        onLangChange: new Subject(),
-                        onTranslationChange: new Subject(),
-                        onDefaultLangChange: new Subject(),
-                        instant: (key: string) => key,
-                        get: (key: string) => of(key),
-                        stream: (key: string) => of(key),
-                    },
+                    useValue: untranslated(),
                 },
             ],
         });
@@ -674,16 +635,11 @@ describe('EpgGuideComponent', () => {
             const guide = opened.componentInstance;
             expect(guide.rowHeightPx()).toBe(51);
             opened.detectChanges();
-            const image = async (guideFixture: typeof opened) => {
-                await settle(guideFixture);
-                await new Promise<void>((done) => afterTheImage(window, done));
-                await settle(guideFixture);
-            };
             const drawn: ListRange[] = [];
             guide
                 .viewport()
                 ?.renderedRangeStream.subscribe((range) => drawn.push(range));
-            await image(opened);
+            await pastTheImage(opened);
             // Ten rows of 51 px in 510, from three above the playing one.
             expect(drawn).toEqual([
                 { start: 57, end: 67 },
@@ -707,7 +663,7 @@ describe('EpgGuideComponent', () => {
             const asked = () =>
                 loadPrograms.mock.calls.flatMap(([window]) => window.channels);
             guide.setFilter('no such channel');
-            await image(opened);
+            await pastTheImage(opened);
             expect(rowsDrawn()).toEqual([]);
             loadPrograms.mockClear();
             guide.openSearchResult({
@@ -730,17 +686,10 @@ describe('EpgGuideComponent', () => {
 
             // Idea 57: its row and its day at once, nothing asked for today.
             loadPrograms.mockClear();
-            const noon = new Date();
-            noon.setDate(noon.getDate() + 1);
-            noon.setHours(12, 0, 0, 0);
             const arrived = TestBed.createComponent(EpgGuideComponent);
             arrived.componentRef.setInput('arrival', {
                 channelId: 'c80',
-                program: {
-                    ...nowProgram('c80'),
-                    start: noon.toISOString(),
-                    stop: new Date(noon.getTime() + 3_600_000).toISOString(),
-                },
+                program: tomorrowNoon('c80'),
             });
             arrived.detectChanges();
             const viewport = arrived.componentInstance.viewport();
@@ -754,7 +703,7 @@ describe('EpgGuideComponent', () => {
             viewport?.renderedRangeStream.subscribe((range) =>
                 opens.push(range)
             );
-            await image(arrived);
+            await pastTheImage(arrived);
             expect(opens).toEqual([
                 { start: 78, end: 88 },
                 { start: 66, end: 94 },

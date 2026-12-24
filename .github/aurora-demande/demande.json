@@ -1,54 +1,178 @@
 {
- "source": "2ebfc28f2b24d7474c117f5c8eacffcca4e4b6e6",
+ "source": "e1fed25854f5b6149c1a82f917cf1a81736b53ff",
  "lots": [
   "commit",
-  "epg-guide-viewport.controller.spec.ts",
-  "epg-guide.component.spec.ts",
-  "epg-guide-dialog.controller.spec.ts",
-  "etapes-e2e.json"
+  "guide-final.json"
  ],
  "base": "a76ffa3d659fed93d3e3c02b62a64ba2019556df",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-mesure-chaine.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "mesures.png",
-    "details.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-mesure-guide.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "mesures.png",
-    "details.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-mesure-gestes.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "mesures.png",
-    "details.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
+   "libs/playlist/m3u/feature-player/src/lib/epg-guide/channel-entry-identity.util.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-guide-gating.spec.ts",
+   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-foreign-left.spec.ts",
+   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-tag-groups.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.look.spec.ts",
+   "libs/ui/epg/src/lib/epg-archive-copy.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-archive-download.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-channel-panel.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-count.pipe.spec.ts",
    "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-sheet.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
    "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-list-view/epg-list-scroll.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-list-view/epg-list-view-row/epg-list-view-row.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-list-view/epg-list-view.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-list-view/epg-list-view.utils.spec.ts",
+   "libs/ui/epg/src/lib/epg-page-return.spec.ts",
+   "libs/ui/epg/src/lib/epg-program.utils.spec.ts",
+   "libs/ui/epg/src/lib/epg-programme-dialog.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-source-status/epg-source-status.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-archive.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-summary.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-empty-state.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-journey-geometry.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-scroll.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-scrollbar.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-zoom.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline.utils.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "guide-final-1",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+    ],
+    "tombe": "draws a list once, where it is about to be",
+    "dit": "le Guide s’ouvre en haut de la liste, puis saute à la chaîne en cours : deux dessins"
+   },
+   {
+    "id": "guide-final-2",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+    ],
+    "tombe": "draws a list once, where it is about to be",
+    "dit": "un résultat ouvert ou une lettre tapée : la liste neuve se dessine à l’ancienne place"
+   },
+   {
+    "id": "guide-final-3",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
+    ],
+    "tombe": "shows the playing channel's row once the new list renders, the time kept",
+    "dit": "d’autres chaînes choisies : la liste neuve se dessine à l’ancienne place"
+   },
+   {
+    "id": "guide-final-4",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+    ],
+    "tombe": "draws a list once, where it is about to be",
+    "dit": "dix-huit lignes que personne ne voit se dessinent avec la première image"
+   },
+   {
+    "id": "guide-final-5",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+    ],
+    "tombe": "draws a list once, where it is about to be",
+    "dit": "les lignes voisines ne viennent jamais"
+   },
+   {
+    "id": "guide-final-6",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
+    ],
+    "tombe": "requests the screenful it opens on before the viewport reports a range",
+    "dit": "les premiers programmes demandés sont ceux du haut de la liste"
+   },
+   {
+    "id": "guide-final-7",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
+    ],
+    "tombe": "waits for the first rendered rows before the initial jump, once, and has them drawn where it lands",
+    "dit": "la place des lignes remet l’heure à minuit"
+   },
+   {
+    "id": "guide-final-8",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
+    ],
+    "tombe": "shows the playing channel's row once the new list renders, the time kept",
+    "dit": "des programmes demandés pour des lignes jamais dessinées"
+   },
+   {
+    "id": "guide-final-9",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
+    ],
+    "tombe": "shows the playing channel's row once the new list renders, the time kept",
+    "dit": "les programmes de la liste neuve jamais demandés"
+   },
+   {
+    "id": "guide-final-10",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
+    ],
+    "tombe": "requests the screenful it opens on before the viewport reports a range",
+    "dit": "les lignes à l’écran ne sont plus lues les premières à l’ouverture"
+   },
+   {
+    "id": "guide-final-11",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+    ],
+    "tombe": "draws a list once, where it is about to be",
+    "dit": "une émission venue de la Recherche : le Guide s’ouvre sur une autre chaîne"
+   },
+   {
+    "id": "guide-final-12",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+    ],
+    "tombe": "draws a list once, where it is about to be",
+    "dit": "une émission de demain : les programmes d’aujourd’hui demandés d’abord"
+   }
+  ],
+  "formes": [
+   "libs/ui/components/src/lib/check-list/after-the-image.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.html",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec-fixtures.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts",
+   "libs/ui/epg/tsconfig.lib.json",
+   "libs/ui/pipes/src/index.ts",
+   "libs/ui/pipes/src/lib/after-the-image.ts"
+  ]
  }
 }

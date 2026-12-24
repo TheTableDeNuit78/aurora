@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+@@ -397,7 +397,7 @@
+      * asked for when that leaves its row off screen. */
+     private openingTop(): number {
+         return this.topShowing(
+-            this.host.arrivalRow(),
++            -1,
+             this.activeRowTop() ?? 0
+         );
+     }
