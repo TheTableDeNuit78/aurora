@@ -1,0 +1,38 @@
+{
+ "source": "b4645c2519f788fe384402e8a5e670dee32d9cb3",
+ "lots": [
+  "commit",
+  "lot-nombre-favoris.json"
+ ],
+ "base": "7d1a32c23f439f85246e386d2c5322f60203e751",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "nombre-compte-avant",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts"
+    ],
+    "tombe": "reads the favourites again when one changes",
+    "dit": ""
+   },
+   {
+    "id": "nombre-toujours-zero",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts"
+    ],
+    "tombe": "reads the favourites again when one changes",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.ts"
+  ]
+ }
+}

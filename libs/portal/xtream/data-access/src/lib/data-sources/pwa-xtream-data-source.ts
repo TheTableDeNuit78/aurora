@@ -7,7 +7,6 @@ import {
     Injector,
 } from '@angular/core';
 import {
-    type VodSourceCandidateRow,
     AURORA_CATALOG_PATH,
     type AuroraCatalogType,
     type AuroraRecentLists,
@@ -44,7 +43,6 @@ import {
 import { firstValueFrom } from 'rxjs';
 import {
     DbCategoryType,
-    type FilmSourcesRequest,
     XTREAM_CONTENT_TYPES,
     IXtreamDataSource,
     XtreamCollectionRef,
@@ -431,7 +429,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         // Check in-memory cache first
         const cachedCategories = this.categoryCache.get(cacheKey);
         if (cachedCategories) {
-            return this.categoriesUnderBox(playlistId, type, cachedCategories);
+            return this.categoriesUnderBox(playlistId, cachedCategories);
         }
 
         // Then the catalog the PC sent (kept on this device, or asked for),
@@ -457,7 +455,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             if (onHand) {
                 return catalogUrl
                     ? onHand
-                    : this.categoriesUnderBox(playlistId, type, onHand);
+                    : this.categoriesUnderBox(playlistId, onHand);
             }
         }
 
@@ -474,7 +472,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         // Cache in memory
         this.categoryCache.set(cacheKey, categories);
 
-        return this.categoriesUnderBox(playlistId, type, categories);
+        return this.categoriesUnderBox(playlistId, categories);
     }
 
     /**
@@ -485,7 +483,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
      */
     private categoriesUnderBox(
         playlistId: string,
-        type: CategoryType,
         categories: XtreamCategory[]
     ): Promise<XtreamCategory[]> {
         return import('./provider-catalog-language').then(
@@ -493,7 +490,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 language.providerCategoriesUnderBox(
                     this,
                     playlistId,
-                    type,
                     categories
                 ),
             () => categories
@@ -504,8 +500,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     private contentUnderBox<T extends XtreamCachedContentItem>(
         playlistId: string,
         type: string,
-        rows: T[],
-        hiddenToo?: boolean
+        rows: T[]
     ): Promise<T[]> {
         const categoryType = type === 'movie' ? 'vod' : type;
         return import('./provider-catalog-language').then(
@@ -513,20 +508,18 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 language.providerRowsUnderBox(
                     this,
                     playlistId,
-                    type,
                     rows,
                     this.categoryCache.get(
                         `${playlistId}-${categoryType}-categories`
-                    ) ?? [],
-                    hiddenToo
+                    ) ?? []
                 ),
             () => rows
         );
     }
 
     /**
-     * The raw category list in the SQLite wire shape. Every row reports
-     * `hidden: false`: what the phone hides is in `pcCategoryLists`. Reads the session cache and
+     * The raw category list in the SQLite wire shape. Hidden/shown is not
+     * tracked in the PWA, so every row reports `hidden: false`. Reads the session cache and
      * falls back to the API with the stored credentials on a cold session.
      */
     async getAllCategories(
@@ -603,7 +596,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     ): Promise<XtreamCategory[]> {
         return this.categoriesUnderBox(
             playlistId,
-            type,
             this.categoryCache.get(`${playlistId}-${type}-categories`) ?? []
         );
     }
@@ -765,6 +757,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         excludeHidden?: boolean,
         nearly?: boolean
     ): Promise<XtreamContentItem[]> {
+        void excludeHidden;
         const { rankTwoLetters, searchTitles } =
             await import('./pwa-title-search');
         let found: XtreamCachedContentItem[] = [];
@@ -776,12 +769,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             );
             // The list is kept whole: the box applies to what it holds (3.38).
             found = found.concat(
-                await this.contentUnderBox(
-                    playlistId,
-                    type,
-                    held,
-                    !excludeHidden
-                )
+                await this.contentUnderBox(playlistId, type, held)
             );
         }
         found = rankTwoLetters(found, searchTerm);
@@ -795,13 +783,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 rows:
                     this.contentCache.get(`${playlistId}-${type}-content`) ??
                     [],
-                listed: (rows) =>
-                    this.contentUnderBox(
-                        playlistId,
-                        type,
-                        rows,
-                        !excludeHidden
-                    ),
+                listed: (rows) => this.contentUnderBox(playlistId, type, rows),
             })),
             searchTerm
         )) as XtreamContentItem[];
@@ -1795,18 +1777,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             this.catalogKit = kit;
         }
         return this.catalogKit;
-    }
-
-    /** The other copies of a film (4.34). Rejects; its caller logs it. */
-    async findFilmSources(
-        request: FilmSourcesRequest
-    ): Promise<VodSourceCandidateRow[]> {
-        if (!phoneApp()) return [];
-        const [sources, { store }] = await Promise.all([
-            import('./pwa-title-sources'),
-            this.auroraCatalogKit(),
-        ]);
-        return sources.findKeptFilmSources(this, store, request);
     }
 
     /**

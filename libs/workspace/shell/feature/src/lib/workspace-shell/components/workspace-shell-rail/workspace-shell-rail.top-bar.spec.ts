@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { MatTooltip } from '@angular/material/tooltip';
 import { provideRouter, Router } from '@angular/router';
+import { BAR_PAGE_AHEAD } from '@iptvnator/workspace/shell/util';
 import { TranslateService } from '@ngx-translate/core';
 import { NEVER, of } from 'rxjs';
 import {
@@ -268,6 +269,49 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
         expect(more().getAttribute('aria-label')).toBe('SHOW_MORE');
         expect(more().getAttribute('popovertarget')).toBe('rail-more-panel');
         expect(panelLabels()).toContain('Historique');
+    });
+
+    // 5-FAVORIS-HISTORIQUE-DES-LE-SURVOL-F3: both lists were asked at the click.
+    it('asks for Favoris and Historique as the pointer or the keyboard reaches their tab, before any click', async () => {
+        const asked = jest.fn();
+        TestBed.overrideProvider(BAR_PAGE_AHEAD, { useValue: asked });
+        await render();
+        const reach = (target: Element, event = 'pointerenter') =>
+            target.dispatchEvent(new Event(event));
+
+        // Favoris is the page on screen; the others have no list to read.
+        for (const key of ['home', 'favorites', 'downloads']) reach(tab(key));
+        expect(asked).not.toHaveBeenCalled();
+        reach(tab('history'));
+        expect(asked.mock.calls).toEqual([['recent']]);
+
+        fixture.componentRef.setInput('activeTab', 'home');
+        fixture.detectChanges();
+        reach(tab('favorites'));
+        expect(asked).toHaveBeenLastCalledWith('favorites');
+        expect(asked).toHaveBeenCalledTimes(2);
+
+        // A click focuses the link as well: only the keyboard's frame asks.
+        const framed = jest.spyOn(tab('history'), 'matches');
+        framed.mockReturnValue(false);
+        reach(tab('history'), 'focus');
+        expect(asked).toHaveBeenCalledTimes(2);
+        framed.mockReturnValue(true);
+        reach(tab('history'), 'focus');
+        expect(framed).toHaveBeenLastCalledWith(':focus-visible');
+        expect(asked.mock.calls.slice(2)).toEqual([['recent']]);
+
+        // Under « ⋯ » too.
+        FakeIntersectionObserver.last().report({ history: 0 });
+        fixture.detectChanges();
+        reach(panel().querySelector('[data-test-id="rail-more-tab-history"]')!);
+        expect(asked.mock.calls.slice(3)).toEqual([['recent']]);
+
+        // Greyed out, a click on it opens nothing.
+        fixture.componentRef.setInput('tabs', [{ ...TABS[1], disabled: true }]);
+        fixture.detectChanges();
+        reach(tab('favorites'));
+        expect(asked).toHaveBeenCalledTimes(4);
     });
 
     it('moves the downloads count onto More with its tab', async () => {

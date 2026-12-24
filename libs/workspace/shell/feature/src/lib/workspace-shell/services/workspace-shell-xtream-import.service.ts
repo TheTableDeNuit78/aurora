@@ -17,7 +17,6 @@ import {
     RuntimeCapabilitiesService,
     injectTranslationTick,
 } from '@iptvnator/services';
-import { phoneApp } from '@iptvnator/shared/interfaces';
 import { filter } from 'rxjs';
 import {
     AURORA_LOADING_SCREEN_DELAY_MS,
@@ -81,13 +80,9 @@ export class WorkspaceShellXtreamImportService {
     });
     readonly isCancellingXtreamImport = this.xtreamStore.isCancellingImport;
 
-    /**
-     * In the phone app too (4.18): a first load there is the provider's 83 MB,
-     * perhaps on mobile data. A page that asks the PC has little to stop.
-     */
     readonly canCancelXtreamImport = computed(
         () =>
-            (this.isElectron || phoneApp() !== null) &&
+            this.isElectron &&
             Boolean(this.xtreamStore.activeImportSessionId()) &&
             !this.xtreamStore.isCancellingImport()
     );

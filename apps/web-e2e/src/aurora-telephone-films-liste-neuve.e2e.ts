@@ -493,7 +493,11 @@ test.describe('@telephone Films : la liste, une neuve sous les filtres (4-11), u
             expect(descente.titres, vu).toBeGreaterThanOrEqual(300);
             expect(descente.cartesAuPlus, vu).toBeLessThan(45);
             expect(descente.vides, vu).toBeLessThanOrEqual(2);
-            await expect.poll(() => placesDesCartes(page)).toEqual(avant);
+            // Une relecture descend toute la liste, cinquante pas de deux
+            // images : les 5 s d'une attente n'en finissaient aucune.
+            await expect
+                .poll(() => placesDesCartes(page), { timeout: 30_000 })
+                .toEqual(avant);
         });
 
         await test.step('une fiche ouverte au milieu, puis Retour : le même titre au même endroit', async () => {

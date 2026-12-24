@@ -272,6 +272,14 @@ describe('withContent loading-cached phase', () => {
             gate.resolve([]);
             await initialization;
             expect(store.isFirstImport()).toBe(false);
+            // Each list of a first import names the one after it, downloaded
+            // while it is written; any other may follow the page opened.
+            const asked = dataSource.getContent.mock.calls;
+            expect(asked.map((call) => call[5].nextType)).toEqual(
+                isFirst
+                    ? ['movie', 'series', undefined]
+                    : asked.map(() => undefined)
+            );
         }
     );
 

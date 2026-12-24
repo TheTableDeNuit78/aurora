@@ -131,8 +131,10 @@ describe('WebVideoControlsAdapter', () => {
         expect(state.durationSeconds).toBe(5400);
         expect(state.canSeek).toBe(true);
 
+        // A place pointed on the bar may start on the keyframe before it; a
+        // step from here is exact (C658 B).
         adapter.commands.seekTo(1800);
-        expect(seek).toHaveBeenLastCalledWith(1800);
+        expect(seek).toHaveBeenLastCalledWith(1800, true);
         adapter.commands.seekBy(-10);
         expect(seek).toHaveBeenLastCalledWith(605);
         adapter.commands.seekTo(Number.NaN);

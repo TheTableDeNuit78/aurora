@@ -3,6 +3,7 @@
 // Les réponses de fiche gardées sur le disque partent (elles diraient le vrai format du film), les reprises aussi (à 40 min d'un film de 5).
 // mirror-profile.cjs remet tout au passage suivant. Aucune adresse n'est écrite dans la sortie.
 // SPEED_PROVIDER_ARCHIVE=<jours> : autant de jours d’archive sur chaque chaîne de la copie (chaine-passages.sh).
+// SPEED_PROVIDER_GUIDE=1 : un guide importé qui sait l’émission en cours de chaque chaîne, comme celui de Hugo (chaine-passages.sh).
 //   node lecteur-brancher.cjs <profil de mesure> <port>     code 0 : branché, et relu ; 4 : refusé, rien ne doit s'ouvrir
 'use strict';
 const fs = require('node:fs');
@@ -109,7 +110,50 @@ function archiver(profil, jours) {
     }
 }
 
-module.exports = { refuser, rebranche, brancher, archiver };
+/** Le guide de ce PC, le même que celui du fournisseur (104 ms chez lui, 1 ms ici) : sans lui, une chaîne ouverte n'a rien à montrer en l'attendant. */
+function guider(profil) {
+    const { DatabaseSync } = require('node:sqlite');
+    const { GUIDES, programme } = require('./chaine-serveur.cjs');
+    const db = new DatabaseSync(path.join(profil, 'databases', 'iptvnator.db'));
+    const lu = (t) => Buffer.from(t, 'base64').toString('utf8');
+    const iso = (s) => new Date(Number(s) * 1000).toISOString();
+    try {
+        db.exec('PRAGMA busy_timeout = 5000');
+        db.exec('BEGIN IMMEDIATE');
+        // Le nombre écrit dans le texte : donné à part, node le passe en réel, et « 5 % 97.0 » s’écrit « 5.0 ».
+        const chaines = Number(
+            db
+                .prepare(
+                    `UPDATE content SET epg_channel_id = 'mesure.' || (xtream_id % ${GUIDES}) WHERE type = 'live'`
+                )
+                .run().changes
+        );
+        const guide = db.prepare(
+            "INSERT INTO epg_channels (id, display_name, source_url) VALUES (?, ?, 'mesure')"
+        );
+        const emission = db.prepare(
+            'INSERT INTO epg_programs (channel_id, start, stop, title, description) VALUES (?, ?, ?, ?, ?)'
+        );
+        for (let n = 0; n < GUIDES; n++) {
+            guide.run(`mesure.${n}`, `Chaîne ${n}`);
+            for (const e of programme(n, -72, 48))
+                emission.run(
+                    `mesure.${n}`,
+                    iso(e.start_timestamp),
+                    iso(e.stop_timestamp),
+                    lu(e.title),
+                    lu(e.description)
+                );
+        }
+        db.exec('COMMIT');
+        return chaines;
+    } finally {
+        // Une erreur avant COMMIT : la base se ferme sans rien garder.
+        db.close();
+    }
+}
+
+module.exports = { refuser, rebranche, brancher, archiver, guider };
 
 if (require.main === module) {
     const [profil, port] = process.argv.slice(2);
@@ -128,6 +172,10 @@ if (require.main === module) {
         if (jours > 0)
             console.log(
                 `${jours} jours d’archive sur ${archiver(profil, jours)} chaînes de la copie`
+            );
+        if (process.env.SPEED_PROVIDER_GUIDE === '1')
+            console.log(
+                `le guide de ce PC sur ${guider(profil)} chaînes de la copie`
             );
     } catch (e) {
         console.error(`REFUS : ${e.message}`);

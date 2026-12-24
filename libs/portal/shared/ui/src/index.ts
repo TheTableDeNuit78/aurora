@@ -19,6 +19,7 @@ export * from './lib/components/unified-collection/unified-collection-page.compo
 export * from './lib/components/unified-collection/unified-collection-detail.directive';
 export * from './lib/components/unified-collection/unified-live-tab.component';
 export * from './lib/components/unified-collection/unified-collection-detail-navigation';
+export { TILE_PASSING_GAP_MS } from './lib/components/grid-list/grid-visible-items';
 export * from './lib/live-page/live-catalog-showcase';
 export * from './lib/live-page/live-list-search.component';
 export * from './lib/live-page/live-page-header.component';

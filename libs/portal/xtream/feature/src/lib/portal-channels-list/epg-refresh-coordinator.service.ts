@@ -4,6 +4,7 @@ import {
     XtreamCredentials,
 } from '@iptvnator/portal/xtream/data-access';
 import { createLogger } from '@iptvnator/portal/shared/util';
+import { onWallClock } from '@iptvnator/shared/epg';
 
 /** How often the rows on screen re-check the programme they are showing. */
 export const EPG_REFRESH_INTERVAL_MS = 60_000;
@@ -75,23 +76,20 @@ export class EpgRefreshCoordinator {
     private readonly epgQueueService = inject(EpgQueueService);
     private readonly logger = createLogger('EpgRefreshCoordinator');
     private readonly participants = new Set<EpgRefreshParticipant>();
-    private intervalId?: number;
+    private stopClock?: () => void;
 
-    /** Joins the shared tick. Call the returned function on teardown. */
+    /** Joins the shared tick, on the minute of the clock. Call the returned function on teardown. */
     register(participant: EpgRefreshParticipant): () => void {
         this.participants.add(participant);
-        if (this.intervalId === undefined) {
-            this.intervalId = window.setInterval(
-                () => this.tick(),
-                EPG_REFRESH_INTERVAL_MS
-            );
-        }
+        this.stopClock ??= onWallClock(EPG_REFRESH_INTERVAL_MS, () =>
+            this.tick()
+        );
 
         return () => {
             this.participants.delete(participant);
-            if (this.participants.size === 0 && this.intervalId !== undefined) {
-                clearInterval(this.intervalId);
-                this.intervalId = undefined;
+            if (this.participants.size === 0) {
+                this.stopClock?.();
+                this.stopClock = undefined;
             }
         };
     }

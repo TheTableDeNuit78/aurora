@@ -30,7 +30,8 @@ import { fetchXtreamVodFixture, getXtreamTitle } from './portal-mock-fixtures';
  * TMDB search; « Vider le cache TMDB » takes it with the names.
  */
 const POSTER_PATH = '/c161SyntheticPoster.jpg';
-const TMDB_POSTER = `https://image.tmdb.org/t/p/w500${POSTER_PATH}`;
+/** At the size the cards draw (5-AFFICHES-TAILLE-CARTE-PC-F8). */
+const TMDB_POSTER = `https://image.tmdb.org/t/p/w342${POSTER_PATH}`;
 const POSTER_SVG =
     '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450">' +
     '<rect width="300" height="450" fill="#2e5a7a"/></svg>';

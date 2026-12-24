@@ -1,0 +1,59 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts
+index 895e183c..d0fc8358 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts
+@@ -108,19 +108,6 @@ describe('injectXtreamLiveFavoriteCount', () => {
+         window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+         await settle();
+         expect(count()).toBe(1);
+-
+-        // Until that reading answers, the account's last count stays.
+-        getFavorites.mockReturnValueOnce(NEVER);
+-        window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+-        await settle();
+-        expect(count()).toBe(1);
+-
+-        // Another account's is not known yet: not this one's.
+-        getFavorites.mockReturnValueOnce(NEVER);
+-        fixture.componentInstance.playlistId.set('account-2');
+-        await settle();
+-        expect(getFavorites).toHaveBeenLastCalledWith('account-2', false);
+-        expect(count()).toBe(0);
+     });
+ 
+     it('counts none without an account, nor after leaving one', async () => {
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.ts
+index 24391994..ae6cb56e 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.ts
+@@ -95,8 +95,7 @@ async function loadXtreamGuideFavorites(
+  * rule (live, still in the catalogue), read again whenever a favourite
+  * changes. Until read, the count of the last reading that still holds
+  * (5-DIRECT-ETOILES-RETOUR-VIDES-F3); zero on the first, and without an
+- * account. The page stays from one account to another: it never says one's
+- * count for the other's.
++ * account.
+  */
+ export function injectXtreamLiveFavoriteCount(
+     playlistId: () => string | undefined
+@@ -105,12 +104,9 @@ export function injectXtreamLiveFavoriteCount(
+     const seen = inject(XtreamSeenFavorites);
+     const count = signal(0);
+     const revision = signal(0);
+-    let counted: string | undefined;
+     effect((onCleanup) => {
+         const id = playlistId();
+         revision();
+-        const another = id !== counted;
+-        counted = id;
+         if (!id) {
+             untracked(() => count.set(0));
+             return;
+@@ -126,7 +122,6 @@ export function injectXtreamLiveFavoriteCount(
+         untracked(() => {
+             const known = seen.of(id, 'live');
+             if (known) count.set(xtreamFavoritesInCatalog(known));
+-            else if (another) count.set(0);
+             const stamp = seen.stamp();
+             void firstValueFrom(service.getFavorites(id, false)).then(
+                 (items) => {

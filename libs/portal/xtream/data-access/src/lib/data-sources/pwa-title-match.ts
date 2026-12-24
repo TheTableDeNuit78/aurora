@@ -39,8 +39,6 @@ export interface PwaTitleIndex {
     readonly exact: ReadonlyMap<string, readonly PwaTitleRow[]>;
     /** By the year-stripped key, only for rows that HAVE a trailing year. */
     readonly base: ReadonlyMap<string, readonly PwaTitleRow[]>;
-    /** Its categories' names by id: they may say a row's language (4.34). */
-    readonly categoryNames: ReadonlyMap<number, string>;
 }
 
 function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
@@ -60,7 +58,6 @@ interface PwaListedTitle {
 export interface PwaTitleIndexDraft extends PwaTitleIndex {
     readonly exact: Map<string, PwaTitleRow[]>;
     readonly base: Map<string, PwaTitleRow[]>;
-    readonly categoryNames: Map<number, string>;
 }
 
 /** The index of one account's list; a row without title or ids is none. */
@@ -76,32 +73,9 @@ export function buildPwaTitleIndex(
         type,
         exact: new Map(),
         base: new Map(),
-        categoryNames: new Map(),
     };
     addPwaTitles(index, items);
     return index;
-}
-
-/** What an index reads of a category, the PC's or the provider's. */
-interface PwaListedCategory {
-    readonly category_id?: unknown;
-    readonly category_name?: unknown;
-    readonly id?: unknown;
-    readonly name?: unknown;
-}
-
-export function addPwaCategoryNames(
-    { categoryNames }: PwaTitleIndexDraft,
-    categories: readonly PwaListedCategory[]
-): void {
-    for (const category of categories) {
-        const name = category.category_name ?? category.name;
-        if (typeof name === 'string')
-            categoryNames.set(
-                Number(category.category_id ?? category.id),
-                name
-            );
-    }
 }
 
 export function addPwaTitles(

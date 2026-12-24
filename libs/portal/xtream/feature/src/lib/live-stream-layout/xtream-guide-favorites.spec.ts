@@ -1,9 +1,12 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { of } from 'rxjs';
+import { NEVER, type Observable, of } from 'rxjs';
 import { LivePageHeaderComponent } from '@iptvnator/portal/shared/ui';
-import { FavoritesService } from '@iptvnator/portal/xtream/data-access';
+import {
+    FavoritesService,
+    XtreamSeenFavorites,
+} from '@iptvnator/portal/xtream/data-access';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
 import { injectXtreamLiveFavoriteCount } from './xtream-guide-favorites';
@@ -22,7 +25,7 @@ class HostComponent {
 describe('injectXtreamLiveFavoriteCount', () => {
     let fixture: ComponentFixture<HostComponent>;
     let favorites: unknown[];
-    const getFavorites = jest.fn(() => of(favorites));
+    const getFavorites = jest.fn((): Observable<unknown[]> => of(favorites));
 
     const settle = async () => {
         fixture.detectChanges();
@@ -64,6 +67,37 @@ describe('injectXtreamLiveFavoriteCount', () => {
         expect(count()).toBe(2);
     });
 
+    // 5-DIRECT-ETOILES-RETOUR-VIDES-F3: Direct is built again at each visit,
+    // and its header said nothing of them until the base had answered.
+    it('has the count of the last visit in its first image, a star turned since included', async () => {
+        favorites = [
+            { type: 'live', content_id: 1, xtream_id: 11, category_id: 1 },
+            { type: 'live', content_id: null, xtream_id: 12, category_id: 1 },
+        ];
+        await settle();
+        expect(count()).toBe(1);
+
+        const visit = () => {
+            fixture.destroy();
+            getFavorites.mockReturnValueOnce(NEVER);
+            fixture = TestBed.createComponent(HostComponent);
+            fixture.detectChanges();
+            return count();
+        };
+        expect(visit()).toBe(1);
+        TestBed.inject(XtreamSeenFavorites).turn(
+            'account-1',
+            'live',
+            '13',
+            true
+        );
+        expect(visit()).toBe(2);
+
+        // Changed elsewhere, it waits for the base.
+        window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+        expect(visit()).toBe(0);
+    });
+
     it('reads the favourites again when one changes', async () => {
         await settle();
         expect(count()).toBe(0);
@@ -74,6 +108,19 @@ describe('injectXtreamLiveFavoriteCount', () => {
         window.dispatchEvent(new Event('iptvnator-favorites-changed'));
         await settle();
         expect(count()).toBe(1);
+
+        // Until that reading answers, the account's last count stays.
+        getFavorites.mockReturnValueOnce(NEVER);
+        window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+        await settle();
+        expect(count()).toBe(1);
+
+        // Another account's is not known yet: not this one's.
+        getFavorites.mockReturnValueOnce(NEVER);
+        fixture.componentInstance.playlistId.set('account-2');
+        await settle();
+        expect(getFavorites).toHaveBeenLastCalledWith('account-2', false);
+        expect(count()).toBe(0);
     });
 
     it('counts none without an account, nor after leaving one', async () => {

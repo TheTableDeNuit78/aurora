@@ -145,6 +145,7 @@ module.exports = [
 
     // 77 et 78 : au Direct, la liste ne se montre que pendant qu'une chaîne joue (live-stream-layout.component.ts:331-333), et rien ne se lit ici.
     // Favoris › « Chaînes » : la même liste, le même menu. Un clic sur une chaîne la lirait : jamais ici, le clic droit seul.
+    { prepare: 'chaines-au-guide' },
     { va: '.fav-pill[data-pill="live"]', jusqua: CHAINE },
     {
         geste: 'chaine-menu-ouvrir',
@@ -374,7 +375,9 @@ module.exports = [
         defiler: true,
         bascule: 'aria-checked',
     },
-    page('backup', 150, '[data-setting-id="import-export-data"]'),
+    // Jusqu'à l'état de la sauvegarde, et jusqu'à la carte du serveur (la 3, 24 déc. 2026, 5-REGLAGES-SAUVEGARDE-ET-TELEPHONE-VIDES-D-ABORD-F3) :
+    // avant elle, les deux attendaient la réponse du moteur, la première sous des champs de connexion.
+    page('backup', 150, '#firebase-backup [data-test="state"]'),
     page('server', 152, '[data-setting-id="hosted-server"]'),
     // Partir avec des réglages changés : la fenêtre qui le demande, puis « Ne pas enregistrer » ; l'Accueil revient.
     {

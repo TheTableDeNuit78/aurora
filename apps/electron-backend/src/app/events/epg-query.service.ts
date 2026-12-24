@@ -6,7 +6,7 @@ import {
     gt,
     inArray,
     isNull,
-    lt,
+    lte,
     or,
     sql,
     type SQL,
@@ -17,7 +17,6 @@ import {
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
 import { getDatabase } from '../database/connection';
-import { chunkValues } from '../database/operations/operation-control';
 import * as schema from '../database/schema';
 import {
     indexEpgChannelCandidates,
@@ -41,24 +40,6 @@ interface EpgProgramSelectRow {
 
 type EpgDatabase = Awaited<ReturnType<typeof getDatabase>>;
 type EpgChannelRow = typeof schema.epgChannels.$inferSelect;
-
-/**
- * Max channel keys per candidate-lookup query. The query binds each key up to
- * four times (raw id / raw displayName / LOWER(id) / LOWER(displayName)), so we
- * chunk to stay well under SQLite's `SQLITE_LIMIT_VARIABLE_NUMBER` (32766) even
- * for very large playlists — at 500 that's ~2k bound parameters per statement.
- */
-const CHANNEL_LOOKUP_CHUNK_SIZE = 500;
-
-/** SQLite's default `SQLITE_LIMIT_VARIABLE_NUMBER`. */
-const SQLITE_MAX_BOUND_PARAMETERS = 32_766;
-
-/**
- * Bound parameters every current-programme query adds besides the channel ids:
- * the four airing bounds and the LIMIT. The source scope adds one per source
- * URL, or the single `''` of the legacy-source condition.
- */
-const CURRENT_PROGRAM_FIXED_PARAMETERS = 5;
 
 /**
  * Most programmes one channel's schedule returns, counted from the NEWEST: a
@@ -591,6 +572,17 @@ export class EpgQueryService {
         });
     }
 
+    /**
+     * The programme on air of each of these channels, one row a channel: the
+     * first begun when two overlap. It is looked for among those on air by
+     * their plain strings (the guide's import writes its hours in UTC), then,
+     * for a channel left without one, among all those the slack holds.
+     *
+     * Every channel of a list is asked for on each whole minute, in the
+     * process that holds the whole app: with the slack alone, the hours of
+     * four days of programmes were worked out for each of them
+     * (5-M3U-CHAQUE-MINUTE-TOUTES-LES-CHAINES-F1).
+     */
     private async selectCurrentProgramsForChannelIds(
         db: EpgDatabase,
         channelIds: string[],
@@ -605,40 +597,40 @@ export class EpgQueryService {
             return [];
         }
 
-        // Split only when the ids exceed SQLite's bound-parameter limit. The
-        // GROUP BY picks a channel's row by query plan when several sources
-        // overlap, so a request that fits keeps its single statement.
-        const scopeParameters = options.legacyOnly ? 1 : sourceUrls.length;
-        const chunkSize = Math.max(
-            1,
-            SQLITE_MAX_BOUND_PARAMETERS -
-                CURRENT_PROGRAM_FIXED_PARAMETERS -
-                scopeParameters
-        );
-        const chunkRows: EpgProgramSelectRow[][] = [];
-        for (const chunk of chunkValues(channelIds, chunkSize)) {
-            chunkRows.push(
-                await db
-                    .select()
-                    .from(schema.epgPrograms)
-                    .where(
-                        this.withProgramSourceScope(
-                            and(
-                                inArray(schema.epgPrograms.channelId, chunk),
-                                this.isAiringAt(now)
-                            ) as SQL,
-                            sourceUrls,
-                            options
-                        )
-                    )
-                    // One current row per channel so duplicate cross-source
-                    // slots don't consume the per-channel cap and starve
-                    // other channels.
-                    .groupBy(schema.epgPrograms.channelId)
-                    .limit(chunk.length)
+        const { id, channelId, start, stop } = schema.epgPrograms;
+        const nowMs = Date.parse(now);
+        const { fromSlackIso, toSlackIso } = slackBounds(nowMs, nowMs);
+        // To the second, as `datetime()` counts.
+        const second = `${now.slice(0, 19)}Z`;
+        const asWritten = and(lte(start, second), gt(stop, second));
+        const withinSlack = and(lte(start, toSlackIso), gt(stop, fromSlackIso));
+        const firstOnAir = (within?: SQL) => sql`(
+            SELECT ${id}
+            FROM ${schema.epgPrograms}
+            WHERE ${this.withProgramSourceScope(
+                and(
+                    sql`${channelId} = asked.value`,
+                    within,
+                    this.isAiringAt(now)
+                ) as SQL,
+                sourceUrls,
+                options
+            )}
+            ORDER BY ${start}, ${stop}
+            LIMIT 1
+        )`;
+        return db
+            .select()
+            .from(schema.epgPrograms)
+            .where(
+                sql`${id} IN (
+                SELECT coalesce(
+                    ${firstOnAir(asWritten)},
+                    ${firstOnAir(withinSlack)}
+                )
+                FROM json_each(${JSON.stringify(channelIds)}) AS asked
+            )`
             );
-        }
-        return chunkRows.flat();
     }
 
     /**
@@ -664,19 +656,18 @@ export class EpgQueryService {
      * comparison is lexical and therefore wrong by the offset, so we normalize
      * both sides with SQLite `datetime()` (which converts every form to UTC).
      *
-     * `datetime()` hides the columns from the planner, which ran it over each
-     * channel's whole retained history: the plain comparisons before it bound
-     * the index scan, 48 h wide so that they never change the answer (see
-     * `GUIDE_WINDOW_SLACK_MS` in `epg-guide-window.util.ts`).
+     * `datetime()` hides the columns from the planner and is nearly all of what
+     * the reading costs: plain comparisons go before it, 48 h wide where the
+     * answer hangs on them (see `GUIDE_WINDOW_SLACK_MS` in
+     * `epg-guide-window.util.ts`).
+     *
+     * A programme that stops at `now` is over: the lists ask on the whole
+     * minute, as one ends and the next begins.
      */
     private isAiringAt(now: string): SQL {
-        const nowMs = Date.parse(now);
-        const { fromSlackIso, toSlackIso } = slackBounds(nowMs, nowMs);
         return and(
-            lt(schema.epgPrograms.start, toSlackIso),
-            gt(schema.epgPrograms.stop, fromSlackIso),
             sql`datetime(${schema.epgPrograms.start}) <= datetime(${now})`,
-            sql`datetime(${schema.epgPrograms.stop}) >= datetime(${now})`
+            sql`datetime(${schema.epgPrograms.stop}) > datetime(${now})`
         ) as SQL;
     }
 
@@ -775,6 +766,12 @@ export class EpgQueryService {
         );
     }
 
+    /**
+     * The guide's channels that may answer to these keys. An exact id outranks
+     * every other match (`resolveEpgChannelCandidate`) and has an index; only
+     * the keys left without one are compared with the whole table, read once
+     * for them all, as many as they are.
+     */
     private async selectChannelMetadataCandidates(
         db: EpgDatabase,
         keys: string[],
@@ -790,32 +787,24 @@ export class EpgQueryService {
             return [];
         }
 
-        // Chunk so the bound-parameter count stays well under SQLite's limit even
-        // for large playlists (the per-chunk query binds each key up to 4×).
-        const candidates: EpgChannelMetadata[] = [];
-        for (let i = 0; i < uniqueKeys.length; i += CHANNEL_LOOKUP_CHUNK_SIZE) {
-            candidates.push(
-                ...(await this.selectChannelMetadataCandidatesChunk(
-                    db,
-                    uniqueKeys.slice(i, i + CHANNEL_LOOKUP_CHUNK_SIZE),
-                    sourceUrls,
-                    options
-                ))
-            );
-        }
-        return candidates;
-    }
+        const { id, displayName, iconUrl } = schema.epgChannels;
+        const select = (condition: SQL): Promise<EpgChannelMetadata[]> =>
+            db
+                .select({ id, displayName, iconUrl })
+                .from(schema.epgChannels)
+                .where(
+                    this.withChannelSourceScope(condition, sourceUrls, options)
+                );
+        // One bound parameter, however many the values.
+        const among = (values: string[]) =>
+            sql`(SELECT value FROM json_each(${JSON.stringify(values)}))`;
 
-    private async selectChannelMetadataCandidatesChunk(
-        db: EpgDatabase,
-        uniqueKeys: string[],
-        sourceUrls: string[],
-        options: { legacyOnly?: boolean } = {}
-    ): Promise<EpgChannelMetadata[]> {
-        const rawValues = uniqueKeys.map((key) => sql`${key}`);
-        const lowerValues = Array.from(
-            new Set(uniqueKeys.map((key) => key.toLowerCase()))
-        ).map((key) => sql`${key}`);
+        const byId = await select(sql`${id} IN ${among(uniqueKeys)}`);
+        const found = new Set(byId.map((channel) => channel.id));
+        const otherKeys = uniqueKeys.filter((key) => !found.has(key));
+        if (otherKeys.length === 0) {
+            return byId;
+        }
 
         // SQLite LOWER()/COLLATE NOCASE only fold ASCII, so for non-ASCII names
         // (Cyrillic, Greek, …) the lowercased key never matches the stored value.
@@ -824,29 +813,16 @@ export class EpgQueryService {
         // branch keeps ASCII case-insensitivity. The JS resolver
         // (`resolveEpgChannelCandidate`) then folds with full-Unicode
         // toLowerCase().
-        const lookupCondition = sql`
-            (
-                ${schema.epgChannels.id} IN (${sql.join(rawValues, sql`, `)})
-                OR ${schema.epgChannels.displayName} IN (${sql.join(rawValues, sql`, `)})
-                OR LOWER(${schema.epgChannels.id}) IN (${sql.join(lowerValues, sql`, `)})
-                OR LOWER(${schema.epgChannels.displayName}) IN (${sql.join(lowerValues, sql`, `)})
-            )
-        `;
-
-        return db
-            .select({
-                id: schema.epgChannels.id,
-                displayName: schema.epgChannels.displayName,
-                iconUrl: schema.epgChannels.iconUrl,
-            })
-            .from(schema.epgChannels)
-            .where(
-                this.withChannelSourceScope(
-                    lookupCondition as SQL,
-                    sourceUrls,
-                    options
-                )
-            );
+        const lowerKeys = Array.from(
+            new Set(otherKeys.map((key) => key.toLowerCase()))
+        );
+        const byOtherMatch = await select(sql`(
+            ${displayName} IN ${among(otherKeys)}
+            OR LOWER(${id}) IN ${among(lowerKeys)}
+            OR LOWER(${displayName}) IN ${among(lowerKeys)}
+        )`);
+        // The table's own order first: of two equal matches, the first is kept.
+        return [...byOtherMatch, ...byId];
     }
 
     private withProgramSourceScope(
