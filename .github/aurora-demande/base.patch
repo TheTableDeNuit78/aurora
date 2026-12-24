@@ -1,293 +1,536 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts b/apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts
-index f0e9a73d..d2097509 100644
---- a/apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts
-@@ -1,6 +1,4 @@
--import { writeFileSync } from 'node:fs';
- import { createServer } from 'node:http';
--import { join } from 'node:path';
- import type { Page } from '@playwright/test';
+diff --git a/apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts b/apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts
+index d7b84f65..93ba5f14 100644
+--- a/apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts
+@@ -15,7 +15,6 @@ import {
+ } from './electron-test-fixtures';
  import {
-     addXtreamPortal,
-@@ -204,281 +202,3 @@ test('@electron @aurora a film card whose poster breaks under a TMDB file name d
-         await portal.close();
+     delayIpcChannel,
+-    holdIpcChannel,
+     launchElectronWithChannelHolds,
+ } from './ipc-channel-hold';
+ import { watchPaintedText } from './painted-text.helpers';
+@@ -103,9 +102,6 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () =>
+             const movieIds = films.ids.slice(0, 2);
+             const seriesIds = shows.ids.slice(0, 1);
+ 
+-            // Its titles are asked before the click, and in its first
+-            // picture (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7).
+-            const ahead = await holdIpcChannel(app, TITLES_QUESTION);
+             // As the runtime keeps it after an update; then his saved order.
+             await page.evaluate(
+                 ({ playlistId, movies, series }) => {
+@@ -135,21 +131,8 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () =>
+                 )
+             ).toBeVisible();
+ 
+-            await ahead.waitUntilHeld();
+-            await ahead.release();
+-            // Their answers, from the database beside the app.
+-            await page.waitForTimeout(1_000);
+-            await delayIpcChannel(app, TITLES_QUESTION, 2_000);
+-            const chips = {
+-                items: '[data-test-id="new-titles-page"]',
+-                named: 'New titles',
+-                text: '[data-test-id="new-titles-chip-all"] b',
+-            };
+-            const first = await watchPaintedText(page, chips);
+             await newTitlesLink.click();
+             await expect(page).toHaveURL(/\/workspace\/new-titles$/);
+-            await expect.poll(first).toEqual(['3']);
+-            await delayIpcChannel(app, TITLES_QUESTION, 0);
+             const screen = page.getByTestId('new-titles-page');
+             await expect(screen.locator('h1')).toHaveText('New titles');
+             await expect(page.getByTestId('new-titles-subtitle')).toContainText(
+@@ -187,7 +170,11 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () =>
+             // seconds away here: a test's small one answers before the first
+             // picture is painted.
+             await delayIpcChannel(app, TITLES_QUESTION, 2_000);
+-            const counted = await watchPaintedText(page, chips);
++            const counted = await watchPaintedText(page, {
++                items: '[data-test-id="new-titles-page"]',
++                named: 'New titles',
++                text: '[data-test-id="new-titles-chip-all"] b',
++            });
+             await page.goBack();
+             await expect(page).toHaveURL(/\/workspace\/new-titles$/);
+             await expect(grids).toHaveCount(2);
+diff --git a/libs/portal/xtream/feature/src/index.ts b/libs/portal/xtream/feature/src/index.ts
+index 90f89153..cc684e86 100644
+--- a/libs/portal/xtream/feature/src/index.ts
++++ b/libs/portal/xtream/feature/src/index.ts
+@@ -2,11 +2,7 @@ export { PlaceAfterCutService } from './lib/account-full/place-after-cut.service
+ export { PlaybackDownloadPauseService } from './lib/account-full/playback-download-pause.service';
+ export * from './lib/category-management-dialog/category-management-dialog.component';
+ export * from './lib/live-stream-layout/live-stream-layout.component';
+-export {
+-    barPageLoaders,
+-    keepNewTitlesReady,
+-    loadBarPages,
+-} from './lib/load-bar-pages';
++export { barPageLoaders, loadBarPages } from './lib/load-bar-pages';
+ export * from './lib/portal-channels-list/portal-channels-list.component';
+ export * from './lib/search-results/search-results.component';
+ export * from './lib/serial-details/serial-details.component';
+diff --git a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+index 0e702d62..0d52fd2e 100644
+--- a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
++++ b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+@@ -1,7 +1,5 @@
+-import type { Injector } from '@angular/core';
+ import type { Route, Routes } from '@angular/router';
+ import { firstValueFrom, isObservable } from 'rxjs';
+-import { NewTitlesKept } from './new-titles/new-titles-kept';
+ import {
+     XTREAM_PAGE_LOADERS,
+     XTREAM_SHEET_LOADERS,
+@@ -75,8 +73,3 @@ export async function loadBarPages(
+         }
      }
- });
+ }
 -
--// 5-AFFICHES-ATTENDENT-LE-PRINCIPAL-F7, a measure: it fails on purpose, its
--// numbers in the message. Never to be taken.
--const FILMS = 9_500;
--const LISTENERS = [
--    'onBeforeRequest',
--    'onBeforeSendHeaders',
--    'onCompleted',
--    'onErrorOccurred',
--] as const;
--
--const middle = (values: readonly number[]) =>
--    Math.round([...values].sort((a, b) => a - b)[values.length >> 1] ?? -1);
--const most = (values: readonly number[]) => Math.round(Math.max(-1, ...values));
--
--const MODES = ['today', 'hugo', 'bare'] as const;
--
--/** Loaded before the app: the main process's holes, then who listens. */
--const PROBE = `
--const { app, session } = require('electron');
--globalThis.__holes = [];
--globalThis.__cut = 0;
--let last = performance.now();
--setInterval(() => {
--    const now = performance.now();
--    if (now - last > 25) globalThis.__holes.push([last, now - last]);
--    last = now;
--}, 5);
--const mode = process.env.AURORA_PROBE_MODE;
--if (mode !== 'today') {
--    app.whenReady().then(() => {
--        const requests = (globalThis.__requests = session.defaultSession.webRequest);
--        const put = (name, value) =>
--            Object.defineProperty(requests, name, { configurable: true, value });
--        if (mode === 'bare') {
--            for (const name of ${JSON.stringify(LISTENERS)})
--                put(name, () => { globalThis.__cut += 1; });
--            return;
--        }
--        // Hugo's moved pictures: each picture is asked of the main process.
--        const own = requests.onBeforeRequest.bind(requests);
--        put('onBeforeRequest', (filter, listener) => {
--            if (!listener) return own(filter);
--            own({ ...filter, types: [...filter.types, 'image'] }, (details, back) => {
--                if (details.resourceType !== 'image') return listener(details, back);
--                globalThis.__cut += 1;
--                back({});
--            });
--        });
--    });
+-/** « Nouveautés » opens on titles read ahead, the pages' code once there. */
+-export function keepNewTitlesReady(injector: Injector): void {
+-    injector.get(NewTitlesKept).follow(nextIdle);
 -}
--`;
--
--async function createBigPortal() {
--    let origin = '';
--    const server = createServer(async (request, response) => {
--        const incoming = new URL(request.url ?? '/', xtreamMockServer);
--        if (incoming.pathname.startsWith('/p/')) {
--            response
--                .writeHead(200, {
--                    'content-type': 'image/svg+xml',
--                    'cache-control': 'max-age=86400',
--                    'timing-allow-origin': '*',
--                })
--                .end(POSTER_SVG);
--            return;
--        }
--        const upstream = new URL(xtreamMockServer);
--        upstream.pathname = incoming.pathname;
--        upstream.search = incoming.search;
--        try {
--            const result = await fetch(upstream, {
--                signal: AbortSignal.timeout(30_000),
--            });
--            let payload = Buffer.from(await result.arrayBuffer());
--            if (incoming.searchParams.get('action') === 'get_vod_streams') {
--                const films = JSON.parse(payload.toString());
--                payload = Buffer.from(
--                    JSON.stringify(
--                        Array.from({ length: FILMS }, (_, index) => ({
--                            ...films[index % films.length],
--                            num: index + 1,
--                            stream_id: 500_000 + index,
--                            name: `Film ${index} ${films[index % films.length].name}`,
--                            added: String(1_700_000_000 + index),
--                            stream_icon: `${origin}/p/${index}.svg`,
--                        }))
--                    )
--                );
--            }
--            response
--                .writeHead(result.status, {
--                    'content-type':
--                        result.headers.get('content-type') ??
--                        'application/octet-stream',
--                })
--                .end(payload);
--        } catch {
--            response.destroy();
--        }
--    });
--    await new Promise<void>((resolve) =>
--        server.listen(0, '127.0.0.1', resolve)
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts
+index 8ff2e253..69ec454f 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts
+@@ -1,18 +1,5 @@
+-import { DestroyRef, inject, Injectable } from '@angular/core';
+-import { toSignal } from '@angular/core/rxjs-interop';
+-import { Store } from '@ngrx/store';
+-import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
+-import {
+-    DatabaseService,
+-    readXtreamNewTitlesList,
+-    XTREAM_NEW_TITLES_LIST_EVENT,
+-    XtreamNewTitlesLanguage,
+-    type XtreamNewTitlesList,
+-} from '@iptvnator/services';
+-import {
+-    loadXtreamNewTitles,
+-    type XtreamNewTitlesShown,
+-} from './xtream-new-titles-load';
++import { Injectable } from '@angular/core';
++import type { XtreamNewTitlesShown } from './xtream-new-titles-load';
+ 
+ function said({ movies, series, categoryNames }: XtreamNewTitlesShown): string {
+     return JSON.stringify([movies, series, [...(categoryNames ?? [])]]);
+@@ -23,102 +10,20 @@ function said({ movies, series, categoryNames }: XtreamNewTitlesShown): string {
+  * its first picture, and reads the database all the same. It came empty at
+  * each visit, a Back from a sheet too
+  * (5-NOUVEAUTES-REVENUE-DES-LA-1RE-IMAGE-F4).
+- *
+- * Its first visit too (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7): read once
+- * clicked, its first cards came after 149 ms, and 49 to 64 ms with its titles
+- * at hand (23 and 24 Dec 2026). So `follow` reads them ahead, at rest: those
+- * of the list there is, then those of each list an update brings.
+  */
+ @Injectable({ providedIn: 'root' })
+ export class NewTitlesKept {
+-    private readonly db = inject(DatabaseService);
+-    private readonly language = inject(XtreamNewTitlesLanguage);
+-    private readonly destroyRef = inject(DestroyRef);
+-    private readonly playlists = toSignal(
+-        inject(Store).select(selectAllPlaylistsMeta),
+-        { initialValue: [] }
 -    );
--    const address = server.address();
--    if (!address || typeof address === 'string') throw new Error('No port');
--    origin = `http://127.0.0.1:${address.port}`;
--    return {
--        origin,
--        close: () =>
--            new Promise<void>((resolve) => {
--                server.close(() => resolve());
--                server.closeAllConnections();
--            }),
--    };
--}
--
--type Launched = Awaited<ReturnType<typeof launchElectronApp>>;
--
--/** The main process's holes since the last call. */
--const holes = (app: Launched) =>
--    app.electronApp.evaluate(() => {
--        const world = globalThis as unknown as { __holes: number[][] };
--        return world.__holes.splice(0).map(([, length]) => length);
--    });
--
--/** How long each poster asked for since `from` took, once none comes any more. */
--async function posters(page: Page, from: number): Promise<number[]> {
--    const read = () =>
--        page.evaluate(
--            (since) =>
--                performance
--                    .getEntriesByType('resource')
--                    .filter(
--                        ({ name, startTime }) =>
--                            name.includes('/p/') && startTime >= since
--                    )
--                    .map(({ duration }) => duration),
--            from
--        );
--    let seen = await read();
--    for (let quiet = 0; quiet < 3;) {
--        await page.waitForTimeout(250);
--        const now = await read();
--        quiet = now.length === seen.length ? quiet + 1 : 0;
--        seen = now;
+-    private kept: { key: string; shown: XtreamNewTitlesShown } | null = null;
+-    private reading: {
+-        key: string;
+-        answer: Promise<XtreamNewTitlesShown>;
+-    } | null = null;
+-    private following = false;
++    private kept: { list: string; shown: XtreamNewTitlesShown } | null = null;
+ 
+-    last(list: XtreamNewTitlesList | null): XtreamNewTitlesShown | null {
+-        return this.lastOf(this.keyOf(list));
++    last(list: string): XtreamNewTitlesShown | null {
++        return this.kept?.list === list ? this.kept.shown : null;
+     }
+ 
+-    /**
+-     * The database's answer; the kept one if it says the same: nothing is
+-     * drawn again. Asked while the same is being read: that reading's.
+-     */
+-    read(list: XtreamNewTitlesList | null): Promise<XtreamNewTitlesShown> {
+-        const key = this.keyOf(list);
+-        if (this.reading?.key === key) return this.reading.answer;
+-        const answer: Promise<XtreamNewTitlesShown> = this.ask(
+-            list,
+-            key
+-        ).finally(() => {
+-            if (this.reading?.answer === answer) this.reading = null;
+-        });
+-        this.reading = { key, answer };
+-        return answer;
 -    }
--    return seen;
--}
 -
--/** From the click on Films to its last visible poster, drawn. */
--const openFilms = (page: Page) =>
--    page.evaluate(
--        () =>
--            new Promise<{ ms: number; from: number; shown: number }>((done) => {
--                const from = performance.now();
--                document
--                    .querySelector<HTMLElement>(
--                        '[data-test-id="bar-tab-movies"]'
--                    )
--                    ?.click();
--                const look = () => {
--                    const shown = [
--                        ...document.querySelectorAll<HTMLImageElement>(
--                            'mat-card img.stream-icon'
--                        ),
--                    ].filter((img) => {
--                        const { top, bottom } = img.getBoundingClientRect();
--                        return bottom > 0 && top < innerHeight;
--                    });
--                    const drawn = shown.every(
--                        (img) => img.complete && img.naturalWidth > 0
--                    );
--                    const ms = performance.now() - from;
--                    if ((shown.length > 5 && drawn) || ms > 15_000)
--                        done({ ms, from, shown: shown.length });
--                    else requestAnimationFrame(look);
--                };
--                look();
--            })
--    );
--
--test('@electron @aurora the posters and the main process, launch after launch', async ({
--    dataDir,
--    request,
--}) => {
--    test.setTimeout(600_000);
--    await resetMockServers(request, ['xtream']);
--    const portal = await createBigPortal();
--    const probe = join(dataDir, 'probe.cjs');
--    writeFileSync(probe, PROBE);
--    const start = async (mode: (typeof MODES)[number]) => {
--        const app = await launchElectronApp(dataDir, {
--            args: ['-r', probe],
--            env: { AURORA_PROBE_MODE: mode },
--        });
--        // Past 250 entries, the page keeps no more: the wheel would be lost.
--        await app.mainWindow.evaluate(() =>
--            performance.setResourceTimingBufferSize(20_000)
+-    /** Reads ahead from now on, each time once `idle` says the page rests. */
+-    follow(idle: () => Promise<void>): void {
+-        if (this.following) return;
+-        this.following = true;
+-        const prepare = () =>
+-            // The click reads them again.
+-            void this.prepare(idle).catch(() => undefined);
+-        globalThis.addEventListener?.(XTREAM_NEW_TITLES_LIST_EVENT, prepare);
+-        this.destroyRef.onDestroy(() =>
+-            globalThis.removeEventListener?.(
+-                XTREAM_NEW_TITLES_LIST_EVENT,
+-                prepare
+-            )
 -        );
--        return app;
--    };
--    const seen = MODES.map(() => ({
--        cut: 0,
--        home: [] as number[],
--        homeMost: [] as number[],
--        homeHole: [] as number[],
--        films: [] as number[],
--        filmsMost: [] as number[],
--        filmsHole: [] as number[],
--        rollMiddle: [] as number[],
--        rollMost: [] as number[],
--        rollHole: [] as number[],
--        count: [0, 0, 0],
--    }));
--    try {
--        const first = await start('today');
--        await first.mainWindow.setViewportSize({ width: 1600, height: 900 });
--        await addXtreamPortal(first.mainWindow, {
--            name: 'Big catalogue',
--            serverUrl: portal.origin,
--            username: 'marketing',
--            password: 'marketing',
--        });
--        await waitForXtreamWorkspaceReady(first.mainWindow);
--        await openFilms(first.mainWindow);
--        await closeElectronApp(first);
+-        prepare();
+-    }
 -
--        // Each mode once in each place of a round, both ways.
--        for (const side of [
--            0, 1, 2, 2, 1, 0, 1, 2, 0, 0, 2, 1, 2, 0, 1, 1, 0, 2,
--        ]) {
--            const app = await start(MODES[side]);
--            const page = app.mainWindow;
--            const kept = seen[side];
--            await page.setViewportSize({ width: 1600, height: 900 });
--            const home = await posters(page, 0);
--            kept.home.push(middle(home));
--            kept.homeMost.push(most(home));
--            kept.homeHole.push(most(await holes(app)));
+-    private async prepare(idle: () => Promise<void>): Promise<void> {
+-        await idle();
+-        const list = readXtreamNewTitlesList(globalThis.localStorage);
+-        if (!list || this.last(list)) return;
+-        const shown = await this.read(list);
+-        // A reading that failed finds nothing either: the page would say so.
+-        const none = shown.movies.length + shown.series.length === 0;
+-        if (none && this.kept?.shown === shown) this.kept = null;
+-    }
 -
--            const films = await openFilms(page);
--            kept.films.push(films.ms);
--            const asked = await posters(page, films.from);
--            kept.filmsMost.push(most(asked));
--            kept.filmsHole.push(most(await holes(app)));
+-    private async ask(
+-        list: XtreamNewTitlesList | null,
+-        key: string
+-    ): Promise<XtreamNewTitlesShown> {
+-        const answer = await loadXtreamNewTitles(
+-            this.db,
+-            list,
+-            (playlistId, titles) => this.language.rule(playlistId, titles)
+-        );
+-        const last = this.lastOf(key);
++    /** The database's answer; the kept one if it says the same: nothing is drawn again. */
++    keep(list: string, answer: XtreamNewTitlesShown): XtreamNewTitlesShown {
++        const last = this.last(list);
+         const shown = last && said(last) === said(answer) ? last : answer;
+-        this.kept = { key, shown };
++        this.kept = { list, shown };
+         return shown;
+     }
 -
--            const from = await page.evaluate(() => performance.now());
--            await page.mouse.move(800, 600);
--            for (let turn = 0; turn < 12; turn++) {
--                await page.mouse.wheel(0, 500);
--                await page.waitForTimeout(60);
--            }
--            const rolled = await posters(page, from);
--            kept.rollMiddle.push(middle(rolled));
--            kept.rollMost.push(most(rolled));
--            kept.rollHole.push(most(await holes(app)));
--            kept.count = [home.length, films.shown, rolled.length];
--            kept.cut = await app.electronApp.evaluate(
--                () => (globalThis as unknown as { __cut: number }).__cut
+-    private lastOf(key: string): XtreamNewTitlesShown | null {
+-        return this.kept?.key === key ? this.kept.shown : null;
+-    }
+-
+-    /** One list, under what its page shows of it now. */
+-    private keyOf(list: XtreamNewTitlesList | null): string {
+-        // The list still names an account deleted since.
+-        const there = new Set(this.playlists().map(({ _id }) => _id));
+-        const accounts = list?.accounts.filter(({ playlistId }) =>
+-            there.has(playlistId)
+-        ).length;
+-        return `${list?.at}|${this.language.follows()}|${accounts}`;
+-    }
+ }
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
+index 15ac88c4..d047681d 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
+@@ -16,7 +16,6 @@ import type { WorkspaceBackTarget } from '@iptvnator/portal/shared/util';
+ import { provideWorkspaceSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
+ import {
+     DatabaseService,
+-    XTREAM_NEW_TITLES_LIST_EVENT,
+     XTREAM_NEW_TITLES_LIST_KEY,
+     XtreamNewTitlesLanguage,
+     type XtreamNewTitlesList,
+@@ -27,7 +26,6 @@ import { resolve } from 'node:path';
+ import { Subject } from 'rxjs';
+ import { XTREAM_CATALOG_SORT_STATE } from '../xtream-catalog-facade.service';
+ import { NEW_TITLES_SIZES, newTitlesOnScreen } from './new-titles-first-cards';
+-import { NewTitlesKept } from './new-titles-kept';
+ import { XtreamNewTitlesPageComponent } from './xtream-new-titles-page.component';
+ 
+ /** Films' grid, as the page hands it its titles. */
+@@ -364,103 +362,6 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
+         expect(noAccount.find('new-titles-empty-movies')).toBeNull();
+     });
+ 
+-    // The lock of 5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7: the page read its
+-    // titles once clicked, and its first cards waited for the database.
+-    describe('its titles, read before the click', () => {
+-        const ROWS = { 3: row(3, 40), 1: row(1, 40), 21: row(21, 50) };
+-        const settle = () => new Promise((done) => setTimeout(done, 0));
+-
+-        /** Two films and a series, new at the update of `at`. */
+-        const keep = (at: number) =>
+-            localStorage.setItem(
+-                XTREAM_NEW_TITLES_LIST_KEY,
+-                JSON.stringify({
+-                    at,
+-                    accounts: [
+-                        { playlistId: 'acc', movies: [3, 1], series: [21] },
+-                    ],
+-                })
 -            );
--            await closeElectronApp(app);
+-
+-        /** The app after its launch, with a list kept before or without. */
+-        async function resting(listed: boolean) {
+-            const { visit } = await render(null, ROWS);
+-            if (listed) keep(1);
+-            const rests: Array<() => void> = [];
+-            TestBed.inject(NewTitlesKept).follow(
+-                () => new Promise<void>((done) => rests.push(done))
+-            );
+-            /** The page rests: what waits for it goes. */
+-            const rest = async () => {
+-                rests.splice(0).forEach((done) => done());
+-                await settle();
+-            };
+-            const update = (at: number) => {
+-                keep(at);
+-                globalThis.dispatchEvent(
+-                    new Event(XTREAM_NEW_TITLES_LIST_EVENT)
+-                );
+-            };
+-            const shown = (page: Awaited<ReturnType<typeof visit>>) =>
+-                page
+-                    .grids()
+-                    .map((grid) =>
+-                        grid.items().map((item) => item['xtream_id'])
+-                    );
+-            return { visit, rest, update, shown };
 -        }
--    } finally {
--        await portal.close();
--    }
--    const said = seen.map((kept, index) => {
--        const each = (values: number[]) =>
--            `${middle(values)} (${values.map(Math.round).join(' ')})`;
--        return (
--            `${MODES[index].toUpperCase()} vues ${kept.cut} n ${kept.count.join('/')} ; ` +
--            `ACCUEIL mil ${middle(kept.home)} pire ${each(kept.homeMost)} trou ${each(kept.homeHole)} ; ` +
--            `FILMS ${each(kept.films)} pire ${each(kept.filmsMost)} trou ${each(kept.filmsHole)} ; ` +
--            `MOLETTE mil ${middle(kept.rollMiddle)} pire ${each(kept.rollMost)} trou ${each(kept.rollHole)}`
--        );
+-
+-        it('those of the list there is, then of each update’s, at rest: the page opens on them, the database still silent', async () => {
+-            const { visit, rest, update, shown } = await resting(true);
+-            for (const at of [1, 2, 3]) {
+-                getContentByXtreamIds.mockClear();
+-                if (at > 1) update(at);
+-                await settle();
+-                expect(getContentByXtreamIds).not.toHaveBeenCalled();
+-                await rest();
+-                expect(getContentByXtreamIds).toHaveBeenCalledTimes(2);
+-            }
+-
+-            getContentByXtreamIds.mockReturnValue(new Promise(() => undefined));
+-            expect(shown(await visit())).toEqual([[3, 1], [21]]);
+-            // Asked again all the same: it has the last word.
+-            expect(getContentByXtreamIds).toHaveBeenCalledTimes(4);
+-        });
+-
+-        it('a click while they are read waits for that reading, never for a second one', async () => {
+-            const { visit, rest, update, shown } = await resting(false);
+-            await rest();
+-            expect(getContentByXtreamIds).not.toHaveBeenCalled();
+-            let answer: () => void = () => undefined;
+-            const gate = new Promise<void>((done) => (answer = done));
+-            const read = getContentByXtreamIds.getMockImplementation();
+-            getContentByXtreamIds.mockImplementation(async (...asked) => {
+-                await gate;
+-                return read?.(...asked);
+-            });
+-            update(1);
+-            await rest();
+-            const page = await visit();
+-            expect(shown(page)).toEqual([]);
+-            answer();
+-            await settle();
+-            page.fixture.detectChanges();
+-            expect(shown(page)).toEqual([[3, 1], [21]]);
+-            expect(getContentByXtreamIds).toHaveBeenCalledTimes(2);
+-        });
+-
+-        it('a reading ahead that failed never says « nothing new »', async () => {
+-            const { visit, rest, update } = await resting(false);
+-            getContentByXtreamIds.mockRejectedValue(new Error('locked'));
+-            update(1);
+-            await rest();
+-            expect(getContentByXtreamIds).toHaveBeenCalledTimes(2);
+-
+-            getContentByXtreamIds.mockReturnValue(new Promise(() => undefined));
+-            expect((await visit()).find('new-titles-empty')).toBeNull();
+-        });
 -    });
--    expect(false, said.join(' || ')).toBe(true);
--});
+-
+     // 5-NOUVEAUTES-F7 — the lock of the cause: the page built every card,
+     // up to 600, before its first image.
+     describe('the cards it builds first (5-NOUVEAUTES-F7)', () => {
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts
+index 56a55464..6e63f916 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts
+@@ -25,9 +25,11 @@ import {
+ } from '@iptvnator/portal/shared/util';
+ import { provideWorkspaceSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
+ import {
++    DatabaseService,
+     injectTranslationTick,
+     readXtreamNewTitlesList,
+     XTREAM_NEW_TITLES_KEYS,
++    XtreamNewTitlesLanguage,
+     type XtreamNewTitlesList,
+ } from '@iptvnator/services';
+ import {
+@@ -38,9 +40,10 @@ import { XTREAM_CATALOG_SORT_STATE } from '../xtream-catalog-facade.service';
+ import { newTitlesFirstCards } from './new-titles-first-cards';
+ import { NewTitlesKept } from './new-titles-kept';
+ import { createNewTitlesReturn, type NewTitlesKind } from './new-titles-place';
+-import type {
+-    XtreamNewTitleCard,
+-    XtreamNewTitlesShown,
++import {
++    loadXtreamNewTitles,
++    type XtreamNewTitleCard,
++    type XtreamNewTitlesShown,
+ } from './xtream-new-titles-load';
+ 
+ const KEYS = 'WORKSPACE.NEW_TITLES';
+@@ -65,6 +68,7 @@ const KEYS = 'WORKSPACE.NEW_TITLES';
+     changeDetection: ChangeDetectionStrategy.OnPush,
+ })
+ export class XtreamNewTitlesPageComponent {
++    private readonly db = inject(DatabaseService);
+     private readonly router = inject(Router);
+     private readonly backNavigation = inject(WorkspaceBackNavigationService);
+     private readonly sheetPrefetch = inject(PORTAL_SHEET_PREFETCH);
+@@ -162,11 +166,21 @@ export class XtreamNewTitlesPageComponent {
+         registerWorkspaceBack({
+             run: () => this.backNavigation.back(() => '/workspace/dashboard'),
+         });
++        const language = inject(XtreamNewTitlesLanguage);
+         const kept = inject(NewTitlesKept);
+-        const last = kept.last(this.list);
++        // The list still names an account deleted since.
++        const there = new Set(this.playlists().map(({ _id }) => _id));
++        const accounts = this.list?.accounts.filter(({ playlistId }) =>
++            there.has(playlistId)
++        ).length;
++        const list = `${this.list?.at}|${language.follows()}|${accounts}`;
++        const last = kept.last(list);
+         if (last) this.show(last);
+-        void kept.read(this.list).then(
+-            (shown) => {
++        void loadXtreamNewTitles(this.db, this.list, (playlistId, titles) =>
++            language.rule(playlistId, titles)
++        ).then(
++            (answer) => {
++                const shown = kept.keep(list, answer);
+                 if (!last) this.show(shown);
+                 else {
+                     this.shown.set(shown);
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
+index 06e7afd9..bce5f5dd 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
+@@ -1,6 +1,5 @@
+ import { readFileSync } from 'node:fs';
+ import { join } from 'node:path';
+-import type { Injector } from '@angular/core';
+ import { NavigationEnd, NavigationStart, type Router } from '@angular/router';
+ import { Subject } from 'rxjs';
+ import { warmBarPages, warmPlayerChunk } from './warm-player-chunk';
+@@ -62,25 +61,18 @@ describe('warmPlayerChunk', () => {
+     // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
+     // de l'application est réduit »): Films, the Settings and the Downloads
+     // read their code from the disk once clicked.
+-    // Then the titles of « Nouveautés » (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7).
+     it('loads the code of the bar’s pages after the first screen, by their routes', async () => {
+         const events = new Subject<unknown>();
+         const scheduled: Array<() => void> = [];
+         const config = [{ path: 'workspace' }];
+         const loaders = [async () => class {}];
+-        let loaded: () => void = () => undefined;
+         const xtream = {
+             barPageLoaders: jest.fn(() => loaders),
+-            loadBarPages: jest.fn(
+-                () => new Promise<void>((done) => (loaded = done))
+-            ),
+-            keepNewTitlesReady: jest.fn(),
++            loadBarPages: jest.fn(async () => undefined),
+         };
+-        const injector = {} as Injector;
+         const feature = jest.fn(async () => xtream);
+         warmBarPages(
+             { config, events, navigated: false } as unknown as Router,
+-            injector,
+             feature,
+             (run) => scheduled.push(run)
+         );
+@@ -93,20 +85,12 @@ describe('warmPlayerChunk', () => {
+         await new Promise((resolve) => setTimeout(resolve, 0));
+         expect(xtream.barPageLoaders).toHaveBeenCalledWith(config);
+         expect(xtream.loadBarPages).toHaveBeenCalledWith(loaders);
+-        expect(xtream.keepNewTitlesReady).not.toHaveBeenCalled();
+-
+-        loaded();
+-        await new Promise((resolve) => setTimeout(resolve, 0));
+-        expect(xtream.keepNewTitlesReady).toHaveBeenCalledTimes(1);
+-        expect(xtream.keepNewTitlesReady.mock.calls[0]).toEqual([injector]);
+ 
+         // The workspace asks for it as it opens.
+         const shell = readFileSync(
+             join(__dirname, 'workspace-shell.component.ts'),
+             'utf8'
+         );
+-        expect(shell).toMatch(
+-            /\n {8}warmBarPages\(router, inject\(Injector\)\);/
+-        );
++        expect(shell).toMatch(/\n {8}warmBarPages\(router\);/);
+     });
+ });
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+index bfa16e65..720c6ea6 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+@@ -1,4 +1,3 @@
+-import type { Injector } from '@angular/core';
+ import { NavigationEnd, type Router } from '@angular/router';
+ import { filter, take } from 'rxjs';
+ 
+@@ -40,25 +39,18 @@ type XtreamFeature = typeof import('@iptvnator/portal/xtream/feature');
+ /**
+  * Then the code of the bar's other pages, which the first click on each read
+  * from the disk (5-PAGES-CODE-AU-REPOS-F3): `loadBarPages`, itself loaded
+- * then, takes them one by one. Then the titles of « Nouveautés »
+- * (`keepNewTitlesReady`).
++ * then, takes them one by one.
+  */
+ export function warmBarPages(
+     router: Pick<Router, 'config' | 'events' | 'navigated'>,
+-    injector: Injector,
+     feature: () => Promise<
+-        Pick<
+-            XtreamFeature,
+-            'barPageLoaders' | 'keepNewTitlesReady' | 'loadBarPages'
+-        >
++        Pick<XtreamFeature, 'barPageLoaders' | 'loadBarPages'>
+     > = () => import('@iptvnator/portal/xtream/feature'),
+     schedule?: (run: () => void) => void
+ ): void {
+     const load = async () => {
+-        const { barPageLoaders, keepNewTitlesReady, loadBarPages } =
+-            await feature();
++        const { barPageLoaders, loadBarPages } = await feature();
+         await loadBarPages(barPageLoaders(router.config));
+-        keepNewTitlesReady(injector);
+     };
+     // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).
+     warmPlayerChunk(router, load, schedule);
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index 73653700..62537955 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -10,7 +10,6 @@ import {
+     ElementRef,
+     HostListener,
+     inject,
+-    Injector,
+     NgZone,
+     signal,
+     untracked,
+@@ -263,7 +262,7 @@ export class WorkspaceShellComponent {
+         if (showcase) {
+             warmPlayerChunk(router, showcase);
+         }
+-        warmBarPages(router, inject(Injector));
++        warmBarPages(router);
+ 
+         // The pages scroll in this shell's scroller, which stays from one page
+         // to the next: a Back to a page that asks for it puts it where it was

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts
+index 8ff2e253..0939ddbf 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts
+@@ -84,7 +84,7 @@ export class NewTitlesKept {
+     }
+ 
+     private async prepare(idle: () => Promise<void>): Promise<void> {
+-        await idle();
++        void idle;
+         const list = readXtreamNewTitlesList(globalThis.localStorage);
+         if (!list || this.last(list)) return;
+         const shown = await this.read(list);

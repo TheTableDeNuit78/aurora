@@ -1,0 +1,14 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+index bfa16e65..7d05a355 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+@@ -57,8 +57,8 @@ export function warmBarPages(
+     const load = async () => {
+         const { barPageLoaders, keepNewTitlesReady, loadBarPages } =
+             await feature();
+-        await loadBarPages(barPageLoaders(router.config));
+         keepNewTitlesReady(injector);
++        await loadBarPages(barPageLoaders(router.config));
+     };
+     // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).
+     warmPlayerChunk(router, load, schedule);

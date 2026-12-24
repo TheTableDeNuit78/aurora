@@ -1,29 +1,142 @@
 {
- "source": "0079a148c368acff310f4403e51410beedc12b1f",
+ "source": "96e58fb149026192081902adc88cc0d9536c9138",
  "lots": [
   "commit",
-  "request-header-overrides.service.spec.ts",
-  "sonde-e2e.json"
+  "fausses.cjs",
+  "xtream-feature.routes.spec.ts",
+  "xtream-new-titles-load.spec.ts",
+  "workspace-shell.component.spec.ts",
+  "app.routes.spec.ts",
+  "ecran.json"
  ],
  "base": "e9807074e5347af97652c5a941ba3f2038f1a715",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": [],
-   "machine": 1
+   "machine": 1,
+   "images": []
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "nouveautes-1er-clic",
+   "e2e": "apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [],
+   "nom": "au premier clic, la page attend la base (l’ancien défaut)",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts",
+    "de": 151,
+    "a": 152
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/request-header-overrides.service.spec.ts"
+   "apps/web/src/app/app.routes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "nouveautes-pretes-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "those of the list there is, then of each update’s, at rest",
+    "dit": "l’ancien défaut : la page attend la base, même quand ses titres sont prêts"
+   },
+   {
+    "id": "nouveautes-pretes-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "those of the list there is, then of each update’s, at rest",
+    "dit": "la liste d’une mise à jour n’est pas lue d’avance"
+   },
+   {
+    "id": "nouveautes-pretes-3",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "those of the list there is, then of each update’s, at rest",
+    "dit": "la liste déjà là au lancement n’est pas lue d’avance"
+   },
+   {
+    "id": "nouveautes-pretes-4",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "those of the list there is, then of each update’s, at rest",
+    "dit": "lue tout de suite, sans attendre le repos"
+   },
+   {
+    "id": "nouveautes-pretes-5",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "those of the list there is, then of each update’s, at rest",
+    "dit": "la page ouverte ne redemande plus rien à la base"
+   },
+   {
+    "id": "nouveautes-pretes-6",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "a click while they are read waits for that reading",
+    "dit": "un clic pendant la lecture en lance une deuxième"
+   },
+   {
+    "id": "nouveautes-pretes-7",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "a reading ahead that failed never says",
+    "dit": "une lecture ratée fait dire « rien de neuf »"
+   },
+   {
+    "id": "nouveautes-pretes-8",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "loads the code of the bar’s pages after the first screen",
+    "dit": "le cadre de l’app ne prépare plus Nouveautés"
+   },
+   {
+    "id": "nouveautes-pretes-9",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "loads the code of the bar’s pages after the first screen",
+    "dit": "Nouveautés préparée avant le code des pages"
+   },
+   {
+    "id": "nouveautes-pretes-10",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+    ],
+    "tombe": "loads the code of the bar’s pages after the first screen",
+    "dit": "le cadre ne donne plus ses services"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts"
+   "apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts",
+   "libs/portal/xtream/feature/src/index.ts",
+   "libs/portal/xtream/feature/src/lib/load-bar-pages.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
   ]
  }
 }
