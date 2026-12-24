@@ -131,57 +131,6 @@ describe('SerialDetailsPlaybackPositionState', () => {
             expect(state.positions().get(2001)?.positionSeconds).toBe(84);
             expect(state.positions().has(1001)).toBe(false);
         });
-
-        // 5-FICHE-SERIE-PROGRESSION-DES-LA-1RE-IMAGE-F4: a series begun
-        // opened as never watched, then again on its own season.
-        it('shows at once the rows already known, as the series opens only; the read keeps the last word', async () => {
-            const known = [position(1001), position(1002)];
-            state = new SerialDetailsPlaybackPositionState(
-                undefined,
-                (playlistId, seriesId) =>
-                    playlistId === 'xtream-1' && seriesId === 103
-                        ? known
-                        : undefined
-            );
-            const reading = (rows: Promise<PlaybackPositionData[]>) =>
-                state.load('xtream-1', 103, () => rows);
-
-            const first = reading(Promise.resolve([{ ...known[0] }]));
-            expect([...state.positions().values()]).toEqual(known);
-            // A start asked for waits for the read.
-            expect(state.answered()).toBe(false);
-            expect(state.isLoaded('xtream-1', 103)).toBe(false);
-            await first;
-            expect([...state.positions().keys()]).toEqual([1001]);
-            expect(state.answered()).toBe(true);
-            expect(state.isLoaded('xtream-1', 103)).toBe(true);
-
-            // Read again while open: what was known is older than the page,
-            // and the very same rows wake nothing.
-            const shown = state.positions();
-            const second = reading(Promise.resolve([{ ...known[0] }]));
-            expect(state.positions()).toBe(shown);
-            expect(state.answered()).toBe(true);
-            await second;
-            expect(state.positions()).toBe(shown);
-            await reading(
-                Promise.resolve([{ ...known[0], positionSeconds: 61 }])
-            );
-            expect(state.positions().get(1001)?.positionSeconds).toBe(61);
-
-            // The next series starts from its own; a failed read leaves them.
-            state.reset();
-            expect(state.positions().size).toBe(0);
-            expect(state.answered()).toBe(false);
-            const warnSpy = jest
-                .spyOn(console, 'warn')
-                .mockImplementation(() => undefined);
-            await reading(Promise.reject(new Error('storage unavailable')));
-            warnSpy.mockRestore();
-            expect([...state.positions().values()]).toEqual(known);
-            expect(state.answered()).toBe(true);
-            expect(state.isLoaded('xtream-1', 103)).toBe(false);
-        });
     });
 
     describe('bulk mutators', () => {

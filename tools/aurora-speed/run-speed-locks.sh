@@ -13,7 +13,7 @@
 # 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
 # Nouveautés at its end). One heavy command at a time.
 # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
-# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, pages, fiches, direct, chaine, defile, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
+# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, pages, direct, chaine, defile, noms, moteur, ouverture; a part not asked for counts as held. Without it: all of them, as before.
 # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
 # Usage: bash tools/aurora-speed/run-speed-locks.sh [--parties=<a,b,…>] [exe dir] [name]   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-<name>/
 # Exit: check-speed-locks.mjs's (0 pass, 1 a lock fell, 3 machine loaded or the window changed between passes: run again), on the screens then on Series first, else the sound's when the screens held (1 a
@@ -23,7 +23,7 @@
 # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
 # (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
 set -u
-ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,pages,fiches,direct,chaine,defile,noms,moteur,base,ouverture
+ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,pages,direct,chaine,defile,noms,moteur,ouverture
 PARTS=$ALL_PARTS
 case "${1:-}" in
     --parties=*)
@@ -51,7 +51,7 @@ mkdir -p "$OUT"
 export PASS_MALGRE=1
 echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
 failed=0
-code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 pages=0 fiches=0 direct=0 chaine=0 defile=0 noms=0 moteur=0 base=0 ouverture=0
+code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 pages=0 direct=0 chaine=0 defile=0 noms=0 moteur=0 ouverture=0
 if wanted ecrans; then
     for n in 1 2 3; do
         bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
@@ -210,8 +210,8 @@ elif wanted gestes; then
 fi
 # The three other suites of the same probe (window 7's 5-GESTES-SUITES-REJEU-F7, 23 Dec 2026): the History, the Favorites, a guide bound to a channel,
 # the search's « Préviens-moi », the accounts (2); full Downloads and every page of the Settings (3); an M3U source's sort and menu, a column
-# widened (4); what a card's menu does, an episode, the Favorites sorted and emptied, a source's details, its removal undone (5). And the pages (window 2's probe, 5-DEPART-MESURES-F2): Favorites, History, Downloads, Accounts, Settings, an actor — from the
-# click to the page. The downloads of suites 3 and 5 are made up, written into the pass's copy before the exe opens (gestes-semer.cjs); nothing is played.
+# widened (4). And the pages (window 2's probe, 5-DEPART-MESURES-F2): Favorites, History, Downloads, Accounts, Settings, an actor — from the
+# click to the page. The downloads of suite 3 are made up, written into the pass's copy before the exe opens (gestes-semer.cjs); nothing is played.
 # Each on its own ceilings (no ceilings-*.json glob takes them); until they are here the part says so and measures nothing, like the others.
 probe_part() { # <part> <its probe> <its ceilings>, and the probe's own variables before the call
     local n
@@ -238,19 +238,9 @@ if wanted gestes-4; then
     GESTES_SUITE=4-f1 probe_part gestes-4 measure-gestes.cjs gestes-4-ceilings-f1.json
     gestes4=$?
 fi
-if wanted gestes-5; then
-    GESTES_SUITE=5-f1 SPEED_BEFORE_EXE=gestes-semer.cjs probe_part gestes-5 measure-gestes.cjs gestes-5-ceilings-f1.json
-    gestes5=$?
-fi
 if wanted pages; then
     probe_part pages measure-pages.cjs pages-ceilings-f2.json
     pages=$?
-fi
-# A sheet's gestures (window 4's 5-FICHES-F4, 22 Dec 2026): a season, an actor, a saga, the versions — opened, searched, left. Hugo's provider answers
-# its sheets only: no stream, his one place is not taken.
-if wanted fiches; then
-    FICHES_SUITE=cases probe_part fiches gestures-f4/gestes-fiche/measure-fiches.cjs fiches-ceilings-f4.json
-    fiches=$?
 fi
 # Direct's and the TV guide's gestures (window 5's 5-DIRECT-F5 and 5-GUIDE-F5, 22 Dec 2026): sort, fold, open the guide, search it. A
 # channel is chosen, its stream stopped before it leaves (direct-guide-flux.cjs): the provider has one place, it is Hugo's.
@@ -306,16 +296,6 @@ elif wanted moteur; then
     bash "$HERE/engine-speed.sh" "$OUT/moteur" | tee "$OUT/moteur-verrou.txt"
     moteur=${PIPESTATUS[0]}
 fi
-# Six requests of the database worker (window 6's 5-DEUX-VERROUS-CONTROLE-F1, 24 Dec 2026): a search by the French names, « À la télé »,
-# the countries of Home's titles, a batch of TMDB names, « does the account hold films », 200 TMDB titles looked for — this copy's Electron
-# as node on a made-up base the size of Hugo's, in the temporary folder. No window, no network. Without its ceilings the part says so and
-# measures nothing.
-if wanted base && [ ! -f "$HERE/base-ceilings-f6.json" ]; then
-    echo "partie base : pas encore de plafonds (base-ceilings-f6.json) — rien mesuré"
-elif wanted base; then
-    bash "$HERE/base-speed.sh" "$OUT/base" | tee "$OUT/base-verrou.txt"
-    base=${PIPESTATUS[0]}
-fi
 # The page the PC serves to a phone (window 4's 5-TELEPHONE-PAGE-COMPRESSEE-GARDEE-F4, 23 Dec 2026): the exe's page, this copy's server, a
 # browser with no window — the time to the first screen and what the PC sends, at the first opening and after Aurora started again.
 # About 40 s. No Aurora.exe, no account. Without its ceilings (set on the first measure) the part says so and measures nothing.
@@ -340,15 +320,12 @@ fi
 [ "$code" = 0 ] && code=$gestes2
 [ "$code" = 0 ] && code=$gestes3
 [ "$code" = 0 ] && code=$gestes4
-[ "$code" = 0 ] && code=$gestes5
 [ "$code" = 0 ] && code=$pages
-[ "$code" = 0 ] && code=$fiches
 [ "$code" = 0 ] && code=$direct
 [ "$code" = 0 ] && code=$chaine
 [ "$code" = 0 ] && code=$defile
 [ "$code" = 0 ] && code=$noms
 [ "$code" = 0 ] && code=$moteur
-[ "$code" = 0 ] && code=$base
 [ "$code" = 0 ] && code=$ouverture
 [ $failed = 1 ] && { echo "UN PASSAGE A RATÉ : voir $OUT/*/passage-*.txt"; exit 4; }
 exit $code

@@ -562,8 +562,7 @@ test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and 
             });
 
             const card = cards.first();
-            // The name written under its poster: the toasts below say it.
-            const name = (await card.locator('.title').innerText()).trim();
+            const name = (await card.getAttribute('title')) ?? '';
             expect(name).not.toBe('');
 
             // The old menu: its six rows, its order, its words, its icons.
@@ -629,8 +628,8 @@ test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and 
             await row('favorite').click();
             await expect(star).toHaveAttribute('aria-pressed', 'false');
 
-            // « Marquer comme vu »: the film page's toggle, the card's name
-            // in the toast, its « Vu » badge; then back again.
+            // « Marquer comme vu »: the film page's toggle, its name in the
+            // toast, the card's « Vu » badge; then back again.
             const seen = cards.first().getByTestId('grid-card-seen');
             await expect(seen).toHaveCount(0);
             await menuOn();

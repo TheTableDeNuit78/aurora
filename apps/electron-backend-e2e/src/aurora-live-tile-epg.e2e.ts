@@ -1,11 +1,9 @@
-import type { Page } from '@playwright/test';
 import {
     addXtreamPortal,
     clickCategoryByNameExact,
     closeElectronApp,
     expect,
     launchElectronApp,
-    openGlobalFavorites,
     openSettings,
     openSettingsSection,
     openWorkspaceSection,
@@ -23,48 +21,12 @@ import { fetchXtreamEpgFixture } from './portal-mock-fixtures';
 // with `NowNext` in `avancement` mode (`notes/ecrans-ancien/direct.md` § 2) —
 // in « Tout » and in a category, asked through the channel list's guide queue
 // for the tiles on screen; nothing once the guide is off in the settings.
-// The same tile in the Favourites says it too, from its first picture once
-// the page was seen (5-FAVORIS-DIRECT-EN-COURS-DES-LA-1RE-IMAGE-F4).
 // ---------------------------------------------------------------------------
 
 const credentials = { username: 'epg', password: 'epg' };
 
-/** What a Favourites tile says is on, each time it changes, from its first picture. */
-async function watchFavoriteTile(
-    page: Page,
-    title: string
-): Promise<() => Promise<string[]>> {
-    await page.evaluate((wanted) => {
-        const seen: string[] = [];
-        new MutationObserver(() => {
-            const tile = Array.from(
-                document.querySelectorAll(
-                    'app-unified-favorites-families mat-card.grid-card--tile'
-                )
-            ).find((each) => each.getAttribute('title') === wanted);
-            if (!tile) return;
-            const shown =
-                tile
-                    .querySelector('.channel-tile-now-title')
-                    ?.textContent?.trim() ?? '';
-            if (seen[seen.length - 1] !== shown) seen.push(shown);
-        }).observe(document.body, {
-            characterData: true,
-            childList: true,
-            subtree: true,
-        });
-        Object.assign(window, { favoriteTileShown: seen });
-    }, title);
-    return () =>
-        page.evaluate(
-            () =>
-                (window as unknown as { favoriteTileShown: string[] })
-                    .favoriteTileShown
-        );
-}
-
 test.describe("Aurora: the programme on air under Direct's tiles", () => {
-    test('in « Tout », in a category and in the Favourites, and nothing with the guide off', async ({
+    test('in « Tout » and in a category, and nothing with the guide off', async ({
         dataDir,
         request,
     }) => {
@@ -146,31 +108,6 @@ test.describe("Aurora: the programme on air under Direct's tiles", () => {
             await page.screenshot({
                 path: test.info().outputPath('direct-tuiles-emission.png'),
             });
-
-            // The Favourites, opened twice: the second time, the tile
-            // says it from its first picture. It came empty, then filled.
-            await tile.hover();
-            const star = tile.getByTestId('grid-card-fav');
-            await star.click();
-            await expect(star).toHaveAttribute('aria-pressed', 'true');
-            const favorite = page
-                .locator(
-                    'app-unified-favorites-families mat-card.grid-card--tile'
-                )
-                .and(page.getByTitle(name, { exact: true }));
-            await openGlobalFavorites(page);
-            await expect(
-                favorite.locator('.channel-tile-now-title')
-            ).toHaveText(current.title, { timeout: 20_000 });
-            await openWorkspaceSection(page, 'Live TV');
-            await expect(favorite).toHaveCount(0);
-            const shown = await watchFavoriteTile(page, name);
-            await openGlobalFavorites(page);
-            await expect(favorite).toBeVisible({ timeout: 20_000 });
-            await page.screenshot({
-                path: test.info().outputPath('favoris-tuile-emission.png'),
-            });
-            expect(await shown()).toEqual([current.title]);
 
             // The guide turned off: no programme on any tile.
             await openSettings(page);

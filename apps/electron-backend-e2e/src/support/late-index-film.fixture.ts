@@ -12,20 +12,9 @@ const AFTER_TABLE_PADDING = 209;
 /** Its first group of pictures: its size and time, then 11 of them. */
 const FIRST_GROUP_AT = 467;
 const FIRST_PICTURES_AT = 476;
-/** The ten after the first one: each says « nothing changed ». */
-const NEXT_PICTURES_AT = 518;
 const SECOND_GROUP_AT = 757;
-/** What the first 4 of these take: the last group, 2.5 s, has no more. */
-const LAST_NEXT_BYTES = 96;
-/**
- * Its first picture is all black: nothing tells it from a picture that never
- * came. This one, as wide and as high, is half blue and half orange (VP8), and
- * the ten after it leave it as it is.
- */
-const COLOURED_PICTURE = Buffer.from(
-    'EAUAnQEqQAAkAABHCIWFiIWEiAICAnXVC/gP4A8pUxHgP4A/qBuIAI3nqcBytODA2AD+++/j1zeh5fDm3+n/+qw/2nxNzZDHP3h3KJBOTvEw',
-    'base64'
-);
+/** What the first 5 of them take: the last group, 2.5 s, has no more. */
+const LAST_GROUP_BYTES = 138;
 const GROUPS = 6;
 const GROUP_MS = 5_500;
 /**
@@ -52,19 +41,14 @@ export function lateIndexFilm(): {
     const clip = readFileSync(
         join(__dirname, '../../../web-e2e/src/fixtures/playback/episode.webm')
     );
-    const first = Buffer.concat([
-        // The track, the time and the flags of the picture it replaces.
-        Buffer.from([0xa3, 0x80 | (4 + COLOURED_PICTURE.length)]),
-        clip.subarray(FIRST_PICTURES_AT + 2, FIRST_PICTURES_AT + 6),
-        COLOURED_PICTURE,
-    ]);
-    const next = clip.subarray(NEXT_PICTURES_AT, SECOND_GROUP_AT);
+    const pictures = clip.subarray(FIRST_PICTURES_AT, SECOND_GROUP_AT);
     const groups = Array.from({ length: GROUPS }, (_, group) =>
         element(
             '1f43b675',
             element('e7', number(group * GROUP_MS)),
-            first,
-            group < GROUPS - 1 ? next : next.subarray(0, LAST_NEXT_BYTES)
+            group < GROUPS - 1
+                ? pictures
+                : pictures.subarray(0, LAST_GROUP_BYTES)
         )
     );
     const inOrder = [

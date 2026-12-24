@@ -1,6 +1,6 @@
 // The ceilings of what the background work costs a click (window 3, 23 Dec 2026, 5-PLAFONDS-TRAVAUX-DE-FOND-F3), judged:
-// background-click-speed.mts times, round by round, the slowest gesture made while each work runs in a process of its own, and ten
-// batches of verdicts written in the clicks' process. Each median has its ceiling in ms; the witness is the same gestures with no
+// background-click-speed.mts times, round by round, the slowest gesture made while each work runs in a process of its own, and one
+// batch of verdicts written in the clicks' process. Each median has its ceiling in ms; the witness is the same gestures with no
 // work at all. The judgement is a click's during « Actualiser » (refresh-ceiling.mjs): a witness over its own ceiling says
 // « machine chargée ». Pure.
 import { median } from './import-ceiling.mjs';
@@ -9,9 +9,8 @@ import { median } from './import-ceiling.mjs';
 export const WORKS = {
     choix: 'un clic pendant le choix des titres à écouter',
     pistes: 'un clic pendant le choix des fichiers à lire',
-    noms: 'un clic pendant le choix des titres à nommer',
     relecture: 'un clic pendant la relecture des titres écoutés',
-    lot: 'dix lots de 25 titres écoutés',
+    lot: 'un lot de 25 titres écoutés',
 };
 
 const ms = (value) =>

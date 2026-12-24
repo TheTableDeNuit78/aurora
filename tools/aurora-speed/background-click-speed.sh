@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The speed lock of what the background work costs a click (window 3, 23 Dec 2026, 5-PLAFONDS-TRAVAUX-DE-FOND-F3): the choice of the
-# titles to listen to, the choice of the files to read, the read-back of the titles heard, and ten batches of 25 of them —
+# titles to listen to, the choice of the files to read, the read-back of the titles heard, and a batch of 25 of them —
 # background-click-speed.mts in this copy's Electron as node (better-sqlite3 is built for Electron), judged on
 # background-click-ceilings-f3.json. No window, no Aurora.exe, no network: a synthetic catalog the size of Hugo's movies in a database
 # of the temporary folder, removed at the end. Refuses while Hugo plays (hugo-joue.sh) and says so when he started meanwhile.

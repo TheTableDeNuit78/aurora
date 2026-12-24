@@ -17,7 +17,6 @@ import {
     SourceActivityService,
 } from '@iptvnator/services';
 import {
-    GLOBAL_FAVORITES_LIMIT,
     PlaybackPositionData,
     Playlist,
     PlaylistMeta,
@@ -25,7 +24,6 @@ import {
 import { auroraHomeHiddenMark } from '@iptvnator/shared/interfaces/aurora-sync';
 import {
     collectionWriteStamp,
-    noteCollectionWrite,
     PORTAL_PLAYBACK_POSITIONS,
     getOpenCollectionDetailItemState,
 } from '@iptvnator/portal/shared/util';
@@ -37,7 +35,6 @@ import {
     HIDDEN_TITLES_STORAGE_KEY,
     XTREAM_DATA_SOURCE,
     XtreamHiddenTitlesService,
-    XtreamSeenFavorites,
 } from '@iptvnator/portal/xtream/data-access';
 import {
     DASHBOARD_HIDDEN_FROM_HOME_STORAGE_KEY,
@@ -650,79 +647,6 @@ describe('DashboardDataService', () => {
                 expect.objectContaining({ title: 'Channel Two' }),
             ])
         );
-    });
-
-    // 5-FICHE-ETOILE-DE-LA-FICHE-D-AVANT-F3: a sheet opened from Home, and the
-    // first visit of a page, draw their stars before the base answers.
-    describe('gives its favorites to the sheets and the pages', () => {
-        const row = (over: Record<string, unknown> = {}) => ({
-            id: 501,
-            category_id: 19,
-            title: 'Saved Film',
-            added_at: '2026-04-22T10:00:00.000Z',
-            poster_url: '',
-            xtream_id: 5501,
-            type: 'movie',
-            playlist_id: 'xtream-1',
-            playlist_name: 'Xtream Playlist',
-            ...over,
-        });
-        const seen = (type: 'live' | 'movie' | 'series', id = 'xtream-1') =>
-            TestBed.inject(XtreamSeenFavorites).of(id, type);
-
-        it('by account, a title gone from the catalogue told apart', async () => {
-            dbServiceMock.getAllGlobalFavorites.mockResolvedValue([
-                row(),
-                row({ id: null, xtream_id: 5502 }),
-                row({ xtream_id: 9, playlist_id: 'not-listed-yet' }),
-            ]);
-            await service.reloadGlobalFavorites();
-            expect([...(seen('movie')?.ids ?? [])]).toEqual(['5501', '5502']);
-            expect([...(seen('movie')?.gone ?? [])]).toEqual(['5502']);
-            expect(seen('series')?.ids.size).toBe(0);
-            expect([...(seen('movie', 'not-listed-yet')?.ids ?? [])]).toEqual([
-                '9',
-            ]);
-        });
-
-        it('an account without any among them too', async () => {
-            dbServiceMock.getAllGlobalFavorites.mockResolvedValue([
-                row({ playlist_id: 'another' }),
-            ]);
-            await service.reloadGlobalFavorites();
-            expect(seen('movie')?.ids.size).toBe(0);
-        });
-
-        it.each([
-            ['an empty list: the base may not have answered', 0],
-            ['a list as long as it can be', GLOBAL_FAVORITES_LIMIT],
-        ])('but nothing of %s', async (_case, length) => {
-            dbServiceMock.getAllGlobalFavorites.mockResolvedValue(
-                Array.from({ length }, (_, i) => row({ xtream_id: i + 1 }))
-            );
-            await service.reloadGlobalFavorites();
-            expect(seen('movie')).toBeNull();
-        });
-
-        it('nor of a reading during which a star was changed', async () => {
-            const reading = createPendingItems<ReturnType<typeof row>>();
-            dbServiceMock.getAllGlobalFavorites.mockReturnValue(
-                reading.promise
-            );
-            const reload = service.reloadGlobalFavorites();
-            noteCollectionWrite('favorites');
-            // What a page has read since then stays.
-            TestBed.inject(XtreamSeenFavorites).keep({
-                playlistId: 'xtream-1',
-                type: 'movie',
-                ids: new Set(['7']),
-                gone: new Set(),
-            });
-            reading.resolve([row()]);
-            await reload;
-            expect([...(seen('movie')?.ids ?? [])]).toEqual(['7']);
-            expect(seen('series')).toBeNull();
-        });
     });
 
     it('reloads M3U favorites when playlists finish loading before the first global favorites reload completes', async () => {

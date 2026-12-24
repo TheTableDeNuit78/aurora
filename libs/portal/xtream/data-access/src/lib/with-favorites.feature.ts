@@ -405,22 +405,6 @@ export const withFavorites = function () {
                             patchState(store, { isFavorite: shown });
                             return;
                         }
-                        // Another title than the star's: never the star of
-                        // the sheet before until the base answers, but the
-                        // one the pages have read, or none. A click under
-                        // way keeps its own.
-                        if (
-                            !clicks.has(item) &&
-                            !isSameTitle(known, targetKey)
-                        ) {
-                            const kept = seen.of(playlistId, contentType)?.ids;
-                            known = kept ? targetKey : '';
-                            patchState(store, {
-                                isFavorite:
-                                    kept?.has(String(normalizedXtreamId)) ??
-                                    false,
-                            });
-                        }
 
                         const target = await resolveTarget(
                             normalizedXtreamId,

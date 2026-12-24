@@ -9,17 +9,12 @@ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
     DataService,
     EpgPreferencesService,
-    EpgSourceSettingsService,
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
 import { EpgItem, EpgProgram, Playlist } from '@iptvnator/shared/interfaces';
 import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
-import {
-    KEPT_LIVE_PROGRAMS_LIMIT,
-    KeptLiveProgramsService,
-} from './kept-live-programs.service';
 import { StreamResolverService } from './stream-resolver.service';
 
 /**
@@ -563,154 +558,6 @@ describe('StreamResolverService provider EPG', () => {
 
             expect(xtreamApi.getShortEpg).toHaveBeenCalledTimes(1);
             expect(heard).toHaveBeenCalledTimes(1);
-        });
-
-        // 5-FAVORIS-DIRECT-EN-COURS-DES-LA-1RE-IMAGE-F4: each page asked
-        // again from nothing, its rows empty meanwhile.
-        describe('kept for the next page', () => {
-            const kept = () => TestBed.inject(KeptLiveProgramsService);
-            const keptTitles = () => titles(kept().onAir(rows, Date.now()));
-
-            it('says first what the provider said last, never this PC’s guide in between', async () => {
-                let now = nowSeconds * 1000;
-                const clock = jest
-                    .spyOn(Date, 'now')
-                    .mockImplementation(() => now);
-                try {
-                    const listing = (title: string, from = -60, to = 600) => ({
-                        ...xtreamListing(title),
-                        start_timestamp: String(nowSeconds + from),
-                        stop_timestamp: String(nowSeconds + to),
-                    });
-                    const answers: Record<number, EpgItem[] | null> = {
-                        1: [listing('Provider one')],
-                        2: [],
-                        3: [listing('Provider three')],
-                    };
-                    xtreamApi.getShortEpg.mockImplementation(
-                        async (_credentials: unknown, streamId: number) => {
-                            const items = answers[streamId];
-                            if (!items) throw new Error('No answer');
-                            return items;
-                        }
-                    );
-                    let heard: unknown[] = [];
-                    const visit = async () => {
-                        heard = [];
-                        // Past what the last answers are trusted for.
-                        now += 61_000;
-                        return titles(
-                            await service.loadEpgForItems(rows, (known) =>
-                                heard.push(titles(known))
-                            )
-                        );
-                    };
-                    const all = [
-                        [1, 'Provider one'],
-                        [2, 'PC two'],
-                        [3, 'Provider three'],
-                    ];
-                    const stop = new Date(now + 600_000).toISOString();
-                    epgBridge.getCurrentProgramsBatch.mockResolvedValue({
-                        'one.xmltv': {
-                            ...programOnThisPc('one.xmltv', 'PC one'),
-                            stop,
-                        },
-                        'two.xmltv': {
-                            ...programOnThisPc('two.xmltv', 'PC two'),
-                            stop,
-                        },
-                    });
-                    expect(await visit()).toEqual(all);
-                    expect(keptTitles()).toEqual(all);
-
-                    // Told at once, whole: no title changes, and a failed
-                    // request takes nothing away.
-                    answers[3] = null;
-                    expect(await visit()).toEqual(all);
-                    expect(heard).toEqual([all]);
-                    expect(xtreamApi.getShortEpg).toHaveBeenCalledTimes(6);
-
-                    // Silent, the provider leaves this PC's guide, as before;
-                    // a real answer with nothing on now empties the row.
-                    answers[1] = null;
-                    answers[3] = [listing('Later', 300, 600)];
-                    const last = [
-                        [1, 'PC one'],
-                        [2, 'PC two'],
-                        [3, null],
-                    ];
-                    expect(await visit()).toEqual(last);
-                    expect(keptTitles()).toEqual(last.slice(0, 2));
-                } finally {
-                    clock.mockRestore();
-                }
-            });
-
-            it.each(['changed$', 'edited$'] as const)(
-                'is forgotten when a guide changes (%s), what an older question still learns included',
-                async (change) => {
-                    let answer!: (items: EpgItem[]) => void;
-                    xtreamApi.getShortEpg.mockReturnValueOnce(
-                        new Promise((resolve) => (answer = resolve))
-                    );
-                    const older = service.loadEpgForItems(rows);
-                    await settle();
-                    expect(keptTitles()).toHaveLength(2);
-
-                    TestBed.inject(EpgSourceSettingsService)[change].next();
-                    expect(keptTitles()).toEqual([]);
-                    answer([xtreamListing('From the old guide')]);
-                    expect(titles(await older)).toHaveLength(3);
-                    expect(keptTitles()).toEqual([]);
-
-                    await service.loadEpgForItems(rows);
-                    expect(keptTitles()).toHaveLength(3);
-                }
-            );
-
-            it('holds the channels heard of last, and shows only what is on in the catalogue', () => {
-                const onAir = programOnThisPc('any', 'On air');
-                const keep = kept().keeper();
-                const hear = (id: number, program: EpgProgram | null) =>
-                    keep(
-                        new Map([
-                            [
-                                JSON.stringify(['xtream', 'xtream-1', `${id}`]),
-                                program,
-                            ],
-                        ])
-                    );
-                const shown = (
-                    at = Date.now(),
-                    extra: Partial<UnifiedCollectionItem> = {}
-                ) =>
-                    titles(
-                        kept().onAir(
-                            rows.map((item) => ({ ...item, ...extra })),
-                            at
-                        )
-                    ).map(([id]) => id);
-
-                for (let id = 1; id <= KEPT_LIVE_PROGRAMS_LIMIT; id++) {
-                    hear(id, onAir);
-                }
-                hear(1, onAir);
-                expect(shown()).toEqual([1, 2, 3]);
-                hear(KEPT_LIVE_PROGRAMS_LIMIT + 1, onAir);
-                expect(shown()).toEqual([1, 3]);
-                hear(3, null);
-                expect(shown()).toEqual([1]);
-
-                expect(shown(Date.parse(onAir.start))).toEqual([1]);
-                expect(shown(Date.parse(onAir.start) - 1)).toEqual([]);
-                expect(shown(Date.parse(onAir.stop))).toEqual([]);
-                expect(shown(Date.now(), { catalogStatus: 'missing' })).toEqual(
-                    []
-                );
-                hear(1, { ...onAir, stop: 'no date' });
-                expect(shown()).toEqual([]);
-            });
         });
 
         it('asks the provider only for the rest when the uploaded guide is preferred', async () => {

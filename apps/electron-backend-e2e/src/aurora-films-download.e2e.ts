@@ -51,19 +51,6 @@ async function pointAt(bar: Locator, share: number): Promise<void> {
     });
 }
 
-/** The colours of the picture above the bar: one alone is an empty square. */
-const coloursOf = (picture: Locator) =>
-    picture.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
-        const pixels = canvas
-            .getContext('2d')
-            ?.getImageData(0, 0, canvas.width, canvas.height).data;
-        const colours = new Set<string>();
-        for (let i = 0; pixels && i < pixels.length; i += 4) {
-            colours.add(pixels.slice(i, i + 4).join());
-        }
-        return colours.size;
-    });
-
 test.describe("Films' showcase download round", () => {
     test('downloads the featured film once, from its own page, and only on Films; plays it while it downloads, by the one connection', async ({
         dataDir,
@@ -223,8 +210,6 @@ test.describe("Films' showcase download round", () => {
             await pointAt(bar, 0.09);
             await expect(label).toContainText('0:02');
             await expect(picture).toBeVisible();
-            // The very first one too, the pointer still: never a black square.
-            await expect.poll(() => coloursOf(picture)).toBeGreaterThan(1);
             await pointAt(bar, 0.915);
             await expect(label).toContainText('0:27');
             await expect(picture).toHaveCount(0);

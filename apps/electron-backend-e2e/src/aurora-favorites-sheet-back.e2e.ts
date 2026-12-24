@@ -3,15 +3,12 @@ import {
     addXtreamPortal,
     closeElectronApp,
     expect,
+    launchElectronApp,
     openGlobalFavorites,
     resetMockServers,
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import {
-    holdIpcChannel,
-    launchElectronWithChannelHolds,
-} from './ipc-channel-hold';
 
 // ---------------------------------------------------------------------------
 // H26 4-R10 (window 1, 27 Nov 2026 at 12:10, the exe of 12:05: Favoris ›
@@ -21,17 +18,11 @@ import {
 // which the grid's star sent and the sheet's did not.
 // ---------------------------------------------------------------------------
 
-/** Whether one title is a favourite, asked of the base by its sheet. */
-const IS_FAVORITE = 'DB_IS_FAVORITE';
-
-const filmCard = (page: Page, rank: number) =>
-    page
-        .locator('app-grid-list.category-content-grid--showcase mat-card')
-        .nth(rank);
-
 /** Stars the film card at `rank` of Films' first grid; its title. */
 async function starFilm(page: Page, rank: number): Promise<string> {
-    const card = filmCard(page, rank);
+    const card = page
+        .locator('app-grid-list.category-content-grid--showcase mat-card')
+        .nth(rank);
     await expect(card).toBeVisible({ timeout: 30_000 });
     const star = card.getByTestId('grid-card-fav');
     await expect(star).toHaveAttribute('aria-pressed', 'false', {
@@ -49,12 +40,10 @@ test.describe('Favourites: a star taken off in a sheet (H26 4-R10)', () => {
     test('a film unstarred in its sheet is gone from Favourites on « Retour », the other one stays', async ({
         dataDir,
         request,
-    }, testInfo) => {
+    }) => {
         test.setTimeout(240_000);
         await resetMockServers(request, ['xtream']);
-        const app = await launchElectronWithChannelHolds(dataDir, [
-            IS_FAVORITE,
-        ]);
+        const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
@@ -65,31 +54,6 @@ test.describe('Favourites: a star taken off in a sheet (H26 4-R10)', () => {
             const kept = await starFilm(page, 0);
             const taken = await starFilm(page, 1);
             expect(taken).not.toBe(kept);
-
-            // 5-FICHE-ETOILE-DE-LA-FICHE-D-AVANT-F3 (24 Dec 2026): opened
-            // after a favourite's, a sheet showed its star lit until the base
-            // had answered. The answer is held back here: the star is off.
-            const sheetStar = page
-                .locator('[data-testid="vod-favorite-toggle"]:visible')
-                .first();
-            const back = page.locator('[data-test-id="workspace-header-back"]');
-            await filmCard(page, 0).click();
-            await expect(sheetStar).toHaveAttribute('aria-pressed', 'true', {
-                timeout: 20_000,
-            });
-            await back.click();
-            await expect(filmCard(page, 2)).toBeVisible();
-            const answer = await holdIpcChannel(app, IS_FAVORITE);
-            await filmCard(page, 2).click();
-            await expect(sheetStar).toBeVisible({ timeout: 20_000 });
-            await answer.waitUntilHeld();
-            await page.screenshot({
-                path: testInfo.outputPath('film-after-a-favourite.png'),
-            });
-            await expect(sheetStar).toHaveAttribute('aria-pressed', 'false');
-            await answer.release();
-            await back.click();
-            await expect(filmCard(page, 0)).toBeVisible();
 
             await openGlobalFavorites(page);
             const cover = (title: string) =>
@@ -102,6 +66,9 @@ test.describe('Favourites: a star taken off in a sheet (H26 4-R10)', () => {
             // The sheet opens over the page, at the same address
             // (`global-collection-route.component.ts`): the list stays alive.
             await cover(taken).locator('.content-card__activation').click();
+            const sheetStar = page
+                .locator('[data-testid="vod-favorite-toggle"]:visible')
+                .first();
             await expect(sheetStar).toHaveAttribute('aria-pressed', 'true', {
                 timeout: 20_000,
             });
@@ -112,6 +79,7 @@ test.describe('Favourites: a star taken off in a sheet (H26 4-R10)', () => {
             await expect(sheetStar).toBeVisible();
             await expect(sheetStar).toHaveAttribute('aria-pressed', 'false');
 
+            const back = page.locator('[data-test-id="workspace-header-back"]');
             await back.click();
             const clicked = Date.now();
             await expect(cover(kept)).toBeVisible({ timeout: 10_000 });

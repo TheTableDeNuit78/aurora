@@ -1150,44 +1150,6 @@ test.describe('Electron EPG', () => {
                 'Other Playlist Bulletin',
                 { timeout: 30000 }
             );
-
-            // The page opened again: the card says it from its first picture.
-            // It came without, then filled
-            // (5-ACCUEIL-M3U-EN-COURS-DES-LA-1RE-IMAGE-F4).
-            await openWorkspaceSection(app.mainWindow, 'Live TV');
-            await expect(card).toHaveCount(0);
-            await app.mainWindow.evaluate(() => {
-                const seen: string[] = [];
-                new MutationObserver(() => {
-                    const now = Array.from(
-                        document.querySelectorAll(
-                            '[data-test-id="dashboard-live-favorites-rail-card"]'
-                        )
-                    )
-                        .find((each) =>
-                            each.textContent?.includes('Mirror News')
-                        )
-                        ?.querySelector('.rail__channel-now')
-                        ?.textContent?.trim();
-                    if (now !== undefined && seen[seen.length - 1] !== now)
-                        seen.push(now);
-                }).observe(document.body, {
-                    characterData: true,
-                    childList: true,
-                    subtree: true,
-                });
-                Object.assign(window, { homeCardNow: seen });
-            });
-            await goToDashboard(app.mainWindow);
-            await expect(card).toBeVisible({ timeout: 20000 });
-            await app.mainWindow.screenshot({
-                path: test.info().outputPath('accueil-chaine-emission.png'),
-            });
-            const said = await app.mainWindow.evaluate(
-                () =>
-                    (window as unknown as { homeCardNow: string[] }).homeCardNow
-            );
-            expect(said).toEqual(['Other Playlist Bulletin']);
         } finally {
             await closeElectronApp(app);
             await guidelessServer.close();

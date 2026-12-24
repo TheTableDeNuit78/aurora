@@ -12,9 +12,6 @@ const TOTAL = GROUPS * PER_GROUP + 1;
 const DEAD = 'http://127.0.0.1:9';
 const LIST = 'Liste de mesure';
 const FILM = 'Film de mesure';
-const NUMBER = (n) => `Chaîne ${String(n).padStart(5, '0')}`;
-// The list on the side shows one of its two ends: its first rows, or those next to the film. A programme for them, not for 10,000.
-const ENDS = 40;
 const EMPTIED = [
     'favorites',
     'recentlyViewed',
@@ -75,28 +72,6 @@ function entries(model) {
     ];
 }
 
-/** A programme on the air, all day: the « i » of a channel's row opens it (line 77 of the inventory, window 1, 24 Dec 2026). */
-function onAir(db) {
-    const at = (hours) => new Date(Date.now() + hours * 3600000).toISOString();
-    const channel = db.prepare(
-        "INSERT OR IGNORE INTO epg_channels (id, display_name, source_url) VALUES (?, ?, 'mesure')"
-    );
-    const programme = db.prepare(
-        "INSERT INTO epg_programs (channel_id, start, stop, title, description, source_url) VALUES (?, ?, ?, ?, ?, 'mesure')"
-    );
-    for (let n = 1; n < TOTAL; n++) {
-        if (n > ENDS && n < TOTAL - ENDS) continue;
-        channel.run(NUMBER(n), NUMBER(n));
-        programme.run(
-            NUMBER(n),
-            at(-14),
-            at(14),
-            `Émission de mesure ${n}`,
-            'Le résumé d’une émission de mesure, sur une ligne ou deux.'
-        );
-    }
-}
-
 function sow(profile) {
     const refused = refusal(profile);
     if (refused) throw new Error(`REFUS : ${refused}`);
@@ -139,7 +114,6 @@ function sow(profile) {
             `UPDATE playlists SET name = ?, url = ?, count = ?, autoRefresh = 0, epg_urls = '[]', detected_epg_urls = '[]',
                manual_epg_urls = '[]', disabled_epg_urls = '[]', favorites = '[]', recently_viewed = '[]', payload = ? WHERE id = ?`
         ).run(LIST, after.url, TOTAL, JSON.stringify(after), sources[0].id);
-        onAir(db);
     } finally {
         db.close();
     }

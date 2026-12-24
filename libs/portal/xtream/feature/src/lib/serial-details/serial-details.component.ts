@@ -199,7 +199,6 @@ export class SerialDetailsComponent implements OnDestroy {
     /** 3R-EPISODE-ROND-DEMARRAGE-F4: the episode whose start waits, spinning on its row. */
     readonly startingEpisodeId = this.playback.startingEpisodeId;
     readonly episodePlaybackPositions = this.playback.episodePlaybackPositions;
-    readonly episodePositionsRead = this.playback.episodePositionsRead;
     readonly seasonWatchBatchRunning = this.playback.seasonWatchBatchRunning;
     readonly quickStartAction = this.playback.quickStartAction;
     readonly inlineEpisodeMetadata = this.playback.inlineEpisodeMetadata;

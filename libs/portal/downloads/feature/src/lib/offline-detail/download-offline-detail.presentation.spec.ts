@@ -1,14 +1,7 @@
 import {
     boundedOfflinePeople,
     offlinePeopleAsCast,
-    offlineRatingLabel,
 } from './download-offline-detail.presentation';
-
-it('writes a rating to one decimal, and none that is no score', () => {
-    expect(offlineRatingLabel(5.538)).toBe('5.5');
-    for (const none of [undefined, 0, -1, Number.POSITIVE_INFINITY])
-        expect(offlineRatingLabel(none)).toBeNull();
-});
 
 describe('offline detail people presentation', () => {
     it('hands people to the shared cast row with the role as the character', () => {

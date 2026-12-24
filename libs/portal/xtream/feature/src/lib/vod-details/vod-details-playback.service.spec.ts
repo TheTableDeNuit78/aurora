@@ -1,8 +1,4 @@
-import {
-    EnvironmentInjector,
-    createEnvironmentInjector,
-    signal,
-} from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     PORTAL_EXTERNAL_PLAYBACK,
@@ -63,18 +59,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         'idle'
     );
     const playbackPositions = signal(new Map<string, PlaybackPositionData>());
-    /** As the store: the film's row, on the account the rows are of. */
-    const showFilmPosition = (
-        playlistId: string,
-        id: number,
-        row: PlaybackPositionData | null
-    ) => {
-        if (playlistId !== positionsPlaylistId()) return;
-        const rows = new Map(playbackPositions());
-        if (row) rows.set(`vod_${id}`, row);
-        else rows.delete(`vod_${id}`);
-        playbackPositions.set(rows);
-    };
     const getPlaybackPosition = jest.fn();
     /** « Compte plein »: `true` — this app reads from the account, no question. */
     const beforeStart = jest.fn();
@@ -152,7 +136,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                         positionsPlaylistId,
                         positionsLoadState,
                         playbackPositions,
-                        showFilmPosition,
                         constructVodStreamUrl: jest
                             .fn()
                             .mockReturnValue('https://example.com/route.mkv'),
@@ -1173,92 +1156,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                     expect(service.hasPlaybackPosition()).toBe(false);
                 }
             );
-        });
-
-        // 5-FICHE-FILM-JOUE-ICI-REPRENDRE-TARD-F3: played here, left, then
-        // opened again, a film showed its row from before the playback, then
-        // jumped to the new one once its own read landed.
-        describe('a film played here, then opened again', () => {
-            const before = positionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID, 1200);
-            const ahead = () => TestBed.inject(XtreamPositionsAhead);
-
-            function catalogHolds(row: PlaybackPositionData) {
-                positionsPlaylistId.set(ROUTE_PLAYLIST);
-                positionsLoadState.set('ready');
-                playbackPositions.set(
-                    new Map([[`vod_${row.contentXtreamId}`, row]])
-                );
-            }
-
-            /** The film played up to `at`, then its player closed. */
-            function playUntil(at: number, playlistId = ROUTE_PLAYLIST) {
-                service.inlinePlayback.set({
-                    streamUrl: 'https://example.com/full.mkv',
-                    title: 'Example Movie',
-                    contentInfo: {
-                        playlistId,
-                        contentXtreamId: ROUTE_VOD_ID,
-                        contentType: 'vod',
-                    },
-                });
-                service.handleInlineTimeUpdate({
-                    currentTime: at,
-                    duration: 7744,
-                });
-                service.closeInlinePlayer();
-            }
-
-            /** The sheet opened anew, its own read still on its way. */
-            function openAgain(): VodDetailsPlaybackService {
-                const sheet = createEnvironmentInjector(
-                    [VodDetailsPlaybackService],
-                    TestBed.inject(EnvironmentInjector)
-                ).get(VodDetailsPlaybackService);
-                sheet.bind({
-                    vodId: routeVodId,
-                    vodInfo: signal(null),
-                    activeSource,
-                });
-                getPlaybackPosition.mockReturnValueOnce(
-                    deferred<PlaybackPositionData | null>().promise
-                );
-                void sheet.loadPosition(ROUTE_PLAYLIST, ROUTE_VOD_ID);
-                return sheet;
-            }
-
-            it.each([
-                ['the catalog', () => catalogHolds(before)],
-                [
-                    'its card’s hover',
-                    () => ahead().keep(ROUTE_PLAYLIST, ROUTE_VOD_ID, before),
-                ],
-            ])(
-                'shows where it was left at once, over the row %s held',
-                (_label, held) => {
-                    held();
-                    playUntil(2400);
-
-                    const sheet = openAgain();
-                    expect(sheet.positionLoaded()).toBe(false);
-                    expect(sheet.routePlaybackPosition()).toEqual(
-                        expect.objectContaining({
-                            positionSeconds: 2400,
-                            // Without a date it would rank as the oldest row.
-                            updatedAt: expect.any(String),
-                        })
-                    );
-                }
-            );
-
-            it('leaves the row of the page’s own copy alone when another account’s was played', () => {
-                catalogHolds(before);
-                playUntil(2400, 'playlist-2');
-
-                expect(openAgain().routePlaybackPosition()).toEqual(before);
-                expect(ahead().peek('playlist-2', ROUTE_VOD_ID)).toEqual(
-                    expect.objectContaining({ positionSeconds: 2400 })
-                );
-            });
         });
     });
 });

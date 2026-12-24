@@ -63,12 +63,7 @@ const TRANSLATIONS = {
             UNIT: { B: 'B', KB: 'KB', MB: 'MB', GB: 'GB', TB: 'TB' },
         },
     },
-    PORTALS: {
-        DETAIL: {
-            DURATION_CHIP_HOURS_MINUTES: '{{hours}} h {{minutes}}',
-            EPISODE_NUMBER: 'Episode {{episode}}',
-        },
-    },
+    PORTALS: { DETAIL: { EPISODE_NUMBER: 'Episode {{episode}}' } },
     XTREAM: {
         ACTORS: 'Cast',
         DIRECTOR: 'Creators',
@@ -119,17 +114,6 @@ function download(
 const PROVIDER_TARGET: WorkspaceNavigationTarget = {
     link: ['/workspace', 'xtreams', 'playlist-a', 'vod', '7', '1017'],
 };
-
-/** The first episode of a season of one series: what the season tabs need. */
-function seasonEpisode(id: number, seasonNumber: number): DownloadItem {
-    return download(id, {
-        contentType: 'episode',
-        episodeNumber: 1,
-        seasonNumber,
-        seriesXtreamId: 77,
-        title: `Northwind season ${seasonNumber}`,
-    });
-}
 
 describe('DownloadOfflineDetailComponent', () => {
     let fixture: ComponentFixture<DownloadOfflineDetailComponent>;
@@ -331,7 +315,7 @@ describe('DownloadOfflineDetailComponent', () => {
                 year: 2026,
                 durationMinutes: 112,
                 genres: ['Drama', 'Mystery'],
-                rating: 8.438,
+                rating: 8.4,
                 status: 'Released',
                 cast: [{ name: 'Ada Actor', role: 'Mara' }],
                 creators: [{ name: 'Cora Creator' }],
@@ -344,9 +328,7 @@ describe('DownloadOfflineDetailComponent', () => {
         expect(text()).toContain('A local-first mystery.');
         expect(text()).toContain('Available offline');
         expect(text()).toContain('2026');
-        // Written as its own sheet writes them.
-        expect(text()).toContain('1 h 52');
-        expect(text()).not.toContain('8.438');
+        expect(text()).toContain('112 min');
         expect(text()).toContain('Drama');
         expect(text()).toContain('8.4');
         // A word of TMDB's Aurora has no name for, as on the film's sheet.
@@ -749,7 +731,15 @@ describe('DownloadOfflineDetailComponent', () => {
     });
 
     it('moves season selection and focus with tablist keyboard controls', async () => {
-        await render([seasonEpisode(17, 1), seasonEpisode(18, 2)]);
+        const episode = (id: number, seasonNumber: number) =>
+            download(id, {
+                contentType: 'episode',
+                episodeNumber: 1,
+                seasonNumber,
+                seriesXtreamId: 77,
+                title: `Northwind season ${seasonNumber}`,
+            });
+        await render([episode(17, 1), episode(18, 2)]);
         const tabs = () => all('[role="tab"]');
 
         for (const [key, expected] of [
@@ -780,8 +770,16 @@ describe('DownloadOfflineDetailComponent', () => {
     });
 
     it('persists the first-season fallback when a selected season disappears and later returns', async () => {
-        const first = seasonEpisode(17, 1);
-        const second = seasonEpisode(18, 2);
+        const episode = (id: number, seasonNumber: number) =>
+            download(id, {
+                contentType: 'episode',
+                episodeNumber: 1,
+                seasonNumber,
+                seriesXtreamId: 77,
+                title: `Northwind season ${seasonNumber}`,
+            });
+        const first = episode(17, 1);
+        const second = episode(18, 2);
         await render([first, second]);
         button('offline-season-2').click();
         await fixture.whenStable();
@@ -806,7 +804,15 @@ describe('DownloadOfflineDetailComponent', () => {
     });
 
     it('normalizes season selection when the route is reused within one series', async () => {
-        await render([seasonEpisode(17, 1), seasonEpisode(18, 2)]);
+        const episode = (id: number, seasonNumber: number) =>
+            download(id, {
+                contentType: 'episode',
+                episodeNumber: 1,
+                seasonNumber,
+                seriesXtreamId: 77,
+                title: `Northwind season ${seasonNumber}`,
+            });
+        await render([episode(17, 1), episode(18, 2)]);
         button('offline-season-2').click();
         await fixture.whenStable();
 

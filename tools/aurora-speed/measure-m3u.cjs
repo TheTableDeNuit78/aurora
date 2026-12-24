@@ -11,9 +11,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const T = (id) => `[data-test-id="${id}"]`;
-const LIGNE = 'app-channel-list-container [data-test-id="channel-item"]';
-const MENU = '.mat-mdc-menu-panel';
-const FENETRE = 'mat-dialog-container';
 
 // { va, jusqua } : y aller, pas mesuré. Sinon un geste : ses lignes d'INVENTAIRE.md, sur quoi, par quoi, et l'effet attendu —
 //   vu : ce sélecteur se voit ; parti : il ne se voit plus ; bascule : cet attribut de l'élément touché change ; compte : ce nombre change ; change : son texte change.
@@ -81,35 +78,6 @@ const MES_GESTES = [
         sur: 'app-m3u-vod-detail .player-shell__actions button:has(mat-icon[svgicon="content_copy"])',
         vu: 'mat-snack-bar-container',
         papiers: true,
-    },
-    // 77, EN DERNIER : une fenêtre restée ouverte n'arrêterait qu'eux. Les détails d'une chaîne, au clic droit, n'existent que pour une source M3U ;
-    // son programme est celui que semer-m3u.cjs lui donne. Jamais un clic sur la ligne : elle se lancerait.
-    { va: LIGNE, par: 'menu', jusqua: MENU },
-    {
-        geste: 'm3u-chaine-details',
-        ligne: 77,
-        sur: `${MENU} [mat-menu-item]:has([data-mat-icon-name="info"])`,
-        vu: FENETRE,
-    },
-    {
-        geste: 'm3u-chaine-details-fermer',
-        ligne: 77,
-        sur: FENETRE,
-        par: 'Escape',
-        parti: FENETRE,
-    },
-    {
-        geste: 'm3u-chaine-programme',
-        ligne: 77,
-        sur: `${LIGNE} .program-info-button:not([disabled])`,
-        vu: FENETRE,
-    },
-    {
-        geste: 'm3u-chaine-programme-fermer',
-        ligne: 77,
-        sur: FENETRE,
-        par: 'Escape',
-        parti: FENETRE,
     },
 ];
 // Le témoin, au début de chaque tour de chaque suite : une page des Réglages qu'on ouvre, que la série 5 ne change pas (vu dans git par la 4, 22 déc., 22:52).

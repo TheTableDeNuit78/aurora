@@ -53,8 +53,6 @@ function seriesView(seriesId: number): XtreamSerieDetailsView {
 /** The series on screen; the component feeds it from the store. */
 const selectedItem = signal<XtreamSerieDetailsView | null>(null);
 const savePlaybackPosition = jest.fn();
-/** What the page tells the catalog of the episode played. */
-const showEpisodePosition = jest.fn();
 /** « Compte plein »: `true` — this app reads from the account, no question. */
 const beforeStart = jest.fn();
 /** MPV or VLC playing, as the page sees it. */
@@ -98,7 +96,6 @@ function createPage(
             {
                 provide: XtreamStore,
                 useValue: {
-                    showEpisodePosition,
                     currentPlaylist: signal(playlist),
                     constructEpisodeStreamUrl: (item: XtreamSerieEpisode) =>
                         `http://xtream.example/series/${item.id}.mp4`,
@@ -585,14 +582,6 @@ describe('SerialDetailsPlaybackService autoplay setting', () => {
                 contentType: 'episode',
                 positionSeconds: 1499,
                 durationSeconds: 1500,
-            })
-        );
-        // The catalog is told too: the next sheet of the series opens on it.
-        expect(showEpisodePosition).toHaveBeenLastCalledWith(
-            expect.objectContaining({
-                contentXtreamId: 1001,
-                playlistId: 'xtream-1',
-                positionSeconds: 1499,
             })
         );
 

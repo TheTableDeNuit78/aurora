@@ -5,9 +5,7 @@ import { pathToFileURL } from 'node:url';
 
 // T19d: the « Catalogue » box of Comptes counts the open account's whole
 // catalogue — its own categories only, a hidden one too, 0 for a type it lacks.
-// 5-COMPTE-A-DES-TITRES-LES-COMPTE-TOUS-F6: whether it holds any is one title
-// asked for, never a count of them all (107 000 films, at the first opening).
-it('counts one playlist’s channels, films and series on SQLite, each straight from the index, and asks for one title to know it holds some', () => {
+it('counts one playlist’s channels, films and series on SQLite, each straight from the index', () => {
     const moduleUrl = (path: string) =>
         pathToFileURL(resolve(process.cwd(), path)).href;
     const script = `
@@ -15,7 +13,7 @@ it('counts one playlist’s channels, films and series on SQLite, each straight 
         const { drizzle } = await import('drizzle-orm/better-sqlite3');
         const schema = await import('@iptvnator/shared/database/schema');
         const { __databaseConnectionTestHooks: hooks } = await import(${JSON.stringify(moduleUrl('libs/shared/database/src/lib/connection.ts'))});
-        const { countContentByType, hasContent } = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/content.operations.ts'))});
+        const { countContentByType } = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/content.operations.ts'))});
         const sqlite = new Database(':memory:');
         for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
             try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
@@ -49,21 +47,10 @@ it('counts one playlist’s channels, films and series on SQLite, each straight 
         ];
         const [[text, params]] = asked;
         const plan = sqlite.prepare('EXPLAIN QUERY PLAN ' + text).all(...params).map((row) => row.detail);
-        asked.length = 0;
-        const holds = [
-            await hasContent(db, 'synthetic-a', 'movie'),
-            await hasContent(db, 'synthetic-a', 'live'),
-            await hasContent(db, 'synthetic-b', 'series'),
-        ];
-        const titles = asked.filter(([text]) => text.includes('"content"."type"')).map(([text, params]) => ({
-            text,
-            limit: params.at(-1),
-            plan: sqlite.prepare('EXPLAIN QUERY PLAN ' + text).all(...params).map((row) => row.detail),
-        }));
-        console.log(JSON.stringify({ counts, plan, holds, titles }));
+        console.log(JSON.stringify({ counts, plan }));
         sqlite.close();
     `;
-    const { counts, plan, holds, titles } = JSON.parse(
+    const { counts, plan } = JSON.parse(
         execFileSync(
             createRequire(__filename)('electron'),
             ['--import', 'tsx', '--eval', script],
@@ -99,18 +86,4 @@ it('counts one playlist’s channels, films and series on SQLite, each straight 
         )
     );
     expect(plan.join()).not.toContain('TEMP B-TREE');
-
-    expect(holds).toEqual([true, true, false]);
-    // One request each, stopped at its first title, found by its category.
-    expect(titles).toEqual(
-        Array(3).fill({
-            text: expect.stringMatching(/^(?![\s\S]*count\()[\s\S]* limit \?$/),
-            limit: 1,
-            plan: expect.arrayContaining([
-                expect.stringMatching(
-                    /^SEARCH content USING .*\(category_id=\? AND type=\?\)$/
-                ),
-            ]),
-        })
-    );
 });

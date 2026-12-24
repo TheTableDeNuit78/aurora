@@ -174,52 +174,6 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
         expect(fixture.componentInstance.xtreamShownCategoryCount()).toBe(4);
     });
 
-    // 5-CATEGORIES-OUVRE-SUR-LA-LISTE-DEJA-LUE-F3: the dialog read this same
-    // list again before it drew a row.
-    it('hands the manage dialog the list it read, while the column shows what it was read with', async () => {
-        const every = [1, 2, 3, 4, 5].map((id) => ({ id }));
-        everyCategory.mockResolvedValue(every);
-        const panel = fixture.componentInstance;
-        panel.loadXtreamCategoryDialog = async () => class DialogStub {};
-        const open = TestBed.inject(MatDialog).open as jest.Mock;
-        const known = async (closedWith = false) => {
-            open.mockReturnValueOnce({ afterClosed: () => of(closedWith) });
-            await panel.openManageCategories();
-            return open.mock.lastCall?.[1].data.known;
-        };
-        fixture.componentRef.setInput('showcase', true);
-        fixture.detectChanges();
-        // Not read yet: the dialog reads it itself.
-        expect(await known()).toBeNull();
-        await settle();
-
-        const { categories, shown: onScreen } = await known(true);
-        expect(categories).toBe(every);
-        expect(every.filter(({ id }) => onScreen.has(id))).toEqual([
-            { id: 1 },
-            { id: 2 },
-            { id: 3 },
-        ]);
-
-        // Saved: the list kept is the one before, until the next read. The
-        // count stays meanwhile.
-        expect(await known()).toBeNull();
-        expect(panel.xtreamShownCategoryCount()).toBe(3);
-        shown.update((list) => list.slice(0, -1));
-        expect(await known()).toBeNull();
-        await settle();
-        expect((await known()).shown.has(3)).toBe(false);
-
-        // Another section, or the column changed under it: read again first.
-        fixture.componentRef.setInput('section', 'series');
-        fixture.detectChanges();
-        expect(await known()).toBeNull();
-        await settle();
-        expect(await known()).not.toBeNull();
-        shown.update((list) => [...list]);
-        expect(await known()).toBeNull();
-    });
-
     it('reads the series of the account on Series, the channels on Direct', async () => {
         fixture.componentRef.setInput('showcase', true);
         fixture.componentRef.setInput('section', 'series');

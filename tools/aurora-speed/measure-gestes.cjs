@@ -21,8 +21,7 @@ const MENU = '.catalog-card-menu-panel';
 // { va, jusqua } : y aller, pas mesuré. Sinon un geste : ses lignes d'INVENTAIRE.md, sur quoi, par quoi, et l'effet attendu —
 //   vu : ce sélecteur se voit ; parti : il ne se voit plus ; bascule : cet attribut de l'élément touché change ; compte : ce nombre change ; change : son texte change ;
 //   tire : la poignée d'une colonne tirée de tant de px, et le temps est la plus longue image. reseau : l'écran attend une réponse, « complet » ne se lit pas.
-//   ranger : la poignée d'une ligne descendue sur la suivante, puis lâchée ; le temps est la plus longue image, « change » les noms dans leur ordre.
-// facultatif : absent à cette taille de fenêtre, il se dit sans compter pour une erreur. defiler : amené au milieu de l'écran d'abord (y aller aussi).
+// facultatif : absent à cette taille de fenêtre, il se dit sans compter pour une erreur.
 const SUITE_1 = [
     { va: T('bar-brand'), jusqua: '.rails-page img' },
     // Une étoile éteinte : ôtée dans « Mes favoris », la carte quitte la rangée, et l'étoile touchée avec elle (essai de 18:03).
@@ -256,8 +255,6 @@ const TEMOIN = {
 };
 if (process.env.GESTES_SUITE === '4-f1')
     SUITE_1.splice(0, SUITE_1.length, ...require('./gestes-suite-4.cjs'));
-if (process.env.GESTES_SUITE === '5-f1')
-    SUITE_1.splice(0, SUITE_1.length, ...require('./gestes-suite-5.cjs'));
 const SUITE = [
     VERS_LE_TEMOIN,
     TEMOIN,
@@ -280,7 +277,6 @@ function gesteDansLaPage({
     compte,
     change,
     tire,
-    ranger,
 }) {
     const place = (e) => {
         if (!e || !e.isConnected) return false;
@@ -371,74 +367,6 @@ function gesteDansLaPage({
                     )
                 );
                 requestAnimationFrame(suite);
-            };
-            element.dispatchEvent(souris('mousedown', 0));
-            requestAnimationFrame(suite);
-        });
-    }
-    // Ranger à la souris (la 1, 24 déc., 04:27) : le glisser d'Angular ignore un appui sans bouton ni « detail » (celui d'un lecteur d'écran).
-    if (ranger) {
-        const b = element.getBoundingClientRect();
-        const chemin =
-            element.closest('.cdk-drag').getBoundingClientRect().height * 1.2;
-        const ordre = () =>
-            [...document.querySelectorAll(change)]
-                .map((e) => e.textContent.trim())
-                .join(' | ');
-        // Tirée, puis pendant qu'elle se pose, la ligne est hors de la liste : son ordre ne se lit qu'une fois sa doublure partie.
-        const posee = () =>
-            !document.querySelector('.cdk-drag-preview, .cdk-drag-placeholder');
-        const avant = ordre();
-        const souris = (type, dy) =>
-            new MouseEvent(type, {
-                bubbles: true,
-                cancelable: true,
-                button: 0,
-                buttons: type === 'mouseup' ? 0 : 1,
-                detail: 1,
-                clientX: b.left + b.width / 2,
-                clientY: b.top + b.height / 2 + dy,
-            });
-        return new Promise((fin) => {
-            const PAS = 45;
-            const images = [];
-            let pas = 0;
-            let dernier = 0;
-            let lache = 0;
-            const suite = () => {
-                const t = performance.now();
-                if (pas > 0 && !lache) images.push(t - dernier);
-                dernier = t;
-                if (pas < PAS) {
-                    pas++;
-                    document.dispatchEvent(
-                        souris('mousemove', (chemin * pas) / PAS)
-                    );
-                    return requestAnimationFrame(suite);
-                }
-                if (!lache) {
-                    lache = t;
-                    document.dispatchEvent(souris('mouseup', chemin));
-                }
-                const range = posee() && ordre() !== avant;
-                if (!range && t - lache < 3000)
-                    return requestAnimationFrame(suite);
-                const triees = [...images].sort((x, y) => x - y);
-                const r = {
-                    ecran: geste,
-                    contenu: Math.round(triees.at(-1)),
-                    apresImage: Math.round(triees.at(-1)),
-                    complet: null,
-                    changements: PAS,
-                    mediane: Math.round(triees[PAS >> 1]),
-                    pose: Math.round(t - lache),
-                };
-                if (!range)
-                    Object.assign(r, {
-                        contenu: null,
-                        erreur: 'la ligne est revenue à sa place (3 s)',
-                    });
-                fin(r);
             };
             element.dispatchEvent(souris('mousedown', 0));
             requestAnimationFrame(suite);
@@ -619,7 +547,7 @@ function listeNouveautes(profil) {
 }
 
 /** Y aller, hors du temps mesuré ; un onglet passé sous « ⋯ » : l'ouvrir d'abord. */
-async function aller(page, { va, par, jusqua, mot, defiler }) {
+async function aller(page, { va, par, jusqua, mot }) {
     const cible = page.locator(va);
     let visible = false;
     for (let i = 0; i < 40 && !visible; i++) {
@@ -647,14 +575,6 @@ async function aller(page, { va, par, jusqua, mot, defiler }) {
             .first()
             .waitFor({ state: 'visible', timeout: 20000 });
         return pause(1200);
-    }
-    if (defiler) {
-        await page.evaluate(
-            (s) =>
-                document.querySelector(s)?.scrollIntoView({ block: 'center' }),
-            va
-        );
-        await pause(1200);
     }
     await page.evaluate(
         ({ va, par }) => {

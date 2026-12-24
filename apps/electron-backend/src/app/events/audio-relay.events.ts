@@ -13,7 +13,6 @@ import {
 } from '../services/audio-relay/audio-relay.server';
 import { resolveBundledFfmpeg } from '../services/audio-relay/audio-relay-binary';
 import { reachSource } from '../services/audio-relay/audio-relay-reach';
-import { RelaySources } from '../services/audio-relay/audio-relay-source';
 import { HostedAudioRelay } from '../services/audio-relay/hosted-audio-relay';
 import { runStreamProbe } from './stream-probe';
 import { UnsafeUrlError, validateRemoteUrl } from './url-safety';
@@ -38,8 +37,6 @@ export const audioRelay = new AudioRelayServer({
     // 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: cut on a shared account, the
     // player asks for the place; ffmpeg alone would take it from a parent.
     endsWhenCut: true,
-    // 5-REPRISE-RELAYEE-TROIS-DEMANDES-F3: a film's table is read once.
-    sources: new RelaySources(),
 });
 
 function text(value: unknown): string | null {

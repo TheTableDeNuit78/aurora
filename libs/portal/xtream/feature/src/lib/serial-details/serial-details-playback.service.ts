@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
-    type InlinePlaybackTime,
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
     clearPlayOnArrival,
@@ -49,7 +48,6 @@ import {
 } from '../xtream-recent-history';
 import { SerialDetailsLocalEpisodes } from './serial-details-local-episodes';
 import { XTREAM_SERIES_RESUME_TARGET } from './serial-details-resume-target.token';
-import { injectKnownSeriesRows } from './serial-details-known-rows';
 import { SerialDetailsPlaybackPositionState } from './serial-details-playback-position-state';
 import {
     SerialDetailsSeasonWatchService,
@@ -131,10 +129,7 @@ export class SerialDetailsPlaybackService {
         () => this.xtreamStore.currentPlaylist()?.id ?? ''
     );
     private readonly playbackPositionState =
-        new SerialDetailsPlaybackPositionState(
-            () => this.selectedItem(),
-            injectKnownSeriesRows()
-        );
+        new SerialDetailsPlaybackPositionState(() => this.selectedItem());
     private readonly watchToggles = new SerialDetailsWatchToggles({
         playbackPositions: this.playbackPositions,
         seasonWatch: this.seasonWatch,
@@ -152,12 +147,9 @@ export class SerialDetailsPlaybackService {
      */
     private readonly positionWriter = createInlinePlaybackPositionWriter({
         playback: this.inlinePlayback,
-        save: this.savePosition,
-        onSaved: (position) => {
-            this.playbackPositionState.update(position);
-            // The next sheet of this series opens on it.
-            this.xtreamStore.showEpisodePosition(position);
-        },
+        save: (playlistId, position) =>
+            void this.savePosition(playlistId, position),
+        onSaved: (position) => this.playbackPositionState.update(position),
     });
     readonly inlinePlaybackSessionEpisodeState =
         signal<SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null>(null);
@@ -175,7 +167,6 @@ export class SerialDetailsPlaybackService {
     /** Its playback, once « Compte plein » let it through: its first picture ends the mark. */
     private startingPlayback: ResolvedPortalPlayback | null = null;
     readonly episodePlaybackPositions = this.playbackPositionState.positions;
-    readonly episodePositionsRead = this.playbackPositionState.answered;
     readonly seasonWatchBatchRunning = this.seasonWatch.batchRunning;
 
     readonly quickStartAction = computed(() => {
@@ -459,7 +450,10 @@ export class SerialDetailsPlaybackService {
         this.positionWriter.reset();
     }
 
-    handleInlineTimeUpdate(event: InlinePlaybackTime): void {
+    handleInlineTimeUpdate(event: {
+        currentTime: number;
+        duration: number;
+    }): void {
         this.positionWriter.handleTimeUpdate(event);
     }
 
