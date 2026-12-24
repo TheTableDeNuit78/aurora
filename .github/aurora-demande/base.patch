@@ -1,5 +1,5 @@
 diff --git a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-index 72e9a81a..e4c04dfd 100644
+index 9d12c66f..e4c04dfd 100644
 --- a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
 +++ b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
 @@ -179,8 +179,6 @@ it('keeps the titles written as typed ahead of those found without their accents
@@ -31,32 +31,38 @@ index 72e9a81a..e4c04dfd 100644
          };
          const precise = await counted('diary');
          const many = await counted('noel');
-@@ -251,7 +248,6 @@ it('keeps the titles written as typed ahead of those found without their accents
-         sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'FR - Crowded ' || i, 'movie', '1700005000' FROM n");
-         const crowded = await counted('crowded');
-         const nothing = await counted('crowded diary');
--        const common = await counted('fr c');
-         // Two letters: a whole word stored after 200 longer ones, and a label more titles have than are read.
-         const jo = await counted('jo');
-         longest = 0;
-@@ -270,7 +266,7 @@ it('keeps the titles written as typed ahead of those found without their accents
+@@ -258,12 +255,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+         const frLongest = longest;
+         const picture = await search('4k');
+         const alone = await counted("l'");
+-        // More titles than are gathered (10 000), unless only the French ones are shown.
+-        sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10001) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 20000 + i, 1, 20000 + i, 'FR - Packed ' || i, 'movie', '1700020000' FROM n");
+-        const packed = await counted('packed');
+-        filter.setFrenchContentOnlyFilter(true);
+-        const packedFrench = await counted('packed');
+-        filter.setFrenchContentOnlyFilter(false);
+         // The index as an open that could not rebuild it leaves it: the plain table, empty.
+         sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content_title_folded', content_rowid='id', tokenize='trigram')");
+         const unbuilt = await search('diary');
+@@ -275,7 +266,7 @@ it('keeps the titles written as typed ahead of those found without their accents
          sqlite.exec("DROP VIEW content_title_folded; CREATE VIEW content_title_folded AS SELECT id, replace(title, 'ł', 'l') AS title FROM content");
          rebuiltOn('content_title_folded');
          const olderLetters = await search('cœur des hommes');
--        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, short, crowded, nothing, common, jo, fr, frLongest, picture, alone, unbuilt, rawLetters, olderLetters }));
+-        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, short, crowded, nothing, jo, fr, frLongest, picture, alone, packed, packedFrench, unbuilt, rawLetters, olderLetters }));
 +        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, short, crowded, nothing, jo, fr, frLongest, picture, alone, unbuilt, rawLetters, olderLetters }));
          sqlite.close();
      `;
      const {
-@@ -283,7 +279,6 @@ it('keeps the titles written as typed ahead of those found without their accents
-         short,
-         crowded,
-         nothing,
--        common,
-         jo,
-         fr,
+@@ -293,8 +284,6 @@ it('keeps the titles written as typed ahead of those found without their accents
          frLongest,
-@@ -330,7 +325,7 @@ it('keeps the titles written as typed ahead of those found without their accents
+         picture,
+         alone,
+-        packed,
+-        packedFrench,
+         unbuilt,
+         rawLetters,
+         olderLetters,
+@@ -336,7 +325,7 @@ it('keeps the titles written as typed ahead of those found without their accents
      // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): one query, through the index,
      // instead of a read of every title and then the index — with the title
      // written as typed still first, though it is stored last.
@@ -65,7 +71,7 @@ index 72e9a81a..e4c04dfd 100644
      expect(precise).toEqual({
          titles: ['The Noel Diary', 'Mon Diàry'],
          ...once,
-@@ -369,26 +364,14 @@ it('keeps the titles written as typed ahead of those found without their accents
+@@ -375,21 +364,13 @@ it('keeps the titles written as typed ahead of those found without their accents
      expect(short['la œu']).toEqual({ titles: ['La Noéuse'], ...once });
      // Too many titles to read them all: the typed pass, over those the index
      // gives, which stops at its places. No title in the index: none is read.
@@ -86,14 +92,9 @@ index 72e9a81a..e4c04dfd 100644
          everyTitle: 0,
 -        held: 1,
      });
--    // As many, without a word of 3 letters: every title is read instead, which
--    // stops at its places at once.
--    expect(common).toMatchObject({ everyTitle: 1, held: 1 });
--    expect(common.titles).toHaveLength(50);
      // Idea 117: two letters find the names that start with them, the very
      // word first, and never by the label the cards do not show.
-     // Two reads: the titles, then the whole rows of the places alone.
-@@ -401,13 +384,7 @@ it('keeps the titles written as typed ahead of those found without their accents
+@@ -403,19 +384,7 @@ it('keeps the titles written as typed ahead of those found without their accents
      expect(frLongest).toBe(2);
      expect(picture).toEqual(['|4K| RELAX']);
      // One letter, on the way to « l'homme »: nothing is read.
@@ -104,26 +105,37 @@ index 72e9a81a..e4c04dfd 100644
 -        everyTitle: 0,
 -        held: 0,
 -    });
+-    // 24 Dec 2026: 10 001 titles cost more to gather than every title to read …
+-    expect(packed).toMatchObject({ everyTitle: 1, held: 1 });
+-    expect(packed.titles).toHaveLength(50);
+-    // … except when only the French ones are shown.
+-    expect(packedFrench).toMatchObject({ everyTitle: 0, held: 1 });
+-    expect(packedFrench.titles).toHaveLength(50);
 +    expect(alone).toEqual({ titles: [], reads: 0, ordered: 0, everyTitle: 0 });
      // An index that is not whole is not trusted: every title is read.
      expect(unbuilt).toEqual(['The Noel Diary']);
      expect(rawLetters).toEqual(['Le Cœur des hommes']);
 diff --git a/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts b/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
-index 4f4a6d53..aa5ec253 100644
+index 1661a7c6..aa5ec253 100644
 --- a/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
 +++ b/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
-@@ -20,8 +20,8 @@ import {
+@@ -20,13 +20,8 @@ import {
   * « the », « ing »…
   */
  const FEW_TITLES = 2_500;
--/** Beyond (« the », 23 466 titles), gathering them costs more than it saves. */
+-/** Beyond (« the », 23 466 titles), gathering them costs more than it saves … */
 -const MANY_TITLES = 10_000;
+-/**
+- * … but later when only the French ones are shown (24 Dec 2026): fewer titles
+- * fill the places, so reading every title goes further before it stops.
+- */
+-const MANY_TITLES_FRENCH_ONLY = 25_000;
 +/** Beyond (« 202 », 76 578 titles), gathering them costs more than it saves. */
 +const MANY_TITLES = 25_000;
  /** Sorts after every title that starts with what stands before it. */
  const LAST_CHARACTER = '\u{10FFFF}';
  
-@@ -105,12 +105,8 @@ function titlesHeldByIndexes(searchTerm: string): SQL | null {
+@@ -110,12 +105,8 @@ function titlesHeldByIndexes(searchTerm: string): SQL | null {
      );
  }
  
@@ -137,7 +149,7 @@ index 4f4a6d53..aa5ec253 100644
  
  /**
   * The titles to ask a search's conditions of, instead of every title of the
-@@ -119,10 +115,6 @@ export const isOneOf = (ids: readonly number[]): SQL =>
+@@ -124,15 +115,10 @@ export const isOneOf = (ids: readonly number[]): SQL =>
   * every title has to be read: nothing holds them all, too many, or an index
   * that is not whole. A term of two letters: all of them, uncounted, for
   * `searchContent` to rank.
@@ -148,16 +160,17 @@ index 4f4a6d53..aa5ec253 100644
   */
  export async function readHeldTitles(
      db: AppDatabase,
-@@ -139,22 +131,19 @@ export async function readHeldTitles(
+-    searchTerm: string,
+-    frenchOnly: boolean
++    searchTerm: string
+ ): Promise<{ few: boolean; count?: number; condition: SQL } | null> {
+     try {
+         const titles = titlesHeldByIndexes(searchTerm);
+@@ -145,17 +131,19 @@ export async function readHeldTitles(
          if (createShortTermRank(searchTerm)) {
              return { few: true, condition: all };
          }
--        // A short start this common (« en a ») is soon found among every title.
--        const most = getSearchWordPlans(searchTerm).some(
--            buildHeldWordFtsMatchQuery
--        )
--            ? MANY_TITLES
--            : FEW_TITLES;
+-        const most = frenchOnly ? MANY_TITLES_FRENCH_ONLY : MANY_TITLES;
 +        const found = (await db.all(
 +            sql`${titles} LIMIT ${FEW_TITLES + 1}`
 +        )) as { id: number }[];
@@ -182,3 +195,16 @@ index 4f4a6d53..aa5ec253 100644
      } catch {
          return null;
      }
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+index 965971e9..13cc9b8a 100644
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -823,7 +823,7 @@ export async function searchContent(
+         return rows.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+     };
+     const selectOwnNames = async () => {
+-        const held = await readHeldTitles(db, searchTerm, !!frenchOnly);
++        const held = await readHeldTitles(db, searchTerm);
+         if (held?.count === 0) return [];
+         if (held?.few) {
+             try {

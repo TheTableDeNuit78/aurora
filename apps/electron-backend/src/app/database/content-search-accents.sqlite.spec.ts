@@ -251,7 +251,6 @@ it('keeps the titles written as typed ahead of those found without their accents
         sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'FR - Crowded ' || i, 'movie', '1700005000' FROM n");
         const crowded = await counted('crowded');
         const nothing = await counted('crowded diary');
-        const common = await counted('fr c');
         // Two letters: a whole word stored after 200 longer ones, and a label more titles have than are read.
         const jo = await counted('jo');
         longest = 0;
@@ -259,6 +258,12 @@ it('keeps the titles written as typed ahead of those found without their accents
         const frLongest = longest;
         const picture = await search('4k');
         const alone = await counted("l'");
+        // More titles than are gathered (10 000), unless only the French ones are shown.
+        sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10001) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 20000 + i, 1, 20000 + i, 'FR - Packed ' || i, 'movie', '1700020000' FROM n");
+        const packed = await counted('packed');
+        filter.setFrenchContentOnlyFilter(true);
+        const packedFrench = await counted('packed');
+        filter.setFrenchContentOnlyFilter(false);
         // The index as an open that could not rebuild it leaves it: the plain table, empty.
         sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content_title_folded', content_rowid='id', tokenize='trigram')");
         const unbuilt = await search('diary');
@@ -270,7 +275,7 @@ it('keeps the titles written as typed ahead of those found without their accents
         sqlite.exec("DROP VIEW content_title_folded; CREATE VIEW content_title_folded AS SELECT id, replace(title, 'ł', 'l') AS title FROM content");
         rebuiltOn('content_title_folded');
         const olderLetters = await search('cœur des hommes');
-        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, short, crowded, nothing, common, jo, fr, frLongest, picture, alone, unbuilt, rawLetters, olderLetters }));
+        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, short, crowded, nothing, jo, fr, frLongest, picture, alone, packed, packedFrench, unbuilt, rawLetters, olderLetters }));
         sqlite.close();
     `;
     const {
@@ -283,12 +288,13 @@ it('keeps the titles written as typed ahead of those found without their accents
         short,
         crowded,
         nothing,
-        common,
         jo,
         fr,
         frLongest,
         picture,
         alone,
+        packed,
+        packedFrench,
         unbuilt,
         rawLetters,
         olderLetters,
@@ -385,10 +391,6 @@ it('keeps the titles written as typed ahead of those found without their accents
         everyTitle: 0,
         held: 1,
     });
-    // As many, without a word of 3 letters: every title is read instead, which
-    // stops at its places at once.
-    expect(common).toMatchObject({ everyTitle: 1, held: 1 });
-    expect(common.titles).toHaveLength(50);
     // Idea 117: two letters find the names that start with them, the very
     // word first, and never by the label the cards do not show.
     // Two reads: the titles, then the whole rows of the places alone.
@@ -408,6 +410,12 @@ it('keeps the titles written as typed ahead of those found without their accents
         everyTitle: 0,
         held: 0,
     });
+    // 24 Dec 2026: 10 001 titles cost more to gather than every title to read …
+    expect(packed).toMatchObject({ everyTitle: 1, held: 1 });
+    expect(packed.titles).toHaveLength(50);
+    // … except when only the French ones are shown.
+    expect(packedFrench).toMatchObject({ everyTitle: 0, held: 1 });
+    expect(packedFrench.titles).toHaveLength(50);
     // An index that is not whole is not trusted: every title is read.
     expect(unbuilt).toEqual(['The Noel Diary']);
     expect(rawLetters).toEqual(['Le Cœur des hommes']);

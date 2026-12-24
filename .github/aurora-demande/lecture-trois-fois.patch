@@ -1,18 +1,23 @@
 diff --git a/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts b/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
 --- a/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
 +++ b/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
-@@ -20,8 +20,8 @@ import {
+@@ -20,13 +20,8 @@ import {
   * « the », « ing »…
   */
  const FEW_TITLES = 2_500;
--/** Beyond (« the », 23 466 titles), gathering them costs more than it saves. */
+-/** Beyond (« the », 23 466 titles), gathering them costs more than it saves … */
 -const MANY_TITLES = 10_000;
+-/**
+- * … but later when only the French ones are shown (24 Dec 2026): fewer titles
+- * fill the places, so reading every title goes further before it stops.
+- */
+-const MANY_TITLES_FRENCH_ONLY = 25_000;
 +/** Beyond (« 202 », 76 578 titles), gathering them costs more than it saves. */
 +const MANY_TITLES = 25_000;
  /** Sorts after every title that starts with what stands before it. */
  const LAST_CHARACTER = '\u{10FFFF}';
  
-@@ -105,12 +105,8 @@ function titlesHeldByIndexes(searchTerm: string): SQL | null {
+@@ -110,12 +105,8 @@ function titlesHeldByIndexes(searchTerm: string): SQL | null {
      );
  }
  
@@ -26,7 +31,7 @@ diff --git a/apps/electron-backend/src/app/database/operations/content-search-he
  
  /**
   * The titles to ask a search's conditions of, instead of every title of the
-@@ -119,10 +115,6 @@ export const isOneOf = (ids: readonly number[]): SQL =>
+@@ -124,15 +115,10 @@ export const isOneOf = (ids: readonly number[]): SQL =>
   * every title has to be read: nothing holds them all, too many, or an index
   * that is not whole. A term of two letters: all of them, uncounted, for
   * `searchContent` to rank.
@@ -37,16 +42,17 @@ diff --git a/apps/electron-backend/src/app/database/operations/content-search-he
   */
  export async function readHeldTitles(
      db: AppDatabase,
-@@ -139,22 +131,19 @@ export async function readHeldTitles(
+-    searchTerm: string,
+-    frenchOnly: boolean
++    searchTerm: string
+ ): Promise<{ few: boolean; count?: number; condition: SQL } | null> {
+     try {
+         const titles = titlesHeldByIndexes(searchTerm);
+@@ -145,17 +131,19 @@ export async function readHeldTitles(
          if (createShortTermRank(searchTerm)) {
              return { few: true, condition: all };
          }
--        // A short start this common (« en a ») is soon found among every title.
--        const most = getSearchWordPlans(searchTerm).some(
--            buildHeldWordFtsMatchQuery
--        )
--            ? MANY_TITLES
--            : FEW_TITLES;
+-        const most = frenchOnly ? MANY_TITLES_FRENCH_ONLY : MANY_TITLES;
 +        const found = (await db.all(
 +            sql`${titles} LIMIT ${FEW_TITLES + 1}`
 +        )) as { id: number }[];

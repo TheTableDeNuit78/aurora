@@ -1,11 +1,11 @@
 {
- "source": "a348ff085fbea01750c55f8fae26354555045455",
+ "source": "f8da7d73b5fd218959212820734d7cbcdd8f562b",
  "lots": [
   "commit",
   "content-search-accents.sqlite.spec.ts",
   "lot-lecture.json"
  ],
- "base": "ea57f06f9a1bb118944caf8166a7be0d66851b13",
+ "base": "bd39e913938f06100f77a6e9f37a061d72aa8ac9",
  "copie": null,
  "verts": [],
  "fausses": [],
@@ -31,7 +31,15 @@
     "dit": ""
    },
    {
-    "id": "lecture-courte-comme-longue",
+    "id": "filtre-oublie",
+    "specs": [
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+    ],
+    "tombe": "keeps the titles written as typed ahead of those found without their accents, on SQLite",
+    "dit": ""
+   },
+   {
+    "id": "filtre-toujours",
     "specs": [
      "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
     ],
@@ -41,7 +49,8 @@
   ],
   "formes": [
    "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-held-titles.ts"
+   "apps/electron-backend/src/app/database/operations/content-search-held-titles.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.ts"
   ]
  }
 }

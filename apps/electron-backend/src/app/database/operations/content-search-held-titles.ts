@@ -20,8 +20,13 @@ import {
  * « the », « ing »…
  */
 const FEW_TITLES = 2_500;
-/** Beyond (« the », 23 466 titles), gathering them costs more than it saves. */
+/** Beyond (« the », 23 466 titles), gathering them costs more than it saves … */
 const MANY_TITLES = 10_000;
+/**
+ * … but later when only the French ones are shown (24 Dec 2026): fewer titles
+ * fill the places, so reading every title goes further before it stops.
+ */
+const MANY_TITLES_FRENCH_ONLY = 25_000;
 /** Sorts after every title that starts with what stands before it. */
 const LAST_CHARACTER = '\u{10FFFF}';
 
@@ -126,7 +131,8 @@ export const isOneOf = (ids: readonly number[]): SQL =>
  */
 export async function readHeldTitles(
     db: AppDatabase,
-    searchTerm: string
+    searchTerm: string,
+    frenchOnly: boolean
 ): Promise<{ few: boolean; count?: number; condition: SQL } | null> {
     try {
         const titles = titlesHeldByIndexes(searchTerm);
@@ -139,12 +145,7 @@ export async function readHeldTitles(
         if (createShortTermRank(searchTerm)) {
             return { few: true, condition: all };
         }
-        // A short start this common (« en a ») is soon found among every title.
-        const most = getSearchWordPlans(searchTerm).some(
-            buildHeldWordFtsMatchQuery
-        )
-            ? MANY_TITLES
-            : FEW_TITLES;
+        const most = frenchOnly ? MANY_TITLES_FRENCH_ONLY : MANY_TITLES;
         const [held] = (await db.all(
             sql`SELECT count(*) AS count, json_group_array(id) AS ids FROM (${titles} LIMIT ${most + 1})`
         )) as { count: number; ids: string }[];

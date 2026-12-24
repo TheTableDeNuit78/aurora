@@ -1,9 +1,9 @@
 diff --git a/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts b/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
 --- a/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
 +++ b/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
-@@ -146,7 +146,7 @@ export async function readHeldTitles(
-             ? MANY_TITLES
-             : FEW_TITLES;
+@@ -147,7 +147,7 @@ export async function readHeldTitles(
+         }
+         const most = frenchOnly ? MANY_TITLES_FRENCH_ONLY : MANY_TITLES;
          const [held] = (await db.all(
 -            sql`SELECT count(*) AS count, json_group_array(id) AS ids FROM (${titles} LIMIT ${most + 1})`
 +            sql`SELECT count(*) AS count, json_group_array(id) AS ids FROM (${titles} LIMIT 40)`
