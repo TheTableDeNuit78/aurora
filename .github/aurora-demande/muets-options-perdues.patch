@@ -1,0 +1,11 @@
+diff --git a/apps/electron-backend/src/app/services/picture-places.ts b/apps/electron-backend/src/app/services/picture-places.ts
+--- a/apps/electron-backend/src/app/services/picture-places.ts
++++ b/apps/electron-backend/src/app/services/picture-places.ts
+@@ -45,6 +45,6 @@
+     );
+     commandLine.appendSwitch(
+         FEATURES_SWITCH,
+-        [given, `${FEATURE}:${rules.join('/')}`].filter(Boolean).join(',')
++        `${FEATURE}:${rules.join('/')}`
+     );
+ }

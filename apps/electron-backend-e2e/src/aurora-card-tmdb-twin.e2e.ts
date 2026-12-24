@@ -5,6 +5,7 @@ import {
     closeElectronApp,
     expect,
     launchElectronApp,
+    openWorkspaceSection,
     resetMockServers,
     restPointerOffTheCards,
     test,
@@ -32,7 +33,7 @@ const POSTER_SVG =
     '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450">' +
     '<rect width="300" height="450" fill="#7a3b2e"/></svg>';
 
-async function createDeadPosterPortal() {
+async function createDeadPosterPortal(logoOf?: (index: number) => string) {
     const state = { broken: [] as string[] };
     let origin = '';
     const server = createServer(async (request, response) => {
@@ -68,6 +69,24 @@ async function createDeadPosterPortal() {
                     );
                 return;
             }
+            if (action === 'get_live_streams' && logoOf) {
+                const items = await result.json();
+                response
+                    .writeHead(result.status, {
+                        'content-type': 'application/json',
+                    })
+                    .end(
+                        JSON.stringify(
+                            Array.isArray(items)
+                                ? items.map((item, index) => ({
+                                      ...item,
+                                      stream_icon: logoOf(index),
+                                  }))
+                                : items
+                        )
+                    );
+                return;
+            }
             const payload = Buffer.from(await result.arrayBuffer());
             response
                 .writeHead(result.status, {
@@ -97,6 +116,31 @@ async function createDeadPosterPortal() {
     return {
         origin,
         state,
+        close: () =>
+            new Promise<void>((resolve, reject) => {
+                server.close((error) => (error ? reject(error) : resolve()));
+                server.closeAllConnections();
+            }),
+    };
+}
+
+/** A site of pictures of its own; a silent one takes the call and never answers. */
+async function createPictureSite(silent: boolean) {
+    const server = createServer((_request, response) => {
+        if (silent) return;
+        response
+            .writeHead(200, { 'content-type': 'image/svg+xml' })
+            .end(POSTER_SVG);
+    });
+    await new Promise<void>((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(0, '127.0.0.1', resolve);
+    });
+    const address = server.address();
+    if (!address || typeof address === 'string')
+        throw new Error('Missing fixture port');
+    return {
+        origin: `http://127.0.0.1:${address.port}`,
         close: () =>
             new Promise<void>((resolve, reject) => {
                 server.close((error) => (error ? reject(error) : resolve()));
@@ -200,5 +244,91 @@ test('@electron @aurora a film card whose poster breaks under a TMDB file name d
     } finally {
         await closeElectronApp(app);
         await portal.close();
+    }
+});
+
+// 5-LOGOS-SERVEUR-MUET-RETIENT-LES-AUTRES-F3: Chromium asks for 10 pictures at
+// once, 6 a site, and a site that no longer answers keeps its places. Two of
+// them held all ten: do the logos of the site that answers still come?
+test('@electron @aurora the logos of Direct come while two sites of logos stay silent', async ({
+    dataDir,
+    request,
+}) => {
+    test.setTimeout(150_000);
+    await resetMockServers(request, ['xtream']);
+    const sites = [
+        await createPictureSite(true),
+        await createPictureSite(true),
+        await createPictureSite(false),
+    ];
+    const alive = sites[2].origin;
+    const portal = await createDeadPosterPortal(
+        (index) => `${sites[index % 3].origin}/${index}.svg`
+    );
+    const app = await launchElectronApp(dataDir);
+    const page = app.mainWindow;
+    try {
+        await page.setViewportSize({ width: 1600, height: 900 });
+        await addXtreamPortal(page, {
+            name: 'Silent logos',
+            serverUrl: portal.origin,
+            username: 'user1',
+            password: 'pass1',
+        });
+        await waitForXtreamWorkspaceReady(page);
+        await openWorkspaceSection(page, 'Live TV');
+        const tiles = page.locator(
+            'app-grid-list.live-all-items-grid mat-card.grid-card--tile'
+        );
+        await expect(tiles.first()).toBeVisible({ timeout: 30_000 });
+        /** On screen now: how many logos of the live site, and how many drawn. */
+        const logos = () =>
+            tiles.evaluateAll((all, origin) => {
+                const shown = all
+                    .filter((tile) => {
+                        const { top, bottom } = tile.getBoundingClientRect();
+                        return bottom > 0 && top < innerHeight;
+                    })
+                    .flatMap((tile) => [
+                        ...tile.querySelectorAll<HTMLImageElement>(
+                            '.channel-tile-logo img'
+                        ),
+                    ]);
+                const wanted = shown.filter((img) =>
+                    img.src.startsWith(origin)
+                );
+                return {
+                    silent: shown.length - wanted.length,
+                    wanted: wanted.length,
+                    drawn: wanted.filter((img) => img.naturalWidth > 0).length,
+                };
+            }, alive);
+        const allCame = async (where: string) => {
+            const start = Date.now();
+            await expect
+                .poll(
+                    async () => {
+                        const { wanted, drawn } = await logos();
+                        return wanted > 0 && drawn === wanted;
+                    },
+                    { message: where, timeout: 8_000, intervals: [50] }
+                )
+                .toBe(true);
+            const seen = JSON.stringify(await logos());
+            console.log(`LOGOS ${where} ${seen} ${Date.now() - start} ms`);
+        };
+        await allCame('at the top');
+        expect((await logos()).silent).toBeGreaterThan(11);
+        // Further down, the logos were asked for before they were on screen.
+        await tiles.first().hover();
+        for (let turn = 0; turn < 8; turn++) {
+            await page.mouse.wheel(0, 400);
+            await page.waitForTimeout(100);
+        }
+        await allCame('further down');
+    } finally {
+        await closeElectronApp(app);
+        await portal.close();
+        await Promise.all(sites.map((site) => site.close()));
     }
 });

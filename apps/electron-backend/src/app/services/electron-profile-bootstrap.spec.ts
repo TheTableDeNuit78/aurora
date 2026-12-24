@@ -1,5 +1,6 @@
 const mockSetPath = jest.fn();
 const mockHasSwitch = jest.fn();
+const mockGetSwitchValue = jest.fn();
 const mockAppendSwitch = jest.fn();
 const mockStatfs = jest.fn();
 
@@ -12,6 +13,7 @@ jest.mock('electron', () => ({
         setPath: (...args: unknown[]) => mockSetPath(...args),
         commandLine: {
             hasSwitch: (...args: unknown[]) => mockHasSwitch(...args),
+            getSwitchValue: (...args: unknown[]) => mockGetSwitchValue(...args),
             appendSwitch: (...args: unknown[]) => mockAppendSwitch(...args),
         },
     },
@@ -27,6 +29,11 @@ jest.mock('@iptvnator/shared/database', () => ({
 
 /** What `statfsSync` says of a disk with that many GiB free. */
 const freeGiB = (gib: number) => ({ bavail: gib * 256 * 1024, bsize: 4096 });
+/** The values this launch gave to one switch, in order. */
+const given = (name: string) =>
+    mockAppendSwitch.mock.calls
+        .filter(([switchName]) => switchName === name)
+        .map(([, value]) => value);
 
 describe('Electron profile bootstrap (Aurora)', () => {
     const saved = {
@@ -41,6 +48,8 @@ describe('Electron profile bootstrap (Aurora)', () => {
         jest.resetModules();
         jest.clearAllMocks();
         mockHasSwitch.mockReturnValue(false);
+        // Electron's answer for a switch nobody gave.
+        mockGetSwitchValue.mockReturnValue('');
         mockStatfs.mockReturnValue(freeGiB(400));
         delete process.env.IPTVNATOR_DATA_DIR;
         delete process.env.IPTVNATOR_E2E_DATA_DIR;
@@ -72,9 +81,7 @@ describe('Electron profile bootstrap (Aurora)', () => {
         await import('./electron-profile-bootstrap');
         expect(mockStatfs).toHaveBeenCalledTimes(1);
         expect(mockStatfs.mock.calls[0][0]).toBe(mockSetPath.mock.calls[0][1]);
-        expect(mockAppendSwitch.mock.calls).toEqual([
-            ['disk-cache-size', '1610612736'],
-        ]);
+        expect(given('disk-cache-size')).toEqual(['1610612736']);
     });
 
     it.each<[string, () => unknown]>([
@@ -89,7 +96,7 @@ describe('Electron profile bootstrap (Aurora)', () => {
         mockStatfs.mockImplementation(disk);
         await import('./electron-profile-bootstrap');
         expect(mockSetPath).toHaveBeenCalledTimes(1);
-        expect(mockAppendSwitch).not.toHaveBeenCalled();
+        expect(given('disk-cache-size')).toEqual([]);
     });
 
     it('keeps the size given on the command line', async () => {
@@ -97,6 +104,24 @@ describe('Electron profile bootstrap (Aurora)', () => {
             (name: string) => name === 'disk-cache-size'
         );
         await import('./electron-profile-bootstrap');
-        expect(mockAppendSwitch).not.toHaveBeenCalled();
+        expect(given('disk-cache-size')).toEqual([]);
+    });
+
+    // 5-LOGOS-SERVEUR-MUET-RETIENT-LES-AUTRES-F3: that Chromium obeys it is
+    // seen in the real app (aurora-card-tmdb-twin.e2e.ts).
+    const PLACES =
+        'ThrottleDelayable:MaxDelayableRequests1/60/EffectiveConnectionType1/4G' +
+        '/MaxDelayableRequests2/60/EffectiveConnectionType2/Unknown';
+
+    it.each([
+        ['alone', '', [PLACES]],
+        ['after the features already given', 'A,B:c/1', [`A,B:c/1,${PLACES}`]],
+        ['not over a limit already given', 'ThrottleDelayable:x/1', []],
+    ])('lets 60 pictures come at once, %s', async (_how, before, expected) => {
+        mockGetSwitchValue.mockImplementation((name: string) =>
+            name === 'enable-features' ? before : ''
+        );
+        await import('./electron-profile-bootstrap');
+        expect(given('enable-features')).toEqual(expected);
     });
 });

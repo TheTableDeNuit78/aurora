@@ -15,10 +15,10 @@
             "ecran": "historique-fiche-ouvrir",
             "tour": 1,
             "mesure": "contenu",
-            "coutMax": 41,
-            "reduitMax": 101,
-            "mesure_du": "exe e64a836cb8, 2026-12-23 14:11 : normal 102 (99–113), sans animations 81 (78–105)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "coutMax": 24,
+            "reduitMax": 60,
+            "mesure_du": "exe e64a836cb8, 2026-12-23 14:11 : normal 102 (99–113), sans animations 81 (78–105) ; exe cbb7d011a6, 2026-12-24 04:17 : normal 44 (39–49), sans animations 40 (37–55)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026). Resserré le 24 déc. 2026, 08:40 (101 et 41 avant) : la fiche ouverte depuis l'Historique est deux fois plus rapide sur cbb7d011a6, l'ancien plafond ne voyait plus son retour en arrière."
         },
         {
             "nom": "Films, marquer un film vu, « Non vus » choisi et la liste descendue",

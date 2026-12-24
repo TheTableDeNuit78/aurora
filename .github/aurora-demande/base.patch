@@ -1,59 +1,271 @@
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts
-index 895e183c..d0fc8358 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts
-@@ -108,19 +108,6 @@ describe('injectXtreamLiveFavoriteCount', () => {
-         window.dispatchEvent(new Event('iptvnator-favorites-changed'));
-         await settle();
-         expect(count()).toBe(1);
+diff --git a/apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts b/apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts
+index d7e6b16d..d2097509 100644
+--- a/apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts
+@@ -5,7 +5,6 @@ import {
+     closeElectronApp,
+     expect,
+     launchElectronApp,
+-    openWorkspaceSection,
+     resetMockServers,
+     restPointerOffTheCards,
+     test,
+@@ -33,7 +32,7 @@ const POSTER_SVG =
+     '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450">' +
+     '<rect width="300" height="450" fill="#7a3b2e"/></svg>';
+ 
+-async function createDeadPosterPortal(logoOf?: (index: number) => string) {
++async function createDeadPosterPortal() {
+     const state = { broken: [] as string[] };
+     let origin = '';
+     const server = createServer(async (request, response) => {
+@@ -69,24 +68,6 @@ async function createDeadPosterPortal(logoOf?: (index: number) => string) {
+                     );
+                 return;
+             }
+-            if (action === 'get_live_streams' && logoOf) {
+-                const items = await result.json();
+-                response
+-                    .writeHead(result.status, {
+-                        'content-type': 'application/json',
+-                    })
+-                    .end(
+-                        JSON.stringify(
+-                            Array.isArray(items)
+-                                ? items.map((item, index) => ({
+-                                      ...item,
+-                                      stream_icon: logoOf(index),
+-                                  }))
+-                                : items
+-                        )
+-                    );
+-                return;
+-            }
+             const payload = Buffer.from(await result.arrayBuffer());
+             response
+                 .writeHead(result.status, {
+@@ -124,31 +105,6 @@ async function createDeadPosterPortal(logoOf?: (index: number) => string) {
+     };
+ }
+ 
+-/** A site of pictures of its own; a silent one takes the call and never answers. */
+-async function createPictureSite(silent: boolean) {
+-    const server = createServer((_request, response) => {
+-        if (silent) return;
+-        response
+-            .writeHead(200, { 'content-type': 'image/svg+xml' })
+-            .end(POSTER_SVG);
+-    });
+-    await new Promise<void>((resolve, reject) => {
+-        server.once('error', reject);
+-        server.listen(0, '127.0.0.1', resolve);
+-    });
+-    const address = server.address();
+-    if (!address || typeof address === 'string')
+-        throw new Error('Missing fixture port');
+-    return {
+-        origin: `http://127.0.0.1:${address.port}`,
+-        close: () =>
+-            new Promise<void>((resolve, reject) => {
+-                server.close((error) => (error ? reject(error) : resolve()));
+-                server.closeAllConnections();
+-            }),
+-    };
+-}
 -
--        // Until that reading answers, the account's last count stays.
--        getFavorites.mockReturnValueOnce(NEVER);
--        window.dispatchEvent(new Event('iptvnator-favorites-changed'));
--        await settle();
--        expect(count()).toBe(1);
+ /** TMDB's answer, from `page.route()`; the addresses it was asked. */
+ async function serveTmdb(page: Page): Promise<string[]> {
+     const asked: string[] = [];
+@@ -246,89 +202,3 @@ test('@electron @aurora a film card whose poster breaks under a TMDB file name d
+         await portal.close();
+     }
+ });
 -
--        // Another account's is not known yet: not this one's.
--        getFavorites.mockReturnValueOnce(NEVER);
--        fixture.componentInstance.playlistId.set('account-2');
--        await settle();
--        expect(getFavorites).toHaveBeenLastCalledWith('account-2', false);
--        expect(count()).toBe(0);
+-// 5-LOGOS-SERVEUR-MUET-RETIENT-LES-AUTRES-F3: Chromium asks for 10 pictures at
+-// once, 6 a site, and a site that no longer answers keeps its places. Two of
+-// them held all ten: do the logos of the site that answers still come?
+-test('@electron @aurora the logos of Direct come while two sites of logos stay silent', async ({
+-    dataDir,
+-    request,
+-}) => {
+-    test.setTimeout(150_000);
+-    await resetMockServers(request, ['xtream']);
+-    const sites = [
+-        await createPictureSite(true),
+-        await createPictureSite(true),
+-        await createPictureSite(false),
+-    ];
+-    const alive = sites[2].origin;
+-    const portal = await createDeadPosterPortal(
+-        (index) => `${sites[index % 3].origin}/${index}.svg`
+-    );
+-    const app = await launchElectronApp(dataDir);
+-    const page = app.mainWindow;
+-    try {
+-        await page.setViewportSize({ width: 1600, height: 900 });
+-        await addXtreamPortal(page, {
+-            name: 'Silent logos',
+-            serverUrl: portal.origin,
+-            username: 'user1',
+-            password: 'pass1',
+-        });
+-        await waitForXtreamWorkspaceReady(page);
+-        await openWorkspaceSection(page, 'Live TV');
+-        const tiles = page.locator(
+-            'app-grid-list.live-all-items-grid mat-card.grid-card--tile'
+-        );
+-        await expect(tiles.first()).toBeVisible({ timeout: 30_000 });
+-        /** On screen now: how many logos of the live site, and how many drawn. */
+-        const logos = () =>
+-            tiles.evaluateAll((all, origin) => {
+-                const shown = all
+-                    .filter((tile) => {
+-                        const { top, bottom } = tile.getBoundingClientRect();
+-                        return bottom > 0 && top < innerHeight;
+-                    })
+-                    .flatMap((tile) => [
+-                        ...tile.querySelectorAll<HTMLImageElement>(
+-                            '.channel-tile-logo img'
+-                        ),
+-                    ]);
+-                const wanted = shown.filter((img) =>
+-                    img.src.startsWith(origin)
+-                );
+-                return {
+-                    silent: shown.length - wanted.length,
+-                    wanted: wanted.length,
+-                    drawn: wanted.filter((img) => img.naturalWidth > 0).length,
+-                };
+-            }, alive);
+-        const allCame = async (where: string) => {
+-            const start = Date.now();
+-            await expect
+-                .poll(
+-                    async () => {
+-                        const { wanted, drawn } = await logos();
+-                        return wanted > 0 && drawn === wanted;
+-                    },
+-                    { message: where, timeout: 8_000, intervals: [50] }
+-                )
+-                .toBe(true);
+-            const seen = JSON.stringify(await logos());
+-            console.log(`LOGOS ${where} ${seen} ${Date.now() - start} ms`);
+-        };
+-        await allCame('at the top');
+-        expect((await logos()).silent).toBeGreaterThan(11);
+-        // Further down, the logos were asked for before they were on screen.
+-        await tiles.first().hover();
+-        for (let turn = 0; turn < 8; turn++) {
+-            await page.mouse.wheel(0, 400);
+-            await page.waitForTimeout(100);
+-        }
+-        await allCame('further down');
+-    } finally {
+-        await closeElectronApp(app);
+-        await portal.close();
+-        await Promise.all(sites.map((site) => site.close()));
+-    }
+-});
+diff --git a/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts b/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts
+index 97b0d9ec..deb736ee 100644
+--- a/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts
++++ b/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts
+@@ -1,6 +1,5 @@
+ const mockSetPath = jest.fn();
+ const mockHasSwitch = jest.fn();
+-const mockGetSwitchValue = jest.fn();
+ const mockAppendSwitch = jest.fn();
+ const mockStatfs = jest.fn();
+ 
+@@ -13,7 +12,6 @@ jest.mock('electron', () => ({
+         setPath: (...args: unknown[]) => mockSetPath(...args),
+         commandLine: {
+             hasSwitch: (...args: unknown[]) => mockHasSwitch(...args),
+-            getSwitchValue: (...args: unknown[]) => mockGetSwitchValue(...args),
+             appendSwitch: (...args: unknown[]) => mockAppendSwitch(...args),
+         },
+     },
+@@ -29,11 +27,6 @@ jest.mock('@iptvnator/shared/database', () => ({
+ 
+ /** What `statfsSync` says of a disk with that many GiB free. */
+ const freeGiB = (gib: number) => ({ bavail: gib * 256 * 1024, bsize: 4096 });
+-/** The values this launch gave to one switch, in order. */
+-const given = (name: string) =>
+-    mockAppendSwitch.mock.calls
+-        .filter(([switchName]) => switchName === name)
+-        .map(([, value]) => value);
+ 
+ describe('Electron profile bootstrap (Aurora)', () => {
+     const saved = {
+@@ -48,8 +41,6 @@ describe('Electron profile bootstrap (Aurora)', () => {
+         jest.resetModules();
+         jest.clearAllMocks();
+         mockHasSwitch.mockReturnValue(false);
+-        // Electron's answer for a switch nobody gave.
+-        mockGetSwitchValue.mockReturnValue('');
+         mockStatfs.mockReturnValue(freeGiB(400));
+         delete process.env.IPTVNATOR_DATA_DIR;
+         delete process.env.IPTVNATOR_E2E_DATA_DIR;
+@@ -81,7 +72,9 @@ describe('Electron profile bootstrap (Aurora)', () => {
+         await import('./electron-profile-bootstrap');
+         expect(mockStatfs).toHaveBeenCalledTimes(1);
+         expect(mockStatfs.mock.calls[0][0]).toBe(mockSetPath.mock.calls[0][1]);
+-        expect(given('disk-cache-size')).toEqual(['1610612736']);
++        expect(mockAppendSwitch.mock.calls).toEqual([
++            ['disk-cache-size', '1610612736'],
++        ]);
      });
  
-     it('counts none without an account, nor after leaving one', async () => {
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.ts
-index 24391994..ae6cb56e 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.ts
-@@ -95,8 +95,7 @@ async function loadXtreamGuideFavorites(
-  * rule (live, still in the catalogue), read again whenever a favourite
-  * changes. Until read, the count of the last reading that still holds
-  * (5-DIRECT-ETOILES-RETOUR-VIDES-F3); zero on the first, and without an
-- * account. The page stays from one account to another: it never says one's
-- * count for the other's.
-+ * account.
-  */
- export function injectXtreamLiveFavoriteCount(
-     playlistId: () => string | undefined
-@@ -105,12 +104,9 @@ export function injectXtreamLiveFavoriteCount(
-     const seen = inject(XtreamSeenFavorites);
-     const count = signal(0);
-     const revision = signal(0);
--    let counted: string | undefined;
-     effect((onCleanup) => {
-         const id = playlistId();
-         revision();
--        const another = id !== counted;
--        counted = id;
-         if (!id) {
-             untracked(() => count.set(0));
-             return;
-@@ -126,7 +122,6 @@ export function injectXtreamLiveFavoriteCount(
-         untracked(() => {
-             const known = seen.of(id, 'live');
-             if (known) count.set(xtreamFavoritesInCatalog(known));
--            else if (another) count.set(0);
-             const stamp = seen.stamp();
-             void firstValueFrom(service.getFavorites(id, false)).then(
-                 (items) => {
+     it.each<[string, () => unknown]>([
+@@ -96,7 +89,7 @@ describe('Electron profile bootstrap (Aurora)', () => {
+         mockStatfs.mockImplementation(disk);
+         await import('./electron-profile-bootstrap');
+         expect(mockSetPath).toHaveBeenCalledTimes(1);
+-        expect(given('disk-cache-size')).toEqual([]);
++        expect(mockAppendSwitch).not.toHaveBeenCalled();
+     });
+ 
+     it('keeps the size given on the command line', async () => {
+@@ -104,24 +97,6 @@ describe('Electron profile bootstrap (Aurora)', () => {
+             (name: string) => name === 'disk-cache-size'
+         );
+         await import('./electron-profile-bootstrap');
+-        expect(given('disk-cache-size')).toEqual([]);
+-    });
+-
+-    // 5-LOGOS-SERVEUR-MUET-RETIENT-LES-AUTRES-F3: that Chromium obeys it is
+-    // seen in the real app (aurora-card-tmdb-twin.e2e.ts).
+-    const PLACES =
+-        'ThrottleDelayable:MaxDelayableRequests1/60/EffectiveConnectionType1/4G' +
+-        '/MaxDelayableRequests2/60/EffectiveConnectionType2/Unknown';
+-
+-    it.each([
+-        ['alone', '', [PLACES]],
+-        ['after the features already given', 'A,B:c/1', [`A,B:c/1,${PLACES}`]],
+-        ['not over a limit already given', 'ThrottleDelayable:x/1', []],
+-    ])('lets 60 pictures come at once, %s', async (_how, before, expected) => {
+-        mockGetSwitchValue.mockImplementation((name: string) =>
+-            name === 'enable-features' ? before : ''
+-        );
+-        await import('./electron-profile-bootstrap');
+-        expect(given('enable-features')).toEqual(expected);
++        expect(mockAppendSwitch).not.toHaveBeenCalled();
+     });
+ });
+diff --git a/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts b/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
+index 65d150e8..c867e5cc 100644
+--- a/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
++++ b/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
+@@ -4,7 +4,6 @@ import {
+     IPTVNATOR_DATA_DIR_ENV,
+ } from '@iptvnator/shared/database';
+ import { resolveAuroraProfile } from './aurora-profile';
+-import { openPicturePlaces } from './picture-places';
+ import { keepSeenImages } from './seen-images-cache';
+ 
+ // Aurora's own folders, before anything creates the data root.
+@@ -15,4 +14,3 @@ if (!process.env[IPTVNATOR_DATA_DIR_ENV]?.trim())
+ getElectronUserDataPath(); // E2E: creates <dir>/user-data, as before
+ app.setPath('userData', profile.userData);
+ keepSeenImages(app.commandLine, profile.userData);
+-openPicturePlaces(app.commandLine);

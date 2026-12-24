@@ -1,38 +1,88 @@
 {
- "source": "b4645c2519f788fe384402e8a5e670dee32d9cb3",
+ "source": "98e62f6e4868800de67d574f394d866e1482e922",
  "lots": [
   "commit",
-  "lot-nombre-favoris.json"
+  "logos-muets.json",
+  "logos-muets-e2e.json"
  ],
- "base": "7d1a32c23f439f85246e386d2c5322f60203e751",
+ "base": "b66c1824eb2a03c34ecc668261571894bb9e909b",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 1
+  }
+ ],
+ "fausses": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 2,
+   "id": "muets-ecran-sans",
+   "patch": "muets-pas-posee.patch",
+   "nom": "the logos of Direct come while two sites of logos stay silent",
+   "lieu": null
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 3,
+   "id": "muets-ecran-dix",
+   "patch": "muets-dix-places.patch",
+   "nom": "the logos of Direct come while two sites of logos stay silent",
+   "lieu": null
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts"
+   "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
   ],
   "fausses": [
    {
-    "id": "nombre-compte-avant",
+    "id": "muets-pas-posee",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts"
+     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
     ],
-    "tombe": "reads the favourites again when one changes",
+    "tombe": "lets 60 pictures come at once, alone",
     "dit": ""
    },
    {
-    "id": "nombre-toujours-zero",
+    "id": "muets-options-perdues",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts"
+     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
     ],
-    "tombe": "reads the favourites again when one changes",
+    "tombe": "lets 60 pictures come at once, after the features already given",
+    "dit": ""
+   },
+   {
+    "id": "muets-limite-ecrasee",
+    "specs": [
+     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+    ],
+    "tombe": "lets 60 pictures come at once, not over a limit already given",
+    "dit": ""
+   },
+   {
+    "id": "muets-dix-places",
+    "specs": [
+     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+    ],
+    "tombe": "lets 60 pictures come at once, alone",
     "dit": ""
    }
   ],
   "formes": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.ts"
+   "apps/electron-backend-e2e/src/aurora-card-tmdb-twin.e2e.ts",
+   "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts",
+   "apps/electron-backend/src/app/services/electron-profile-bootstrap.ts",
+   "apps/electron-backend/src/app/services/picture-places.ts"
   ]
  }
 }
