@@ -12,7 +12,6 @@ import { extname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import { getPartialDownloadPath } from '../../events/database/download-file-path';
-import { noteFilmWatched } from './film-watched';
 
 const HOST = '127.0.0.1';
 const PATH_PREFIX = '/film/';
@@ -199,15 +198,10 @@ export class LocalFilmServer {
             // Its size is said at once, even where nothing has come yet.
             response.flushHeaders();
             const read = () => !response.destroyed;
-            const letGo = noteFilmWatched(filePath);
-            try {
-                await pipeline(
-                    bytesAsTheyCome(filePath, coming, { start, end }, read),
-                    response
-                );
-            } finally {
-                letGo();
-            }
+            await pipeline(
+                bytesAsTheyCome(filePath, coming, { start, end }, read),
+                response
+            );
             return;
         }
         // A jump closes the answer: the file is let go with it.

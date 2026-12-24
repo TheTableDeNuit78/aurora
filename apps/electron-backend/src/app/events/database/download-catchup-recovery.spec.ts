@@ -19,18 +19,13 @@ import {
     recordArchiveCleanupPath,
     parseArchiveFinalization,
 } from './download-catchup-journal';
-import { recoverStoredCatchupCompletion } from './download-catchup-recover-completion';
 import { resetStaleDownloads } from './download-recovery';
 import type { DownloadsDatabase } from './download-task';
 
 jest.mock('../../database/connection', () => ({ getDatabase: jest.fn() }));
 jest.mock('node:fs/promises', () => {
     const actual = jest.requireActual('node:fs/promises');
-    return {
-        ...actual,
-        link: jest.fn(actual.link),
-        lstat: jest.fn(actual.lstat),
-    };
+    return { ...actual, link: jest.fn(actual.link) };
 });
 let directory: string;
 let filePath: string;
@@ -251,25 +246,6 @@ it('does not remove a valid journaled final when a retry was queued at shutdown'
     expect(updates).toContainEqual(
         expect.objectContaining({ status: 'paused' })
     );
-
-    // Its hand on « Reprendre » then finds it whole; its disk, which may be
-    // asleep, is asked before what holds the app
-    // (5-DISQUE-ENDORMI-BLOQUE-LE-MOTEUR-F4).
-    jest.mocked(lstat).mockClear();
-    const isBusy = () => {
-        expect(jest.mocked(lstat).mock.calls).toEqual([
-            [filePath],
-            [filePath + '.part'],
-        ]);
-        return false;
-    };
-    await expect(
-        recoverStoredCatchupCompletion(
-            db,
-            { id: 1, contentType: 'catchup', filePath, status: 'paused' },
-            isBusy
-        )
-    ).resolves.toBe(true);
 });
 
 it.each(['downloading', 'queued'])(

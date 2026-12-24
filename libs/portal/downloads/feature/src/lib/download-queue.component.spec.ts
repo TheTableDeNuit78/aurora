@@ -70,7 +70,6 @@ const TEST_TRANSLATIONS = {
             NOT_A_FILM: 'Your provider sent a page',
             UNREACHABLE: 'Your provider does not answer',
             ACCOUNT_IN_USE: 'Your account is in use',
-            GAME_RUNNING: 'You are playing',
             ARCHIVE: 'The archive came incomplete',
         },
         STATUS: {
@@ -801,21 +800,7 @@ describe('DownloadQueueComponent', () => {
             }),
             sourceName: '   ',
         });
-        // Not started: the database says `null`, whatever the type says.
-        const notStarted = createRow(23, 'queued', {
-            item: createItem(23, 'queued', {
-                bytesDownloaded: 0,
-                totalBytes: null as unknown as undefined,
-            }),
-        });
-        render([notStarted], [detailed, noSource]);
-
-        expect(
-            row(23)
-                .querySelector('.download-queue__bytes')
-                ?.textContent?.replace(/\s+/g, ' ')
-                .trim()
-        ).toBe('0 B');
+        render([], [detailed, noSource]);
 
         expect(
             row(21)
@@ -979,10 +964,6 @@ describe('DownloadQueueComponent', () => {
         expect(
             shown('queued', 'DOWNLOAD_WAITS_FOR_PLACE: The account is in use')
         ).toEqual({ text: 'Your account is in use', waiting: true });
-        // Idea 148.
-        expect(
-            shown('queued', 'DOWNLOAD_WAITS_FOR_GAME: A game is running')
-        ).toEqual({ text: 'You are playing', waiting: true });
         expect(shown('failed', 'DOWNLOAD_REFUSED (458): Retry')).toEqual({
             text: 'Your provider refuses it',
             waiting: false,

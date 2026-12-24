@@ -21,7 +21,6 @@ import type {
     PortalCatalogCardActions,
     PortalCatalogGridFavorites,
     PortalCatalogHiddenTitles,
-    PortalCatalogTitleLists,
 } from '@iptvnator/portal/shared/util';
 import {
     CatalogHiddenToastComponent,
@@ -95,26 +94,9 @@ export const CARD_MENU_EDGE_PX = 8;
                     >
                         <mat-icon svgIcon="star_border" />
                         <span>{{
-                            (isIn(stars, card)
+                            (isFavorite(stars, card)
                                 ? 'WORKSPACE.CARD_MENU.REMOVE_FAVORITE'
                                 : 'WORKSPACE.CARD_MENU.ADD_FAVORITE'
-                            ) | translate
-                        }}</span>
-                    </button>
-                }
-                @if (titleLists(); as lists) {
-                    <!-- Idea 122: the choice of its lists, a box each. -->
-                    <button
-                        mat-menu-item
-                        type="button"
-                        data-test-id="catalog-card-lists"
-                        (click)="lists.choose(card)"
-                    >
-                        <mat-icon svgIcon="bookmark_border" />
-                        <span>{{
-                            (isIn(lists, card)
-                                ? 'TITLE_LISTS.CHANGE_LISTS'
-                                : 'TITLE_LISTS.ADD'
                             ) | translate
                         }}</span>
                     </button>
@@ -186,8 +168,6 @@ export class CatalogCardMenuComponent {
     readonly hiddenTitles = input<PortalCatalogHiddenTitles | undefined>();
     /** The page's star (C68 A), where its cards show one. */
     readonly favorites = input<PortalCatalogGridFavorites | null>(null);
-    /** The page's bookmark (idea 122), where its cards show one. */
-    readonly titleLists = input<PortalCatalogTitleLists | null>(null);
     /** The film rows (C75 A), where the facade has them. */
     readonly actions = input<PortalCatalogCardActions | null>(null);
     /** « Ouvrir la fiche »: the page opens the card as a click does. */
@@ -281,16 +261,13 @@ export class CatalogCardMenuComponent {
         trigger.updatePosition();
     }
 
-    /**
-     * Whether the card is a favourite, or in one of his lists: the grid's own
-     * rule, its id, `String(xtream_id)`.
-     */
-    protected isIn(
-        marked: Pick<PortalCatalogGridFavorites, 'ids'>,
+    /** The grid's own rule for a favourite: its id, `String(xtream_id)`. */
+    protected isFavorite(
+        stars: PortalCatalogGridFavorites,
         card: Record<string, unknown>
     ): boolean {
         const id = card['xtream_id'];
-        return id != null && id !== '' && !!marked.ids()?.has(String(id));
+        return id != null && id !== '' && !!stars.ids()?.has(String(id));
     }
 
     protected toggleWatched(

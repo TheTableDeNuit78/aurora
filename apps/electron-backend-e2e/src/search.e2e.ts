@@ -28,7 +28,6 @@ import {
     waitForXtreamCatalog,
     xtreamMockServer,
 } from './electron-test-fixtures';
-import { liftedCard } from './card-hover.helpers';
 import { openBarTab } from './workspace-bar.helpers';
 
 type XtreamCategory = {
@@ -764,15 +763,9 @@ test.describe('Electron Workspace Search', () => {
             await goToDashboard(app.mainWindow);
             await performXtreamPlaylistSearch(app.mainWindow, xtreamQueries);
             await expectNoWorkspaceSearchScope(app.mainWindow);
-            const first = xtreamSearchResultCards(app.mainWindow).first();
-            await expect(first).toBeVisible({ timeout: 20000 });
-            // Under the mouse, a card of the first row stays whole.
-            await expect
-                .poll(() => liftedCard(first))
-                .toEqual({ rose: 3, cut: 0 });
-            await app.mainWindow.screenshot({
-                path: test.info().outputPath('recherche-sous-la-souris.png'),
-            });
+            await expect(
+                xtreamSearchResultCards(app.mainWindow).first()
+            ).toBeVisible({ timeout: 20000 });
         } finally {
             await closeElectronApp(app);
         }
@@ -783,29 +776,29 @@ test.describe('Electron Workspace Search', () => {
         request,
     }) => {
         await resetMockServers(request, ['xtream']);
+        const sample = await fetchXtreamVodFixture(request);
+        const xtreamQueries = buildXtreamSearchQueries(
+            sample.targetTitle,
+            sample.controlTitle
+        );
+
         const app = await launchElectronApp(dataDir);
 
         try {
-            // The default account: 91 of its films and series hold « ive »,
-            // the search gives 50 of them; the window shows a whole row.
-            await addXtreamPortal(app.mainWindow);
+            await addXtreamPortal(app.mainWindow, {
+                password: xtreamSearchPassword,
+                username: xtreamSearchUsername,
+            });
             await waitForXtreamWorkspaceReady(app.mainWindow);
-            await app.mainWindow.setViewportSize({ width: 1200, height: 820 });
             await goToDashboard(app.mainWindow);
             const xtreamQuery = await performXtreamPlaylistSearch(
                 app.mainWindow,
-                ['ive']
+                xtreamQueries
             );
 
-            // DEFAUT-RECHERCHE-PLACE: down with the wheel, rows below.
-            const left = await wheelDownResults(app.mainWindow);
-            await app.mainWindow.screenshot({
-                path: test.info().outputPath('recherche-place-quittee.png'),
-                animations: 'disabled',
-            });
-            await xtreamSearchResultCards(app.mainWindow)
-                .nth(left.index)
-                .click();
+            const resultCard = xtreamSearchResultCards(app.mainWindow).first();
+            await expect(resultCard).toBeVisible({ timeout: 20000 });
+            await resultCard.click();
 
             await expectPathname(
                 app.mainWindow,
@@ -822,17 +815,9 @@ test.describe('Electron Workspace Search', () => {
             await expect(
                 app.mainWindow.locator(headerSearchSelector)
             ).toHaveValue(xtreamQuery);
-            // Where it was left: the same title at the same place.
             await expect(
                 xtreamSearchResultCards(app.mainWindow).first()
-            ).toBeAttached({ timeout: 20000 });
-            await app.mainWindow.screenshot({
-                path: test.info().outputPath('recherche-place-revenue.png'),
-                animations: 'disabled',
-            });
-            await expect
-                .poll(() => searchResultsPlace(app.mainWindow))
-                .toEqual(left);
+            ).toBeVisible({ timeout: 20000 });
 
             // The search page's Back is the header's leading button, not an
             // arrow beside its title, and it returns to the dashboard.
@@ -1676,56 +1661,6 @@ async function ensureGroupSelected(
 
 function xtreamSearchResultCards(page: Page) {
     return page.locator('app-search-results .results-grid .content-card');
-}
-
-/** Where the search's results are: the first film or series shown whole. */
-function searchResultsPlace(page: Page) {
-    return page.locator('app-search-results').evaluate((results) => {
-        const box = results.querySelector('.results-container') as HTMLElement;
-        const { top, bottom } = box.getBoundingClientRect();
-        const cards = [...box.querySelectorAll('.results-grid .content-card')];
-        const index = cards.findIndex((card) => {
-            const place = card.getBoundingClientRect();
-            return (
-                place.top >= top &&
-                place.bottom <= bottom &&
-                !card.querySelector('.type-badge.live')
-            );
-        });
-        return {
-            index,
-            scrollTop: Math.round(box.scrollTop),
-            title: cards[index]
-                ?.querySelector('[role="button"]')
-                ?.getAttribute('aria-label'),
-        };
-    });
-}
-
-/** Goes down the results with the wheel, past the first 20, and stops. */
-async function wheelDownResults(page: Page) {
-    await page.locator('app-search-results .results-container').hover();
-    await expect
-        .poll(
-            async () => {
-                await page.mouse.wheel(0, 700);
-                return (await searchResultsPlace(page)).index;
-            },
-            { intervals: [150], timeout: 30_000 }
-        )
-        .toBeGreaterThan(20);
-    let place = await searchResultsPlace(page);
-    await expect
-        .poll(
-            async () => {
-                const before = place;
-                place = await searchResultsPlace(page);
-                return place.index >= 0 && place.scrollTop === before.scrollTop;
-            },
-            { intervals: [300] }
-        )
-        .toBe(true);
-    return place;
 }
 
 function liveChannelSidebar(page: Page) {

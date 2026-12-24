@@ -137,22 +137,7 @@ describe('hosted web backend worker', () => {
                 instanceId: database?.instanceId,
             });
         }
-        // Idea 174: a phone keeps a request open while its film plays;
-        // the stop answers it at once, never held back nor cut by it.
-        const { port } = servers[0].address() as AddressInfo;
-        const kept = once(servers[0], 'request');
-        const listening = fetch(
-            `http://127.0.0.1:${port}/api/v1/aurora/playing/take?device=tel`,
-            {
-                headers: {
-                    Authorization: 'Bearer synthetic-access-code',
-                    'x-iptvnator-instance-id': `${database?.instanceId}`,
-                },
-            }
-        );
-        await kept;
         parent.emit('message', { data: 'stop' });
-        expect(await (await listening).json()).toEqual({ take: false });
         expect(await exited).toBe(0);
         expect(servers.every((server) => !server.listening)).toBe(true);
         expect(database?.sqlite.open).toBe(false);
@@ -268,7 +253,7 @@ describe('hosted web backend worker', () => {
         expect(await exited).toBe(0);
     });
 
-    it("lends the PC's TMDB key to its phone, and tells it whom the PC saw on an account, from the PC's message only (3R-TEL-ACTEUR-TMDB-F5)", async () => {
+    it("lends the PC's TMDB key to its phone, from the PC's message only (3R-TEL-ACTEUR-TMDB-F5)", async () => {
         await startWorker();
         const { port } = servers[0].address() as AddressInfo;
         const auth = { Authorization: 'Bearer synthetic-access-code' };
@@ -289,21 +274,6 @@ describe('hosted web backend worker', () => {
         // The PC took it back (key removed, or TMDB turned off there).
         parent.emit('message', { data: { tmdbKey: null } });
         expect((await status()).body).toEqual({ available: false });
-        // DEFAUT-PARENT-COUPE-SIX-MINUTES (24 Dec 2026).
-        const pcSeen = [{ username: 'u', at: Date.now() - 60_000 }];
-        parent.emit('message', { data: { pcStops: [], pcSeen } });
-        const plays = await fetch(
-            `http://127.0.0.1:${port}/api/v1/aurora/playing`,
-            {
-                headers: {
-                    ...auth,
-                    'x-iptvnator-instance-id': `${database?.instanceId}`,
-                },
-            }
-        );
-        expect(await plays.json()).toMatchObject({
-            othersSeen: [{ username: 'u' }],
-        });
         parent.emit('message', { data: 'stop' });
         expect(await exited).toBe(0);
     });

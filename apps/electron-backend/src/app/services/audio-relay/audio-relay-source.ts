@@ -16,9 +16,6 @@
  * One connection at a time: the one before is closed first — ffmpeg alone
  * opens the next before it closes the last.
  *
- * Where the film's address leads is kept too, and asked first: see
- * {@link FilmElsewhere}.
- *
  * A film's address may lead to an HLS list, whose own addresses start from
  * where it was read: ffmpeg is then sent to the film's address, as without
  * this server. So it is for a certificate not taken here: ffmpeg checks it
@@ -33,8 +30,6 @@ import { describeXtreamConnectionFailure } from '@iptvnator/shared/interfaces';
 import { createPlaylistAgentFactory } from '../../util/secure-https';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
 import type { AudioRelaySource } from './audio-relay-args';
-import { FilmElsewhere, RELAY_ELSEWHERE_MS } from './audio-relay-elsewhere';
-import { askedFrom, rangedTotal } from './audio-relay-range';
 
 /** Kept of each end of a film, at most: an MP4's table takes a few MB. */
 export const RELAY_SOURCE_END_BYTES = 8 * 1024 * 1024;
@@ -163,7 +158,6 @@ class KeptEnds {
     type = 'application/octet-stream';
     /** ffmpeg reads it at its address: a list, or a certificate not taken. */
     direct = false;
-    readonly elsewhere = new FilmElsewhere();
     private head = new KeptSpan(true);
     private tail = new KeptSpan(false);
 
@@ -198,7 +192,7 @@ interface Road {
     readonly ends: KeptEnds;
     /** The film's address, as the player gave it. */
     readonly film: string;
-    /** The film's address, then the one this run was led to. */
+    /** The provider's address, then the one its redirect gave this run. */
     url: string;
     /** The connection open at the provider. */
     asking: AbortController | null;
@@ -219,6 +213,22 @@ export interface RelaySourceRoad {
     readonly path: string;
     /** The run is over: its connection closes, its address dies. */
     readonly close: () => void;
+}
+
+/** `bytes=N-` or no range at all; null: another form, passed on as it is. */
+function askedFrom(range: string | undefined): number | null {
+    if (range === undefined) return 0;
+    const asked = /^bytes=(\d+)-$/.exec(range.trim());
+    return asked ? Number(asked[1]) : null;
+}
+
+/** The film's length by `Content-Range: bytes A-B/T`, `from` being A. */
+function rangedTotal(answer: RelaySourceAnswer, from: number): number | null {
+    if (answer.status !== 206) return null;
+    const said = /^bytes (\d+)-\d+\/(\d+)$/i.exec(
+        String(answer.headers['content-range'] ?? '').trim()
+    );
+    return said && Number(said[1]) === from ? Number(said[2]) : null;
 }
 
 /** Reached, but its certificate or its TLS was not taken here. */
@@ -246,8 +256,7 @@ export class RelaySources {
     constructor(
         private readonly open: OpenRelaySource = openSource,
         private readonly followMs = RELAY_SOURCE_FOLLOW_MS,
-        private readonly retryMs = RELAY_SOURCE_RETRY_MS,
-        private readonly elsewhereMs = RELAY_ELSEWHERE_MS
+        private readonly retryMs = RELAY_SOURCE_RETRY_MS
     ) {}
 
     /**
@@ -442,23 +451,9 @@ export class RelaySources {
             if (typeof value === 'string') headers[name] = value;
         }
         if (range !== undefined) headers['Range'] = range;
-        const { elsewhere, total } = road.ends;
-        const known =
-            road.url === road.film
-                ? await elsewhere.ask(
-                      this.open,
-                      headers,
-                      signal,
-                      this.elsewhereMs,
-                      total
-                  )
-                : null;
-        const answer = known ?? (await this.open(road.url, headers, signal));
+        const answer = await this.open(road.url, headers, signal);
         // As ffmpeg does: one redirect for the run, not one per request.
-        if (answer.status < 400) {
-            road.url = answer.url;
-            elsewhere.learn(road.film, answer.url);
-        }
+        if (answer.status < 400) road.url = answer.url;
         return answer;
     }
 }

@@ -103,15 +103,6 @@ Worker operations use the shared table contract in
 `libs/shared/database/src/lib/schema.ts`, imported by worker code through
 `@iptvnator/shared/database/schema`.
 
-The main process sets that schema up as it opens the base (`initDatabase`), and
-only when the base does not say it is whole: `schema-whole.ts` keeps a hash of
-what the base holds, of the schema's generation and of SQLite's version in
-`application_id`. A step of the setup that fails and lets the app run on calls
-`noteSchemaStepFailed()`, so the next start tries again. Work on the rows that
-every start needs goes beside the setup (`tidyHeardFrench`), never inside it; a
-data migration to run once leaves its mark in `app_state`, which raises
-`SCHEMA_GENERATION` and so runs the setup.
-
 ## Worker Architecture
 
 ### Request flow
@@ -264,8 +255,6 @@ Initial M3U import profiling requires exact operation-specific phase pairs:
 - `DB_GET_APP_PLAYLIST`: `sqlite.read`, then `deserialize.playlist`. The first
   covers the awaited single-row SQLite select; the second covers
   `parseAppPlaylist`, including JSON parsing and persisted-field hydration.
-  Asked `asStored`, the worker decodes nothing: the second phase is still
-  told, with 0 items.
 
 Missing, partial, reordered, or cross-operation phase sequences fail closed.
 Markers carry item counts only and do not scan or copy the payload to compute
@@ -700,11 +689,6 @@ columns only and deliberately skips the large `payload` column, which can
 contain full parsed M3U channel lists. Full playlist reads must continue using
 `DB_GET_APP_PLAYLIST` for one playlist or `DB_GET_APP_PLAYLISTS` for legacy
 full-data workflows.
-
-`PlaylistsService.getPlaylistById` asks `DB_GET_APP_PLAYLIST` for the row
-`asStored` and decodes it in the page with the same `parseAppPlaylist`: the
-channels cross both process borders as one text. Decoded in the worker, a list
-of 10,000 channels was copied object by object twice (150 ms instead of 24).
 
 `DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS` is a dashboard-oriented M3U fast path.
 It resolves a playlist's favorite IDs to matching channel payloads inside the

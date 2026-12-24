@@ -81,7 +81,6 @@ import type {
 } from './dashboard-rail.component';
 import { DashboardPortalLiveEpgPresenter } from './dashboard-portal-live-epg.presenter';
 import { DashboardHeroComponent } from './dashboard-hero.component';
-import { DashboardPcFilmComponent } from './dashboard-pc-film.component';
 import { DashboardProviderNoticeComponent } from './dashboard-provider-notice.component';
 import { DashboardOfflineRailComponent } from './dashboard-offline-rail.component';
 import { injectPcFilmCards } from './dashboard-pc-film-cards';
@@ -124,7 +123,6 @@ export const CLEAR_RECENT_UNDO_MS = 10_000;
     imports: [
         DashboardHeroComponent,
         DashboardOfflineRailComponent,
-        DashboardPcFilmComponent,
         DashboardProviderNoticeComponent,
         DashboardRailComponent,
         DashboardRailSkeletonComponent,

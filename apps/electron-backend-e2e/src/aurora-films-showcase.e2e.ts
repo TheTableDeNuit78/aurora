@@ -9,7 +9,6 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import { brightestPoint, frameLines, hoveredCard } from './card-hover.helpers';
 import {
     holdIpcChannel,
     launchElectronWithChannelHolds,
@@ -475,8 +474,6 @@ test.describe("Films as the old Aurora's", () => {
                 height: Math.round(poster.height - 60),
             };
             const gapBefore = await page.screenshot({ clip: gap });
-            const name = first.locator('.title');
-            const inkAtRest = await brightestPoint(name);
             await first.hover();
             await expect
                 .poll(() =>
@@ -514,29 +511,6 @@ test.describe("Films as the old Aurora's", () => {
             await page.waitForTimeout(300);
             const gapAfter = await page.screenshot({ clip: gap });
             expect(gapAfter.equals(gapBefore)).toBe(false);
-            await page.screenshot({
-                path: test.info().outputPath('films-sous-la-souris.png'),
-            });
-            // DEFAUT-FAVORIS-TITRE-NOIRCI-SOURIS (choice C677 B, 24 Dec 2026):
-            // neither the veil nor the shadow darkens the name of the film
-            // pointed at; the round stays at the card's middle.
-            expect(await brightestPoint(name)).toBeGreaterThan(
-                inkAtRest * 0.95
-            );
-            const pointed = await hoveredCard(first, {
-                veil: '.grid-card-overlay',
-                poster: '.card-thumbnail-container',
-                round: '.grid-card-play',
-            });
-            expect(pointed.veil).toEqual(pointed.poster);
-            expect(pointed.round).toEqual([0, 0]);
-            // Lifted, the first row's poster keeps its top line: the header
-            // stuck over the grid is not painted down to it.
-            const frame = await frameLines(
-                first.locator('.card-thumbnail-container')
-            );
-            expect(frame.side).toBeGreaterThan(100);
-            expect(frame.top).toBeGreaterThan(frame.side * 0.9);
 
             // Elsewhere the round takes the theme's action colour, its arrow
             // the ink IPTVnator sets on it: at least 3:1 (white on dark's

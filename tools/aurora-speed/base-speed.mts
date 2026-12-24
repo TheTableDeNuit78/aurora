@@ -1,4 +1,4 @@
-// Seven requests of the database worker, timed (window 6, 23 Dec 2026). The worker answers one request at a time: each of these held it, and
+// Six requests of the database worker, timed (window 6, 23 Dec 2026). The worker answers one request at a time: each of these held it, and
 // every click behind it, far longer than its answer needed. Their causes are locked by the specs beside the operations; these are their
 // ceilings, in ms:
 //   recherche  a search answered by the French names (5-RECHERCHE-NOMS-FRANCAIS-TOUS-LES-TITRES-F6)
@@ -7,7 +7,6 @@
 //   lot        a batch of 25 TMDB names written, the searches' names read again (5-LANCEMENT-NOMS-RECHERCHE-TOUTE-LA-TABLE-F6)
 //   compte     does the account hold films, asked of his and of one that holds none (5-COMPTE-A-DES-TITRES-LES-COMPTE-TOUS-F6)
 //   titres     200 TMDB titles looked for in the accounts, ten at a time as a sheet asks (5-TITRES-TMDB-FILTRE-PESE-A-CHAQUE-TITRE-F6)
-//   filtre     « French only » put on 100 reads in a row, nothing written between them (5-FILTRE-FRANCAIS-REDEMANDE-A-CHAQUE-LECTURE-F1)
 // The app's own functions, on a database file of the temporary folder made and opened by the app's own code, the size and shape of Hugo's
 // base (counted on 23 Dec 2026: 107 285 films, 25 763 series, 21 850 channels; 153 861 French rows of TMDB, 12 076 names; 100 000 titles
 // heard, 740 of them in French, with 487 French copies), « Show French content only » on, as his. Every answer is checked, and the same at
@@ -40,8 +39,9 @@ process.on('exit', () => {
     connection.closeWorkerDatabase();
     rmSync(DATA, { recursive: true, force: true });
 });
-const { frenchContentCondition, leftOutXtreamIds, setFrenchContentOnlyFilter } =
-    await load(app + 'database/content-language-filter.ts');
+const { leftOutXtreamIds, setFrenchContentOnlyFilter } = await load(
+    app + 'database/content-language-filter.ts'
+);
 const {
     __databaseConnectionTestHooks: hooks,
     refreshShownHeardFrench,
@@ -217,8 +217,7 @@ sqlite.transaction(() => {
     sqlite.exec('DELETE FROM backup_outbox');
 })();
 refreshShownHeardFrench(sqlite, 'p');
-// After a write, the first filtered request asks the base which of these
-// copies are listed.
+// Each filtered request asks the base which of these copies are listed now.
 writeHeardFrenchCopies(
     sqlite,
     'p',
@@ -294,10 +293,6 @@ const ASK: Record<Demand, () => Promise<unknown>> = {
             );
         return matches;
     },
-    filtre: async () => {
-        for (let read = 0; read < 100; read += 1) frenchContentCondition();
-        return leftOutXtreamIds('p', 'movie').length;
-    },
 };
 const HOLDS: Record<Demand, (answer: never) => boolean> = {
     recherche: (rows: unknown[]) => rows.length === 50,
@@ -307,7 +302,6 @@ const HOLDS: Record<Demand, (answer: never) => boolean> = {
     lot: ({ saved }: { saved: number }) => saved === 25,
     compte: ([his, none]: boolean[]) => his && !none,
     titres: (matches: unknown[]) => matches.length === 60,
-    filtre: (copies: number) => copies === HEARD_COPIES,
 };
 const told = new Map<Demand, string>();
 // Each time starts on a swept memory: what one request leaves behind is its

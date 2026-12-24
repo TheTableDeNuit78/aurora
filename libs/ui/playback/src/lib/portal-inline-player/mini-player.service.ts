@@ -3,12 +3,10 @@ import {
     DestroyRef,
     Injectable,
     Injector,
-    computed,
     inject,
     signal,
 } from '@angular/core';
 import { NavigationEnd, RouteReuseStrategy, Router } from '@angular/router';
-import { OpenPlayerService } from '@iptvnator/services';
 import { MiniPlayerObstacles } from '@iptvnator/ui/components/mini-player-keep-clear';
 import type { Subscription } from 'rxjs';
 import { MiniPlayerBackHold } from './mini-player-back-hold';
@@ -163,10 +161,6 @@ export class MiniPlayerService {
             optional: true,
         }) as Partial<MiniPlayerHost> | null;
         host?.connectMiniPlayer?.(this);
-        // The shell's loading screen never covers it.
-        inject(OpenPlayerService).follow(
-            computed(() => this.state() !== 'off')
-        );
         tellPhoneApp(() => this.state() === 'full' && this.page === null);
         inject(DestroyRef).onDestroy(() => {
             if (runningKeeps === ownKeeps) {

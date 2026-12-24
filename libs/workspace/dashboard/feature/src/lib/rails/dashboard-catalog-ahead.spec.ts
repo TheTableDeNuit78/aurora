@@ -1,79 +1,39 @@
-import {
-    createEnvironmentInjector,
-    EnvironmentInjector,
-    runInInjectionContext,
-    signal,
-} from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import {
-    NavigationCancel,
-    NavigationEnd,
-    NavigationStart,
-    Router,
-} from '@angular/router';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { announceContentLanguageChange } from '@iptvnator/services';
-import { Subject } from 'rxjs';
 import { injectCatalogReadAhead } from './dashboard-catalog-ahead';
 import { XTREAM_CATALOG_CHANGED_EVENT } from './dashboard-recently-added-reload';
 
-describe('Films, Séries and Direct read ahead from the home page', () => {
+describe('Films and Séries read ahead from the home page', () => {
     const scope = globalThis as {
         requestIdleCallback?: (run: () => void) => number;
     };
     const before = scope.requestIdleCallback;
     const ready = signal(false);
     const provider = signal<string | null>('xtreams');
-    const playlist = signal<{ _id: string; updateDate?: number } | null>(null);
-    const ALL_THREE = [
-        ['mine', 'movie'],
-        ['mine', 'series'],
-        ['mine', 'live'],
-    ];
-    const CHANGES = [
-        [
-            'the catalog was updated',
-            () => window.dispatchEvent(new Event(XTREAM_CATALOG_CHANGED_EVENT)),
-        ],
-        ['a title was heard in French', announceContentLanguageChange],
-        [
-            'an update found nothing new',
-            () => playlist.set({ _id: 'mine', updateDate: 2 }),
-        ],
-    ] as const;
+    const playlist = signal<{ _id: string } | null>({ _id: 'mine' });
     let idle: (() => void)[];
     let readAhead: jest.Mock;
-    let navigation: Subject<unknown>;
-    let home: EnvironmentInjector;
 
     /** The page has nothing to do: what waits for it runs. */
     const rest = async (): Promise<void> => {
         TestBed.tick();
-        for (let turn = 0; turn < 9; turn++) {
+        for (let turn = 0; turn < 6; turn++) {
             idle.splice(0).forEach((run) => run());
             await Promise.resolve();
             await Promise.resolve();
         }
     };
 
-    /** A click leaves the home page; the next one is not there yet. */
-    const click = (): void => {
-        navigation.next(new NavigationStart(1, '/favorites'));
-        home.destroy();
-    };
-    const arrive = (): void =>
-        navigation.next(new NavigationEnd(1, '/favorites', '/favorites'));
-
     beforeEach(() => {
-        jest.useFakeTimers();
         idle = [];
         scope.requestIdleCallback = (run) => idle.push(run);
         ready.set(false);
         provider.set('xtreams');
-        playlist.set({ _id: 'mine', updateDate: 1 });
+        playlist.set({ _id: 'mine' });
         readAhead = jest.fn(async () => undefined);
-        navigation = new Subject();
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -83,20 +43,14 @@ describe('Films, Séries and Direct read ahead from the home page', () => {
                         activePlaylist: playlist,
                     },
                 },
-                { provide: Router, useValue: { events: navigation } },
                 { provide: XTREAM_DATA_SOURCE, useValue: { readAhead } },
             ],
         });
-        home = createEnvironmentInjector(
-            [],
-            TestBed.inject(EnvironmentInjector)
-        );
-        runInInjectionContext(home, () => injectCatalogReadAhead(ready));
+        TestBed.runInInjectionContext(() => injectCatalogReadAhead(ready));
     });
 
     afterEach(() => {
         scope.requestIdleCallback = before;
-        jest.useRealTimers();
     });
 
     it('waits for the home page’s rows, then for its rest', async () => {
@@ -106,38 +60,42 @@ describe('Films, Séries and Direct read ahead from the home page', () => {
         TestBed.tick();
         expect(readAhead).not.toHaveBeenCalled();
         await rest();
-        expect(readAhead.mock.calls).toEqual(ALL_THREE);
-    });
-
-    it('waits for the home page’s rows, however long they take', async () => {
-        arrive();
-        jest.advanceTimersByTime(20_000);
-        await rest();
-        expect(readAhead).not.toHaveBeenCalled();
+        expect(readAhead.mock.calls).toEqual([
+            ['mine', 'movie'],
+            ['mine', 'series'],
+        ]);
     });
 
     it('reads an account once, and the next one when it changes', async () => {
         ready.set(true);
         await rest();
-        playlist.set({ _id: 'mine', updateDate: 1 });
+        playlist.set({ _id: 'mine' });
         await rest();
-        expect(readAhead).toHaveBeenCalledTimes(3);
-        playlist.set({ _id: 'other', updateDate: 1 });
+        expect(readAhead).toHaveBeenCalledTimes(2);
+        playlist.set({ _id: 'other' });
         await rest();
-        expect(readAhead.mock.calls.slice(3)).toEqual([
+        expect(readAhead.mock.calls.slice(2)).toEqual([
             ['other', 'movie'],
             ['other', 'series'],
-            ['other', 'live'],
         ]);
     });
 
-    it.each(CHANGES)('reads all three again once %s', async (_what, change) => {
+    it.each([
+        [
+            'the catalog was updated',
+            () => window.dispatchEvent(new Event(XTREAM_CATALOG_CHANGED_EVENT)),
+        ],
+        ['a title was heard in French', announceContentLanguageChange],
+    ] as const)('reads both again once %s', async (_what, change) => {
         ready.set(true);
         await rest();
         readAhead.mockClear();
         change();
         await rest();
-        expect(readAhead.mock.calls).toEqual(ALL_THREE);
+        expect(readAhead.mock.calls).toEqual([
+            ['mine', 'movie'],
+            ['mine', 'series'],
+        ]);
     });
 
     it('reads nothing for an account without a saved catalog', async () => {
@@ -150,20 +108,9 @@ describe('Films, Séries and Direct read ahead from the home page', () => {
     it('stops at the click: the page left asks for no other list', async () => {
         ready.set(true);
         TestBed.tick();
-        click();
-        await rest();
+        TestBed.resetTestingModule();
+        await rest().catch(() => undefined);
         expect(readAhead).not.toHaveBeenCalled();
-    });
-
-    it('starts again after a click that led nowhere', async () => {
-        ready.set(true);
-        TestBed.tick();
-        navigation.next(new NavigationStart(1, '/favorites'));
-        await rest();
-        expect(readAhead).not.toHaveBeenCalled();
-        navigation.next(new NavigationCancel(1, '/favorites', ''));
-        await rest();
-        expect(readAhead.mock.calls).toEqual(ALL_THREE);
     });
 
     it('leaves a failed read to the click', async () => {
@@ -171,52 +118,5 @@ describe('Films, Séries and Direct read ahead from the home page', () => {
         ready.set(true);
         await rest();
         expect(readAhead).toHaveBeenCalledTimes(1);
-    });
-
-    // 5-PAGES-LUES-D-AVANCE-HORS-DE-L-ACCUEIL-F4.
-    describe('away from the home page', () => {
-        it('goes on with what the click stopped, once the page has settled', async () => {
-            readAhead.mockImplementationOnce(async () => click());
-            ready.set(true);
-            await rest();
-            expect(readAhead.mock.calls).toEqual([['mine', 'movie']]);
-            arrive();
-            jest.advanceTimersByTime(999);
-            await rest();
-            expect(readAhead).toHaveBeenCalledTimes(1);
-            jest.advanceTimersByTime(1);
-            await rest();
-            expect(readAhead.mock.calls.slice(1)).toEqual(ALL_THREE);
-        });
-
-        it.each(CHANGES)('reads again once %s', async (_what, change) => {
-            ready.set(true);
-            await rest();
-            click();
-            arrive();
-            jest.advanceTimersByTime(1000);
-            await rest();
-            readAhead.mockClear();
-            change();
-            await rest();
-            expect(readAhead.mock.calls).toEqual(ALL_THREE);
-        });
-
-        it('leaves a film or a channel its first image', async () => {
-            const player = document.createElement('video');
-            document.body.append(player);
-            try {
-                click();
-                arrive();
-                jest.advanceTimersByTime(10_999);
-                await rest();
-                expect(readAhead).not.toHaveBeenCalled();
-                jest.advanceTimersByTime(1);
-                await rest();
-                expect(readAhead.mock.calls).toEqual(ALL_THREE);
-            } finally {
-                player.remove();
-            }
-        });
     });
 });

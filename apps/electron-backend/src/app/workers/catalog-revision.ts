@@ -43,7 +43,6 @@ const LEAVES_CATALOG_ALONE: ReadonlySet<WorkerOperation> =
         'DB_GET_CATEGORIES',
         'DB_GET_CONTENT',
         'DB_GET_CONTENT_BY_XTREAM_ID',
-        'DB_GET_CONTENT_BY_XTREAM_IDS',
         'DB_GET_FAVORITES',
         'DB_GET_FAVORITES_FOR_BACKUP',
         'DB_GET_GLOBAL_RECENTLY_ADDED',

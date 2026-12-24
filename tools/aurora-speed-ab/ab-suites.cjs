@@ -1,0 +1,100 @@
+// La 3, 25 déc. 2026 — les gestes comparés avant contre après sur GitHub (ab-gestes.ts les joue, juger.cjs les juge). Les étapes sont celles du PC :
+// la série « rouvrir » coupée en groupes (une machine a 20 min), et les gestes de la preuve, dont le PC a déjà les deux chiffres.
+//   compte : celui du faux portail ; liste : la fausse liste M3U et les faux téléchargements semés ; tours : « a-part » quand le 1er n'est pas le 2e.
+'use strict';
+const { VERS_LE_TEMOIN, TEMOIN } = require('./measure-gestes.cjs');
+const rouvrir = require('./gestes-rouvrir.cjs');
+const T = (id) => `[data-test-id="${id}"]`;
+const onglet = (cle) => `${T(`bar-tab-${cle}`)}, ${T(`rail-more-tab-${cle}`)}`;
+const CARTE = 'app-grid-list mat-card:not(.grid-card--tile)';
+const FICHE = 'app-content-hero .details__title';
+
+/** Tout en bas, « fois » fois, chaque fois jusqu'aux cartes d'après (measure-listes.cjs, DESCENTES). */
+const descendre = (fois) => async (page) => {
+    for (let i = 0; i < fois; i++) {
+        const avant = await page.locator(CARTE).count();
+        await page.evaluate(() => {
+            let e = document.querySelector('app-grid-list');
+            while (
+                e &&
+                !(
+                    e.scrollHeight > e.clientHeight + 4 &&
+                    /auto|scroll/.test(getComputedStyle(e).overflowY)
+                )
+            )
+                e = e.parentElement;
+            if (e) e.scrollTop = e.scrollHeight;
+        });
+        await page
+            .waitForFunction(
+                ([sur, n]) => document.querySelectorAll(sur).length > n,
+                [CARTE, avant],
+                { timeout: 8000 }
+            )
+            .catch(() => undefined);
+        await page.waitForTimeout(400);
+    }
+};
+
+const catalogue = (nom, cle) => [
+    { va: T('bar-brand'), jusqua: '.rails-page' },
+    {
+        geste: `${nom}-ouvrir`,
+        ligne: 27,
+        sur: onglet(cle),
+        vu: CARTE,
+        sousLeBord: true,
+    },
+    { prepare: descendre(5) },
+    { va: CARTE, jusqua: FICHE },
+    {
+        geste: `${nom}-fiche-quitter`,
+        ligne: 54,
+        sur: 'body',
+        par: 'Escape',
+        vu: CARTE,
+    },
+];
+
+/** De l'étape qui suit le geste « apres » jusqu'au geste « dernier », compris. */
+const part = (apres, dernier) => {
+    const place = (nom) => rouvrir.findIndex((e) => e.geste === nom);
+    if (place(dernier) < 0 || (apres && place(apres) < 0))
+        throw new Error(`geste inconnu : ${apres} ou ${dernier}`);
+    return rouvrir.slice(apres ? place(apres) + 1 : 0, place(dernier) + 1);
+};
+
+const suites = {
+    preuve: {
+        compte: 'performance',
+        tours: 'a-part',
+        etapes: [
+            ...catalogue('films', 'movies'),
+            ...catalogue('series', 'series'),
+        ],
+    },
+    'rouvrir-1': {
+        compte: 'large',
+        liste: true,
+        etapes: part(null, 'series-retour-vitrine-image'),
+    },
+    'rouvrir-2': {
+        compte: 'large',
+        liste: true,
+        etapes: part('series-retour-vitrine-image', 'favoris-retour-emission'),
+    },
+    'rouvrir-3': {
+        compte: 'large',
+        liste: true,
+        etapes: part('favoris-retour-emission', 'recherche-rouvrir-ce-soir'),
+    },
+    'rouvrir-4': {
+        compte: 'large',
+        liste: true,
+        etapes: part('recherche-rouvrir-ce-soir', 'm3u-retour-logo'),
+    },
+};
+// Le témoin du PC, une page des Réglages que ces changements ne touchent pas, à la fin : « Films, la 1re fois » se joue ainsi depuis l'Accueil.
+for (const suite of Object.values(suites))
+    suite.etapes = [...suite.etapes, VERS_LE_TEMOIN, TEMOIN];
+module.exports = suites;

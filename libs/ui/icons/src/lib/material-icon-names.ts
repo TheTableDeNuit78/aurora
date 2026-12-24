@@ -21,8 +21,6 @@ export const MATERIAL_TO_LUCIDE: Readonly<Record<string, LucideIconName>> = {
     backup: 'cloud-upload',
     block: 'ban',
     bolt: 'zap',
-    bookmark: 'bookmark',
-    bookmark_border: 'bookmark',
     cable: 'cable',
     cached: 'refresh-ccw',
     calendar_month: 'calendar',
@@ -208,7 +206,6 @@ export const MATERIAL_TO_LUCIDE: Readonly<Record<string, LucideIconName>> = {
  * against `star_border`), so their lucide outline is filled too.
  */
 export const FILLED_MATERIAL_ICONS: ReadonlySet<string> = new Set([
-    'bookmark', // Material « bookmark » is full, « bookmark_border » empty
     'favorite', // Material « favorite » is full, « favorite_border » empty
     'star', // Material « star » is full, « star_border » empty
 ]);

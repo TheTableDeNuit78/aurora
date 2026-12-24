@@ -4,7 +4,6 @@ import type {
     APIRequestContext,
     Browser,
     BrowserContextOptions,
-    Locator,
     Page,
 } from '@playwright/test';
 import { expect, test } from './fixtures';
@@ -154,23 +153,6 @@ async function telephone(
         }
     );
     return { page, questions: () => questions };
-}
-
-/** Les comptes où le téléphone dit à son PC avoir vu quelqu'un, au dernier rapport. */
-function ditesAuPc(page: Page): () => string[] {
-    let vus: string[] = [];
-    page.on('request', (demande) => {
-        if (
-            demande.method() !== 'PUT' ||
-            !demande.url().endsWith('/v1/aurora/playing')
-        )
-            return;
-        const { seen = [] } = demande.postDataJSON() as {
-            seen?: { username: string }[];
-        };
-        vus = seen.map(({ username }) => username);
-    });
-    return () => vus;
 }
 
 /** Le téléphone joint au PC, comme par son QR. */
@@ -367,7 +349,6 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
         const pc = [flux];
         const { page, questions } = await telephone(browser, pc);
         try {
-            const vus = ditesAuPc(page);
             await joindreLePc(page);
             await lireLaFiche(page, fiche);
             // La capture d'abord : sur l'ancien code aussi (la fausse), pour
@@ -422,12 +403,8 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
             );
 
             // Le PC lit un autre compte : la feuille garde « un autre appareil ».
-            // Quelqu'un est donc là : le téléphone le dit à son PC, qui
-            // demandera aussi ce soir (DEFAUT-PARENT-COUPE-SIX-MINUTES).
             pc.splice(0, pc.length, `${MOCK_SERVER}/movie/autre/autre/1.mkv`);
-            expect(vus()).toEqual([]);
             await lireLaFiche(page, fiche);
-            await expect.poll(vus).toEqual([COMPTE.username]);
             await expect(feuille(page)).toContainText(
                 'Ce compte est déjà utilisé sur un autre appareil.'
             );
@@ -725,25 +702,16 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                     return route.fulfill({ json: lePc.enRoute });
                 const demande = route.request().postDataJSON();
                 lePc.demandes.push(demande);
-                lePc.enRoute =
-                    demande.action === 'start'
-                        ? [
-                              {
-                                  id: 18,
-                                  playlistId: PORTAIL.id,
-                                  contentType: demande.order.contentType,
-                                  xtreamId: demande.order.xtreamId,
-                                  status: 'downloading',
-                                  percent: 43,
-                              },
-                          ]
-                        : lePc.enRoute.map((un) => ({
-                              ...un,
-                              status:
-                                  demande.action === 'pause'
-                                      ? 'paused'
-                                      : 'downloading',
-                          }));
+                lePc.enRoute = [
+                    {
+                        id: 18,
+                        playlistId: PORTAIL.id,
+                        contentType: demande.order.contentType,
+                        xtreamId: demande.order.xtreamId,
+                        status: 'downloading',
+                        percent: 43,
+                    },
+                ];
                 return route.fulfill({ json: { success: true } });
             }
         );
@@ -753,15 +721,6 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                 animations: 'disabled',
                 path: testInfo.outputPath(nom),
             });
-        /** Its name under its round, never cut (« Télécharger su… »). */
-        const nomEntier = (bouton: Locator) =>
-            expect
-                .poll(() =>
-                    bouton
-                        .locator('.play-btn__label')
-                        .evaluate((nom) => nom.scrollWidth - nom.clientWidth)
-                )
-                .toBe(0);
         await page.route(`${AURORA_STORAGE_BACKEND_URL}${duPc}/17`, (route) =>
             route.fulfill({ json: { path: film } })
         );
@@ -770,19 +729,19 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
         );
         try {
             await joindreLePc(page);
-            await test.step('le film : « Vers le PC », où il en est, puis « Sur ton PC »', async () => {
+            await test.step('le film : « Télécharger sur le PC », où il en est, puis « Sur ton PC »', async () => {
                 await page.goto(fiche);
                 const bouton = page.locator(
                     '[data-testid="vod-download-start"]'
                 );
-                await expect(bouton).toHaveText(/^\s*Vers le PC\s*$/, {
+                await expect(bouton).toContainText('Télécharger sur le PC', {
                     timeout: 30_000,
                 });
-                await nomEntier(bouton);
                 await image('telecharger-sur-le-pc.png');
                 await bouton.tap();
-                const puce = page.locator('[data-test-id="detail-to-pc"]');
-                await expect(puce).toHaveText(/^\s*Vers ton PC\s: 43\s%\s*$/);
+                await expect(
+                    page.locator('[data-test-id="detail-to-pc"]')
+                ).toHaveText(/^\s*Vers ton PC\s: 43\s%\s*$/);
                 expect(lePc.demandes).toEqual([
                     {
                         action: 'start',
@@ -794,30 +753,16 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                         }),
                     },
                 ]);
-                const enRoute = page.locator(
-                    '[data-testid="vod-download-progress"]'
-                );
-                await expect(enRoute).toHaveText(/^\s*Pause\s*$/);
-                await nomEntier(enRoute);
                 await image('vers-ton-pc-fiche.png');
-                await enRoute.tap();
-                await expect(puce).toHaveText('En pause sur ton PC');
-                // Jamais « Reprendre » : le grand bouton le dit déjà d'un film commencé.
-                await expect(enRoute).toHaveText(/^\s*Vers le PC\s*$/);
-                await image('vers-ton-pc-pause.png');
-                await enRoute.tap();
-                await expect(puce).toHaveText(/^\s*Vers ton PC\s: 43\s%\s*$/);
-                expect(lePc.demandes.slice(1)).toEqual([
-                    { action: 'pause', id: 18 },
-                    { action: 'resume', id: 18 },
-                ]);
                 lePc.films = [leFilm];
                 lePc.enRoute = [];
                 await expect(surLePc).toHaveText('Sur ton PC', {
                     timeout: 10_000,
                 });
                 await expect(bouton).toHaveCount(0);
-                await expect(enRoute).toHaveCount(0);
+                await expect(
+                    page.locator('[data-testid="vod-download-progress"]')
+                ).toHaveCount(0);
             });
 
             await test.step('un épisode : par son « ⋯ », et où il en est sur sa ligne', async () => {

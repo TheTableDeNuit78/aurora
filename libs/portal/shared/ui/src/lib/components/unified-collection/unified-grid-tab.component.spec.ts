@@ -131,11 +131,6 @@ describe('UnifiedGridTabComponent posters-only wall', () => {
         fixture.detectChanges();
         expect(cardInfos()).toHaveLength(0);
         expect(overlays()).toHaveLength(2);
-        // The name the page finds its scroll box by, to keep the place.
-        expect(
-            fixture.debugElement.query(By.css('[data-collection-list]'))
-                .nativeElement.className
-        ).toBe('grid-container');
 
         fixture.componentRef.setInput('searchTerm', 'blade');
         fixture.detectChanges();

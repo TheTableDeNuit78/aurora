@@ -44,38 +44,6 @@ async function expectSettledStrip(page: Page, strip: Locator) {
     expect(stripColors.actual).toBe(stripColors.expected);
 }
 
-/**
- * The title at the top of the grid (or the one of that key) and its distance
- * to the line the cards scroll under: where the sticky header stops, the
- * grid's own top while the header stands above it.
- */
-async function titleAtTop(grid: Locator, key: string | null = null) {
-    return grid.evaluate((el, wanted) => {
-        const header = el.querySelector('.catalog-showcase-header');
-        // Where it stops, not where it is: higher up the page, it goes down
-        // with the cards.
-        const stop = header
-            ? Number.parseFloat(getComputedStyle(header).top) +
-              header.getBoundingClientRect().height
-            : 0;
-        const line = el.getBoundingClientRect().top + stop;
-        const keyOf = (card: Element) =>
-            card.getAttribute('data-catalog-focus-key');
-        const card = Array.from(
-            el.querySelectorAll('mat-card[role="button"]')
-        ).find((each) =>
-            wanted
-                ? keyOf(each) === wanted
-                : each.getBoundingClientRect().bottom > line + 1
-        );
-        if (!card) throw new Error(`No card at the top (${wanted})`);
-        return {
-            key: keyOf(card) ?? '',
-            fromLine: card.getBoundingClientRect().top - line,
-        };
-    }, key);
-}
-
 test('keeps cached portal statuses and scroll ownership consistent across all portal screens', async ({
     dataDir,
     request,
@@ -290,18 +258,15 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
         const firstCardKey = await cards
             .first()
             .getAttribute('data-catalog-focus-key');
-        // Recovery must keep the title at the top from a real nonzero offset;
-        // a grid reset to the top must not accidentally pass.
+        // Recovery must preserve a real nonzero offset; a grid reset to the
+        // top must not accidentally pass because the snapshot was already 0.
         await grid.evaluate((el) => {
             el.scrollTop = 400;
         });
         await expect
             .poll(() => grid.evaluate((el) => el.scrollTop))
             .toBeGreaterThan(100);
-        const titleBefore = await titleAtTop(grid);
-        await page.screenshot({
-            path: testInfo.outputPath('recovery-list-before.png'),
-        });
+        const scrollBeforeRecovery = await grid.evaluate((el) => el.scrollTop);
         pendingCheck = new Promise<void>((resolve) => {
             finishCheck = resolve;
         });
@@ -324,19 +289,9 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
             'data-catalog-focus-key',
             firstCardKey ?? ''
         );
-        // C676 A (Hugo, 24 Dec 2026): the showcase is back above the cards, and
-        // the title at the top stays there, on the line as the cards take
-        // another width. Its offset kept instead, as before, it went down.
-        await expect(grid.locator('lib-catalog-hero')).toHaveCount(1);
-        await page.screenshot({
-            path: testInfo.outputPath('recovery-list-after.png'),
-        });
-        await expect
-            .poll(
-                async () => (await titleAtTop(grid, titleBefore.key)).fromLine,
-                { message: 'the title kept, in px from the line' }
-            )
-            .toBeCloseTo(0, 0);
+        expect(await grid.evaluate((el) => el.scrollTop)).toBe(
+            scrollBeforeRecovery
+        );
         expect(
             catalogRequests,
             `catalog requests during the checks: ${catalogActions

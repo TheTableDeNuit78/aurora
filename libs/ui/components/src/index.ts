@@ -37,7 +37,6 @@ export * from './lib/resizable/resizable.directive';
 export * from './lib/season-container/episode-skeleton.component';
 export * from './lib/season-container/season-container.component';
 export * from './lib/season-container/episode-view-mode';
-export { createCappedMetadataWait } from './lib/season-container/metadata-wait.state';
 export * from './lib/season-container/phone-upright';
 export * from './lib/season-container/season-tabs.component';
 export * from './lib/season-container/season-watch-presenter';

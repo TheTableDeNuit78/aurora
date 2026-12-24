@@ -265,7 +265,6 @@
         &.more-trigger--open {
             width: 100%;
             flex-direction: column;
-            justify-content: flex-start;
             gap: 6px;
             padding: 0;
             border: 0;
@@ -286,11 +285,6 @@
             font-size: 20px;
             line-height: 20px;
         }
-    }
-
-    // The word on its button stays in the middle of its row.
-    .more-trigger--labelled {
-        align-self: center;
     }
 
     .more-trigger__name {

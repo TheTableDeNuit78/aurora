@@ -28,7 +28,6 @@ type RuntimeStub = Pick<
     | 'supportsProviderEpg'
     | 'supportsStartupWindowMode'
     | 'supportsPortalConnectivityGuard'
-    | 'supportsWaitDuringGames'
 >;
 
 function setup(
@@ -55,7 +54,6 @@ function setup(
                     supportsProviderEpg: false,
                     supportsStartupWindowMode: false,
                     supportsPortalConnectivityGuard: false,
-                    supportsWaitDuringGames: false,
                     ...runtime,
                 } satisfies RuntimeStub,
             },
@@ -85,7 +83,6 @@ const DESKTOP: Partial<RuntimeStub> = {
     supportsEpgDataManagement: true,
     supportsStartupWindowMode: true,
     supportsPortalConnectivityGuard: true,
-    supportsWaitDuringGames: true,
 };
 
 describe('SettingsSearchService', () => {
@@ -441,7 +438,6 @@ describe('SettingsSearchService', () => {
         expect(entries).not.toContain('epg-view-mode');
         expect(entries).not.toContain('recording-folder');
         expect(entries).not.toContain('startup-window-mode');
-        expect(entries).not.toContain('wait-during-games');
         expect(entries).toContain('cover-size');
         expect(service.search('guide')).toEqual([]);
     });
@@ -468,7 +464,6 @@ describe('SettingsSearchService', () => {
 
         expect(entries).toContain('epg-view-mode');
         expect(entries).toContain('startup-window-mode');
-        expect(entries).toContain('wait-during-games');
         expect(entries).not.toContain('vod-auto-failover');
         // The PC shares its library, it never joins another server (C572 A).
         expect(entries).toContain('hosted-server');
@@ -647,16 +642,6 @@ describe('SettingsSearchService', () => {
             const [first] = service.search(words);
             expect(first.entry.id).toBe('hidden-titles');
             expect(first.entry.section).toBe('general');
-        }
-    });
-
-    // Idea 44: by the words he says for it.
-    it('finds one line per channel by its doubles and its versions', () => {
-        const { service } = setup();
-        for (const words of ['doublon', 'version', 'hevc']) {
-            expect(
-                service.search(words).map(({ entry }) => entry.id)
-            ).toContain('one-line-per-channel');
         }
     });
 

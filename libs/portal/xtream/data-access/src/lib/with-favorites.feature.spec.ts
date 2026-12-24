@@ -274,45 +274,6 @@ describe('withFavorites', () => {
         expect(dataSource.removeFavorite).not.toHaveBeenCalled();
     });
 
-    // DEFAUT-ETOILE-ANNEE: the row had kept 2024 from an earlier sheet, the
-    // provider says 2026 since. Its name in the list is still the row's: the
-    // same film. The catalogue drops the row's facts when that name changes.
-    it.each([
-        ['the same film once its list still names it so', 'FR - Alpha', true],
-        ['another film once its list names it otherwise', 'FR - Beta', false],
-    ])(
-        'takes a sheet whose year and TMDB id are no longer the kept ones for %s',
-        async (_label, listTitle, same) => {
-            runtime.supportsXtreamSqliteDataSource = true;
-            dataSource.getContentByXtreamId.mockImplementation(
-                async (_id, _playlist, _type, identity) =>
-                    identity ? null : { id: 7, title: 'FR - Alpha' }
-            );
-            dataSource.isFavorite.mockResolvedValue(true);
-            const facts = { tmdbId: 900, releaseYear: 2026 };
-            const identity = { ...facts, listTitle };
-
-            await store.checkFavoriteStatus(42, 'p1', 'movie', identity);
-            expect(store.isFavorite()).toBe(same);
-            // The base is asked for the facts alone: it knows no list name.
-            expect(dataSource.getContentByXtreamId.mock.calls[0]).toEqual([
-                42,
-                'p1',
-                'movie',
-                facts,
-            ]);
-
-            await store.toggleFavorite(42, 'p1', 'movie', undefined, identity);
-            expect(store.isFavorite()).toBe(false);
-            expect(dataSource.removeFavorite.mock.calls).toEqual(
-                same ? [[{ id: 7, providerId: 42, type: 'movie' }, 'p1']] : []
-            );
-            expect(snackBar.open.mock.calls.map(([said]) => said)).toEqual(
-                same ? [] : ['PORTALS.FAVORITE_IDENTITY_CONFLICT']
-            );
-        }
-    );
-
     it('does not publish a late toggle into a different displayed duplicate identity', async () => {
         runtime.supportsXtreamSqliteDataSource = true;
         let resolveOld!: (value: { id: number }) => void;

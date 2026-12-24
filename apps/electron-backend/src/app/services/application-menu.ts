@@ -7,15 +7,13 @@ import {
 } from 'electron';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ElectronBridgeAppMenuAction } from '@iptvnator/shared/interfaces';
 import {
     APP_MENU_ACTION,
     APP_MENU_OPEN,
-} from '@iptvnator/shared/interfaces/ipc-commands';
-import {
     DEFAULT_APP_LANGUAGE,
     normalizeAppLanguage,
-} from '@iptvnator/shared/interfaces/language';
+    type ElectronBridgeAppMenuAction,
+} from '@iptvnator/shared/interfaces';
 import { appTranslationDirectory } from './app-icon';
 
 /*

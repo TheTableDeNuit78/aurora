@@ -1,4 +1,3 @@
-import { FocusMonitor } from '@angular/cdk/a11y';
 import { ElementRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { WorkspaceHeaderContextService } from '@iptvnator/portal/shared/util';
@@ -140,24 +139,16 @@ it.each([true, false])(
             trigger.focus();
             guide.open();
             overlay.focus();
-            const origins: unknown[] = [];
-            TestBed.inject(FocusMonitor)
-                .monitor(trigger)
-                .subscribe((origin) => origins.push(origin));
             playing.set(false);
             TestBed.flushEffects();
             expect(guide.isOpen()).toBe(false);
             expect(document.activeElement).toBe(overlay);
             overlay.remove();
-            document.body.dispatchEvent(
-                new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
-            );
             dialogClosed.next();
             await Promise.resolve();
             expect(document.activeElement).toBe(
                 owned ? trigger : document.body
             );
-            expect(origins).toEqual(owned ? ['program'] : []);
         } finally {
             dialogClosed.complete();
             surface.remove();

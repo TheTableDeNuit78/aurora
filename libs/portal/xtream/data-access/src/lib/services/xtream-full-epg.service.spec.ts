@@ -88,36 +88,6 @@ describe('XtreamFullEpgService', () => {
         );
     });
 
-    // Idea 44: the version shown has no guide, its sister's is read.
-    it('asks the provider for the version lent, unless a guide is tied by hand to the channel itself', async () => {
-        const load = () =>
-            TestBed.inject(XtreamFullEpgService).load(
-                credentials,
-                101,
-                'synthetic.sister',
-                { guideStreamId: 202 }
-            );
-        getEpgMapping.mockResolvedValue({ epgChannelId: '' });
-        await load();
-        expect(getEpgMapping).toHaveBeenCalledWith(
-            'xtream:synthetic-portal:101'
-        );
-        expect(getProgramsForChannel).toHaveBeenCalledWith('synthetic.sister');
-        expect(getFullEpg).toHaveBeenLastCalledWith(
-            expect.anything(),
-            202,
-            expect.anything()
-        );
-
-        getEpgMapping.mockResolvedValue({ epgChannelId: 'synthetic.mapped' });
-        await load();
-        expect(getFullEpg).toHaveBeenLastCalledWith(
-            expect.anything(),
-            101,
-            expect.anything()
-        );
-    });
-
     it('names the channels this PC answers for only while the imported guide comes first', async () => {
         const service = TestBed.inject(XtreamFullEpgService);
         const ids = ['synthetic.here', 'synthetic.away'];

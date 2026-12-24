@@ -29,7 +29,6 @@ import {
     XtreamCredentials,
 } from '../services/xtream-api.service';
 import { CatalogReadAhead } from './catalog-read-ahead';
-import { workOutRowsAhead } from './catalog-rows-ahead';
 import {
     DbCategoryType,
     IXtreamDataSource,
@@ -505,7 +504,10 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         );
     }
 
-    async readAhead(playlistId: string, type: StreamType): Promise<void> {
+    async readAhead(
+        playlistId: string,
+        type: 'movie' | 'series'
+    ): Promise<void> {
         if (!(await this.isEnabled(playlistId, type))) return;
         const dbType = type === 'movie' ? 'movies' : type;
         await this.ahead.start([
@@ -517,18 +519,8 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
             {
                 key: `${playlistId}:content:${type}`,
                 read: () => this.dbService.getXtreamContent(playlistId, type),
-                ready: (rows) =>
-                    workOutRowsAhead(type, rows as readonly object[]),
             },
         ]);
-    }
-
-    askAhead(): Promise<void> {
-        return this.ahead.ask();
-    }
-
-    aheadStillTrue(): Promise<boolean> {
-        return this.ahead.stillTrue();
     }
 
     // =========================================================================

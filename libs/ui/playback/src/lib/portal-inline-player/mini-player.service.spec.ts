@@ -1,7 +1,6 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { OpenPlayerService } from '@iptvnator/services';
 import { historySettled } from './history.spec-helpers';
 import {
     MINI_PLAYER_STORAGE_KEY,
@@ -114,17 +113,6 @@ describe('MiniPlayerService (T-TEL-MINI-LECTEUR)', () => {
         expect(parking?.style.position).toBe('fixed');
         expect(parking?.style.pointerEvents).toBe('none');
         expect(player.element.style.pointerEvents).toBe('auto');
-    });
-
-    it('says a player is open, full or small, until it closes (the loading screen never covers it)', () => {
-        const { isOpen } = TestBed.inject(OpenPlayerService);
-        expect(isOpen()).toBe(false);
-        service.open(player);
-        expect(isOpen()).toBe(true);
-        service.shrink();
-        expect(isOpen()).toBe(true);
-        service.close();
-        expect(isOpen()).toBe(false);
     });
 
     it("shrinks on the phone's back gesture while full, and takes nothing more from the history", async () => {

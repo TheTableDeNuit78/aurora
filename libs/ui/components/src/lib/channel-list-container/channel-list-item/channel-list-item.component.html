@@ -146,22 +146,6 @@
             }
         </div>
     </button>
-    @if (version() !== null) {
-        @let versionHint = 'CHANNELS.CHOOSE_VERSION' | translate;
-        <button
-            type="button"
-            class="channel-version"
-            data-test-id="channel-version"
-            aria-haspopup="menu"
-            [attr.aria-label]="
-                versionHint + (version() ? ' · ' + version() : '')
-            "
-            [matTooltip]="versionHint"
-            (click)="onVersionClick($event)"
-        >
-            {{ version() }}
-        </button>
-    }
     @if (
         (showProgramInfoButton() && showEpg()) ||
         showFavoriteButton() ||

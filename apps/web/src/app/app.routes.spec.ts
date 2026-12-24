@@ -322,19 +322,6 @@ describe('app routes', () => {
             providers: [{ provide: GlobalCollectionAhead, useValue: { ask } }],
         });
         const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
-        // 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3.
-        const { CatalogTabAhead } = await import('./catalog-tab-ahead');
-        const askCatalog = jest.fn(async () => undefined);
-        resolveBarPageAhead(
-            { supportsPortalActivityStorage: true },
-            Injector.create({
-                providers: [
-                    { provide: CatalogTabAhead, useValue: { ask: askCatalog } },
-                ],
-            })
-        )('catalog');
-        await settled();
-        expect(askCatalog).toHaveBeenCalledTimes(1);
 
         const elsewhere = resolveBarPageAhead(
             { supportsPortalActivityStorage: false },
@@ -491,7 +478,7 @@ describe('app routes', () => {
         expect(dashboardRoute?.canActivate).toHaveLength(1);
     });
 
-    it('keeps the place of the home page and of Downloads on a Back, and no other page’s of the shell’s own', () => {
+    it('keeps the home page’s place on a Back, and only the home page’s for now', () => {
         // Hugo, 18 Nov 2026 at 02:13: Back from a film's page lands where he was.
         const flagged = workspaceChildren
             .filter(
@@ -499,6 +486,6 @@ describe('app routes', () => {
             )
             .map((route) => route.path);
 
-        expect(flagged.sort()).toEqual(['dashboard', 'downloads']);
+        expect(flagged).toEqual(['dashboard']);
     });
 });

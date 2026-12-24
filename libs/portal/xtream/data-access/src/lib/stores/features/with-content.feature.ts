@@ -36,7 +36,6 @@ import {
     XTREAM_DATA_SOURCE,
     XtreamCategoryFromDb,
 } from '../../data-sources/xtream-data-source.interface';
-import { ASKED_MS } from '../../data-sources/catalog-read-ahead';
 import {
     XtreamApiService,
     XtreamCredentials,
@@ -51,7 +50,6 @@ import {
 } from '../../xtream-state';
 import { readChannelNamesAhead } from '../../streaming-platforms.util';
 import { lacksAlsoInFrenchCategory } from './also-in-french-after-import';
-import { keepUnchangedRows } from './keep-unchanged-rows.util';
 import { readWithOneRetry } from './xtream-read-with-one-retry';
 
 /** The log line of a failed `reloadCachedContent` read, per type. */
@@ -296,13 +294,6 @@ export function withContent() {
                  * three questions again.
                  */
                 statuses: ReturnType<typeof readCatalogStatuses> | null;
-            } | null = null;
-            // The import statuses asked as the pointer reached a tab of an
-            // account not open yet: its click takes them once, for a moment.
-            let statusesAsked: {
-                readonly playlistId: string;
-                readonly at: number;
-                readonly byType: ReadonlyMap<ContentType, XtreamImportStatus>;
             } | null = null;
             // 5-FILMS-F3 (fenêtre 3, 22 Dec 2026): the type
             // `publishWarmContent` showed before the provider answered. The
@@ -970,47 +961,6 @@ export function withContent() {
                 } catch {
                     return null;
                 }
-            };
-
-            /** The same, asked at the tab: null once late or for another. */
-            const takeStatusesAsked = (
-                playlistId: string
-            ): ReturnType<typeof readCatalogStatuses> | null => {
-                const asked = statusesAsked;
-                statusesAsked = null;
-                if (
-                    asked?.playlistId !== playlistId ||
-                    Date.now() - asked.at > ASKED_MS
-                ) {
-                    return null;
-                }
-                return Promise.resolve(
-                    importTypes
-                        .filter(isEnabled)
-                        .map((type) => asked.byType.get(type) ?? 'idle')
-                );
-            };
-
-            /**
-             * Lists given on an answer asked at the tab, shown or not: changed
-             * since, they are read again, as after any change.
-             */
-            const reloadIfChangedSinceAsked = async (
-                playlistId: string,
-                given: readonly Promise<unknown>[]
-            ): Promise<void> => {
-                if (!dataSource.aheadStillTrue) return;
-                await Promise.all(
-                    given.map((read) => read.catch(() => undefined))
-                );
-                if (
-                    (await dataSource.aheadStillTrue()) ||
-                    getCredentialsFromStore()?.playlistId !== playlistId
-                ) {
-                    return;
-                }
-                await methods.reloadCategories();
-                await methods.reloadCachedContent();
             };
 
             /**
@@ -1915,45 +1865,6 @@ export function withContent() {
                 },
 
                 /**
-                 * The pointer reaches the tab of an account not open yet: what
-                 * its click asks the database before showing the list read
-                 * ahead — whole, and still true — is asked now. The page then
-                 * opens on its titles, never on an empty image first.
-                 */
-                async askWarmContentAhead(playlistId: string): Promise<void> {
-                    if (
-                        !usesSqlite ||
-                        !dataSource.askAhead ||
-                        (store.isContentInitialized() &&
-                            getPortalStore().playlistId?.() === playlistId) ||
-                        store.activeImportSessionId() ||
-                        hasPendingRestoreOrReadFailure(playlistId) ||
-                        hasCancelledPlaylistInitializationLock(playlistId)
-                    ) {
-                        return;
-                    }
-                    const at = Date.now();
-                    const [statuses] = await Promise.all([
-                        Promise.all(
-                            importTypes.map((type) =>
-                                databaseService.getXtreamImportStatus(
-                                    playlistId,
-                                    toStreamType(type)
-                                )
-                            )
-                        ),
-                        dataSource.askAhead(),
-                    ]);
-                    statusesAsked = {
-                        playlistId,
-                        at,
-                        byType: new Map(
-                            importTypes.map((type, i) => [type, statuses[i]])
-                        ),
-                    };
-                },
-
-                /**
                  * Starts reading the scope's saved catalogs while the route
                  * waits for the provider status, when every catalog finished
                  * its import. Publishes nothing: `publishWarmContent` shows
@@ -1980,9 +1891,7 @@ export function withContent() {
                     }
                     // Asked before the rows, answered with them: a catalog
                     // that is not whole drops what was read.
-                    const statuses =
-                        takeStatusesAsked(ctx.playlistId) ??
-                        readCatalogStatuses(ctx.playlistId);
+                    const statuses = readCatalogStatuses(ctx.playlistId);
 
                     // The page's categories first: the database answers one
                     // read at a time, and the page waits for both.
@@ -2021,10 +1930,6 @@ export function withContent() {
                     // Set before that answer: what drops it meanwhile (a
                     // reset, its categories read again) drops it for good.
                     warmContentPrefetch = prefetch;
-                    void reloadIfChangedSinceAsked(ctx.playlistId, [
-                        ...(page ? [page.categories] : []),
-                        ...reads.values(),
-                    ]);
                     const whole = areAllCompleted(await statuses);
                     if (!whole && warmContentPrefetch === prefetch) {
                         warmContentPrefetch = null;
@@ -2238,19 +2143,10 @@ export function withContent() {
                     if (!lists || !shouldPublish()) return;
                     const [live, vod, series] = lists;
                     patchState(store, {
-                        liveCategories: keepUnchangedRows(
-                            store.liveCategories(),
-                            live
-                        ),
-                        vodCategories: keepUnchangedRows(
-                            store.vodCategories(),
-                            vod
-                        ),
+                        liveCategories: live,
+                        vodCategories: vod,
                         vodCategoriesPlaylistId: ctx.playlistId,
-                        serialCategories: keepUnchangedRows(
-                            store.serialCategories(),
-                            series
-                        ),
+                        serialCategories: series,
                     });
                 },
 
@@ -2259,8 +2155,7 @@ export function withContent() {
                  * from the data source cache without touching the import
                  * bookkeeping. Used by the reload deferred past the initial
                  * hydration, the daily refresh, "French only", the Firebase
-                 * restore and the web catalog update. Rows read as they were
-                 * stay the ones shown (keepUnchangedRows). A failed read keeps the
+                 * restore and the web catalog update. A failed read keeps the
                  * type's rows on screen and its `ready` state, never rejects
                  * the promise, and is tried once more after
                  * RELOAD_RETRY_MS unless the account changed, is
@@ -2323,26 +2218,17 @@ export function withContent() {
                             return;
                         if (!rows || !isReady(type)) continue;
                         if (type === 'live') {
-                            const live = keepUnchangedRows(
-                                store.liveStreams(),
-                                rows as XtreamLiveStream[]
-                            );
+                            const live = rows as XtreamLiveStream[];
                             patchState(store, { liveStreams: live });
                             readChannelNamesAhead(live);
                         } else if (type === 'vod') {
                             patchState(store, {
-                                vodStreams: keepUnchangedRows(
-                                    store.vodStreams(),
-                                    rows as XtreamVodStream[]
-                                ),
+                                vodStreams: rows as XtreamVodStream[],
                                 vodStreamsPlaylistId: ctx.playlistId,
                             });
                         } else {
                             patchState(store, {
-                                serialStreams: keepUnchangedRows(
-                                    store.serialStreams(),
-                                    rows as XtreamSerieItem[]
-                                ),
+                                serialStreams: rows as XtreamSerieItem[],
                                 serialStreamsPlaylistId: ctx.playlistId,
                             });
                         }

@@ -1168,52 +1168,6 @@ playback headers and does not change playback. See
 [Download Manager](download-manager.md#xtream-archive-downloads) for identity,
 restart, expiry and transport-completion limits.
 
-## One line per live channel
-
-Direct shows one line per channel and per country (idea 44): « CANAL+ HD »,
-« CANAL+ FHD » and « CANAL+ 4K » share a line whose « FHD » button opens the
-other versions. « TF1 +1 » stays a channel of its own, a name without a
-country only joins names of its own category, a section title joins nothing.
-One very same name joins wherever it is filed (idea 3); without a country, its
-menu stays its own category's.
-Settings → General → « One line per channel » (`oneLinePerChannel`, on unless
-turned off) gives back a row per name (idea 3).
-
-- `live-version-lines.util.ts` holds the rules: `liveChannelKey` (what makes
-  two rows one channel), the version shown (the one open, the one chosen, the
-  one starred, else FHD, HD, no quality said, 4K, HEVC, SD), the menu, the
-  counts. The quality marks are in
-  `libs/shared/interfaces/src/lib/channel-quality.util.ts`.
-- `XtreamStore.liveLines()` is the only door for the screens: `linesOf`,
-  `optionsOf`, `qualityOf`, `guideLenderOf`, `starredOf`. Grid, side list,
-  fullscreen panel, zapping and the large guide all go through it, so they
-  show the same channels. `liveVersionRows()` gives every version: a search
-  runs over them first and makes its lines after, or « canal 4k » would find
-  nothing. Every order does too (by name, the platforms' channels last): a
-  line stands at the place of its first version, whichever it shows, in the
-  grid, the side list and the zapping. Never put the lines in order.
-- A line whose version has no guide shows its sister's (`guideLenderOf`). The
-  request carries the sister's stream id as `guideStreamId`; the cache, the
-  manual mapping and the row keep the channel's own id. Catch-up is never
-  lent: it is the stream itself. The menu writes it under each version that
-  has it.
-- A star belongs to the exact version starred, as Favorites keeps it; the line
-  shows it and gives it back (`starredOf`).
-- The version chosen is kept by name in `localStorage`
-  (`aurora-live-versions`, `XtreamLiveVersionsService`), all accounts
-  together, and goes to the PC's backup with the other lists. A version he
-  chose plays itself, even when it failed a moment ago; the one already
-  playing goes on, its stream is not opened again, nor that of a copy of the
-  same name that took over. One of another name that took over a channel that
-  failed starts as itself, so its line says it. In the player's settings the
-  arrow keys only move over the versions, Enter plays one.
-- A version picked in the player, in « Version » or in the bar under a channel
-  that failed, takes the channel's place in what ⏮ ⏭ follow
-  (`queueWithVersion`), whatever category is open meanwhile; « Version »
-  leaves that list where it is, as a zap does.
-- Favorites, History, Home and Search keep their exact version. M3U and
-  Stalker lists are not joined.
-
 ## Store composition and catalog windowing
 
 `XtreamStore` is the public facade built with `signalStore()`, composing

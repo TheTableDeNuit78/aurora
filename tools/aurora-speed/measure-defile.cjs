@@ -217,11 +217,10 @@ async function etapes(page, sortie) {
     await page
         .screenshot({ path: sortie.replace(/\.json$/, '.png') })
         .catch(() => undefined);
-    return [{ ecran: ECRAN, tour: 1, ...r }];
+    return r;
 }
 
-/** L'exe ouvert par pass.sh, l'intro finie : `faire` rend ses étapes, écrites pour check-speed-locks.mjs ; puis l'exe se ferme. */
-async function mesurer(port, sortie, sansAnimations, faire, ecran) {
+async function mesurer(port, sortie, sansAnimations) {
     const { chromium } = require('@playwright/test');
     let nav = null;
     for (let i = 0; i < 240 && !nav; i++)
@@ -238,7 +237,7 @@ async function mesurer(port, sortie, sansAnimations, faire, ecran) {
         if (!page) await pause(250);
     }
     const resultat = { debut: new Date().toISOString(), etapes: [] };
-    let lues;
+    let r;
     try {
         if (!page) throw new Error('aucune page file:// de l’app');
         if (sansAnimations)
@@ -256,50 +255,36 @@ async function mesurer(port, sortie, sansAnimations, faire, ecran) {
             hauteur: innerHeight,
             dpr: devicePixelRatio,
         }));
-        lues = await faire(page, sortie);
+        r = await etapes(page, sortie);
     } catch (e) {
-        const erreur = String(e.message).split('\n')[0].slice(0, 200);
-        lues = [{ ecran, tour: 1, erreur }];
+        r = { erreur: String(e.message).split('\n')[0].slice(0, 200) };
         await page
             ?.screenshot({ path: sortie.replace(/\.json$/, '-arret.png') })
             .catch(() => undefined);
     }
-    resultat.etapes = lues;
-    for (const e of lues) console.log(JSON.stringify(e));
+    resultat.etapes.push({ ecran: ECRAN, tour: 1, ...r });
+    console.log(JSON.stringify(resultat.etapes[0]));
     resultat.fin = new Date().toISOString();
     fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
     // Le code AVANT de fermer : la connexion coupée laisse la promesse sans réponse, et node rendrait 0.
-    process.exitCode = lues.some((e) => e.erreur) ? 1 : 0;
+    process.exitCode = r.erreur ? 1 : 0;
     const cdp = await nav.newBrowserCDPSession();
     await cdp.send('Browser.close').catch(() => undefined);
     process.exit();
 }
 
-/** La ligne de commande d'une sonde bâtie sur cette charpente (measure-premier-clic.cjs aussi). */
-function lancer(faire, ecran) {
+module.exports = { ECRAN, MORCEAUX_AU_MOINS, compterLesTravaux, resumer };
+
+if (require.main === module) {
     const [port, sortie, option] = process.argv.slice(2);
     if (!port || !sortie) {
         console.error(
-            'usage : node <la sonde> <port> <sortie.json> [--sans-animations]'
+            'usage : node measure-defile.cjs <port> <sortie.json> [--sans-animations]'
         );
         process.exit(2);
     }
-    const sansAnimations = option === '--sans-animations';
-    mesurer(port, sortie, sansAnimations, faire, ecran).catch((e) => {
+    mesurer(port, sortie, option === '--sans-animations').catch((e) => {
         console.error('ERREUR', e.message);
         process.exit(1);
     });
 }
-
-module.exports = {
-    ECRAN,
-    MORCEAUX_AU_MOINS,
-    auDixieme,
-    compterLesTravaux,
-    lancer,
-    milieu,
-    pause,
-    resumer,
-};
-
-if (require.main === module) lancer(etapes, ECRAN);

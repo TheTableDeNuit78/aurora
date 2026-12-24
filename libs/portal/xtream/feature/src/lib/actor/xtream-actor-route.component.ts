@@ -12,6 +12,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
     ActorFilmographyCredit,
+    ActorProfile,
     CatalogTitleMatchService,
     DownloadsService,
     groupTitleMatchesByKey,
@@ -44,8 +45,7 @@ import {
     buildCatalogTitleIndex,
     lookupCatalogTitle,
 } from '../tmdb-similar.util';
-import { ActorPeopleKept } from './actor-people-kept';
-import { watchActorPerson } from './actor-person-watch';
+import { ActorPeopleKept, type ActorPerson } from './actor-people-kept';
 import { addedById, savedAtMs } from './actor-title-dates.util';
 
 /** Where a title's sheet is: this account, or another one that has it. */
@@ -72,7 +72,6 @@ type TitleState = Pick<
         [profile]="profile()"
         [items]="items()"
         [isLoading]="isLoading()"
-        [failed]="failed()"
         [isMatching]="isMatchingGlobal()"
         [showAvailabilityFilter]="true"
         [showScopeToggle]="showScopeToggle"
@@ -118,19 +117,9 @@ export class XtreamActorRouteComponent {
         parseActorOrigin(this.queryParams()?.[ACTOR_ORIGIN_PARAM])
     );
 
-    private readonly person = watchActorPerson(this.personId, {
-        opened: (personId, known) => {
-            this.globalMatches.set(null);
-            if (known && this.scope() === 'global') this.showFound(personId);
-        },
-        came: () => {
-            if (this.scope() === 'global') void this.loadGlobalMatches();
-        },
-    });
-    readonly profile = this.person.profile;
-    private readonly filmography = this.person.filmography;
-    readonly isLoading = this.person.isLoading;
-    readonly failed = this.person.failed;
+    readonly profile = signal<ActorProfile | null>(null);
+    private readonly filmography = signal<ActorFilmographyCredit[]>([]);
+    readonly isLoading = signal(true);
 
     readonly showScopeToggle = this.titleMatch.isAvailable;
     readonly scope = signal<ActorViewScope>(
@@ -223,6 +212,12 @@ export class XtreamActorRouteComponent {
                     .loadAllPositions(playlistId)
                     .catch(() => undefined);
             });
+        });
+        effect(() => {
+            const personId = this.personId();
+            if (Number.isInteger(personId) && personId > 0) {
+                void this.loadPerson(personId);
+            }
         });
         // "This portal" follows the store, which reloads its catalog itself.
         onContentLanguageChange(() => this.refreshGlobalMatches());
@@ -465,5 +460,29 @@ export class XtreamActorRouteComponent {
         const found = this.globalMatches() ?? this.people.lastFound(personId);
         this.globalMatches.set(found);
         this.isMatchingGlobal.set(found === null);
+    }
+
+    private async loadPerson(personId: number): Promise<void> {
+        const last = this.people.last(personId);
+        this.show(last);
+        this.isLoading.set(!last);
+        this.globalMatches.set(null);
+        untracked(() => {
+            if (last && this.scope() === 'global') this.showFound(personId);
+        });
+        const answer = await this.people.read(personId);
+        if (personId !== this.personId()) {
+            return;
+        }
+        this.show(answer);
+        this.isLoading.set(false);
+        if (this.scope() === 'global') {
+            void this.loadGlobalMatches();
+        }
+    }
+
+    private show(person: ActorPerson | null): void {
+        this.profile.set(person?.profile ?? null);
+        this.filmography.set(person?.filmography ?? []);
     }
 }

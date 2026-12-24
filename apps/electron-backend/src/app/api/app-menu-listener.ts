@@ -1,5 +1,5 @@
 import type { ElectronBridgeAppMenuAction } from '@iptvnator/shared/interfaces';
-import { APP_MENU_ACTION } from '@iptvnator/shared/interfaces/ipc-commands';
+import { APP_MENU_ACTION } from '@iptvnator/shared/interfaces';
 
 /**
  * Capture menu clicks before Angular boots; only the latest pending command

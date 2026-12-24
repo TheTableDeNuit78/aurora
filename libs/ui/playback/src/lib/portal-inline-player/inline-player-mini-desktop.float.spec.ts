@@ -50,7 +50,6 @@ class MiniFloatHostComponent {
         canSeek: signal(true),
         settings: {
             groups: signal({
-                version: false,
                 audio: false,
                 subtitles: true,
                 quality: false,

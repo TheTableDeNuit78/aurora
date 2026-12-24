@@ -1,7 +1,4 @@
-import {
-    isHevcName,
-    type XtreamLiveLines,
-} from '@iptvnator/portal/xtream/data-access';
+import { isHevcName } from '@iptvnator/portal/xtream/data-access';
 import type {
     EpgProgram,
     ProgrammeSearchHit,
@@ -35,11 +32,6 @@ export interface XtreamGuideSearch {
     readonly scoped: Channels;
     readonly looksAtAll: boolean;
     readonly items: Channels;
-    /** Direct's lines: `items` holds every version of a channel (idea 44). */
-    readonly lines: Pick<
-        XtreamLiveLines,
-        'oneLine' | 'linesOf' | 'rowsOf' | 'lineOf'
-    >;
     readonly reader: ReturnType<
         ReturnType<typeof injectXtreamGuideSchedules>['reader']
     >;
@@ -78,59 +70,25 @@ function programOf(
     };
 }
 
-/** The streams of these channels, in every version. */
-function streamIdsOf(
-    rows: Channels,
-    { rowsOf }: XtreamGuideSearch['lines']
-): Set<number> {
-    const ids = new Set<number>();
-    for (const row of rows) {
-        ids.add(row.xtream_id);
-        for (const { xtream_id } of rowsOf(row)) ids.add(xtream_id);
-    }
-    return ids;
-}
-
 /**
- * The channel each programme opens on: one looked at first, then one the guide
- * lists, and not in HEVC when another shows it too, as « À la télé » does. The
- * row looked at stays the very one it is (a favorite is an exact version),
- * even when the programme is in the guide of a sister (idea 44); elsewhere, it
- * is the version the channel's line shows.
+ * The channel of `rows` each programme opens on: one the guide lists, and not
+ * in HEVC when another shows it too, as « À la télé » does.
  */
-function channelPicker({ scoped, items, lines }: XtreamGuideSearch) {
+function channelPicker(rows: Channels) {
     const place = (categoryId: string | number | undefined, id: number) =>
         `${xtreamCategoryKey(categoryId)}:${id}`;
-    const placeOf = ({ category_id, xtream_id }: XtreamLiveChannelItem) =>
-        place(category_id, xtream_id);
-    const byPlace = (rows: Channels) =>
-        new Map(rows.map((row) => [placeOf(row), row]));
-    const looked = byPlace(scoped);
-    const listed = byPlace(items);
+    const byPlace = new Map(
+        rows.map((row) => [place(row.category_id, row.xtream_id), row])
+    );
     return ({
         channels,
-    }: ProgrammeSearchHit): Omit<FoundHere, 'program'> | null => {
-        const found: XtreamLiveChannelItem[] = [];
-        const inHevc: XtreamLiveChannelItem[] = [];
-        for (const { categoryId, xtreamId, title } of channels) {
-            const at = place(categoryId, xtreamId);
-            const row = looked.get(at) ?? listed.get(at);
-            if (row) (isHevcName(title) ? inHevc : found).push(row);
-        }
-        found.push(...inHevc);
-        // A channel the guide does not list (a section title) opens nothing.
-        if (found.length === 0) return null;
-        const shownOn = streamIdsOf(found, lines);
-        for (const { xtreamId } of channels) shownOn.add(xtreamId);
-        const inScope = (rows: Channels) =>
-            rows.find((row) => looked.has(placeOf(row)));
-        let own = inScope(found);
-        for (const row of found) own ??= inScope(lines.rowsOf(row));
-        return {
-            channel: own ?? lines.lineOf(found[0]),
-            isScoped: !!own,
-            shownOn,
-        };
+    }: ProgrammeSearchHit): XtreamLiveChannelItem | undefined => {
+        const listed = channels.filter(({ categoryId, xtreamId }) =>
+            byPlace.has(place(categoryId, xtreamId))
+        );
+        const shown =
+            listed.find(({ title }) => !isHevcName(title)) ?? listed[0];
+        return shown && byPlace.get(place(shown.categoryId, shown.xtreamId));
     };
 }
 
@@ -144,17 +102,16 @@ function channelPicker({ scoped, items, lines }: XtreamGuideSearch) {
  * last word behind all the others. So one is sent at a time, and of the
  * letters typed meanwhile only the last is asked, as in the Search.
  */
-function searchThisPc(asking: XtreamGuideSearch): Promise<FoundHere[]> | null {
-    const {
-        playlistId,
-        query,
-        nowMs,
-        scoped,
-        looksAtAll,
-        lines,
-        reader,
-        turn,
-    } = asking;
+function searchThisPc({
+    playlistId,
+    query,
+    nowMs,
+    scoped,
+    looksAtAll,
+    items,
+    reader,
+    turn,
+}: XtreamGuideSearch): Promise<FoundHere[]> | null {
     const search = window.electron?.dbSearchProgrammes;
     if (!search || !playlistId) return null;
     const free = () => {
@@ -170,19 +127,25 @@ function searchThisPc(asking: XtreamGuideSearch): Promise<FoundHere[]> | null {
             term: query,
             nowMs,
             excludeHidden: true,
-            // A line may show the guide of a version it does not name.
-            ahead: looksAtAll ? [] : [...streamIdsOf(scoped, lines)],
+            ahead: looksAtAll ? [] : scoped.map(({ xtream_id }) => xtream_id),
         });
         turn.reading = asked.then(free, free);
         const answers = await asked;
         if (answers.length === 0) return [];
-        const pick = channelPicker(asking);
+        const inScope = channelPicker(scoped);
+        const anywhere = channelPicker(items);
         return answers.reduce<FoundHere[]>((found, answer) => {
-            const picked = pick(answer);
-            if (picked)
+            const looked = inScope(answer);
+            const channel = looked ?? anywhere(answer);
+            // A channel the guide does not list (a section title) opens nothing.
+            if (channel)
                 found.push({
-                    ...picked,
-                    program: programOf(answer, picked.channel),
+                    channel,
+                    isScoped: !!looked,
+                    program: programOf(answer, channel),
+                    shownOn: new Set(
+                        answer.channels.map(({ xtreamId }) => xtreamId)
+                    ),
                 });
             return found;
         }, []);
@@ -206,8 +169,7 @@ function searchThisPc(asking: XtreamGuideSearch): Promise<FoundHere[]> | null {
 export async function searchXtreamGuide(
     search: XtreamGuideSearch
 ): Promise<EpgGuideSearchHit[]> {
-    const { query, scoped, items, lines, reader, hitOf, report, typed } =
-        search;
+    const { query, scoped, items, reader, hitOf, report, typed } = search;
     const { order, read, checkCurrent } = reader;
     const asked = searchThisPc(search);
 
@@ -233,28 +195,10 @@ export async function searchXtreamGuide(
 
     const here = asked ? await asked : [];
     if (asked) checkCurrent();
-    here.forEach(({ channel, program, isScoped }, index) => {
-        // Two versions with a guide each: said once, on one line or on two
-        // rows looked at (both in Favorites).
-        const isTold = here
-            .slice(0, index)
-            .some(
-                ({ program: said, shownOn }) =>
-                    shownOn.has(channel.xtream_id) &&
-                    isSameAiring(said, program)
-            );
-        if (!isTold) add(channel, program, isScoped);
-    });
-    // The rest of the account: each channel once, none of those looked at.
-    let rest = items;
-    if (lines.oneLine()) {
-        const looked = streamIdsOf(scoped, lines);
-        rest = lines
-            .linesOf(items)
-            .filter(({ xtream_id }) => !looked.has(xtream_id));
-    }
+    for (const { channel, program, isScoped } of here)
+        add(channel, program, isScoped);
     if (hits.length > 0) {
-        const { size } = new Set([...scoped, ...rest].map(scheduleKey));
+        const { size } = new Set([...scoped, ...items].map(scheduleKey));
         report?.({ matches: hits.slice(), checked: 0, total: size });
     }
     // Full: no channel has a line to add.
@@ -269,7 +213,7 @@ export async function searchXtreamGuide(
         { channel: XtreamLiveChannelItem; isScoped: boolean }
     >();
     // In each, this PC's channels first.
-    for (const rows of [scoped, rest]) {
+    for (const rows of [scoped, items]) {
         const listed = rows.filter((item) => !catalog.has(scheduleKey(item)));
         const ordered = order(listed, (item) => item);
         for (const channel of ordered ? await ordered : listed) {

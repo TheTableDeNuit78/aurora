@@ -22,11 +22,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { median } from './import-ceiling.mjs';
 import { judgePhonePage } from './phone-page-ceiling.mjs';
-import {
-    auroraStarts,
-    FIRST_SCREEN,
-    unpackPage,
-} from './phone-page-server.mjs';
+import { auroraStarts, unpackPage } from './phone-page-server.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const app = (file: string) =>
@@ -143,7 +139,24 @@ async function open(context: BrowserContext, port: number): Promise<Opening> {
         demandes += 1;
         bytes += e.encodedDataLength;
     });
-    await tab.addInitScript({ content: FIRST_SCREEN });
+    await tab.addInitScript(() => {
+        const seen = window as unknown as { firstScreen?: number };
+        const look = () => {
+            if (
+                seen.firstScreen ||
+                !document.querySelector('app-root *') ||
+                document.getElementById('initial-splash')
+            )
+                return;
+            requestAnimationFrame(() => {
+                seen.firstScreen ??= performance.now();
+            });
+        };
+        new MutationObserver(look).observe(document, {
+            childList: true,
+            subtree: true,
+        });
+    });
     await tab.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'commit' });
     const first = await tab.waitForFunction(
         () => (window as unknown as { firstScreen?: number }).firstScreen,

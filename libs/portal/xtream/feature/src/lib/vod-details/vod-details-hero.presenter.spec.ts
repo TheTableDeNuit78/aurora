@@ -626,7 +626,6 @@ describe('VodDetailsHeroPresenter', () => {
     // trailer behind the hero; the Trailer button keeps it either way.
     it('plays the trailer behind the hero only while its setting is on', () => {
         const backdrop = signal<boolean | undefined>(undefined);
-        const dialog = { open: jest.fn(), prepare: jest.fn() };
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
@@ -642,7 +641,7 @@ describe('VodDetailsHeroPresenter', () => {
                 },
                 {
                     provide: TrailerDialogService,
-                    useValue: dialog,
+                    useValue: { open: jest.fn() },
                 },
             ],
         });
@@ -675,13 +674,5 @@ describe('VodDetailsHeroPresenter', () => {
         backdrop.set(false);
         expect(presenter.trailerBackdropUrl()).toBeNull();
         expect(presenter.trailerEmbedUrl()).toBe(trailer);
-
-        // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026): the trailer made
-        // ready is the one the button opens.
-        presenter.prepareTrailer();
-        presenter.openTrailer();
-        const asked = [[{ embedUrl: trailer, title: 'Le Prénom' }]];
-        expect(dialog.prepare.mock.calls).toEqual(asked);
-        expect(dialog.open.mock.calls).toEqual(asked);
     });
 });

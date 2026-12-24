@@ -22,7 +22,6 @@ import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
 
 type TestDownloadsService = {
     downloads: WritableSignal<DownloadItem[]>;
-    firstList: DownloadsService['firstList'];
     isPaused: DownloadsService['isPaused'];
     downloadFolder: WritableSignal<string>;
     isAvailable: () => boolean;
@@ -148,7 +147,6 @@ describe('DownloadsService', () => {
             settledDownloads: downloads,
             downloadFolder,
             resumingIds: signal<readonly number[]>([]),
-            firstList: null,
             isAvailable: () => true,
             downloadListLoadState,
             isLoadingDownloads: downloadListLoadState.isLoading,
@@ -287,7 +285,6 @@ describe('DownloadsService', () => {
         expect(service.isLoadingDownloads()).toBe(true);
         expect(service.hasAuthoritativeDownloadList()).toBe(false);
         expect(service.hasLoadedDownloads()).toBe(false);
-        expect(service.firstList).toBeNull();
         expect(electron.downloadsGetList).toHaveBeenCalledWith();
 
         pending.resolve([item]);
@@ -297,11 +294,6 @@ describe('DownloadsService', () => {
         expect(service.isLoadingDownloads()).toBe(false);
         expect(service.hasAuthoritativeDownloadList()).toBe(true);
         expect(service.hasLoadedDownloads()).toBe(true);
-
-        electron.downloadsGetList.mockResolvedValue([]);
-        await service.loadDownloads();
-        expect(service.downloads()).toEqual([]);
-        expect(service.firstList).toEqual([item]);
     });
 
     it('uses the main-process authorized download folder instead of renderer storage', async () => {

@@ -13,7 +13,6 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 
-const { beforePage } = require('./before-page.cjs');
 const { generationOf } = require('./schema-generation.cjs');
 
 const SPEED = __dirname;
@@ -353,49 +352,6 @@ process.exit(fs.existsSync(process.env.AURORA_MAIN + '/.aurora/profil-mesure-spe
     }
 );
 
-// 5-LANCEMENT-AVANT-LA-PAGE-SANS-CHIFFRE-F1 (window 1, 24 Dec 2026): what the main process holds before opening its page (before-page.cjs).
-test(
-    'the time before the page: from the port file this launch wrote in the pass’s profile, never the copy’s old one, never made up',
-    { skip },
-    (t) => {
-        const s = setup();
-        t.after(() => s.done());
-        const old = '.aurora/profil-copie/user-data/DevToolsActivePort';
-        write(s.main, old, 'the port of the last launch of the copied app');
-        for (const f of ['before-page.cjs', 'main-folder.cjs'])
-            write(
-                s.t,
-                `copie/tools/aurora-speed/${f}`,
-                fs.readFileSync(path.join(SPEED, f))
-            );
-        write(
-            s.t,
-            'copie/tools/aurora-speed/avant-page.cjs',
-            `const { beforePage, portFile } = require('./before-page.cjs');
-const file = portFile();
-require('node:fs').writeFileSync(process.argv[3], JSON.stringify({ file, ms: beforePage(Date.now(), file) }));`
-        );
-        const p = s.pass(1, { SPEED_PROBE: 'avant-page.cjs' });
-        assert.equal(p.code, 0, p.out);
-        const seen = JSON.parse(
-            fs.readFileSync(path.join(s.t, 'out/passage-1.json'), 'utf8')
-        );
-        const file = path.join(s.profil, 'user-data/DevToolsActivePort');
-        assert.equal(slash(seen.file).toLowerCase(), slash(file).toLowerCase());
-        assert.equal(seen.ms, null, 'the copy’s old file was read');
-        // This launch's own file: 38 ms on 24 Dec 2026, about 40 more with the clean-up of 085e51b911 back before the page.
-        const ready = Date.UTC(2026, 11, 24, 6, 41, 47, 569);
-        fs.writeFileSync(file, '9342');
-        fs.utimesSync(file, new Date(ready), new Date(ready));
-        assert.equal(beforePage(ready + 38.4, file), 38);
-        assert.equal(beforePage(ready + 78, file), 78);
-        assert.equal(beforePage(ready - 5, file), null, 'a later launch');
-        assert.equal(beforePage(ready + 60_001, file), null, 'an old one');
-        assert.equal(beforePage(undefined, file), null, 'no origin');
-        assert.equal(beforePage(ready, null), null, 'no profile named');
-    }
-);
-
 test('a game seen after a pass throws it away (6)', { skip }, () => {
     const s = setup();
     try {
@@ -555,35 +511,6 @@ test(
             assert.deepEqual(served(5, seven), [6, 'profil-copie']);
             write(copy('profil-copie-gen7'), base, sqliteBase(7));
             assert.deepEqual(served(6, ''), [6, 'profil-copie']);
-            // SPEED_COPY (window 1, 24 Dec 2026): the copy it names, and nothing but a copy that is safe to open.
-            const big = copy('profil-copie-sienne');
-            write(big, base, sqliteBase(7));
-            write(big, 'config/config.json', '{"b":2}');
-            write(copy('profil-case-f1'), base, sqliteBase(7));
-            const named = (n, SPEED_COPY) => {
-                write(s.t, 'exe/resources/aurora-commit.txt', `${seven}\r\n`);
-                return s.pass(n, { SPEED_COPY });
-            };
-            const p7 = named(7, 'profil-copie-sienne');
-            assert.equal(p7.code, 0, p7.out);
-            assert.match(p7.out, /de profil-copie-sienne /);
-            const left = snapshot(big);
-            assert.deepEqual(snapshot(s.profil), left);
-            const refused = (n, name, why) => {
-                const p = named(n, name);
-                assert.equal(p.code, 4, `${name}: ${p.out}`);
-                assert.match(p.out, why);
-                assert.ok(
-                    !fs.existsSync(path.join(s.t, `out/passage-${n}.json`))
-                );
-                assert.deepEqual(snapshot(s.profil), left);
-            };
-            refused(8, 'profil-case-f1', /seulement une copie/);
-            refused(8, '../profil-copie-sienne', /pas un chemin/);
-            refused(8, 'profil-copie-absente', /aucun dossier/);
-            refused(8, 'profil-copie', /génération 6, l'exe à la 7/);
-            write(big, 'firebase-backup.json', '{}');
-            refused(8, 'profil-copie-sienne', /sauvegarde en ligne/);
         } finally {
             s.done();
         }

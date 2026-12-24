@@ -30,14 +30,13 @@ import {
     SeasonContainerPlaybackToggleRequest,
     SeasonContainerSeasonPlaybackToggleRequest,
     SeasonContainerSeriesPlaybackToggleRequest,
-    SheetPrefetchDirective,
     SimilarRailComponent,
     VodMoreMenuComponent,
     openingEpisodeViewMode,
 } from '@iptvnator/ui/components';
 import {
     registerContentMetadataBackfill,
-    xtreamSheetIdentity,
+    xtreamDetailContentMetadata,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { detailYearLabel } from '@iptvnator/portal/shared/util';
@@ -77,7 +76,6 @@ import { SerialDetailsDownloadAdapterService } from './serial-details-download-a
 import { injectTitleFailureCheck } from '../xtream-failed-title-check';
 import { EPISODE_PLAYER_DISK } from './episode-player-disk';
 import { ownSeriesSelection } from './serial-own-selection';
-import { createSheetTitleLists } from '../xtream-title-lists';
 import { providerEpisodes } from '@iptvnator/shared/tmdb';
 
 @Component({
@@ -118,7 +116,6 @@ import { providerEpisodes } from '@iptvnator/shared/tmdb';
         PortalInlinePlayerComponent,
         SeasonContainerComponent,
         SheetCategoryLineComponent,
-        SheetPrefetchDirective,
         SimilarRailComponent,
         TranslatePipe,
         VodMoreMenuComponent,
@@ -176,12 +173,6 @@ export class SerialDetailsComponent implements OnDestroy {
     readonly episodeDownloadAdapter = this.downloadAdapter.adapter;
     private readonly routeState = inject(SerialDetailsRouteService);
     private readonly routeParams = this.routeState.params;
-    /** Idea 122: « Liste ». */
-    readonly titleLists = createSheetTitleLists('series', () => ({
-        id: this.routeParams()['serialId'],
-        names: [this.selectedItem()?.info?.name],
-        posters: [this.selectedItem()?.info?.cover],
-    }));
     /** C487 C: « Réessayer » of a series whose detail did not come. */
     readonly detailRetry = createSerialDetailRetry({
         store: this.xtreamStore,
@@ -314,7 +305,6 @@ export class SerialDetailsComponent implements OnDestroy {
             playlistId: () => this.currentPlaylistId(),
             xtreamId: () => Number(this.selectedItem()?.series_id ?? 0),
             info: () => this.selectedItem()?.info,
-            listTitle: () => this.selectedItem()?.info?.name,
         });
     }
 
@@ -439,10 +429,8 @@ export class SerialDetailsComponent implements OnDestroy {
                 playlist.id,
                 'series',
                 this.selectedItem()?.info?.backdrop_path?.[0],
-                xtreamSheetIdentity(
-                    this.selectedItem()?.info,
-                    this.selectedItem()?.info?.name
-                )
+                xtreamDetailContentMetadata(this.selectedItem()?.info) ??
+                    undefined
             )
         );
     }

@@ -17,15 +17,14 @@ export type ControlsMenuAvailability = Readonly<Record<ControlsMenu, boolean>>;
 function getControlsMenuAvailability(
     showControls: boolean,
     capabilities: PlayerControlsCapabilities,
-    state: PlayerControlsState,
-    versions: number
+    state: PlayerControlsState
 ): ControlsMenuAvailability {
     return {
         volume: showControls && capabilities.volume,
         settings:
             showControls &&
             anySettingsGroupAvailable(
-                getSettingsGroupAvailability(capabilities, state, versions)
+                getSettingsGroupAvailability(capabilities, state)
             ),
     };
 }
@@ -106,16 +105,10 @@ export class ControlsMenuState {
     reconcileControllerAvailability(
         showControls: boolean,
         capabilities: PlayerControlsCapabilities,
-        state: PlayerControlsState,
-        versions = 0
+        state: PlayerControlsState
     ): boolean {
         return this.reconcile(
-            getControlsMenuAvailability(
-                showControls,
-                capabilities,
-                state,
-                versions
-            )
+            getControlsMenuAvailability(showControls, capabilities, state)
         );
     }
 

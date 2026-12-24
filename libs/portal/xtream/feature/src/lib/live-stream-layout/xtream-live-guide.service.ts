@@ -1,4 +1,3 @@
-import { FocusMonitor } from '@angular/cdk/a11y';
 import {
     afterNextRender,
     computed,
@@ -43,7 +42,6 @@ export class XtreamLiveGuideService {
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
     private readonly destroyRef = inject(DestroyRef);
-    private readonly focusMonitor = inject(FocusMonitor);
     private readonly headerSlot = this.header.openActionSlot(this.destroyRef);
     private readonly playing = signal<Signal<boolean> | null>(null);
     private returnFocus: HTMLElement | null = null;
@@ -162,14 +160,13 @@ export class XtreamLiveGuideService {
             );
             const handoff = () => {
                 if (this.destroyRef.destroyed || this.isOpen()) return;
-                focusIfFocusLost(previous, this.focusMonitor);
+                focusIfFocusLost(previous);
                 focusIfFocusLost(
                     document.querySelector<HTMLElement>(
                         `[data-test-id="${ACTION}"]`
-                    ),
-                    this.focusMonitor
+                    )
                 );
-                focusIfFocusLost(workspace, this.focusMonitor);
+                focusIfFocusLost(workspace);
             };
             if (dialogClosed)
                 dialogClosed

@@ -251,8 +251,6 @@ describe('Direct’s channels on a phone held upright (T-TEL-CHAINES)', () => {
         expect(rule('.channel-tile-catchup + .grid-card-fav')).toBe(
             'margin-left: 22px;'
         );
-        // The versions' button too (idea 44): the row cuts its box above.
-        expect(rule('.channel-version::after')).toBe('bottom: -17px;');
     });
 
     it('puts the « ⚠ » after the name, at the text’s size', () => {

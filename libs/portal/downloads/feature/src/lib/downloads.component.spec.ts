@@ -1252,10 +1252,6 @@ describe('DownloadsComponent', () => {
 
         const root = fixture.nativeElement as HTMLElement;
         expect(root.querySelectorAll('.downloads__content')).toHaveLength(1);
-        // Its name, for the shell to put it back on a Back.
-        const named =
-            '.downloads__content[data-workspace-scroll-key="downloads-active"]';
-        expect(root.querySelector(named)).not.toBeNull();
         expect(
             root.querySelector('[data-test-id="downloads-filters"]')
         ).toBeTruthy();

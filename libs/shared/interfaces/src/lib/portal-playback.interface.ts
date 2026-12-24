@@ -47,10 +47,4 @@ export interface ResolvedPortalPlayback {
      * opens in the system's.
      */
     localFile?: string;
-    /**
-     * Idea 174: the title's sheet in the catalogue, for a film that plays on a
-     * page only this device has (Downloads): the device that takes it goes on
-     * there. Null: it has none, the film is not offered.
-     */
-    sheetUrl?: string | null;
 }

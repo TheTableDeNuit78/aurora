@@ -9,15 +9,19 @@ import {
     keepPhoneAppPlace,
     phoneApp,
     phoneAppPlaceIn,
-    WORKSPACE_KEEP_SCROLL_ON_BACK,
 } from '@iptvnator/shared/interfaces';
 
-export { WORKSPACE_KEEP_SCROLL_ON_BACK };
+/**
+ * Route data flag: a Back (or a Forward) to this page puts it where it was
+ * left. Opt-in, one page at a time: the home page first (Hugo, 18 Nov 2026 at
+ * 02:13: « quand je clique sur une fiche de film et que je fais retour je
+ * retourne pas au j'y etais mais pas loin »).
+ */
+export const WORKSPACE_KEEP_SCROLL_ON_BACK = 'workspaceKeepScrollOnBack';
 
 /**
- * Names a scroller inside the page whose place a Back keeps too: a rail's
- * track, or the box the page itself scrolls in (the search's results). The
- * name must be stable from one visit to the next.
+ * Names a sideways scroller inside the page (a rail's track) whose place a
+ * Back keeps too. The name must be stable from one visit to the next.
  */
 export const WORKSPACE_SCROLL_KEY_ATTRIBUTE = 'data-workspace-scroll-key';
 
@@ -48,8 +52,6 @@ const USER_GESTURES = [
 export type WorkspaceScrollPosition = {
     top: number;
     sideways: Readonly<Record<string, number>>;
-    /** How far down each named box was; none in a phone's older entries. */
-    down?: Readonly<Record<string, number>>;
 };
 
 /** A Back under way. */
@@ -70,10 +72,6 @@ interface Restore {
  * 1 s after the last correction, for 5 s at most, and never against the user
  * — a wheel, a touch, a key or a press ends it. A new navigation to a flagged
  * page opens it at the top.
- *
- * A page that scrolls in a box of its own, which goes with its route, names
- * it (`WORKSPACE_SCROLL_KEY_ATTRIBUTE`): the box is put back the same way
- * (DEFAUT-RECHERCHE-PLACE).
  *
  * In the phone app, the place is kept with the history entry itself, each time
  * a scroll ends: Android may close the app at any time, and its entries come
@@ -209,7 +207,7 @@ export class WorkspaceScrollMemoryService {
     }
 }
 
-function namedScrollers(container: HTMLElement): HTMLElement[] {
+function sidewaysScrollers(container: HTMLElement): HTMLElement[] {
     return Array.from(
         container.querySelectorAll<HTMLElement>(
             `[${WORKSPACE_SCROLL_KEY_ATTRIBUTE}]`
@@ -219,14 +217,11 @@ function namedScrollers(container: HTMLElement): HTMLElement[] {
 
 function snapshot(container: HTMLElement): WorkspaceScrollPosition {
     const sideways: Record<string, number> = {};
-    const down: Record<string, number> = {};
-    for (const scroller of namedScrollers(container)) {
+    for (const scroller of sidewaysScrollers(container)) {
         const key = scroller.getAttribute(WORKSPACE_SCROLL_KEY_ATTRIBUTE);
-        if (!key) continue;
-        if (scroller.scrollLeft > 0) sideways[key] = scroller.scrollLeft;
-        if (scroller.scrollTop > 0) down[key] = scroller.scrollTop;
+        if (key && scroller.scrollLeft > 0) sideways[key] = scroller.scrollLeft;
     }
-    return { top: container.scrollTop, sideways, down };
+    return { top: container.scrollTop, sideways };
 }
 
 /** Puts `position` back, frame by frame, for `wait` ms at most. */
@@ -240,7 +235,6 @@ function restore(
     const until = view.performance.now() + wait;
     let holdUntil = 0;
     const sideways = Object.entries(position.sideways);
-    const down = Object.entries(position.down ?? {});
     let frame = 0;
     let stopped = false;
     const stop = () => {
@@ -266,28 +260,18 @@ function restore(
         // Each part is set again whenever it is off: as close as the page
         // allows while it grows, and back after the page's own first scroll.
         let corrected = false;
-        let reached = true;
-        const putDown = (box: HTMLElement, top: number) => {
-            if (Math.abs(box.scrollTop - top) > 1) {
-                box.scrollTop = top;
-                corrected = true;
-            }
-            if (box.scrollHeight - box.clientHeight < top - 1) reached = false;
-        };
-        const named = (key: string) =>
-            namedScrollers(container).find(
+        if (Math.abs(container.scrollTop - position.top) > 1) {
+            container.scrollTop = position.top;
+            corrected = true;
+        }
+        let reached =
+            container.scrollHeight - container.clientHeight >= position.top - 1;
+        for (const [key, left] of sideways) {
+            const scroller = sidewaysScrollers(container).find(
                 (candidate) =>
                     candidate.getAttribute(WORKSPACE_SCROLL_KEY_ATTRIBUTE) ===
                     key
             );
-        putDown(container, position.top);
-        for (const [key, top] of down) {
-            const box = named(key);
-            if (box) putDown(box, top);
-            else reached = false;
-        }
-        for (const [key, left] of sideways) {
-            const scroller = named(key);
             if (!scroller) {
                 reached = false;
                 continue;

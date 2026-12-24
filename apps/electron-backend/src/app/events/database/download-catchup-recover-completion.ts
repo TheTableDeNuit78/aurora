@@ -7,7 +7,6 @@ import {
     verifiedArchiveSize,
 } from './download-catchup-journal';
 import { removeJournaledCatchupPartial } from './download-catchup-removal';
-import { askDisk, filesOfDownload } from './download-disk-asleep';
 import type { DownloadsDatabase } from './download-task';
 
 /** Restore a proven final before a user request can detach it or transfer again. */
@@ -17,7 +16,6 @@ export async function recoverStoredCatchupCompletion(
     isBusy: () => boolean
 ): Promise<boolean> {
     if (item.contentType !== 'catchup' || !item.filePath) return false;
-    await askDisk(filesOfDownload(item.filePath));
     const proof = (await readArchiveFinalizations(db, [item.id])).get(item.id);
     const assertIdle = () => {
         if (isBusy()) throw new Error('Download already in progress');

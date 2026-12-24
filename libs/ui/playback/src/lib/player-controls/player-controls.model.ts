@@ -1,6 +1,5 @@
 import type { Signal } from '@angular/core';
 import type { PlayerSubtitleStyle } from '@iptvnator/shared/interfaces';
-import type { PictureBarsAnswer } from './picture-bars';
 import type { SubtitleFrameRate } from './subtitle-style';
 
 export type PlayerStatus =
@@ -227,11 +226,6 @@ export interface PlayerControlsCommands {
     setQualityLevel(id: number): void; // AUTO_QUALITY_LEVEL_ID (-1) = auto
     setPlaybackSpeed(speed: number): void;
     setAspectRatio(value: string): void;
-    /**
-     * Idea 3: the black bars drawn inside the picture that shows now, for the
-     * enlarged format. An engine without it cuts those of the widest film.
-     */
-    measurePictureBars?(): Promise<PictureBarsAnswer>;
     togglePictureInPicture(): void;
     /**
      * Live only: jumps ahead by the delay the controls measured, as far as

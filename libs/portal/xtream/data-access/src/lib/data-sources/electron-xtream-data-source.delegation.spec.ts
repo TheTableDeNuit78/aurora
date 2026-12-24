@@ -1,4 +1,3 @@
-import { accountTitlesToldApart } from '@iptvnator/shared/interfaces';
 import {
     ElectronXtreamDataSourceHarness,
     setupElectronXtreamDataSource,
@@ -196,7 +195,7 @@ describe('ElectronXtreamDataSource (delegation)', () => {
         });
 
         /** What a visit asks, and how many times it read the database. */
-        const visit = async (type: 'movie' | 'series' | 'live') => {
+        const visit = async (type: 'movie' | 'series') => {
             const { getXtreamCategories, getXtreamContent } = harness.dbService;
             getXtreamCategories.mockClear();
             getXtreamContent.mockClear();
@@ -213,7 +212,7 @@ describe('ElectronXtreamDataSource (delegation)', () => {
             return { shown, reads };
         };
 
-        it.each(['movie', 'series', 'live'] as const)(
+        it.each(['movie', 'series'] as const)(
             'opens %s without a read, once',
             async (type) => {
                 await harness.dataSource.readAhead(playlistId, type);
@@ -224,39 +223,6 @@ describe('ElectronXtreamDataSource (delegation)', () => {
                 expect((await visit(type)).reads).toBe(2);
             }
         );
-
-        it('hands the visit its titles already worked out (5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3)', async () => {
-            let reads = 0;
-            const row = {
-                get title() {
-                    reads++;
-                    return 'FR - Synthetic film (US)';
-                },
-            };
-            harness.dbService.getXtreamContent.mockResolvedValue([row]);
-            await harness.dataSource.readAhead(playlistId, 'movie');
-            await new Promise((resolve) => setTimeout(resolve, 20));
-            expect(reads).toBeGreaterThan(0);
-            reads = 0;
-            accountTitlesToldApart(
-                (await harness.dataSource.getCachedContent(
-                    playlistId,
-                    'movie'
-                )) as object[]
-            );
-            expect(reads).toBe(0);
-        });
-
-        it('opens on the answer asked at the tab, checked after (5-FILMS-1ER-CLIC-DESSIN-VIDE-F3)', async () => {
-            const { getCatalogRevision } = harness.dbService;
-            await harness.dataSource.readAhead(playlistId, 'movie');
-            await harness.dataSource.askAhead();
-            getCatalogRevision.mockClear();
-            expect((await visit('movie')).reads).toBe(0);
-            expect(getCatalogRevision).not.toHaveBeenCalled();
-            getCatalogRevision.mockResolvedValue(2);
-            expect(await harness.dataSource.aheadStillTrue()).toBe(false);
-        });
 
         it('reads nothing the store already holds, until it leaves', async () => {
             const { getXtreamContent } = harness.dbService;
