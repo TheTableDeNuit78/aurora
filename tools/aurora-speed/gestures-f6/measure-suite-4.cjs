@@ -262,6 +262,8 @@ const SUITE_1 = [
         par: 'ecrire',
         texte: 'matrix',
         vu: '.match-results[aria-busy="true"]',
+        // An answer already kept comes before a frame shows « busy »: the new list counts too (window 2, 24 Dec 2026).
+        ouMontre: '.match-result',
     },
     {
         attendre: '.match-result',
@@ -419,6 +421,7 @@ function gesteDansLaPage({
     compte,
     change,
     montre,
+    ouMontre,
     defile,
     largeur,
     note,
@@ -528,13 +531,18 @@ function gesteDansLaPage({
     const nombre = () => document.querySelectorAll(compte).length;
     const avantAttribut = bascule && element.getAttribute(bascule);
     const avantNombre = compte && nombre();
-    const luListe = () =>
-        [...document.querySelectorAll(montre)]
+    const luListe = (sel = montre) =>
+        [...document.querySelectorAll(sel)]
             .filter(vis)
             .slice(0, 6)
             .map((e) => e.textContent.trim())
             .join('|');
     const avantListe = montre && luListe();
+    const avantAutre = ouMontre && luListe(ouMontre);
+    const autreListe = () => {
+        const l = ouMontre ? luListe(ouMontre) : '';
+        return l.replaceAll('|', '') !== '' && l !== avantAutre;
+    };
     const piste = defile && element.parentElement.querySelector(defile);
     const suivi = defile
         ? () => piste.scrollLeft
@@ -547,14 +555,26 @@ function gesteDansLaPage({
           : null;
     const avantSuivi = suivi && suivi();
     let dernierSuivi = avantSuivi;
+    // Films names a card « FR Alien (1979), 8.1 » and hints « Alien · FR - Alien (1979) », Favourites « FR - Alien (1979) »: word by word, without
+    // punctuation (window 2, 24 Dec 2026: compared letter by letter, the starred film was never found, and the part « cadre » never judged).
+    const mots = (s) =>
+        (s || '')
+            .toLowerCase()
+            .replace(/[^\p{L}\p{N}]+/gu, ' ')
+            .trim();
     const notee = () =>
         [...document.querySelectorAll(note)].some((e) => {
-            const nom = e.getAttribute('aria-label') || '';
+            const nom = mots(e.getAttribute('aria-label'));
             return (
                 nom.length > 1 &&
-                (window.__noteSonde === nom ||
-                    window.__noteSonde.startsWith(nom + ',') ||
-                    window.__noteSonde.startsWith(nom + ' '))
+                [].concat(window.__noteSonde).some((s) => {
+                    const cherche = mots(s);
+                    return (
+                        cherche === nom ||
+                        cherche.startsWith(nom + ' ') ||
+                        cherche.endsWith(' ' + nom)
+                    );
+                })
             );
         });
     const fait = () => {
@@ -564,7 +584,7 @@ function gesteDansLaPage({
         }
         if (suivi) return suivi() !== avantSuivi;
         if (note) return notee();
-        if (vu) return voir(vu);
+        if (vu) return voir(vu) || autreListe();
         if (parti) return !voir(parti);
         if (change) return lu() !== avantTexte;
         if (bascule) return element.getAttribute(bascule) !== avantAttribut;
@@ -1055,11 +1075,12 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                                 })
                             );
                         }
-                        if (etoile === 'false')
-                            window.__noteSonde =
-                                el
-                                    .closest('mat-card')
-                                    .getAttribute('aria-label') || '';
+                        if (etoile === 'false') {
+                            const carte = el.closest('mat-card');
+                            window.__noteSonde = ['title', 'aria-label'].map(
+                                (a) => carte.getAttribute(a) || ''
+                            );
+                        }
                         el.click();
                     }, e);
                     await pause(700);

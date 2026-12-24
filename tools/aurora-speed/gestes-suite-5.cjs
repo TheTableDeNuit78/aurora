@@ -17,6 +17,12 @@ const FAVORI = 'app-content-card';
 const VU = E('episode-watched-toggle');
 const TELECHARGE = '.download-library__card';
 const EN_ATTENTE = T('settings-unsaved-bar');
+/** Le menu « … » d'une fiche (vod-more-menu.component.html), celui d'un film comme celui d'une série. */
+const MENU_FICHE = '.more-menu[role="menu"]';
+const PLUS_FILM = E('vod-more-menu');
+const PLUS_SERIE = E('series-more-menu');
+const LIRE_SERIE = E('series-quick-start');
+const SAISON_VUE = E('toggle-season-watched');
 const action = (icone) =>
     `${MENU} [mat-menu-item]:has([data-mat-icon-name="${icone}"])`;
 /** Les tris des Favoris, dans leur ordre : le tien, de A à Z, de Z à A, les derniers ajoutés (unified-collection-favorites-sort.ts). */
@@ -136,6 +142,24 @@ module.exports = [
         vu: MENU,
     },
     { geste: 'favoris-trier', ligne: 121, sur: tri(3), change: CHAINE },
+    // 78 : un guide lié, gardé pour de vrai ; dans la copie seulement, remise à chaque passage.
+    { va: CHAINE, par: 'menu', jusqua: MENU },
+    { va: `${MENU} [mat-menu-item]`, jusqua: '.epg-mapping-search input' },
+    {
+        va: '.epg-mapping-search input',
+        mot: 'tf1',
+        jusqua: '.epg-mapping-result',
+    },
+    {
+        va: '.epg-mapping-result',
+        jusqua: `${FENETRE} [appDialogFooter] button:last-of-type:not([disabled])`,
+    },
+    {
+        geste: 'chaine-lier-guide-enregistrer',
+        ligne: 78,
+        sur: `${FENETRE} [appDialogFooter] button:last-of-type`,
+        parti: FENETRE,
+    },
 
     // 58 et 10 : la série en favori ; un épisode vu, son menu, ses infos ; puis la fiche quittée par le bouton « Retour » (Échap : la 1re série).
     { va: '.fav-pill[data-pill="series"]', jusqua: FAVORI },
@@ -166,6 +190,41 @@ module.exports = [
         sur: FENETRE,
         par: 'Escape',
         parti: FENETRE,
+    },
+    // La saison, puis la série entière, vues puis remises comme avant : au 2e tour, « un épisode vu » en retrouve un à marquer.
+    {
+        geste: 'saison-vue',
+        ligne: 58,
+        sur: SAISON_VUE,
+        defiler: true,
+        bascule: 'aria-pressed',
+    },
+    {
+        geste: 'saison-pas-vue',
+        ligne: 58,
+        sur: SAISON_VUE,
+        defiler: true,
+        bascule: 'aria-pressed',
+    },
+    {
+        geste: 'serie-menu-ouvrir',
+        ligne: 58,
+        sur: PLUS_SERIE,
+        defiler: true,
+        vu: MENU_FICHE,
+    },
+    {
+        geste: 'serie-vue',
+        ligne: 58,
+        sur: T('toggle-series-watched'),
+        change: LIRE_SERIE,
+    },
+    { va: PLUS_SERIE, defiler: true, jusqua: T('toggle-series-watched') },
+    {
+        geste: 'serie-pas-vue',
+        ligne: 58,
+        sur: T('toggle-series-watched'),
+        change: LIRE_SERIE,
     },
     {
         geste: 'fiche-retour-bouton',
@@ -201,6 +260,23 @@ module.exports = [
         vu: 'app-content-hero .details__title',
     },
 
+    // 58 : sur ce film, le menu « … » : son lien (le presse-papiers fermé), puis sa catégorie dans Films. Jamais « Recommencer » : il le lirait.
+    { prepare: 'presse-papiers-ferme' },
+    { va: PLUS_FILM, defiler: true, jusqua: MENU_FICHE },
+    {
+        geste: 'fiche-lien-copier',
+        ligne: 58,
+        sur: T('vod-menu-copy-url'),
+        vu: 'html[data-mesure-lien] mat-snack-bar-container',
+    },
+    { va: PLUS_FILM, defiler: true, jusqua: T('vod-menu-show-in-category') },
+    {
+        geste: 'fiche-dans-sa-categorie',
+        ligne: 58,
+        sur: T('vod-menu-show-in-category'),
+        vu: CARTE,
+    },
+
     // 129 : son choix se garde ; la copie n'a qu'une liste M3U, l'ordre ne bouge donc pas : c'est le menu qui se referme.
     { va: onglet('m3u'), jusqua: 'app-source-row' },
     { va: '.sort-trigger', jusqua: MENU },
@@ -209,6 +285,25 @@ module.exports = [
         ligne: 129,
         sur: '.sort-failing-first',
         parti: MENU,
+    },
+
+    // 135 : une adresse tapée, l'app y reconnaît un compte Xtream ; rien ne part (elle n'existe pas), rien ne s'ajoute.
+    {
+        va: '.m3u-add-card__import',
+        defiler: true,
+        jusqua: `${FENETRE} input[formcontrolname="playlistUrl"]`,
+    },
+    {
+        geste: 'ajouter-adresse-taper',
+        ligne: 135,
+        sur: `${FENETRE} input[formcontrolname="playlistUrl"]`,
+        par: 'ecrire',
+        texte: 'http://mesure.invalid:8080/get.php?username=mesure&password=mesure&type=m3u_plus',
+        vu: T('xtream-url-suggestion'),
+    },
+    {
+        va: `${FENETRE} [appDialogFooter] button:first-of-type`,
+        jusqua: '.m3u-add-card__import',
     },
 
     // 126 : le lien d'un faux film téléchargé (gestes-semer.cjs, avant l'exe), dans son menu ; le presse-papiers reste fermé.
@@ -235,6 +330,23 @@ module.exports = [
         par: 'ecrire',
         texte: 'cle-de-mesure',
         vu: EN_ATTENTE,
+    },
+    {
+        va: `${EN_ATTENTE} ${T('discard-settings')}`,
+        jusqua: T('settings-page-header'),
+    },
+
+    // 143 : les noms courts des titres, basculés puis annulés : rien ne se garde.
+    {
+        va: T('settings-section-general'),
+        jusqua: T('strip-country-prefix-toggle'),
+    },
+    {
+        geste: 'general-noms-courts',
+        ligne: 143,
+        sur: `${T('strip-country-prefix-toggle')} [role="switch"], ${T('strip-country-prefix-toggle')}[role="switch"]`,
+        defiler: true,
+        bascule: 'aria-checked',
     },
     {
         va: `${EN_ATTENTE} ${T('discard-settings')}`,

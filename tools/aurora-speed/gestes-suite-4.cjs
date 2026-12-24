@@ -12,6 +12,8 @@ const onglet = (cle) => `${T(`bar-tab-${cle}`)}, ${T(`rail-more-tab-${cle}`)}`;
 const MENU = '.mat-mdc-menu-panel';
 const ETOILE_D_UN_FILM =
     'app-grid-list mat-card[data-poster-flight] [data-test-id="grid-card-fav"][aria-pressed="true"]';
+const film = (favori) =>
+    `app-grid-list mat-card[data-poster-flight]:has([data-test-id="grid-card-fav"][aria-pressed="${favori}"])`;
 
 module.exports = [
     { va: T('bar-brand'), jusqua: '.rails-page img' },
@@ -41,9 +43,9 @@ module.exports = [
         vu: 'app-grid-list mat-card[data-poster-flight]',
     },
     // Le même retour, jusqu'à l'étoile d'un favori (la 3, 24 déc. 2026, 5-ETOILES-RETOUR-VIDES-F3) : avant elle, l'affiche arrivait sans étoile, qui
-    // s'allumait quand la base avait relu tous les favoris. Elle est mise sur la 1re affiche, dans la copie.
+    // s'allumait quand la base avait relu tous les favoris. Elle est mise sur la 1re affiche sans étoile, dans la copie (au 2e tour, la suivante).
     {
-        va: 'app-grid-list mat-card[data-poster-flight] [data-test-id="grid-card-fav"]',
+        va: 'app-grid-list mat-card[data-poster-flight] [data-test-id="grid-card-fav"][aria-pressed="false"]',
         jusqua: ETOILE_D_UN_FILM,
     },
     {
@@ -56,6 +58,17 @@ module.exports = [
         sur: onglet('movies'),
         vu: ETOILE_D_UN_FILM,
     },
+    // 56 (la 3, 24 déc. 2026, 5-FICHE-ETOILE-DE-LA-FICHE-D-AVANT-F3) : la fiche d'un favori, jusqu'à son étoile allumée. Avant elle, la fiche gardait
+    // l'étoile de la fiche d'avant tant que la base n'avait pas été lue deux fois : un film pas en favori est donc ouvert d'abord.
+    { va: film(false), jusqua: 'app-content-hero .details__title' },
+    { va: T('workspace-header-back'), jusqua: ETOILE_D_UN_FILM },
+    {
+        geste: 'favori-fiche-etoile',
+        ligne: 56,
+        sur: film(true),
+        vu: '[data-testid="vod-favorite-toggle"][aria-pressed="true"]',
+    },
+    { va: T('workspace-header-back'), jusqua: ETOILE_D_UN_FILM },
     { prepare: 'films-par-date' },
     // 69 (la 3, 24 déc. 2026, 5-DIRECT-ETOILES-RETOUR-VIDES-F3) : revenir sur Direct jusqu'à « · 4 dans tes favoris » : avant elle, il arrivait après
     // le reste de la ligne, comme les étoiles de la liste des chaînes. La copie du profil a des chaînes en favori.

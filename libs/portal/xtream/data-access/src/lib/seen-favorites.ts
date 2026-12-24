@@ -1,7 +1,20 @@
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import { collectionWriteStamp } from '@iptvnator/portal/shared/util/tokens';
-import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
+import {
+    GLOBAL_FAVORITES_LIMIT,
+    isCatalogUnavailable,
+} from '@iptvnator/shared/interfaces';
 import type { FavoriteItem } from './services/favorite-item.interface';
+
+/** What is read of a favourite here, whichever reading it comes from. */
+type FavoriteRow = Pick<
+    FavoriteItem,
+    'content_id' | 'catalog_status' | 'xtream_id'
+> & { readonly type: string };
+
+/** The same of every account at once, where the catalogue's row is `id`. */
+type GlobalFavoriteRow = Omit<FavoriteRow, 'content_id'> &
+    Pick<FavoriteItem, 'playlist_id'> & { readonly id: number | null };
 
 /** An account's favourites of one type, by provider id. */
 export interface XtreamFavoriteIds {
@@ -35,7 +48,7 @@ export const xtreamFavoritesInCatalog = (read: XtreamFavoriteIds): number =>
 function favoritesOfType(
     playlistId: string,
     type: XtreamFavoriteIds['type'],
-    items: readonly FavoriteItem[]
+    items: readonly FavoriteRow[]
 ): XtreamFavoriteIds {
     const ids = new Set<string>();
     const there = new Set<string>();
@@ -107,7 +120,7 @@ export class XtreamSeenFavorites {
      */
     keepRead(
         playlistId: string,
-        items: readonly FavoriteItem[],
+        items: readonly FavoriteRow[],
         stamp: string
     ): Record<XtreamFavoriteIds['type'], XtreamFavoriteIds> {
         const live = favoritesOfType(playlistId, 'live', items);
@@ -115,6 +128,33 @@ export class XtreamSeenFavorites {
         const series = favoritesOfType(playlistId, 'series', items);
         for (const read of [live, movie, series]) this.keep(read, stamp);
         return { live, movie, series };
+    }
+
+    /**
+     * Home's reading of every account at once: a sheet opened from there, and
+     * the first visit of Films, Series and Direct, have their stars at the
+     * first image (5-FICHE-ETOILE-DE-LA-FICHE-D-AVANT-F3). None at all may be
+     * a base that did not answer, and a full list one cut short: neither says
+     * what is not a favourite, so neither is kept. `accounts`: those known by
+     * then, for the ones without a favourite.
+     */
+    keepAll(
+        accounts: readonly string[],
+        rows: readonly GlobalFavoriteRow[],
+        stamp: string
+    ): void {
+        if (!rows.length || rows.length >= GLOBAL_FAVORITES_LIMIT) return;
+        // A star changed meanwhile: what a page has read since stays.
+        if (stamp !== this.stamp()) return;
+        const named = rows.map((row) => row.playlist_id);
+        for (const playlistId of new Set([...accounts, ...named])) {
+            const own = rows.filter((row) => row.playlist_id === playlistId);
+            this.keepRead(
+                playlistId,
+                own.map((row) => ({ ...row, content_id: row.id })),
+                stamp
+            );
+        }
     }
 
     /**
