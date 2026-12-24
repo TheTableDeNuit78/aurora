@@ -104,6 +104,22 @@ describe('ContentCardComponent', () => {
         expect(overlay()).toBeNull();
     });
 
+    it('shows a channel’s logo whole, a poster still fills its card', () => {
+        const wrapper = () =>
+            fixture.nativeElement.querySelector('.thumbnail-wrapper');
+        fixture.detectChanges();
+        expect(wrapper().classList).not.toContain('thumbnail-wrapper--channel');
+
+        fixture.componentRef.setInput('type', 'live');
+        fixture.detectChanges();
+        expect(wrapper().classList).toContain('thumbnail-wrapper--channel');
+
+        // Without a logo, the icon keeps its own ground.
+        fixture.componentRef.setInput('posterUrl', undefined);
+        fixture.detectChanges();
+        expect(wrapper().classList).not.toContain('thumbnail-wrapper--channel');
+    });
+
     it('has no radio card any more — Aurora has no radio', () => {
         // Aurora has no radio (Hugo, 17 Nov 2026 at 03:28): 'radio' is no
         // longer a channel-like type, so it gets no label rule nor icon.

@@ -243,6 +243,21 @@
             "@iptvnator/shared/interfaces/ipc-commands": [
                 "libs/shared/interfaces/src/lib/ipc-commands.ts"
             ],
+            "@iptvnator/shared/interfaces/hosted-server": [
+                "libs/shared/interfaces/src/lib/hosted-server.interface.ts"
+            ],
+            "@iptvnator/shared/interfaces/playlist-refresh": [
+                "libs/shared/interfaces/src/lib/playlist-refresh.interface.ts"
+            ],
+            "@iptvnator/shared/interfaces/preload-performance-marker": [
+                "libs/shared/interfaces/src/lib/preload-performance-marker.interface.ts"
+            ],
+            "@iptvnator/shared/interfaces/xtream-performance-marker": [
+                "libs/shared/interfaces/src/lib/xtream-performance-marker.interface.ts"
+            ],
+            "@iptvnator/shared/interfaces/xtream-code-actions": [
+                "libs/shared/interfaces/src/lib/xtream-code-actions.ts"
+            ],
             "@iptvnator/shared/interfaces/language": [
                 "libs/shared/interfaces/src/lib/language.enum.ts"
             ],

@@ -124,6 +124,8 @@ describe('fillDetailsFromFallback', () => {
         );
         expect(merged.overview).toBe('Русское описание');
         expect(merged.original_language).toBe('ru');
+        // Said, for the provider's own text to go first (DEFAUT-RESUME-LANGUE).
+        expect(merged.aurora_original_overview).toBe(true);
     });
 
     it('keeps an existing overview', () => {
@@ -132,6 +134,7 @@ describe('fillDetailsFromFallback', () => {
             { id: 1, overview: 'Русское описание', videos }
         );
         expect(merged.overview).toBe('English plot');
+        expect(merged).not.toHaveProperty('aurora_original_overview');
     });
 
     it('fills both overview and trailer when the primary payload has neither', () => {
@@ -227,6 +230,17 @@ describe('season fallback', () => {
         // Existing (non-empty) names stay in the app language
         expect(merged.episodes?.[0].name).toBe('Episode 1');
         expect(merged.episodes?.[1].name).toBe('Эпизод 2');
+        const said = (season: TmdbSeasonDetails) =>
+            season.episodes?.map((episode) => episode.aurora_original_overview);
+        expect(said(merged)).toEqual([true, true]);
+        expect(
+            said(fillSeasonFromFallback(russianSeason, russianSeason))
+        ).toEqual([undefined, undefined]);
+        // No text there either: nothing said of a text that is not shown.
+        expect(said(fillSeasonFromFallback(emptySeason, emptySeason))).toEqual([
+            undefined,
+            undefined,
+        ]);
     });
 
     it('is a no-op without a fallback payload', () => {

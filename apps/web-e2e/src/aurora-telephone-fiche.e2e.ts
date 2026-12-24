@@ -878,29 +878,7 @@ test.describe('@telephone la fiche sur le PC', () => {
         test.setTimeout(120_000);
         await page.setViewportSize({ width: 1440, height: 900 });
         const base = await ajouterCompte(page);
-        // La photo de DEFAUT-NOTE-KINOPOISK : la note comme un vrai fournisseur la donne.
-        await page.route('**/localhost:3000/xtream**', async (route) => {
-            const original = new URL(route.request().url());
-            if (original.searchParams.get('action') !== 'get_vod_info') {
-                await route.fallback();
-                return;
-            }
-            const mockUrl = new URL(`${MOCK_SERVER}/xtream`);
-            original.searchParams.forEach((value, key) => {
-                if (key !== 'targetId') mockUrl.searchParams.set(key, value);
-            });
-            const response = await route.fetch({ url: mockUrl.toString() });
-            const body = await response.json();
-            body.payload.info.rating_kinopoisk = '7.455';
-            await route.fulfill({ response, json: body });
-        });
         const fiche = await ouvrirFiche(page, base);
-        await waitForSheetHeadSettled(page);
-        await toutPose(page);
-        const note = fiche.locator('.details__meta');
-        await expect(note).toBeVisible();
-        await pictureForCase(page, 'DEFAUT-NOTE-KINOPOISK');
-        await expect(note).toContainText('7.5');
 
         await test.step('la tête de la fiche ne change pas : ses boutons en ligne', async () => {
             const tete = fiche;

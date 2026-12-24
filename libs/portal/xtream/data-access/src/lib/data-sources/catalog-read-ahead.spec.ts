@@ -3,7 +3,7 @@ import { MERGE_DUPLICATES_STORAGE_PREFIX } from '../merge-duplicates-saved.util'
 import { mergeWhenOn } from '../stores/features/with-selection-content.util';
 import type { XtreamSelectionItem } from '../stores/features/with-selection.models';
 import { channelNamesRead } from '../streaming-platforms.util';
-import { CatalogReadAhead } from './catalog-read-ahead';
+import { ASKED_MS, CatalogReadAhead } from './catalog-read-ahead';
 import { workOutRowsAhead } from './catalog-rows-ahead';
 
 describe('the lists read ahead of a first visit', () => {
@@ -120,6 +120,58 @@ describe('the lists read ahead of a first visit', () => {
         answer(['old film']);
         await started;
         expect(await taken).toBeUndefined();
+    });
+
+    // 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3: the click waited for this answer.
+    describe('asked as the pointer reaches its tab', () => {
+        let asks: number;
+
+        beforeEach(async () => {
+            asks = 0;
+            ahead = new CatalogReadAhead(async () => {
+                asks++;
+                return revision;
+            });
+            await start('a:movie', async () => ['film']);
+            await ahead.ask();
+            asks = 0;
+        });
+        afterEach(() => jest.restoreAllMocks());
+
+        it('gives the list without asking, and says after whether it is still true', async () => {
+            expect(await ahead.take('a:movie')).toEqual(['film']);
+            expect(asks).toBe(0);
+            expect(await ahead.stillTrue()).toBe(true);
+            expect(asks).toBe(1);
+            // Said once: nothing else was given on that answer.
+            expect(await ahead.stillTrue()).toBe(true);
+            expect(asks).toBe(1);
+        });
+
+        it('hears of a change come since', async () => {
+            revision = 8;
+            expect(await ahead.take('a:movie')).toEqual(['film']);
+            expect(await ahead.stillTrue()).toBe(false);
+            // That answer is never used again.
+            await start('b:movie', async () => ['other film']);
+            expect(await ahead.take('b:movie')).toEqual(['other film']);
+        });
+
+        it('asks again once late, or when a change was under way', async () => {
+            const late = Date.now() + ASKED_MS + 1;
+            const clock = jest.spyOn(Date, 'now').mockReturnValue(late);
+            expect(await ahead.take('a:movie')).toEqual(['film']);
+            expect(asks).toBe(1);
+            clock.mockRestore();
+
+            await start('b:movie', async () => ['other film']);
+            revision = null;
+            await ahead.ask();
+            revision = 7;
+            asks = 0;
+            expect(await ahead.take('b:movie')).toEqual(['other film']);
+            expect(asks).toBe(1);
+        });
     });
 
     it('hands its rows over once read, never those it did not read', async () => {

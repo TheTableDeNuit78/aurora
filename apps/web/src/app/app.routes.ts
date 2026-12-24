@@ -140,6 +140,12 @@ export function resolveBarPageAhead(
     const unheard = () => undefined;
     if (!runtime.supportsPortalActivityStorage) return unheard;
     return (page) => {
+        if (page === 'catalog') {
+            import('./catalog-tab-ahead')
+                .then((c) => injector.get(c.CatalogTabAhead).ask())
+                .catch(unheard);
+            return;
+        }
         import('./global-collection-route.component').catch(unheard);
         import('./global-collection-ahead')
             .then((c) => injector.get(c.GlobalCollectionAhead).ask(page))
@@ -268,6 +274,9 @@ export const routes: Routes = [
             },
             {
                 path: 'downloads',
+                // Back from a sheet: the list where it was left, « En cours »
+                // or « Sur le disque ».
+                data: { [WORKSPACE_KEEP_SCROLL_ON_BACK]: true },
                 loadComponent: () =>
                     import('@iptvnator/portal/downloads/feature').then(
                         (c) => c.DownloadsComponent

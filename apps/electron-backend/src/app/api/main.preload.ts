@@ -8,14 +8,14 @@ import {
     HOSTED_SERVER_TMDB_KEY,
     type HostedMirrorIncoming,
     type HostedMirrorWatchedChanged,
-    type ProgrammeSearchRequest,
-} from '@iptvnator/shared/interfaces';
+} from '@iptvnator/shared/interfaces/hosted-server';
 import { createAppMenuListener } from './app-menu-listener';
 import { firebaseBackupPasswordPorts } from './firebase-backup-password.preload';
 import { firebaseBackupCancelPorts } from './firebase-backup-cancel.preload';
 import { firebaseBackupFilePorts } from './firebase-backup-file.preload';
 import { firebaseBackupAppliedPorts } from './firebase-backup-applied.preload';
 import type {
+    ProgrammeSearchRequest,
     AccountTakeoverChoice,
     FirebaseBackupSignIn,
     FirebaseBackupStatus,

@@ -2,7 +2,8 @@
 // profil branchée sur le faux fournisseur de ce PC, qui n'a AUCUN programme (defile-serveur.cjs --sans-programme) : ce qui s'écrit sous une chaîne vient du guide
 // inventé de la copie (semer-programmes.cjs). Le chiffre du verrou : une chaîne qui passe à l'écran, le temps qu'elle y reste sans son programme.
 //   Direct, « Tout », en tuiles : trois descentes de 4 s à 1 500 px par seconde, chacune sur des chaînes jamais vues ; puis une chaîne joue, et la liste à côté
-//   d'elle descend de même. Avant, les programmes attendaient que la liste s'arrête, plus 0,3 s : les chaînes passaient sans le leur.
+//   d'elle, passée à une catégorie que les tuiles n'ont pas montrée, descend de même, 1,4 s à chaque fois : elle n'a qu'une centaine de lignes. Avant, les
+//   programmes attendaient que la liste s'arrête, plus 0,3 s : les chaînes passaient sans le leur.
 //   « attente »  le milieu, sur les chaînes d'une descente, de ce temps ; le milieu des trois descentes ;
 //   « arret »    la liste arrêtée, le temps jusqu'au dernier programme de l'écran ;
 //   « perdues »  les images perdues pendant une descente : ce que coûte d'écrire les programmes en route.
@@ -23,16 +24,22 @@ const GENRES = {
         carte: TUILE,
         titre: '.channel-tile-now-title',
         nom: '.channel-tile-title',
+        duree: 4000,
     },
     lignes: {
         carte: 'cdk-virtual-scroll-viewport [data-test-id="channel-item"]',
         titre: '.epg-title--now',
         nom: '.channel-name',
+        duree: 1400,
     },
 };
 const DESCENTES = 3;
 const VITESSE = 1500;
-const DUREE = 4000;
+/**
+ * La catégorie des lignes, dans la copie du profil : 105 chaînes montrées, neuf sur dix avec un programme, loin après celles que les tuiles de « Tout »
+ * descendent. Celle de la chaîne ouverte n'en a que quelques dizaines ; |EU| FRANCE GÉNÉRAL en a 322, dont une sur cinq seulement a un programme.
+ */
+const CATEGORIE_DES_LIGNES = 'BELGIUM VL';
 /** Moins de chaînes avec un programme que cela dans une descente : rien ne se juge. */
 const AU_MOINS = 20;
 
@@ -93,14 +100,28 @@ function resumer(descentes) {
     };
 }
 
-async function descendre(page, genre, periode) {
+/**
+ * Les chaînes d'une descente que l'autre genre a déjà montrées : leur programme est en mémoire, il vient aussitôt, et rien ne se juge. Quelques-unes portent
+ * le même nom dans deux catégories : une sur cinq au plus.
+ */
+function dejaVues(noms, avant) {
+    const n = noms.filter((nom) => avant.has(nom)).length;
+    return n * 5 > noms.length
+        ? `${n} chaînes sur ${noms.length} déjà vues avant : leur programme est en mémoire`
+        : '';
+}
+
+async function descendre(page, genre, periode, avant, noms) {
     const g = GENRES[genre];
     const lu = await page.evaluate(descendreDansLaPage, {
         ...g,
         vitesse: VITESSE,
-        duree: DUREE,
     });
     if (lu.erreur) return { erreur: lu.erreur };
+    const siens = lu.suivies.map((s) => s.nom);
+    for (const nom of siens) noms.add(nom);
+    const deja = dejaVues(siens, avant);
+    if (deja) return { erreur: deja };
     const repos = await page.evaluate(couvrirDansLaPage, {
         ...g,
         haut: lu.place0,
@@ -146,11 +167,14 @@ async function etapes(page, sortie, noter) {
             .catch(() => undefined);
     const vue = (s) =>
         page.locator(s).first().waitFor({ state: 'visible', timeout: 30000 });
+    let avant = new Set();
     const genre = async (nom) => {
         await image(`${nom}-depart`);
         const descentes = [];
+        const noms = new Set();
         for (let n = 1; n <= DESCENTES; n++)
-            descentes.push(await descendre(page, nom, periode));
+            descentes.push(await descendre(page, nom, periode, avant, noms));
+        avant = noms;
         await image(`${nom}-fin`);
         noter({ ecran: `direct-${nom}-programme`, ...resumer(descentes) });
     };
@@ -182,6 +206,19 @@ async function etapes(page, sortie, noter) {
     await page.locator(TUILE).nth(enVue).click();
     await attendreLeCalme(page, flux);
     await vue(GENRES.lignes.carte);
+    await page
+        .locator('app-workspace-context-panel .category-item:visible', {
+            hasText: CATEGORIE_DES_LIGNES,
+        })
+        .first()
+        .click();
+    await page
+        .locator('.sidebar .category-title', { hasText: CATEGORIE_DES_LIGNES })
+        .first()
+        .waitFor({ state: 'visible', timeout: 20000 });
+    await vue(GENRES.lignes.carte);
+    await attendreLeCalme(page, flux);
+    await pause(1500);
     await genre('lignes');
     if (flux.partis) throw new Error('REFUS : un flux est parti hors de ce PC');
 }
@@ -250,7 +287,7 @@ async function mesurer(port, sortie, sansAnimations) {
     process.exit();
 }
 
-module.exports = { AU_MOINS, DESCENTES, lireDescente, resumer };
+module.exports = { AU_MOINS, DESCENTES, dejaVues, lireDescente, resumer };
 
 if (require.main === module) {
     const [port, sortie, option] = process.argv.slice(2);

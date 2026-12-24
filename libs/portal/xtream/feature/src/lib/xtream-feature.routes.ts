@@ -1,6 +1,7 @@
 import { inject, Injector, provideEnvironmentInitializer } from '@angular/core';
 import { Route, UrlMatcher } from '@angular/router';
 import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
+import { WORKSPACE_KEEP_SCROLL_ON_BACK } from '@iptvnator/shared/interfaces';
 import { firstValueFrom, isObservable } from 'rxjs';
 import { provideXtreamCatalogFacade } from './xtream-catalog-facade.service';
 import { provideXtreamWorkspaceRouteSession } from './xtream-workspace-route-session.service';
@@ -235,6 +236,9 @@ export function createXtreamRoutes(): Route[] {
                         },
                         {
                             path: 'search',
+                            // Back from a sheet: the results where they were
+                            // left (DEFAUT-RECHERCHE-PLACE).
+                            data: { [WORKSPACE_KEEP_SCROLL_ON_BACK]: true },
                             loadComponent: loadSearchResultsComponent,
                         },
                         {
@@ -259,6 +263,7 @@ export function createXtreamRoutes(): Route[] {
                 },
                 {
                     path: 'downloads',
+                    data: { [WORKSPACE_KEEP_SCROLL_ON_BACK]: true },
                     loadComponent: loadDownloadsComponent,
                 },
             ],

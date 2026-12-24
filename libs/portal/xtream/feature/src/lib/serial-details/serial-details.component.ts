@@ -36,7 +36,7 @@ import {
 } from '@iptvnator/ui/components';
 import {
     registerContentMetadataBackfill,
-    xtreamDetailContentMetadata,
+    xtreamSheetIdentity,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { detailYearLabel } from '@iptvnator/portal/shared/util';
@@ -305,6 +305,7 @@ export class SerialDetailsComponent implements OnDestroy {
             playlistId: () => this.currentPlaylistId(),
             xtreamId: () => Number(this.selectedItem()?.series_id ?? 0),
             info: () => this.selectedItem()?.info,
+            listTitle: () => this.selectedItem()?.info?.name,
         });
     }
 
@@ -429,8 +430,10 @@ export class SerialDetailsComponent implements OnDestroy {
                 playlist.id,
                 'series',
                 this.selectedItem()?.info?.backdrop_path?.[0],
-                xtreamDetailContentMetadata(this.selectedItem()?.info) ??
-                    undefined
+                xtreamSheetIdentity(
+                    this.selectedItem()?.info,
+                    this.selectedItem()?.info?.name
+                )
             )
         );
     }

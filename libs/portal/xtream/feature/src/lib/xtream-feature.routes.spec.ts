@@ -89,6 +89,11 @@ describe('createXtreamRoutes', () => {
         expect(
             gateRoute?.children?.filter((route) => route.matcher)
         ).toHaveLength(1);
+        // DEFAUT-RECHERCHE-PLACE: Back from a sheet finds the results where
+        // they were left.
+        expect(
+            gateRoute?.children?.find((route) => route.path === 'search')?.data
+        ).toEqual({ workspaceKeepScrollOnBack: true });
 
         expect(
             xtreamRoute.children?.find((route) => route.path === 'favorites')
@@ -98,7 +103,10 @@ describe('createXtreamRoutes', () => {
         ).toMatchObject({ path: 'recent' });
         expect(
             xtreamRoute.children?.find((route) => route.path === 'downloads')
-        ).toMatchObject({ path: 'downloads' });
+        ).toMatchObject({
+            path: 'downloads',
+            data: { workspaceKeepScrollOnBack: true },
+        });
     });
 
     it.each([

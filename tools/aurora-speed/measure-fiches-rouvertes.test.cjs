@@ -16,6 +16,13 @@ const {
     titreNet,
 } = require('./measure-fiches-rouvertes.cjs');
 const { fichierDe, repondre, servir } = require('./lecteur-serveur.cjs');
+const {
+    API,
+    IMAGES,
+    PIXEL,
+    brancherTmdb,
+    fauxTmdb,
+} = require('./fiches-rouvertes-tmdb.cjs');
 
 const MARQUES = [{ nom: 'barre', sel: '.barre', lire: 'aria-valuenow' }];
 
@@ -157,6 +164,95 @@ test('ce que la fiche montre à la fin doit être la place laissée, sinon le ge
         ).erreur;
     assert.equal(serie('Saison 2'), undefined);
     assert.match(serie('Saison 1'), /attendu la 2e saison/);
+});
+
+test('la saison suivante finit avec l’image et le résumé de la 2e, jamais ceux de la 1re', () => {
+    const suivante = (saison, image, resume) =>
+        juger(
+            geste('serie-suivante'),
+            vu({ saison: [saison, 0], image: [image, 9], resume: [resume, 9] })
+        ).erreur;
+    const image = (s) => `https://image.tmdb.org/t/p/w300/mesure-s${s}e1.jpg`;
+    const resume = (s) => `Résumé de l’épisode 1 de la saison ${s}.`;
+    assert.equal(suivante('Saison 2', image(2), resume(2)), undefined);
+    assert.match(suivante('Saison 1', image(2), resume(2)), /la 2e saison/);
+    assert.match(suivante('Saison 2', image(1), resume(2)), /repère, image/);
+    assert.match(suivante('Saison 2', image(2), resume(1)), /repère, resume/);
+    assert.match(suivante('Saison 2', null, resume(2)), /sans rien dire/);
+    assert.equal(
+        resumer(
+            vu({
+                image: [
+                    image(2),
+                    900,
+                    [
+                        [0, null],
+                        [900, image(2)],
+                    ],
+                ],
+            })
+        ).imageTard,
+        900
+    );
+});
+
+test('le faux TMDB : la série cherchée et elle seule, puis 300 épisodes à leur image et à leur résumé', () => {
+    const repondre = fauxTmdb();
+    const demander = (chemin) =>
+        repondre(`https://api.themoviedb.org/3${chemin}`);
+    const { results } = demander(
+        '/search/tv?query=S%C3%A9rie%20de%20mesure%207&api_key=x'
+    );
+    assert.deepEqual(
+        results.map((r) => r.name),
+        ['Série de mesure 7']
+    );
+    const [{ id }] = results;
+    assert.notEqual(demander('/search/tv?query=Autre').results[0].id, id);
+    assert.equal(demander(`/tv/${id}`).name, 'Série de mesure 7');
+    const { episodes } = demander(`/tv/${id}/season/2?language=fr-FR`);
+    assert.equal(episodes.length, 300);
+    assert.equal(new Set(episodes.map((e) => e.still_path)).size, 300);
+    assert.match(episodes[0].overview, /de la saison 2\.$/);
+    assert.match(
+        `https://image.tmdb.org/t/p/w300${episodes[0].still_path}`,
+        IMAGES
+    );
+    assert.doesNotMatch('https://image.tmdb.org/t/p/w342/affiche.jpg', IMAGES);
+    assert.equal(demander('/trending/tv/week'), null);
+});
+
+test('branché dans la page : chaque réponse attend autant, les saisons se comptent, puis la page est rendue au vrai', async () => {
+    const routes = new Map();
+    const page = {
+        route: async (quoi, f) => void routes.set(quoi, f),
+        unroute: async (quoi, f) =>
+            void (routes.get(quoi) === f && routes.delete(quoi)),
+    };
+    const tmdb = await brancherTmdb(page, 60, 200);
+    const demander = async (quoi, adresse) => {
+        let rendu;
+        await routes.get(quoi)({
+            request: () => ({ url: () => adresse }),
+            fulfill: async (r) => void (rendu = r),
+        });
+        return rendu;
+    };
+    const debut = performance.now();
+    const saison = demander(API, 'https://api.themoviedb.org/3/tv/9/season/1');
+    assert.deepEqual([tmdb.demandees, tmdb.rendues], [[1], []]);
+    const attendue = tmdb.rendue(1);
+    // Chronométrée sur la réponse même : `rendue` ne regarde que toutes les 50 ms, et une réponse immédiate y passait pour une réponse retardée.
+    const { json } = await saison;
+    assert.ok(performance.now() - debut >= 55, 'répondu trop tôt');
+    assert.equal(json.season_number, 1);
+    await attendue;
+    const autre = await demander(API, 'https://api.themoviedb.org/3/person/9');
+    assert.equal(autre.status, 404);
+    assert.equal((await demander(IMAGES, 'x')).body, PIXEL);
+    await assert.rejects(tmdb.rendue(2), /la saison 2 : éteint/);
+    await tmdb.debrancher();
+    assert.equal(routes.size, 0);
 });
 
 test('un nombre par repère pour le juge des plafonds, et le pire ; un geste raté n’en a aucun', () => {

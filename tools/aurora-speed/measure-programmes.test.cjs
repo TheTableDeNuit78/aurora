@@ -6,6 +6,7 @@ const test = require('node:test');
 const {
     AU_MOINS,
     DESCENTES,
+    dejaVues,
     lireDescente,
     resumer,
 } = require('./measure-programmes.cjs');
@@ -73,6 +74,15 @@ test('le verrou lit le milieu des descentes ; une seule ratée, et rien ne se ju
     assert.equal(resumer(bonnes).attente, 50);
     assert.equal(resumer(bonnes).erreur, undefined);
     assert.equal(resumer([...bonnes, { erreur: 'ratée' }]).erreur, 'ratée');
+});
+
+test('des chaînes déjà montrées par l’autre genre : au-delà d’une sur cinq, rien ne se juge', () => {
+    const noms = ['VTM', 'EEN', 'CANVAS', 'KETNET', 'EUROSPORT 1'];
+    assert.equal(dejaVues(noms, new Set(['EUROSPORT 1', 'TF1'])), '');
+    assert.match(
+        dejaVues(noms, new Set(['EUROSPORT 1', 'VTM'])),
+        /^2 chaînes sur 5 déjà vues/
+    );
 });
 
 test('le faux fournisseur sans programme n’en rend aucun, et compte qu’on lui en demande', async (t) => {

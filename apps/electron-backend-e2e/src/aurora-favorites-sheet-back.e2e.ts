@@ -4,6 +4,7 @@ import {
     closeElectronApp,
     expect,
     openGlobalFavorites,
+    openGlobalRecent,
     resetMockServers,
     test,
     waitForXtreamWorkspaceReady,
@@ -12,6 +13,7 @@ import {
     holdIpcChannel,
     launchElectronWithChannelHolds,
 } from './ipc-channel-hold';
+import { openTitleFurtherDown, placeOnceBack } from './list-place.helpers';
 
 // ---------------------------------------------------------------------------
 // H26 4-R10 (window 1, 27 Nov 2026 at 12:10, the exe of 12:05: Favoris ›
@@ -161,6 +163,71 @@ test.describe('Favourites: a star taken off in a sheet (H26 4-R10)', () => {
             await expect(cover(kept)).toBeVisible();
             await list.release();
             await expect(cover(added)).toHaveCount(1);
+
+            // DEFAUT-FAVORIS-HISTORIQUE-TELECHARGEMENTS-PLACE (24 Dec 2026):
+            // back from a sheet, both pages opened again at their top.
+            // Thirty films in each, more than the window shows.
+            const saved = await page.evaluate(async (id) => {
+                const films = await window.electron.dbGetContent(id, 'movie');
+                const some = films.slice(0, 30);
+                for (const film of some) {
+                    await window.electron.dbAddFavorite(film.id, id);
+                    await window.electron.dbAddRecentItem(film.id, id);
+                }
+                return some.length;
+            }, playlistId);
+            expect(saved).toBe(30);
+            await page.getByTestId('bar-tab-movies').click();
+            await expect(filmCard(page, 0)).toBeVisible();
+
+            const covers = '.content-card__activation';
+            const all = {
+                box: 'app-unified-favorites-families',
+                title: covers,
+            };
+            const films = {
+                box: 'app-unified-grid-tab .grid-container',
+                title: covers,
+            };
+            const days = {
+                box: 'app-unified-history-days',
+                title: '.hist-row .hist-title',
+            };
+            for (const { name, list, open } of [
+                {
+                    name: 'favoris-tout',
+                    list: all,
+                    open: () => openGlobalFavorites(page),
+                },
+                {
+                    name: 'favoris-films',
+                    list: films,
+                    open: () =>
+                        page.locator('.fav-pill[data-pill="movie"]').click(),
+                },
+                {
+                    name: 'historique',
+                    list: days,
+                    open: () => openGlobalRecent(page),
+                },
+            ]) {
+                await open();
+                await expect
+                    .poll(() =>
+                        page.locator(`${list.box} ${list.title}`).count()
+                    )
+                    .toBeGreaterThanOrEqual(30);
+                const left = await openTitleFurtherDown(page, list);
+                await expect(sheetStar).toBeVisible({ timeout: 20_000 });
+                await back.click();
+                const found = await placeOnceBack(page, list, left);
+                await page.screenshot({
+                    path: testInfo.outputPath(`place-${name}.png`),
+                    animations: 'disabled',
+                });
+                // Soft: each page is read in one run, before as after.
+                expect.soft(found, name).toEqual(left);
+            }
         } finally {
             await closeElectronApp(app);
         }

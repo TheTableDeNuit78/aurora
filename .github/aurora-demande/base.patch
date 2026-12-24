@@ -1,34 +1,31 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts b/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
-index 6f936749..6dc14081 100644
---- a/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
-@@ -878,29 +878,7 @@ test.describe('@telephone la fiche sur le PC', () => {
-         test.setTimeout(120_000);
-         await page.setViewportSize({ width: 1440, height: 900 });
-         const base = await ajouterCompte(page);
--        // La photo de DEFAUT-NOTE-KINOPOISK : la note comme un vrai fournisseur la donne.
--        await page.route('**/localhost:3000/xtream**', async (route) => {
--            const original = new URL(route.request().url());
--            if (original.searchParams.get('action') !== 'get_vod_info') {
--                await route.fallback();
--                return;
--            }
--            const mockUrl = new URL(`${MOCK_SERVER}/xtream`);
--            original.searchParams.forEach((value, key) => {
--                if (key !== 'targetId') mockUrl.searchParams.set(key, value);
--            });
--            const response = await route.fetch({ url: mockUrl.toString() });
--            const body = await response.json();
--            body.payload.info.rating_kinopoisk = '7.455';
--            await route.fulfill({ response, json: body });
--        });
-         const fiche = await ouvrirFiche(page, base);
--        await waitForSheetHeadSettled(page);
--        await toutPose(page);
--        const note = fiche.locator('.details__meta');
--        await expect(note).toBeVisible();
--        await pictureForCase(page, 'DEFAUT-NOTE-KINOPOISK');
--        await expect(note).toContainText('7.5');
- 
-         await test.step('la tête de la fiche ne change pas : ses boutons en ligne', async () => {
-             const tete = fiche;
+diff --git a/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts
+index acbd5e97..aa3ce042 100644
+--- a/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts
+@@ -1,6 +1,5 @@
+ import type { Locator, Page } from '@playwright/test';
+ import { expect, test } from './fixtures';
+-import { pictureForCase } from './case-picture.helpers';
+ import { setSwitch } from './e2e-helpers';
+ import { configureMockProviderBackend } from './provider-target-route';
+ import { tropPetits } from './touch-target.fixture';
+@@ -455,19 +454,6 @@ test('@telephone sur le PC, la fiche d’un acteur ne change pas, et son nom tap
+ }) => {
+     test.setTimeout(90_000);
+     const vue = await ouvrirActeur(page, { width: 1280, height: 900 });
+-    // La photo de DEFAUT-ACTEUR-ROND-SANS-FIN : une personne que TMDB laisse sans réponse, 9,5 s après.
+-    const connue = page.url();
+-    await page.route(/api\.themoviedb\.org\/.*\/person\/7002/, () => undefined);
+-    await page.goto(connue.replace(/\/actor\/.*$/, '/actor/7002'));
+-    await expect(
+-        page.locator('app-actor-view .actor-view__loading')
+-    ).toBeVisible();
+-    await page.waitForTimeout(9_500);
+-    await pictureForCase(page, 'DEFAUT-ACTEUR-ROND-SANS-FIN');
+-    await expect(page.locator('app-actor-view mat-spinner')).toHaveCount(0);
+-    await expect(page.locator('.actor-view__failed')).toContainText('revient');
+-    await page.goto(connue);
+-    await expect(vue.locator('h1')).toHaveText('Mara Venn');
+     await expect(page.locator('.workspace-shell')).not.toHaveClass(
+         /sheet-under-bar/
+     );

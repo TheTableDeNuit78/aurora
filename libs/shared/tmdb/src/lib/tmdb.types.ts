@@ -143,6 +143,12 @@ interface TmdbDetailsBase {
      * Absent on payloads cached before it existed: those are asked again.
      */
     aurora_no_trailer?: true;
+    /**
+     * Ours, never TMDB's: it has no overview in the app's language, and
+     * `overview` is the title's own language's. A text of the provider's then
+     * goes first (`shownOverview`).
+     */
+    aurora_original_overview?: true;
     credits?: TmdbCredits;
     videos?: { results?: TmdbVideo[] };
     recommendations?: { results?: TmdbSearchResult[] };
@@ -248,6 +254,8 @@ export interface TmdbEpisode {
     season_number?: number;
     name?: string;
     overview?: string;
+    /** As on a title: `overview` is the show's own language's. */
+    aurora_original_overview?: true;
     still_path?: string | null;
     air_date?: string;
     vote_average?: number;

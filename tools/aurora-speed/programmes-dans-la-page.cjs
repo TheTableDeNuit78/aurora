@@ -42,6 +42,7 @@ function descendreDansLaPage({ carte, titre, nom, vitesse, duree }) {
         const logo = e.querySelector('img');
         return `${(e.querySelector(nom)?.textContent ?? '').trim()}|${logo ? logo.getAttribute('src') : ''}`;
     };
+    const nomDe = (e) => (e.querySelector(nom)?.textContent ?? '').trim();
     const titres = new Map();
     const suivies = new Map();
     const auDepart = new Set();
@@ -59,6 +60,7 @@ function descendreDansLaPage({ carte, titre, nom, vitesse, duree }) {
                 if (dedans && !f)
                     suivies.set(x.target, {
                         cle: cleDe(x.target),
+                        nom: nomDe(x.target),
                         vue: x.time,
                         partie: null,
                     });
