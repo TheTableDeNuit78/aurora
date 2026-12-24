@@ -225,6 +225,39 @@ describe('EpgTimelineComponent ribbon windowing', () => {
         return block.leftPx;
     }
 
+    // 5-GUIDE-DIRECT-PLACE-1RE-IMAGE-F7: a frame later, the first image of a
+    // channel opened could be its far left, where nothing is rendered.
+    it('shows the programme on air before any frame runs', () => {
+        // As the browser does: no further than the track rendered so far.
+        jest.spyOn(HTMLElement.prototype, 'scrollTo').mockImplementation(
+            function (this: HTMLElement, options?: ScrollToOptions | number) {
+                const track = this.querySelector(
+                    'app-epg-timeline-track'
+                ) as HTMLElement;
+                this.scrollLeft = Math.min(
+                    (options as ScrollToOptions).left ?? 0,
+                    parseFloat(track.style.width) - ribbonWidth
+                );
+            }
+        );
+        // A few hours of programmes, then five days: a far longer track.
+        for (const [from, to] of [
+            [90, 102],
+            [0, 240],
+        ]) {
+            fixture.componentRef.setInput(
+                'programs',
+                mockSchedule().slice(from, to)
+            );
+            fixture.detectChanges();
+
+            const left = ribbon().scrollLeft;
+            expect(blockLeftPx('Slot 96')).toBeGreaterThan(left);
+            expect(blockLeftPx('Slot 96')).toBeLessThan(left + ribbonWidth);
+            ribbon().scrollLeft = 0;
+        }
+    });
+
     it('renders the programmes around now, not the whole schedule', () => {
         render(mockSchedule());
 
@@ -453,13 +486,13 @@ describe('EpgTimelineComponent ribbon windowing', () => {
         expect(renderedTitles()).toContain('Slot 96');
     });
 
-    it('keeps the window on now when a resize reports before the focus scroll', () => {
-        // The observer's first report can precede the auto-focus scroll,
-        // while the ribbon is still at its left edge: it must not move the
-        // window to the start of the schedule.
+    it('keeps the window on now when a resize reports a ribbon at its left edge', () => {
+        // Back with its page, the ribbon has lost its scroll, and its size is
+        // reported before it is centred again: the window must not move to
+        // the start of the schedule.
         fixture.componentRef.setInput('programs', mockSchedule());
         fixture.detectChanges();
-        expect(ribbon().scrollLeft).toBe(0);
+        ribbon().scrollLeft = 0;
 
         ribbonWidth = 1200;
         component.ribbonWindow.measureWidth();

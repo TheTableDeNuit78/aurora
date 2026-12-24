@@ -1,5 +1,10 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import type { ReservedPartialDownloadFile } from './download-file-path';
+import {
+    failedWithPlace,
+    isStopped,
+    waitForPlaceAfterCut,
+    waitUnlessStopped,
+} from './download-place';
 import type {
     DownloadsDatabase,
     DownloadTask,
@@ -33,8 +38,6 @@ const MAX_TOLERATED_RESTARTS = 2;
 const RECONNECT_DELAY_MS = 1000;
 /** After a refusal: the time for the provider to free the connection cut. */
 const REFUSED_DELAY_MS = 5000;
-/** A pause or a cancel asked during the wait is heard within this. */
-const WAIT_STEP_MS = 250;
 
 export interface ReconnectDeps {
     delayMs?: number;
@@ -48,6 +51,9 @@ export interface ReconnectDeps {
  * anti-download throttling — otherwise force the user to click Retry a dozen
  * times per movie. Reconnects continue as long as attempts make real
  * progress; the stall budget surfaces the last interruption once they stop.
+ *
+ * Cut in the middle, somebody may just have taken the account's place: it is
+ * asked before each reconnect, and the download waits while it is taken.
  */
 export async function transferWithReconnects(
     db: DownloadsDatabase,
@@ -71,9 +77,10 @@ export async function transferWithReconnects(
         try {
             return await transfer(db, task, reservation);
         } catch (error) {
-            if (task.cancelRequested || task.pauseRequested) {
+            if (isStopped(task)) {
                 throw error;
             }
+            failedWithPlace(task, error);
             const interruption = classifyReconnectableError(
                 error,
                 reservation,
@@ -109,27 +116,36 @@ export async function transferWithReconnects(
             console.warn(
                 `[Downloads] ${describeError(interruption)}; reconnecting ${task.fileName} at ${attemptBytes} bytes`
             );
-            await waitUnlessStopped(
-                task,
+            const delayMs =
                 deps.delayMs ??
-                    (refused ? REFUSED_DELAY_MS : RECONNECT_DELAY_MS)
-            );
-            if (task.cancelRequested || task.pauseRequested) {
+                (refused ? REFUSED_DELAY_MS : RECONNECT_DELAY_MS);
+            await waitUnlessStopped(task, delayMs);
+            // Slowed, then closed by this app: without an answer nobody is
+            // known there, it goes on.
+            const letGo =
+                interruption instanceof InterruptedTransferError &&
+                interruption.letGo;
+            // A clean short answer is the server's own cap: nobody came.
+            while (
+                !isStopped(task) &&
+                !(interruption instanceof TruncatedTransferError) &&
+                (await waitForPlaceAfterCut(db, task, letGo)) ===
+                    'unreachable' &&
+                !letGo
+            ) {
+                // Opened without an answer, it could cut somebody: an attempt
+                // spent, as one that finds no network.
+                stalledAttempts += 1;
+                if (stalledAttempts >= MAX_STALLED_RECONNECTS) {
+                    throw interruption;
+                }
+                await waitUnlessStopped(task, delayMs);
+            }
+            if (isStopped(task)) {
                 throw interruption;
             }
         }
     }
-}
-
-async function waitUnlessStopped(
-    task: DownloadTask,
-    delayMs: number
-): Promise<void> {
-    let left = delayMs;
-    do {
-        await sleep(Math.min(left, WAIT_STEP_MS));
-        left -= WAIT_STEP_MS;
-    } while (left > 0 && !task.cancelRequested && !task.pauseRequested);
 }
 
 function classifyReconnectableError(

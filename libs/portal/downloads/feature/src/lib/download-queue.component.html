@@ -4,25 +4,11 @@
         [attr.data-test-id]="section.testId"
         [attr.aria-labelledby]="section.headingId"
     >
-        <div class="download-queue__head">
-            <h2 class="download-queue__heading" [id]="section.headingId">
-                {{
-                    section.headingKey
-                        | translate: { count: section.items.length }
-                }}
-            </h2>
-            @if (section.items === historyItems() && failedItems().length > 1) {
-                <button
-                    type="button"
-                    class="download-queue__btn"
-                    data-test-id="downloads-retry-all"
-                    [disabled]="!canRetryAll()"
-                    (click)="retryAllRequested.emit(failedItems())"
-                >
-                    {{ 'DOWNLOADS.RETRY_ALL' | translate }}
-                </button>
-            }
-        </div>
+        <h2 class="download-queue__heading" [id]="section.headingId">
+            {{
+                section.headingKey | translate: { count: section.items.length }
+            }}
+        </h2>
 
         <div class="download-queue__list" role="list">
             @for (row of section.items; track row.item.id) {
@@ -121,25 +107,18 @@
                             row.item.contentType === 'catchup'
                         ) {
                             <div class="download-queue__alert">
-                                @if (spaceWaitedFor(row.item); as size) {
-                                    <span
-                                        class="download-queue__space"
-                                        data-test-id="download-waits-for-space"
-                                    >
-                                        {{
-                                            'DOWNLOADS.SPACE.WAITS'
-                                                | translate: { size: size }
-                                        }}
-                                    </span>
-                                } @else if (
-                                    row.item.errorMessage?.trim();
-                                    as error
-                                ) {
+                                @if (row.item.errorMessage?.trim(); as error) {
                                     <span
                                         class="download-queue__error"
-                                        [attr.title]="error"
+                                        [class.is-waiting]="
+                                            row.item.status === 'queued'
+                                        "
                                     >
-                                        {{ failureText(row.item, error) }}
+                                        @if (failureKey(error); as key) {
+                                            {{ key | translate }}
+                                        } @else {
+                                            {{ error }}
+                                        }
                                     </span>
                                 }
                                 @if (row.item.contentType === 'catchup') {

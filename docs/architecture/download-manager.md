@@ -460,46 +460,30 @@ available after restart and after the source archive expires.
 - A response that ends cleanly before the advertised representation size (for example a proxy that caps each response) is never committed as completed: the transfer fails with `Transfer ended before the advertised size` while retaining the `.part` and `filePath`, so a retry continues via Range from where it stopped.
 - An allowlisted network failure retains ANY nonempty `.part`: since overlap verification owns resume correctness, the next attempt can safely prove, resume, or restart over whatever was retained — deleting bytes is the only unrecoverable outcome, so retention needs no total, validator, or range evidence. A total the bytes on disk have falsified is persisted as unknown, never as the falsified value. The failed row exposes a stable `DOWNLOAD_NETWORK_INTERRUPTED (<code>)` message without a URL; Retry continues through the same resume validation. Only non-network errors, empty fresh failures, and a partial that shrank mid-attempt keep the generic failure path.
 - The runtime reconnects interrupted transfers on its own (`download-reconnect.ts`, wrapping the transfer in `startDownload`): a recoverable interruption or clean short response triggers an automatic reconnect after a 1 s delay, because servers that cap each connection at N bytes or seconds — common Xtream anti-download throttling — would otherwise demand a manual Retry click per ~130 MB slice. The loop is structurally bounded: an attempt must end at least 64 KiB past the previous attempt to reset the stall budget, and three consecutive attempts without that progress surface the last interruption as the ordinary retained failure. Restarts are an EXPLICIT signal, never byte inference: the transfer layer increments `task.transferRestarts` whenever it rewrites the `.part` from byte zero (overlap mismatch, shrunk entity, HTTP 416, or a server that ignored `Range`), and the loop opens a fresh progress epoch on that signal — clean stall budget, no baseline — because a rebuilt file that happens to land near the previous attempt's byte count is indistinguishable from a stall by byte comparison alone. Only two restarts are tolerated per transfer, or an always-restarting server would reset the budget forever; an unsignalled byte regression is an ordinary stall. Cancel and pause are re-checked around every reconnect. A reconnect attempt that fails before any response (for example `ECONNREFUSED` against a rebooting panel) is converted into the same retained interruption instead of falling into the generic partial-deleting failure path, so an automatic reconnect can never destroy a multi-gigabyte partial the user did not touch. Total handling separates authority from information: the response's own total is the ONLY thing that authorizes completion. An indeterminate range's advertised end (`bytes X-Y/*` → Y+1) flags short delivery, and an indeterminate range that ends cleanly at Y stays incomplete too — reaching Y proves only that the selected range was delivered, so the transfer reconnects from the new offset instead of finalizing; only a response with no range and no total keeps the clean-EOF completion contract of unknown-length HTTP. A reset after the final byte of an AUTHORITATIVE total (overlap proven, totals in agreement) completes the transfer instead of resuming at EOF into a 416-truncate loop; a total carried forward from an earlier response is informational only — it can flag a short transfer, is dropped once the bytes on disk falsify it OR once an indeterminate range can even REACH it (strictly-below guard — settled to unknown on every exit path, clean deliveries and mid-stream pauses included, keeping row and live task consistent), and never authorizes finalization. A verified replay of an indeterminate range that appends nothing arms a one-shot EOF probe: the next attempt requests the byte after the partial outright, so a compliant `416` with `bytes */N` can confirm completion — the ordinary rewound request can never observe it; a probe answered with more data is retired unappended (no overlap proof at that offset) and ordinary rewound verification resumes; a 416 WITHOUT a confirming length answered to ANY request starting at the partial's exact end — the EOF probe and every validator-backed resume alike — is inconclusive, since a request at the entity's true end always collects one and the length is optional: the partial is retained rather than restarted, and only a stated total BELOW the partial proves the entity shrank. Only a fresh or restarted transfer drops the carried total entirely, since it described a discarded file. When no total was ever known, a retained failure persists `totalBytes` as null rather than fabricating one from the byte count — a fabricated total equal to the partial's size would let Retry's completed-partial shortcut finalize an unverified partial without a request; only a finalization failure after a COMPLETE transfer records its byte count as the total, which is what lets its Retry finalize the proven partial directly.
+- The account's place (`download-place.ts`). A provider keeps the newest
+  connection of an account and cuts the older one, so a download that starts,
+  or reconnects after a cut, may cut somebody else's film. Before the first
+  request and before each reconnect, `player_api.php` is asked: while every
+  place is taken, nothing is opened, the row is `queued` with
+  `DOWNLOAD_WAITS_FOR_PLACE`, the queue does not go on, and the account is
+  asked again every 30 s. At the start, this app's own streams that stopped
+  less than 6 min ago (`streams-let-go.ts`: the PC, the phone, the downloads)
+  are taken out, since the provider still counts them — all of them when it
+  counts more than the plan, only those of the last 10 s when it says exactly
+  the plan: some accounts never say more, and an older one of ours would hide
+  whoever came since. A download leaves its place at its last byte. After a
+  cut, nothing is taken out. A connection this app relaunched because it was slow, still receiving,
+  is no cut: its own place is taken out, and no answer lets it go on. Once the
+  account was full without what is ours, somebody came: only what stops after
+  that is taken out. An account that does not say its places never makes a
+  download wait; one that does not answer lets a start go, and counts as a
+  stalled attempt after a cut. A clean short answer asks nothing: it is the
+  server's own cap. An archive without an announced size that ends before it is
+  whole counts as cut; a cut that falls between two packets cannot be told from
+  its end.
 - Retained `filePath`s recorded in the database stay usable after the user switches download folders — resume/retry of a retained row does not re-require the folder to be the current selection. Fresh downloads still authorize against the currently selected folder.
 - Startup recovery recognizes a finalization that crashed between creating the final file and committing the row (`downloading` row, no partial, final file present with the recorded size) and marks it `completed` instead of failing it and orphaning the file.
 - Pause/resume is covered end to end by `apps/electron-backend-e2e/src/downloads.e2e.ts`: a throttled Range-capable mock server verifies the paused `.part` on disk, the `Range`/`If-Range` resume request, and byte-exact assembly of the final file. Automatic reconnects are covered by `apps/electron-backend-e2e/src/download-reliability.e2e.ts`: a validator-carrying interrupting server must complete without a manual Retry via `Range`/`If-Range`, and a validator-less interrupting server must complete through the rewound overlap-verification `Range` request. Both fixtures hold the response until the test observes the exact prefix in the `.part` file, then reset the connection. A timer after the server write does not prove the prefix reached disk and makes exact resume-offset assertions nondeterministic across platforms.
-- Disk room (idea 132, `download-disk-space.ts`). Once the answer states its
-  size, and before the `.part` is opened, what is still to come must fit
-  beside a reserve (512 MiB, or 2 % of a small disk: the app's own database is
-  usually on the same one). During the transfer the free space is read every
-  2 s, and under half the reserve the answer is stopped before the disk itself
-  is full. In both cases, and when the disk refuses a write for want of room,
-  the row becomes `paused` rather than `failed`, its bytes and validator kept;
-  its `errorMessage` is `DOWNLOAD_WAITS_FOR_SPACE (<free bytes needed>)`
-  (`download-space-wait.ts`), so the wait outlives a restart without a column
-  of its own, and a pause by hand ends it. A disk that refuses with room to
-  spare (a quota, a failing disk) keeps the retained failure: resumed on its
-  own, it would fail in a loop. A disk that cannot tell its free space refuses
-  nothing. A film over 4 GB on a FAT32 disk is refused before its first byte
-  (`DOWNLOAD_TOO_LARGE_FOR_DISK`): the empty `.part` is given that size for a
-  moment, and the disk itself says no.
-- The renderer resumes those rows, never the engine, which does not know
-  whether a film is playing: started then, a download would take the only place
-  of a one-connection plan and cut the film. `DownloadWatch` (loaded by
-  `DownloadWaits` with the first waiting row, not at startup) asks `DOWNLOADS_DISK_SPACE` every 20 s
-  and when the window regains focus, skips its turn while
-  `DownloadPlaceService.taken` is set by `PlaybackDownloadPauseService`, and
-  resumes the rows whose disk has the room again, in queue order. The same call
-  gives the free space shown beside the download folder. Replay (catch-up)
-  downloads keep their own rule: they always restart from the beginning.
-- A failure that may pass (idea 136, `download-retries.ts`): connection cut,
-  provider out of reach or refusing for now. The same `DownloadWatch` retries
-  the row after 1, 5, 30 then 120 minutes, never while a film plays nor without
-  a network, and at once when the network comes back. A try that brought the
-  file further than it ever was starts the count again; after four that did
-  not, the row waits for a click. Only what fails while the app runs counts:
-  the first list read holds the failures of earlier sessions. Never retried: a
-  film the provider no longer has (404, 410), its message in place of the film,
-  a disk failure, an archive. The times live in memory
-  (`DownloadsService.retryTimes`), not in the database. The list says the
-  reason and the time, a reason it does not know as a plain failure with the
-  engine's own words in the tooltip, and « Tout réessayer » (from two failed
-  rows) goes through each row's own retry.
 - The OS downloads path is always authorized. A custom folder becomes
   authorized only after native folder selection, and the main process persists
   that selection under Electron `userData`. Renderer settings may display the
@@ -529,5 +513,5 @@ the renderer has nothing to ask the preload about recordings.
 
 Keeping the backend queue, IPC handlers, shared schema, and renderer signals
 synchronized minimizes drift between platform rules and the UI. Future work
-might cover queue reordering, bulk pause/cancel actions, or playback
-analytics.
+might cover queue reordering, bulk pause/cancel actions, disk-free space
+telemetry, or playback analytics.

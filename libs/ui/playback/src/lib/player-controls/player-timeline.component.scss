@@ -91,6 +91,14 @@
     border-radius: inherit;
 }
 
+// Idea 43: what the broadcast has sent since the picture one went back to.
+.player-controls__timeline-ahead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: rgba(255, 255, 255, 0.4);
+}
+
 // Cut in programmes, the bar is one violet: each piece has its own fill, and
 // the prism would start again at every boundary.
 .player-controls__timeline-segment:not(:only-child)
@@ -191,7 +199,9 @@
     height: 6px;
     border-radius: 50%;
     background: currentColor;
-    animation: player-controls-live-pulse 1.6s ease-in-out infinite;
+    // Three beats, then lit and still: the hidden controls are only
+    // transparent, a dot without end beat under a whole match.
+    animation: player-controls-live-pulse 1.6s ease-in-out 3;
 }
 
 // Behind the broadcast (idea 10): the badge goes grey and still — no longer

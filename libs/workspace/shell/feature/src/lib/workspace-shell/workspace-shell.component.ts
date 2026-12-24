@@ -20,6 +20,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { TranslatePipe } from '@ngx-translate/core';
+// File-level entry: the @iptvnator/ui/playback barrel would put the web players on the first route.
 import {
     PlaylistDropOverlayComponent,
     PlaylistDropZoneDirective,
@@ -38,7 +39,7 @@ import { watchPhonePageScroll } from './services/helpers/phone-page-scroll';
 import { WorkspaceShellFacade } from './services/workspace-shell.facade';
 import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
 import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
-import { LOADED_AFTER_FIRST_PAGE, warmPlayerChunk } from './warm-player-chunk';
+import { warmPlayerChunk } from './warm-player-chunk';
 import { warmSheetSymbols } from './warm-symbol-font';
 import { WorkspaceShellRouteStateService } from './services/workspace-shell-route-state.service';
 import { WorkspaceShellSearchSyncService } from './services/workspace-shell-search-sync.service';
@@ -216,12 +217,10 @@ export class WorkspaceShellComponent {
         viewChild<ElementRef<HTMLElement>>('workspaceContent');
 
     constructor() {
-        // The web players and the other pages are not on the first route: load
-        // them once it has rendered, so their first opening does not wait.
+        // The web players are not on the first route: load them once it has
+        // rendered, so the first list or portal opens without waiting for them.
         const router = inject(Router);
-        for (const load of LOADED_AFTER_FIRST_PAGE) {
-            warmPlayerChunk(router, load);
-        }
+        warmPlayerChunk(router);
         // The sheets' « ★ » the same way: the first sheet's first layout no
         // longer waits for its system font (H26 4-6).
         warmSheetSymbols(router, inject(DOCUMENT));

@@ -1,11 +1,11 @@
 {
- "source": "6920e7c4855c7cc86e6f60b717d8804e3fd1eb46",
+ "source": "8412a3af23b7a411029d265dfe2d5ff611e34e15",
  "lots": [
   "commit",
-  "warm-player-chunk.spec.ts",
+  "layout-slide.directive.spec.ts",
   "vraie-app.json"
  ],
- "base": "a0a0b9aa9438a9544c6f9043906ef0fab2c1e8a9",
+ "base": "0e60e067ff14f53f882743153452e8a77d4aa85b",
  "copie": null,
  "verts": [
   {
@@ -18,7 +18,7 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts"
   ],
   "fausses": [],
   "formes": []

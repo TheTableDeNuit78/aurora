@@ -172,9 +172,9 @@ The settle window opens at the first-card cutoff. A second
 `MutationObserver` watches `main.workspace-content`, the workspace shell's
 content pane (the document element if it is missing, reported in
 `evidence.settle.observedTarget`). The window closes when nothing in that
-subtree has mutated for 500 ms, or 3 s after the cutoff, whichever comes
+subtree has mutated for 1.5 s, or 3 s after the cutoff, whichever comes
 first. The settle point is the deadline the firing timer was scheduled for
-(the last mutation plus 500 ms, or the cutoff plus 3 s), or the moment it
+(the last mutation plus 1.5 s, or the cutoff plus 3 s), or the moment it
 ran if that is earlier, so a timer delayed by a busy main thread does not
 let later shifts in. Every entry that starts at or before the settle point
 counts, including entries still queued in the observer. Why this point:
@@ -185,10 +185,12 @@ counts, including entries still queued in the observer. Why this point:
   and header stay outside the watched subtree, so their own updates neither
   keep the window open nor hide a shift in the content, which still counts
   wherever it happens.
-- 500 ms is many frames and well above the round trips to the local mock,
-  so startup data that is already on its way lands inside the window. On the
-  J1 profile the content pane goes quiet within about 110 ms of the first
-  card, so the window closes about 520-610 ms after it.
+- 1.5 s is well above the round trips to the local mock and the decodes a
+  launch leaves for last, so what is already on its way lands inside the
+  window. It was 500 ms until 23 Dec 2026: the showcase's poster, decoded
+  apart, could land 0.9 s after the change before it (run 51261019063), and
+  that one tick was then counted at rest, 6 for 5, in about one launch out
+  of five. The showcase turns every 6 s, so the pane does go quiet.
 - The 3 s cap bounds each iteration when something keeps mutating (an
   animation, a ticking label). A capped window can end in the middle of that
   activity, so `evidence.settle.reason` (`quiet` or `cap`) is recorded for
@@ -267,8 +269,13 @@ timer's callback while the settle point is that timer's deadline, so a late
 callback would leave ticks between the two outside both windows; either late
 timer means the page was busy, not idle. Locally the window opened 1-4 ms
 after the settle point. `evidence.idle` keeps the measured `durationMs` and
-`settledToIdleStartMs`. The main-process counters and the IPC capture are
-read after the window, which does not move them: they are frozen earlier.
+`settledToIdleStartMs`, and dates the window's first 20 ticks (`ticks`): the
+time since the page's start and since the window opened, and the hosts of the
+first mutation batch after the tick, as `domMutationSlices` names them, with
+the delay to that batch. The probe listens to the counter being written, so
+the trace neither polls the page nor changes a count. The main-process
+counters and the IPC capture are read after the window, which does not move
+them: they are frozen earlier.
 J2's launches skip the window (`runLaunchJourney` with `idleWindowMs: null`),
 so its click does not wait 30 s; a record without a finished window is
 refused as a J1 measurement.
@@ -1515,6 +1522,10 @@ the one `dbGetAllCategories` of before, read once per account and kind
 3 to 9: a search reads the titles written as typed, then those found without
 their accents, two statements each time.
 
+Since the title index (ab1b2a81b3, 23 Dec 2026) it goes from 9 to 13: three
+short statements per search (is the index whole, the titles it gives, those
+titles) where two read every title of the account, 51.2 ms before, 3.4 after.
+
 ## `renderer.initialBytes`
 
 The bytes a browser fetches before Angular can bootstrap, read from the built
@@ -1638,36 +1649,6 @@ baseline increase.
 `--summary` writes the journey summary shape (`journeys.<journey>.counters`)
 that the ratchet checker consumes. `--dist <dir>` points the script at another
 build output, for example the `electron-performance` configuration.
-
-### `renderer.homeBytes`
-
-The same bytes plus every chunk the home page needs before it can draw: the
-shell's lazy chunk, the home page's, and what the two import statically. The
-start itself ends before those routes load, so `renderer.initialBytes` never
-saw what they carry: on 23 Dec 2026 the home page waited for 2,801,195 bytes
-more than the start, hls.js (617,377) and one chunk with the TV guide, the
-sheets and the channel lists (1,025,385) among them, while the first counter
-stood still.
-
-The script finds the two chunks by the components only they draw
-(`HOME_SELECTORS`), among the `import()` targets of the start's own scripts. A
-selector drawn by no such chunk, or by two, is an error, never a smaller home
-page.
-
-Two things keep another screen's code there, and both hide in an `index.ts`:
-
-- **A named re-export** (`export { a } from './a'`) in the `index.ts` of a
-  library without `"sideEffects"`: the bundler then keeps every file the index
-  names wherever one of them is used. The libraries the home page reads have
-  only `export * from` lines and a `package.json` with `"sideEffects": false`
-  (one without the other gains nothing). A file that does act when it loads
-  goes in that list by its path instead of `false`.
-- **A route that opens a whole index** (`import('…/feature')`): every export of
-  it is alive, with all it imports: hls.js came with the accounts' page
-  (`playing-streams`, then `@iptvnator/playback/util`). A page of its own gets a
-  path of its own (`@iptvnator/workspace/shell/feature/sources`), and the shell
-  loads it once the first page has rendered (`warmPlayerChunk`), so its first
-  opening does not wait for it.
 
 The measurement script is `tools/performance/measure-initial-bytes.mjs`; its
 Node tests run with `pnpm nx test performance-tools` and lint with
@@ -1890,7 +1871,8 @@ jobs since #1816 and in all 18 iterations of three runs of #1899. They guarded
 the debounce until 22 Dec 2026; since the search follows
 [each letter](#each-letter) they guard one query per letter, from the third
 on: a second query for the same term, or a category list read again at each
-letter, raises them. They read 5 and 9 since then.
+letter, raises them. They read 5 and 9 since then, 5 and 13 since the title
+index.
 Like the entries in the table they carry the
 guard-only note: #1899 halved the J4 wall clock without moving either.
 
@@ -1902,6 +1884,15 @@ show what the database holds without waiting for the provider's account check
 had been over its old value of 3,302 for weeks, and its note says what is
 known of the difference. `open-source/renderer.cdTicksToFirstPage` stays at 8:
 most iterations read 7, one run of the day still read 8 twice.
+
+Five entries of J1 and J3 moved on 23 Dec 2026 (run 51248434780), each with
+its reason in its note: `launch/renderer.ipcCallsToFirstCard` up to 19 (the
+two reads of the Firebase backup), `launch/renderer.cdTicksToFirstCard` down
+to 7, `launch/renderer.domMutationsToFirstCard` down to 809,
+`playback/renderer.domMutationsToPlaying` up to 1,189, slack 40 (one waiting
+ring, drawn in some iterations only: 1,191 + 37 = 1,228), and
+`playback/renderer.layoutShiftScore` up to 0.321 (the guide ribbon under the
+player).
 
 Being deterministic is not the same as being validated. Principle 3 of the
 plan promotes a counter to a guardrail once a PR has shown that lowering it

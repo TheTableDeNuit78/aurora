@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatMenuTrigger } from '@angular/material/menu';
@@ -295,6 +297,25 @@ describe('CatalogCardMenuComponent', () => {
         expect(
             document.querySelectorAll('.catalog-card-menu-panel')
         ).toHaveLength(1);
+    });
+
+    // The mobile app, 3.31. Read in the source: jest drops a component's own
+    // styles.
+    it('gives each row 48px under a finger, the old 35.5px under a mouse', () => {
+        const source = readFileSync(
+            resolve(
+                process.cwd(),
+                'libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts'
+            ),
+            'utf8'
+        ).replace(/\s+/g, ' ');
+        const row = (minHeight: string) =>
+            `::ng-deep .cdk-overlay-pane .mat-mdc-menu-panel.catalog-card-menu-panel .mat-mdc-menu-item { min-height: ${minHeight};`;
+        const [mouse, finger] = source.split(
+            '@media (hover: none) and (pointer: coarse) { '
+        );
+        expect(mouse).toContain(row('0'));
+        expect(finger.startsWith(row('48px'))).toBe(true);
     });
 
     // The toast also says where the list is (C73 B 3/3): the old one said
