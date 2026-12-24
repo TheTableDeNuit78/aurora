@@ -1,10 +1,10 @@
 {
- "source": "58e685a5cddfca334dfae901c3aef139beef43e4",
+ "source": "609328976aceb15d3310ddfaf47d8fda4fef3442",
  "lots": [
   "commit",
-  "check-speed-locks.test.mjs",
+  "engine-ceiling.test.mjs",
   "run-speed-locks.test.cjs",
-  "pass.test.cjs"
+  "moteur-lancement.json"
  ],
  "base": "a76ffa3d659fed93d3e3c02b62a64ba2019556df",
  "copie": null,
@@ -12,16 +12,51 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/check-speed-locks.test.mjs",
-   "tools/aurora-speed/pass.test.cjs",
+   "tools/aurora-speed/engine-ceiling.test.mjs",
    "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [],
   "formes": [
-   "tools/aurora-speed/before-page.cjs",
-   "tools/aurora-speed/ceilings-f4.json",
-   "tools/aurora-speed/measure.cjs",
-   "tools/aurora-speed/pass.test.cjs"
+   "tools/aurora-speed/engine-ceiling.mjs",
+   "tools/aurora-speed/engine-speed.mts",
+   "tools/aurora-speed/engine-speed.sh",
+   "tools/aurora-speed/f4-base-speed.mts",
+   "tools/aurora-speed/f4-moteur-emballage.mjs",
+   "tools/aurora-speed/f4-reglages-speed.mts",
+   "tools/aurora-speed/f4-script-speed.mts",
+   "tools/aurora-speed/launch-in-worker.cjs"
+  ],
+  "mesures": [
+   {
+    "id": "moteur-base",
+    "banc": "tools/aurora-speed/f4-base-speed.mts",
+    "cle": "base",
+    "avant": "--avant",
+    "attendu": "plus rapide",
+    "fois": 3,
+    "tours": 5,
+    "dit": "vingt ouvertures d’une base déjà à jour"
+   },
+   {
+    "id": "moteur-reglages",
+    "banc": "tools/aurora-speed/f4-reglages-speed.mts",
+    "cle": "reglages",
+    "avant": "--avant",
+    "attendu": "plus rapide",
+    "fois": 3,
+    "tours": 5,
+    "dit": "les réglages de cinq lancements"
+   },
+   {
+    "id": "moteur-script",
+    "banc": "tools/aurora-speed/f4-script-speed.mts",
+    "cle": "script",
+    "avant": "--avant",
+    "attendu": "plus rapide",
+    "fois": 3,
+    "tours": 5,
+    "dit": "le script d’avant la page, cinq lancements"
+   }
   ]
  }
 }
