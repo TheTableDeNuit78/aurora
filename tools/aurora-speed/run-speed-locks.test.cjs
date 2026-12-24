@@ -30,6 +30,7 @@ const BENCHES = {
     'refresh-click-speed.sh': 'clic',
     'epg-refresh-speed.sh': 'guide',
     'card-titles-speed.sh': 'noms',
+    'phone-page-speed.sh': 'ouverture',
     'engine-speed.sh': 'moteur',
 };
 const SIX_PASSES = Array(6).fill('passage');
@@ -59,12 +60,14 @@ const EVERYTHING = [
     ...SCROLLED,
     'noms',
     'moteur',
+    'ouverture',
 ];
 
 const CEILINGS = [
     'gestes-ceilings-f1.json',
     'direct-guide-ceilings-f5.json',
     'card-titles-ceilings-f5.json',
+    'phone-page-ceilings-f4.json',
     'lecteur-ceilings-f5.json',
     'chaine-ceilings-f5.json',
     'engine-ceilings-f5.json',
@@ -173,6 +176,8 @@ test('the code of a part that fell comes out, alone or among all', () => {
     assert.equal(run([], { 'juge-defile': 1 }).code, 1);
     assert.equal(run(['--parties=defile'], { 'passages-defile': 1 }).code, 4);
     assert.equal(run([], { noms: 1 }).code, 1);
+    assert.equal(run([], { ouverture: 1 }).code, 1);
+    assert.equal(run(['--parties=ouverture'], { ouverture: 3 }).code, 3);
     assert.equal(run([], { moteur: 1 }).code, 1);
     assert.equal(run([], { 'juge-lecteur': 1 }).code, 1);
     assert.equal(run(['--parties=lecteur'], { 'passages-lecteur': 1 }).code, 4);
@@ -188,6 +193,7 @@ test('a part without its ceilings says so, measures nothing and holds no other p
         'lecteur',
         'moteur',
         'defile',
+        'ouverture',
     ]) {
         const r = run([`--parties=import,${part}`], { import: 1 }, []);
         assert.deepEqual(r.ran, ['import'], r.out);

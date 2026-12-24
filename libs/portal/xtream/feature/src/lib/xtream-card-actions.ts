@@ -1,6 +1,7 @@
 import { computed, inject, type Signal, signal } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
+import { normalizeDateLocale } from '@iptvnator/pipes/date-format';
 import {
     PORTAL_PLAYBACK_POSITIONS,
     type PortalCatalogCardActions,
@@ -20,9 +21,12 @@ import {
 import { DownloadsService } from '@iptvnator/services';
 import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
 import {
+    accountTitlesToldApart,
     phoneSaysCopied,
+    titleDisplay,
     type XtreamVodDetails,
 } from '@iptvnator/shared/interfaces';
+import { createXtreamCatalogCountryScope } from './xtream-catalog-country-scope';
 
 /** The film page's toasts: 5 s for « vu » (its toggle), 3 s for the link. */
 const WATCHED_TOAST_MS = 5000;
@@ -89,6 +93,24 @@ export function createXtreamCardActions(
             store.positionsPlaylistId() === playlistId
         );
     });
+
+    /**
+     * The name the card wears (`gridCardLabels`): « FR - Cat Cam (2026) » is
+     * « Cat Cam (2026) » under its poster, so in the toast too. The account's
+     * set is the one its cards read already.
+     */
+    const countryScope = createXtreamCatalogCountryScope(contentType, store);
+    const cardNameOf = (item: Record<string, unknown>): string => {
+        const title = hiddenTitleNameOf(item);
+        const account = countryScope();
+        const countries = account && {
+            apart: accountTitlesToldApart(account),
+            language: normalizeDateLocale(
+                translate.currentLang || translate.defaultLang
+            ),
+        };
+        return titleDisplay(title, countries).cardName || title;
+    };
 
     // One shared toggle, pointed at the card asked for before each write.
     const target = signal<PointedCard | null>(null);
@@ -196,7 +218,7 @@ export function createXtreamCardActions(
             if (!supported() || id === null || !playlistId) return false;
             // The card being written keeps its name and its row.
             if (watched.busy()) return false;
-            target.set({ playlistId, id, name: hiddenTitleNameOf(item) });
+            target.set({ playlistId, id, name: cardNameOf(item) });
             return watched.toggle({
                 playlistId,
                 contentXtreamId: id,
