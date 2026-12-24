@@ -10,6 +10,7 @@ import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import {
     getPortalPlaybackProgressPercent,
     PORTAL_WATCHED_PROGRESS_PERCENT,
+    stampPlaybackPositionNow,
 } from '@iptvnator/portal/shared/util/tokens';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import {
@@ -200,8 +201,37 @@ export function withPlaybackPositions() {
                     // No episode changes: the series keep their rows.
                     patchState(store, { playbackPositions: positions });
                 },
+                /**
+                 * An episode's row as the player leaves it, on its own
+                 * playlist: the next sheet of its series opens on it, not on
+                 * the episode before (5-FICHE-SERIE-JOUE-ICI-REPRENDRE-TARD-F3).
+                 * Dated, or it would rank as the oldest. Nothing is written
+                 * here: the next read has the last word.
+                 */
+                showEpisodePosition(row: PlaybackPositionData): void {
+                    if (
+                        row.contentType === 'episode' &&
+                        store.positionsPlaylistId() === row.playlistId
+                    )
+                        publishPosition(stampPlaybackPositionNow(row));
+                },
                 hasSeriesProgress(id: number): boolean {
                     return (store.seriesPositions().get(id)?.length ?? 0) > 0;
+                },
+                /**
+                 * A series' rows held in memory, for its sheet's first image
+                 * (5-FICHE-SERIE-PROGRESSION-DES-LA-1RE-IMAGE-F4); undefined
+                 * while this playlist's are not read. The sheet's own read
+                 * has the last word.
+                 */
+                seriesRowsKnown(
+                    playlistId: string,
+                    seriesId: number
+                ): readonly PlaybackPositionData[] | undefined {
+                    return store.positionsPlaylistId() === playlistId &&
+                        positionsKnown(store.positionsLoadState())
+                        ? (store.seriesPositions().get(seriesId) ?? [])
+                        : undefined;
                 },
                 /**
                  * A series' stored positions, for what is asked ahead of its
@@ -235,9 +265,11 @@ export function withPlaybackPositions() {
                     const owner = captureOwner(playlistId);
                     await dataSource.savePlaybackPosition(playlistId, data);
                     if (owns(playlistId, owner)) {
+                        // Dated as the storage does: the newest, not the oldest.
+                        const row = stampPlaybackPositionNow(data);
                         // Only confirmed storage writes may overlay a batch read.
-                        pendingWrites?.set(positionKey(data), data);
-                        publishPosition(data);
+                        pendingWrites?.set(positionKey(row), row);
+                        publishPosition(row);
                     }
                 },
             };

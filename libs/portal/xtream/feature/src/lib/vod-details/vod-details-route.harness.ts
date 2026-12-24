@@ -216,6 +216,7 @@ export async function configureVodDetailsRouteTestBed(
                     positionsPlaylistId: signal(null),
                     positionsLoadState: signal('idle'),
                     playbackPositions: signal(new Map()),
+                    showFilmPosition: jest.fn(),
                 },
             },
             {

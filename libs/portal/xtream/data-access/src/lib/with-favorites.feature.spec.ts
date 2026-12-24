@@ -322,6 +322,7 @@ describe('withFavorites', () => {
                 playlistId: 'p1',
                 type: 'movie',
                 ids: new Set(ids),
+                gone: new Set(),
             });
 
         beforeEach(() => {

@@ -37,6 +37,7 @@ import {
     isSunkLiveCategoryName,
     mostlySunkLiveCategoryIds,
     sinkStreamingPlatforms,
+    type XtreamCategoryFromDb,
 } from '@iptvnator/portal/xtream/data-access';
 import { injectTranslationTick } from '@iptvnator/services';
 import {
@@ -253,9 +254,15 @@ export class WorkspaceContextPanelComponent {
                   : 'series';
         return { key: `${playlistId}\n${type}`, playlistId, type };
     });
-    private readonly xtreamCategoryTotal = signal<{
+    /**
+     * What it gave: the button counts them, and the manage dialog opens on
+     * them (5-CATEGORIES-OUVRE-SUR-LA-LISTE-DEJA-LUE-F3) while the column
+     * still shows the list they were read with, `shown`.
+     */
+    private readonly xtreamEveryCategory = signal<{
         readonly key: string;
-        readonly total: number;
+        readonly categories: readonly XtreamCategoryFromDb[];
+        readonly shown: readonly XtreamCategoryLike[] | null;
     } | null>(null);
     /**
      * The old « Catégories (N) » (C69 A, Hugo 18 Nov 2026 at 14:00;
@@ -265,14 +272,14 @@ export class WorkspaceContextPanelComponent {
      */
     readonly xtreamShownCategoryCount = computed(() => {
         const request = this.xtreamCategoryTotalRequest();
-        const total = this.xtreamCategoryTotal();
-        if (!request || total?.key !== request.key) {
+        const every = this.xtreamEveryCategory();
+        if (!request || every?.key !== request.key) {
             return null;
         }
         const shown = this.xtreamCategories().filter(
             (category) => !this.isAllCategory(category)
         ).length;
-        return total.total > shown ? shown : null;
+        return every.categories.length > shown ? shown : null;
     });
     readonly xtreamStatusText = computed(() => {
         this.languageTick();
@@ -554,7 +561,7 @@ export class WorkspaceContextPanelComponent {
         // one; the button lights a turn later.
         effect((onCleanup) => {
             const request = this.xtreamCategoryTotalRequest();
-            this.xtreamCategories();
+            const shown = this.xtreamCategories();
             const dataSource = this.xtreamDataSource;
             if (
                 !request ||
@@ -569,11 +576,12 @@ export class WorkspaceContextPanelComponent {
                 dataSource
                     .getAllCategories(request.playlistId, request.type)
                     .then(
-                        (every) => {
+                        (categories) => {
                             if (current) {
-                                this.xtreamCategoryTotal.set({
+                                this.xtreamEveryCategory.set({
                                     key: request.key,
-                                    total: every.length,
+                                    categories,
+                                    shown,
                                 });
                             }
                         },
@@ -641,6 +649,27 @@ export class WorkspaceContextPanelComponent {
             (module) => module.CategoryManagementDialogComponent
         );
 
+    /** What the manage dialog draws at once; null, and it reads first. */
+    private knownXtreamCategories() {
+        const every = this.xtreamEveryCategory();
+        const shown = this.xtreamCategories();
+        if (
+            !every ||
+            every.shown !== shown ||
+            every.key !== this.xtreamCategoryTotalRequest()?.key
+        ) {
+            return null;
+        }
+        return {
+            categories: every.categories,
+            shown: new Set(
+                shown.map((category) =>
+                    Number(category.category_id ?? category.id)
+                )
+            ),
+        };
+    }
+
     async openManageCategories(): Promise<void> {
         if (!this.canManageXtreamCategories()) {
             return;
@@ -671,6 +700,7 @@ export class WorkspaceContextPanelComponent {
                 playlistId: context.playlistId,
                 contentType,
                 itemCounts: this.xtreamStore.getCategoryItemCounts(),
+                known: this.knownXtreamCategories(),
             },
             // The old `.modalBox` (films.md § 5.5).
             width: '480px',
@@ -683,6 +713,10 @@ export class WorkspaceContextPanelComponent {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe((result) => {
                 if (result) {
+                    // Saved: the list kept is the one before.
+                    this.xtreamEveryCategory.update(
+                        (every) => every && { ...every, shown: null }
+                    );
                     this.xtreamStore.reloadCategories();
                 }
             });

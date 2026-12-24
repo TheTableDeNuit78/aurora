@@ -57,6 +57,19 @@ module.exports = [
         vu: ETOILE_D_UN_FILM,
     },
     { prepare: 'films-par-date' },
+    // 69 (la 3, 24 déc. 2026, 5-DIRECT-ETOILES-RETOUR-VIDES-F3) : revenir sur Direct jusqu'à « · 4 dans tes favoris » : avant elle, il arrivait après
+    // le reste de la ligne, comme les étoiles de la liste des chaînes. La copie du profil a des chaînes en favori.
+    { va: onglet('live'), jusqua: T('live-page-favorites') },
+    {
+        va: onglet('movies'),
+        jusqua: 'app-grid-list mat-card[data-poster-flight]',
+    },
+    {
+        geste: 'direct-retour-compte-favoris',
+        ligne: 69,
+        sur: onglet('live'),
+        vu: T('live-page-favorites'),
+    },
 
     // 63 (la 3, 24 déc. 2026, 5-RECHERCHE-TELE-ET-PERSONNE-TARD-F3) : d'un mot tapé au bouton « À la télé », sous des titres trouvés. La copie n'a
     // aucun guide : une émission de ce nom y est posée. Avant elle, 300 ms sans rien faire après les titres ; la photo de l'acteur attend pareil.

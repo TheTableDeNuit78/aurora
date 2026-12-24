@@ -32,6 +32,7 @@ const BENCHES = {
     'card-titles-speed.sh': 'noms',
     'phone-page-speed.sh': 'ouverture',
     'engine-speed.sh': 'moteur',
+    'base-speed.sh': 'base',
 };
 const SIX_PASSES = Array(6).fill('passage');
 const THREE_PASSES = Array(3).fill('passage-series');
@@ -60,6 +61,7 @@ const EVERYTHING = [
     ...SCROLLED,
     'noms',
     'moteur',
+    'base',
     'ouverture',
 ];
 
@@ -71,6 +73,7 @@ const CEILINGS = [
     'lecteur-ceilings-f5.json',
     'chaine-ceilings-f5.json',
     'engine-ceilings-f5.json',
+    'base-ceilings-f6.json',
     'defile-ceilings-f3.json',
     'refresh-click-ceilings-f3.json',
     'background-click-ceilings-f3.json',
@@ -179,6 +182,8 @@ test('the code of a part that fell comes out, alone or among all', () => {
     assert.equal(run([], { ouverture: 1 }).code, 1);
     assert.equal(run(['--parties=ouverture'], { ouverture: 3 }).code, 3);
     assert.equal(run([], { moteur: 1 }).code, 1);
+    assert.equal(run([], { base: 1 }).code, 1);
+    assert.equal(run(['--parties=base'], { base: 3 }).code, 3);
     assert.equal(run([], { 'juge-lecteur': 1 }).code, 1);
     assert.equal(run(['--parties=lecteur'], { 'passages-lecteur': 1 }).code, 4);
     assert.equal(run(['--parties=ecrans'], { passage: 6 }).code, 4);
@@ -192,6 +197,7 @@ test('a part without its ceilings says so, measures nothing and holds no other p
         'noms',
         'lecteur',
         'moteur',
+        'base',
         'defile',
         'ouverture',
     ]) {

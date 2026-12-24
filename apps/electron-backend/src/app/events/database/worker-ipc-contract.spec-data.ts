@@ -5,6 +5,8 @@ type WorkerIpcContractCase = {
     args: unknown[];
     payload: unknown;
     forwardsEvents?: boolean;
+    /** Answered by a worker of its own, never by the app's. */
+    ownWorker?: boolean;
 };
 
 export const playlistId = 'playlist-1';
@@ -536,6 +538,7 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         operation: 'DB_GET_TMDB_CARD_TITLE_CANDIDATES',
         args: ['fr-FR', 200],
         payload: { language: 'fr-FR', limit: 200 },
+        ownWorker: true,
     },
     {
         operation: 'DB_SET_TMDB_CARD_TITLES',
