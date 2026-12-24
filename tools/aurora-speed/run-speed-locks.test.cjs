@@ -318,6 +318,7 @@ test("the other suites of window 1's gestures, and the pages: each its own suite
         'gestes-2': ['gestes-2-ceilings-f1.json', 'gestes-suite-2'],
         'gestes-3': ['gestes-3-ceilings-f1.json', 'gestes-suite-3-seme'],
         'gestes-4': ['gestes-4-ceilings-f1.json', 'gestes-suite-4-f1'],
+        'gestes-5': ['gestes-5-ceilings-f1.json', 'gestes-suite-5-f1-seme'],
         pages: ['pages-ceilings-f2.json', 'pages'],
     };
     for (const [part, [file, probe]] of Object.entries(parts)) {
@@ -358,7 +359,7 @@ test("the other suites of window 1's gestures, and the pages: each its own suite
 
 test("every suite of the gestures' probe loads from this folder, each with its own gestures", () => {
     const seen = new Set();
-    for (const suite of ['', '2', '3', '4-f1']) {
+    for (const suite of ['', '2', '3', '4-f1', '5-f1']) {
         const r = spawnSync(
             process.execPath,
             [path.join(__dirname, 'measure-gestes.cjs'), '--liste'],
@@ -376,7 +377,39 @@ test("every suite of the gestures' probe loads from this folder, each with its o
         assert.equal(seen.has(own.join()), false, `suite ${suite}`);
         seen.add(own.join());
     }
-    assert.equal(typeof require('./gestes-semer.cjs').preparer, 'function');
+    const { preparer, DANS_LA_PAGE } = require('./gestes-semer.cjs');
+    assert.equal(typeof preparer, 'function');
+    // The 5th suite: each of its preparations exists, and a suggestion of the Favorites is only touched when it is a film seen — a channel would play
+    const prepared = require('./gestes-suite-5.cjs').filter((e) => e.prepare);
+    assert.ok(prepared.length > 0);
+    for (const e of prepared)
+        assert.ok(Object.hasOwn(DANS_LA_PAGE, e.prepare), e.prepare);
+    const named = (name) => ({ dataset: {}, getAttribute: () => name });
+    const marked = (seen, suggested) => {
+        const found = suggested.map(named);
+        const lists = {
+            'app-content-card .content-card__activation': seen.map(named),
+            '.fav-suggestions__item': found,
+        };
+        globalThis.window = {};
+        globalThis.document = { querySelectorAll: (s) => lists[s] };
+        try {
+            DANS_LA_PAGE['noms-des-films']();
+            DANS_LA_PAGE['suggestion-d-un-film']();
+        } finally {
+            delete globalThis.window;
+            delete globalThis.document;
+        }
+        return found.map((e) => e.dataset.mesure);
+    };
+    assert.deepEqual(marked(['Titanic'], ['TF1', 'Titanic']), [
+        undefined,
+        'film',
+    ]);
+    assert.deepEqual(marked(['Titanic'], ['TF1', 'Arte']), [
+        undefined,
+        undefined,
+    ]);
     // Kept in tools/, the probe looks for the pass's copy of the profile in the main folder, like pass.sh; none there: refused, nothing opened
     const { mainFolder } = require('./main-folder.cjs');
     const lost = spawnSync(
