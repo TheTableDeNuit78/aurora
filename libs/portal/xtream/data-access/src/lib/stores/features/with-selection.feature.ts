@@ -600,6 +600,7 @@ export function withSelection() {
             setCategorySearchTerm(term: string): void {
                 if (store.categorySearchTerm() === term) return;
 
+                store.liveLines().searchFor(term);
                 patchState(store, {
                     categorySearchTerm: term,
                     visibleCount: CATALOG_INITIAL_WINDOW,

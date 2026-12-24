@@ -1,0 +1,14 @@
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts
+index 43dc318..eab2195 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts
+@@ -202,9 +202,6 @@ export function placeListByChannel(list: {
+             }
+             const standAt = (row: number): void => {
+                 viewport.scrollToOffset(row * rowHeight);
+-                // As many rows as before: the CDK would wait for the scroll
+-                // to be told, an empty list meanwhile.
+-                viewport.checkViewportSize();
+             };
+             standAt(0);
+             if (first === 0) return;

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts
+index 43dc318..a988091 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts
+@@ -179,7 +179,7 @@ export function placeListByChannel(list: {
+         viewport: CdkVirtualScrollViewport;
+     } | null = null;
+     effect(() => {
+-        const category = list.category();
++        const category: unknown = list.channels();
+         const viewport = list.viewport();
+         if (!viewport) return;
+         const before = listedIn;

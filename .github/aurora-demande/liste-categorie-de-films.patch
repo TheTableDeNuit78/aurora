@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+index e7c556b..c5917e2 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+@@ -344,7 +344,7 @@ export class PortalChannelsListComponent implements OnDestroy {
+             viewport: this.viewport,
+             pane: this.pane,
+             channels: this.filteredChannels,
+-            category: computed(() => this.listed().category),
++            category: computed(() => this.xtreamStore.selectedCategoryId()),
+             revealRequest: this.revealRequest,
+             rowHeight: () => this.channelItemSize,
+         });

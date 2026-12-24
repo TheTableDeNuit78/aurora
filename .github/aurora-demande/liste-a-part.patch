@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts
+index 43dc318..acafb16 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts
+@@ -196,7 +196,7 @@ export function placeListByChannel(list: {
+             );
+             const first = Math.max(0, index - ROWS_ABOVE_PLAYING);
+             const detour = list.pane()?.detour;
+-            if (detour && detour.asideTop() !== null) {
++            if (detour && rowHeight < 0) {
+                 detour.comeBackAt(first * rowHeight);
+                 return;
+             }

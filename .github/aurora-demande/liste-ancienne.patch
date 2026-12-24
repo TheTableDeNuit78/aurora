@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts
+index 43dc318..2cede5f 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts
+@@ -185,7 +185,7 @@ export function placeListByChannel(list: {
+         const before = listedIn;
+         listedIn = { category, viewport };
+         // Just born, it opens beside the channel above.
+-        if (before?.viewport !== viewport || before.category === category)
++        if (before?.viewport !== viewport || before.category !== undefined)
+             return;
+         untracked(() => {
+             const channels = list.channels();

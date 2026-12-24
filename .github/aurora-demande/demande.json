@@ -1,47 +1,114 @@
 {
- "source": "f74680938162666d0b3c91e129f03aada9472a8e",
+ "source": "990c7250a906e9faadafc4a96ecfbec1794cd317",
  "lots": [
   "commit",
-  "vitrine.json"
+  "liste.json",
+  "liste-e2e.json"
  ],
- "base": "e9807074e5347af97652c5a941ba3f2038f1a715",
+ "base": "a76ffa3d659fed93d3e3c02b62a64ba2019556df",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-back.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "captures": "apres",
+   "images": [
+    "liste-chaines-autre-categorie.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": true
+  }
+ ],
+ "fausses": [
+  {
+   "id": "liste-ecran",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-back.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "captures": "avant",
+   "images": [
+    "liste-chaines-autre-categorie.png"
+   ],
+   "nom": "une autre catégorie s’ouvre là où était la précédente",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-back.e2e.ts",
+    "de": 175,
+    "a": 176
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "apps/xtream-mock-server/src/app/server.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "vitrine-code-oublie",
+    "id": "liste-ancienne",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
     ],
-    "tombe": "the other suites of window 1's gestures",
+    "tombe": "comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini; another category opens at its top, or beside the channel that plays",
     "dit": ""
    },
    {
-    "id": "vitrine-saut-pas-compte",
+    "id": "liste-toujours-en-haut",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
     ],
-    "tombe": "Movies' big picture",
+    "tombe": "comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini; another category opens at its top, or beside the channel that plays",
     "dit": ""
    },
    {
-    "id": "vitrine-refaite-pas-vue",
+    "id": "liste-suit-les-chaines",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
     ],
-    "tombe": "Movies' big picture",
+    "tombe": "comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini; another category opens at its top, or beside the channel that plays",
+    "dit": ""
+   },
+   {
+    "id": "liste-milieu-dessine",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini; another category opens at its top, or beside the channel that plays",
+    "dit": ""
+   },
+   {
+    "id": "liste-a-part",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini; another category opens at its top, or beside the channel that plays",
+    "dit": ""
+   },
+   {
+    "id": "liste-categorie-de-films",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini; another category opens at its top, or beside the channel that plays",
     "dit": ""
    }
   ],
   "formes": [
-   "tools/aurora-speed/measure-vitrine.cjs",
-   "tools/aurora-speed/run-speed-locks.sh",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "apps/electron-backend-e2e/src/aurora-live-back.e2e.ts",
+   "apps/xtream-mock-server/src/app/aurora-scenarios.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-place.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts"
   ]
  }
 }
