@@ -80,6 +80,16 @@ export interface DownloadTask {
     reopen?: () => void;
 }
 
+/** The database wrote no row: it is gone, or no longer in the state asked. */
+export function hasNoChanges(result: unknown): boolean {
+    return (
+        typeof result === 'object' &&
+        result !== null &&
+        'changes' in result &&
+        (result as { changes: number }).changes === 0
+    );
+}
+
 export function requestDownloadCancellation(task: DownloadTask): boolean {
     if (task.catchupCommitStarted) return false;
     task.cancelRequested = true;

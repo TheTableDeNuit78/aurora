@@ -65,10 +65,6 @@ abstract class PhonePart {
     void onStop() {
     }
 
-    /** Aurora has the keys, or something over it took them: a window of ours or of Android's, the lock screen. */
-    void onFocus(boolean on) {
-    }
-
     /** Leaving by Android's Home or the recent apps, just before the app is covered. */
     void onUserLeaveHint() {
     }

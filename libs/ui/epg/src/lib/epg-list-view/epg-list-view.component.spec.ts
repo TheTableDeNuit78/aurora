@@ -171,6 +171,26 @@ describe('EpgListViewComponent', () => {
         }
     });
 
+    // 5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5: this PC's guide, then the provider's.
+    it('keeps the day chosen when another guide comes for the same channel', () => {
+        const guide = (title: string) => [
+            programAt(-1, 120, title),
+            programAt(1440, 60, `${title} tomorrow`),
+        ];
+        setInputs({ programs: guide('A'), archiveContextKey: 'one' });
+        fixture.detectChanges();
+        component.stepDay('next');
+        fixture.detectChanges();
+
+        setInputs({ programs: [...guide('B'), programAt(1500, 60)] });
+        fixture.detectChanges();
+        expect(component.isViewToday()).toBe(false);
+
+        setInputs({ programs: guide('C'), archiveContextKey: 'two' });
+        fixture.detectChanges();
+        expect(component.isViewToday()).toBe(true);
+    });
+
     // 5-GUIDE-DEFILE-SANS-REVERIFIER-F7: heard in the template, each step of
     // the scroll checked the guide and every component above it.
     it('checks nothing while its list scrolls, until the strip changes', async () => {

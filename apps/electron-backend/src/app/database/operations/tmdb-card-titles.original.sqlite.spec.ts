@@ -201,6 +201,8 @@ describe('how the searches’ names are read', () => {
         batch: string[];
         after: Record<string, string[]>;
         order: string[];
+        named: string[];
+        namedRead: string[];
     }
     let out: Run;
 
@@ -239,6 +241,15 @@ describe('how the searches’ names are read', () => {
         out.after = {};
         for (const term of ['le premier', 'tout premier', 'first', 'alpha one', 'second', 'renard']) out.after[term] = await keys(term);
         out.order = await keys('le');
+        // 5-RECHERCHE-NOMS-FRANCAIS-TOUS-LES-TITRES-F6: two titles of the account, searched by that name.
+        await titles.setTmdbCardTitles(watched, 'fr-FR', [
+            { title: FIGURES, type: 'movie', tmdbId: 5, name: 'Un zèbre', original: null },
+            { title: COLLAR, type: 'series', tmdbId: 6, name: 'Le zèbre bleu', original: null },
+        ]);
+        sent.length = 0;
+        out.named = (await content.searchContent(watched, 'synthetic-x', 'zebre', ['movie', 'series'])).map(({ title }) => title).sort();
+        out.namedRead = sent.filter(([query]) => query.includes('"title" in ('))
+            .flatMap(([query, params]) => sqlite.prepare('EXPLAIN QUERY PLAN ' + query).all(...params)).map((step) => step.detail);
         console.log(JSON.stringify(out));
         sqlite.close();
     `);
@@ -277,6 +288,19 @@ describe('how the searches’ names are read', () => {
         });
         // As the table holds them, as a whole read gives them.
         expect(out.order).toEqual(['Zorro', 'Alpha', 'Omega', 'Beta']);
+    });
+
+    it('4. a search reads the rows they name by their titles, not every one of their types', () => {
+        expect(out.named).toEqual([
+            'FR - FBI : Duo très spécial',
+            "FR - Les Figures de l'ombre (2016)",
+        ]);
+        expect(out.namedRead).toContain(
+            'SEARCH content USING COVERING INDEX idx_content_title (title=?)'
+        );
+        expect(
+            out.namedRead.filter((step) => step.endsWith('(type=?)'))
+        ).toEqual([]);
     });
 });
 

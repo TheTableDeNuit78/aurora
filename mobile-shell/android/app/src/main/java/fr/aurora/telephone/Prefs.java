@@ -13,8 +13,6 @@ public class Prefs {
     public static final String KEY_DEBUG = "webDebug";
     public static final String KEY_SMALL_WINDOW = "smallWindowAuto";
     public static final String KEY_NEXT_APP_OFFER = "nextAppOffer";
-    public static final String KEY_WIFI_ONLY = "wifiOnly";
-    public static final String KEY_LOCK_EXPLAINED = "lockExplained";
 
     private final SharedPreferences prefs;
 
@@ -63,15 +61,6 @@ public class Prefs {
         prefs.edit().putBoolean(KEY_SMALL_WINDOW, value).apply();
     }
 
-    /** What is heavy and can wait does, on a network paid by the gigabyte (PhoneNetwork.heavyWaits). */
-    public boolean wifiOnly() {
-        return prefs.getBoolean(KEY_WIFI_ONLY, true);
-    }
-
-    public void setWifiOnly(boolean value) {
-        prefs.edit().putBoolean(KEY_WIFI_ONLY, value).apply();
-    }
-
     /** When a newer app may be offered again (the clock of the phone, in ms); 0: at once. */
     public long nextAppOffer() {
         return prefs.getLong(KEY_NEXT_APP_OFFER, 0);
@@ -81,19 +70,9 @@ public class Prefs {
         prefs.edit().putLong(KEY_NEXT_APP_OFFER, when).apply();
     }
 
-    /** The way to a lock without Android's question was shown once: « L'app » has it from then on. */
-    public boolean lockExplained() {
-        return prefs.getBoolean(KEY_LOCK_EXPLAINED, false);
-    }
-
-    public void setLockExplained() {
-        prefs.edit().putBoolean(KEY_LOCK_EXPLAINED, true).apply();
-    }
-
     /** « Effacer les données »: as on the first day, but for the port, which is no setting. */
     public void reset() {
-        prefs.edit().remove(KEY_PROMPT_ON_ERROR).remove(KEY_EXTERNAL_PLAYER).remove(KEY_SMALL_WINDOW)
-            .remove(KEY_WIFI_ONLY).remove(KEY_DEBUG).remove(KEY_LOCK_EXPLAINED).apply();
+        prefs.edit().remove(KEY_PROMPT_ON_ERROR).remove(KEY_EXTERNAL_PLAYER).remove(KEY_SMALL_WINDOW).remove(KEY_DEBUG).apply();
     }
 
     /** Remote debugging of the WebView (chrome://inspect over ADB). */

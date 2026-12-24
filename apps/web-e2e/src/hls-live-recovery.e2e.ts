@@ -411,9 +411,10 @@ test('@web a live channel whose playlist is refused: for a few seconds while it 
 
 /**
  * 5-DIRECT-IMAGE-AVANT-LE-MORCEAU-ENTIER-F5: a channel whose first piece stops
- * halfway until `sendTheRest` is called. Five pieces of six seconds, said to be
- * of seven at most: hls.js would start 21 s before the end, inside piece 1; the
- * nearest start is that of piece 2.
+ * halfway until `sendTheRest` is called. Eight pieces of six seconds: hls.js
+ * would start where the list says, 20 s before the end, inside piece 4; the
+ * nearest start is that of piece 5. At 30 s, it is further than the two pieces
+ * hls.js would jump by itself to reach the first picture.
  */
 async function serveHalvedChannel() {
     const pieces: string[] = [];
@@ -426,9 +427,10 @@ async function serveHalvedChannel() {
     const list = [
         '#EXTM3U',
         '#EXT-X-VERSION:3',
-        `#EXT-X-TARGETDURATION:${SEGMENT_SECONDS + 1}`,
+        `#EXT-X-TARGETDURATION:${SEGMENT_SECONDS}`,
+        '#EXT-X-SERVER-CONTROL:HOLD-BACK=20.0',
         '#EXT-X-MEDIA-SEQUENCE:0',
-        ...[0, 1, 2, 3, 4].flatMap((index) => [
+        ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap((index) => [
             '#EXT-X-DISCONTINUITY',
             `#EXTINF:${SEGMENT_SECONDS}.0,`,
             `segment-${index}.ts`,
@@ -478,30 +480,46 @@ test('@web a channel shows its first picture before its first piece is all there
 }) => {
     test.setTimeout(120_000);
     const channel = await serveHalvedChannel();
+    // A video slow to open: the list always comes first. hls.js's player of
+    // adverts then starts the channel again, in piece 4.
+    await page.addInitScript(() => {
+        const listen = MediaSource.prototype.addEventListener;
+        MediaSource.prototype.addEventListener = function (
+            this: MediaSource,
+            type: string,
+            listener: EventListener,
+            options?: AddEventListenerOptions
+        ) {
+            const later: EventListener = (event) =>
+                void setTimeout(() => listener(event), 500);
+            const heard = type === 'sourceopen' ? later : listener;
+            listen.call(this, type, heard, options);
+        };
+    });
     try {
         const video = await startChannel(page, channel.url);
         // Half a piece came, nothing more will: its pictures play already,
         // from where the channel starts.
         await expect
             .poll(() => currentTime(video), { timeout: 30_000 })
-            .toBeGreaterThan(2 * SEGMENT_SECONDS + 0.5);
+            .toBeGreaterThan(5 * SEGMENT_SECONDS + 0.5);
         expect(
             await video.evaluate(
                 (v: HTMLVideoElement) =>
                     v.getVideoPlaybackQuality().totalVideoFrames
             )
         ).toBeGreaterThan(0);
-        expect(channel.pieces).toEqual(['segment-2.ts']);
+        expect(channel.pieces).toEqual(['segment-5.ts']);
 
         // The rest of it, then the next piece: no jump back, no piece asked
         // again, no failure panel.
         channel.sendTheRest();
         await expect
             .poll(() => currentTime(video), { timeout: 30_000 })
-            .toBeGreaterThan(3 * SEGMENT_SECONDS + 1);
+            .toBeGreaterThan(6 * SEGMENT_SECONDS + 1);
         expect(channel.pieces.slice(0, 2)).toEqual([
-            'segment-2.ts',
-            'segment-3.ts',
+            'segment-5.ts',
+            'segment-6.ts',
         ]);
         expect(await counters(page)).toMatchObject({
             failurePanelSeen: false,

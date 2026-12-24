@@ -3,6 +3,9 @@
 //   node lecteur-serveur.cjs --films          fabrique les films une fois (~1 min) dans .aurora/gestes-lecteur (~200 Mo)
 //   node lecteur-serveur.cjs <port>           sert, jusqu'à ce qu'on l'arrête ; « prêt » quand il écoute
 // Le film : 5 min, 1080p, 25 images/s, ~4 Mb/s, deux sons AAC (français 440 Hz, anglais 880 Hz). Le même en HLS, 2 min, deux qualités (1080 et 480).
+// Une série aussi (la 2, 24 déc. 2026, measure-fiches-rouvertes.cjs) : trois saisons de 300 épisodes, chacun joue le même film.
+// Muet à la demande (la 2, 24 déc. 2026) : /mesure?muet=<ms>, et la 1re demande de chaque fiche attend ce temps, les suivantes non ; « tues » les
+// compte. Le vrai fournisseur fait pareil par moments (8 demandes sur 160 à plus d'une seconde, la même redemandée répond aussitôt).
 // Jamais une adresse écrite dans la sortie : celles de l'app portent le nom et le mot de passe du compte.
 'use strict';
 const fs = require('node:fs');
@@ -17,6 +20,8 @@ const FILM = path.join(DOSSIER, 'film.mp4');
 const HLS = path.join(DOSSIER, 'hls');
 const SECONDES = 300;
 const SECONDES_HLS = 120;
+const SAISONS = 3;
+const EPISODES = 300;
 const TYPES = {
     '.mp4': 'video/mp4',
     '.m3u8': 'application/vnd.apple.mpegurl',
@@ -49,7 +54,7 @@ function repondre(action, id, extension, maintenant = Date.now()) {
     const nom =
         extension === 'm3u8'
             ? 'Film de mesure en deux qualités'
-            : 'Film de mesure';
+            : `Film de mesure ${id}`;
     const duree = extension === 'm3u8' ? SECONDES_HLS : SECONDES;
     return {
         info: {
@@ -77,10 +82,67 @@ function repondre(action, id, extension, maintenant = Date.now()) {
     };
 }
 
+const rangs = (n) => Array.from({ length: n }, (_, i) => i + 1);
+
+/** Une longue série, servie par ce banc seul : chaine-serveur.cjs et defile-serveur.cjs reprennent `repondre`, et n'en ont aucune. */
+function serie(id) {
+    const episode = (saison) => (n) => ({
+        id: String(Number(id) * 10000 + saison * 1000 + n),
+        episode_num: n,
+        title: `Épisode ${n} de la saison ${saison}`,
+        container_extension: 'mp4',
+        info: {
+            duration_secs: SECONDES,
+            duration: '00:05:00',
+            plot: '',
+            movie_image: '',
+        },
+        custom_sid: '',
+        added: '1700000000',
+        season: saison,
+        direct_source: '',
+    });
+    return {
+        seasons: rangs(SAISONS).map((s) => ({
+            id: s,
+            season_number: s,
+            name: `Saison ${s}`,
+            episode_count: EPISODES,
+            air_date: '',
+            overview: '',
+            cover: '',
+            cover_big: '',
+        })),
+        info: {
+            name: `Série de mesure ${id}`,
+            cover: '',
+            plot: 'Une série fabriquée sur ce PC pour mesurer la lecture.',
+            cast: '',
+            director: '',
+            genre: '',
+            // Aucune année inventée : l'app cherche le titre avec elle ; autre que celle de la base, rien n'entre dans « Reprendre ».
+            releaseDate: '',
+            last_modified: '1700000000',
+            rating: '',
+            rating_5based: 0,
+            backdrop_path: [],
+            youtube_trailer: '',
+            episode_run_time: '5',
+            category_id: '1',
+        },
+        episodes: Object.fromEntries(
+            rangs(SAISONS).map((s) => [
+                String(s),
+                rangs(EPISODES).map(episode(s)),
+            ])
+        ),
+    };
+}
+
 /** Le fichier d'une adresse de film, ou null. L'app demande <numéro>.mp4 ou <numéro>.m3u8 ; hls.js, les listes et les morceaux à côté. */
 function fichierDe(chemin) {
     const nom = path.posix.basename(chemin);
-    if (!/^\/movie\//.test(chemin)) return null;
+    if (!/^\/(movie|series)\//.test(chemin)) return null;
     if (/^\d+\.mp4$/.test(nom)) return FILM;
     if (/^\d+\.m3u8$/.test(nom)) return path.join(HLS, 'master.m3u8');
     return /^v[01](_\d{3}\.ts|\.m3u8)$/.test(nom) ? path.join(HLS, nom) : null;
@@ -102,7 +164,10 @@ function servir(port) {
         films: 0,
         pannes: 0,
         inconnus: 0,
+        muet: 0,
+        tues: 0,
     };
+    const demandees = new Set();
     const serveur = http.createServer((q, r) => {
         const u = new URL(q.url, 'http://127.0.0.1');
         const tete = {
@@ -122,16 +187,31 @@ function servir(port) {
         if (u.pathname === '/mesure') {
             if (['mp4', 'm3u8'].includes(u.searchParams.get('extension')))
                 etat.extension = u.searchParams.get('extension');
+            if (u.searchParams.has('muet')) {
+                etat.muet = Number(u.searchParams.get('muet'));
+                demandees.clear();
+            }
             return json(200, etat);
         }
         if (u.pathname === '/player_api.php') {
             const action = u.searchParams.get('action');
-            const o = repondre(
-                action,
-                u.searchParams.get('vod_id'),
-                etat.extension
-            );
-            if (action === 'get_vod_info') etat.fiches++;
+            const o =
+                action === 'get_series_info'
+                    ? serie(u.searchParams.get('series_id'))
+                    : repondre(
+                          action,
+                          u.searchParams.get('vod_id'),
+                          etat.extension
+                      );
+            if (/^get_(vod|series)_info$/.test(action ?? '')) {
+                etat.fiches++;
+                if (etat.muet && !demandees.has(u.search)) {
+                    demandees.add(u.search);
+                    etat.tues++;
+                    const reponse = setTimeout(() => json(200, o), etat.muet);
+                    return r.on('close', () => clearTimeout(reponse));
+                }
+            }
             if (!o) etat.pannes++;
             return o ? json(200, o) : json(503, {});
         }

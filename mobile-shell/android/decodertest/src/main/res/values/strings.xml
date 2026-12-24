@@ -19,45 +19,13 @@
     <string name="decodertest_malformed">Le fichier ne s’ouvre pas (%1$s).</string>
     <string name="decodertest_stopped">La lecture s’est arrêtée (%1$s).</string>
 
-    <string name="decodertest_start">Départ le %1$s à %2$s. Lu pendant %3$s.</string>
-    <string name="decodertest_left">Quitté à %1$s du film.</string>
     <string name="decodertest_picture">Image : %1$s, %2$d × %3$d%4$s, par %5$s (%6$s)</string>
     <string name="decodertest_bits">, %1$d bits</string>
     <string name="decodertest_sound">Son : %1$s, %2$d canaux, par %3$s (%4$s)</string>
     <string name="decodertest_first_picture">Première image en %1$d ms. Images montrées : %2$d, perdues : %3$d.</string>
-    <string name="decodertest_lost">Perdues de suite : %1$d au plus. Déplacements demandés : %2$d. L’heure du son a bougé %3$d fois (%4$d ms au plus), il a manqué %5$d fois.</string>
+    <string name="decodertest_lost">Perdues de suite : %1$d au plus. Sauts : %2$d. L’heure du son a bougé %3$d fois (%4$d ms au plus), il a manqué %5$d fois.</string>
     <string name="decodertest_cause">Cause : %1$s</string>
     <string name="decodertest_unknown">format inconnu</string>
-
-    <!-- Each skip: « 2:05 — », then one of these. -->
-    <string name="decodertest_no_skip">Rien n’a sauté.</string>
-    <string name="decodertest_skips">Ce qui a sauté, à l’heure du film :</string>
-    <string name="decodertest_more_skips">Et %1$d autres, pas écrits.</string>
-    <string name="decodertest_seconds">%1$s\u00a0s</string>
-    <string name="decodertest_minutes">%1$d\u00a0min %2$02d\u00a0s</string>
-    <string name="decodertest_lost_pictures">images perdues : %1$d</string>
-    <string name="decodertest_stayed">image figée %1$s</string>
-    <string name="decodertest_empty">le fichier n’a pas d’image pendant %1$s</string>
-    <string name="decodertest_leap">le film a sauté</string>
-    <string name="decodertest_sound_moved">l’heure du son a bougé de %1$s</string>
-    <string name="decodertest_sound_missing">le son a manqué %1$s</string>
-    <string name="decodertest_network">réseau : %1$s d’attente</string>
-    <string name="decodertest_player_waited">lecteur : %1$s d’attente, la suite était pourtant là</string>
-    <string name="decodertest_asked">déplacement demandé</string>
-    <string name="decodertest_return">écran quitté, retrouvé %1$s après</string>
-    <string name="decodertest_stopped_there">arrêt (%1$s)</string>
-    <string name="decodertest_times">%1$d fois</string>
-    <string name="decodertest_until">jusqu’à %1$s</string>
-    <string name="decodertest_setting_off">en démarrant</string>
-    <string name="decodertest_after">%1$s après %2$s</string>
-    <string name="decodertest_just_after">juste après %1$s</string>
-    <string name="decodertest_after_sound_moved">le son qui a bougé</string>
-    <string name="decodertest_after_sound_missing">le son qui a manqué</string>
-    <string name="decodertest_after_network">l’attente du réseau</string>
-    <string name="decodertest_after_player">l’attente du lecteur</string>
-    <string name="decodertest_after_asked">le déplacement</string>
-    <string name="decodertest_after_return">le retour</string>
-    <string name="decodertest_after_stop">l’arrêt</string>
 
     <string name="decodertest_pause">Pause</string>
     <string name="decodertest_play">Lire</string>
@@ -65,7 +33,6 @@
     <string name="decodertest_forward">+ 30 s</string>
     <string name="decodertest_other_sound">Autre son</string>
     <string name="decodertest_copy">Copier le relevé</string>
-    <string name="decodertest_before">Avant\n\n%1$s</string>
 
     <string name="decodertest_phone">Ce que ton téléphone sait lire (%1$s, Android %2$s)</string>
     <string name="decodertest_pictures">Les images</string>

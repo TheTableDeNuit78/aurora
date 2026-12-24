@@ -601,6 +601,10 @@ describe('DownloadQueueComponent', () => {
         const failed = createRow(8, 'failed');
         const opened: DownloadItem[] = [];
         const offline: DownloadItem[] = [];
+        const ahead: { item: DownloadItem; urgent: boolean }[] = [];
+        fixture.componentInstance.openAhead.subscribe((asked) =>
+            ahead.push(asked)
+        );
         fixture.componentInstance.openRequested.subscribe((item) =>
             opened.push(item)
         );
@@ -610,13 +614,26 @@ describe('DownloadQueueComponent', () => {
         render([], [done, missing, failed]);
 
         for (const id of [6, 7, 8]) {
-            row(id)
-                .querySelector<HTMLButtonElement>('[data-test-control="title"]')
-                ?.click();
+            const title = row(id).querySelector<HTMLButtonElement>(
+                '[data-test-control="title"]'
+            );
+            // The button goes down: the sheet is asked before the click.
+            title?.dispatchEvent(
+                Object.assign(new Event('pointerdown'), {
+                    button: 0,
+                    isPrimary: true,
+                    pointerType: 'mouse',
+                })
+            );
+            title?.click();
         }
 
         expect(offline).toEqual([done.item]);
         expect(opened).toEqual([missing.item, failed.item]);
+        expect(ahead).toEqual([
+            { item: missing.item, urgent: true },
+            { item: failed.item, urgent: true },
+        ]);
     });
 
     it('disables navigation, primary actions, overflow, and an open menu command while pending', async () => {
@@ -783,7 +800,21 @@ describe('DownloadQueueComponent', () => {
             }),
             sourceName: '   ',
         });
-        render([], [detailed, noSource]);
+        // Not started: the database says `null`, whatever the type says.
+        const notStarted = createRow(23, 'queued', {
+            item: createItem(23, 'queued', {
+                bytesDownloaded: 0,
+                totalBytes: null as unknown as undefined,
+            }),
+        });
+        render([notStarted], [detailed, noSource]);
+
+        expect(
+            row(23)
+                .querySelector('.download-queue__bytes')
+                ?.textContent?.replace(/\s+/g, ' ')
+                .trim()
+        ).toBe('0 B');
 
         expect(
             row(21)

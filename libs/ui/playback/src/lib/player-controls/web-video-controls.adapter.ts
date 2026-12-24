@@ -96,8 +96,11 @@ export interface WebVideoTimeline {
     readonly offsetSeconds: number;
     /** The whole film; the element only knows what it was handed. */
     readonly durationSeconds: number;
-    /** Moves the source to an absolute second of the film. */
-    seek(seconds: number): void;
+    /**
+     * Moves the source to an absolute second of the film; `pointed`: a place
+     * chosen on the bar, not a step from here (C658 B).
+     */
+    seek(seconds: number, pointed?: boolean): void;
     /** A burst of jumps holds the element empty until its last restart (C1). */
     readonly restarting?: boolean;
     /** While restarting: whether that restart plays. */
@@ -291,7 +294,7 @@ export class WebVideoControlsAdapter implements PlayerController {
         seekTo: (seconds) => {
             const timeline = this.opts.timeline?.() ?? null;
             if (timeline) {
-                if (Number.isFinite(seconds)) timeline.seek(seconds);
+                if (Number.isFinite(seconds)) timeline.seek(seconds, true);
                 return;
             }
             applyVideoCurrentTime(this.video, seconds, () =>

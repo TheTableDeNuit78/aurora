@@ -1,6 +1,7 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { OpenPlayerService } from '@iptvnator/services';
 import { historySettled } from './history.spec-helpers';
 import {
     MINI_PLAYER_STORAGE_KEY,
@@ -113,6 +114,17 @@ describe('MiniPlayerService (T-TEL-MINI-LECTEUR)', () => {
         expect(parking?.style.position).toBe('fixed');
         expect(parking?.style.pointerEvents).toBe('none');
         expect(player.element.style.pointerEvents).toBe('auto');
+    });
+
+    it('says a player is open, full or small, until it closes (the loading screen never covers it)', () => {
+        const { isOpen } = TestBed.inject(OpenPlayerService);
+        expect(isOpen()).toBe(false);
+        service.open(player);
+        expect(isOpen()).toBe(true);
+        service.shrink();
+        expect(isOpen()).toBe(true);
+        service.close();
+        expect(isOpen()).toBe(false);
     });
 
     it("shrinks on the phone's back gesture while full, and takes nothing more from the history", async () => {
@@ -386,45 +398,6 @@ describe('MiniPlayerService (T-TEL-MINI-LECTEUR)', () => {
         const turned = service.box();
         expect(turned?.y).toBeLessThanOrEqual(390 - (300 * 9) / 16);
         expect(turned?.x).toBe(10);
-        bar.remove();
-    });
-
-    it('left from the full screen, the phone turned: upright again, it goes to its own place, above the bar that comes back after', async () => {
-        const frame = () =>
-            new Promise((resolve) => requestAnimationFrame(resolve));
-        const turnTo = (width: number, height: number) => {
-            setScreen(width, height);
-            window.dispatchEvent(new Event('resize'));
-        };
-        setScreen(844, 390);
-        service.open(player);
-        const done = popped();
-        service.shrink();
-        await done;
-        expect(service.box()?.width).toBe(240);
-
-        turnTo(390, 844);
-        const bar = document.body.appendChild(
-            document.createElement('app-workspace-shell-bottom-bar')
-        );
-        jest.spyOn(bar, 'getBoundingClientRect').mockReturnValue({
-            top: 760,
-            height: 84,
-        } as DOMRect);
-        await frame();
-        expect(service.box()).toEqual(
-            defaultMiniBox({ width: 390, height: 844, barTop: 760 })
-        );
-
-        // Moved by a finger, then turned and back: the finger's place again.
-        const placed = { x: 10, y: 600, width: 200 };
-        service.moveTo(placed, true);
-        turnTo(844, 390);
-        await frame();
-        expect(service.box()?.y).toBeLessThanOrEqual(390 - (200 * 9) / 16);
-        turnTo(390, 844);
-        await frame();
-        expect(service.box()).toEqual(placed);
         bar.remove();
     });
 

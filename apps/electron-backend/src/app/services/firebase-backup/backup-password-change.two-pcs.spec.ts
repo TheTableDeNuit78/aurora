@@ -191,7 +191,7 @@ describe('« Changer le mot de passe » on A, B open meanwhile (3R-FIREBASE-CHAN
             createClient: () => new FirebaseRestClient(fake.config),
             readMarks: base.readMarks,
             readItem: base.readItem,
-            clearMark: base.clearMark,
+            clearMarks: (marks) => marks.forEach(base.clearMark),
             localAccountIds: () => [ACCOUNT_ID],
             apply: base.apply,
             intervalMs: 10,

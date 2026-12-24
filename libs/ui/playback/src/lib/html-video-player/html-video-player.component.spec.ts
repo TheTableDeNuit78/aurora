@@ -1,4 +1,8 @@
 import { PictureInPictureTestEnvironment } from '../player-controls/picture-in-picture.spec-helpers';
+import {
+    dropHeldPictureInPicture,
+    holdPictureInPicture,
+} from '../player-controls/web-video-picture-in-picture-lifecycle';
 import { SimpleChange } from '@angular/core';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -283,23 +287,6 @@ describe('HtmlVideoPlayerComponent', () => {
             return { video, load };
         };
 
-        it('is asked at the address the phone app gives, by its sound', () => {
-            const app = globalThis as { AuroraPhone?: unknown };
-            app.AuroraPhone = {
-                tell: jest.fn(),
-                film: (url: string, sound: string | null) =>
-                    `http://127.0.0.1:43330/film?u=${url}&of=${sound}`,
-            };
-            try {
-                const { video } = playEpisode('vorbis');
-                expect(video.querySelector('source')?.getAttribute('src')).toBe(
-                    `http://127.0.0.1:43330/film?u=${EPISODE}&of=vorbis`
-                );
-            } finally {
-                delete app.AuroraPhone;
-            }
-        });
-
         it("goes to the PC's relay before the file loads", async () => {
             const relayed: AudioRelayOpenResult = {
                 ok: true,
@@ -395,8 +382,9 @@ describe('HtmlVideoPlayerComponent', () => {
                     referer: null,
                     origin: null,
                 });
+                // From the keyframe before (C658 B): a resume, not a scene.
                 expect(video.querySelector('source')?.getAttribute('src')).toBe(
-                    'http://127.0.0.1:5000/audio-relay/tok?start=14'
+                    'http://127.0.0.1:5000/audio-relay/tok?start=14&near=1'
                 );
                 expect(component['audioRelay']?.timeline()).toEqual({
                     offsetSeconds: 14,
@@ -919,23 +907,43 @@ describe('HtmlVideoPlayerComponent', () => {
                 };
             }
         ).playbackEnded.subscribe(() => events.push('ended'));
-        jest.spyOn(
-            component.videoPlayer.nativeElement,
-            'load'
-        ).mockImplementation(() => undefined);
-        jest.spyOn(
-            component.videoPlayer.nativeElement,
-            'play'
-        ).mockResolvedValue(undefined);
-
-        component.videoPlayer.nativeElement.dispatchEvent(new Event('ended'));
-        component.playChannel({
-            ...TEST_CHANNEL,
-            url: 'https://stream.example/series/s01e03.mp4',
+        const video = component.videoPlayer.nativeElement;
+        // What the browser fetches from each `load()` on, dropping the rest.
+        const loaded: (string | undefined)[] = [];
+        jest.spyOn(video, 'load').mockImplementation(() => {
+            loaded.push(video.querySelector('source')?.src);
         });
+        jest.spyOn(video, 'play').mockResolvedValue(undefined);
+
+        video.dispatchEvent(new Event('ended'));
+        const url = 'https://stream.example/series/s01e03.mp4';
+        component.playChannel({ ...TEST_CHANNEL, url });
+        expect(loaded).toEqual([url]);
         fixture.destroy();
 
         expect(events).toEqual(['ended']);
+        // DEFAUT-FILM-FERME-GARDE-LA-PLACE: closed, the film gives the
+        // account's one place back now, not when the element is collected.
+        // Strict: `toEqual` takes [url] for [url, undefined].
+        expect(loaded).toStrictEqual([url, undefined]);
+    });
+
+    // 3R-FILM-PETITE-FENETRE-REPART-PAS-SEUL-F1: emptied, that window would
+    // close before the next video is in it.
+    it('leaves its picture to the small window held for the next video', () => {
+        const windows = new PictureInPictureTestEnvironment();
+        try {
+            const video = component.videoPlayer.nativeElement;
+            windows.installVideo(video);
+            windows.setActive(video);
+            holdPictureInPicture(fixture.nativeElement);
+            const load = jest.spyOn(video, 'load').mockReturnValue(undefined);
+            fixture.destroy();
+            expect(load).not.toHaveBeenCalled();
+        } finally {
+            dropHeldPictureInPicture();
+            windows.restore();
+        }
     });
 
     it('hides series navigation controls when series navigation is absent', () => {

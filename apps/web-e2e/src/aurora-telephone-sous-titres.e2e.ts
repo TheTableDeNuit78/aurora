@@ -7,7 +7,6 @@ import type {
 import { expect, startInEnglish, test } from './fixtures';
 import { fulfillBytes, makeSoundClip } from './phone-relay.fixture';
 import { AURORA_STORAGE_BACKEND_URL } from './aurora-storage-backend.helpers';
-import { tropPetits } from './touch-target.fixture';
 import { MOCK_SERVER } from './xtream-series-playback.fixture';
 
 /**
@@ -465,30 +464,6 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
             expect(
                 await video(page).evaluate((v: HTMLVideoElement) => v.paused)
             ).toBe(false);
-
-            // 4.55 : ⚙ au plus plein (langues, sous-titres, décalage, taille
-            // et couleurs), chaque choix sous le doigt, debout puis couché.
-            const petits: string[] = [];
-            for (const [nom, ecran] of [
-                ['debout', DEBOUT],
-                ['couche', COUCHE],
-            ] as const) {
-                await page.setViewportSize(ecran);
-                await menuSousTitres(page);
-                for (const partie of [
-                    'player-settings-audio',
-                    'player-controls-subtitle-delay',
-                    'player-controls-subtitle-style',
-                    'player-settings-speed',
-                ])
-                    await expect(page.getByTestId(partie)).toBeVisible();
-                await page.screenshot({
-                    path: testInfo.outputPath(`telephone-reglages-${nom}.png`),
-                });
-                for (const petit of await tropPetits(page))
-                    petits.push(`${nom} — ${petit}`);
-            }
-            expect(petits, '⚙, trop petits sous le doigt').toEqual([]);
 
             // 3R-NOMS-PISTES-REDITE-F5 : les titres du fournisseur, sans redite
             // ni format — « VFF », « English », « French · SDH ».

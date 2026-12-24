@@ -109,12 +109,12 @@ async function saveWithoutListRefresh(
         playlistId,
         () => sourceConnection()?.instanceId
     );
-    const content = await dataSource.getContentByXtreamId(
-        id,
-        playlistId,
-        contentType,
-        ...(!keysByXtreamId && identity ? [identity] : [])
-    );
+    const row = [id, playlistId, contentType] as const;
+    const exact = !keysByXtreamId && identity ? [identity] : [];
+    let content = await dataSource.getContentByXtreamId(...row, ...exact);
+    // As there: a row that kept another year or TMDB id is still the one played.
+    if (!content && exact.length > 0)
+        content = await dataSource.getContentByXtreamId(...row);
     const contentId = content?.id ?? (keysByXtreamId ? id : null);
     if (!current()) return;
     if (contentId != null) {

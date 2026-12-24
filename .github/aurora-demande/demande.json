@@ -1,78 +1,89 @@
 {
- "source": "6d7c8ef75fcf63f6fea033cc3456147af6b57539",
+ "source": "4a74145034a236e78e5009f861196c33fde16736",
  "lots": [
-  "f1",
-  "player-settings-panel.a11y.spec.ts",
-  "player-controls.look.spec.ts",
-  "player-controls.palette.spec.ts",
-  "reglages-455-e2e.json"
+  "commit",
+  "content-hero.component.spec.ts",
+  "content-hero.phone.spec.ts",
+  "detail-action-phone.spec.ts",
+  "detail-action-shapes.spec.ts",
+  "vod-more-menu.component.spec.ts",
+  "season-container.phone.spec.ts",
+  "fausses-tel.json",
+  "tel-e2e.json"
  ],
- "base": "9cf99f5694dc438b8440c48e090f9a2dc304e2f0",
- "copie": "f1",
+ "base": "27d8bb9a869c0e5ca355018fd7f333e1747a25f9",
+ "copie": null,
  "verts": [
   {
    "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
    "captures": "apres",
    "images": [
-    "telephone-reglages-debout.png",
-    "telephone-reglages-couche.png"
+    "gros-Films-une-fiche.png",
+    "gros-Séries-une-fiche.png"
    ]
   }
  ],
  "fausses": [
   {
-   "id": "reglages-455-doigt",
+   "id": "tel-gros-avant",
    "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 3,
-   "nom": "le ⚙ du lecteur garde au téléphone ses lignes de 24 points",
+   "nom": "l’Accueil, le catalogue et une fiche",
    "lieu": {
     "fichier": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-    "de": 323,
-    "a": 324
-   }
-  },
-  {
-   "id": "reglages-455-titres",
-   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 4,
-   "nom": "le ⚙ du lecteur garde au téléphone ses lignes de 24 points",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-    "de": 491,
-    "a": 492
+    "de": 347,
+    "a": 348
    },
    "captures": "avant",
    "images": [
-    "telephone-reglages-debout.png",
-    "telephone-reglages-couche.png"
+    "gros-Films-une-fiche.png",
+    "gros-Séries-une-fiche.png"
    ]
+  },
+  {
+   "id": "tel-gros-ronds",
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "l’Accueil, le catalogue et une fiche",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+    "de": 347,
+    "a": 348
+   }
   }
  ],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.palette.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-settings-panel.a11y.spec.ts"
+   "libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts",
+   "libs/ui/components/src/lib/content-hero/content-hero.phone.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-action-phone.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-action-shapes.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "tel-suite-avant",
+    "specs": [
+     "libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts"
+    ],
+    "tombe": "renders description content when ResizeObserver is unavailable",
+    "dit": "le résumé mesuré avant son dessin, comme avant"
+   }
+  ],
   "formes": [
    "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-   "libs/ui/playback/src/lib/player-controls/player-settings-panel-phone.scss",
-   "libs/ui/playback/src/lib/player-controls/player-settings-panel.component.ts"
+   "libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts",
+   "libs/ui/components/src/lib/content-hero/content-hero.component.ts",
+   "libs/ui/components/src/lib/content-hero/content-hero.phone.scss",
+   "libs/ui/components/src/lib/content-hero/content-hero.phone.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-action-button.component.scss",
+   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss",
+   "libs/ui/components/src/lib/season-container/season-container.component.scss"
   ]
  }
 }

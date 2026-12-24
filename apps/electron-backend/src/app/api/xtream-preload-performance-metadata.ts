@@ -1,11 +1,11 @@
+import { XtreamCodeActions } from '@iptvnator/shared/interfaces/xtream-code-actions';
 import {
     XTREAM_PRELOAD_PERFORMANCE_METHOD,
-    XtreamCodeActions,
     type XtreamPreloadPerformanceCategoryType,
     type XtreamPreloadPerformanceContentType,
     type XtreamPreloadPerformanceMarker,
     type XtreamPreloadPerformanceMethod,
-} from '@iptvnator/shared/interfaces';
+} from '@iptvnator/shared/interfaces/xtream-performance-marker';
 
 const IDENTIFIER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
 const MAX_IDENTIFIER_LENGTH = 128;

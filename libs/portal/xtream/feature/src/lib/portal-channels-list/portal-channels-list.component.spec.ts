@@ -12,7 +12,7 @@ import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { of, Subject } from 'rxjs';
+import { NEVER, of, Subject } from 'rxjs';
 import {
     FavoriteItem,
     EpgQueueService,
@@ -89,7 +89,11 @@ describe('PortalChannelsListComponent', () => {
     };
     const epgQueueService = {
         epgResult$: epgResults$,
+        enterAccount: jest.fn(),
         getCached: jest.fn().mockReturnValue(null),
+        recall: jest.fn().mockReturnValue(null),
+        showFromThisPc: jest.fn().mockResolvedValue(new Map()),
+        awaitsProvider: () => false,
         enqueue: jest.fn().mockResolvedValue(undefined),
         invalidate: jest.fn(),
     };
@@ -470,8 +474,8 @@ describe('PortalChannelsListComponent', () => {
         expect(rows).toHaveLength(2);
         const titles = rows.map((row) => row.epgProgram()?.title ?? null);
         expect(titles).toEqual(['Current Show', null]);
-        // …read from the cache only: nothing was requested to show it, and
-        // the row with nothing cached is not given anything.
+        // …read from the cache only: nothing was asked of the provider, and
+        // the row nobody knows is not given anything.
         expect(epgQueueService.enqueue).not.toHaveBeenCalled();
         expect(component.epgPrograms.has(51)).toBe(false);
 
@@ -1066,7 +1070,7 @@ describe('PortalChannelsListComponent', () => {
         expect(component.epgPrograms.get(50)?.title).toBe('PWA Current Show');
     });
 
-    it('refreshes live hearts on synchronization and discards superseded loads', () => {
+    it('refreshes live hearts on synchronization, discards superseded loads, and has them in its first image when opened again', () => {
         const old: FavoriteItem = {
             content_id: 50,
             playlist_id: 'synthetic-playlist',
@@ -1103,10 +1107,20 @@ describe('PortalChannelsListComponent', () => {
         expect(
             fixture.componentInstance.favorites.get('live:50')
         ).toBeUndefined();
+        // 5-DIRECT-ETOILES-RETOUR-VIDES-F3: its stars came after its rows.
+        favoritesService.getFavorites.mockReturnValue(NEVER);
+        const openAgain = () => {
+            fixture.destroy();
+            fixture = TestBed.createComponent(PortalChannelsListComponent);
+            fixture.detectChanges();
+            return [...fixture.componentInstance.favorites.keys()];
+        };
+        expect(openAgain()).toEqual(['live:51']);
         const calls = favoritesService.getFavorites.mock.calls.length;
         fixture.destroy();
         window.dispatchEvent(new Event('iptvnator-favorites-changed'));
         expect(favoritesService.getFavorites).toHaveBeenCalledTimes(calls);
+        expect(openAgain()).toEqual([]);
     });
 
     it('does not mark a live item as favorite when only a colliding movie ID is favorited', () => {

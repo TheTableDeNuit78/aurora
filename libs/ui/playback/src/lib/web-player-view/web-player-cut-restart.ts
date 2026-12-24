@@ -487,9 +487,7 @@ export class WebPlayerCutRestart {
                     ? 'unreachable'
                     : await this.askPlace();
             if (ticket !== this.ticket) return;
-            // Answered once the phone app is hidden: asked again in sight.
-            if (place !== 'free' || this.hushed())
-                return this.watchPlace(issue, left - 1);
+            if (place !== 'free') return this.watchPlace(issue, left - 1);
             this.place = place;
             this.start(issue);
         });

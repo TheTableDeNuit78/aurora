@@ -231,8 +231,12 @@ export class FavoritesXtreamAdapter {
             typeof target !== 'number' && target.identity
                 ? normalizeContentMetadataPatch(target.identity)
                 : null;
+        const listTitle =
+            typeof target !== 'number' ? target.identity?.listTitle : undefined;
         const conflictsWith = (item?: XtreamFavoriteItem | null) =>
             !!item &&
+            // Under the same name in the list, the same title.
+            !(listTitle && item.title === listTitle) &&
             (!!(
                 identity?.tmdbId &&
                 item.tmdb_id &&

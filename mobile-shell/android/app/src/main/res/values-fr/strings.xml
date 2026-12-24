@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name">Aurora</string>
     <string name="file_picker_unavailable">Ton téléphone n’a aucune app pour choisir un fichier.</string>
-    <string name="file_not_saved">Ton téléphone manquait de mémoire\u00a0: le fichier n’est pas enregistré. Recommence.</string>
     <string name="loading">Aurora s’ouvre</string>
     <string name="load_error_title">Aurora n’a pas pu s’ouvrir</string>
     <string name="load_error">Erreur\u00a0: %1$s (code %2$s)</string>
@@ -34,7 +33,7 @@
     <string name="update_download">Télécharger</string>
     <string name="update_later">Plus tard</string>
     <string name="playback_channel">Lecture en cours</string>
-    <string name="touch_to_resume">En pause. Touche pour rouvrir Aurora et continuer.</string>
+    <string name="touch_to_resume">Touche ici pour reprendre</string>
     <string name="small_window_blocked">Ton téléphone n’autorise pas la petite fenêtre pour Aurora\u00a0: ça se change dans ses réglages.</string>
     <string name="last_end">Dernière fermeture\u00a0: %1$s, %2$s</string>
     <string name="last_end_memory">(Aurora prenait %1$d\u00a0Mo)</string>
@@ -52,14 +51,4 @@
     <string name="page_before">Revenir à la version d’avant</string>
     <string name="clear_images">Vider les images</string>
     <string name="images_cleared">Images vidées</string>
-    <string name="lock_service">Cadenas d’Aurora</string>
-    <string name="lock_service_about">Quand le cadenas du lecteur d’Aurora est fermé, aucun doigt ne sort du film\u00a0: l’accueil, Retour et les notifications ne répondent plus.\n\nAurora ne lit rien de ton écran. Le téléphone t’est rendu dès que tu ouvres le cadenas, quand un appel sonne, quand l’écran s’éteint, ou si Aurora s’arrête. Sur silencieux, ou pour un réveil, ouvre d’abord le cadenas.</string>
-    <string name="lock_title">Un cadenas qui tient tout le téléphone</string>
-    <string name="lock_message">Sans ce réglage, Android te pose sa question à chaque fois.\n\nAllume-le une seule fois\u00a0: dans la page qui s’ouvre, touche «\u00a0Cadenas d’Aurora\u00a0» (sur un Samsung, il est un cran plus loin, parmi les applications installées), puis son interrupteur. Android te parle alors de «\u00a0contrôle total\u00a0»\u00a0: il le dit pour tous les services de ce genre. Aurora retient seulement les doigts, cadenas fermé, et ne lit rien de ton écran.\n\nTu le retrouves dans Réglages, «\u00a0L’app\u00a0».</string>
-    <string name="lock_open_settings">Ouvrir les réglages</string>
-    <string name="lock_not_now">Pas maintenant</string>
-    <string name="lock_ready">C’est fait\u00a0: le cadenas tient maintenant tout le téléphone</string>
-    <string name="lock_refused_title">Android a refusé\u00a0?</string>
-    <string name="lock_refused_message">C’est normal pour une app qui ne vient pas du Play Store. Ouvre les infos d’Aurora, touche les trois points en haut, puis «\u00a0Autoriser les paramètres restreints\u00a0», et reviens ici.\n\nLes trois points n’apparaissent qu’après ce refus.</string>
-    <string name="lock_app_info">Infos d’Aurora</string>
 </resources>

@@ -78,12 +78,12 @@
     </ng-template>
 
     <ng-template appDetailMeta>
-        @if (meta.ratingKinopoisk) {
+        @if (hero.kinopoiskRating(); as kinopoisk) {
             <div class="details__meta-item">
                 <span class="label">{{
                     'XTREAM.KINOPOISK_RATING' | translate
                 }}</span>
-                <span class="value">{{ meta.ratingKinopoisk }}</span>
+                <span class="value">{{ kinopoisk }}</span>
             </div>
         }
     </ng-template>
@@ -102,19 +102,15 @@
             testId="vod-primary-action"
             (pressed)="onPrimaryAction()"
         />
-        <!-- 3.57: on every sheet, as on the Xtream one. -->
-        <app-detail-action-button
-            variant="secondary"
-            icon="smart_display"
-            [label]="'PORTALS.DETAIL.TRAILER' | translate"
-            [tooltip]="
-                trailerEmbedUrl()
-                    ? null
-                    : ('PORTALS.DETAIL.TRAILER_SEARCH' | translate)
-            "
-            testId="vod-trailer"
-            (pressed)="openTrailer()"
-        />
+        @if (trailerEmbedUrl()) {
+            <app-detail-action-button
+                variant="secondary"
+                icon="smart_display"
+                [label]="'PORTALS.DETAIL.TRAILER' | translate"
+                testId="vod-trailer"
+                (pressed)="openTrailer()"
+            />
+        }
 
         <!-- Download (Electron only) -->
         @if (isElectron() && !providerOnly()) {

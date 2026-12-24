@@ -1,0 +1,50 @@
+diff --git a/libs/ui/components/src/lib/content-hero/content-hero.component.ts b/libs/ui/components/src/lib/content-hero/content-hero.component.ts
+index 896d7b9111..478d92b10a 100644
+--- a/libs/ui/components/src/lib/content-hero/content-hero.component.ts
++++ b/libs/ui/components/src/lib/content-hero/content-hero.component.ts
+@@ -1,7 +1,6 @@
+ import {
+     Component,
+     DestroyRef,
+-    afterRenderEffect,
+     computed,
+     effect,
+     inject,
+@@ -368,25 +367,19 @@ export class ContentHeroComponent {
+             });
+         });
+         this.destroyRef.onDestroy(() => this.headGlide?.stop());
+-        // After the render, as `ExpandableTextComponent`: a plain `effect`
+-        // runs before the new summary is drawn and measured the one before,
+-        // so « Plus » came, or went, one image late and pushed what follows
+-        // (5-TEL-FICHE-LIRE-LA-SUITE-1RE-IMAGE-F1).
+-        afterRenderEffect({
+-            read: () => {
+-                // Re-measure whenever description content or the element changes.
+-                this.description();
+-                const el = this.descriptionEl()?.nativeElement;
+-                if (!el) return;
++        effect(() => {
++            // Re-measure whenever description content or the element changes.
++            this.description();
++            const el = this.descriptionEl()?.nativeElement;
++            if (!el) return;
+ 
+-                // untracked: measureOverflow reads isDescriptionExpanded();
+-                // tracking it would re-run this effect (and rebuild the
+-                // ResizeObserver) on every expand/collapse click.
+-                untracked(() => {
+-                    this.measureOverflow(el);
+-                    this.observeOverflow(el);
+-                });
+-            },
++            // untracked: measureOverflow reads isDescriptionExpanded();
++            // tracking it would re-run this effect (and rebuild the
++            // ResizeObserver) on every expand/collapse click.
++            untracked(() => {
++                this.measureOverflow(el);
++                this.observeOverflow(el);
++            });
+         });
+ 
+         this.destroyRef.onDestroy(() => this.resizeObserver?.disconnect());

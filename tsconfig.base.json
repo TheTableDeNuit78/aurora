@@ -175,11 +175,8 @@
             "@iptvnator/shared/host-health": [
                 "libs/shared/host-health/src/index.ts"
             ],
-            "@iptvnator/shared/firebase-backup": [
-                "libs/shared/firebase-backup/src/index.ts"
-            ],
-            "@iptvnator/shared/firebase-backup/phone": [
-                "libs/shared/firebase-backup/src/phone.ts"
+            "@iptvnator/shared/host-health/network-family-autoselection": [
+                "libs/shared/host-health/src/lib/network-family-autoselection.ts"
             ],
             "@iptvnator/services": ["libs/services/src/index.ts"],
             "@iptvnator/services/clipboard-copy": [
@@ -219,12 +216,6 @@
             "@iptvnator/services/pwa-xtream-backup-storage": [
                 "libs/services/src/lib/pwa-xtream-backup-storage.ts"
             ],
-            "@iptvnator/services/xtream-phone-categories": [
-                "libs/services/src/lib/xtream-phone-categories.ts"
-            ],
-            "@iptvnator/services/phone-source-pins": [
-                "libs/services/src/lib/phone-source-pins.ts"
-            ],
             "@iptvnator/shared/interfaces": [
                 "libs/shared/interfaces/src/index.ts"
             ],
@@ -251,6 +242,33 @@
             ],
             "@iptvnator/shared/interfaces/ipc-commands": [
                 "libs/shared/interfaces/src/lib/ipc-commands.ts"
+            ],
+            "@iptvnator/shared/interfaces/hosted-server": [
+                "libs/shared/interfaces/src/lib/hosted-server.interface.ts"
+            ],
+            "@iptvnator/shared/interfaces/playlist-refresh": [
+                "libs/shared/interfaces/src/lib/playlist-refresh.interface.ts"
+            ],
+            "@iptvnator/shared/interfaces/preload-performance-marker": [
+                "libs/shared/interfaces/src/lib/preload-performance-marker.interface.ts"
+            ],
+            "@iptvnator/shared/interfaces/xtream-performance-marker": [
+                "libs/shared/interfaces/src/lib/xtream-performance-marker.interface.ts"
+            ],
+            "@iptvnator/shared/interfaces/xtream-code-actions": [
+                "libs/shared/interfaces/src/lib/xtream-code-actions.ts"
+            ],
+            "@iptvnator/shared/interfaces/language": [
+                "libs/shared/interfaces/src/lib/language.enum.ts"
+            ],
+            "@iptvnator/shared/interfaces/settings": [
+                "libs/shared/interfaces/src/lib/settings.interface.ts"
+            ],
+            "@iptvnator/shared/interfaces/aurora-playing": [
+                "libs/shared/interfaces/src/lib/aurora-playing.ts"
+            ],
+            "@iptvnator/shared/interfaces/renderer-reload-route": [
+                "libs/shared/interfaces/src/lib/renderer-reload-route.util.ts"
             ],
             "@iptvnator/ui/shared-portals": [
                 "libs/ui/shared-portals/src/index.ts"
@@ -344,9 +362,6 @@
             ],
             "@iptvnator/shared/tmdb/certifications": [
                 "libs/shared/tmdb/src/lib/tmdb-certifications.ts"
-            ],
-            "@iptvnator/shared/tmdb/trailer": [
-                "libs/shared/tmdb/src/lib/tmdb-trailer.ts"
             ]
         },
         "strict": false,

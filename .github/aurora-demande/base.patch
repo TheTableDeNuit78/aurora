@@ -1,105 +1,292 @@
 diff --git a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
-index af3c41e7..d7d2c48c 100644
+index 299e821a..d7d2c48c 100644
 --- a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
 +++ b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
-@@ -568,8 +568,6 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
-         const base = await preparer(page, request);
-         const retour = page.locator('[data-testid="inline-player-phone-back"]');
-         const mini = page.locator('[data-testid="mini-player"]');
--        const arret = enPause(page);
--        const reglages = page.getByTestId('player-controls-settings-panel');
-         await juger(page, [
-             [
-                 'Le lecteur',
-@@ -584,30 +582,7 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
-                         .click(CHARGE);
-                     await expect(retour).toBeVisible(CHARGE);
-                 },
--                arret,
--            ],
--            [
--                // Sa feuille du bas (4.55) ; ses langues et ses sous-titres :
--                // `aurora-telephone-sous-titres.e2e.ts`.
--                'Le lecteur, ses réglages',
--                async () => {
--                    await arret.avant();
--                    await page
--                        .getByTestId('player-controls-settings-button')
--                        .tap({ timeout: 5_000 });
--                    await expect(reglages).toBeVisible();
--                },
--                {
--                    avant: async () => undefined,
--                    apres: async () => {
--                        // Encore là : c'est bien elle qui a été mesurée.
--                        await page
--                            .getByTestId('player-settings-close')
--                            .tap({ timeout: 5_000 });
--                        await expect(reglages).toBeHidden();
--                        await arret.apres();
--                    },
--                },
-+                enPause(page),
-             ],
-             [
-                 'Le mini-lecteur',
-diff --git a/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts b/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
-index 95ca923f..3d490d8b 100644
---- a/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
-@@ -7,7 +7,6 @@ import type {
- import { expect, startInEnglish, test } from './fixtures';
- import { fulfillBytes, makeSoundClip } from './phone-relay.fixture';
- import { AURORA_STORAGE_BACKEND_URL } from './aurora-storage-backend.helpers';
--import { tropPetits } from './touch-target.fixture';
- import { MOCK_SERVER } from './xtream-series-playback.fixture';
- 
- /**
-@@ -466,30 +465,6 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
-                 await video(page).evaluate((v: HTMLVideoElement) => v.paused)
-             ).toBe(false);
- 
--            // 4.55 : ⚙ au plus plein (langues, sous-titres, décalage, taille
--            // et couleurs), chaque choix sous le doigt, debout puis couché.
--            const petits: string[] = [];
--            for (const [nom, ecran] of [
--                ['debout', DEBOUT],
--                ['couche', COUCHE],
--            ] as const) {
--                await page.setViewportSize(ecran);
--                await menuSousTitres(page);
--                for (const partie of [
--                    'player-settings-audio',
--                    'player-controls-subtitle-delay',
--                    'player-controls-subtitle-style',
--                    'player-settings-speed',
--                ])
--                    await expect(page.getByTestId(partie)).toBeVisible();
--                await page.screenshot({
--                    path: testInfo.outputPath(`telephone-reglages-${nom}.png`),
--                });
--                for (const petit of await tropPetits(page))
--                    petits.push(`${nom} — ${petit}`);
+@@ -25,8 +25,7 @@ import {
+  * `text-size-adjust`, le même calcul dans Chromium (`font_builder.cc`,
+  * `style_builder_converter.cc`) : le texte et ses lignes, jamais les cadres.
+  * Ne compte que ce que cette taille abîme : un mot coupé, deux textes l'un sur
+- * l'autre, un bouton hors de l'écran, un bouton qui finit par « … », un rond de
+- * la fiche plus bas que ses voisins.
++ * l'autre, un bouton hors de l'écran, un bouton qui finit par « … ».
+  *
+  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-doigt`.
+  */
+@@ -238,29 +237,6 @@ async function abime(page: Page): Promise<string[]> {
+                     `le bouton ${e.getAttribute('data-test-id') ?? nom(e)} : ${coupe}`
+                 );
+         }
+-        // Un nom sur deux lignes ne descend pas les ronds de sa rangée.
+-        for (const rangee of document.querySelectorAll(
+-            '.action-buttons, .season-actions'
+-        )) {
+-            const ronds = [
+-                ...rangee.querySelectorAll(
+-                    '.play-btn--secondary mat-icon, .more-trigger:not(.more-trigger--labelled) mat-icon'
+-                ),
+-            ]
+-                .filter(visible)
+-                .map((e) => ({ e, haut: e.getBoundingClientRect().top }));
+-            for (const { e, haut } of ronds) {
+-                const plusBas = Math.max(
+-                    ...ronds
+-                        .map((autre) => haut - autre.haut)
+-                        .filter((n) => n < 46)
+-                );
+-                if (plusBas > 1)
+-                    dit.add(
+-                        `le rond de « ${e.closest('button')?.textContent?.trim()} » : ${Math.round(plusBas)} points plus bas que ses voisins`
+-                    );
 -            }
--            expect(petits, '⚙, trop petits sous le doigt').toEqual([]);
+-        }
+         // Le mot d'aide d'un champ vide : sa copie, large comme ses mots.
+         for (const e of document.querySelectorAll('input')) {
+             if (e.value || !e.placeholder || !visible(e)) continue;
+@@ -399,29 +375,6 @@ async function preparer(
+     return base;
+ }
+ 
+-/**
+- * Le faux fournisseur n'a aucune bande-annonce : ses fiches en reçoivent une,
+- * et leur rangée le bouton au nom le plus long. Après interceptXtreamRequests.
+- */
+-async function avecBandeAnnonce(page: Page): Promise<void> {
+-    await page.route('**/localhost:3000/xtream**', async (route) => {
+-        const demande = new URL(route.request().url());
+-        const action = demande.searchParams.get('action') ?? '';
+-        if (!/^get_(vod|series)_info$/.test(action)) return route.fallback();
+-        const vers = new URL(`${MOCK_SERVER}/xtream`);
+-        demande.searchParams.forEach((valeur, cle) => {
+-            if (cle !== 'targetId') vers.searchParams.set(cle, valeur);
+-        });
+-        const response = await route.fetch({ url: vers.toString() });
+-        const corps = await response.json();
+-        corps.payload.info = {
+-            ...corps.payload.info,
+-            youtube_trailer: 'dQw4w9WgXcQ',
+-        };
+-        return route.fulfill({ response, json: corps });
+-    });
+-}
 -
-             // 3R-NOMS-PISTES-REDITE-F5 : les titres du fournisseur, sans redite
-             // ni format — « VFF », « English », « French · SDH ».
-             // Les titres de « Un Noël à couper le souffle (2026) », tels que
-diff --git a/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.ts b/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.ts
-index a93a1f74..bf359c93 100644
---- a/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.ts
-+++ b/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.ts
-@@ -47,11 +47,7 @@ let nextPanelId = 0;
- @Component({
-     selector: 'app-player-settings-panel',
-     templateUrl: './player-settings-panel.component.html',
--    // The finger’s sheet (4.55) after the mouse’s, so it wins.
--    styleUrls: [
--        './player-settings-panel.component.scss',
--        './player-settings-panel-phone.scss',
--    ],
-+    styleUrl: './player-settings-panel.component.scss',
-     imports: [
-         HoldRepeatDirective,
-         MatButtonModule,
+ /** L'écran ouvert, et ce qu'il attend là. */
+ async function ouvrir(page: Page, ou: string, quoi: string): Promise<void> {
+     await page.goto(ou);
+@@ -454,7 +407,6 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
+     test('l’Accueil, le catalogue et une fiche', async ({ page, request }) => {
+         test.setTimeout(180_000);
+         const base = await preparer(page, request);
+-        await avecBandeAnnonce(page);
+         const catalogue = (nom: string, liste: string): Ecran[] => [
+             [
+                 nom,
+@@ -472,11 +424,6 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
+                     await expect(
+                         page.locator('.details__title').first()
+                     ).toBeVisible(CHARGE);
+-                    await expect(
+-                        page.locator(
+-                            '[data-testid="vod-trailer"], [data-testid="series-trailer"]'
+-                        )
+-                    ).toBeVisible(CHARGE);
+                 },
+             ],
+         ];
+diff --git a/libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts b/libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts
+index c0221008..6ef3608c 100644
+--- a/libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts
++++ b/libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts
+@@ -29,18 +29,15 @@ describe('ContentHeroComponent', () => {
+         translate.use('en');
+     });
+ 
+-    it('renders description content when ResizeObserver is unavailable, unfolds it within the click, and follows another summary in its own render', () => {
++    it('renders description content when ResizeObserver is unavailable, and unfolds it within the click', () => {
+         Object.defineProperty(globalThis, 'ResizeObserver', {
+             configurable: true,
+             writable: true,
+             value: undefined,
+         });
+         // Taller than its place: the summary is cut, and has its toggle.
+-        // Only the text already drawn has a height.
+-        jest.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(
+-            function (this: Element) {
+-                return this.textContent?.includes('Plain') ? 90 : 0;
+-            }
++        jest.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(
++            90
+         );
+ 
+         fixture.componentRef.setInput('title', 'Fallback_Title');
+@@ -70,15 +67,6 @@ describe('ContentHeroComponent', () => {
+         expect(summary()).toEqual([true, 'true']);
+         toggle();
+         expect(summary()).toEqual([false, 'false']);
+-
+-        // 5-TEL-FICHE-LIRE-LA-SUITE-1RE-IMAGE-F1: TMDB's summary after the
+-        // provider's. One render each, and no observer to put it right.
+-        fixture.componentRef.setInput('description', 'Short');
+-        fixture.detectChanges();
+-        expect(summary()).toEqual([false, undefined]);
+-        fixture.componentRef.setInput('description', 'Plain, and longer');
+-        fixture.detectChanges();
+-        expect(summary()).toEqual([false, 'false']);
+     });
+ 
+     it('resets a poster failure when the poster URL changes', () => {
+diff --git a/libs/ui/components/src/lib/content-hero/content-hero.component.ts b/libs/ui/components/src/lib/content-hero/content-hero.component.ts
+index 896d7b91..478d92b1 100644
+--- a/libs/ui/components/src/lib/content-hero/content-hero.component.ts
++++ b/libs/ui/components/src/lib/content-hero/content-hero.component.ts
+@@ -1,7 +1,6 @@
+ import {
+     Component,
+     DestroyRef,
+-    afterRenderEffect,
+     computed,
+     effect,
+     inject,
+@@ -368,25 +367,19 @@ export class ContentHeroComponent {
+             });
+         });
+         this.destroyRef.onDestroy(() => this.headGlide?.stop());
+-        // After the render, as `ExpandableTextComponent`: a plain `effect`
+-        // runs before the new summary is drawn and measured the one before,
+-        // so « Plus » came, or went, one image late and pushed what follows
+-        // (5-TEL-FICHE-LIRE-LA-SUITE-1RE-IMAGE-F1).
+-        afterRenderEffect({
+-            read: () => {
+-                // Re-measure whenever description content or the element changes.
+-                this.description();
+-                const el = this.descriptionEl()?.nativeElement;
+-                if (!el) return;
++        effect(() => {
++            // Re-measure whenever description content or the element changes.
++            this.description();
++            const el = this.descriptionEl()?.nativeElement;
++            if (!el) return;
+ 
+-                // untracked: measureOverflow reads isDescriptionExpanded();
+-                // tracking it would re-run this effect (and rebuild the
+-                // ResizeObserver) on every expand/collapse click.
+-                untracked(() => {
+-                    this.measureOverflow(el);
+-                    this.observeOverflow(el);
+-                });
+-            },
++            // untracked: measureOverflow reads isDescriptionExpanded();
++            // tracking it would re-run this effect (and rebuild the
++            // ResizeObserver) on every expand/collapse click.
++            untracked(() => {
++                this.measureOverflow(el);
++                this.observeOverflow(el);
++            });
+         });
+ 
+         this.destroyRef.onDestroy(() => this.resizeObserver?.disconnect());
+diff --git a/libs/ui/components/src/lib/content-hero/content-hero.phone.scss b/libs/ui/components/src/lib/content-hero/content-hero.phone.scss
+index d13fbfe2..bd95d6aa 100644
+--- a/libs/ui/components/src/lib/content-hero/content-hero.phone.scss
++++ b/libs/ui/components/src/lib/content-hero/content-hero.phone.scss
+@@ -172,8 +172,6 @@
+     // their name); the primary, and a word in the row, across it.
+     .action-buttons {
+         display: grid;
+-        // Not centred: a name on two lines leaves every round on top.
+-        align-items: stretch;
+         grid-template-columns: repeat(4, minmax(0, 1fr));
+         gap: 16px 4px;
+ 
+@@ -181,11 +179,6 @@
+         ::ng-deep > [role='status'] {
+             grid-column: 1 / -1;
+         }
+-
+-        // A download's square has no name: it stays in the middle of its row.
+-        ::ng-deep > app-detail-icon-button {
+-            align-self: center;
+-        }
+     }
+ 
+     // The skeleton in the loaded page's shapes, so nothing changes size
+diff --git a/libs/ui/components/src/lib/content-hero/content-hero.phone.spec.ts b/libs/ui/components/src/lib/content-hero/content-hero.phone.spec.ts
+index c8c57899..1985d250 100644
+--- a/libs/ui/components/src/lib/content-hero/content-hero.phone.spec.ts
++++ b/libs/ui/components/src/lib/content-hero/content-hero.phone.spec.ts
+@@ -112,8 +112,6 @@ describe('ContentHeroComponent — on a phone held upright', () => {
+         expect(phone(f, '.action-buttons')).toContain(
+             'grid-template-columns: repeat(4, minmax(0, 1fr));'
+         );
+-        // Beside a name on two lines, every round stays on top.
+-        expect(phone(f, '.action-buttons')).toContain('align-items: stretch;');
+     });
+ 
+     it('draws the skeleton in the loaded page’s shapes, so nothing changes size', () => {
+diff --git a/libs/ui/components/src/lib/detail-ui/detail-action-button.component.scss b/libs/ui/components/src/lib/detail-ui/detail-action-button.component.scss
+index 4bf5d64c..c0bfd6d6 100644
+--- a/libs/ui/components/src/lib/detail-ui/detail-action-button.component.scss
++++ b/libs/ui/components/src/lib/detail-ui/detail-action-button.component.scss
+@@ -283,8 +283,6 @@
+         width: 100%;
+         flex-direction: column;
+         align-items: center;
+-        // A name on two lines makes its row taller: every round stays on top.
+-        justify-content: flex-start;
+         gap: 6px;
+         padding: 0;
+         border: 0;
+@@ -317,9 +315,6 @@
+         text-align: center;
+     }
+ 
+-    // A name too wide for its place, in large letters, goes on a second line
+-    // (« Bande- / annonce »); « … » only ends a single word wider than it
+-    // (5-TEL-GROS-CARACTERES-MOTS-COUPES-F1).
+     .play-btn--secondary .play-btn__label {
+         overflow: hidden;
+         color: #a3a3b3;
+@@ -327,6 +322,6 @@
+         font-weight: 600;
+         line-height: 16px;
+         text-overflow: ellipsis;
+-        white-space: normal;
++        white-space: nowrap;
+     }
+ }
+diff --git a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
+index ef0d94f3..ad50a9e8 100644
+--- a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
++++ b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
+@@ -265,7 +265,6 @@
+         &.more-trigger--open {
+             width: 100%;
+             flex-direction: column;
+-            justify-content: flex-start;
+             gap: 6px;
+             padding: 0;
+             border: 0;
+@@ -288,11 +287,6 @@
+         }
+     }
+ 
+-    // The word on its button stays in the middle of its row.
+-    .more-trigger--labelled {
+-        align-self: center;
+-    }
+-
+     .more-trigger__name {
+         display: block;
+         max-width: 100%;
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.scss b/libs/ui/components/src/lib/season-container/season-container.component.scss
+index 184dcd06..a0b2c59a 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.scss
++++ b/libs/ui/components/src/lib/season-container/season-container.component.scss
+@@ -240,8 +240,6 @@
+     .season-actions {
+         order: -1;
+         display: grid;
+-        // Not centred: a name on two lines leaves every round on top.
+-        align-items: stretch;
+         grid-template-columns: repeat(4, minmax(0, 1fr));
+         gap: 16px 4px;
+         margin: 0 0 32px;

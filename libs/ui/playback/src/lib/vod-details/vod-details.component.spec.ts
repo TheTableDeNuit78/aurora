@@ -22,7 +22,6 @@ import {
     MetaChipComponent,
     PortalDetailShellComponent,
     SimilarRailComponent,
-    TrailerDialogService,
     VodMoreMenuComponent,
 } from '@iptvnator/ui/components';
 import {
@@ -503,7 +502,7 @@ describe('VodDetailsComponent offline playback', () => {
                         releasedate: '2026-01-02',
                         genre: 'Drama, Thriller',
                         rating_imdb: '7.455',
-                        rating_kinopoisk: '7.1',
+                        rating_kinopoisk: '7.128',
                         tmdb_countries: [{ code: 'IT', name: 'Italy' }],
                     },
                 },
@@ -595,10 +594,11 @@ describe('VodDetailsComponent offline playback', () => {
             expect(text('.details__credits')).toContain('Nadia Rook');
             expect(text('.details__credits')).toContain('Mara Venn');
             expect(text('.details__meta')).not.toContain('Nadia Rook');
-            expect(text('.details__meta')).toContain('7.1');
+            // To one decimal, as the « ★ » is.
+            expect(text('.details__meta-item .value')).toBe('7.1');
         });
 
-        it('lines up Play, the trailer, Download in words, the star, watched, then ⋯', async () => {
+        it('lines up Play, Download in words, the star, watched, then ⋯', async () => {
             await render({ item: SHEET });
 
             const row = Array.from(
@@ -608,7 +608,6 @@ describe('VodDetailsComponent offline playback', () => {
             ).map((element) => element.dataset['testid']);
             expect(row).toEqual([
                 'vod-primary-action',
-                'vod-trailer',
                 'vod-download-start',
                 'vod-favorite-toggle',
                 'vod-watched-toggle',
@@ -617,18 +616,6 @@ describe('VodDetailsComponent offline playback', () => {
             expect(
                 buttonText(byTestId('vod-download-start') as HTMLButtonElement)
             ).toBe('Download');
-
-            // 3.57: a film without a trailer has it looked for on YouTube, by
-            // the title and the year the sheet shows.
-            const show = jest
-                .spyOn(TestBed.inject(TrailerDialogService), 'show')
-                .mockImplementation();
-            byTestId('vod-trailer')?.click();
-            expect(show).toHaveBeenCalledWith({
-                embedUrl: null,
-                title: 'Catalog Movie',
-                year: '2026',
-            });
         });
 
         it('draws the favorite as a star, full once it is one', async () => {

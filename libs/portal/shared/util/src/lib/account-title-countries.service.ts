@@ -1,5 +1,4 @@
 import { Injectable, signal } from '@angular/core';
-import { keptTitles, type KeptTitles } from './kept-titles';
 
 type TitleKind = 'movie' | 'series';
 type AccountKeys = Readonly<Record<TitleKind, ReadonlySet<string>>>;
@@ -58,8 +57,7 @@ export class AccountTitleCountriesService {
      * The keys of `account`'s films or series a closing country tells apart.
      * `listing` names what its lists were read from (a refresh's date, the
      * language filter): a new value reads them again. Null where there is no
-     * index to read (neither the PC's database nor lists a phone keeps): the
-     * name then stays as written.
+     * index to read (no desktop bridge): the name then stays as written.
      */
     apart(
         account: string,
@@ -67,13 +65,10 @@ export class AccountTitleCountriesService {
         type: TitleKind
     ): ReadonlySet<string> | null {
         const bridge = window.electron?.dbTitlesToldApartByCountry;
-        const phone = bridge ? null : keptTitles(listing);
-        const reader = bridge ?? phone?.titles.countries;
-        if (!reader) return null;
-        const from = phone?.listing ?? listing;
+        if (!bridge) return null;
         const known = this.read().get(account);
-        if (known?.listing !== from && this.asked.get(account) !== from) {
-            this.ask(account, from, reader);
+        if (known?.listing !== listing && this.asked.get(account) !== listing) {
+            this.ask(account, listing, bridge);
         }
         return (known?.keys ?? NOT_READ)[type];
     }
@@ -81,17 +76,14 @@ export class AccountTitleCountriesService {
     private ask(
         account: string,
         listing: string,
-        reader: KeptTitles['countries']
+        bridge: (
+            playlistId: string
+        ) => Promise<{ movie: string[]; series: string[] }>
     ): void {
         this.asked.set(account, listing);
-        reader(account).then(
+        bridge(account).then(
             (keys) => {
                 if (this.asked.get(account) !== listing) return;
-                // Nothing kept yet: the next screen asks again.
-                if (keys === null) {
-                    this.asked.delete(account);
-                    return;
-                }
                 const next = new Map(this.read());
                 next.set(account, {
                     listing,

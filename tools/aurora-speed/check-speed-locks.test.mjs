@@ -748,6 +748,43 @@ test('60 ms more on the hovered series first image (a longer wait, a slower shee
     assert.deepEqual(judged.rows[0].faults, ['sans animations 231 > 230']);
 });
 
+test('the C156 b lock of today reads the drawing alone: a later answer never moves it, a slower drawing makes it fall', () => {
+    const today = JSON.parse(
+        fs.readFileSync(path.join(HERE, 'ceilings-f4.json'), 'utf8')
+    ).verrous.find((v) => v.ecran === 'fiche-survol-serie');
+    // Its own ceiling goes down with the app: 80 ms here, only to see what it reads.
+    const lock = { ...today, normalMax: 80, reduitMax: 80 };
+    const ceilings80 = { ...ceilingsF4, verrous: [lock] };
+    const [n, r] = hover49('after');
+    const meds = (j) => [j.rows[0].normal.med, j.rows[0].reduced.med];
+    const seen = judge(n, r, ceilings80);
+    assert.deepEqual(meds(seen), [59, 54]);
+    const drawn = (passes, ms) => slower(passes, lock.ecran, 1, ms);
+    const answered = (passes, ms) =>
+        drawn(passes, ms).map((p) => ({
+            ...p,
+            etapes: p.etapes.map((e) =>
+                e.ecran === lock.ecran ? { ...e, adresse: e.adresse + ms } : e
+            ),
+        }));
+    const late = judge(answered(n, 100), answered(r, 100), ceilings80);
+    assert.deepEqual(meds(late), [59, 54]);
+    assert.equal(late.fell, false);
+    const slow = judge(drawn(n, 30), drawn(r, 30), ceilings80);
+    assert.deepEqual(slow.rows[0].faults, [
+        'sans animations 84 > 80',
+        'normal 89 > 80',
+    ]);
+    // No address read: nothing measured, and that is a fault.
+    const noAddress = n.map((p) => ({
+        ...p,
+        etapes: p.etapes.map((e) => ({ ...e, adresse: null })),
+    }));
+    assert.deepEqual(judge(noAddress, r, ceilings80).rows[0].faults, [
+        'rien mesuré',
+    ]);
+});
+
 test('every lock of the 4 passes on the exe of C156 b (16:00), witness quiet', () => {
     const r = judge(...hover49('after'), ceilingsF4);
     assert.equal(r.witness.loaded, false);
@@ -806,6 +843,74 @@ test('measure.cjs reads the window once after the launch: the page in CSS px, it
     };
     assert.deepEqual(new Function('window', `return (${fn[0]})();`)(fake), VUE);
     assert.match(src, /vue: await page\.evaluate\(vueDansLaPage\)/);
+});
+
+// 5-LANCEMENT-INTRO-PART-TARD-F1 (window 1, 24 Dec 2026): the probe may plug in before the intro is on the page, and read its end there
+// (270 and 324 ms in two series of 23 Dec, where the others say 3.4 to 3.7 s). Its end counts only once it was seen.
+test('measure.cjs reads when the intro moves, and its end only once it saw it; never seen, it says nothing and ends', async () => {
+    const src = fs.readFileSync(path.join(HERE, 'measure.cjs'), 'utf8');
+    const fn = src.match(/^function demarrageDansLaPage\(\) \{[\s\S]*?^\}/m);
+    assert.ok(fn, 'demarrageDansLaPage in measure.cjs');
+    /**
+     * A page of five posters already there, whose intro is up from `de` to `a` ms, its scene drawn frozen 200 ms after and moving from
+     * `part` ms; one frame every 100 ms from 200 ms.
+     */
+    const launch = async (de, a, part) => {
+        let now = 200;
+        const frames = [];
+        const intro = {
+            classList: {
+                contains: (c) =>
+                    now >= de + 200 &&
+                    (c === 'is-ready' || (c === 'is-warming' && now < part)),
+            },
+        };
+        const poster = {
+            isConnected: true,
+            complete: true,
+            naturalWidth: 300,
+            getBoundingClientRect: () => ({
+                width: 200,
+                height: 300,
+                top: 10,
+                bottom: 310,
+            }),
+        };
+        const read = new Function(
+            'document',
+            'performance',
+            'requestAnimationFrame',
+            'innerHeight',
+            'location',
+            `return (${fn[0]})();`
+        )(
+            {
+                querySelector: () => (now >= de && now < a ? intro : null),
+                querySelectorAll: () => Array(5).fill(poster),
+            },
+            { now: () => now },
+            (cb) => frames.push(cb),
+            681,
+            { href: 'file:///index.html#/home' }
+        );
+        while (frames.length && now < 60000) {
+            now += 100;
+            frames.splice(0).forEach((cb) => cb(now));
+        }
+        return { ...(await read), lue: now };
+    };
+    const seen = await launch(400, 3500, 900);
+    assert.equal(seen.introPartie, 900);
+    assert.equal(seen.introFinie, 3500);
+    assert.equal(seen.accueilContenu, 300);
+    // Already moving when the probe plugs in: its first look, and the same end.
+    const late = await launch(0, 3500, 100);
+    assert.equal(late.introPartie, 300);
+    assert.equal(late.introFinie, 3500);
+    const never = await launch(Infinity, Infinity, Infinity);
+    assert.equal(never.introPartie, null);
+    assert.equal(never.introFinie, null);
+    assert.ok(never.lue < 6000, `read at ${never.lue}`);
 });
 
 test('windows(): one window over every pass, its screen listed once', () => {
@@ -996,8 +1101,14 @@ test('the command exits 1 before it and 0 with it, on the ceilings of the 3', ()
 // 5-SONDE-FICHE-TETE-OU-ENTIERE-F4 (the 4, 22 Dec 2026): on 28 Nov at 19:48 the film of the « fiche » tour was opened in the profile's
 // copy, which keeps its detail since. The probe then measured the whole sheet, drawn at once, against ceilings posed on the head alone,
 // and read a slowdown the app never had. The pass now says which sheet it saw, and a lock which one its ceiling was measured on.
-/** measure.cjs's step run in a page of fakes, one state per frame: `shell` (the sheet and its title), `chip` (still pending), `image`. */
-function stepInFakePage(ecran, cible, frames) {
+/** measure.cjs's step run in a page of fakes, one state per frame: `shell` (the sheet and its title), `chip` (still pending), `image`;
+ *  `top`, where the grid's cards and their posters stand (0 without it). */
+function stepInFakePage(
+    ecran,
+    cible,
+    frames,
+    { href = 'file:///index.html#/vod' } = {}
+) {
     const src = fs.readFileSync(path.join(HERE, 'measure.cjs'), 'utf8');
     const fn = src.match(/^function etapeDansLaPage\([\s\S]*?^\}/m);
     assert.ok(fn, 'etapeDansLaPage in measure.cjs');
@@ -1020,6 +1131,13 @@ function stepInFakePage(ecran, cible, frames) {
             right: 100,
         }),
     };
+    const card = {
+        ...seen,
+        getBoundingClientRect: () => {
+            const top = now().top ?? 0;
+            return { ...seen.getBoundingClientRect(), top, bottom: top + 100 };
+        },
+    };
     const shell = { querySelectorAll: () => [seen] };
     const page = {
         document: {
@@ -1035,9 +1153,11 @@ function stepInFakePage(ecran, cible, frames) {
             querySelectorAll: (s) =>
                 s === 'app-portal-detail-shell img' && !now().image
                     ? []
-                    : Array(5).fill(seen),
+                    : Array(5).fill(
+                          s.startsWith('app-grid-list') ? card : seen
+                      ),
         },
-        location: { href: 'file:///index.html#/vod', pathname: '/vod' },
+        location: { href, pathname: '/vod' },
         history: { pushState: () => undefined },
         innerWidth: 1264,
         innerHeight: 681,
@@ -1076,6 +1196,29 @@ test('measure.cjs says which sheet its « fiche » tour saw, on the very frame t
     const films = await stepInFakePage('films', '/vod$', [none]);
     assert.equal(typeof films.contenu, 'number');
     assert.equal('pending' in films, false);
+});
+
+// 5-SONDE-FILMS-AFFICHES-SOUS-LE-BORD-F5 (the 5, 23 Dec 2026): the showcase and the row of platforms push Films' cards under the edge of
+// the hidden desktop's window. The probe waited 15 s for a card inside it, then found none to open: a red the app never earned.
+test('measure.cjs counts a card drawn under the window’s edge, and opens it; one above the page never counts', async () => {
+    for (const [ecran, cible] of [
+        ['films', '/vod$'],
+        ['series', '/vod$'],
+    ]) {
+        const under = await stepInFakePage(ecran, cible, [{ top: 700 }], {
+            href: `file:///index.html#/${ecran === 'films' ? 'vod' : 'series'}`,
+        });
+        assert.equal(typeof under.contenu, 'number', ecran);
+        assert.equal(typeof under.complet, 'number', ecran);
+    }
+    const sheet = await stepInFakePage('fiche', 'carte', [
+        { top: 700 },
+        { top: 700, shell: true, image: true },
+    ]);
+    assert.equal(sheet.erreur, undefined);
+    assert.equal(typeof sheet.complet, 'number');
+    const above = await stepInFakePage('fiche', 'carte', [{ top: -200 }]);
+    assert.match(above.erreur, /rien à cliquer/);
 });
 
 /** The same passes, the « fiche » tour's 1st visit saying its card, and that it saw the head alone (true), the whole sheet (false), or not. */

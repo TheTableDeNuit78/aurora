@@ -43,6 +43,7 @@
     }
 </button>
 
+<!-- CDK applies the 6px position offset after pushing; reserve a 12px edge gap. -->
 <ng-template
     cdkConnectedOverlay
     [cdkConnectedOverlayOrigin]="trigger"
@@ -50,7 +51,7 @@
     [cdkConnectedOverlayHasBackdrop]="true"
     cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
     [cdkConnectedOverlayPositions]="overlayPositions"
-    [cdkConnectedOverlayViewportMargin]="edges"
+    [cdkConnectedOverlayViewportMargin]="18"
     [cdkConnectedOverlayFlexibleDimensions]="false"
     [cdkConnectedOverlayPush]="true"
     (backdropClick)="close()"
@@ -97,6 +98,8 @@
                             [disabled]="item.disabled"
                             [attr.data-test-id]="item.testId ?? null"
                             [attr.data-menu-item]="item.id"
+                            (pointerenter)="rowReached(item)"
+                            (focus)="rowReached(item)"
                             (click)="select(item)"
                         >
                             @if (item.icon; as icon) {

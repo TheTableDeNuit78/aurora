@@ -5,7 +5,10 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import {
+    OpenPlayerService,
+    RuntimeCapabilitiesService,
+} from '@iptvnator/services';
 import type { Playlist } from '@iptvnator/shared/interfaces';
 import {
     AURORA_LOADING_SCREEN_DELAY_MS,
@@ -59,8 +62,6 @@ describe('WorkspaceShellXtreamImportService', () => {
 
     describe('import overlay visibility', () => {
         const activeImportSessionId = signal<string | null>(null);
-        const isCancellingImport = signal(false);
-        const runtime = { isElectron: false };
         const isImporting = signal(false);
         const isFirstImport = signal(true);
         const activeImportContentType = signal<
@@ -102,8 +103,6 @@ describe('WorkspaceShellXtreamImportService', () => {
         beforeEach(() => {
             jest.useFakeTimers();
             activeImportSessionId.set(null);
-            isCancellingImport.set(false);
-            runtime.isElectron = false;
             isImporting.set(false);
             isFirstImport.set(true);
             activeImportContentType.set(null);
@@ -125,7 +124,6 @@ describe('WorkspaceShellXtreamImportService', () => {
                         provide: XtreamStore,
                         useValue: {
                             activeImportSessionId,
-                            isCancellingImport,
                             isImporting,
                             isFirstImport,
                             contentLoadStateByType,
@@ -150,10 +148,7 @@ describe('WorkspaceShellXtreamImportService', () => {
                             isWorking: isRefreshWorking,
                         },
                     },
-                    {
-                        provide: RuntimeCapabilitiesService,
-                        useValue: runtime,
-                    },
+                    { provide: RuntimeCapabilitiesService, useValue: {} },
                     {
                         provide: WorkspaceShellRouteStateService,
                         useValue: {
@@ -356,38 +351,6 @@ describe('WorkspaceShellXtreamImportService', () => {
             expect(service.showAuroraLoadingScreen()).toBe(false);
         });
 
-        it.each([
-            { where: 'on the PC', pc: true, app: false, offered: true },
-            {
-                where: 'in the phone app (4.18)',
-                pc: false,
-                app: true,
-                offered: true,
-            },
-            {
-                where: 'never in a browser',
-                pc: false,
-                app: false,
-                offered: false,
-            },
-        ])(
-            'offers « Arrêter la synchronisation » $where',
-            ({ pc, app, offered }) => {
-                runtime.isElectron = pc;
-                const phone = globalThis as { AuroraPhone?: unknown };
-                if (app) phone.AuroraPhone = { tell: jest.fn() };
-                try {
-                    expect(service.canCancelXtreamImport()).toBe(false);
-                    activeImportSessionId.set('session-1');
-                    expect(service.canCancelXtreamImport()).toBe(offered);
-                    isCancellingImport.set(true);
-                    expect(service.canCancelXtreamImport()).toBe(false);
-                } finally {
-                    delete phone.AuroraPhone;
-                }
-            }
-        );
-
         it('"Ouvrir Aurora" closes the ready screen at once', () => {
             remoteImport(AURORA_LOADING_SCREEN_DELAY_MS + 50);
             expect(service.isAuroraLoadingReady()).toBe(true);
@@ -395,6 +358,73 @@ describe('WorkspaceShellXtreamImportService', () => {
             service.continueWithoutWaiting();
             advance(0);
             expect(service.showAuroraLoadingScreen()).toBe(false);
+        });
+
+        // Seen on 24 Dec 2026, a phone 3 runs out of 10: an episode started right
+        // after its page reloaded, then this screen over the player's buttons.
+        describe('never over an open player (DEFAUT-TEL-CHARGEMENT-SUR-LECTEUR)', () => {
+            const isPlayerOpen = signal(false);
+
+            beforeEach(() => {
+                isPlayerOpen.set(false);
+                TestBed.inject(OpenPlayerService).follow(isPlayerOpen);
+            });
+
+            function startImport(): void {
+                activeImportSessionId.set('session-1');
+                isImporting.set(true);
+            }
+
+            it('stays away until the import ends, the ring saying the rest, even once the player closes; the next import gets it again', () => {
+                isPlayerOpen.set(true);
+                startImport();
+                advance(AURORA_LOADING_SCREEN_DELAY_MS);
+                expect(service.showAuroraLoadingScreen()).toBe(false);
+                expect(service.workRing()).not.toBeNull();
+
+                isPlayerOpen.set(false);
+                advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS);
+                expect(service.showAuroraLoadingScreen()).toBe(false);
+
+                isImporting.set(false);
+                activeImportSessionId.set(null);
+                advance(0);
+                expect(service.showAuroraLoadingScreen()).toBe(false);
+                advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS);
+                remoteImport(AURORA_LOADING_SCREEN_DELAY_MS + 50);
+                expect(service.showAuroraLoadingScreen()).toBe(true);
+            });
+
+            it('goes at once, loading or ready, when a player opens under it', () => {
+                startImport();
+                advance(AURORA_LOADING_SCREEN_DELAY_MS);
+                expect(service.showAuroraLoadingScreen()).toBe(true);
+                isPlayerOpen.set(true);
+                advance(0);
+                expect(service.showAuroraLoadingScreen()).toBe(false);
+
+                isPlayerOpen.set(false);
+                isImporting.set(false);
+                activeImportSessionId.set(null);
+                advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS);
+                remoteImport(AURORA_LOADING_SCREEN_DELAY_MS + 50);
+                expect(service.isAuroraLoadingReady()).toBe(true);
+                expect(service.showAuroraLoadingScreen()).toBe(true);
+                isPlayerOpen.set(true);
+                advance(0);
+                expect(service.showAuroraLoadingScreen()).toBe(false);
+            });
+
+            it('still opens from the ring, the player open', () => {
+                isPlayerOpen.set(true);
+                startImport();
+                advance(AURORA_LOADING_SCREEN_DELAY_MS);
+                service.openLoadingScreen();
+                advance(0);
+                expect(service.showAuroraLoadingScreen()).toBe(true);
+                advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS);
+                expect(service.showAuroraLoadingScreen()).toBe(true);
+            });
         });
 
         describe('the bar’s ring, the pages left free (idea 111)', () => {

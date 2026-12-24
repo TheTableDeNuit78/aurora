@@ -3,7 +3,6 @@ import {
     addXtreamPortal,
     closeElectronApp,
     expect,
-    launchElectronApp,
     openSettings,
     openSettingsSection,
     openWorkspaceSection,
@@ -13,6 +12,10 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
+import {
+    holdIpcChannel,
+    launchElectronWithChannelHolds,
+} from './ipc-channel-hold';
 import {
     expectRendererReloadedOnRoute,
     reloadFromMainProcess,
@@ -36,6 +39,7 @@ import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
 
 const DUTCH_FILMS = 'VOD - DOCUMENTAIRE [NL]';
 const DRAMA_SERIES = 'SERIES - DRAME';
+const EVERY_CATEGORY = 'DB_GET_ALL_CATEGORIES';
 
 interface StoredCategory {
     id: number;
@@ -98,7 +102,9 @@ test.describe('Aurora: switching "Show French content only" shows the hidden cat
     }) => {
         test.setTimeout(240_000);
         await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
+        const app = await launchElectronWithChannelHolds(dataDir, [
+            EVERY_CATEGORY,
+        ]);
         const page = app.mainWindow;
         const snackBar = (text: string) =>
             page.locator('mat-snack-bar-container').filter({ hasText: text });
@@ -189,6 +195,45 @@ test.describe('Aurora: switching "Show French content only" shows the hidden cat
             await expect
                 .poll(() => columnNames(page), { timeout: 30_000 })
                 .toContain(DRAMA_SERIES);
+
+            // Under « All », the column says the German one is kept off it.
+            // Left and opened again, it says so before the base answers, and
+            // the categories under it do not move once it has; the next
+            // launch too (5-CATEGORIES-LIGNE-AUTRE-LANGUE-TARD-F3).
+            const kept = page
+                .locator('app-workspace-context-panel')
+                .getByTestId('context-foreign-hidden-chip');
+            const drama = page
+                .locator(
+                    'app-workspace-context-panel .category-item[data-category-id]'
+                )
+                .filter({ hasText: DRAMA_SERIES });
+            const line = '1 in another language';
+            await expect(kept).toContainText(line, { timeout: 15_000 });
+            const place = await drama.boundingBox();
+            expect(place).not.toBeNull();
+            await openWorkspaceSection(page, 'Movies');
+            await expect(page).toHaveURL(/\/vod/, { timeout: 30_000 });
+            await expect(drama).toHaveCount(0, { timeout: 30_000 });
+            let every = await holdIpcChannel(app, EVERY_CATEGORY);
+            await openWorkspaceSection(page, 'Series');
+            await expect(drama).toBeVisible({ timeout: 30_000 });
+            await every.waitUntilHeld();
+            await page.screenshot({
+                path: test.info().outputPath('series-ligne-avant-la-base.png'),
+            });
+            expect(await drama.boundingBox()).toEqual(place);
+            await expect(kept).toContainText(line);
+            await every.release();
+
+            every = await holdIpcChannel(app, EVERY_CATEGORY);
+            await reloadFromMainProcess(app);
+            await expectRendererReloadedOnRoute(page, /\/series/);
+            await openWorkspaceSection(page, 'Series');
+            await expect(drama).toBeVisible({ timeout: 30_000 });
+            await expect(kept).toContainText(line);
+            await every.release();
+            await expect(kept).toContainText(line);
         } finally {
             await closeElectronApp(app);
         }

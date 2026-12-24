@@ -59,11 +59,6 @@ export interface HtmlVideoAudioRelayConfig {
      * an account was cut; nothing restarts before `resumeCut`.
      */
     readonly onCut?: (url: string) => void;
-    /**
-     * The film plays without its sound, or its picture. True: the phone app's
-     * own player has it now (`PhoneFilms`), and no relay is to open.
-     */
-    readonly playElsewhere?: (missing: 'sound' | 'picture') => boolean;
 }
 
 export interface ActiveRelay {
@@ -72,6 +67,8 @@ export interface ActiveRelay {
     readonly bridge: AudioRelayBridge;
     readonly durationSeconds: number;
     offsetSeconds: number;
+    /** C658 B: its next stream may start on the keyframe before that second. */
+    near?: boolean;
     readonly convertVideo?: boolean;
     /** 3R-DBZ-NAL-3-OCTETS: its picture re-wrapped. */
     readonly rewrapVideo?: boolean;
@@ -91,6 +88,8 @@ export interface EmptiedStart {
     readonly start: number;
     /** The film's length the element read; 0: the relay's own. */
     readonly durationSeconds: number;
+    /** C658 B: a film that starts, not one restarted where it plays. */
+    readonly near?: boolean;
     /** C367 C: its picture converted too. */
     readonly convertVideo?: boolean;
     /**

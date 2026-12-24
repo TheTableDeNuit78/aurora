@@ -25,7 +25,8 @@ import {
  * `text-size-adjust`, le même calcul dans Chromium (`font_builder.cc`,
  * `style_builder_converter.cc`) : le texte et ses lignes, jamais les cadres.
  * Ne compte que ce que cette taille abîme : un mot coupé, deux textes l'un sur
- * l'autre, un bouton hors de l'écran, un bouton qui finit par « … ».
+ * l'autre, un bouton hors de l'écran, un bouton qui finit par « … », un rond de
+ * la fiche plus bas que ses voisins.
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-doigt`.
  */
@@ -237,6 +238,29 @@ async function abime(page: Page): Promise<string[]> {
                     `le bouton ${e.getAttribute('data-test-id') ?? nom(e)} : ${coupe}`
                 );
         }
+        // Un nom sur deux lignes ne descend pas les ronds de sa rangée.
+        for (const rangee of document.querySelectorAll(
+            '.action-buttons, .season-actions'
+        )) {
+            const ronds = [
+                ...rangee.querySelectorAll(
+                    '.play-btn--secondary mat-icon, .more-trigger:not(.more-trigger--labelled) mat-icon'
+                ),
+            ]
+                .filter(visible)
+                .map((e) => ({ e, haut: e.getBoundingClientRect().top }));
+            for (const { e, haut } of ronds) {
+                const plusBas = Math.max(
+                    ...ronds
+                        .map((autre) => haut - autre.haut)
+                        .filter((n) => n < 46)
+                );
+                if (plusBas > 1)
+                    dit.add(
+                        `le rond de « ${e.closest('button')?.textContent?.trim()} » : ${Math.round(plusBas)} points plus bas que ses voisins`
+                    );
+            }
+        }
         // Le mot d'aide d'un champ vide : sa copie, large comme ses mots.
         for (const e of document.querySelectorAll('input')) {
             if (e.value || !e.placeholder || !visible(e)) continue;
@@ -375,6 +399,29 @@ async function preparer(
     return base;
 }
 
+/**
+ * Le faux fournisseur n'a aucune bande-annonce : ses fiches en reçoivent une,
+ * et leur rangée le bouton au nom le plus long. Après interceptXtreamRequests.
+ */
+async function avecBandeAnnonce(page: Page): Promise<void> {
+    await page.route('**/localhost:3000/xtream**', async (route) => {
+        const demande = new URL(route.request().url());
+        const action = demande.searchParams.get('action') ?? '';
+        if (!/^get_(vod|series)_info$/.test(action)) return route.fallback();
+        const vers = new URL(`${MOCK_SERVER}/xtream`);
+        demande.searchParams.forEach((valeur, cle) => {
+            if (cle !== 'targetId') vers.searchParams.set(cle, valeur);
+        });
+        const response = await route.fetch({ url: vers.toString() });
+        const corps = await response.json();
+        corps.payload.info = {
+            ...corps.payload.info,
+            youtube_trailer: 'dQw4w9WgXcQ',
+        };
+        return route.fulfill({ response, json: corps });
+    });
+}
+
 /** L'écran ouvert, et ce qu'il attend là. */
 async function ouvrir(page: Page, ou: string, quoi: string): Promise<void> {
     await page.goto(ou);
@@ -407,6 +454,7 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
     test('l’Accueil, le catalogue et une fiche', async ({ page, request }) => {
         test.setTimeout(180_000);
         const base = await preparer(page, request);
+        await avecBandeAnnonce(page);
         const catalogue = (nom: string, liste: string): Ecran[] => [
             [
                 nom,
@@ -423,6 +471,11 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
                     await page.waitForURL(new RegExp(`/${liste}/[^/]+/[^/]+`));
                     await expect(
                         page.locator('.details__title').first()
+                    ).toBeVisible(CHARGE);
+                    await expect(
+                        page.locator(
+                            '[data-testid="vod-trailer"], [data-testid="series-trailer"]'
+                        )
                     ).toBeVisible(CHARGE);
                 },
             ],
@@ -568,8 +621,6 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
         const base = await preparer(page, request);
         const retour = page.locator('[data-testid="inline-player-phone-back"]');
         const mini = page.locator('[data-testid="mini-player"]');
-        const arret = enPause(page);
-        const reglages = page.getByTestId('player-controls-settings-panel');
         await juger(page, [
             [
                 'Le lecteur',
@@ -584,30 +635,7 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
                         .click(CHARGE);
                     await expect(retour).toBeVisible(CHARGE);
                 },
-                arret,
-            ],
-            [
-                // Sa feuille du bas (4.55) ; ses langues et ses sous-titres :
-                // `aurora-telephone-sous-titres.e2e.ts`.
-                'Le lecteur, ses réglages',
-                async () => {
-                    await arret.avant();
-                    await page
-                        .getByTestId('player-controls-settings-button')
-                        .tap({ timeout: 5_000 });
-                    await expect(reglages).toBeVisible();
-                },
-                {
-                    avant: async () => undefined,
-                    apres: async () => {
-                        // Encore là : c'est bien elle qui a été mesurée.
-                        await page
-                            .getByTestId('player-settings-close')
-                            .tap({ timeout: 5_000 });
-                        await expect(reglages).toBeHidden();
-                        await arret.apres();
-                    },
-                },
+                enPause(page),
             ],
             [
                 'Le mini-lecteur',

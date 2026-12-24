@@ -364,9 +364,19 @@ describe('deleteDownloadFilesRequest — against SQLite', () => {
         jest.doMock('./download-removal-requests', () => ({
             removeDownloadRequest,
         }));
+        const asked: string[] = [];
+        jest.doMock('./download-disk-asleep', () => ({
+            ...jest.requireActual('./download-disk-asleep'),
+            askDisk: async (paths: string[]) => void asked.push(...paths),
+        }));
         jest.doMock('./download-catchup-journal', () => ({
             readArchiveFinalizations: jest.fn(async () => new Map()),
-            verifiedArchiveSize: jest.fn(() => archiveSize),
+            // In one go: a disk asleep would hold the app, unless asked before
+            // (5-DISQUE-ENDORMI-BLOQUE-LE-MOTEUR-F4).
+            verifiedArchiveSize: jest.fn((path: string) => {
+                expect(asked).toContain(path);
+                return archiveSize;
+            }),
         }));
         return (await import('./download-file-deletion'))
             .deleteDownloadFilesRequest;

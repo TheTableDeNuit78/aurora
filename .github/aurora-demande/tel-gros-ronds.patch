@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.scss b/libs/ui/components/src/lib/season-container/season-container.component.scss
+index 184dcd0686..cabe8f37ef 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.scss
++++ b/libs/ui/components/src/lib/season-container/season-container.component.scss
+@@ -241,7 +241,7 @@
+         order: -1;
+         display: grid;
+         // Not centred: a name on two lines leaves every round on top.
+-        align-items: stretch;
++        align-items: center;
+         grid-template-columns: repeat(4, minmax(0, 1fr));
+         gap: 16px 4px;
+         margin: 0 0 32px;

@@ -53,6 +53,7 @@ import {
     dashboardPosterUrl,
     dashboardWideCardImages,
 } from './dashboard-image-quality';
+import { injectCatalogReadAhead } from './dashboard-catalog-ahead';
 import { createDashboardRailSkeletons } from './dashboard-rail-skeletons';
 import {
     injectDashboardCategoryNames,
@@ -440,6 +441,8 @@ export class WorkspaceDashboardRailsComponent {
     );
 
     constructor() {
+        // 5-FILMS-F3: the lists of the next click, read while the page rests.
+        injectCatalogReadAhead(this.ready);
         // Re-entering the dashboard should pick up any DB-backed recent/favorite
         // changes made while viewing details, including newly backfilled
         // backdrops that do not change recency ordering.
@@ -679,9 +682,10 @@ export class WorkspaceDashboardRailsComponent {
                 duration: CLEAR_RECENT_UNDO_MS,
                 panelClass: ['app-toast', 'app-toast--success'],
             })
-            .afterDismissed()
-            .subscribe(({ dismissedByAction }) => {
-                if (!dismissedByAction) return;
+            // At the click: once the toast had left, the row was 0.1 s late
+            // (5-ACCUEIL-ANNULER-ATTEND-LE-MESSAGE-F1).
+            .onAction()
+            .subscribe(() => {
                 giveSeedsBack?.();
                 // Waits for the marks if « Annuler » came first; none
                 // written (they failed): the titles are back already.

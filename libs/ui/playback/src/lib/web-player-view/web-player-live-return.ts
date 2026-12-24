@@ -306,8 +306,7 @@ export class WebPlayerLiveReturn {
         this.later(LIVE_RETURN_EVERY_MS, async (ticket) => {
             const place = await this.askPlace();
             if (ticket !== this.ticket) return;
-            // Answered once the phone app is hidden: asked again in sight.
-            if (place === 'free' && !this.hushed()) return this.start();
+            if (place === 'free') return this.start();
             this.watchPlace(left - 1);
         });
     }

@@ -37,6 +37,20 @@ function epgTimestampMs(
     return Number.isFinite(ms) ? ms : null;
 }
 
+export function isLiveEpgProgramOnAir(
+    program: EpgProgram,
+    providerClockMs: number
+): boolean {
+    const start = epgTimestampMs(program, 'start');
+    const stop = epgTimestampMs(program, 'stop');
+    return (
+        start !== null &&
+        stop !== null &&
+        start <= providerClockMs &&
+        providerClockMs < stop
+    );
+}
+
 function formatEpgTime(ms: number): string {
     const d = new Date(ms);
     return `${d.getHours().toString().padStart(2, '0')}:${d

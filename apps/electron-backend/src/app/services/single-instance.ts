@@ -12,7 +12,12 @@
  * The lock is scoped to `userData`, so it must be requested *after*
  * `app.setPath('userData', ...)`; otherwise E2E runs with a dedicated data
  * directory would contend on the default profile's lock instead of their own.
+ *
+ * Kept free of imports beyond Node built-ins: `main.entry.ts` loads it before
+ * the V8 compile cache is on.
  */
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** Minimal Electron `App` surface used by the guard, kept narrow for tests. */
 export interface SingleInstanceApp {
@@ -92,6 +97,57 @@ export interface SingleInstanceOptions {
      * must be resolved against it rather than against `cwd()`.
      */
     onSecondInstance?: (argv: string[], workingDirectory: string) => void;
+}
+
+/** The slice of `Electron.App` a second launch needs before the app loads. */
+export interface SecondLaunchApp {
+    setPath(name: 'userData', path: string): void;
+    requestSingleInstanceLock(): boolean;
+    quit(): void;
+}
+
+/**
+ * Chromium's own file in the `userData` of a running instance, on Windows: it
+ * holds it open, and Windows deletes it with its process, a crash included
+ * (process_singleton_win.cc, FILE_FLAG_DELETE_ON_CLOSE).
+ */
+export const RUNNING_INSTANCE_FILE = 'lockfile';
+
+/**
+ * Aurora's close button hides its window (`close-to-tray.service.ts`), so the
+ * Desktop icon mostly starts a second process, there only to bring that window
+ * back. It loaded the whole main process before asking for the lock; the
+ * process entry now asks first, and loads nothing when Aurora answers
+ * (5-ROUVRIR-AURORA-CACHEE-F3).
+ *
+ * Without a running instance nothing happens here: an ordinary launch pays one
+ * look at a file. An instance that ends between that look and the request
+ * leaves its lock to this launch, which goes on as an ordinary one:
+ * `acquireSingleInstanceLock` then asks again, and Electron answers yes to the
+ * process that already has it.
+ *
+ * @returns `true` when the running Aurora took this launch over.
+ */
+export function handOverToRunningInstance(
+    app: SecondLaunchApp,
+    userDataPath: string,
+    env: NodeJS.ProcessEnv = process.env
+): boolean {
+    if (
+        allowsMultipleInstances(env) ||
+        !existsSync(join(userDataPath, RUNNING_INSTANCE_FILE))
+    ) {
+        return false;
+    }
+
+    // The lock belongs to this folder, and nothing has set it yet.
+    app.setPath('userData', userDataPath);
+    if (app.requestSingleInstanceLock()) {
+        return false;
+    }
+
+    app.quit();
+    return true;
 }
 
 /**

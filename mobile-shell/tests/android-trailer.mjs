@@ -13,13 +13,13 @@ const serial = process.argv[2];
 assert.ok(serial?.startsWith('emulator-') && process.env.ANDROID_HOME, 'Set ANDROID_HOME and pass an emulator serial.');
 const adb = (...args) => execFileSync(join(process.env.ANDROID_HOME, 'platform-tools/adb'), ['-s', serial, ...args], { encoding: 'utf8', timeout: 20000, maxBuffer: 64 * 1024 * 1024 });
 const activities = () => adb('shell', 'dumpsys', 'activity', 'activities');
-const inFront = (state = activities()) => state.split('\n').find((line) => line.includes('topResumedActivity')) ?? '';
+const inFront = () => activities().split('\n').find((line) => line.includes('topResumedActivity')) ?? '';
 const start = () => adb('shell', 'am', 'start', '-W', '-n', 'aurora.app/fr.aurora.telephone.ui.MainActivity');
 
-async function until(what, read, attempts = 60, every = 250) {
-    for (let attempt = 0; attempt < attempts; attempt++) {
+async function until(what, read) {
+    for (let attempt = 0; attempt < 60; attempt++) {
         if (read()) return;
-        await delay(every);
+        await delay(250);
     }
     assert.fail(`${what}. In front: ${inFront().trim()}`);
 }
@@ -50,19 +50,6 @@ function askYoutube(page, video) {
         frame.remove();
         return heard;
     }, video);
-}
-
-/** The addresses Android was given until another app is in front. YouTube's first screen, the only one that
- * carries it, gives way to the next within half a second: read at every look, never once it may be gone. */
-async function openedElsewhere() {
-    const addresses = new Set();
-    await until('Another app must open the address', () => {
-        const state = activities();
-        for (const [, address] of state.matchAll(/dat=(https?:\/\/[^\s}]+)/g)) addresses.add(address);
-        const front = inFront(state);
-        return front && !front.includes('aurora.app/');
-    }, 300, 50);
-    return [...addresses];
 }
 
 /** Back in the app, and still there a second later: YouTube puts its own next screen in front once it is up,
@@ -115,14 +102,14 @@ try {
 
     // Kept to YouTube, then one YouTube does not have: blocked in a country, it says the same, but not in every country.
     for (const [name, video, opens] of [
-        ['the trailer', 't9af3uvPnGo', /^https:\/\/www\.youtube\.com\/watch/],
-        ['the others of a lost one', 'aaaaaaaaaaa', /^https:\/\/www\.youtube\.com\/results/],
+        ['the trailer', 't9af3uvPnGo', /dat=https:\/\/www\.youtube\.com\/watch/],
+        ['the others of a lost one', 'aaaaaaaaaaa', /dat=https:\/\/www\.youtube\.com\/results/],
     ]) {
         await page.evaluate((id) => {
             window.AuroraPhone.tell('openTrailer', `https://www.youtube.com/watch?v=${id}`, 'https://www.youtube.com/results?search_query=Big%20Buck%20Bunny');
         }, video);
-        const addresses = await openedElsewhere();
-        assert.ok(addresses.some((address) => opens.test(address)), `${name}: another address opened: ${addresses.join(', ') || 'none was seen'}`);
+        await until('Another app must open the address', () => inFront() && !inFront().includes('aurora.app/'));
+        assert.match(activities(), opens, `${name}: another address opened`);
         console.log(`PASS ${name} opens outside the app: ${/ (\S+\/\S+) /.exec(inFront())?.[1]}`);
         await comeBack();
     }
