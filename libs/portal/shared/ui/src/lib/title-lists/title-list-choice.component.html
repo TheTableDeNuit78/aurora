@@ -1,0 +1,80 @@
+<app-dialog-shell
+    icon="bookmark_border"
+    bodyLayout="column"
+    [heading]="'TITLE_LISTS.CHOICE' | translate"
+    [subtitle]="title.name"
+>
+    <div class="title-list-choice">
+        @if (lists.lists().length > 0) {
+            <div
+                class="title-list-choice__lists"
+                role="group"
+                [attr.aria-label]="'TITLE_LISTS.CHOICE' | translate"
+            >
+                @for (list of lists.lists(); track list.id) {
+                    <div
+                        class="title-list-choice__row"
+                        [class.is-grey]="isGrey(list)"
+                        data-test-id="title-list-choice"
+                        (click)="toggle(list)"
+                    >
+                        <mat-checkbox
+                            [checked]="chosen().has(list.id)"
+                            [disabled]="isGrey(list)"
+                            [aria-label]="gestures.label(list)"
+                            (click)="$event.stopPropagation()"
+                            (change)="toggle(list)"
+                        />
+                        <span class="title-list-choice__name">{{
+                            gestures.label(list)
+                        }}</span>
+                        <span
+                            class="title-list-choice__count"
+                            aria-hidden="true"
+                            >{{ list.titles.length }}</span
+                        >
+                    </div>
+                }
+            </div>
+        }
+        @if (full(); as why) {
+            <p class="title-list-choice__full" role="status">
+                {{ why.key | translate: { count: why.count } }}
+            </p>
+        }
+        <form class="title-list-choice__new" (submit)="create($event)">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <input
+                    matInput
+                    data-test-id="title-list-new-name"
+                    autocomplete="off"
+                    [attr.maxlength]="nameLength"
+                    [attr.aria-label]="'TITLE_LISTS.NEW' | translate"
+                    [placeholder]="'TITLE_LISTS.NEW' | translate"
+                    [disabled]="full() !== null"
+                    [value]="newName()"
+                    (input)="newName.set($any($event.target).value)"
+                />
+            </mat-form-field>
+            <button
+                mat-flat-button
+                type="submit"
+                class="app-dialog__secondary"
+                data-test-id="title-list-create"
+                [disabled]="full() !== null || newName().trim() === ''"
+            >
+                {{ 'TITLE_LISTS.CREATE' | translate }}
+            </button>
+        </form>
+    </div>
+    <div appDialogFooter>
+        <button
+            mat-flat-button
+            type="button"
+            data-test-id="title-list-done"
+            [mat-dialog-close]="undefined"
+        >
+            {{ 'TITLE_LISTS.DONE' | translate }}
+        </button>
+    </div>
+</app-dialog-shell>

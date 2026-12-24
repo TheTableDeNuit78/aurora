@@ -1,12 +1,18 @@
 // The engine's speed locks (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5; Hugo, 23 Dec 2026 at 12:10: « N'oublie pas de mettre des
-// verrous, surtout sur les chiffres. »). Six slownesses corrected in series 5 have no gesture of their own on a screen: their cause
+// verrous, surtout sur les chiffres. »). Twelve slownesses corrected in series 5 have no gesture of their own on a screen: their cause
 // is locked by a jest test, this is their ceiling, in ms, on the app's own code, without a window or the network:
-//   guide-entier     a channel's full guide decoded (XtreamEpgNormalizer.normalizeFullEpgItems), 807 programmes, the size of FRANCE 4's;
+//   guide-entier     a channel's full guide decoded three times (XtreamEpgNormalizer.normalizeFullEpgItems), 807 programmes, FRANCE 4's size;
 //   connexion-gardee five requests in a row to a portal (requestWithValidatedRedirects), each new connection answered 30 ms late;
 //   nouveautes       600 titles read by their numbers (getContentByXtreamIds) among 106 522 movies;
 //   en-ce-moment     what 500 channels show now, read three times (EpgQueryService.getCurrentProgramsBatch), eight days of programmes each;
 //   recherche-telephone  the phone's search among 106 522 titles it already folded (searchTitles);
-//   catalogue-telephone  what the main process is held for when the phone's catalog reaches it, 106 522 films (phoneCatalogText).
+//   catalogue-telephone  what the main process is held for when the phone's catalog reaches it, 106 522 films (phoneCatalogText);
+//   envoi-sauvegarde 500 favourites sent to the backup, three times (sendBackupMarks), a client that answers at once (window 1, 24 Dec);
+//   couverture-guide which of 500 channels have a programme that day, asked four times (EpgGuideQueryService.getProgramCoverage);
+//   liens-du-guide   the links made by hand, for the 10 000 channels of a list, read three times (getEpgMappingsBatch);
+//   sources-du-guide which guides this PC keeps something of, asked ten times, 144 000 programmes (getStoredEpgSourceUrls, window 4, 24 Dec);
+//   liste-disque-endormi  the list of 100 downloaded films, their disk asleep (decorateDownloadItemAsync);
+//   disque-endormi-moteur the longest the app is held for at its start, a download cut off on a disk 300 ms to wake (resetStaleDownloads).
 // The portal is this process's own, on 127.0.0.1; the database is a file in the temporary folder, removed at the end. One warm-up round
 // first. The witness runs none of the app's code: the guide written to JSON and read back; it only tells a loaded machine from a slower
 // app (engine-ceiling.mjs).
@@ -17,8 +23,10 @@
 //   ELECTRON_RUN_AS_NODE=1 TSX_TSCONFIG_PATH=tsconfig.base.json node_modules/electron/dist/electron.exe
 //     --import ./node_modules/tsx/dist/loader.mjs tools/aurora-speed/engine-speed.mts [ceilings.json|-] [rounds] [out.json] [--avant]
 // Exit 0 passes, 1 falls, 3 the machine is loaded (run again); without a ceilings file (« - ») it only prints the times.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import fsPromises from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { syncBuiltinESMExports } from 'node:module';
 import type { AddressInfo, Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -30,7 +38,9 @@ import { median } from './import-ceiling.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const url = (file: string) => pathToFileURL(resolve(ROOT, file)).href;
 const backend = (file: string) => url(`apps/electron-backend/src/app/${file}`);
-const { and, sql } = await import(url('node_modules/drizzle-orm/index.js'));
+const { and, gt, inArray, lt, sql } = await import(
+    url('node_modules/drizzle-orm/index.js')
+);
 const { default: Database } = await import(
     url('node_modules/better-sqlite3/lib/index.js')
 );
@@ -46,6 +56,25 @@ const { getContentByXtreamId, getContentByXtreamIds } = await import(
 const { EpgQueryService } = await import(
     backend('events/epg-query.service.ts')
 );
+const { EpgGuideQueryService, guideWindowCondition, normalizeGuideWindow } =
+    await import(backend('events/epg-guide-query.service.ts'));
+const { slackBounds } = await import(
+    backend('events/epg-guide-window.util.ts')
+);
+const { getEpgMappingsBatch } = await import(
+    backend('database/operations/epg-mapping.operations.ts')
+);
+const { getStoredEpgSourceUrls } = await import(
+    backend('database/operations/epg-source-urls.operations.ts')
+);
+const {
+    createDownloadFileAvailabilityProbe,
+    decorateDownloadItemAsync,
+    getDownloadFileAvailabilityWithTimeoutAsync,
+} = await import(backend('events/database/download-file-availability.ts'));
+const { resetStaleDownloads } = await import(
+    backend('events/database/download-recovery.ts')
+);
 const { handedOver, phoneCatalogText } = await import(
     backend('database/operations/phone-catalog-text.ts')
 );
@@ -53,6 +82,12 @@ const { searchTitles } = await import(
     url(
         'libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts'
     )
+);
+const { clearBackupMarks, readBackupItem, readBackupMarks } = await import(
+    url('libs/shared/database/src/index.ts')
+);
+const { sendBackupMarks } = await import(
+    backend('services/firebase-backup/backup-sender.ts')
 );
 const schema = await import(backend('database/schema.ts'));
 const { closeDatabase, getDatabasePath, initDatabase } = await import(
@@ -119,15 +154,20 @@ const guide = {
 };
 const normalizer = new XtreamEpgNormalizer();
 
+// Decoded three times in a round (nothing is kept between two): once takes 6 ms, and the 20 ms a ceiling leaves at least would let the
+// old way (20 ms) pass.
+const GUIDE_READS = 3;
 function decodeGuide(): void {
-    const items = normalizer.normalizeFullEpgItems(guide);
-    const last = items[PROGRAMMES - 1];
-    if (
-        items.length !== PROGRAMMES ||
-        last.title !== `Émission n° ${PROGRAMMES - 1}` ||
-        last.description !== DESCRIPTION
-    )
-        throw new Error(`guide decoded: ${items.length} of ${PROGRAMMES}`);
+    for (let read = 0; read < GUIDE_READS; read += 1) {
+        const items = normalizer.normalizeFullEpgItems(guide);
+        const last = items[PROGRAMMES - 1];
+        if (
+            items.length !== PROGRAMMES ||
+            last.title !== `Émission n° ${PROGRAMMES - 1}` ||
+            last.description !== DESCRIPTION
+        )
+            throw new Error(`guide decoded: ${items.length} of ${PROGRAMMES}`);
+    }
 }
 
 /** Until 23 Dec 2026: every letter of every text escaped one by one. */
@@ -205,6 +245,14 @@ const asked = Array.from(
     (_, at) => 1 + ((at * 7919) % MOVIES)
 );
 const channels = Array.from({ length: CHANNELS }, (_, at) => `chaine-${at}.fr`);
+/** The channels of a large list, a few of them linked to the guide by hand. */
+const listed = Array.from(
+    { length: 10_000 },
+    (_, at) => `Chaîne de la liste ${at}`
+);
+const LINKS = 50;
+// As many as one request of the backup carries (BACKUP_MAX_PATHS).
+const FAVOURITES = 500;
 
 function fill(file: string): void {
     const sqlite = new Database(file);
@@ -222,13 +270,21 @@ function fill(file: string): void {
         const movie = sqlite.prepare(
             "INSERT INTO content (category_id, title, xtream_id, type, poster_url, rating, added) VALUES (?, ?, ?, 'movie', ?, '7.1', '1766000000')"
         );
+        const favourite = sqlite.prepare(
+            "INSERT INTO favorites (playlist_id, type, xtream_id, title) VALUES ('p', 'movie', ?, ?)"
+        );
         const channel = sqlite.prepare(
             'INSERT INTO epg_channels (id, display_name, source_url) VALUES (?, ?, ?)'
         );
         const programme = sqlite.prepare(
             'INSERT INTO epg_programs (channel_id, start, stop, title, description, source_url) VALUES (?, ?, ?, ?, ?, ?)'
         );
+        const link = sqlite.prepare(
+            'INSERT INTO epg_channel_mappings (channel_key, epg_channel_id) VALUES (?, ?)'
+        );
         sqlite.transaction(() => {
+            for (let at = 0; at < LINKS; at += 1)
+                link.run(listed[at * 200], channels[at]);
             sqlite.exec(
                 "INSERT INTO playlists (id, name, type, serverUrl, username, password) VALUES ('p', 'p', 'xtream', 'http://x.invalid', 'u', 'p')"
             );
@@ -241,6 +297,8 @@ function fill(file: string): void {
                     at,
                     `https://img.invalid/${at}.jpg`
                 );
+            for (let at = 1; at <= FAVOURITES; at += 1)
+                favourite.run(at, `Film inventé ${at}`);
             const step = PROGRAMME_MINUTES * 60_000;
             // Seven days behind now and one ahead, as the guide is kept.
             const first = Date.parse('2026-12-16T12:00:00.000Z');
@@ -303,12 +361,71 @@ async function airingNow(): Promise<void> {
     }
 }
 
-/** Until 22 Dec 2026: the two exact hours alone, worked out for every programme a channel keeps. */
-function airingWithoutBounds(now: string) {
-    return and(
-        sql`datetime(${schema.epgPrograms.start}) <= datetime(${now})`,
-        sql`datetime(${schema.epgPrograms.stop}) >= datetime(${now})`
+/** Until 24 Dec 2026: the hours worked out for every programme the slack holds, four days of them, channel by channel. */
+function airingWithinTheSlack(
+    this: Record<string, (...given: unknown[]) => unknown>,
+    db: Awaited<ReturnType<typeof openFilled>>,
+    channelIds: string[],
+    now: string,
+    sourceUrls: string[],
+    options: { legacyOnly?: boolean } = {}
+): Promise<unknown[]> {
+    const { channelId, start, stop } = schema.epgPrograms;
+    const at = Date.parse(now);
+    const { fromSlackIso, toSlackIso } = slackBounds(at, at);
+    const onAir = and(
+        inArray(channelId, channelIds),
+        lt(start, toSlackIso),
+        gt(stop, fromSlackIso),
+        sql`datetime(${start}) <= datetime(${now})`,
+        sql`datetime(${stop}) > datetime(${now})`
     );
+    return db
+        .select()
+        .from(schema.epgPrograms)
+        .where(this['withProgramSourceScope'](onAir, sourceUrls, options))
+        .groupBy(channelId)
+        .limit(channelIds.length);
+}
+
+// Asked four times, and the links three: once, the 20 ms a ceiling leaves at least would let the old way pass.
+const COVERAGE_READS = 4;
+const guideReader = new EpgGuideQueryService(epg, '[engine speed]');
+const guideDay = {
+    channelIds: channels,
+    fromMs: Date.parse('2026-12-23T00:00:00.000Z'),
+    toMs: Date.parse('2026-12-24T00:00:00.000Z'),
+};
+async function guideCoverage(read: () => Promise<unknown[]>): Promise<void> {
+    for (let at = 0; at < COVERAGE_READS; at += 1) {
+        const { length } = await read();
+        if (length !== CHANNELS)
+            throw new Error(`channels covered: ${length} of ${CHANNELS}`);
+    }
+}
+
+const LINK_READS = 3;
+async function guideLinks(
+    read: () => Promise<{ size?: number; length?: number }>
+): Promise<void> {
+    for (let at = 0; at < LINK_READS; at += 1) {
+        const links = await read();
+        const count = links.size ?? links.length;
+        if (count !== LINKS)
+            throw new Error(`links read: ${count} of ${LINKS}`);
+    }
+}
+
+// The addresses of the guides, asked ten times: once, the 20 ms a ceiling leaves at least would let the old way pass.
+const SOURCE_READS = 10;
+async function guideSources(
+    read: () => Promise<Iterable<string>>
+): Promise<void> {
+    for (let at = 0; at < SOURCE_READS; at += 1) {
+        const urls = [...(await read())];
+        if (urls.length !== 1 || urls[0] !== SOURCE)
+            throw new Error(`guides read: ${JSON.stringify(urls)}`);
+    }
 }
 
 // 5. The phone's search. Its lists are folded once, ahead of the first term; the warm-up round does it here.
@@ -364,6 +481,177 @@ async function catalogArrives(rowByRow: boolean): Promise<number> {
     if (count !== MOVIES)
         throw new Error(`catalog received: ${count} of ${MOVIES}`);
     return took;
+}
+
+// 7. The backup's send, in the process that answers the clicks. Three in a round, each with its own marks: one alone would let the 20 ms
+// a ceiling leaves at least hide the old way.
+const SENDS = 3;
+const KEY_SEPARATOR = String.fromCharCode(0x1f);
+
+/** `oneByOne`: each value read and each mark removed by a request of its own, prepared again every time, until 24 Dec 2026. */
+async function backupSends(
+    sqlite: InstanceType<typeof Database>,
+    oneByOne: boolean
+): Promise<number> {
+    const mark = sqlite.prepare(
+        "INSERT INTO backup_outbox (kind, item_key, op, changed_at) VALUES ('favorite', ?, 'put', ?)"
+    );
+    const left = sqlite.prepare('SELECT count(*) AS n FROM backup_outbox');
+    let took = 0;
+    for (let send = 0; send < SENDS; send += 1) {
+        sqlite.exec('DELETE FROM backup_outbox');
+        sqlite.transaction(() => {
+            for (let at = 1; at <= FAVOURITES; at += 1)
+                mark.run(['p', 'movie', String(at)].join(KEY_SEPARATOR), NOW);
+        })();
+        let said = { sent: 0, error: null as unknown };
+        took += await timed(async () => {
+            said = await sendBackupMarks({
+                client: { update: async (session: unknown) => session },
+                session: { uid: 'u' },
+                key: Buffer.alloc(32, 7),
+                deviceId: 'pc-mesure',
+                readMarks: (limit: number) => readBackupMarks(sqlite, limit),
+                // A base never seen keeps no request ready (`preparedOnce`).
+                readItem: (one: unknown) =>
+                    readBackupItem(
+                        oneByOne
+                            ? {
+                                  prepare: (text: string) =>
+                                      sqlite.prepare(text),
+                              }
+                            : sqlite,
+                        one
+                    ),
+                clearMarks: (
+                    marks: { kind: string; key: string; seq: number }[]
+                ) => {
+                    if (!oneByOne) return clearBackupMarks(sqlite, marks);
+                    for (const { kind, key, seq } of marks)
+                        sqlite
+                            .prepare(
+                                'DELETE FROM backup_outbox WHERE kind = ? AND item_key = ? AND seq = ?'
+                            )
+                            .run(kind, key, seq);
+                    return marks.length;
+                },
+            });
+        });
+        const { n } = left.get() as { n: number };
+        if (said.sent !== FAVOURITES || said.error !== null || n !== 0)
+            throw new Error(`backup: ${JSON.stringify(said)}, ${n} marks left`);
+    }
+    return took;
+}
+
+// 8. The list of the films downloaded, on a disk that says nothing before the list is there, as one asleep for seconds.
+const FILMS = 100;
+const films = Array.from({ length: FILMS }, (_, at) => ({
+    status: 'completed' as const,
+    filePath: join(directory, 'endormi', `Film inventé ${at}.mkv`),
+    metadataSnapshot: null,
+}));
+
+async function listAsleep(
+    expected: string,
+    shown: (film: (typeof films)[number], probe: unknown) => Promise<string>
+): Promise<number> {
+    let wake: () => void = () => undefined;
+    const awake = new Promise<void>((resolve) => (wake = resolve));
+    const probe = createDownloadFileAvailabilityProbe(async () => {
+        await awake;
+        return { isFile: () => true, isSymbolicLink: () => false };
+    });
+    let list: string[] = [];
+    const took = await timed(async () => {
+        list = await Promise.all(films.map((film) => shown(film, probe)));
+    });
+    // It wakes at last: every film asked for is answered, none is left waiting for the next round.
+    wake();
+    const wrong = list.find((said) => said !== expected);
+    if (wrong) throw new Error(`a film said « ${wrong} », not « ${expected} »`);
+    return took;
+}
+
+// 9. The start of the app, a download cut off by the last quit, its disk asleep: the first question wakes it. What is timed is the
+// longest nothing else runs in the process — no click, no picture, no answer of a provider.
+const DISK_MS = 300;
+const cutOff = join(directory, 'Film coupé.mkv');
+
+/** `askedAhead`: the disk is asked first without holding the app (askDisk); until 24 Dec 2026, only in one go. */
+async function heldAtStart(
+    sqlite: InstanceType<typeof Database>,
+    askedAhead: boolean
+): Promise<number> {
+    writeFileSync(`${cutOff}.part`, 'commencé');
+    sqlite
+        .prepare(
+            "INSERT OR REPLACE INTO downloads (id, playlist_id, xtream_id, content_type, title, url, file_path, status, total_bytes) VALUES (1, 'p', 1, 'vod', 'Film coupé', 'http://x.invalid/1.mkv', ?, 'downloading', 1000)"
+        )
+        .run(cutOff);
+
+    const { existsSync, lstatSync, statSync } = fs;
+    const { lstat } = fsPromises;
+    const { log } = console;
+    let asleep = true;
+    const waits = (path: unknown) => asleep && String(path).startsWith(cutOff);
+    const inOneGo =
+        <Given extends unknown[], Said>(ask: (...given: Given) => Said) =>
+        (...given: Given): Said => {
+            if (waits(given[0])) {
+                Atomics.wait(
+                    new Int32Array(new SharedArrayBuffer(4)),
+                    0,
+                    0,
+                    DISK_MS
+                );
+                asleep = false;
+            }
+            return ask(...given);
+        };
+    Object.assign(fs, {
+        existsSync: inOneGo(existsSync),
+        lstatSync: inOneGo(lstatSync),
+        statSync: inOneGo(statSync),
+    });
+    fsPromises.lstat = (async (...given: Parameters<typeof lstat>) => {
+        if (waits(given[0])) {
+            if (!askedAhead) throw new Error('nobody asked ahead');
+            await new Promise((awake) => setTimeout(awake, DISK_MS));
+            asleep = false;
+        }
+        return lstat(...given);
+    }) as typeof lstat;
+    // The app's files hold these four by their names.
+    syncBuiltinESMExports();
+    console.log = () => undefined;
+
+    let held = 0;
+    let watching = true;
+    let last = performance.now();
+    const watch = () => {
+        const at = performance.now();
+        held = Math.max(held, at - last);
+        last = at;
+        if (watching) setImmediate(watch);
+    };
+    try {
+        setImmediate(watch);
+        const resumed = await resetStaleDownloads();
+        // One more turn: the last thing done in one go counts too.
+        await new Promise((turn) => setImmediate(turn));
+        if (resumed.length !== 1 || resumed[0] !== 1)
+            throw new Error(`downloads kept: ${JSON.stringify(resumed)}`);
+        if (asleep)
+            throw new Error('the disk was never asked: nothing was measured');
+        return held;
+    } finally {
+        watching = false;
+        console.log = log;
+        Object.assign(fs, { existsSync, lstatSync, statSync });
+        fsPromises.lstat = lstat;
+        syncBuiltinESMExports();
+    }
 }
 
 function witness(): void {
@@ -426,8 +714,8 @@ try {
             before: () =>
                 withBefore(
                     EpgQueryService.prototype,
-                    'isAiringAt',
-                    airingWithoutBounds,
+                    'selectCurrentProgramsForChannelIds',
+                    airingWithinTheSlack,
                     () => timed(airingNow)
                 ),
         },
@@ -441,6 +729,103 @@ try {
             name: 'catalogue-telephone',
             now: () => catalogArrives(false),
             before: () => catalogArrives(true),
+        },
+        {
+            name: 'envoi-sauvegarde',
+            now: () => backupSends(db.$client, false),
+            before: () => backupSends(db.$client, true),
+        },
+        {
+            name: 'couverture-guide',
+            now: () =>
+                timed(() =>
+                    guideCoverage(() =>
+                        guideReader.getProgramCoverage(guideDay)
+                    )
+                ),
+            // Until 24 Dec 2026: every programme of the day read, for a yes or a no.
+            before: () =>
+                timed(() =>
+                    guideCoverage(() =>
+                        db
+                            .selectDistinct({
+                                channelId: schema.epgPrograms.channelId,
+                            })
+                            .from(schema.epgPrograms)
+                            .where(
+                                guideWindowCondition(
+                                    channels,
+                                    normalizeGuideWindow(guideDay, CHANNELS)
+                                )
+                            )
+                    )
+                ),
+        },
+        {
+            name: 'liens-du-guide',
+            now: () =>
+                timed(() => guideLinks(() => getEpgMappingsBatch(db, listed))),
+            // Until 24 Dec 2026: looked up by the key of each channel of the list.
+            before: () =>
+                timed(() =>
+                    guideLinks(() =>
+                        db
+                            .select()
+                            .from(schema.epgChannelMappings)
+                            .where(
+                                inArray(
+                                    schema.epgChannelMappings.channelKey,
+                                    listed
+                                )
+                            )
+                    )
+                ),
+        },
+        {
+            name: 'sources-du-guide',
+            now: () =>
+                timed(() => guideSources(() => getStoredEpgSourceUrls(db))),
+            // Until 24 Dec 2026: the index read whole, an entry per programme.
+            before: () =>
+                timed(() =>
+                    guideSources(async () => {
+                        const urls = new Set<string>();
+                        for (const table of [
+                            schema.epgChannels,
+                            schema.epgPrograms,
+                            schema.epgChannelSources,
+                        ])
+                            for (const { url } of await db
+                                .selectDistinct({ url: table.sourceUrl })
+                                .from(table))
+                                if (url) urls.add(url);
+                        return urls;
+                    })
+                ),
+        },
+        {
+            name: 'liste-disque-endormi',
+            now: () =>
+                listAsleep(
+                    'available',
+                    async (film, probe) =>
+                        (await decorateDownloadItemAsync(film, probe))
+                            .fileAvailability
+                ),
+            // Until 24 Dec 2026: a second given to the disk.
+            before: () =>
+                listAsleep('unknown', (film, probe) =>
+                    getDownloadFileAvailabilityWithTimeoutAsync(
+                        film,
+                        1_000,
+                        probe
+                    )
+                ),
+        },
+        {
+            name: 'disque-endormi-moteur',
+            now: () => heldAtStart(db.$client, true),
+            before: () => heldAtStart(db.$client, false),
         },
     ];
     for (let round = -1; round < ROUNDS; round += 1) {

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts
+index f38a2fc..bf598da 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts
+@@ -95,7 +95,6 @@ export function createTitleListsScreen(options: {
+     const shownAccounts = computed<ReadonlyMap<string, string>>(() => {
+         const id = options.playlistId();
+         if (options.scope() === 'all' || !id) return present();
+-        if (options.portalType() !== 'xtream') return new Map();
+         // Its name may still be on its way; its titles need not wait for it.
+         return new Map([[id, present().get(id) ?? 'Xtream']]);
+     });

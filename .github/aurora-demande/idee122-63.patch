@@ -1,0 +1,11 @@
+diff --git a/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.ts b/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.ts
+index 2dc8dae..3c6b46b 100644
+--- a/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.ts
++++ b/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.ts
+@@ -83,6 +83,5 @@ export class TitleListChoiceComponent {
+         const id = this.gestures.create(this.newName());
+         if (id === null) return;
+         this.lists.set(id, this.title, true);
+-        this.newName.set('');
+     }
+ }

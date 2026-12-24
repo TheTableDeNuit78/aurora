@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/data-access/src/lib/title-lists/title-lists.service.ts b/libs/portal/shared/data-access/src/lib/title-lists/title-lists.service.ts
+index a53186c..1dec680 100644
+--- a/libs/portal/shared/data-access/src/lib/title-lists/title-lists.service.ts
++++ b/libs/portal/shared/data-access/src/lib/title-lists/title-lists.service.ts
+@@ -45,7 +45,7 @@ function writeText(key: string, text: string): boolean {
+         localStorage.setItem(key, text);
+         return true;
+     } catch {
+-        return false; // A storage that refuses: the lists live for the session.
++        throw new Error('refused');
+     }
+ }
+ 

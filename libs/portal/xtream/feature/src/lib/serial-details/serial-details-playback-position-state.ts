@@ -7,6 +7,7 @@ import type {
     PlaybackPositionData,
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
+import type { KnownSeriesRows } from './serial-details-known-rows';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
 import {
     positionsOnEpisodes,
@@ -18,6 +19,9 @@ interface ResumeEpisodeRequest {
     selectedItem: XtreamSerieDetailsView;
     target: SeriesResumeTarget;
 }
+
+const rowsById = (rows: readonly PlaybackPositionData[]) =>
+    new Map(rows.map((row) => [row.contentXtreamId, row]));
 
 /** What a click on « vu » shows for an episode until it is written. */
 interface ClickedRow {
@@ -50,20 +54,34 @@ export class SerialDetailsPlaybackPositionState {
         return shown;
     });
 
+    /**
+     * Whether storage answered once for the series shown. What was known
+     * before may be late by an episode; reading again never takes it back.
+     */
+    readonly answered = signal(false);
+
     /** The series shown: a click of an earlier one ends without effect. */
     private visit = 0;
+    /** Nothing asked yet for the series shown. */
+    private opening = true;
     private loadRequestId = 0;
     private readonly loadedKey = signal<string | null>(null);
     private readonly consumedResumeKey = signal<string | null>(null);
 
-    /** The series on screen, for its episodes' numbers. */
+    /**
+     * The series on screen, for its episodes' numbers; and what is known of
+     * a series' rows before they are read.
+     */
     constructor(
-        private readonly series: () => SeriesEpisodes | null = () => null
+        private readonly series: () => SeriesEpisodes | null = () => null,
+        private readonly known: KnownSeriesRows = () => undefined
     ) {}
 
     reset(): void {
         this.loadRequestId++;
         this.visit++;
+        this.opening = true;
+        this.answered.set(false);
         this.saved.set(new Map());
         this.clicked.set(new Map());
         this.loadedKey.set(null);
@@ -104,6 +122,15 @@ export class SerialDetailsPlaybackPositionState {
         };
     }
 
+    /**
+     * Reads the series' rows. 5-FICHE-SERIE-PROGRESSION-DES-LA-1RE-IMAGE-F4:
+     * `known`, those the catalog or its card's hover hold already, show at
+     * once as the sheet opens — a series begun drew as never watched, its
+     * first season and « Lire S01E01 », then again on its own season. The
+     * read keeps the last word, and a start asked for waits for it
+     * (`isLoaded`). The very rows shown change nothing; a failed read
+     * leaves them.
+     */
     async load(
         playlistId: string,
         seriesXtreamId: number,
@@ -111,6 +138,11 @@ export class SerialDetailsPlaybackPositionState {
     ): Promise<void> {
         const requestId = ++this.loadRequestId;
         this.loadedKey.set(null);
+        if (this.opening) {
+            const known = this.known(playlistId, seriesXtreamId);
+            if (known?.length) this.saved.set(rowsById(known));
+            this.opening = false;
+        }
         let positions: PlaybackPositionData[] = [];
         let loadSucceeded = true;
 
@@ -128,20 +160,29 @@ export class SerialDetailsPlaybackPositionState {
             return;
         }
 
-        this.saved.set(
-            new Map(
-                positions.map((position) => [
-                    position.contentXtreamId,
-                    position,
-                ])
-            )
-        );
+        if (loadSucceeded && !this.shows(positions)) {
+            this.saved.set(rowsById(positions));
+        }
+        this.answered.set(true);
         // A failed load must not mark the series resume-ready: without the
         // persisted offsets a dashboard handoff would start the target
         // episode from the beginning instead of its saved position.
         if (loadSucceeded) {
             this.loadedKey.set(this.createKey(playlistId, seriesXtreamId));
         }
+    }
+
+    /** Whether these are the very rows saved here. */
+    private shows(rows: readonly PlaybackPositionData[]): boolean {
+        const saved = this.saved();
+        return (
+            rows.length === saved.size &&
+            rows.every(
+                (row) =>
+                    JSON.stringify(saved.get(row.contentXtreamId)) ===
+                    JSON.stringify(row)
+            )
+        );
     }
 
     /** Whether this series' positions were read (a failed read is not). */

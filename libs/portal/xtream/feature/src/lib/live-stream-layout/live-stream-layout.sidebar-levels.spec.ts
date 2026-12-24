@@ -107,6 +107,7 @@ class StubGridListComponent {
         string,
         { program: { title: string } }
     > | null>(null);
+    readonly tilesPassing = input<unknown>(null);
     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
     /** What a channel really sent when it was watched here (idea 50). */

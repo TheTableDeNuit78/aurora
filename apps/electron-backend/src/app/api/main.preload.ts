@@ -8,14 +8,14 @@ import {
     HOSTED_SERVER_TMDB_KEY,
     type HostedMirrorIncoming,
     type HostedMirrorWatchedChanged,
-    type ProgrammeSearchRequest,
-} from '@iptvnator/shared/interfaces';
+} from '@iptvnator/shared/interfaces/hosted-server';
 import { createAppMenuListener } from './app-menu-listener';
 import { firebaseBackupPasswordPorts } from './firebase-backup-password.preload';
 import { firebaseBackupCancelPorts } from './firebase-backup-cancel.preload';
 import { firebaseBackupFilePorts } from './firebase-backup-file.preload';
 import { firebaseBackupAppliedPorts } from './firebase-backup-applied.preload';
 import type {
+    ProgrammeSearchRequest,
     AccountTakeoverChoice,
     FirebaseBackupSignIn,
     FirebaseBackupStatus,
@@ -39,6 +39,7 @@ import {
     WINDOW_FOCUS_APP,
     WINDOW_MINI_FLOAT_ON_TOP,
     WINDOW_MINI_FLOAT_POINTER,
+    WINDOW_PHOTOGRAPH_PICTURE,
     WINDOW_SET_NATIVE_THEME,
     FIREBASE_BACKUP_CONNECT,
     FIREBASE_BACKUP_DISCONNECT,
@@ -77,6 +78,7 @@ import type {
     ElectronBridgeEpgProgress,
     ElectronBridgePlaybackPositionInput,
     ElectronBridgePlaylistInput,
+    ElectronBridgePicturePlace,
     ElectronBridgePlaylistOpenRequest,
     ElectronBridgePlaylistUpsertInput,
     ElectronBridgeTrustOptions,
@@ -515,6 +517,9 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.on(WINDOW_MINI_FLOAT_POINTER, handler);
         return () => ipcRenderer.off(WINDOW_MINI_FLOAT_POINTER, handler);
     },
+    // Idea 3 — the picture that shows, for the black bars of its film.
+    photographPicture: (place: ElectronBridgePicturePlace) =>
+        ipcRenderer.invoke(WINDOW_PHOTOGRAPH_PICTURE, place),
     toggleFullScreenWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_FULLSCREEN),
     databaseCheckRunning: () => ipcRenderer.invoke(DATABASE_CHECK_RUNNING),
     onWindowBackRequested: (
@@ -809,8 +814,14 @@ const electronApi: ElectronBridgeApi = {
     dbGetAppPlaylists: () => ipcRenderer.invoke('DB_GET_APP_PLAYLISTS'),
     dbGetAppPlaylistMetas: () =>
         ipcRenderer.invoke('DB_GET_APP_PLAYLIST_METAS'),
-    dbGetAppPlaylist: (playlistId: string, _operationId?: string) =>
-        ipcRenderer.invoke('DB_GET_APP_PLAYLIST', playlistId),
+    dbGetAppPlaylist: (
+        playlistId: string,
+        _operationId?: string,
+        asStored?: boolean
+    ) =>
+        asStored
+            ? ipcRenderer.invoke('DB_GET_APP_PLAYLIST', playlistId, true)
+            : ipcRenderer.invoke('DB_GET_APP_PLAYLIST', playlistId),
     dbGetAppPlaylistFavoriteChannels: (playlistId: string) =>
         ipcRenderer.invoke('DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS', playlistId),
     dbUpdatePlaylist: (
@@ -888,6 +899,7 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_HAS_CONTENT', playlistId, type),
     dbCountContentByType: (playlistId: string) =>
         ipcRenderer.invoke('DB_COUNT_CONTENT_BY_TYPE', playlistId),
+    dbGetCatalogRevision: () => ipcRenderer.invoke('DB_GET_CATALOG_REVISION'),
     dbTitlesToldApartByCountry: (playlistId: string) =>
         ipcRenderer.invoke('DB_TITLES_TOLD_APART_BY_COUNTRY', playlistId),
     dbSearchProgrammes: (request: ProgrammeSearchRequest) =>

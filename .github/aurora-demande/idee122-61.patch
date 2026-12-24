@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.ts b/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.ts
+index 2dc8dae..448a97f 100644
+--- a/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.ts
++++ b/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.ts
+@@ -71,7 +71,7 @@ export class TitleListChoiceComponent {
+     });
+ 
+     protected isGrey(list: AuroraTitleList): boolean {
+-        return this.lists.titlesFull() && !this.chosen().has(list.id);
++        return this.lists.titlesFull();
+     }
+ 
+     protected toggle(list: AuroraTitleList): void {

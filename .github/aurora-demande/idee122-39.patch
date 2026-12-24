@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/backup-lists.ts b/apps/web/src/app/backup-lists.ts
+index ea483dd..7ea90b2 100644
+--- a/apps/web/src/app/backup-lists.ts
++++ b/apps/web/src/app/backup-lists.ts
+@@ -324,7 +324,6 @@ export function startBackupLists(
+     // one of his lists: at once.
+     const onMoved = (): void => send();
+     host.window.addEventListener(AURORA_HOME_HIDDEN_EVENT, onMoved);
+-    host.window.addEventListener(AURORA_TITLE_LISTS_EVENT, onMoved);
+     // Every read-back: a new PC takes the lists, any PC merges the Home marks
+     // and his own lists of titles.
+     const stopReadBack = bridge.onFirebaseBackupSettingsRestored?.(() =>

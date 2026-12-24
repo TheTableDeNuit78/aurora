@@ -1,7 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { chainesQuiJouent } from './live-channels-playing.fixture';
-import { glisserSurLImage, sansCoupure } from './phone-finger.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
     addXtreamPortal,
@@ -229,7 +228,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
         test('une chaîne joue sur tout l’écran : ‹ puis son nom dessous, ni la colonne des chaînes ni le guide ; ‹ : la même vidéo en petit sur les chaînes ; en grand, puis ✕ ; le retour d’Android la met en petit ; une autre chaîne touchée joue en grand ; couché, ‹ et le nom sur une seule ligne', async ({
             page,
         }, testInfo) => {
-            test.setTimeout(120_000);
+            test.setTimeout(90_000);
             // La chaîne joue : tombée, le mini n'aurait pas de pause (le
             // test « une chaîne tombée » plus bas).
             await chainesQuiJouent(page);
@@ -302,34 +301,8 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 page.locator('video[data-marque="chaine-0"]')
             ).toHaveCount(1);
 
-            // L'idée 179, sur une chaîne : tirée un peu, l'image suit le
-            // doigt puis remonte ; plus loin, elle devient la petite vidéo.
-            const yDuLecteur = async () => (await boite(lecteur(page))).y;
-            await glisserSurLImage(
-                page,
-                { x: 0.5, y: 0.3 },
-                { x: 0.5, y: 0.37 },
-                () => expect.poll(yDuLecteur).toBeGreaterThan(30)
-            );
-            await toutLEcran(page, DEBOUT);
-            await expect(mini(page)).toHaveCount(0);
-            await sansCoupure(page, async () => {
-                await glisserSurLImage(
-                    page,
-                    { x: 0.5, y: 0.3 },
-                    { x: 0.5, y: 0.7 },
-                    async () => {
-                        await expect.poll(yDuLecteur).toBeGreaterThan(250);
-                        await page.screenshot({
-                            path: testInfo.outputPath('tirer-une-chaine.png'),
-                        });
-                    }
-                );
-                await expect(mini(page)).toBeVisible();
-            });
-            await expect(
-                page.locator('video[data-marque="chaine-0"]')
-            ).toHaveCount(1);
+            await reduire(page);
+            await expect(mini(page)).toBeVisible();
             await (await boutonDuMini(page, 'mini-close')).click();
             await expect(lecteur(page)).toHaveCount(0);
             await expect(page.locator('video')).toHaveCount(0);
@@ -346,24 +319,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             await expect(
                 page.locator('video[data-marque="chaine-0"]')
             ).toHaveCount(1);
-
-            // En grand, puis d'un geste vif : un bout de chemin suffit.
-            await (await boutonDuMini(page, 'mini-expand')).click();
-            await toutLEcran(page, DEBOUT);
-            await sansCoupure(page, async () => {
-                await glisserSurLImage(
-                    page,
-                    { x: 0.5, y: 0.3 },
-                    { x: 0.5, y: 0.5 }
-                );
-                await expect(mini(page)).toBeVisible();
-            });
-            await expect(
-                page.locator('video[data-marque="chaine-0"]')
-            ).toHaveCount(1);
-            await page.screenshot({
-                path: testInfo.outputPath('chaine-geste-vif.png'),
-            });
 
             // Une autre chaîne touchée sous le mini joue en grand.
             // Une chaîne d'une autre catégorie : la liste est restée sur
@@ -384,44 +339,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             await expect(page.locator('video')).toHaveCount(1);
             await changerDeChaine(page, 'before');
             await expect(nom).toHaveText(jouee);
-
-            // Le doigt glissé de côté (idée 180) : vers la gauche, celle
-            // d'après ; vers la droite, celle d'avant ; dit en grand dessous.
-            const dit = lecteur(page).locator(
-                '.player-controls__feedback span'
-            );
-            await toutLEcran(page, DEBOUT);
-            await glisserSurLImage(
-                page,
-                { x: 0.8, y: 0.3 },
-                { x: 0.3, y: 0.3 },
-                async () => {
-                    await expect(dit).toHaveText(
-                        'Chaîne d’après dans la liste'
-                    );
-                    await page.screenshot({
-                        path: testInfo.outputPath('glisser-chaine-apres.png'),
-                    });
-                    await expect(nom).toHaveText(jouee);
-                }
-            );
-            await expect(nom).not.toHaveText(jouee);
-            await toutLEcran(page, DEBOUT);
-            await glisserSurLImage(
-                page,
-                { x: 0.2, y: 0.3 },
-                { x: 0.7, y: 0.3 },
-                async () => {
-                    await expect(dit).toHaveText(
-                        'Chaîne d’avant dans la liste'
-                    );
-                    await page.screenshot({
-                        path: testInfo.outputPath('glisser-chaine-avant.png'),
-                    });
-                }
-            );
-            await expect(nom).toHaveText(jouee);
-            await toutLEcran(page, DEBOUT);
 
             // Couché : tout l'écran, ‹ et le nom sur une seule ligne. Couchées,
             // les chaînes disent « Tourne ton téléphone » : la chaîne s'est

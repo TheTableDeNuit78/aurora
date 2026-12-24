@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/aurora-title-lists.ts b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+index bed8c51..bbb56fd 100644
+--- a/libs/shared/interfaces/src/lib/aurora-title-lists.ts
++++ b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+@@ -128,7 +128,6 @@ function mergeTitles(
+     const byKey = new Map<string, AuroraListedTitle>();
+     for (const title of titles) {
+         // The deletion of the list took it away.
+-        if (gone !== undefined && title.at <= gone) continue;
+         const key = auroraListedTitleKey(title);
+         const known = byKey.get(key);
+         byKey.set(key, known ? laterTitle(known, title) : title);

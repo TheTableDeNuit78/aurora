@@ -926,40 +926,72 @@ describe('EpgService', () => {
         ]);
     });
 
-    it('caches scoped batch current programs by EPG source URL scope', async () => {
-        epgBridge.supportsProgramLookup = true;
-        epgBridge.supportsCurrentProgramBatch = true;
-        epgBridge.getCurrentProgramsBatch = jest
-            .fn()
-            .mockResolvedValue({})
-            .mockResolvedValueOnce({
+    // 5-EMISSION-SUIVANTE-A-L-HEURE-F8: kept for 60 s, it hid what followed.
+    // 5-DIRECT-M3U-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4: then thrown away, a
+    // page opened again had nothing to show while it asked.
+    it.each([
+        [
+            'one guide',
+            { sourceUrls: ['https://playlist.example.com/a.xml'] },
+            { sourceUrls: [' https://playlist.example.com/a.xml '] },
+            [],
+            0,
+        ],
+        ['the Settings', undefined, undefined, ['https://a.example/b.xml'], 0],
+        ['every guide', undefined, undefined, [], 60],
+    ])(
+        'asks %s again as the clock minute turns, and says the last answer while it is on',
+        async (_guide, options, sameGuide, epgUrl, offset) => {
+            settingsStore.getSettings.mockReturnValue({ epgUrl });
+            settingsStore.resolvedEpgOffsetMinutes.mockReturnValue(offset);
+            const said = () =>
+                service
+                    .lastProgramsForChannels(['guide-news'], sameGuide)
+                    .get('guide-news')?.title;
+            const at = (time: string) => Date.parse(`2026-05-23T${time}Z`);
+            const bulletin = (title: string) => ({
                 'guide-news': {
                     channel: 'guide-news',
                     start: '2026-05-23T10:00:00.000Z',
-                    stop: '2026-05-23T11:00:00.000Z',
-                    title: 'Playlist Guide Bulletin',
+                    stop: '2026-05-23T12:00:00.000Z',
+                    title,
                 },
             });
-
-        const firstResult = await firstValueFrom(
-            service.getCurrentProgramsForChannels(['guide-news'], {
-                sourceUrls: ['https://playlist.example.com/guide.xml'],
-            })
-        );
-        const secondResult = await firstValueFrom(
-            service.getCurrentProgramsForChannels(['guide-news'], {
-                sourceUrls: [' https://playlist.example.com/guide.xml '],
-            })
-        );
-
-        expect(firstResult.get('guide-news')?.title).toBe(
-            'Playlist Guide Bulletin'
-        );
-        expect(secondResult.get('guide-news')?.title).toBe(
-            'Playlist Guide Bulletin'
-        );
-        expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
-    });
+            const titleAt = async (time: string, asked = options) => {
+                jest.setSystemTime(at(time));
+                const program = await firstValueFrom(
+                    currentProgramOf('guide-news', asked)
+                );
+                return program?.title;
+            };
+            epgBridge.supportsProgramLookup = true;
+            epgBridge.supportsCurrentProgramBatch = true;
+            epgBridge.getCurrentProgramsBatch = jest
+                .fn()
+                .mockResolvedValueOnce(bulletin('First'))
+                .mockImplementationOnce(async () => {
+                    // Asked in one minute, answered in the next.
+                    jest.setSystemTime(at('11:01:00.010'));
+                    return bulletin('Second');
+                })
+                .mockResolvedValueOnce(bulletin('Third'));
+            jest.useFakeTimers();
+            try {
+                expect(said()).toBeUndefined();
+                expect(await titleAt('10:59:00.040')).toBe('First');
+                expect(await titleAt('10:59:59.900', sameGuide)).toBe('First');
+                expect(await titleAt('11:00:00.000')).toBe('Second');
+                expect(await titleAt('11:01:00.020')).toBe('Third');
+                const over = at('12:00:00.000') + offset * 60_000;
+                jest.setSystemTime(over - 1);
+                expect(said()).toBe('Third');
+                jest.setSystemTime(over);
+                expect(said()).toBeUndefined();
+            } finally {
+                jest.useRealTimers();
+            }
+        }
+    );
 
     it('clears cached null current programs after a successful EPG import', async () => {
         epgBridge.supportsImport = true;

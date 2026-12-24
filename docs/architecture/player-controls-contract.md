@@ -185,7 +185,10 @@ import hls.js, mpegts.js, Shaka or Electron IPC types.
 - `addExternalSubtitleFile` / `setSubtitleDelay` / `setSubtitleStyle`
 - `setQualityLevel` (`AUTO_QUALITY_LEVEL_ID` = `-1` re-enables auto)
 - `setPlaybackSpeed`
-- `setAspectRatio`
+- `setAspectRatio` (one of `aspectPresets`; the enlarged one may carry the cut
+  measured in the film, `zoom:<height %>:<width %>`)
+- `measurePictureBars` (optional; the one command that answers: the black bars
+  drawn inside the picture, for the enlarged format)
 - `togglePictureInPicture`
 
 Episode navigation is deliberately exposed as component outputs

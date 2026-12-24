@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.html b/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.html
+index 705c748..9cda125 100644
+--- a/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.html
++++ b/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.html
+@@ -121,7 +121,7 @@
+                 [attr.aria-label]="removeTooltip() || ('REMOVE' | translate)"
+                 (click)="onRemoveClick($event)"
+             >
+-                <mat-icon [svgIcon]="removeIcon()" /></button
++                <mat-icon svgIcon="star" /></button
+         ></span>
+     } @else if (showRemoveButton()) {
+         <button

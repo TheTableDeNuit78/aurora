@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/aurora-title-lists.ts b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+index bed8c51..b052752 100644
+--- a/libs/shared/interfaces/src/lib/aurora-title-lists.ts
++++ b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+@@ -306,7 +306,7 @@ export function auroraTitleListsShown(lists: Lists): AuroraTitleList[] {
+         .filter(isThere)
+         .map((list) => ({
+             ...list,
+-            titles: list.titles.filter((title) => !title.off),
++            titles: list.titles,
+         }));
+ }
+ 

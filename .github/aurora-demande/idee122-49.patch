@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/data-access/src/lib/title-lists/title-lists.service.ts b/libs/portal/shared/data-access/src/lib/title-lists/title-lists.service.ts
+index a53186c..b1ce138 100644
+--- a/libs/portal/shared/data-access/src/lib/title-lists/title-lists.service.ts
++++ b/libs/portal/shared/data-access/src/lib/title-lists/title-lists.service.ts
+@@ -170,7 +170,6 @@ export class TitleListsService {
+             now: number
+         ) => AuroraTitleList[] | null
+     ): boolean {
+-        this.readAgain();
+         const next = gesture(this.kept(), Date.now());
+         if (next === null) return false;
+         this.kept.set(next);

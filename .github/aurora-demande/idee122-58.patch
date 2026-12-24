@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts b/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts
+index 07956e1..f816081 100644
+--- a/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts
++++ b/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts
+@@ -24,7 +24,6 @@ const sameName = (a: string, b: string): boolean => {
+     const key = (name: string) =>
+         name
+             .normalize('NFD')
+-            .replace(/\p{M}/gu, '')
+             .toLowerCase()
+             .replace(/\s+/g, ' ')
+             .trim();

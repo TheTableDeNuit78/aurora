@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/aurora-title-lists.ts b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+index bed8c51..aa4f823 100644
+--- a/libs/shared/interfaces/src/lib/aurora-title-lists.ts
++++ b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+@@ -284,7 +284,7 @@ export function auroraTitleListsHoldMore(mine: Lists, theirs: Lists): boolean {
+         // A text without « À voir plus tard » has it all the same, untouched.
+         const other =
+             others.get(list.id) ?? (list.id === LATER.id ? LATER : undefined);
+-        if (!other) return isThere(list);
++        if (!other) return true;
+         if (list.named > other.named || (list.gone ?? -1) > (other.gone ?? -1))
+             return true;
+         const known = new Map(

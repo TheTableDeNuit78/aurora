@@ -74,10 +74,21 @@ const channels = (count: number): GridListItem[] =>
 const settle = () =>
     new Promise((resolve) => setTimeout(resolve, GRID_VISIBLE_SETTLE_MS + 60));
 
+/**
+ * What follows happens in the same instant, however long a busy machine
+ * takes to render it: past the wait, a new list counts as a still grid.
+ */
+const holdClock = () => {
+    const now = performance.now();
+    jest.spyOn(performance, 'now').mockReturnValue(now);
+};
+
 describe('GridListComponent — the tiles on screen and their programme (C88 A)', () => {
     let fixture: ComponentFixture<GridListComponent>;
     let host: HTMLElement;
     let reported: (readonly GridListItem[])[];
+    /** What a scroll passed over, told as it came. */
+    let passed: (readonly GridListItem[])[];
 
     const render = async () => {
         for (let pass = 0; pass < 3; pass++) {
@@ -110,6 +121,7 @@ describe('GridListComponent — the tiles on screen and their programme (C88 A)'
         host = fixture.nativeElement;
         installLayout(host);
         reported = [];
+        passed = [];
         fixture.componentInstance.visibleItemsChange.subscribe((visible) =>
             reported.push(visible)
         );
@@ -118,6 +130,10 @@ describe('GridListComponent — the tiles on screen and their programme (C88 A)'
         fixture.componentRef.setInput('variant', 'logo');
         fixture.componentRef.setInput('auroraTiles', true);
         fixture.componentRef.setInput('tilePrograms', programs);
+        fixture.componentRef.setInput(
+            'tilesPassing',
+            (visible: readonly GridListItem[]) => passed.push(visible)
+        );
         fixture.componentRef.setInput('isLoading', loading);
         await render();
     }
@@ -131,6 +147,7 @@ describe('GridListComponent — the tiles on screen and their programme (C88 A)'
         host.dispatchEvent(new Event('scroll'));
         await settle();
         expect(reported).toEqual([]);
+        expect(passed).toEqual([]);
     });
 
     it('reports the rows on screen and one more each side in the render that lays them out, a scroll once the grid is still', async () => {
@@ -211,6 +228,7 @@ describe('GridListComponent — the tiles on screen and their programme (C88 A)'
             channels(30).slice(3),
             channels(30).slice(6),
         ];
+        holdClock();
         for (const list of lists) {
             fixture.componentRef.setInput('items', list);
             await render();
@@ -267,6 +285,93 @@ describe('GridListComponent — the tiles on screen and their programme (C88 A)'
         await settle();
         // One channel a row: rows 4 to 6 on screen, rows 3 and 7 around.
         expect(ids(reported.at(-1))).toEqual([103, 104, 105, 106, 107]);
+    });
+
+    // The locks of the cause (5-DIRECT-TUILES-PROGRAMME-300-MS-F6): what this
+    // PC knew of a tile waited for the scroll to stand still for 300 ms, and
+    // each programme shown put that wait back.
+    describe('the tiles a scroll is passing over', () => {
+        const scrollTo = (top: number) => {
+            host.scrollTop = top;
+            host.dispatchEvent(new Event('scroll'));
+        };
+
+        it('are told as they come, each row once, the cards measured once', async () => {
+            await create(channels(60), new Map());
+            await settle();
+            expect(passed).toEqual([]);
+            const styles = jest.mocked(window.getComputedStyle);
+            styles.mockClear();
+
+            scrollTo(500);
+            expect(passed.map((slice) => ids(slice)[0])).toEqual([109]);
+            expect(ids(passed[0])).toHaveLength(15);
+            scrollTo(495);
+            expect(passed).toHaveLength(1);
+            scrollTo(900);
+            expect(passed.map((slice) => ids(slice)[0])).toEqual([109, 121]);
+            expect(styles).not.toHaveBeenCalled();
+            // The provider's turn comes once the grid is still, as before.
+            expect(reported).toHaveLength(1);
+            await settle();
+            expect(reported.map((slice) => ids(slice)[0])).toEqual([100, 121]);
+            expect(passed).toHaveLength(2);
+
+            // Other cards under the same scroll, right after a new list:
+            // measured again.
+            await settle();
+            holdClock();
+            fixture.componentRef.setInput('items', channels(60).reverse());
+            await render();
+            expect(ids(reported.at(-1))[0]).toBe(138);
+            fixture.componentRef.setInput('listRows', true);
+            await render();
+            expect(ids(passed.at(-1))[0]).toBe(152);
+        });
+
+        it('are told of a next page, and of new lists faster than the wait', async () => {
+            await create(channels(6), new Map());
+            await settle();
+            fixture.componentRef.setInput('items', [
+                ...fixture.componentInstance.items(),
+                ...channels(30).slice(6),
+            ]);
+            await render();
+            expect(ids(passed.at(-1))).toHaveLength(12);
+            await settle();
+            await settle();
+
+            const before = passed.length;
+            holdClock();
+            fixture.componentRef.setInput('items', channels(30).reverse());
+            await render();
+            fixture.componentRef.setInput('items', channels(30).slice(3));
+            await render();
+            // The first went to `visibleItemsChange`, in its render.
+            expect(passed.slice(before).map((slice) => ids(slice)[0])).toEqual([
+                103,
+            ]);
+        });
+
+        it('do not wait longer for a programme that arrives', async () => {
+            await create(channels(30), new Map());
+            await settle();
+            jest.useFakeTimers();
+            try {
+                scrollTo(500);
+                jest.advanceTimersByTime(GRID_VISIBLE_SETTLE_MS - 50);
+                fixture.componentRef.setInput(
+                    'tilePrograms',
+                    new Map<string, GridTileProgram>()
+                );
+                TestBed.tick();
+                expect(reported).toHaveLength(1);
+                jest.advanceTimersByTime(50);
+                expect(ids(reported.at(-1))[0]).toBe(109);
+            } finally {
+                jest.useRealTimers();
+            }
+        });
     });
 
     it('draws the programme and its bar on the tile, and says it with the name', async () => {

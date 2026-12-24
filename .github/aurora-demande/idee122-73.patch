@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts b/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts
+index d2ceabb..fa01060 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts
+@@ -48,7 +48,6 @@ const sameIds = (
+     a === b ||
+     (a !== null &&
+         b !== null &&
+-        a.size === b.size &&
+         [...a].every((id) => b.has(id)));
+ 
+ /**

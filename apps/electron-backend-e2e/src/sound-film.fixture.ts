@@ -20,6 +20,19 @@ export function makeFilmWithSound(): Buffer {
     ]);
 }
 
+/**
+ * Idea 3: a 2.00:1 film in a 16:9 file, its black bars drawn in the picture,
+ * ten lines of its 180 above and as many below. No sound.
+ */
+export function makeFilmWithBars(): Buffer {
+    return makeFilm('bars.webm', [
+        ...['-f', 'lavfi', '-i', 'testsrc2=size=320x160:rate=10'],
+        ...['-vf', 'pad=320:180:0:10:black', '-t', '60'],
+        ...['-c:v', 'libvpx', '-deadline', 'realtime'],
+        ...['-cpu-used', '8', '-b:v', '150k', '-g', '10'],
+    ]);
+}
+
 /** Its index first: Chromium never asks for the end of the file. */
 const INDEX_FIRST = ['-cues_to_front', '1'];
 

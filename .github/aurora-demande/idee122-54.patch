@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts b/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts
+index 07956e1..a1deb9b 100644
+--- a/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts
++++ b/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts
+@@ -57,7 +57,7 @@ export class TitleListGesturesService {
+ 
+     /** The bookmark's click. */
+     mark(title: ListedTitle): void {
+-        const list = this.lists.has(title) ? undefined : this.lists.last();
++        const list = this.lists.last();
+         if (list && this.lists.set(list.id, title, true)) {
+             this.tell('TITLE_LISTS.ADDED', list, 'TITLE_LISTS.CHANGE', () =>
+                 this.choose(title)

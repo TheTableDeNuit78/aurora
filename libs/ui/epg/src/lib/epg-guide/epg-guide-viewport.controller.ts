@@ -31,6 +31,8 @@ export interface EpgGuideViewportHost {
     channelColumnPx(): number;
     blocksFor(row: number): TimelineRenderBlock[];
     activeRow(): number;
+    /** « Now » on the track; null when the day shown is another. */
+    nowLeftPx(): number | null;
     ensureLoaded(channels: readonly EpgGuideChannel[]): void;
     /** Reports the viewport's horizontal offset; drives the ruler and now-line. */
     setScrollLeft(left: number): void;
@@ -93,7 +95,21 @@ export class EpgGuideViewportController {
                 this.host.setScrollLeft(element.scrollLeft);
             });
         this.reportLaneWidth(element);
+        this.expectNow(element);
         this.observeSize(viewport, element, destroyRef);
+    }
+
+    /**
+     * The rows draw only what is near the visible lane: the first ones already
+     * look where `arrive` is about to scroll, instead of drawing midnight.
+     */
+    private expectNow(element: HTMLElement): void {
+        const now = this.host.nowLeftPx();
+        const column = this.host.channelColumnPx();
+        if (now === null || element.clientWidth <= column) return;
+        this.host.setScrollLeft(
+            guideNowScrollLeft(element.clientWidth, now, column)
+        );
     }
 
     /**
@@ -240,6 +256,8 @@ export class EpgGuideViewportController {
             },
             animate
         );
+        // Its event comes with the next frame: the rows draw there in this one.
+        if (!animate) this.host.setScrollLeft(element.scrollLeft);
     }
 
     /**

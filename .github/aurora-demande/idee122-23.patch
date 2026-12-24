@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/aurora-title-lists.ts b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+index bed8c51..e669d4f 100644
+--- a/libs/shared/interfaces/src/lib/aurora-title-lists.ts
++++ b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+@@ -333,7 +333,7 @@ export function setAuroraListedTitle(
+     now: number
+ ): AuroraTitleList[] | null {
+     const list = find(lists, listId);
+-    if (!list || !isThere(list)) return null;
++    if (!list) return null;
+     const key = auroraListedTitleKey(title);
+     const known = list.titles.find((one) => auroraListedTitleKey(one) === key);
+     if ((known !== undefined && !known.off) === on) return null;

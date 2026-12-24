@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts
+index f38a2fc..98add63 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts
+@@ -112,7 +112,6 @@ export function createTitleListsScreen(options: {
+     /** Something to put in a list, or a list he made or filled. */
+     const isUseful = computed(
+         () =>
+-            options.isLoading() ||
+             options.items().some((item) => item.sourceType === 'xtream') ||
+             lists.lists().some(({ name, titles }) => name || titles.length > 0)
+     );

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts
+index f38a2fc..dc95ecf 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts
+@@ -100,7 +100,7 @@ export function createTitleListsScreen(options: {
+         return new Map([[id, present().get(id) ?? 'Xtream']]);
+     });
+     const titlesShown = (list: AuroraTitleList) =>
+-        list.titles.filter((title) => shownAccounts().has(title.account));
++        list.titles.filter(() => shownAccounts().size > 0);
+ 
+     const entries = computed<readonly TitleListEntry[]>(() =>
+         lists.lists().map((list) => ({

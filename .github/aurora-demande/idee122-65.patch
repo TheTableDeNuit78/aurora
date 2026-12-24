@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.html b/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.html
+index 0a47c4f..0fe4d24 100644
+--- a/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.html
++++ b/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.html
+@@ -51,7 +51,6 @@
+                     [attr.maxlength]="nameLength"
+                     [attr.aria-label]="'TITLE_LISTS.NEW' | translate"
+                     [placeholder]="'TITLE_LISTS.NEW' | translate"
+-                    [disabled]="full() !== null"
+                     [value]="newName()"
+                     (input)="newName.set($any($event.target).value)"
+                 />

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+index ab5d749..43d0eab 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+@@ -178,7 +178,7 @@ export function createCategoryContentShowcase(
+          */
+         favorites: catalog.createGridFavorites?.() ?? null,
+         /** The bookmark beside it (idea 122), made the same way. */
+-        titleLists: catalog.createTitleLists?.() ?? null,
++        titleLists: null,
+         /** Grid or list, kept for Films and Series apart (C61 2 B). */
+         catalogView: createCatalogViewOptions(
+             computed(() => (mode() ? showcaseType() : null))

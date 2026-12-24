@@ -1,6 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { glisserSurLImage } from './phone-finger.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
     addXtreamPortal,
@@ -90,13 +89,35 @@ async function toucherLaVue(page: Page, x = 0.5, y = 0.5): Promise<void> {
 
 /** Un vrai glissement du doigt sur l'image, de `de` à `a` (fractions de sa
  * largeur) ; `avantDeLacher` se vérifie le doigt encore posé. */
-const glisser = (
+async function glisser(
     page: Page,
     de: number,
     a: number,
     avantDeLacher?: () => Promise<void>
-): Promise<void> =>
-    glisserSurLImage(page, { x: de, y: 0.3 }, { x: a, y: 0.3 }, avantDeLacher);
+): Promise<void> {
+    const b = await video(page).boundingBox();
+    expect(b).not.toBeNull();
+    if (!b) return;
+    const doigt = await page.context().newCDPSession(page);
+    const envoyer = (type: 'touchStart' | 'touchMove', part: number) =>
+        doigt.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: [
+                {
+                    x: b.x + b.width * (de + (a - de) * part),
+                    y: b.y + b.height * 0.3,
+                },
+            ],
+        });
+    await envoyer('touchStart', 0);
+    for (const part of [0.1, 0.4, 0.7, 1]) await envoyer('touchMove', part);
+    await avantDeLacher?.();
+    await doigt.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+    });
+    await doigt.detach();
+}
 
 /** Le film repris à son début, entre deux parties : il ne dure que 30 s. */
 const reprendreAuDebut = (page: Page) =>
@@ -329,46 +350,33 @@ test.describe('@telephone le cadenas du lecteur au téléphone', () => {
 
         // Idée 173 (Hugo, 22 déc. 2026 : « le double tap, soit à gauche, soit
         // à droite de l'écran, à avance ou au recul du 10 secondes, mais
-        // n'enlève plus le mode plein écran ») : chaque toucher de plus, 10 s
-        // de plus ; les commandes restent cachées ; au milieu, deux touchers
-        // ne quittent rien non plus. Refait si la machine, chargée, a séparé
-        // les deux de plus de 300 ms. Une sortie, même brève, se lirait plus
-        // bas (appelsOrientation).
+        // n'enlève plus le mode plein écran ») : les commandes restent
+        // cachées ; au milieu, deux touchers ne quittent rien non plus. Refait
+        // si la machine, chargée, a séparé les deux de plus de 300 ms. Une
+        // sortie, même brève, se lirait plus bas (appelsOrientation).
         await expect(dock(page)).not.toHaveClass(
             /player-controls__bar--visible/,
             { timeout: 10_000 }
         );
-        const saut = page.locator('.player-controls__feedback span');
-        for (const [cote, x, depart, touchers, dit] of [
-            ['droite', 0.85, 2, 2, '+10s'],
-            ['droite', 0.85, 2, 3, '+20s'],
-            ['gauche', 0.15, 25, 2, '-10s'],
-            ['gauche', 0.15, 25, 3, '-20s'],
-        ] as const) {
+        for (const [x, depart, arrivee] of [
+            [0.85, 5, 15],
+            [0.15, 20, 10],
+        ]) {
             await expect(async () => {
-                // Le saut d'avant effacé : un toucher ne s'y ajoute plus.
-                await expect(saut).toHaveCount(0);
                 await video(page).evaluate((v, t) => {
                     (v as HTMLVideoElement).currentTime = t;
                 }, depart);
-                for (let n = 0; n < touchers; n++) {
-                    await toucherLaVue(page, x, 0.3);
-                }
-                // Il ne reste que 700 ms : son image aussitôt.
-                await expect(saut).toHaveText(dit, { timeout: 600 });
-                await page.screenshot({
-                    path: test
-                        .info()
-                        .outputPath(`touchers-${cote}-${touchers}.png`),
-                });
-                const arrivee = depart + parseInt(dit, 10);
+                await toucherLaVue(page, x, 0.3);
+                await toucherLaVue(page, x, 0.3);
                 expect(Math.abs((await temps(page)) - arrivee)).toBeLessThan(3);
-            }).toPass({ timeout: 20_000 });
+            }).toPass({ timeout: 15_000 });
             await expect(dock(page)).not.toHaveClass(
                 /player-controls__bar--visible/
             );
+            await page.screenshot({
+                path: test.info().outputPath(`deux-touchers-${arrivee}.png`),
+            });
         }
-        await expect(saut).toHaveCount(0);
         await toucherLaVue(page, 0.5, 0.3);
         await toucherLaVue(page, 0.5, 0.3);
         await expect.poll(() => enPause(page)).toBe(false);

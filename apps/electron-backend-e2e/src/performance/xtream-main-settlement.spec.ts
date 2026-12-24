@@ -11,10 +11,10 @@ import { isXtreamMainCaptureSettled } from './xtream-main-settlement';
 describe('Xtream main capture settlement', () => {
     for (const [scenarioId, expectedCount] of [
         [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE, 45],
-        [XTREAM_SCENARIO_ID.REFRESH_LARGE, 11],
+        [XTREAM_SCENARIO_ID.REFRESH_LARGE, 14],
         [XTREAM_SCENARIO_ID.DELETE_LARGE, 1],
         [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 35],
-        [XTREAM_SCENARIO_ID.BACKGROUND_UI, 28],
+        [XTREAM_SCENARIO_ID.BACKGROUND_UI, 31],
     ] as const) {
         it(`accepts the exact terminal inventory for ${scenarioId}`, () => {
             const status = settledStatus(scenarioId);
@@ -69,7 +69,7 @@ describe('Xtream main capture settlement', () => {
     it('reports unsettled while the update’s catalogue syncs or the poster’s recount still run', () => {
         const status = settledStatus(XTREAM_SCENARIO_ID.REFRESH_LARGE);
         for (const [operation, settledCount] of [
-            ['DB_SYNC_XTREAM_CATALOG', 3],
+            ['DB_END_CATALOG_SYNC_APART', 3],
             ['DB_COUNT_CONTENT_BY_TYPE', 1],
         ] as const) {
             const done = status.operationOutcomes.find(
@@ -288,7 +288,8 @@ function expectedOutcomes(
         // from the real smoke s24 of 30 Nov 2026.
         [XTREAM_SCENARIO_ID.REFRESH_LARGE]: [
             ['DB_GET_APP_STATE', 6],
-            ['DB_SYNC_XTREAM_CATALOG', 3],
+            ['DB_BEGIN_CATALOG_SYNC_APART', 3],
+            ['DB_END_CATALOG_SYNC_APART', 3],
             ['DB_UPDATE_PLAYLIST', 1],
             ['DB_COUNT_CONTENT_BY_TYPE', 1],
         ],
@@ -316,7 +317,8 @@ function expectedOutcomes(
         // 2026 (R5-e2e-banc-fond).
         [XTREAM_SCENARIO_ID.BACKGROUND_UI]: [
             ['DB_GET_APP_STATE', 6],
-            ['DB_SYNC_XTREAM_CATALOG', 3],
+            ['DB_BEGIN_CATALOG_SYNC_APART', 3],
+            ['DB_END_CATALOG_SYNC_APART', 3],
             ['DB_UPDATE_PLAYLIST', 1],
             ['DB_GET_ALL_CATEGORIES', 5],
             ['DB_GET_ALL_GLOBAL_FAVORITES', 2],

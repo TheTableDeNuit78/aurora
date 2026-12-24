@@ -19,8 +19,11 @@ const BENCHES = {
     'pass.sh': 'passage',
     'audio-relay-start.sh': 'son',
     'lecteur-passages.sh': 'passages-lecteur',
+    'fiches-rouvertes-passages.sh': 'passages-rouvertes',
     'chaine-passages.sh': 'passages-chaine',
     'defile-passages.sh': 'passages-defile',
+    'programmes-passages.sh': 'passages-programmes',
+    'chargement-passages.sh': 'passages-chargement',
     'live-list-speed.sh': 'liste',
     'telephone-gestes.sh': 'telephone',
     'import-speed.sh': 'import',
@@ -30,15 +33,20 @@ const BENCHES = {
     'refresh-click-speed.sh': 'clic',
     'epg-refresh-speed.sh': 'guide',
     'card-titles-speed.sh': 'noms',
+    'phone-page-speed.sh': 'ouverture',
     'engine-speed.sh': 'moteur',
+    'base-speed.sh': 'base',
 };
 const SIX_PASSES = Array(6).fill('passage');
 const THREE_PASSES = Array(3).fill('passage-series');
 const PLAYER = ['passages-lecteur', 'juge-lecteur'];
 const GESTURES = [...Array(6).fill('passage-gestes'), 'juge-gestes'];
+const REOPENED = ['passages-rouvertes', 'juge-rouvertes'];
 const DIRECT = [...Array(6).fill('passage-direct'), 'juge-direct'];
 const CHANNEL = ['passages-chaine', 'juge-chaine'];
 const SCROLLED = ['passages-defile', 'juge-defile'];
+const PROGRAMMES = ['passages-programmes', 'juge-programmes'];
+const LOADED = ['passages-chargement', 'juge-chargement'];
 const EVERYTHING = [
     ...SIX_PASSES,
     'juge-ecrans',
@@ -54,21 +62,31 @@ const EVERYTHING = [
     'clic',
     'guide',
     ...GESTURES,
+    ...REOPENED,
     ...DIRECT,
     ...CHANNEL,
     ...SCROLLED,
+    ...PROGRAMMES,
+    ...LOADED,
     'noms',
     'moteur',
+    'base',
+    'ouverture',
 ];
 
 const CEILINGS = [
     'gestes-ceilings-f1.json',
     'direct-guide-ceilings-f5.json',
     'card-titles-ceilings-f5.json',
+    'phone-page-ceilings-f4.json',
     'lecteur-ceilings-f5.json',
+    'fiches-rouvertes-ceilings-f2.json',
     'chaine-ceilings-f5.json',
     'engine-ceilings-f5.json',
+    'base-ceilings-f6.json',
     'defile-ceilings-f3.json',
+    'programmes-ceilings-f2.json',
+    'chargement-ceilings-f1.json',
     'refresh-click-ceilings-f3.json',
     'background-click-ceilings-f3.json',
 ];
@@ -95,20 +113,23 @@ function run(args, codes = {}, ceilings = CEILINGS) {
             fs.writeFileSync(
                 path.join(speed, file),
                 `nom=${name}\n[ -n "\${PASS_MALGRE:-}" ] || nom=$nom-qui-s-arrete\n[ -n "\${MESURE_SERIES_D_ABORD:-}" ] && nom=$nom-series\n` +
+                    `[ "\${MESURE_DIRECT_D_ABORD:-}\${SPEED_PROBE:-}" = 1measure.cjs ] && nom=$nom-abord-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                    `[ "\${MESURE_HORS_ACCUEIL:-}\${SPEED_PROBE:-}" = 1measure.cjs ] && nom=$nom-hors-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = measure-m3u.cjssemer-m3u.cjs ] && nom=$nom-m3u-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = gestures-f6/measure-suite-4.cjsgestures-f6/semer.cjs ] && nom=$nom-cadre-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = gestures-f6/measure-suite-5.cjs ] && nom=$nom-colonne-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}" = measure-gestes.cjs ] && nom=$nom-gestes\n` +
                     `[ -n "\${GESTES_SUITE:-}" ] && nom=$nom-suite-$GESTES_SUITE\${SPEED_BEFORE_EXE:+-seme}-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}" = measure-pages.cjs ] && nom=$nom-pages-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
-                    `[ "\${SPEED_PROBE:-}" = measure-direct-guide.cjs ] && nom=$nom-direct\n` +
+                    `[ "\${SPEED_PROBE:-}" = gestures-f4/gestes-fiche/measure-fiches.cjs ] && nom=$nom-fiche-$FICHES_SUITE-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                    `[ "\${SPEED_PROBE:-}\${GUIDE_IMPORTE:-}\${SPEED_BEFORE_EXE:-}" = measure-direct-guide.cjs1guide-importe.cjs ] && nom=$nom-direct\n` +
                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
             );
         }
         fs.writeFileSync(
             path.join(speed, 'check-speed-locks.mjs'),
             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : /(gestes-.|pages)-ceilings/.test(p) ? 'juge-' + /(gestes-.|pages)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
+                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
         );
@@ -153,12 +174,18 @@ test('with --parties, only the parts asked for run', () => {
     assert.deepEqual(ecrans.ran, [...SIX_PASSES, 'juge-ecrans'], ecrans.out);
     const gestes = run(['--parties=gestes']);
     assert.deepEqual(gestes.ran, GESTURES, gestes.out);
+    const rouvertes = run(['--parties=fiches-rouvertes']);
+    assert.deepEqual(rouvertes.ran, REOPENED, rouvertes.out);
     const direct = run(['--parties=direct']);
     assert.deepEqual(direct.ran, DIRECT, direct.out);
     const chaine = run(['--parties=chaine']);
     assert.deepEqual(chaine.ran, CHANNEL, chaine.out);
     const defile = run(['--parties=defile']);
     assert.deepEqual(defile.ran, SCROLLED, defile.out);
+    const programmes = run(['--parties=programmes']);
+    assert.deepEqual(programmes.ran, PROGRAMMES, programmes.out);
+    const chargement = run(['--parties=chargement']);
+    assert.deepEqual(chargement.ran, LOADED, chargement.out);
 });
 
 test('the code of a part that fell comes out, alone or among all', () => {
@@ -167,13 +194,32 @@ test('the code of a part that fell comes out, alone or among all', () => {
     assert.equal(run(['--parties=series'], { 'juge-series': 3 }).code, 3);
     assert.equal(run([], { 'juge-ecrans': 1, guide: 5 }).code, 1);
     assert.equal(run([], { 'juge-gestes': 1 }).code, 1);
+    assert.equal(run([], { 'juge-rouvertes': 1 }).code, 1);
+    assert.equal(
+        run(['--parties=fiches-rouvertes'], { 'passages-rouvertes': 1 }).code,
+        4
+    );
     assert.equal(run([], { 'juge-direct': 1 }).code, 1);
     assert.equal(run([], { 'juge-chaine': 1 }).code, 1);
     assert.equal(run(['--parties=chaine'], { 'passages-chaine': 1 }).code, 4);
     assert.equal(run([], { 'juge-defile': 1 }).code, 1);
     assert.equal(run(['--parties=defile'], { 'passages-defile': 1 }).code, 4);
+    assert.equal(run([], { 'juge-programmes': 1 }).code, 1);
+    assert.equal(
+        run(['--parties=programmes'], { 'passages-programmes': 1 }).code,
+        4
+    );
+    assert.equal(run([], { 'juge-chargement': 1 }).code, 1);
+    assert.equal(
+        run(['--parties=chargement'], { 'passages-chargement': 1 }).code,
+        4
+    );
     assert.equal(run([], { noms: 1 }).code, 1);
+    assert.equal(run([], { ouverture: 1 }).code, 1);
+    assert.equal(run(['--parties=ouverture'], { ouverture: 3 }).code, 3);
     assert.equal(run([], { moteur: 1 }).code, 1);
+    assert.equal(run([], { base: 1 }).code, 1);
+    assert.equal(run(['--parties=base'], { base: 3 }).code, 3);
     assert.equal(run([], { 'juge-lecteur': 1 }).code, 1);
     assert.equal(run(['--parties=lecteur'], { 'passages-lecteur': 1 }).code, 4);
     assert.equal(run(['--parties=ecrans'], { passage: 6 }).code, 4);
@@ -182,12 +228,17 @@ test('the code of a part that fell comes out, alone or among all', () => {
 test('a part without its ceilings says so, measures nothing and holds no other part back', () => {
     for (const part of [
         'gestes',
+        'fiches-rouvertes',
         'direct',
         'chaine',
         'noms',
         'lecteur',
         'moteur',
+        'base',
         'defile',
+        'programmes',
+        'chargement',
+        'ouverture',
     ]) {
         const r = run([`--parties=import,${part}`], { import: 1 }, []);
         assert.deepEqual(r.ran, ['import'], r.out);
@@ -301,12 +352,20 @@ test('« fond » : the click made during the background work is judged once the 
     );
 });
 
-test("the other suites of window 1's gestures, and the pages: each its own suite and ceilings; without them, nothing measured", () => {
+test("the other suites of window 1's gestures, the pages, window 4's sheets, Live first and Series after a change: each its own suite and ceilings; without them, nothing measured", () => {
     const parts = {
         'gestes-2': ['gestes-2-ceilings-f1.json', 'gestes-suite-2'],
         'gestes-3': ['gestes-3-ceilings-f1.json', 'gestes-suite-3-seme'],
         'gestes-4': ['gestes-4-ceilings-f1.json', 'gestes-suite-4-f1'],
+        'gestes-5': ['gestes-5-ceilings-f1.json', 'gestes-suite-5-f1-seme'],
+        'gestes-rouvrir': [
+            'gestes-rouvrir-ceilings-f4.json',
+            'gestes-suite-rouvrir-seme',
+        ],
         pages: ['pages-ceilings-f2.json', 'pages'],
+        fiches: ['fiches-ceilings-f4.json', 'fiche-cases'],
+        'direct-abord': ['direct-abord-ceilings-f4.json', 'abord'],
+        'hors-accueil': ['hors-accueil-ceilings-f4.json', 'hors'],
     };
     for (const [part, [file, probe]] of Object.entries(parts)) {
         const r = run([`--parties=${part}`], {}, [file]);
@@ -330,7 +389,7 @@ test("the other suites of window 1's gestures, and the pages: each its own suite
         const all = run([], fell, [file]);
         assert.equal(
             all.ran.filter((x) => x.startsWith('juge-gestes')).length,
-            part === 'pages' ? 0 : 1,
+            part.startsWith('gestes') ? 1 : 0,
             all.out
         );
         assert.equal(all.code, 1);
@@ -346,7 +405,7 @@ test("the other suites of window 1's gestures, and the pages: each its own suite
 
 test("every suite of the gestures' probe loads from this folder, each with its own gestures", () => {
     const seen = new Set();
-    for (const suite of ['', '2', '3', '4-f1']) {
+    for (const suite of ['', '2', '3', '4-f1', '5-f1', 'rouvrir']) {
         const r = spawnSync(
             process.execPath,
             [path.join(__dirname, 'measure-gestes.cjs'), '--liste'],
@@ -364,7 +423,80 @@ test("every suite of the gestures' probe loads from this folder, each with its o
         assert.equal(seen.has(own.join()), false, `suite ${suite}`);
         seen.add(own.join());
     }
-    assert.equal(typeof require('./gestes-semer.cjs').preparer, 'function');
+    const {
+        preparer,
+        DANS_LA_BASE,
+        DANS_LA_PAGE,
+    } = require('./gestes-semer.cjs');
+    assert.equal(typeof preparer, 'function');
+    // The 5th suite: each of its preparations exists, and a suggestion of the Favorites is only touched when it is a film seen — a channel would play
+    const prepared = require('./gestes-suite-5.cjs').filter((e) => e.prepare);
+    assert.ok(prepared.length > 0);
+    for (const e of prepared)
+        assert.ok(
+            Object.hasOwn(DANS_LA_PAGE, e.prepare) ||
+                Object.hasOwn(DANS_LA_BASE, e.prepare),
+            e.prepare
+        );
+    const named = (name) => ({ dataset: {}, getAttribute: () => name });
+    const marked = (seen, suggested) => {
+        const found = suggested.map(named);
+        const lists = {
+            'app-content-card .content-card__activation': seen.map(named),
+            '.fav-suggestions__item': found,
+        };
+        globalThis.window = {};
+        globalThis.document = { querySelectorAll: (s) => lists[s] };
+        try {
+            DANS_LA_PAGE['noms-des-films']();
+            DANS_LA_PAGE['suggestion-d-un-film']();
+        } finally {
+            delete globalThis.window;
+            delete globalThis.document;
+        }
+        return found.map((e) => e.dataset.mesure);
+    };
+    assert.deepEqual(marked(['Titanic'], ['TF1', 'Titanic']), [
+        undefined,
+        'film',
+    ]);
+    assert.deepEqual(marked(['Titanic'], ['TF1', 'Arte']), [
+        undefined,
+        undefined,
+    ]);
+    // The copy has no guide: before a channel is bound to one, four are written there, once, and only there
+    for (const suite of [2, 5]) {
+        const steps = require(`./gestes-suite-${suite}.cjs`);
+        const written = steps.findIndex(
+            (e) => e.prepare === 'chaines-au-guide'
+        );
+        const looked = steps.findIndex((e) => (e.texte ?? e.mot) === 'tf1');
+        assert.ok(written >= 0 && written < looked, `suite ${suite}`);
+    }
+    const { DatabaseSync } = require('node:sqlite');
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'gestes-guide-'));
+    try {
+        const profile = path.join(folder, 'profil-essai');
+        fs.mkdirSync(path.join(profile, 'databases'), { recursive: true });
+        const db = new DatabaseSync(
+            path.join(profile, 'databases', 'iptvnator.db')
+        );
+        db.exec(
+            'CREATE TABLE epg_channels (id TEXT PRIMARY KEY, display_name TEXT NOT NULL, source_url TEXT NOT NULL)'
+        );
+        DANS_LA_BASE['chaines-au-guide'](profile);
+        DANS_LA_BASE['chaines-au-guide'](profile);
+        const found = db
+            .prepare(
+                "SELECT count(*) AS n FROM epg_channels WHERE display_name LIKE '%tf1%'"
+            )
+            .get().n;
+        db.close();
+        assert.equal(found, 4);
+        assert.throws(() => DANS_LA_BASE['chaines-au-guide'](folder), /REFUS/);
+    } finally {
+        fs.rmSync(folder, { recursive: true, force: true });
+    }
     // Kept in tools/, the probe looks for the pass's copy of the profile in the main folder, like pass.sh; none there: refused, nothing opened
     const { mainFolder } = require('./main-folder.cjs');
     const lost = spawnSync(
@@ -422,6 +554,54 @@ test("the pages' probe refuses a content already there before the click: it woul
     });
     assert.match(r.erreur, /déjà là avant le clic/);
     assert.equal(clicks, 0);
+});
+
+test("a sheet's gestures (window 4): every one has its ceiling or the reason it has none, and no profile but the bench's own is opened", (t) => {
+    const probe = path.join(
+        __dirname,
+        'gestures-f4',
+        'gestes-fiche',
+        'measure-fiches.cjs'
+    );
+    const played = (args, env) =>
+        spawnSync(process.execPath, [probe, ...args], {
+            encoding: 'utf8',
+            windowsHide: true,
+            env: { ...process.env, FICHES_SUITE: 'cases', ...env },
+        });
+    const list = played(['--liste']);
+    assert.equal(list.status, 0, list.stderr);
+    const gestures = list.stdout
+        .trim()
+        .split('\n')
+        .map((line) => line.trim().split(/\s+/)[1]);
+    const { temoin, verrous, sansPlafond } = JSON.parse(
+        fs.readFileSync(path.join(__dirname, 'fiches-ceilings-f4.json'), 'utf8')
+    );
+    const held = new Set(verrous.map((lock) => lock.ecran));
+    assert.ok(gestures.includes(temoin.ecran), list.stdout);
+    for (const screen of held) assert.ok(gestures.includes(screen), screen);
+    for (const { ecran, raison } of sansPlafond) {
+        assert.ok(gestures.includes(ecran), ecran);
+        assert.ok(raison.length > 40, `${ecran}: no reason`);
+        held.add(ecran);
+    }
+    held.add(temoin.ecran);
+    assert.deepEqual([...held].sort(), [...gestures].sort());
+    assert.equal(played(['--liste'], { FICHES_SUITE: 'case' }).status, 2);
+
+    // A missing copy of the profile, then one still tied to the online backup: refused before any page is touched.
+    const main = fs.mkdtempSync(path.join(os.tmpdir(), 'fiches-f4-'));
+    t.after(() => fs.rmSync(main, { recursive: true, force: true }));
+    const env = { AURORA_MAIN: main, SPEED_WINDOW: 'essai' };
+    const measure = () => played(['1', path.join(main, 'out.json')], env);
+    assert.equal(measure().status, 4);
+    const profile = path.join(main, '.aurora', 'profil-mesure-speed-essai');
+    fs.mkdirSync(profile, { recursive: true });
+    fs.writeFileSync(path.join(profile, 'firebase-backup.json'), '{}');
+    const tied = measure();
+    assert.equal(tied.status, 4, tied.stderr);
+    assert.match(tied.stderr, /REFUS/);
 });
 
 test('an unknown or an empty part runs nothing', () => {

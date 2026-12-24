@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/aurora-title-lists.ts b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+index bed8c51..b387eb8 100644
+--- a/libs/shared/interfaces/src/lib/aurora-title-lists.ts
++++ b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+@@ -118,7 +118,7 @@ function laterTitle(
+     theirs: AuroraListedTitle
+ ): AuroraListedTitle {
+     if (mine.at !== theirs.at) return mine.at > theirs.at ? mine : theirs;
+-    return mine.off && !theirs.off ? theirs : mine;
++    return mine.off ? mine : theirs;
+ }
+ 
+ function mergeTitles(

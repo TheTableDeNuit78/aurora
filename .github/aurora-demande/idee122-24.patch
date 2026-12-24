@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/aurora-title-lists.ts b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+index bed8c51..5c5b116 100644
+--- a/libs/shared/interfaces/src/lib/aurora-title-lists.ts
++++ b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+@@ -336,7 +336,6 @@ export function setAuroraListedTitle(
+     if (!list || !isThere(list)) return null;
+     const key = auroraListedTitleKey(title);
+     const known = list.titles.find((one) => auroraListedTitleKey(one) === key);
+-    if ((known !== undefined && !known.off) === on) return null;
+     if (on && auroraListedTitlesFull(lists)) return null;
+     const { account, type, id, name, poster } = title;
+     const next: AuroraListedTitle = {

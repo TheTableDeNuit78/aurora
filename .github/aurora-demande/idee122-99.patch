@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts
+index f38a2fc..dfed2aa 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts
+@@ -161,7 +161,6 @@ export function createTitleListsScreen(options: {
+         open: (id) => chosen.set(id),
+         make(): void {
+             void gestures.name().then((id) => {
+-                if (id !== null) chosen.set(id);
+             });
+         },
+         rename(): void {

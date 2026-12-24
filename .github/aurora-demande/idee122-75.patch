@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts b/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts
+index d2ceabb..1914edb 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts
+@@ -16,7 +16,7 @@ type ListedKind = ListedTitle['type'];
+ /** The first of these that says something. */
+ function firstText(values: readonly unknown[]): string {
+     for (const value of values)
+-        if (typeof value === 'string' && value.trim() !== '')
++        if (typeof value === 'string')
+             return value.trim();
+     return '';
+ }

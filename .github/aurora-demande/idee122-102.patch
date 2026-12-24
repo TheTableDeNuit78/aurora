@@ -1,0 +1,14 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts
+index d658387..e95e6f3 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts
+@@ -150,8 +150,7 @@ export function createFavoritesScreenState(options: {
+             () =>
+                 isFavorites() &&
+                 !options.hasItems() &&
+-                !options.searchTerm() &&
+-                !titleLists.opened()
++                !options.searchTerm()
+         ),
+         /** Idea 122: his own lists; one opened takes the favourites' place. */
+         titleLists,

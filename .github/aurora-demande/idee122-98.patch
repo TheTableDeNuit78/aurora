@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts
+index f38a2fc..dad4a7a 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts
+@@ -145,7 +145,7 @@ export function createTitleListsScreen(options: {
+                     posterUrl: title.poster ?? null,
+                     xtreamId: Number(title.id),
+                 }))
+-                .filter((item) => !term || collectionItemHolds(item, term)),
++                .filter((item) => !term || item.name !== ''),
+         };
+     });
+ 

@@ -64,6 +64,10 @@
                                     isPending(row.item.id) ||
                                     row.item.contentType === 'catchup'
                                 "
+                                appSheetPrefetch
+                                (sheetPrefetch)="
+                                    askAhead(row.item, $event.urgent)
+                                "
                                 (click)="requestOpen(row.item)"
                             >
                                 {{ row.item.title }}

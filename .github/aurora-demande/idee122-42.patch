@@ -1,0 +1,13 @@
+diff --git a/libs/shared/database/src/lib/backup-lists.ts b/libs/shared/database/src/lib/backup-lists.ts
+index 0e814f3..8f4cc57 100644
+--- a/libs/shared/database/src/lib/backup-lists.ts
++++ b/libs/shared/database/src/lib/backup-lists.ts
+@@ -82,7 +82,7 @@ export function keepBackupLists(
+     for (const name of LIST_NAMES) {
+         let text: unknown = (lists as BackupLists)[name];
+         if (typeof text !== 'string') continue;
+-        if (name === 'titleLists') {
++        if (!name) {
+             text = auroraTitleListsText(
+                 mergeAuroraTitleLists(
+                     parseAuroraTitleLists(readList(sqliteDb, name)),

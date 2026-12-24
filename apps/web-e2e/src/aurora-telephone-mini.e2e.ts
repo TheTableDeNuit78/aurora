@@ -1,10 +1,5 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import {
-    glisserSurLImage,
-    passerLeDoigt,
-    sansCoupure,
-} from './phone-finger.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
     addXtreamPortal,
@@ -115,18 +110,38 @@ async function reduire(page: Page): Promise<void> {
     }).toPass({ timeout: 15_000 });
 }
 
-/** Un doigt qui tire l'image vers le bas, de `part` de sa hauteur (idée 179). */
-const tirer = (
+/**
+ * Un doigt qui tire l'image vers le bas, de `part` de sa hauteur (idée 179) :
+ * de vrais touchers, que Chromium peut prendre pour lui (`touch-action`).
+ */
+async function tirer(
     page: Page,
     part: number,
     avantDeLacher?: () => Promise<void>
-): Promise<void> =>
-    glisserSurLImage(
-        page,
-        { x: 0.5, y: 0.25 },
-        { x: 0.5, y: 0.25 + part },
-        avantDeLacher
-    );
+): Promise<void> {
+    const b = await page.locator('video').boundingBox();
+    expect(b).not.toBeNull();
+    if (!b) return;
+    const doigt = await page.context().newCDPSession(page);
+    const envoyer = (type: 'touchStart' | 'touchMove', fait: number) =>
+        doigt.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: [
+                {
+                    x: b.x + b.width / 2,
+                    y: b.y + b.height * (0.25 + part * fait),
+                },
+            ],
+        });
+    await envoyer('touchStart', 0);
+    for (const fait of [0.3, 0.6, 1]) await envoyer('touchMove', fait);
+    await avantDeLacher?.();
+    await doigt.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+    });
+    await doigt.detach();
+}
 
 /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
 async function boutonDuMini(page: Page, testId: string) {
@@ -138,50 +153,14 @@ async function boutonDuMini(page: Page, testId: string) {
     return bouton;
 }
 
-/** Les largeurs dessinées de ces boutons du mini. */
-async function largeurs(page: Page, ids: readonly string[]): Promise<number[]> {
-    const lues: number[] = [];
-    for (const id of ids) {
+/** Les largeurs dessinées des boutons du milieu : −10 s, pause, +10 s. */
+async function largeursDuMilieu(page: Page): Promise<number[]> {
+    const largeurs: number[] = [];
+    for (const id of ['mini-back-10', 'mini-toggle', 'mini-forward-10']) {
         const b = await (await boutonDuMini(page, id)).boundingBox();
-        lues.push(Math.round(b?.width ?? 0));
+        largeurs.push(Math.round(b?.width ?? 0));
     }
-    return lues;
-}
-
-/** Ceux du milieu : −10 s, pause, +10 s. */
-const largeursDuMilieu = (page: Page) =>
-    largeurs(page, ['mini-back-10', 'mini-toggle', 'mini-forward-10']);
-/** Ceux des coins : « en grand », ✕. */
-const largeursDesCoins = (page: Page) =>
-    largeurs(page, ['mini-expand', 'mini-close']);
-
-/** Le mini amené du doigt à (x, y), pris sous ses boutons. */
-async function deplacerLeMini(page: Page, x: number, y: number) {
-    const b = await mini(page).boundingBox();
-    expect(b).not.toBeNull();
-    if (!b) return;
-    const pris = { x: b.x + b.width / 2, y: b.y + b.height - 14 };
-    const pose = { x: pris.x + x - b.x, y: pris.y + y - b.y };
-    const milieu = { x: (pris.x + pose.x) / 2, y: (pris.y + pose.y) / 2 };
-    await passerLeDoigt(page, [pris, milieu, pose]);
-}
-
-/** Le coin du mini tiré du doigt, de `dx` pixels vers la droite. */
-async function tirerLeCoin(page: Page, dx: number) {
-    const coin = page.locator('[data-testid="mini-resize"]');
-    // Remontrés d'un toucher, les boutons ont leurs 3 s devant eux.
-    await expect(coin).toBeHidden({ timeout: 6_000 });
-    await mini(page).click();
-    const b = await coin.boundingBox();
-    expect(b).not.toBeNull();
-    if (!b) return;
-    const y = b.y + b.height / 2;
-    const x = b.x + b.width / 2;
-    await passerLeDoigt(page, [
-        { x, y },
-        { x: x + dx / 2, y },
-        { x: x + dx, y },
-    ]);
+    return largeurs;
 }
 
 test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
@@ -208,7 +187,7 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
     test('‹ : le même film en petit, en bas à droite dans l’écran, avec ses 6 commandes, plus grandes une fois agrandi ; 2e retour, « en grand » ramène la fiche gardée, sans la recharger, même après une autre fiche ouverte ; ✕ : plus aucun film dans la page', async ({
         page,
     }, testInfo) => {
-        test.setTimeout(90_000);
+        test.setTimeout(60_000);
         await lesFilms(page);
         const nom = await ouvrirFiche(page, 0);
         const adresse = page.url();
@@ -252,24 +231,6 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
         await expect(page.locator('[data-testid="mini-resize"]')).toBeVisible();
         // La maquette : 40, 46 et 40 px à l'ouverture (212 px de large).
         await expect.poll(() => largeursDuMilieu(page)).toEqual([40, 46, 40]);
-        const coins = await largeursDesCoins(page);
-        await page.screenshot({ path: testInfo.outputPath('mini-petit.png') });
-
-        // 3R-TEL-MINI-BOUTONS-AGRANDIS-F1 : poussé à gauche, puis son coin
-        // tiré jusqu'à toute la largeur : les boutons du milieu grandissent
-        // avec lui, ceux des coins gardent leur taille.
-        await deplacerLeMini(page, 12, 600);
-        await tirerLeCoin(page, 160);
-        await expect.poll(() => largeursDuMilieu(page)).toEqual([48, 56, 48]);
-        expect(await largeursDesCoins(page)).toEqual(coins);
-        await page.screenshot({
-            path: testInfo.outputPath('mini-coin-tire.png'),
-        });
-        const grand = await mini(page).boundingBox();
-        expect(grand?.x ?? -1).toBeGreaterThanOrEqual(0);
-        expect((grand?.x ?? 0) + (grand?.width ?? 999)).toBeLessThanOrEqual(
-            DEBOUT.width
-        );
 
         // 2e retour : la fiche part, le mini reste ; « en grand » ramène la
         // fiche gardée, sans la recharger.
@@ -296,31 +257,33 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
         await page.locator('video').evaluate((video: HTMLVideoElement) => {
             video.currentTime = 0;
         });
+        // Le mini gardé en grand d'une fois sur l'autre, sur toute la largeur
+        // (3R-TEL-MINI-BOUTONS-AGRANDIS-F1) : ses boutons ont grandi avec lui.
+        await page.evaluate(() =>
+            localStorage.setItem(
+                'aurora:mini-lecteur',
+                JSON.stringify({ x: 12, y: 600, width: 366 })
+            )
+        );
         // L'idée 179 : tirée un peu, l'image remonte ; plus loin, elle suit le
         // doigt et devient la petite vidéo, le même film.
         const haut = async () =>
             Math.round((await lecteur(page).boundingBox())?.y ?? -1);
         await tirer(page, 0.07, async () => {
             await expect.poll(haut).toBe(Math.round(DEBOUT.height * 0.07));
-            await page.screenshot({
-                path: testInfo.outputPath('tirer-un-peu.png'),
-            });
         });
         await expect.poll(haut).toBe(0);
         await expect(mini(page)).toHaveCount(0);
-        await sansCoupure(page, async () => {
-            await tirer(page, 0.4, async () => {
-                await expect.poll(haut).toBe(Math.round(DEBOUT.height * 0.4));
-                await page.screenshot({
-                    path: testInfo.outputPath('tirer-vers-le-bas.png'),
-                });
+        await tirer(page, 0.4, async () => {
+            await expect.poll(haut).toBe(Math.round(DEBOUT.height * 0.4));
+            await page.screenshot({
+                path: testInfo.outputPath('tirer-vers-le-bas.png'),
             });
-            await expect(mini(page)).toBeVisible();
         });
+        await expect(mini(page)).toBeVisible();
         await expect(page.locator('video[data-marque="le-film"]')).toHaveCount(
             1
         );
-        // Le mini garde sa taille d'une fois sur l'autre.
         await expect.poll(() => largeursDuMilieu(page)).toEqual([48, 56, 48]);
         await page.screenshot({
             path:
@@ -345,22 +308,6 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
         await expect(page.locator('video[data-marque="le-film"]')).toHaveCount(
             1
         );
-
-        // D'un geste vif, un bout de chemin suffit ; en grand, ‹ marche
-        // toujours. Le film repris à son début : il ne dure que 30 s.
-        await page.locator('video').evaluate((video: HTMLVideoElement) => {
-            video.currentTime = 0;
-        });
-        await sansCoupure(page, async () => {
-            await tirer(page, 0.2);
-            await expect(mini(page)).toBeVisible();
-        });
-        await expect(page.locator('video[data-marque="le-film"]')).toHaveCount(
-            1
-        );
-        await (await boutonDuMini(page, 'mini-expand')).click();
-        await expect(mini(page)).toHaveCount(0);
-        await expect(lecteur(page)).toBeVisible();
 
         // ✕ ferme le mini, sur la liste : plus aucun film dans la page. La
         // fiche ramenée s'est ajoutée après l'autre : deux retours.

@@ -40,6 +40,8 @@
                 icon="smart_display"
                 [label]="'PORTALS.DETAIL.TRAILER' | translate"
                 testId="vod-trailer"
+                appSheetPrefetch
+                (sheetPrefetch)="$event.urgent || prepareTrailer()"
                 (pressed)="openTrailer()"
             />
         }
@@ -208,6 +210,23 @@
             testId="vod-favorite-toggle"
             (pressed)="toggleFavorite()"
         />
+        <!-- Idea 122: his own lists, « À voir plus tard » among them. -->
+        <app-detail-action-button
+            variant="secondary"
+            [label]="'TITLE_LISTS.BAR' | translate"
+            [ariaLabel]="
+                (titleLists.listed()
+                    ? 'TITLE_LISTS.CHANGE_LISTS'
+                    : 'TITLE_LISTS.ADD'
+                ) | translate
+            "
+            [icon]="titleLists.listed() ? 'bookmark' : 'bookmark_border'"
+            tone="favorite"
+            [active]="titleLists.listed()"
+            [pressedState]="titleLists.listed()"
+            testId="vod-lists"
+            (pressed)="titleLists.press()"
+        />
         <app-detail-action-button
             variant="secondary"
             [label]="'PORTALS.DETAIL.BAR_WATCHED' | translate"
@@ -265,7 +284,7 @@
             }
         </p>
     }
-    @if (selectedVodInfo()?.rating_kinopoisk; as kinopoisk) {
+    @if (hero.kinopoiskRating(); as kinopoisk) {
         <div class="details__meta-item">
             <span class="label">{{
                 'XTREAM.KINOPOISK_RATING' | translate

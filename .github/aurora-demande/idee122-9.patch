@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/aurora-title-lists.ts b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+index bed8c51..04edd7d 100644
+--- a/libs/shared/interfaces/src/lib/aurora-title-lists.ts
++++ b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+@@ -147,7 +147,7 @@ function mergeList(
+     // At the same time the same name wins on both sides, whoever merges.
+     const named =
+         mine.named > theirs.named ||
+-        (mine.named === theirs.named && mine.name >= theirs.name)
++        (mine.named === theirs.named)
+             ? mine
+             : theirs;
+     const gone = Math.max(mine.gone ?? -1, theirs.gone ?? -1);

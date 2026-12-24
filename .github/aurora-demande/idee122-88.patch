@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.html b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.html
+index 7968176..6e91d0a 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.html
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.html
+@@ -390,7 +390,6 @@
+                  at its own top. -->
+             @for (one of [list]; track one.id) {
+                 <app-title-list-view
+-                    data-collection-list
+                     [list]="one"
+                     [screen]="favorites.titleLists"
+                     [searchTerm]="workspaceSearchTerm()"

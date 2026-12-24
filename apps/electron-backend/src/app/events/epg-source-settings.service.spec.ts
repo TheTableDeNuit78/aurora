@@ -1,3 +1,5 @@
+import { getTableName, type SQL } from 'drizzle-orm';
+import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
 import {
     appState,
     epgChannels,
@@ -36,9 +38,19 @@ describe('committed EPG source reconciliation', () => {
                 });
             },
         });
+        const dialect = new SQLiteSyncDialect();
         (getDatabase as jest.Mock).mockResolvedValue({
             select,
-            selectDistinct: select,
+            // The addresses a table holds: the rows of the one it names.
+            all: async (query: SQL) => {
+                const text = dialect.sqlToQuery(query).sql;
+                const table = [
+                    epgChannels,
+                    epgPrograms,
+                    epgChannelSources,
+                ].find((one) => text.includes(`"${getTableName(one)}"`));
+                return rows.get(table) ?? [];
+            },
         });
     });
 

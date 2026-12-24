@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts b/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts
+index d2ceabb..2094ab7 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts
+@@ -88,7 +88,7 @@ export function injectXtreamGridTitleLists(
+                     if (key.startsWith(start)) ids.add(key.slice(start.length));
+                 return ids;
+             },
+-            { equal: sameIds }
++            { equal: (a, b) => a === b && sameIds(a, b) }
+         ),
+         mark(item): void {
+             const title = titleOf(item);

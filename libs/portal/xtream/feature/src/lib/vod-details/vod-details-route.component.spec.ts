@@ -846,6 +846,10 @@ describe('VodDetailsRouteComponent', () => {
             '6.3 Mb/s',
             '.mkv',
         ]);
+        // Kinopoisk's, under the buttons, is written as the « ★ » is.
+        expect(
+            host.querySelector('.details__meta-item .value')?.textContent
+        ).toBe('7.5');
     });
 
     // Window 4's « Tu regardes » (idea 24, c938a8c80): the pause screen

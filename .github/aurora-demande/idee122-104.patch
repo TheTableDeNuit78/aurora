@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.html b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.html
+index 7968176..f8f02c4 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.html
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.html
+@@ -15,7 +15,7 @@
+     <!-- The open title stands in place of all that follows. -->
+ } @else if (isDetailPending()) {
+     <app-portal-detail-shell [isLoading]="true" [backAvailable]="false" />
+-} @else if (isLoading() && isFirstLoad() && !favorites.titleLists.opened()) {
++} @else if (isLoading() && isFirstLoad()) {
+     <div
+         class="collection-header"
+         [class.collection-header--favorites]="favorites.isAurora()"

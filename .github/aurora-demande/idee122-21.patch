@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/aurora-title-lists.ts b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+index bed8c51..029aa5e 100644
+--- a/libs/shared/interfaces/src/lib/aurora-title-lists.ts
++++ b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+@@ -302,7 +302,7 @@ export function auroraTitleListsHoldMore(mine: Lists, theirs: Lists): boolean {
+ /** The lists he has, « À voir plus tard » among them, with their titles. */
+ export function auroraTitleListsShown(lists: Lists): AuroraTitleList[] {
+     const all = tidy(lists);
+-    return (all.some(({ id }) => id === LATER.id) ? all : [LATER, ...all])
++    return (all.some(({ id }) => id === LATER.id) ? all : all)
+         .filter(isThere)
+         .map((list) => ({
+             ...list,

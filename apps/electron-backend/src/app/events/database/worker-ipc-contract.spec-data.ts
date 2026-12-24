@@ -5,6 +5,8 @@ type WorkerIpcContractCase = {
     args: unknown[];
     payload: unknown;
     forwardsEvents?: boolean;
+    /** Answered by a worker of its own, never by the app's. */
+    ownWorker?: boolean;
 };
 
 export const playlistId = 'playlist-1';
@@ -112,6 +114,11 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         operation: 'DB_GET_APP_PLAYLIST',
         args: [playlistId],
         payload: { playlistId },
+    },
+    {
+        operation: 'DB_GET_APP_PLAYLIST',
+        args: [playlistId, true],
+        payload: { playlistId, asStored: true },
     },
     {
         operation: 'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS',
@@ -243,6 +250,11 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         operation: 'DB_COUNT_CONTENT_BY_TYPE',
         args: [playlistId],
         payload: { playlistId },
+    },
+    {
+        operation: 'DB_GET_CATALOG_REVISION',
+        args: [],
+        payload: {},
     },
     {
         operation: 'DB_TITLES_TOLD_APART_BY_COUNTRY',
@@ -536,6 +548,7 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         operation: 'DB_GET_TMDB_CARD_TITLE_CANDIDATES',
         args: ['fr-FR', 200],
         payload: { language: 'fr-FR', limit: 200 },
+        ownWorker: true,
     },
     {
         operation: 'DB_SET_TMDB_CARD_TITLES',

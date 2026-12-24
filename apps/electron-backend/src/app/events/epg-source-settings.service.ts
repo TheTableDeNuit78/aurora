@@ -1,12 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { getDatabase } from '../database/connection';
-import {
-    appState,
-    epgChannels,
-    epgChannelSources,
-    epgPrograms,
-    playlists,
-} from '../database/schema';
+import { getStoredEpgSourceUrls } from '../database/operations/epg-source-urls.operations';
+import { appState, playlists } from '../database/schema';
 import { epgWorkerService } from './epg-worker.service';
 import {
     epgSourceGeneration,
@@ -53,26 +48,12 @@ export function reconcileEpgSources(globalUrls: string[]): Promise<void> {
                 for (const url of urls as string[])
                     if (url.trim()) active.add(url.trim());
             }
-            const channels = await db
-                .selectDistinct({ url: epgChannels.sourceUrl })
-                .from(epgChannels);
-            const programs = await db
-                .selectDistinct({ url: epgPrograms.sourceUrl })
-                .from(epgPrograms);
-            const metadata = await db
-                .selectDistinct({ url: epgChannelSources.sourceUrl })
-                .from(epgChannelSources);
+            const stored = await getStoredEpgSourceUrls(db);
             const requested = requestedEpgSources();
             const removed = [
                 ...new Set(
-                    [
-                        ...channels.map((row) => row.url),
-                        ...programs.map((row) => row.url),
-                        ...metadata.map((row) => row.url),
-                        ...requested.keys(),
-                    ].filter(
-                        (url): url is string =>
-                            !!url?.trim() && !active.has(url.trim())
+                    [...stored, ...requested.keys()].filter(
+                        (url) => !!url.trim() && !active.has(url.trim())
                     )
                 ),
             ];

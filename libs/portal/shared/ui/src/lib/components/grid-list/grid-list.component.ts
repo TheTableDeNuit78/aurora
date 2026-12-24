@@ -7,6 +7,7 @@ import {
     inject,
     input,
     output,
+    untracked,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
@@ -22,7 +23,6 @@ import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import {
     channelNameWithoutFrames,
     EpgProgram,
-    readProviderRating,
 } from '@iptvnator/shared/interfaces';
 import {
     PortalSeriesBadge,
@@ -52,6 +52,7 @@ import {
     gridCardTooltip,
 } from './grid-card-labels';
 import { createGridCardCountries } from './grid-card-countries';
+import { formatGridRating, resolveGridRating } from './grid-card-rating';
 import { createGridChannelTiles } from './grid-channel-tiles';
 import { gridFlightKey, gridPaintedPoster } from './grid-poster-flight';
 import { revealGridCard } from './grid-top-title';
@@ -100,27 +101,6 @@ export interface GridCardMenuRequest {
 export interface GridTileProgram {
     readonly program: EpgProgram;
     readonly progress?: number | null;
-}
-
-/**
- * Card rating badge text. Provider stand-ins (`"N/A"`, `"-"`) and an unrated
- * zero read as no rating — see `readProviderRating` — so the badge is hidden
- * and {@link resolveGridRating} can reach the generic `rating` behind them.
- */
-export function formatGridRating(value: unknown): string | undefined {
-    const text = readProviderRating(value);
-    if (text === undefined) {
-        return undefined;
-    }
-
-    const numericRating = Number.parseFloat(text);
-    return Number.isFinite(numericRating) ? numericRating.toFixed(1) : text;
-}
-
-export function resolveGridRating(
-    item: Pick<GridListItem, 'rating' | 'rating_imdb'>
-): string | undefined {
-    return formatGridRating(item.rating_imdb) ?? formatGridRating(item.rating);
 }
 
 /**
@@ -211,6 +191,8 @@ export class GridListComponent {
      */
     protected readonly starIcon = this.icon('star');
     protected readonly starBorderIcon = this.icon('star_border');
+    protected readonly bookmarkIcon = this.icon('bookmark');
+    protected readonly bookmarkBorderIcon = this.icon('bookmark_border');
     protected readonly chevronIcon = this.icon('chevron_right');
     protected readonly placeholderIcon = computed(() =>
         this.icon(this.getPlaceholderIcon())
@@ -240,6 +222,13 @@ export class GridListComponent {
     readonly seenQuality = input<
         ((id: string | number | null | undefined) => string | null) | null
     >(null);
+    /**
+     * Told of the items a scroll is passing over, as they come. A function,
+     * never an output: a page that listens is checked again at each row.
+     */
+    readonly tilesPassing = input<
+        ((visible: readonly GridListItem[]) => void) | null
+    >(null);
     // Before its output: on destroy it still reports an empty slice.
     protected readonly visibleItems = watchGridVisibleItems(
         this.items,
@@ -247,7 +236,8 @@ export class GridListComponent {
         (visible) => this.visibleItemsChange.emit(visible),
         // A view or a size changes which channels are on screen, the
         // grid's box unchanged: the rows show other ones than the tiles.
-        () => [this.listRows(), this.settingsStore.coverSize?.()]
+        () => [this.listRows(), this.settingsStore.coverSize?.()],
+        (visible) => untracked(() => this.tilesPassing()?.(visible))
     );
     /** The items on screen once the grid is still (C88 A); `[]` when it goes. */
     readonly visibleItemsChange = output<readonly GridListItem[]>();
@@ -357,6 +347,13 @@ export class GridListComponent {
     readonly favoriteIds = input<ReadonlySet<string> | null>(null);
     /** A card's star was pressed; the card itself does not open. */
     readonly favoriteToggled = output<GridListItem>();
+    /**
+     * Idea 122: the grid ids of the titles in one of his lists. Null draws no
+     * bookmark; the others come with their star, never before it.
+     */
+    readonly listedIds = input<ReadonlySet<string> | null>(null);
+    /** A card's bookmark was pressed; the card itself does not open. */
+    readonly listRequested = output<GridListItem>();
     protected favoriteIdOf(item: GridListItem): string | null {
         const id = item.xtream_id;
         return this.favoriteIds() && id != null && id !== ''
@@ -366,6 +363,10 @@ export class GridListComponent {
     protected onFavoriteClick(event: Event, item: GridListItem): void {
         event.stopPropagation();
         this.favoriteToggled.emit(item);
+    }
+    protected onListClick(event: Event, item: GridListItem): void {
+        event.stopPropagation();
+        this.listRequested.emit(item);
     }
     /**
      * The hint of a watched film's « ✓ VU » (films.md:477, S2-13): the right

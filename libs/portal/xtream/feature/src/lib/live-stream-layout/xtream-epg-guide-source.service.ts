@@ -1,13 +1,12 @@
 import {
     computed,
+    DestroyRef,
     inject,
     Injectable,
     linkedSignal,
     signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
-import { merge } from 'rxjs';
 import {
     PortalCategorySortStateService,
     sortPortalChannelItems,
@@ -71,17 +70,13 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     private readonly session = signal<AbortController | null>(null);
-    /** The guides on this PC changed: what was read is read anew at the next opening. */
-    private outdated = false;
     /** One search at a time in the guide on this PC. */
     private readonly programmeTurn: XtreamGuideSearch['turn'] = {
         reading: null,
     };
 
     constructor() {
-        merge(this.sources.imported$, this.sources.edited$)
-            .pipe(takeUntilDestroyed())
-            .subscribe(() => (this.outdated = true));
+        inject(DestroyRef).onDestroy(() => this.schedules.leave());
     }
 
     readonly deferredCoverage = true;
@@ -131,10 +126,16 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         this.items,
         () => this.runtime.supportsXtreamSqliteDataSource
     );
+    /** Not `availableItems`: made anew with the screen, from the same rows. */
+    private readonly origin = computed(() => [
+        this.playlist(),
+        this.sources.revision(),
+        this.settings.preferUploadedEpgOverXtream?.(),
+        this.store.liveStreams(),
+    ]);
     readonly revision = computed(() => ({
         playlist: this.playlist(),
-        sources: this.sources.revision(),
-        preferUploaded: this.settings.preferUploadedEpgOverXtream?.(),
+        origin: this.origin(),
         catalog: this.availableItems(),
     }));
 
@@ -251,6 +252,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     readonly activePlayingScheduleItems = this.dock.activeItems;
     readonly recoveredPrograms = this.dock.recoveredPrograms;
     readonly playbackSchedule = this.schedules.forPlayback;
+    readonly knownPrograms = this.schedules.knownWindow;
     readonly loadPrograms = this.schedules.loadWindow;
     readonly loadCoverage = this.schedules.loadCoverage;
     readonly programsExpireAt = this.schedules.rowExpiresAt;
@@ -317,8 +319,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
 
     open(): void {
         this.close();
-        if (this.outdated) this.schedules.clear();
-        this.outdated = false;
+        this.schedules.open();
         this.session.set(new AbortController());
         this.setScope(categoryKey(this.store.selectedCategoryId()) || ALL);
     }

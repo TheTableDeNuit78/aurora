@@ -166,23 +166,45 @@ export class XtreamXmltvFallbackService {
      * `fetchProvider` so this service stays unaware of credentials. When
      * `preferUploaded` is true and XMLTV has data, the provider is not
      * called at all.
+     *
+     * `meanwhile` is given this PC's programmes while the provider, asked
+     * first, has not answered yet: 1 ms here against about 100 there
+     * (5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5). What is returned is unchanged.
      */
     async resolveCurrentEpg(args: {
         epgChannelId: string | null | undefined;
         preferUploaded: boolean;
         fetchProvider: () => Promise<EpgItem[]>;
         signal?: AbortSignal;
+        meanwhile?: (programs: EpgItem[]) => void;
     }): Promise<EpgItem[]> {
         args.signal?.throwIfAborted();
         const id = (args.epgChannelId ?? '').trim();
 
         if (!id) return args.fetchProvider();
+        // One read of this PC, shown in the meantime or as the fallback.
+        let read: Promise<EpgItem[]> | undefined;
         const readXmltv = () => {
             args.signal?.throwIfAborted();
-            return this.getProgramsForChannel(id);
+            return (read ??= this.getProgramsForChannel(id));
+        };
+        const { meanwhile } = args;
+        const askProvider = () => {
+            const asked = args.fetchProvider();
+            if (!meanwhile) return asked;
+            let answered = false;
+            readXmltv().then(
+                (programs) => {
+                    if (!answered && programs.length && !args.signal?.aborted)
+                        meanwhile(programs);
+                },
+                // The fallback reports it, if it ever comes to that.
+                () => undefined
+            );
+            return asked.finally(() => (answered = true));
         };
 
-        const primary = args.preferUploaded ? readXmltv : args.fetchProvider;
+        const primary = args.preferUploaded ? readXmltv : askProvider;
         const fallback = args.preferUploaded ? args.fetchProvider : readXmltv;
 
         try {

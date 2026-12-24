@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/backup-lists.ts b/apps/web/src/app/backup-lists.ts
+index ea483dd..78c9cf8 100644
+--- a/apps/web/src/app/backup-lists.ts
++++ b/apps/web/src/app/backup-lists.ts
+@@ -337,7 +337,6 @@ export function startBackupLists(
+         clearInterval(timer);
+         host.document.removeEventListener('visibilitychange', onVisibility);
+         host.window.removeEventListener(AURORA_HOME_HIDDEN_EVENT, onMoved);
+-        host.window.removeEventListener(AURORA_TITLE_LISTS_EVENT, onMoved);
+         stopReadBack?.();
+     };
+ }

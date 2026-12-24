@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts b/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts
+index d2ceabb..0f3faa0 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts
+@@ -30,7 +30,7 @@ function listedTitle(
+     posters: readonly unknown[]
+ ): ListedTitle | null {
+     const id = Number(xtreamId);
+-    if (!account || !type || !Number.isSafeInteger(id) || id <= 0) return null;
++    if (!account || !type || !Number.isFinite(id)) return null;
+     const poster = firstText(posters);
+     return {
+         account,

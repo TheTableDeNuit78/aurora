@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+index e9ea202..a4fc0d1 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+@@ -220,7 +220,7 @@
+                     : 'TITLE_LISTS.ADD'
+                 ) | translate
+             "
+-            [icon]="titleLists.listed() ? 'bookmark' : 'bookmark_border'"
++            [icon]="'bookmark_border'"
+             tone="favorite"
+             [active]="titleLists.listed()"
+             [pressedState]="titleLists.listed()"

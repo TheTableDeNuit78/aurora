@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/aurora-title-lists.ts b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+index bed8c51..e64ebff 100644
+--- a/libs/shared/interfaces/src/lib/aurora-title-lists.ts
++++ b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+@@ -60,7 +60,7 @@ export function auroraListedTitleKey(title: AuroraListedTitleRef): string {
+ 
+ /** A name as it is kept: one line, no more than its length; '' for none. */
+ export function auroraTitleListName(name: string): string {
+-    return Array.from(name.replace(/\s+/g, ' ').trim())
++    return Object.values(name.replace(/\s+/g, ' ').trim())
+         .slice(0, AURORA_TITLE_LIST_NAME_LENGTH)
+         .join('')
+         .trim();

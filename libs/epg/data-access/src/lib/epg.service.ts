@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, from, Observable, of } from 'rxjs';
+import { BehaviorSubject, EMPTY, from, Observable, of } from 'rxjs';
 import { catchError, map, tap, timeout } from 'rxjs/operators';
 import {
     createDevLogger,
@@ -19,6 +19,8 @@ import {
     EpgRuntimeBridgeService,
 } from './epg-runtime-bridge.service';
 import { normalizeEpgPrograms } from './epg-program-normalization.util';
+import { EpgOpenChannelPrograms } from './epg-open-channel-programs';
+import { EpgChannelLogoMemory } from './epg-channel-logo-memory';
 import { EpgProgramCache } from './epg-program-cache';
 import { EpgLookupLoader } from './epg-lookup-loader';
 import type { EpgLookupContext } from './epg-lookup-context';
@@ -45,7 +47,7 @@ export class EpgService {
         let wasEnabled = this.epgPreferences.enabled();
         this.sourceSettings.changed$.subscribe(() => {
             this.clearCache();
-            this.currentEpgPrograms.next([]);
+            this.openChannel.reset();
             const enabled = this.epgPreferences.enabled();
             this.epgAvailable.next(enabled);
             if (enabled && !wasEnabled) {
@@ -58,13 +60,15 @@ export class EpgService {
     }
 
     private epgAvailable = new BehaviorSubject<boolean>(false);
-    private currentEpgPrograms = new BehaviorSubject<EpgProgram[]>([]);
+    private readonly openChannel = new EpgOpenChannelPrograms();
 
     /** 60 s "currently airing" memory, keyed by scope + display offset. */
     private readonly programCache = new EpgProgramCache(
         () => this.epgOffsetMinutes(),
         () => this.sourceSettings.guard()
     );
+
+    private readonly logoMemory = new EpgChannelLogoMemory();
 
     /** The whole "what is on air" scope ladder, single channel or batch. */
     private readonly lookupContext: EpgLookupContext = {
@@ -100,7 +104,9 @@ export class EpgService {
     }
 
     readonly epgAvailable$ = this.epgAvailable.asObservable();
-    readonly currentEpgPrograms$ = this.currentEpgPrograms.asObservable();
+    /** The programmes of the channel `getChannelPrograms` was last asked. */
+    readonly currentEpgPrograms$ = this.openChannel.programs$;
+    readonly currentEpgProgramsAwaited$ = this.openChannel.awaited$;
 
     /**
      * Fetches EPG from the given URLs
@@ -157,7 +163,8 @@ export class EpgService {
     }
 
     /**
-     * Gets EPG programs for a specific channel
+     * Opens a channel's programmes in `currentEpgPrograms$`. One without any
+     * lookup key has none: the previous channel's go all the same.
      */
     getChannelPrograms(channelId: string): void {
         if (
@@ -165,26 +172,28 @@ export class EpgService {
             !this.epgBridge.supportsProgramLookup
         )
             return;
+        if (!channelId) {
+            this.openChannel.open(channelId, of([]));
+            return;
+        }
         debugEpgService('Fetching EPG for channel ID:', channelId);
 
-        from(this.epgBridge.getChannelPrograms(channelId))
-            .pipe(
+        this.openChannel.open(
+            channelId,
+            from(this.epgBridge.getChannelPrograms(channelId)).pipe(
                 this.sourceSettings.guard(),
                 this.epgPreferences.guard(),
                 timeout(3000),
                 map((programs) => normalizeEpgPrograms(programs ?? [])),
+                tap((programs) => this.epgAvailable.next(programs.length > 0)),
                 catchError((err) => {
                     console.error('EPG get programs error:', err);
                     this.showErrorSnackbar();
-                    this.currentEpgPrograms.next([]);
                     this.epgAvailable.next(false);
-                    return of([]);
+                    return EMPTY;
                 })
             )
-            .subscribe((programs) => {
-                this.epgAvailable.next(programs.length > 0);
-                this.currentEpgPrograms.next(programs);
-            });
+        );
     }
 
     /**
@@ -224,6 +233,24 @@ export class EpgService {
         );
     }
 
+    /**
+     * What the guide said last of these channels and is still on, at once: a
+     * page opened again shows it in its first picture, and asks
+     * `getCurrentProgramsForChannels` all the same
+     * (5-DIRECT-M3U-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4).
+     */
+    lastProgramsForChannels(
+        channelIds: string[],
+        options?: EpgLookupOptions
+    ): Map<string, EpgProgram | null> {
+        const sourceUrls = normalizeLookupSourceUrls(options);
+        return this.programCache.lastOnAir(
+            channelIds,
+            sourceUrls.length > 0 ? sourceUrls : this.getGlobalEpgSourceUrls(),
+            this.epgClockMs()
+        );
+    }
+
     getChannelMetadataForChannels(
         channelIds: string[],
         options?: EpgLookupOptions
@@ -240,14 +267,33 @@ export class EpgService {
             return of(new Map());
         }
 
-        return this.lookups.run(
-            ({ metadata }) =>
-                metadata.forChannels(
-                    normalizedChannelIds,
-                    normalizeLookupSourceUrls(options)
-                ),
-            new Map<string, EpgChannelMetadata | null>()
-        );
+        return this.lookups
+            .run(
+                ({ metadata }) =>
+                    metadata.forChannels(
+                        normalizedChannelIds,
+                        normalizeLookupSourceUrls(options)
+                    ),
+                new Map<string, EpgChannelMetadata | null>()
+            )
+            .pipe(tap(this.logoMemory.asking(this.guidesAsked(options))));
+    }
+
+    /**
+     * The logos these guides gave last, at once: a page opened again shows
+     * them in its first picture, and asks `getChannelMetadataForChannels` all
+     * the same (5-DIRECT-M3U-REVENU-LOGOS-DU-GUIDE-F4).
+     */
+    lastChannelLogos(options?: EpgLookupOptions): ReadonlyMap<string, string> {
+        return this.logoMemory.last(this.guidesAsked(options));
+    }
+
+    /** The guides a logo is looked up in: the caller's own, then the Settings'. */
+    private guidesAsked(options?: EpgLookupOptions): string {
+        return JSON.stringify([
+            normalizeLookupSourceUrls(options),
+            this.getGlobalEpgSourceUrls(),
+        ]);
     }
 
     private getGlobalEpgSourceUrls(excluding: string[] = []): string[] {
@@ -258,9 +304,11 @@ export class EpgService {
     }
 
     /**
-     * Clears the program cache (useful when EPG is refreshed)
+     * Forgets the programmes and the logos (useful when EPG is refreshed)
      */
     clearCache(): void {
         this.programCache.clear();
+        this.openChannel.forget();
+        this.logoMemory.clear();
     }
 }

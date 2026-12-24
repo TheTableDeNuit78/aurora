@@ -93,6 +93,10 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    // Room over the first row, taken back from the header's 12px, so a card
+    // lifted under the mouse is never cut (as `_live-tiles-page.scss`).
+    margin-top: -8px;
+    padding-top: 8px;
 }
 
 .loading-state {

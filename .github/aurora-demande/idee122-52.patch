@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/data-access/src/lib/title-lists/title-lists.service.ts b/libs/portal/shared/data-access/src/lib/title-lists/title-lists.service.ts
+index a53186c..e6ddbc0 100644
+--- a/libs/portal/shared/data-access/src/lib/title-lists/title-lists.service.ts
++++ b/libs/portal/shared/data-access/src/lib/title-lists/title-lists.service.ts
+@@ -177,7 +177,6 @@ export class TitleListsService {
+         const text = auroraTitleListsText(next);
+         if (writeText(AURORA_TITLE_LISTS_STORAGE_KEY, text)) {
+             this.text = text;
+-            window.dispatchEvent(new Event(AURORA_TITLE_LISTS_EVENT));
+         }
+         return true;
+     }

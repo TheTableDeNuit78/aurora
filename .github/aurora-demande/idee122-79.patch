@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+index 2924423..e0a433b 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+@@ -108,7 +108,7 @@ export const CARD_MENU_EDGE_PX = 8;
+                         mat-menu-item
+                         type="button"
+                         data-test-id="catalog-card-lists"
+-                        (click)="lists.choose(card)"
++                        (click)="lists.mark(card)"
+                     >
+                         <mat-icon svgIcon="bookmark_border" />
+                         <span>{{

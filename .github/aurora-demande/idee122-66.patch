@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.html b/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.html
+index 0a47c4f..72328a4 100644
+--- a/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.html
++++ b/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.html
+@@ -61,7 +61,7 @@
+                 type="submit"
+                 class="app-dialog__secondary"
+                 data-test-id="title-list-create"
+-                [disabled]="full() !== null || newName().trim() === ''"
++                [disabled]="full() !== null"
+             >
+                 {{ 'TITLE_LISTS.CREATE' | translate }}
+             </button>

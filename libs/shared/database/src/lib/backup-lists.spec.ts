@@ -81,6 +81,11 @@ interface Out {
     forgotten: boolean[];
     oldRows: Rows;
     oldMarks: unknown;
+    ownChanged: number[];
+    ownFirst: string[];
+    ownBoth: string[];
+    ownAfter: string[];
+    ownMended: string[];
 }
 
 const OLD = '2000-01-01 00:00:00';
@@ -145,6 +150,22 @@ const BODY = `
     out.forgotten = [lists.forgetRetiredBackupLists(old), lists.forgetRetiredBackupLists(old)];
     out.oldRows = rows(old);
     out.oldMarks = old.prepare('SELECT kind, item_key AS item, op FROM backup_outbox').all();
+
+    // Idea 122: his own lists merge into the kept ones, never over them.
+    const own = open();
+    const title = (id, at) => ({ account: 'acc-1', type: 'movie', id, name: 'Film ' + id, at });
+    const text = (...titles) => JSON.stringify([{ id: 'later', name: '', made: 0, named: 0, titles }]);
+    const ids = () => JSON.parse(lists.readBackupLists(own).titleLists)[0].titles.map((t) => t.id);
+    out.ownChanged = [lists.keepBackupLists(own, { titleLists: text(title('1', 10)) })];
+    out.ownFirst = ids();
+    out.ownChanged.push(lists.keepBackupLists(own, { titleLists: text(title('2', 20)) }));
+    out.ownBoth = ids();
+    out.ownChanged.push(lists.keepBackupLists(own, { titleLists: text(title('1', 10)) }));
+    out.ownChanged.push(lists.keepBackupLists(own, { titleLists: '{nope' }));
+    out.ownAfter = ids();
+    own.prepare("UPDATE app_state SET value = '{nope' WHERE key = 'aurora:settings:lists.titleLists'").run();
+    out.ownChanged.push(lists.keepBackupLists(own, { titleLists: text(title('3', 30)) }));
+    out.ownMended = ids();
 `;
 
 describe('backup-lists (3R-FIREBASE-TOUT-PETIT)', () => {
@@ -238,5 +259,15 @@ describe('backup-lists (3R-FIREBASE-TOUT-PETIT)', () => {
         expect(out.oldMarks).toEqual([
             { kind: 'setting', item: 'lists.muted', op: 'delete' },
         ]);
+    });
+
+    it('merges his own lists of titles into those it keeps: a window behind loses none (idea 122)', () => {
+        expect(out.ownFirst).toEqual(['1']);
+        expect(out.ownBoth).toEqual(['2', '1']);
+        // Nothing new, or no list: no row rewritten.
+        expect(out.ownAfter).toEqual(['2', '1']);
+        // A row it cannot read is written again.
+        expect(out.ownMended).toEqual(['3']);
+        expect(out.ownChanged).toEqual([1, 1, 0, 0, 1]);
     });
 });

@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/aurora-title-lists.ts b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+index bed8c51..33579cc 100644
+--- a/libs/shared/interfaces/src/lib/aurora-title-lists.ts
++++ b/libs/shared/interfaces/src/lib/aurora-title-lists.ts
+@@ -67,7 +67,7 @@ export function auroraTitleListName(name: string): string {
+ }
+ 
+ const isTime = (value: unknown): value is number =>
+-    Number.isSafeInteger(value) && (value as number) >= 0;
++    Number.isSafeInteger(value) && (value as number) >= -9;
+ const isWord = (value: unknown): value is string =>
+     typeof value === 'string' && value !== '';
+ 

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts b/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts
+index 07956e1..a1c5311 100644
+--- a/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts
++++ b/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts
+@@ -60,7 +60,7 @@ export class TitleListGesturesService {
+         const list = this.lists.has(title) ? undefined : this.lists.last();
+         if (list && this.lists.set(list.id, title, true)) {
+             this.tell('TITLE_LISTS.ADDED', list, 'TITLE_LISTS.CHANGE', () =>
+-                this.choose(title)
++                undefined
+             );
+         } else {
+             // In a list already, no list left, or no room: the choice says it.

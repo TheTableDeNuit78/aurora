@@ -21,6 +21,7 @@ import {
     StreamType,
     XtreamCredentials,
 } from '../services/xtream-api.service';
+import type { XtreamSheetIdentity } from '../xtream-content-metadata.util';
 
 // Re-export for backward compatibility
 export type { PlaybackPositionData };
@@ -49,7 +50,7 @@ export interface TypedXtreamCollectionRef {
      * metadata patch: a cold PWA Favorite save applies it as its backfill
      * would (3R-E2E-XTREAM-FAVORITES-RESTORE-INSTABLE-F4).
      */
-    readonly identity?: Readonly<ContentMetadataPatch>;
+    readonly identity?: Readonly<XtreamSheetIdentity>;
 }
 export type XtreamCollectionRef = number | TypedXtreamCollectionRef;
 
@@ -224,6 +225,11 @@ export interface XtreamOperationOptions {
     onEvent?: (event: DbOperationEvent) => void;
     onPhaseChange?: (phase: string) => void;
     /**
+     * `getContent` of an account's first import: the list asked for next,
+     * downloaded while this one is written. The desktop's source only.
+     */
+    nextType?: StreamType;
+    /**
      * `getContent` off the desktop database: the titles « Show French content
      * only » leaves out as well — for a favorite of one (3.38), never a list.
      */
@@ -366,6 +372,22 @@ export interface IXtreamDataSource {
         playlistId: string,
         type: StreamType
     ): Promise<XtreamContentItem[]>;
+
+    /**
+     * 5-FILMS-F3: reads a type's saved lists now, for the next
+     * `getCachedCategories` and `getCachedContent` to give without a wait.
+     * Only where a read costs one (the PC's database).
+     */
+    readAhead?(playlistId: string, type: StreamType): Promise<void>;
+
+    /**
+     * The pointer reaches a page's tab: whether the lists read ahead are
+     * still true is asked now, its click then waits for no answer.
+     */
+    askAhead?(): Promise<void>;
+
+    /** Whether the lists given on that answer are true now. */
+    aheadStillTrue?(): Promise<boolean>;
 
     // =========================================================================
     // Search Operations
