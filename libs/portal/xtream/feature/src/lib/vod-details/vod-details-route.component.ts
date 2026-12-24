@@ -83,7 +83,6 @@ import { createSheetFavoriteTeller } from './sheet-favorite-told';
 import { VodDetailsSelectionService } from './vod-details-selection.service';
 import { VodDetailsSimilarService } from './vod-details-similar.service';
 import { VodMultiSourceHostService } from './vod-multi-source-host.service';
-import { createSheetTitleLists } from '../xtream-title-lists';
 
 @Component({
     templateUrl: './vod-details-route.component.html',
@@ -202,31 +201,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     readonly selectedCatalogItem = this.selection.selectedCatalogItem;
     private readonly multiSourceMovie = this.selection.multiSourceMovie;
     readonly selectedVodInfo = this.selection.selectedVodInfo;
-    /** Idea 122: « Liste », by the name and the poster of the film's card. */
-    readonly titleLists = createSheetTitleLists('movie', () => {
-        const row = this.selectedCatalogItem();
-        // The head on screen: the detail's, or what the list and the base
-        // know of a film whose detail is late or never came.
-        const info = this.shownVodInfo();
-        const fallback = this.fallbackView();
-        return {
-            id: this.selectedVodId(),
-            names: [
-                row?.title,
-                row?.name,
-                xtreamVodListTitle(this.selectedItem()),
-                info?.name,
-                fallback?.title,
-            ],
-            posters: [
-                row?.poster_url,
-                row?.stream_icon,
-                info?.movie_image,
-                info?.cover_big,
-                fallback?.posterUrl,
-            ],
-        };
-    });
     /** C139 a: « Réessayer » on the line of a film sent without its detail. */
     readonly detailRetry = createVodDetailRetry({
         store: this.xtreamStore,

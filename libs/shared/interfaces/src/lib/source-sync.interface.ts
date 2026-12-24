@@ -74,11 +74,14 @@ export interface SourceServerRequest {
         // C277 b1: « Retirer de ton accueil », shared with the PC (`cursor`: the revision).
         | 'home-hidden-read'
         | 'home-hidden-apply'
-        // Idea 122: his lists of titles, shared with the PC (`cursor`: the revision).
-        | 'title-lists-read'
-        | 'title-lists-apply'
         // T3, step 5: what the phone reads now, for the PC's downloads.
         | 'playing-report'
+        // Idea 174: the film the PC plays, for the phone's Home.
+        | 'playing-read'
+        // Idea 174, the other way: the PC heard (`id`: this phone's name),
+        // then given the film this phone plays.
+        | 'film-wait'
+        | 'film-give'
         // C647 B: a film cut on the phone, for the PC to keep.
         | 'cut-report'
         // C249 b: the TV from the phone (asked, its answer, its state).
@@ -95,8 +98,8 @@ export interface SourceServerRequest {
     };
     cursor?: string;
     homeHidden?: import('./aurora-home-hidden-sync').AuroraHomeHiddenRequest;
-    titleLists?: import('./aurora-title-lists-sync').AuroraTitleListsRequest;
     playing?: import('./aurora-playing').AuroraPlayingReport;
+    film?: import('./aurora-playing-film').AuroraPhoneFilmGiven;
     cut?: import('./playback-cut').PlaybackCut;
     tv?: import('./aurora-tv').AuroraTvRequest;
     activity?: {

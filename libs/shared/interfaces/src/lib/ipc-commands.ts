@@ -183,3 +183,6 @@ export const FIREBASE_BACKUP_READ_LISTS = 'FIREBASE_BACKUP:READ_LISTS';
 // checked (and rebuilt if it must), asked by the startup screen that waits
 // for it; answered without the base.
 export const DATABASE_CHECK_RUNNING = 'DATABASE:CHECK_RUNNING';
+
+// Idea 148: answered once no game runs (`game-mode.ts`).
+export const GAME_WHEN_OVER = 'GAME:WHEN_OVER';

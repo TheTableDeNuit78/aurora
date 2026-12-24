@@ -25,8 +25,6 @@ import {
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
 import {
-    PortalSeriesBadge,
-    PortalWatchState,
     getXtreamCatchupDays,
     isXtreamCatchupAvailable,
 } from '@iptvnator/portal/shared/util';
@@ -58,32 +56,13 @@ import { gridFlightKey, gridPaintedPoster } from './grid-poster-flight';
 import { revealGridCard } from './grid-top-title';
 import { createGridTopTitleKeeper } from './grid-top-title-keeper';
 import { createGridFirstScreen } from './grid-first-screen';
+import type { GridChannelVersionOf } from './grid-channel-tiles';
+import type { GridListItem } from './grid-list-item';
 import { watchGridVisibleItems } from './grid-visible-items';
 import { createGridRows } from './grid-near-rows.controller';
 import { PosterDrawnDirective } from './poster-drawn.directive';
 
-export interface GridListItem {
-    id?: number | string;
-    is_series?: number | string | boolean;
-    xtream_id?: number | string;
-    series_id?: number | string;
-    stream_id?: number | string;
-    category_id?: number | string;
-    poster_url?: string;
-    cover?: string;
-    stream_icon?: string;
-    title?: string;
-    o_name?: string;
-    name?: string;
-    rating?: string | number;
-    rating_imdb?: string | number;
-    progress?: number;
-    watchState?: PortalWatchState;
-    seriesBadge?: PortalSeriesBadge | null;
-    tv_archive?: number | string | null;
-    tv_archive_duration?: number | string | null;
-    [key: string]: unknown;
-}
+export type { GridListItem } from './grid-list-item';
 
 /**
  * A card's menu asked for (C73 B): right click, or the menu key, whose event
@@ -191,8 +170,6 @@ export class GridListComponent {
      */
     protected readonly starIcon = this.icon('star');
     protected readonly starBorderIcon = this.icon('star_border');
-    protected readonly bookmarkIcon = this.icon('bookmark');
-    protected readonly bookmarkBorderIcon = this.icon('bookmark_border');
     protected readonly chevronIcon = this.icon('chevron_right');
     protected readonly placeholderIcon = computed(() =>
         this.icon(this.getPlaceholderIcon())
@@ -327,11 +304,29 @@ export class GridListComponent {
      */
     readonly countryScope = input<readonly object[] | null>(null);
     readonly countryLanguage = input('en');
+    /**
+     * Idea 44: the version a channel's line shows, « FHD » — the button that
+     * asks for its other ones ({@link versionMenuRequested}). Null (every
+     * other grid), or null for a channel: no button.
+     */
+    readonly channelVersion = input<GridChannelVersionOf<GridListItem> | null>(
+        null
+    );
+    readonly versionMenuRequested = output<{
+        readonly item: GridListItem;
+        readonly button: HTMLElement;
+    }>();
+    protected onVersionClick(event: Event, item: GridListItem): void {
+        event.stopPropagation();
+        const button = event.currentTarget as HTMLElement;
+        this.versionMenuRequested.emit({ item, button });
+    }
     /** Direct's tiles and rows: their name, their « 4K », and the words a voice user says. */
     protected readonly channelTiles = createGridChannelTiles(
         this.countryScope,
         this.countryLanguage,
-        () => this.categoryNames()
+        () => this.categoryNames(),
+        this.channelVersion
     );
     /** The old cards' names: the account's set and the language, or null. */
     private readonly cardCountries = createGridCardCountries(
@@ -347,13 +342,6 @@ export class GridListComponent {
     readonly favoriteIds = input<ReadonlySet<string> | null>(null);
     /** A card's star was pressed; the card itself does not open. */
     readonly favoriteToggled = output<GridListItem>();
-    /**
-     * Idea 122: the grid ids of the titles in one of his lists. Null draws no
-     * bookmark; the others come with their star, never before it.
-     */
-    readonly listedIds = input<ReadonlySet<string> | null>(null);
-    /** A card's bookmark was pressed; the card itself does not open. */
-    readonly listRequested = output<GridListItem>();
     protected favoriteIdOf(item: GridListItem): string | null {
         const id = item.xtream_id;
         return this.favoriteIds() && id != null && id !== ''
@@ -363,10 +351,6 @@ export class GridListComponent {
     protected onFavoriteClick(event: Event, item: GridListItem): void {
         event.stopPropagation();
         this.favoriteToggled.emit(item);
-    }
-    protected onListClick(event: Event, item: GridListItem): void {
-        event.stopPropagation();
-        this.listRequested.emit(item);
     }
     /**
      * The hint of a watched film's « ✓ VU » (films.md:477, S2-13): the right

@@ -31,9 +31,6 @@ async function box(locator: Locator) {
 const opacity = (locator: Locator) =>
     locator.evaluate((element) => getComputedStyle(element).opacity);
 
-/** Idea 122: his lists on Favourites, one film in each. */
-const HIS_LISTS = [/^\s*Watch later\s*1\s*$/, /^\s*With friends\s*1\s*$/];
-
 /** Away from every card, so no hover is left on one. */
 async function moveAway(page: Page) {
     await page.mouse.move(5, 880);
@@ -154,80 +151,6 @@ test.describe('The star on each card (C68 A)', () => {
                 grid.locator('[data-test-id="grid-card-fav"].is-on')
             ).toHaveCount(1);
 
-            // Idea 122 (Hugo, 22 Dec 2026: « un bouton marque-page sur
-            // l'affiche et la fiche »): his own lists; a title needs no star.
-            let listed = '';
-            await test.step('the bookmark beside the star puts another film in « Watch later », then in a list he makes', async () => {
-                const card = grid
-                    .locator('mat-card')
-                    .filter({
-                        hasNot: page.locator(
-                            '[data-test-id="grid-card-fav"].is-on'
-                        ),
-                    })
-                    .first();
-                listed = (
-                    (await card.locator('.title').textContent()) ?? ''
-                ).trim();
-                expect(listed).not.toBe('');
-                const cardStar = card.getByTestId('grid-card-fav');
-                const mark = card.getByTestId('grid-card-list');
-                await card.hover();
-                await expect.poll(() => opacity(cardStar)).toBe('1');
-                await page.screenshot({
-                    path: test.info().outputPath('affiche-marque-page.png'),
-                });
-
-                // Hidden without a hover; as big as the star, 6px after it.
-                await moveAway(page);
-                await expect.poll(() => opacity(mark)).toBe('0');
-                await expect
-                    .poll(async () => {
-                        const starAt = await box(cardStar);
-                        const markAt = await box(mark);
-                        return [
-                            markAt.x - starAt.x,
-                            markAt.y - starAt.y,
-                            markAt.width,
-                            markAt.height,
-                        ].map(Math.round);
-                    })
-                    .toEqual([36, 0, 30, 30]);
-
-                // One click: in « Watch later », said, the page unmoved.
-                await card.hover();
-                await expect.poll(() => opacity(mark)).toBe('1');
-                await expect(mark).toHaveAttribute('aria-pressed', 'false');
-                const here = page.url();
-                await mark.click();
-                await expect(mark).toHaveAttribute('aria-pressed', 'true');
-                const told = page.locator('mat-snack-bar-container');
-                await expect(told).toContainText('Added to “Watch later”');
-                expect(page.url()).toBe(here);
-
-                // « Change »: a box per list, and a new one.
-                await told.getByRole('button', { name: 'Change' }).click();
-                const rows = page.getByTestId('title-list-choice');
-                await expect(rows).toHaveCount(1);
-                await expect(rows.first().getByRole('checkbox')).toBeChecked();
-                await page
-                    .getByTestId('title-list-new-name')
-                    .fill('With friends');
-                await page.getByTestId('title-list-create').click();
-                await expect(rows).toHaveCount(2);
-                await expect(rows.last()).toContainText('With friends');
-                await expect(rows.last().getByRole('checkbox')).toBeChecked();
-                await page.screenshot({
-                    path: test.info().outputPath('listes-choix.png'),
-                });
-                await page.getByTestId('title-list-done').click();
-                await expect(rows).toHaveCount(0);
-
-                // Lit with no hover, as a star is.
-                await moveAway(page);
-                await expect.poll(() => opacity(mark)).toBe('1');
-            });
-
             // C94 A (Hugo, 20 Nov 2026 at 03:33): on Favourites' « Tout », a cover's
             // star sits bottom left of its poster too, as on Films and Series — it
             // stood top right.
@@ -283,53 +206,6 @@ test.describe('The star on each card (C68 A)', () => {
                         .info()
                         .outputPath('favoris-tout-etoile-survol.png'),
                 });
-            });
-
-            await test.step('his lists stand to the left of his favourites; one opened shows its film, still there after its sheet', async () => {
-                await moveAway(page);
-                const lists = page.getByTestId('title-list');
-                await expect(lists).toHaveText(HIS_LISTS);
-                const pills = await box(page.locator('.fav-pills'));
-                const list = await box(lists.first());
-                const cover = await box(
-                    page
-                        .locator('app-content-card.content-card--aurora')
-                        .first()
-                );
-                expect(Math.abs(list.x - pills.x)).toBeLessThanOrEqual(1);
-                expect(list.y).toBeGreaterThan(pills.y + pills.height);
-                expect(cover.x).toBeGreaterThan(list.x + list.width);
-
-                await lists.last().click();
-                const view = page.getByTestId('title-list-view');
-                await expect(
-                    view.getByRole('heading', { level: 2 })
-                ).toHaveText('With friends');
-                const film = view.locator('app-content-card');
-                await expect(film).toHaveCount(1);
-                await expect(film).toContainText(listed);
-                // A list is open: no pill is lit.
-                await expect(page.locator('.fav-pill--on')).toHaveCount(0);
-                await moveAway(page);
-                await page.screenshot({
-                    path: test.info().outputPath('favoris-liste.png'),
-                });
-
-                await film.locator('.content-card__activation').click();
-                await expect(
-                    page.locator('[data-testid="vod-favorite-toggle"]:visible')
-                ).toBeVisible({ timeout: 20_000 });
-                await moveAway(page);
-                await page.screenshot({
-                    path: test.info().outputPath('fiche-liste.png'),
-                });
-                await expect(
-                    page.locator('[data-testid="vod-lists"]:visible')
-                ).toHaveAttribute('aria-pressed', 'true');
-
-                await page.getByTestId('workspace-header-back').click();
-                await expect(film).toBeVisible();
-                await expect(film).toContainText(listed);
             });
 
             await test.step('a channel from its tile, top right, without playing it', async () => {
@@ -438,13 +314,6 @@ test.describe('The star on each card (C68 A)', () => {
                         )
                     )
                     .toBeNull();
-            });
-
-            await test.step('his lists are there at the next start', async () => {
-                await openGlobalFavorites(app.mainWindow);
-                await expect(
-                    app.mainWindow.getByTestId('title-list')
-                ).toHaveText(HIS_LISTS);
             });
         } finally {
             await closeElectronApp(app);

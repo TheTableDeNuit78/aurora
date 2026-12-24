@@ -70,6 +70,7 @@ const TEST_TRANSLATIONS = {
             NOT_A_FILM: 'Your provider sent a page',
             UNREACHABLE: 'Your provider does not answer',
             ACCOUNT_IN_USE: 'Your account is in use',
+            GAME_RUNNING: 'You are playing',
             ARCHIVE: 'The archive came incomplete',
         },
         STATUS: {
@@ -978,6 +979,10 @@ describe('DownloadQueueComponent', () => {
         expect(
             shown('queued', 'DOWNLOAD_WAITS_FOR_PLACE: The account is in use')
         ).toEqual({ text: 'Your account is in use', waiting: true });
+        // Idea 148.
+        expect(
+            shown('queued', 'DOWNLOAD_WAITS_FOR_GAME: A game is running')
+        ).toEqual({ text: 'You are playing', waiting: true });
         expect(shown('failed', 'DOWNLOAD_REFUSED (458): Retry')).toEqual({
             text: 'Your provider refuses it',
             waiting: false,

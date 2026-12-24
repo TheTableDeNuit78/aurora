@@ -848,6 +848,7 @@ module.exports = {
     GESTES,
     TEMOIN,
     VERS_LE_TEMOIN,
+    aller,
     gesteDansLaPage,
     listeNouveautes,
 };

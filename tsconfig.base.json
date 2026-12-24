@@ -55,14 +55,8 @@
             "@iptvnator/portal/shared/ui/global-favorites-list": [
                 "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts"
             ],
-            "@iptvnator/portal/shared/ui/title-lists": [
-                "libs/portal/shared/ui/src/title-lists.ts"
-            ],
             "@iptvnator/portal/shared/data-access": [
                 "libs/portal/shared/data-access/src/index.ts"
-            ],
-            "@iptvnator/portal/shared/data-access/title-lists": [
-                "libs/portal/shared/data-access/src/title-lists.ts"
             ],
             "@iptvnator/portal/shared/util": [
                 "libs/portal/shared/util/src/index.ts"
@@ -245,6 +239,9 @@
             ],
             "@iptvnator/shared/interfaces/aurora-categories": [
                 "libs/shared/interfaces/src/lib/aurora-categories.ts"
+            ],
+            "@iptvnator/shared/interfaces/aurora-playing-film": [
+                "libs/shared/interfaces/src/lib/aurora-playing-film.ts"
             ],
             "@iptvnator/shared/interfaces/ipc-commands": [
                 "libs/shared/interfaces/src/lib/ipc-commands.ts"
