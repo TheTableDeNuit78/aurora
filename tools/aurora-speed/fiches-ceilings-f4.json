@@ -32,6 +32,17 @@
             "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
         },
         {
+            "nom": "Fiche d’un film, ouvrir un acteur, la 1re fois",
+            "ligne": 50,
+            "ecran": "acteur-ouvrir",
+            "tour": 1,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 73,
+            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 55 (53–66), sans animations 53 (51–71) ; avant, exe edfa57931c, 03:12 : normal 81 (71–82), sans animations 81 (75–82)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; le 2e tour ne tient pas ce gain, l’ancien code y passait déjà : c’est la 1re fois qui le tient (81 ms avant, il tombe)"
+        },
+        {
             "nom": "Fiche d’un film, ouvrir un acteur",
             "ligne": 50,
             "ecran": "acteur-ouvrir",
@@ -118,6 +129,17 @@
             "reduitMax": 27,
             "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 7 (5–7), sans animations 7 (6–8)",
             "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+        },
+        {
+            "nom": "Fiche d’une série, changer de saison, la 1re fois",
+            "ligne": 52,
+            "ecran": "saison-changer",
+            "tour": 1,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 37,
+            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 15 (13–19), sans animations 17 (15–20) ; avant, exe edfa57931c, 03:12 : normal 74 (61–88), sans animations 75 (67–91)",
+            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; le 2e tour ne tient pas ce gain, l’ancien code y passait déjà : c’est la 1re fois qui le tient (75 ms avant, il tombe)"
         },
         {
             "nom": "Fiche d’une série, changer de saison",

@@ -1,59 +1,20 @@
 {
- "source": "78c9532be67ca826ed701c63e1aa0fbd3366a302",
+ "source": "7ec23d89968af00910a11709592a976a18db371f",
  "lots": [
   "commit",
-  "engine-ceiling.test.mjs",
-  "moteur-107.json"
+  "run-speed-locks.test.cjs"
  ],
- "base": "aa73f42ef9b698fb3e460326173a1d15d7198978",
+ "base": "ae164f6fb0c8bb0cb3a7ee2471b4ebfa7493360c",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/engine-ceiling.test.mjs"
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [],
   "formes": [
-   "tools/aurora-speed/engine-ceiling.mjs",
-   "tools/aurora-speed/engine-speed.mts",
-   "tools/aurora-speed/engine-speed.sh",
-   "tools/aurora-speed/f4-liste-speed.mts",
-   "tools/aurora-speed/f4-moteur-emballage.mjs",
-   "tools/aurora-speed/f4-sources-speed.mts",
-   "tools/aurora-speed/f4-tenu-speed.mts"
-  ],
-  "mesures": [
-   {
-    "id": "moteur-sources",
-    "banc": "tools/aurora-speed/f4-sources-speed.mts",
-    "cle": "sources",
-    "avant": "--avant",
-    "attendu": "plus rapide",
-    "fois": 3,
-    "tours": 5,
-    "dit": "dix fois les adresses des guides, 144 000 émissions"
-   },
-   {
-    "id": "moteur-liste",
-    "banc": "tools/aurora-speed/f4-liste-speed.mts",
-    "cle": "liste",
-    "avant": "--avant",
-    "attendu": "plus rapide",
-    "fois": 3,
-    "tours": 5,
-    "dit": "cent films sur un disque endormi, la liste"
-   },
-   {
-    "id": "moteur-tenu",
-    "banc": "tools/aurora-speed/f4-tenu-speed.mts",
-    "cle": "tenu",
-    "avant": "--avant",
-    "attendu": "plus rapide",
-    "fois": 3,
-    "tours": 5,
-    "dit": "le plus long temps où l'app est tenue au lancement, un disque à 300 ms"
-   }
+   "tools/aurora-speed/fiches-ceilings-f4.json"
   ]
  }
 }
