@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { TitleListsService } from '@iptvnator/portal/shared/data-access/title-lists';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { ContentHeroComponent } from '@iptvnator/ui/components';
@@ -102,5 +103,56 @@ describe('SerialDetailsComponent — its own row under Electron (H26 4-8)', () =
         expect(
             host().querySelector('[data-test-id="detail-year"]')?.textContent
         ).toContain('2020');
+    });
+});
+
+/** Idea 122 (Hugo, 22 Dec 2026): the series goes in one of his lists. */
+describe('SerialDetailsComponent — « Liste »', () => {
+    let fixture: ComponentFixture<SerialDetailsComponent>;
+    const stubs = createSerialDetailsStubs();
+
+    beforeEach(async () => {
+        resetSerialDetailsStubs(stubs);
+        await configureSerialDetailsTestBed(stubs);
+        fixture = TestBed.createComponent(SerialDetailsComponent);
+    });
+
+    afterEach(() => fixture?.destroy());
+
+    it('puts the series in « À voir plus tard » at the click of « Liste »', async () => {
+        localStorage.clear();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const button = () =>
+            (
+                fixture.nativeElement as HTMLElement
+            ).querySelector<HTMLButtonElement>('[data-testid="series-lists"]');
+        expect(button()?.getAttribute('aria-pressed')).toBe('false');
+
+        button()?.click();
+        fixture.detectChanges();
+
+        expect(button()?.getAttribute('aria-pressed')).toBe('true');
+        expect(
+            TestBed.inject(TitleListsService)
+                .lists()
+                .map(({ id, titles }) => [id, titles])
+        ).toEqual([
+            [
+                'later',
+                [
+                    {
+                        account: 'xtream-1',
+                        type: 'series',
+                        id: '103',
+                        name: 'Series One',
+                        poster: 'cover.jpg',
+                        at: expect.any(Number),
+                    },
+                ],
+            ],
+        ]);
+        localStorage.clear();
     });
 });

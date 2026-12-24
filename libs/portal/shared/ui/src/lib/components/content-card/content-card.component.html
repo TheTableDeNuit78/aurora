@@ -121,7 +121,7 @@
                 [attr.aria-label]="removeTooltip() || ('REMOVE' | translate)"
                 (click)="onRemoveClick($event)"
             >
-                <mat-icon svgIcon="star" /></button
+                <mat-icon [svgIcon]="removeIcon()" /></button
         ></span>
     } @else if (showRemoveButton()) {
         <button

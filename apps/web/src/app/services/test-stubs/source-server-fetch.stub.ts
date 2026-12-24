@@ -30,6 +30,8 @@ const BODY_FIELDS: Record<Operation, keyof SourceServerRequest | null> = {
     'favorites-apply': 'favorite',
     'home-hidden-read': null,
     'home-hidden-apply': 'homeHidden',
+    'title-lists-read': null,
+    'title-lists-apply': 'titleLists',
     'playing-report': 'playing',
     'playing-read': null,
     'film-wait': null,
