@@ -1,54 +1,29 @@
 {
- "source": "b4e7f4fd209682a90ce36d0ec68ed7a1fb16dfc7",
+ "source": "bd1aaa301546b3d5699e34c2fee88bc73f37ccbe",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "ce-soir-geste.json"
+  "annonce-serie.json"
  ],
  "base": "e9807074e5347af97652c5a941ba3f2038f1a715",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/geste-jetable.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "geste-ce-soir-1.png",
-    "geste-ce-soir-2.png",
-    "geste-m3u.png"
-   ]
-  }
- ],
- "fausses": [
-  {
-   "id": "ce-soir-geste-ancien",
-   "e2e": "apps/electron-backend-e2e/src/geste-jetable.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "geste-ce-soir-1.png"
-   ],
-   "nom": "l’ancien code : la soirée attend le guide",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/geste-jetable.e2e.ts",
-    "de": 165,
-    "a": 169
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "annonce-serie-debranchee",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts"
+    ],
+    "tombe": "makes the trailer ready once the pointer rests on its button",
+    "dit": ""
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/geste-jetable.e2e.ts",
-   "tools/aurora-speed/gestes-rouvrir-semer.cjs",
-   "tools/aurora-speed/gestes-rouvrir.cjs",
-   "tools/aurora-speed/measure-gestes.cjs",
-   "tools/aurora-speed/measure-gestes.test.cjs"
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts"
   ]
  }
 }
