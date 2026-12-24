@@ -96,6 +96,9 @@
                 @let isActive = activeTab() === tab.key && !tab.disabled;
                 <a
                     class="rail-more-link"
+                    [appRailTabAhead]="
+                        tab.disabled || isActive ? null : tab.key
+                    "
                     [attr.data-test-id]="'rail-more-tab-' + tab.key"
                     [class.is-active]="isActive"
                     [class.is-disabled]="tab.disabled"
@@ -202,6 +205,7 @@
     @let isActive = activeTab() === tab.key && !tab.disabled;
     <a
         class="bar-tab"
+        [appRailTabAhead]="tab.disabled || isActive ? null : tab.key"
         [attr.id]="id ?? null"
         [attr.data-rail-key]="tab.key"
         [attr.data-test-id]="'bar-tab-' + tab.key"

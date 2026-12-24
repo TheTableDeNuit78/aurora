@@ -20,6 +20,7 @@ import {
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import {
+    BAR_PAGE_AHEAD,
     WORKSPACE_SHELL_ACTIONS,
     WorkspaceShellActions,
 } from '@iptvnator/workspace/shell/util';
@@ -332,6 +333,7 @@ describe('GlobalCollectionRouteComponent', () => {
         contentLoadStateByType: () => ({ live: 'idle', vod: 'idle' }),
     };
     const ACCOUNT = { _id: 'p1' } as PlaylistMeta;
+    const readAhead = jest.fn();
     let opened: ComponentFixture<GlobalCollectionRouteComponent> | undefined;
 
     async function routeHost(
@@ -353,6 +355,7 @@ describe('GlobalCollectionRouteComponent', () => {
                 { provide: PlaylistContextFacade, useValue: playlistContext },
                 { provide: WORKSPACE_SHELL_ACTIONS, useValue: shellActions },
                 { provide: XtreamStore, useValue: xtreamStore },
+                { provide: BAR_PAGE_AHEAD, useValue: readAhead },
             ],
         })
             .overrideComponent(GlobalCollectionRouteComponent, {
@@ -501,6 +504,23 @@ describe('GlobalCollectionRouteComponent', () => {
         expect(code.ready('xtream')).toBe(MockXtreamCollectionDetailComponent);
         expect(code.ready('stalker')).toBeNull();
     });
+
+    // 5-FAVORIS-HISTORIQUE-DES-LE-SURVOL-F3.
+    it.each([
+        ['favorites', 'recent'],
+        ['recent', 'favorites'],
+    ] as const)(
+        'on « %s », reads « %s » as the pointer reaches its button, never the open one',
+        async (open, other) => {
+            readAhead.mockClear();
+            const host = await routeHost(open);
+            for (const segment of host.querySelectorAll(
+                '.collection-switch__segment'
+            ))
+                segment.dispatchEvent(new Event('pointerenter'));
+            expect(readAhead.mock.calls).toEqual([[other]]);
+        }
+    );
 
     it('draws no switch without an account', async () => {
         const host = await routeHost('favorites', []);

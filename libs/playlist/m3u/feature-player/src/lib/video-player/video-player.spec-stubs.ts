@@ -132,6 +132,7 @@ export class StubEpgGuideNowPlayingComponent {
     readonly collapsible = input(true);
     readonly channelLogo = input('');
     readonly schedule = input<readonly EpgProgram[]>([]);
+    readonly loading = input(false);
     readonly closeRequested = output<void>();
     readonly collapsedChange = output<boolean>();
 }

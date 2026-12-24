@@ -7,7 +7,7 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NavigationStart, Router } from '@angular/router';
-import { provideMockStore } from '@ngrx/store/testing';
+import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
@@ -78,9 +78,11 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
     let getContentByXtreamIds: jest.Mock;
     /** The language rule per account (C372); null: every title. */
     let rule: jest.Mock;
+    let follows: string;
 
     beforeEach(() => {
         rule = jest.fn().mockResolvedValue(null);
+        follows = 'off';
         routerEvents = new Subject();
         trigger = 'imperative';
     });
@@ -143,7 +145,10 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
                     useValue: { back, register },
                 },
                 // « Français seul » off unless a test says otherwise (C372).
-                { provide: XtreamNewTitlesLanguage, useValue: { rule } },
+                {
+                    provide: XtreamNewTitlesLanguage,
+                    useValue: { rule, follows: () => follows },
+                },
             ],
         });
         TestBed.overrideComponent(XtreamNewTitlesPageComponent, {
@@ -572,6 +577,14 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
             trigger = back ? 'popstate' : 'imperative';
             return helped(await visit());
         }
+        /** The same titles, of another update. */
+        function updatedAt(at: number): void {
+            const list = localStorage.getItem(XTREAM_NEW_TITLES_LIST_KEY) ?? '';
+            localStorage.setItem(
+                XTREAM_NEW_TITLES_LIST_KEY,
+                JSON.stringify({ ...JSON.parse(list), at })
+            );
+        }
         const scrollTop = (page: Page): number =>
             page.fixture.nativeElement.scrollTop;
         const chosen = (page: Page) =>
@@ -650,11 +663,7 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
             expect([scrollTop(again), chosen(again)]).toEqual([0, ['all']]);
 
             again.press('movies');
-            const list = localStorage.getItem(XTREAM_NEW_TITLES_LIST_KEY) ?? '';
-            localStorage.setItem(
-                XTREAM_NEW_TITLES_LIST_KEY,
-                JSON.stringify({ ...JSON.parse(list), at: 5 })
-            );
+            updatedAt(5);
             const newer = await leave(again, down);
             expect([scrollTop(newer), chosen(newer)]).toEqual([0, ['all']]);
 
@@ -664,6 +673,69 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
             expect([scrollTop(tv), chosen(tv)]).toEqual([0, ['all']]);
         });
 
+        // The lock of 5-NOUVEAUTES-REVENUE-DES-LA-1RE-IMAGE-F4: a Back came
+        // to an empty page, which waited for the database.
+        it('a Back draws the titles it had, before the database, which has the last word', async () => {
+            const down = 160 + 2 * 300;
+            const page = await whole(60, 40);
+            page.press('series');
+            await finished(page);
+            const read = getContentByXtreamIds.getMockImplementation();
+            /** The database answers only once asked to. */
+            const held = () => {
+                let answer: () => void = () => undefined;
+                const gate = new Promise<void>((done) => (answer = done));
+                getContentByXtreamIds.mockImplementation(
+                    async (...asked: unknown[]) => {
+                        await gate;
+                        return read?.(...asked);
+                    }
+                );
+                return async (page: Page) => {
+                    answer();
+                    await new Promise((done) => setTimeout(done, 0));
+                    page.fixture.detectChanges();
+                };
+            };
+
+            let answers = held();
+            const back = await leave(page, down);
+            expect(chosen(back)).toEqual(['series']);
+            expect(back.built()).toEqual([['series', 8 + 4 * 4]]);
+            expect(scrollTop(back)).toBe(down);
+            // The same titles: nothing is drawn again.
+            const drawn = back.grids()[0].items();
+            await answers(back);
+            expect(back.grids()[0].items()).toBe(drawn);
+
+            // The series gone since: their chip goes, the films are shown.
+            answers = held();
+            rule.mockResolvedValue((type: string) => type === 'movie');
+            const gone = await leave(back, 0);
+            expect(chosen(gone)).toEqual(['series']);
+            await answers(gone);
+            expect(chosen(gone)).toEqual([]);
+            expect(gone.built().map(([type]) => type)).toEqual(['vod']);
+
+            // « Français seul » or a category changed, another update, then its
+            // account deleted: nothing it had is shown.
+            let last = gone;
+            const store = TestBed.inject(MockStore);
+            for (const change of [
+                () => (follows = 'on'),
+                () => updatedAt(5),
+                () => store.overrideSelector(selectAllPlaylistsMeta, []),
+            ]) {
+                change();
+                store.refreshState();
+                answers = held();
+                last = await leave(last, 0);
+                expect(last.grids()).toEqual([]);
+                await answers(last);
+                expect(last.built().map(([type]) => type)).toEqual(['vod']);
+            }
+        });
+
         it('a second Back pressed while the titles load leaves the place as it was', async () => {
             const down = 160 + 5 * 300;
             const page = await whole(60, 40);
@@ -671,6 +743,8 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
             routerEvents.next(new NavigationStart(2, '/sheet'));
             page.fixture.destroy();
             trigger = 'popstate';
+            // Nothing of it is kept: « Français seul » changed.
+            follows = 'on';
             const loading = TestBed.createComponent(
                 XtreamNewTitlesPageComponent
             );

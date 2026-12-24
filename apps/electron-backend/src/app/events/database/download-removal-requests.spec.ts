@@ -3,6 +3,7 @@ import {
     getHandler,
     mockBroadcastDownloadUpdate,
     mockDownloadRow,
+    mockLstat,
     mockLstatSync,
     mockRemoveDownloadFromRuntime,
     mockRemovePartialDownloadFile,
@@ -103,4 +104,40 @@ describe('downloads events: « Effacer les échoués » never takes a file on th
         expect(deleteWhere).toHaveBeenCalledTimes(1);
         expect(mockBroadcastDownloadUpdate).toHaveBeenCalledTimes(1);
     });
+
+    // 5-DISQUE-ENDORMI-BLOQUE-LE-MOTEUR-F4: asked in one go, it held the app.
+    it.each(['DOWNLOADS_REMOVE', 'DOWNLOADS_CLEAR_COMPLETED'])(
+        '%s waits for a disk asleep without holding the app, then reads the row',
+        async (channel) => {
+            const row = createDownloadRow('failed');
+            const { db } =
+                channel === 'DOWNLOADS_REMOVE'
+                    ? mockDownloadRow(row)
+                    : mockTerminalRows([row]);
+            let wake!: () => void;
+            mockLstat.mockReturnValue(
+                new Promise<void>((resolve) => {
+                    wake = resolve;
+                })
+            );
+
+            const answer = getHandler(channel)(null, 42);
+            await new Promise((resolve) => setImmediate(resolve));
+
+            // One file at a time, and nothing in one go yet.
+            expect(mockLstat.mock.calls).toEqual([['/downloads/resume.mp4']]);
+            expect(mockRemovePartialDownloadFile).not.toHaveBeenCalled();
+            expect(db.select).toHaveBeenCalledTimes(1);
+
+            wake();
+            await expect(answer).resolves.toEqual({ success: true });
+            expect(mockLstat).toHaveBeenLastCalledWith(
+                '/downloads/resume.mp4.part'
+            );
+            expect(db.select).toHaveBeenCalledTimes(2);
+            expect(mockRemovePartialDownloadFile).toHaveBeenCalledWith(
+                '/downloads/resume.mp4'
+            );
+        }
+    );
 });

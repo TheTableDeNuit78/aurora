@@ -1,0 +1,146 @@
+// La 4, 24 déc. 2026, 07:10 — 5-SONDE-PAGES-ROUVERTES-F4 : chaque page qu'on ROUVRE, du clic à ce qu'elle montrait déjà la dernière fois. Même sonde,
+// mêmes règles (measure-gestes.cjs). Avant les corrections de cette nuit-là, la page revenait vide, puis se remplissait. L'étape d'avant chaque geste
+// attend que la page soit remplie une première fois : sans elle, le geste mesurerait une première ouverture.
+//   GESTES_SUITE=rouvrir SPEED_BEFORE_EXE=gestes-rouvrir-semer.cjs SPEED_PROBE=measure-gestes.cjs bash pass.sh <n> <sortie> <exe>
+// Ses chaînes à lui n'ont que les émissions du fournisseur ; la fausse liste M3U a son guide (gestes-rouvrir-semer.cjs).
+'use strict';
+const T = (id) => `[data-test-id="${id}"]`;
+const onglet = (cle) => `${T(`bar-tab-${cle}`)}, ${T(`rail-more-tab-${cle}`)}`;
+const FICHE = 'app-content-hero .details__title';
+const NOUVEAUTES = '[data-test-id$="-new-titles"]';
+const VITRINE = `${T('catalog-showcase-lead')} .hero__title`;
+const VITRINE_IMAGE = `${T('catalog-showcase-lead')} img.hero__backdrop-image`;
+const OU_TU_EN_ES = `${T('library-list-progress')} [role="progressbar"]`;
+// Les chaînes de la fausse liste s'appellent toutes « Chaîne 00001 » : celles de son compte sont les autres.
+const DE_LA_LISTE = '[title^="Chaîne "]';
+const FAVORI = `app-unified-favorites-families mat-card.grid-card--tile:not(${DE_LA_LISTE}) .channel-tile-now-title`;
+const DIRECT =
+    'body:not(:has(app-m3u-live-tiles)) app-grid-list .channel-tile-now-title';
+const ACCUEIL_M3U = `${T('dashboard-live-favorites-rail-card')}${DE_LA_LISTE} .rail__channel-time`;
+const M3U = 'app-m3u-live-tiles .channel-tile-now-title';
+const M3U_LOGO = 'app-m3u-live-tiles .channel-tile-logo img';
+const SOURCE = '.source-row';
+
+const AILLEURS = {
+    va: onglet('movies'),
+    jusqua: 'app-grid-list mat-card[data-poster-flight]',
+};
+const ACCUEIL = { va: T('bar-brand'), jusqua: '.rails-page img' };
+const SOURCES = { va: onglet('m3u'), jusqua: SOURCE };
+
+/** Six minutes de plus à l'horloge de la page : aucune réponse du guide n'est encore bonne (les essais d'écran font pareil, painted-text.helpers.ts). */
+const plusTard = (page) =>
+    page.evaluate(() => {
+        const avant = Date.now.bind(Date);
+        Date.now = () => avant() + 6 * 60000;
+    });
+
+/** Amener à l'écran ce que l'étape d'après touche. */
+const amener = (sur) => async (page) => {
+    await page.locator(sur).first().scrollIntoViewIfNeeded({ timeout: 20000 });
+    await page.waitForTimeout(1200);
+};
+
+module.exports = [
+    // 44 (5-NOUVEAUTES-REVENUE-DES-LA-1RE-IMAGE-F4) : revenir de la fiche d'un film à ses affiches.
+    ACCUEIL,
+    { prepare: 'nouveautes' },
+    { prepare: amener(NOUVEAUTES) },
+    { va: NOUVEAUTES, jusqua: '.new-titles__grid mat-card' },
+    { va: '.new-titles__grid mat-card', jusqua: FICHE },
+    {
+        geste: 'nouveautes-retour',
+        ligne: 44,
+        sur: T('workspace-header-back'),
+        vu: '.new-titles__grid mat-card',
+    },
+
+    // 28 (5-FILMS-REVENU-GRANDE-IMAGE-DES-LA-1RE-IMAGE-F4) : Films jusqu'au titre de la vitrine, Séries jusqu'à sa grande image, décodée.
+    { va: onglet('movies'), jusqua: VITRINE },
+    ACCUEIL,
+    {
+        geste: 'films-retour-vitrine',
+        ligne: 28,
+        sur: onglet('movies'),
+        vu: VITRINE,
+    },
+    { va: onglet('series'), jusqua: VITRINE_IMAGE },
+    ACCUEIL,
+    {
+        geste: 'series-retour-vitrine-image',
+        ligne: 28,
+        sur: onglet('series'),
+        vu: VITRINE_IMAGE,
+    },
+
+    // 124 (5-TELECHARGEMENTS-PLACE-LIBRE-DES-LA-1RE-IMAGE-F4) : la place libre du disque.
+    { va: onglet('downloads'), jusqua: T('downloads-free-space') },
+    AILLEURS,
+    {
+        geste: 'telechargements-place-libre',
+        ligne: 124,
+        sur: onglet('downloads'),
+        vu: T('downloads-free-space'),
+    },
+    // 124 (5-TELECHARGEMENTS-DISQUE-PROGRESSION-DES-LA-1RE-IMAGE-F4) : « Sur le disque », en liste, jusqu'à « Où tu en es ». Compté : la liste
+    // s'ouvre sur les plus gros, et la fenêtre mesurée (681 px de haut) peut ne montrer que des séries et des films jamais commencés.
+    { va: T('downloads-tab-disk'), jusqua: T('downloads-disk') },
+    { va: T('downloads-disk-view-list'), jusqua: OU_TU_EN_ES },
+    AILLEURS,
+    { va: onglet('downloads'), jusqua: T('downloads-tabs') },
+    { va: T('downloads-tab-active'), jusqua: T('downloads-panel-active') },
+    {
+        geste: 'disque-ou-tu-en-es',
+        ligne: 124,
+        sur: T('downloads-tab-disk'),
+        compte: OU_TU_EN_ES,
+    },
+
+    // 121 (5-FAVORIS-DIRECT-EN-COURS-DES-LA-1RE-IMAGE-F4) : l'émission en cours d'une de ses chaînes en favori.
+    { va: onglet('favorites'), jusqua: FAVORI },
+    AILLEURS,
+    {
+        geste: 'favoris-retour-emission',
+        ligne: 121,
+        sur: onglet('favorites'),
+        vu: FAVORI,
+        reseau: true,
+    },
+
+    // 69 (5-DIRECT-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4) : Direct, six minutes plus tard, jusqu'à la première émission. Films d'abord : au 2e tour, la
+    // liste M3U est le compte ouvert, et « Direct » irait chez elle.
+    AILLEURS,
+    { va: onglet('live'), jusqua: DIRECT },
+    AILLEURS,
+    { prepare: plusTard },
+    {
+        geste: 'direct-retour-emission',
+        ligne: 69,
+        sur: onglet('live'),
+        vu: DIRECT,
+        reseau: true,
+    },
+
+    // 24 (5-ACCUEIL-M3U-EN-COURS-DES-LA-1RE-IMAGE-F4) : l'émission en cours d'une chaîne M3U en favori. La rangée peut être sous l'écran : comptée.
+    { va: T('bar-brand'), jusqua: ACCUEIL_M3U },
+    AILLEURS,
+    { prepare: plusTard },
+    {
+        geste: 'accueil-retour-emission-m3u',
+        ligne: 24,
+        sur: T('bar-brand'),
+        compte: ACCUEIL_M3U,
+        reseau: true,
+    },
+
+    // 80 (5-DIRECT-M3U-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4, 5-DIRECT-M3U-REVENU-LOGOS-DU-GUIDE-F4) : la liste M3U, jusqu'à la première émission, puis
+    // jusqu'au premier logo venu du guide.
+    SOURCES,
+    { va: SOURCE, jusqua: M3U },
+    SOURCES,
+    { prepare: plusTard },
+    { geste: 'm3u-retour-emission', ligne: 80, sur: SOURCE, vu: M3U },
+    SOURCES,
+    { prepare: plusTard },
+    { geste: 'm3u-retour-logo', ligne: 80, sur: SOURCE, vu: M3U_LOGO },
+];

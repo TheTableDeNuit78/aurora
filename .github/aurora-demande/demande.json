@@ -1,29 +1,28 @@
 {
- "source": "64ed09e71d85ea5bd9594efae72165b1f8bbf63f",
+ "source": "280c4820ddb8587cd742f036a0875f5c99f7b5e3",
  "lots": [
   "commit",
-  "live-tile-epg.spec.ts",
-  "direct-diag2.json"
+  "actor-view.component.spec.ts",
+  "accumule-e2e.json"
  ],
- "base": "1fd5935056a3a0bf3b60bc93cf6034176d34fcf8",
+ "base": "a579bfeb81f10f8abb6a67cee353b4ae4fb85124",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-tile-epg.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-accumule.e2e.ts",
    "sorte": "electron",
-   "telephone": false
+   "telephone": false,
+   "images": [
+    "accumule.png"
+   ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
+   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.spec.ts"
   ],
   "fausses": [],
-  "formes": [
-   "apps/electron-backend-e2e/src/aurora-live-tile-epg.e2e.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-visible-items.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts"
-  ]
+  "formes": []
  }
 }

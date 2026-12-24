@@ -124,9 +124,11 @@ describe('withPlaybackPositions', () => {
                 );
             } else {
                 expect(store.positionsPlaylistId()).toBe('a');
-                expect(store.playbackPositions().get('episode_11')).toEqual(
-                    row
-                );
+                // Dated, or it would rank as the oldest of its series.
+                expect(store.playbackPositions().get('episode_11')).toEqual({
+                    ...row,
+                    updatedAt: expect.any(String),
+                });
             }
         }
     );
@@ -198,7 +200,7 @@ describe('withPlaybackPositions', () => {
         await store.savePosition('a', saved);
         resolveBatch([{ ...saved, positionSeconds: 30 }]);
         await batch;
-        expect(store.playbackPositions().get('vod_11')).toEqual(saved);
+        expect(store.playbackPositions().get('vod_11')).toMatchObject(saved);
     });
 
     it('ignores late writes and errors from the previous owner', async () => {
@@ -302,6 +304,24 @@ describe('withPlaybackPositions', () => {
         getSeriesPlaybackPositions.mockRejectedValueOnce(new Error('ipc down'));
         expect(await store.seriesRowsAhead('playlist-b', 7)).toEqual([]);
         expect(store.positionsPlaylistId()).toBe('playlist-a');
+    });
+
+    it('shows an episode as the player leaves it, on its own playlist, dated as the newest (5-FICHE-SERIE-JOUE-ICI-REPRENDRE-TARD-F3)', async () => {
+        const read = position(11, 'a');
+        getAllPlaybackPositions.mockResolvedValue([read]);
+        const store = createStore();
+        await store.loadAllPositions('a');
+
+        store.showEpisodePosition(position(12, 'b'));
+        store.showEpisodePosition({ ...position(12, 'a'), contentType: 'vod' });
+        expect(store.playbackPositions().size).toBe(1);
+
+        store.showEpisodePosition(position(12, 'a'));
+        expect(store.seriesRowsKnown('a', 7)).toEqual([
+            read,
+            { ...position(12, 'a'), updatedAt: expect.any(String) },
+        ]);
+        expect(savePlaybackPosition).not.toHaveBeenCalled();
     });
 
     it("shows a film's row at the click on its card, on its own playlist, until the next read (5-VU-AU-CLIC-F4)", async () => {

@@ -927,16 +927,27 @@ describe('EpgService', () => {
     });
 
     // 5-EMISSION-SUIVANTE-A-L-HEURE-F8: kept for 60 s, it hid what followed.
+    // 5-DIRECT-M3U-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4: then thrown away, a
+    // page opened again had nothing to show while it asked.
     it.each([
         [
             'one guide',
             { sourceUrls: ['https://playlist.example.com/a.xml'] },
             { sourceUrls: [' https://playlist.example.com/a.xml '] },
+            [],
+            0,
         ],
-        ['every guide', undefined, undefined],
+        ['the Settings', undefined, undefined, ['https://a.example/b.xml'], 0],
+        ['every guide', undefined, undefined, [], 60],
     ])(
-        'asks %s again as the clock minute turns, never within it',
-        async (_guide, options, sameGuide) => {
+        'asks %s again as the clock minute turns, and says the last answer while it is on',
+        async (_guide, options, sameGuide, epgUrl, offset) => {
+            settingsStore.getSettings.mockReturnValue({ epgUrl });
+            settingsStore.resolvedEpgOffsetMinutes.mockReturnValue(offset);
+            const said = () =>
+                service
+                    .lastProgramsForChannels(['guide-news'], sameGuide)
+                    .get('guide-news')?.title;
             const at = (time: string) => Date.parse(`2026-05-23T${time}Z`);
             const bulletin = (title: string) => ({
                 'guide-news': {
@@ -966,10 +977,16 @@ describe('EpgService', () => {
                 .mockResolvedValueOnce(bulletin('Third'));
             jest.useFakeTimers();
             try {
+                expect(said()).toBeUndefined();
                 expect(await titleAt('10:59:00.040')).toBe('First');
                 expect(await titleAt('10:59:59.900', sameGuide)).toBe('First');
                 expect(await titleAt('11:00:00.000')).toBe('Second');
                 expect(await titleAt('11:01:00.020')).toBe('Third');
+                const over = at('12:00:00.000') + offset * 60_000;
+                jest.setSystemTime(over - 1);
+                expect(said()).toBe('Third');
+                jest.setSystemTime(over);
+                expect(said()).toBeUndefined();
             } finally {
                 jest.useRealTimers();
             }

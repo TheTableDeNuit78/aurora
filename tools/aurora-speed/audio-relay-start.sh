@@ -3,7 +3,7 @@
 # copy's Electron, on the hidden desktop (nothing comes to the front), sound muted. Like pass.sh, it needs the main folder's
 # `notes/mesures-hooks/bureau-cache.ps1` and refuses while Hugo plays (`.claude/hooks/mode-jeu.cjs`; Hugo, 26 Nov 2026 at 01:00:
 # « je vais joue ca va fausser des trucs »). Launches no Aurora.exe. About 30 s. One heavy command at a time.
-# Usage: bash tools/aurora-speed/audio-relay-start.sh [out dir] [--old-args]
+# Usage: bash tools/aurora-speed/audio-relay-start.sh [out dir] [--old-args | --direct]
 #   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-audio-relay/ by default.
 # Exit: 0 every lock holds, 1 one falls, 3 the machine is loaded (run again), 5 Hugo plays, 6 he played during it (thrown away),
 # 2 the probe failed.
@@ -21,7 +21,7 @@ mkdir -p "$OUT"
 # and an incomplete read tell nothing) → he plays.
 . "$HERE/hugo-joue.sh" || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
 if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
-NAME=result$([ "$OPTION" = --old-args ] && echo -old-args)
+NAME=result${OPTION#-}
 ELECTRON=$(cygpath -w "$ROOT/node_modules/electron/dist/electron.exe")
 SCRIPT=$(cygpath -w "$HERE/audio-relay-start.cjs")
 JSON=$(cygpath -w "$OUT/$NAME.json")

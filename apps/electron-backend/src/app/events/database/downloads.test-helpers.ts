@@ -32,6 +32,7 @@ export const mockShowItemInFolder = jest.fn();
 export const mockEq = jest.fn();
 // 4-40: the startup pass and its automatic resume.
 export const mockRecoverStaleDownloads = jest.fn();
+export const mockRemoveLeftPartials = jest.fn();
 export const mockResumeDownloadsCutByRestart = jest.fn();
 export const mockForgetStartupResume = jest.fn();
 export const mockIsOnline = jest.fn();
@@ -86,6 +87,7 @@ export async function setupDownloadsEventsHarness(): Promise<void> {
     mockShowItemInFolder.mockReset();
     mockEq.mockReset();
     mockRecoverStaleDownloads.mockReset().mockResolvedValue([]);
+    mockRemoveLeftPartials.mockReset().mockResolvedValue(undefined);
     mockResumeDownloadsCutByRestart.mockReset().mockResolvedValue([]);
     mockForgetStartupResume.mockReset();
     mockIsOnline.mockReset().mockReturnValue(true);
@@ -167,6 +169,7 @@ export async function setupDownloadsEventsHarness(): Promise<void> {
         startDownloadRequest: jest.fn(),
     }));
     jest.doMock('./download-recovery', () => ({
+        removeLeftPartials: mockRemoveLeftPartials,
         resetStaleDownloads: mockRecoverStaleDownloads,
     }));
     jest.doMock('./download-startup-resume', () => ({

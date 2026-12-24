@@ -679,9 +679,10 @@ export class WorkspaceDashboardRailsComponent {
                 duration: CLEAR_RECENT_UNDO_MS,
                 panelClass: ['app-toast', 'app-toast--success'],
             })
-            .afterDismissed()
-            .subscribe(({ dismissedByAction }) => {
-                if (!dismissedByAction) return;
+            // At the click: once the toast had left, the row was 0.1 s late
+            // (5-ACCUEIL-ANNULER-ATTEND-LE-MESSAGE-F1).
+            .onAction()
+            .subscribe(() => {
                 giveSeedsBack?.();
                 // Waits for the marks if « Annuler » came first; none
                 // written (they failed): the titles are back already.

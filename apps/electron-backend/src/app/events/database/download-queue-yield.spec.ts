@@ -83,12 +83,15 @@ async function loadRuntime(options: {
     refuses?: (url: string) => number | null;
     /** A download's row is written. */
     writes?: (row: Record<string, unknown>) => void;
+    /** How many rows a write found; without it, the database says nothing. */
+    found?: (row: Record<string, unknown>) => number;
 }) {
     jest.resetModules();
     const set = jest.fn<{ where: jest.Mock }, [Record<string, unknown>]>(
         (row) => {
             options.writes?.(row);
-            return { where: jest.fn().mockResolvedValue(undefined) };
+            const said = options.found && { changes: options.found(row) };
+            return { where: jest.fn().mockResolvedValue(said) };
         }
     );
     const db = { update: jest.fn(() => ({ set })) };
@@ -252,9 +255,13 @@ describe('download queue order at start (4-22)', () => {
     });
 
     it('starts the next one in the queue order, not in the order they arrived', async () => {
+        let starts = 0;
         const { runtime, urls } = await loadRuntime({
             headers: RESUMABLE,
-            queueOrder: async () => [44, 43],
+            queueOrder: async () => [44, 43, 45],
+            // The third one to start was taken off the list: its row is gone.
+            found: ({ status }) =>
+                status === 'downloading' && ++starts === 3 ? 0 : 1,
         });
         runtime.enqueueDownload(task(42, 'running'));
         await waitUntil(() => urls().length === 1);
@@ -268,7 +275,14 @@ describe('download queue order at start (4-22)', () => {
             'https://example.test/running.mp4',
             'https://example.test/put-before.mp4',
         ]);
+
+        // Without its row it never runs, and the queue goes on after it.
+        runtime.enqueueDownload(task(45, 'after-the-gone-one'));
         await runtime.pauseDownload(44);
+        await waitUntil(() => urls().length === 3);
+        expect(urls()[2]).toBe('https://example.test/after-the-gone-one.mp4');
+        expect(runtime.hasRuntimeDownload(43)).toBe(false);
+        await runtime.pauseDownload(45);
     });
 
     it('without a readable order, the first arrived starts, as before', async () => {

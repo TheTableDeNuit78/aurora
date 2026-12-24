@@ -67,6 +67,15 @@ function createTrackedUrlChannel(
     return channel;
 }
 
+const createProgram = (title: string): EpgProgram => ({
+    start: '2026-04-11T10:00:00.000Z',
+    stop: '2026-04-11T11:00:00.000Z',
+    channel: 'guide-news',
+    title,
+    desc: null,
+    category: null,
+});
+
 describe('ChannelListContainerComponent', () => {
     let fixture: ComponentFixture<ChannelListContainerComponent>;
     let dispatch: jest.Mock;
@@ -75,6 +84,8 @@ describe('ChannelListContainerComponent', () => {
         epgAvailable$: BehaviorSubject<boolean>;
         getChannelMetadataForChannels: jest.Mock;
         getCurrentProgramsForChannels: jest.Mock;
+        lastChannelLogos: jest.Mock;
+        lastProgramsForChannels: jest.Mock;
     };
     let favoriteChannelIds$: BehaviorSubject<string[]>;
     let runtimeCapabilities: { supportsEpg: boolean };
@@ -99,6 +110,8 @@ describe('ChannelListContainerComponent', () => {
             getCurrentProgramsForChannels: jest
                 .fn()
                 .mockReturnValue(of(new Map())),
+            lastChannelLogos: jest.fn().mockReturnValue(new Map()),
+            lastProgramsForChannels: jest.fn().mockReturnValue(new Map()),
         };
         activePlaylistSignal = signal<PlaylistMeta | null>({
             _id: 'playlist-1',
@@ -349,22 +362,73 @@ describe('ChannelListContainerComponent', () => {
         );
     });
 
+    // The lock of 5-DIRECT-M3U-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4: the rows
+    // came without their programme, then waited for the logos too. And the lock
+    // of 5-DIRECT-M3U-REVENU-LOGOS-DU-GUIDE-F4: they came without the guide's.
+    it('opens on what the guide said last, then takes its answer, before the logos', () => {
+        const answer = new Subject<Map<string, EpgProgram | null>>();
+        const logos = new Subject<Map<string, { iconUrl: string }>>();
+        epgService.getCurrentProgramsForChannels.mockReturnValue(answer);
+        epgService.getChannelMetadataForChannels.mockReturnValue(logos);
+        const last = (title: string) =>
+            epgService.lastProgramsForChannels.mockReturnValue(
+                new Map([['guide-news', createProgram(title)]])
+            );
+        const component = fixture.componentInstance;
+        const title = () => component.channelEpgMap().get('guide-news')?.title;
+        const logo = () => component.channelIconMap().get('guide-news');
+        const lastLogo = (address: string) =>
+            epgService.lastChannelLogos.mockReturnValue(
+                new Map([['guide-news', address]])
+            );
+        fixture.detectChanges();
+
+        last('Said before');
+        lastLogo('before.png');
+        component.channelList = [
+            createChannel('guide-news', 'https://example.com/news.m3u8'),
+        ];
+        expect([title(), logo()]).toEqual(['Said before', 'before.png']);
+        answer.next(new Map([['guide-news', createProgram('On air')]]));
+        expect([title(), logo()]).toEqual(['On air', 'before.png']);
+        logos.next(new Map([['guide-news', { iconUrl: ' logo.png ' }]]));
+        expect(logo()).toBe('logo.png');
+
+        // The list read again: nothing it shows goes while it asks.
+        epgService.lastProgramsForChannels.mockReturnValue(new Map());
+        epgService.lastChannelLogos.mockReturnValue(new Map());
+        component.channelList = [...component.channelList];
+        expect([title(), logo()]).toEqual(['On air', 'logo.png']);
+        // The guide found nothing on: it has the last word.
+        answer.next(new Map([['guide-news', null]]));
+        expect(title()).toBeUndefined();
+
+        // The playlist's own guide, known after the channels.
+        last('Said by its own guide');
+        lastLogo('own.png');
+        activePlaylistSignal.update((playlist) => ({
+            ...(playlist as PlaylistMeta),
+            epgUrls: ['https://playlist.example.com/guide.xml'],
+        }));
+        fixture.detectChanges();
+        expect(epgService.lastProgramsForChannels).toHaveBeenLastCalledWith(
+            ['guide-news'],
+            { sourceUrls: ['https://playlist.example.com/guide.xml'] }
+        );
+        expect(epgService.lastChannelLogos).toHaveBeenLastCalledWith({
+            sourceUrls: ['https://playlist.example.com/guide.xml'],
+        });
+        expect([title(), logo()]).toEqual(['Said by its own guide', 'own.png']);
+    });
+
     it('drops a superseded EPG refresh that completes after the newer one', () => {
         runtimeCapabilities.supportsEpg = true;
         globalEpgUrls.set(['https://example.test/epg.xml']);
         const first = new Subject<Map<string, EpgProgram | null>>();
-        const program = (title: string): EpgProgram => ({
-            start: '2026-04-11T10:00:00.000Z',
-            stop: '2026-04-11T11:00:00.000Z',
-            channel: 'guide-news',
-            title,
-            desc: null,
-            category: null,
-        });
         epgService.getCurrentProgramsForChannels
             .mockReturnValueOnce(first.asObservable())
             .mockReturnValueOnce(
-                of(new Map([['guide-news', program('Fresh')]]))
+                of(new Map([['guide-news', createProgram('Fresh')]]))
             );
 
         fixture.detectChanges();
@@ -379,7 +443,7 @@ describe('ChannelListContainerComponent', () => {
         ).toBe('Fresh');
 
         // The stale first fetch lands last and must not overwrite the map.
-        first.next(new Map([['guide-news', program('Stale')]]));
+        first.next(new Map([['guide-news', createProgram('Stale')]]));
         first.complete();
 
         expect(
@@ -421,7 +485,9 @@ describe('ChannelListContainerComponent', () => {
     });
 
     it('debounces visible channel EPG row refreshes after EPG imports complete', () => {
-        jest.useFakeTimers();
+        // Mid-minute: the rows also refresh when the clock turns the minute,
+        // and the two seconds below must not cross one.
+        jest.useFakeTimers({ now: new Date(2026, 3, 11, 12, 0, 30) });
         try {
             runtimeCapabilities.supportsEpg = true;
             activePlaylistSignal.set({
@@ -437,6 +503,7 @@ describe('ChannelListContainerComponent', () => {
                 createChannel('guide-news', 'https://example.com/news.m3u8'),
             ];
             epgService.getCurrentProgramsForChannels.mockClear();
+            epgService.lastProgramsForChannels.mockClear();
 
             epgService.epgAvailable$.next(true);
             epgService.epgAvailable$.next(true);
@@ -456,6 +523,8 @@ describe('ChannelListContainerComponent', () => {
             ).toHaveBeenCalledWith(['guide-news'], {
                 sourceUrls: ['https://playlist.example.com/guide.xml'],
             });
+            // Its rows already show it: only an opening list looks back.
+            expect(epgService.lastProgramsForChannels).not.toHaveBeenCalled();
         } finally {
             fixture.destroy();
             jest.useRealTimers();

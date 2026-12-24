@@ -13,6 +13,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     FavoritesService,
+    sameXtreamFavorites,
     type XtreamFavoriteIds,
     XtreamSeenFavorites,
     XtreamStore,
@@ -30,9 +31,6 @@ export function xtreamGridFavoriteType(
     if (contentType === 'series' || contentType === 'live') return contentType;
     return null;
 }
-
-const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
-    a.size === b.size && [...a].every((id) => b.has(id));
 
 /**
  * The old Aurora's star on each card (C68 A, Hugo, 18 Nov 2026 at 14:00:
@@ -58,7 +56,9 @@ export function injectXtreamGridFavorites(
     const destroyRef = inject(DestroyRef);
     const seen = inject(XtreamSeenFavorites);
     const read = signal<XtreamFavoriteIds | null>(
-        untracked(() => seen.of(store.currentPlaylist()?.id, type()))
+        untracked(() => seen.of(store.currentPlaylist()?.id, type())),
+        // The same ones wake no card.
+        { equal: sameXtreamFavorites }
     );
     const revision = signal(0);
     const clicked = new ClickedStars();
@@ -96,7 +96,7 @@ export function injectXtreamGridFavorites(
         const ids = new Set(current.ids);
         if (isFavorite) ids.add(id);
         else ids.delete(id);
-        read.set({ playlistId, type: kind, ids });
+        read.set({ ...current, ids });
         return true;
     };
 
@@ -129,20 +129,7 @@ export function injectXtreamGridFavorites(
             firstValueFrom(service.getFavorites(playlistId, false)).then(
                 (items) => {
                     if (!current) return;
-                    const ids = new Set<string>();
-                    for (const item of items)
-                        if (item.type === kind && item.xtream_id != null)
-                            ids.add(String(item.xtream_id));
-                    const had = untracked(read);
-                    // The same ones wake no card.
-                    const now =
-                        had?.playlistId === playlistId &&
-                        had.type === kind &&
-                        sameIds(had.ids, ids)
-                            ? had
-                            : { playlistId, type: kind, ids };
-                    read.set(now);
-                    seen.keep(now, stamp);
+                    read.set(seen.keepRead(playlistId, items, stamp)[kind]);
                 },
                 // Unread, the grid keeps what it had (or no star at all).
                 () => undefined

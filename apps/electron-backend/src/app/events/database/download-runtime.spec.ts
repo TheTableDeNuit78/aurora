@@ -1,5 +1,6 @@
 jest.setTimeout(20_000);
 
+import { join } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 import {
     requestDownloadCancellation,
@@ -39,6 +40,19 @@ describe('download task interruption', () => {
         expect(abort).toHaveBeenCalledTimes(1);
     });
 });
+
+/**
+ * What the disk is asked without holding the app: always before what asks it in
+ * one go, which a disk asleep held (5-DISQUE-ENDORMI-BLOQUE-LE-MOTEUR-F4).
+ */
+function whatTheDiskIsAsked(): string[] {
+    const asked: string[] = [];
+    jest.doMock('node:fs/promises', () => ({
+        ...jest.requireActual('node:fs/promises'),
+        lstat: async (path: string) => void asked.push(path),
+    }));
+    return asked;
+}
 
 describe('download runtime pause and resume', () => {
     it('persists active pause without deleting the partial file', async () => {
@@ -203,7 +217,10 @@ describe('download runtime pause and resume', () => {
         const db = {
             update: jest.fn(() => ({ set })),
         };
-        const removePartialDownloadFile = jest.fn();
+        const asked = whatTheDiskIsAsked();
+        const removePartialDownloadFile = jest.fn((filePath: string) => {
+            expect(asked).toContain(`${filePath}.part`);
+        });
         const activeStream = new PassThrough();
         const requestWithValidatedRedirects = jest.fn(
             async (_url: string, options: { signal?: AbortSignal }) => {
@@ -234,11 +251,15 @@ describe('download runtime pause and resume', () => {
             getPartialDownloadSize: jest.fn(() => 0),
             removePartialDownloadFile,
             reserveAvailablePartialDownloadFile: jest.fn(
-                (directory: string, filename: string) => ({
-                    filename,
-                    partialPath: `${directory}/${filename}.part`,
-                    path: `${directory}/${filename}`,
-                })
+                (directory: string, filename: string) => {
+                    const path = join(directory, filename);
+                    expect(asked).toEqual([path, `${path}.part`]);
+                    return {
+                        filename,
+                        partialPath: `${directory}/${filename}.part`,
+                        path: `${directory}/${filename}`,
+                    };
+                }
             ),
         }));
 
@@ -373,8 +394,13 @@ describe('download runtime pause and resume', () => {
             })),
             update: jest.fn(() => ({ set })),
         };
-        const removePartialDownloadFile = jest.fn(() => {
-            throw new Error('EPERM: locked');
+        const asked = whatTheDiskIsAsked();
+        const removePartialDownloadFile = jest.fn((filePath: string) => {
+            throw new Error(
+                asked.includes(`${filePath}.part`)
+                    ? 'EPERM: locked'
+                    : 'asked in one go'
+            );
         });
 
         jest.doMock('../../database/connection', () => ({
@@ -399,6 +425,10 @@ describe('download runtime pause and resume', () => {
 
             await expect(runtime.cancelDownload(77)).resolves.toBe(true);
 
+            expect(consoleError).toHaveBeenCalledWith(
+                '[Downloads] Failed to delete partial file:',
+                new Error('EPERM: locked')
+            );
             expect(removePartialDownloadFile).toHaveBeenCalledWith(
                 '/downloads/paused.mp4'
             );

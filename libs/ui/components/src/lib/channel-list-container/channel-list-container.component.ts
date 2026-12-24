@@ -34,7 +34,6 @@ import {
     combineLatest,
     debounceTime,
     filter,
-    forkJoin,
     firstValueFrom,
     map,
     Subscription,
@@ -255,7 +254,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         }
 
         untracked(() => {
-            this.fetchEpgForChannels(this._channelList);
+            this.fetchEpgForChannels(this._channelList, true);
         });
     });
     private appliedEpgOffsetMinutes: number | null = null;
@@ -291,7 +290,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         this._channelList = safeValue;
         this.channelListSignal.set(safeValue);
         this.channelList$.next(safeValue);
-        this.fetchEpgForChannels(safeValue);
+        this.fetchEpgForChannels(safeValue, true);
     }
 
     readonly hiddenGroupTitles = computed(() => {
@@ -445,9 +444,13 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     }
 
     /**
-     * Fetches EPG data for all channels
+     * Fetches EPG data for all channels. A list just opened, or read in
+     * another guide, shows meanwhile what that guide said last: its rows came
+     * without their programme nor their logo, then filled
+     * (5-DIRECT-M3U-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4, 5-DIRECT-M3U-REVENU-
+     * LOGOS-DU-GUIDE-F4).
      */
-    private fetchEpgForChannels(channels: Channel[]): void {
+    private fetchEpgForChannels(channels: Channel[], opening = false): void {
         // A fetch started for a previous channel list, EPG scope or display
         // offset must not install its map after this one: cancel it first.
         this.epgFetchSubscription?.unsubscribe();
@@ -467,29 +470,39 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
 
         const epgLookupOptions = this.getPlaylistEpgLookupOptions();
 
-        this.epgFetchSubscription = forkJoin({
-            epgMap: this.epgService.getCurrentProgramsForChannels(
+        if (opening) {
+            const last = this.epgService.lastProgramsForChannels(
                 channelIds,
                 epgLookupOptions
-            ),
-            metadataMap: this.epgService.getChannelMetadataForChannels(
-                channelIds,
-                epgLookupOptions
-            ),
-        }).subscribe(({ epgMap, metadataMap }) => {
-            this.channelEpgMap.set(epgMap);
-            this.channelIconMap.set(
-                new Map(
-                    Array.from(
-                        metadataMap.entries(),
-                        ([channelId, metadata]) => [
-                            channelId,
-                            metadata?.iconUrl?.trim() || '',
-                        ]
+            );
+            this.channelEpgMap.update((shown) => new Map([...shown, ...last]));
+            const logos = this.epgService.lastChannelLogos(epgLookupOptions);
+            this.channelIconMap.update(
+                (shown) => new Map([...shown, ...logos])
+            );
+        }
+
+        // Each as it comes: the programmes never wait for the logos.
+        this.epgFetchSubscription = this.epgService
+            .getCurrentProgramsForChannels(channelIds, epgLookupOptions)
+            .subscribe((epgMap) => this.channelEpgMap.set(epgMap));
+        this.epgFetchSubscription.add(
+            this.epgService
+                .getChannelMetadataForChannels(channelIds, epgLookupOptions)
+                .subscribe((metadataMap) =>
+                    this.channelIconMap.set(
+                        new Map(
+                            Array.from(
+                                metadataMap.entries(),
+                                ([channelId, metadata]) => [
+                                    channelId,
+                                    metadata?.iconUrl?.trim() || '',
+                                ]
+                            )
+                        )
                     )
                 )
-            );
-        });
+        );
     }
 
     private getPlaylistEpgLookupOptions():

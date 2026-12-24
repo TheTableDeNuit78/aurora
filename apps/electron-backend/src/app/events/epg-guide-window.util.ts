@@ -2,7 +2,7 @@
 export const EPG_GUIDE_MAX_CHANNELS_PER_REQUEST = 100;
 
 /**
- * Coverage checks are cheap (`selectDistinct` over an already-scoped id set)
+ * Coverage checks are cheap (the first programme found answers for a channel)
  * and portal hosts may probe many more keys than a single guide screen shows
  * at once, so this cap is intentionally much larger than the programme cap.
  */

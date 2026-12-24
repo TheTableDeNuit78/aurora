@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
+    type InlinePlaybackTime,
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
     clearPlayOnArrival,
@@ -151,9 +152,12 @@ export class SerialDetailsPlaybackService {
      */
     private readonly positionWriter = createInlinePlaybackPositionWriter({
         playback: this.inlinePlayback,
-        save: (playlistId, position) =>
-            void this.savePosition(playlistId, position),
-        onSaved: (position) => this.playbackPositionState.update(position),
+        save: this.savePosition,
+        onSaved: (position) => {
+            this.playbackPositionState.update(position);
+            // The next sheet of this series opens on it.
+            this.xtreamStore.showEpisodePosition(position);
+        },
     });
     readonly inlinePlaybackSessionEpisodeState =
         signal<SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null>(null);
@@ -455,10 +459,7 @@ export class SerialDetailsPlaybackService {
         this.positionWriter.reset();
     }
 
-    handleInlineTimeUpdate(event: {
-        currentTime: number;
-        duration: number;
-    }): void {
+    handleInlineTimeUpdate(event: InlinePlaybackTime): void {
         this.positionWriter.handleTimeUpdate(event);
     }
 

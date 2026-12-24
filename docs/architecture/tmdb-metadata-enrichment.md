@@ -591,7 +591,7 @@ Filmography has two scopes:
   rest open the portal search prefilled with the title (`?q=`). Stalker
   has no local catalog, so every title goes through the portal search.
 - **All portals** (Electron only, toggle hidden in the PWA): one batched
-  match (`DB_MATCH_TITLES` worker requests of five titles, see "Sending a
+  match (`DB_MATCH_TITLES` worker requests of ten titles, see "Sending a
   batched match") runs a trigram-FTS lookup per title
   over ALL imported Xtream playlists
   (`operations/title-match.operations.ts`), confirming candidates with
@@ -606,13 +606,17 @@ Filmography has two scopes:
 
 `CatalogTitleMatchService.matchTitles` deduplicates the titles, keeps the
 first `TITLE_MATCH_TITLE_LIMIT` (200, the worker's own cap) and sends them
-in `DB_MATCH_TITLES` requests of `TITLE_MATCH_REQUEST_SIZE` (5), one after
+in `DB_MATCH_TITLES` requests of `TITLE_MATCH_REQUEST_SIZE` (10), one after
 another, concatenating the answers in order. The DB worker answers one
 request at a time, so a whole rail's batch in one request held every other
 read behind it: on a 3.9M-title library one recommendations batch took
 95 s cold and kept the dashboard's playback positions (and with them the
-Continue Watching rail) waiting; now other reads wait for five titles at
-most. The answer stays all-or-nothing: a failed request returns no
+Continue Watching rail) waiting; now other reads wait for ten titles at
+most. Each request prepares one statement for all its titles, asks the index
+for each word in pieces of three letters (« matrix » as « mat » and « rix »:
+fewer of its lists to read), and takes the shortest catalog titles first
+rather than SQLite's `rank`; the normalized-title comparison still decides
+what matches. The answer stays all-or-nothing: a failed request returns no
 matches, as one failed request did before. (The batch no longer restarts
 on a lock change: Aurora has no parental lock since 17 Nov 2026.)
 
@@ -911,7 +915,7 @@ since shipped.)
   toggle): `DashboardTrendingService`
   (`libs/workspace/dashboard/data-access`) pulls the weekly TMDB trending
   lists (cached one day per language) and runs ONE batched
-  `CatalogTitleMatchService.matchTitles` call (worker requests of five
+  `CatalogTitleMatchService.matchTitles` call (worker requests of ten
   titles, see "Sending a batched match") against the imported
   Xtream playlists — matched cards navigate straight to their detail view
   and show the playlist name; unmatched cards open the open account's
@@ -945,7 +949,7 @@ since shipped.)
   interleaved round-robin, deduplicated by TMDB id, stripped of anything
   already watched or favorited, and matched against
   the imported libraries with ONE batched
-  `CatalogTitleMatchService.matchTitles` call (worker requests of five
+  `CatalogTitleMatchService.matchTitles` call (worker requests of ten
   titles). The watched/favorited
   exclusion index is built through the same lookup-attempt builder the
   seeds use, so an activity row is indexed under more than its display

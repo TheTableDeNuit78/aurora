@@ -15,6 +15,11 @@ import {
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import {
+    delayIpcChannel,
+    launchElectronWithChannelHolds,
+} from './ipc-channel-hold';
+import { watchPaintedText, watchPaintedTop } from './painted-text.helpers';
+import {
     fetchXtreamSeriesFixture,
     fetchXtreamVodFixture,
     getXtreamTitle,
@@ -205,6 +210,9 @@ async function openActorSheet(
     });
     await page.mouse.move(1, 1);
 }
+
+/** What the page asks the database: TMDB's answers kept there. */
+const TMDB_ROW = 'DB_GET_TMDB_METADATA';
 
 test('@electron @aurora draws the head of an actor sheet, then the IPTV row and the whole filmography, like the validated mock-up', async ({
     dataDir,
@@ -656,7 +664,7 @@ test('@electron @aurora plays from the actor sheet: « Reprendre » and « Lire 
         poster_path: null,
         popularity: 30,
     };
-    const app = await launchElectronApp(dataDir);
+    const app = await launchElectronWithChannelHolds(dataDir, [TMDB_ROW]);
     const page = app.mainWindow;
     try {
         await page.setViewportSize({ width: 1280, height: 800 });
@@ -787,8 +795,35 @@ test('@electron @aurora plays from the actor sheet: « Reprendre » and « Lire 
         await expect(
             page.locator('app-portal-inline-player app-web-player-view')
         ).toHaveCount(0);
+        // The actor is in the first picture, not the spinner
+        // (5-ACTEUR-REVENU-DES-LA-1RE-IMAGE-F4). TMDB's row two seconds away:
+        // a test's small one is read before the first picture is painted.
+        await delayIpcChannel(app, TMDB_ROW, 2_000);
+        const named = await watchPaintedText(page, {
+            items: 'app-actor-view',
+            named: '',
+            text: 'h1',
+        });
         await page.goBack();
         await expect(page).toHaveURL(new RegExp(`/actor/${PERSON_ID}`));
+        await expect(view.locator('h1')).toHaveText('Mara Delvaux');
+        await page.screenshot({
+            path: test.info().outputPath('acteur-revenu.png'),
+        });
+        await expect.poll(named).toEqual(['Mara Delvaux']);
+        await delayIpcChannel(app, TMDB_ROW, 0);
+        // Left on « Films », a little down (5-ACTEUR-RETOUR-EN-HAUT-F4).
+        const PILL = '.actor-view__row:last-child .actor-view__kind';
+        const films = view.locator(PILL).nth(1);
+        await films.click();
+        await expect(films).toHaveAttribute('aria-pressed', 'true');
+        const filmsSaid = ((await films.textContent()) ?? '').trim();
+        await view
+            .locator('.actor-view')
+            .evaluate((element) => (element.scrollTop = 150));
+        await expect(
+            card(getXtreamTitle(show)).locator('.actor-card__play')
+        ).toBeInViewport({ ratio: 1 });
         await startAndConfirmPlayback(
             page,
             () =>
@@ -809,9 +844,22 @@ test('@electron @aurora plays from the actor sheet: « Reprendre » and « Lire 
         await expect(
             page.locator('app-portal-inline-player app-web-player-view')
         ).toHaveCount(0);
+        // Its first picture is the place it was left at, not its top.
+        const tops = await watchPaintedTop(page, '.actor-view');
+        const pressed = await watchPaintedText(page, {
+            items: 'app-actor-view',
+            named: '',
+            text: `${PILL}[aria-pressed="true"]`,
+        });
         await page.goBack();
         await expect(page).toHaveURL(new RegExp(`/actor/${PERSON_ID}`));
         await page.mouse.move(1, 1);
+        await expect(films).toBeVisible();
+        await page.screenshot({
+            path: test.info().outputPath('acteur-place.png'),
+        });
+        await expect.poll(tops).toEqual([150]);
+        await expect.poll(pressed).toEqual([filmsSaid]);
         // 30 of 100 seconds: started; 97 of 100: seen (90 % and over).
         await page.evaluate(
             async ({ id, positions }) => {

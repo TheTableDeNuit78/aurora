@@ -120,6 +120,17 @@ const PROVIDER_TARGET: WorkspaceNavigationTarget = {
     link: ['/workspace', 'xtreams', 'playlist-a', 'vod', '7', '1017'],
 };
 
+/** The first episode of a season of one series: what the season tabs need. */
+function seasonEpisode(id: number, seasonNumber: number): DownloadItem {
+    return download(id, {
+        contentType: 'episode',
+        episodeNumber: 1,
+        seasonNumber,
+        seriesXtreamId: 77,
+        title: `Northwind season ${seasonNumber}`,
+    });
+}
+
 describe('DownloadOfflineDetailComponent', () => {
     let fixture: ComponentFixture<DownloadOfflineDetailComponent>;
     let routeParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
@@ -738,15 +749,7 @@ describe('DownloadOfflineDetailComponent', () => {
     });
 
     it('moves season selection and focus with tablist keyboard controls', async () => {
-        const episode = (id: number, seasonNumber: number) =>
-            download(id, {
-                contentType: 'episode',
-                episodeNumber: 1,
-                seasonNumber,
-                seriesXtreamId: 77,
-                title: `Northwind season ${seasonNumber}`,
-            });
-        await render([episode(17, 1), episode(18, 2)]);
+        await render([seasonEpisode(17, 1), seasonEpisode(18, 2)]);
         const tabs = () => all('[role="tab"]');
 
         for (const [key, expected] of [
@@ -777,16 +780,8 @@ describe('DownloadOfflineDetailComponent', () => {
     });
 
     it('persists the first-season fallback when a selected season disappears and later returns', async () => {
-        const episode = (id: number, seasonNumber: number) =>
-            download(id, {
-                contentType: 'episode',
-                episodeNumber: 1,
-                seasonNumber,
-                seriesXtreamId: 77,
-                title: `Northwind season ${seasonNumber}`,
-            });
-        const first = episode(17, 1);
-        const second = episode(18, 2);
+        const first = seasonEpisode(17, 1);
+        const second = seasonEpisode(18, 2);
         await render([first, second]);
         button('offline-season-2').click();
         await fixture.whenStable();
@@ -811,15 +806,7 @@ describe('DownloadOfflineDetailComponent', () => {
     });
 
     it('normalizes season selection when the route is reused within one series', async () => {
-        const episode = (id: number, seasonNumber: number) =>
-            download(id, {
-                contentType: 'episode',
-                episodeNumber: 1,
-                seasonNumber,
-                seriesXtreamId: 77,
-                title: `Northwind season ${seasonNumber}`,
-            });
-        await render([episode(17, 1), episode(18, 2)]);
+        await render([seasonEpisode(17, 1), seasonEpisode(18, 2)]);
         button('offline-season-2').click();
         await fixture.whenStable();
 

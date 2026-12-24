@@ -5,6 +5,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { lstatSync, type Stats } from 'node:fs';
 import { lstat } from 'node:fs/promises';
+import { broadcastDownloadUpdate } from './download-broadcast';
 import { decodeDownloadMetadataSnapshot } from './download-metadata-snapshot';
 
 interface DownloadFileRow {
@@ -27,8 +28,16 @@ type DownloadFileAvailabilityProbe = (
     filePath: string
 ) => Promise<DownloadFileAvailabilityProbeResult>;
 
-const DEFAULT_MAX_CONCURRENT_FILE_PROBES = 4;
+/**
+ * Two at once, whatever the length of the list: Node has four threads for every
+ * disk and for the names of the servers. Four films asked of a disk asleep took
+ * them all, and no provider answered until it woke
+ * (5-DISQUE-ENDORMI-BLOQUE-LE-MOTEUR-F4).
+ */
+const DEFAULT_MAX_CONCURRENT_FILE_PROBES = 2;
 const DEFAULT_FILE_PROBE_TIMEOUT_MS = 1_000;
+/** What a list waits for the disk, before it goes with what is known. */
+const LIST_PROBE_TIMEOUT_MS = 200;
 
 export type BoundedDownloadFileAvailability =
     ElectronDownloadFileAvailability | 'unknown';
@@ -158,6 +167,55 @@ export function isAvailableDownloadFile(
     }
 }
 
+/** Whether each file was there, the last time the disk said. */
+const lastSaid = new Map<string, boolean>();
+/** The files a list went without the disk's word on, still to come. */
+let lateAnswers = 0;
+/** One of them was shown otherwise than the disk says. */
+let shownWrong = false;
+
+/**
+ * Whether the file is there, as far as can be told without holding the list.
+ * A hard disk asleep takes seconds to wake, a hundred files on one a second to
+ * be found: the list goes with what the disk said last — there, when it never
+ * said, for its row is that of a film written whole — and the window asks
+ * again only if the disk says otherwise, once for them all. Taken for missing
+ * meanwhile, films on the disk left Home until the next change of any download
+ * (5-TELECHARGEMENTS-DISQUE-LENT-F4).
+ */
+async function isThere(
+    filePath: string,
+    probe: DownloadFileAvailabilityProbe
+): Promise<boolean> {
+    const asked = probe(filePath).then(
+        (answer) => answer === true,
+        () => false
+    );
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<'late'>((resolve) => {
+        timeout = setTimeout(() => resolve('late'), LIST_PROBE_TIMEOUT_MS);
+    });
+    const said = await Promise.race([asked, late]);
+    clearTimeout(timeout);
+    if (said !== 'late') {
+        lastSaid.set(filePath, said);
+        return said;
+    }
+
+    const shown = lastSaid.get(filePath) ?? true;
+    lateAnswers += 1;
+    void asked.then((there) => {
+        lateAnswers -= 1;
+        lastSaid.set(filePath, there);
+        shownWrong ||= there !== shown;
+        if (shownWrong && lateAnswers === 0) {
+            shownWrong = false;
+            broadcastDownloadUpdate();
+        }
+    });
+    return shown;
+}
+
 export async function getDownloadFileAvailabilityAsync(
     download: DownloadFileRow,
     probe: DownloadFileAvailabilityProbe = probeDownloadFileAvailability
@@ -170,12 +228,7 @@ export async function getDownloadFileAvailabilityAsync(
         return 'missing';
     }
 
-    const available = await probeDownloadFileAvailabilityWithTimeout(
-        download.filePath,
-        DEFAULT_FILE_PROBE_TIMEOUT_MS,
-        probe
-    );
-    return available === true ? 'available' : 'missing';
+    return (await isThere(download.filePath, probe)) ? 'available' : 'missing';
 }
 
 export async function getDownloadFileAvailabilityWithTimeoutAsync(

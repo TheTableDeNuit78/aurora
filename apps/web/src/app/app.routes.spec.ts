@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, type Route } from '@angular/router';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
@@ -25,6 +25,7 @@ describe('app routes', () => {
     }> = [];
     let resolveGlobalSearchAddress: AppRoutesModule['resolveGlobalSearchAddress'];
     let resolveCatalogShowcase: AppRoutesModule['resolveCatalogShowcase'];
+    let resolveBarPageAhead: AppRoutesModule['resolveBarPageAhead'];
 
     beforeAll(async () => {
         jest.unstable_mockModule(
@@ -72,6 +73,7 @@ describe('app routes', () => {
         workspaceChildren = workspaceRoute?.children ?? [];
         resolveGlobalSearchAddress = appRoutes.resolveGlobalSearchAddress;
         resolveCatalogShowcase = appRoutes.resolveCatalogShowcase;
+        resolveBarPageAhead = appRoutes.resolveBarPageAhead;
     });
 
     afterEach(() => {
@@ -309,6 +311,38 @@ describe('app routes', () => {
                 false
             )
         ).not.toBeNull();
+    });
+
+    // 5-FAVORIS-HISTORIQUE-DES-LE-SURVOL-F3.
+    it('reads Favoris and Historique ahead in the desktop app alone', async () => {
+        const { GlobalCollectionAhead } =
+            await import('./global-collection-ahead');
+        const ask = jest.fn(async () => undefined);
+        const injector = Injector.create({
+            providers: [{ provide: GlobalCollectionAhead, useValue: { ask } }],
+        });
+        const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+        const elsewhere = resolveBarPageAhead(
+            { supportsPortalActivityStorage: false },
+            injector
+        );
+        elsewhere('recent');
+        await settled();
+        expect(ask).not.toHaveBeenCalled();
+
+        const ahead = resolveBarPageAhead(
+            { supportsPortalActivityStorage: true },
+            injector
+        );
+        ahead('recent');
+        await settled();
+        expect(ask.mock.calls).toEqual([['recent']]);
+        // Refused: the click asks again, nothing is said.
+        ask.mockRejectedValueOnce(new Error('busy'));
+        ahead('favorites');
+        await settled();
+        expect(ask).toHaveBeenLastCalledWith('favorites');
     });
 
     it('asks whether it is a phone held upright as the workspace opens', () => {

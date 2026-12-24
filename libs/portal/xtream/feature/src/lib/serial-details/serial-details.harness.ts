@@ -118,6 +118,7 @@ export function createSerialDetailsStubs() {
         savePlaybackPositionsBatch: jest.fn(),
         clearPlaybackPositionsBatch: jest.fn(),
         loadAllPositions: jest.fn(),
+        showEpisodePosition: jest.fn(),
         getSeriesPlaybackPositions: jest.fn().mockResolvedValue([]),
         /** The catalog's rows of a series: none read unless a test says so. */
         seriesRowsKnown: jest.fn(),
@@ -219,6 +220,7 @@ export async function configureSerialDetailsTestBed(
                     toggleFavorite: jest.fn(),
                     constructEpisodeStreamUrl: stubs.constructEpisodeStreamUrl,
                     addRecentItem: stubs.addRecentItem,
+                    showEpisodePosition: stubs.showEpisodePosition,
                     backfillContentMetadata: jest.fn(),
                     loadAllPositions: stubs.loadAllPositions,
                     seriesRowsKnown: stubs.seriesRowsKnown,

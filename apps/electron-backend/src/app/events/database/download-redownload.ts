@@ -10,12 +10,14 @@ import { basename, dirname } from 'node:path';
 import { getDatabase } from '../../database/connection';
 import * as schema from '../../database/schema';
 import { assertRemoteUrlAllowed } from '../url-safety';
+import { askDiskOfDownload } from './download-disk-asleep';
 import { isAvailableDownloadFile } from './download-file-availability';
 import { removePartialDownloadFile } from './download-file-path';
 import { resolveStoredDownloadHeaders } from './download-request-headers';
 import { assertDownloadMediaFile } from './download-media-file';
 import { enqueueDownload } from './download-runtime';
 import { NEXT_QUEUE_POSITION } from './download-queue-order';
+import { hasNoChanges } from './download-task';
 
 export interface RedownloadMissingResult {
     error?: string;
@@ -32,19 +34,11 @@ function isWritableDirectory(directory: string): boolean {
     }
 }
 
-function hasNoChanges(result: unknown): boolean {
-    return (
-        typeof result === 'object' &&
-        result !== null &&
-        'changes' in result &&
-        (result as { changes: number }).changes === 0
-    );
-}
-
 export async function redownloadMissingRequest(
     downloadId: number
 ): Promise<RedownloadMissingResult> {
     const db = await getDatabase();
+    await askDiskOfDownload(db, downloadId);
     const rows = await db
         .select()
         .from(schema.downloads)

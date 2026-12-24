@@ -497,7 +497,7 @@ all, and none inside the hero.
        `globalFavoritesLoaded()` AND `continueWatchingSettled()`
        (`connectDashboardTmdbRails` in `rails/dashboard-tmdb-rails.ts`) so
        the batched title match never competes
-       for the worker at startup: one match runs a ranked FTS query per
+       for the worker at startup: one match runs an FTS query per
        title and a common single word holds the worker for seconds on a
        large catalog; issued before the playback positions, it queued them
        behind it and kept the Continue Watching and hero skeletons up for
