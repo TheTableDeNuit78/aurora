@@ -1,261 +1,20 @@
 {
- "source": "13b22188bf8690e5f239755f90bc8629ebbf3908",
+ "source": "103827d27d37d590839aae38c5c9348d54c4b426",
  "lots": [
   "commit",
-  "lot-tel-liste.json",
-  "tel-liste-e2e.json"
+  "tel-liste-deux.json"
  ],
- "base": "1d6059a052e757b8e5e09d5f9b8dadc50f90e5b0",
+ "base": "e9807074e5347af97652c5a941ba3f2038f1a715",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [
-    "direct-sans-liste.png",
-    "direct-liste-arrivee.png",
-    "films-sans-liste.png",
-    "films-liste-arrivee.png",
-    "series-fournisseur-revenu.png"
-   ],
-   "machine": 1
-  }
- ],
- "fausses": [
-  {
-   "id": "tel-liste-2-ecran",
-   "e2e": "apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [
-    "direct-liste-arrivee.png"
-   ],
-   "machine": 2,
-   "nom": "l’erreur reste, la liste du PC arrivée",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts",
-    "de": 335,
-    "a": 350
-   }
-  },
-  {
-   "id": "tel-liste-7-ecran",
-   "e2e": "apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [
-    "series-fournisseur-revenu.png"
-   ],
-   "machine": 3,
-   "nom": "Séries vide, le fournisseur revenu",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts",
-    "de": 372,
-    "a": 393
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-categories.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-match.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-cold-vod-favorite.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-availability.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-identity.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-favorite-actions.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-pc-categories.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-saved-catalog.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content-live-read-ahead.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.completion.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.connectivity-guard.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.disabled-scope.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.favorites.spec.ts",
    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.leaving.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.import-lifecycle.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.selection.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-content-gate.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts",
-   "libs/services/src/lib/xtream-open-catalogs.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "tel-liste-1",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts"
-    ],
-    "tombe": "nothing came: the PC asked, the provider left alone",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-2",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts"
-    ],
-    "tombe": "reads the catalogs followed at each pass, and stops with the app",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-3",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts"
-    ],
-    "tombe": "Direct shown from the PC's list, Films still without its own: tried once it comes, never for another",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-4",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts"
-    ],
-    "tombe": "Direct shown from the PC's list, Films still without its own: tried once it comes, never for another",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-5",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-saved-catalog.spec.ts"
-    ],
-    "tombe": "the PC has no catalog of the type: nothing saved, and the provider is not asked",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-6",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
-    ],
-    "tombe": "looks again for the lists not found, the provider still out of reach",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-7",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
-    ],
-    "tombe": "loads the sections never read once the provider answers, beside the one shown",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-8",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
-    ],
-    "tombe": "loads the sections never read once the provider answers, beside the one shown",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-9",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
-    ],
-    "tombe": "beside saved lists, asks the provider, then loads what is missing",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-10",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
-    ],
-    "tombe": "beside saved lists, asks the provider, then loads what is missing",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-11",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts"
-    ],
-    "tombe": "announces checking, prevents duplicate requests and removes the strip on recovery",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-12",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts"
-    ],
-    "tombe": "answers for the account asked about, not for one opened since",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-13",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts"
-    ],
-    "tombe": "Films open, Direct's list alone on the PC: the error stays, never an empty page",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-14",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts"
-    ],
-    "tombe": "the search shows what came, reads it once, and takes the list that comes later",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-15",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts"
-    ],
-    "tombe": "the search shows what came, reads it once, and takes the list that comes later",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-16",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts"
-    ],
-    "tombe": "the search shows what came, reads it once, and takes the list that comes later",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-17",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts"
-    ],
-    "tombe": "the search shows what came, reads it once, and takes the list that comes later",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-18",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts"
-    ],
-    "tombe": "idea 111: an account imported again fills the page open first",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-19",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts"
-    ],
-    "tombe": "waits for an active catalog edit before resetting the route and uses the latest section",
-    "dit": ""
-   },
-   {
-    "id": "tel-liste-20",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts"
-    ],
-    "tombe": "a page that reads every list",
-    "dit": ""
-   }
-  ],
+  "fausses": [],
   "formes": [
    "apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts",
@@ -263,6 +22,7 @@
    "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-saved-catalog.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec-helpers.ts",
    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",

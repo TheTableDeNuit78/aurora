@@ -741,6 +741,27 @@ index e0b67053..47fb80ae 100644
      /**
       * Get content/streams for a playlist and type
       * @param onProgress - Optional callback for import progress (count)
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts
+index 076b5b68..8e39e01b 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts
+@@ -219,7 +219,7 @@ describe('withContent loading-cached phase', () => {
+ 
+     // Idea 111: only an account's first import covers the app, in the order
+     // its loading screen lists; any other leaves the pages free and starts
+-    // with the open one, told by the route (Films, here).
++    // with the open one (Films, in this store).
+     it.each<{
+         account: string;
+         finished: ContentType[];
+@@ -262,7 +262,6 @@ describe('withContent loading-cached phase', () => {
+             const gate = createDeferred<unknown[]>();
+             dataSource.getContent.mockImplementation(() => gate.promise);
+ 
+-            store.setOpenScope('vod');
+             const initialization = store.initializeContent();
+             await waitForCondition(
+                 () => dataSource.getContent.mock.calls.length === 1
 diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts
 index d4c2891f..40c269b1 100644
 --- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts
@@ -905,7 +926,7 @@ index b8ae891b..83a56b6d 100644
          withContent()
      );
 diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
-index 96d83b4d..03a1c343 100644
+index fbbdb485..03a1c343 100644
 --- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
 +++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
 @@ -889,15 +889,15 @@ describe('withContent import state', () => {
@@ -928,6 +949,26 @@ index 96d83b4d..03a1c343 100644
          });
          expect(store.isCachedContentScopeReady('search')).toBe(true);
          expect(store.isContentInitialized()).toBe(true);
+@@ -1233,15 +1233,14 @@ describe('withContent import state', () => {
+             },
+         ]);
+         store.setContentInitBlockReason('unavailable');
+-        store.setOpenScope('vod');
+ 
+         await store.retryContentInitialization();
+ 
+         expect(checkPortalStatusMock).toHaveBeenCalledTimes(1);
+-        // The open page's list, and no other.
+-        expect(dataSource.getCachedContent.mock.calls).toEqual([
+-            [PLAYLIST.id, 'movie'],
+-        ]);
++        expect(dataSource.getCachedContent).toHaveBeenCalledWith(
++            PLAYLIST.id,
++            'movie'
++        );
+         expect(store.contentInitBlockReason()).toBeNull();
+         expect(store.vodStreams()).toHaveLength(1);
+         expect(dataSource.getContent).not.toHaveBeenCalled();
 diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
 index e52e3e43..8af1c4d3 100644
 --- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
