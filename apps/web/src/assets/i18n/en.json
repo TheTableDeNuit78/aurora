@@ -828,6 +828,7 @@
             "ASPECT_FILLED": "Filled",
             "ASPECT_ENLARGED": "Enlarged",
             "ASPECT_STRETCHED": "Stretched",
+            "ASPECT_NO_BARS": "No black bars",
             "ENTER_PICTURE_IN_PICTURE": "Enter picture-in-picture",
             "EXIT_PICTURE_IN_PICTURE": "Exit picture-in-picture",
             "ENTER_FULLSCREEN": "Enter fullscreen",

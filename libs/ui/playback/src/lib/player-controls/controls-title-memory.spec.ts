@@ -390,6 +390,28 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
             expect(player(store, FILM, FILLED).calls).toEqual([]);
         });
 
+        // Idea 3 (Hugo, 22 Dec 2026 at 17:40).
+        it('gives a film back the bars measured in it, filled where the browser cannot', () => {
+            const store = memoryStore();
+            player(store)
+                .memory.controller()
+                .commands.setAspectRatio('zoom:12.81:0.00');
+            expect(store.all.get(FILM)?.aspect).toBe('zoom:12.81:0.00');
+            expect(player(store).calls).toEqual(['aspect cover']);
+
+            const { state, key, calls } = player(store, null);
+            state.update((current) => ({
+                ...current,
+                aspectPresets: [
+                    ...current.aspectPresets,
+                    { value: 'zoom', label: 'Enlarged' },
+                ],
+            }));
+            key.set(FILM);
+            TestBed.tick();
+            expect(calls).toEqual(['aspect zoom:12.81:0.00']);
+        });
+
         it('fills the picture where the browser cannot enlarge it', () => {
             const { calls } = player(memoryStore(), FILM, { format: 'zoom' });
             expect(calls).toEqual(['aspect cover']);

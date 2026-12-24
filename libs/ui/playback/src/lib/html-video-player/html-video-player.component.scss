@@ -44,7 +44,7 @@
 
 // Without the bars drawn inside the file.
 #video-player[data-picture-format='zoom'] {
-    object-view-box: inset(var(--picture-cut, 0%) 0);
+    object-view-box: inset(var(--picture-cut, 0%) var(--picture-sides, 0%));
 }
 
 #video-player[data-picture-format='fill'],

@@ -129,6 +129,7 @@ import {
 } from '@iptvnator/playback/util';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import { askPlaceAhead } from '../account-full/ask-place-ahead';
+import { keepSelectionThroughAside } from './live-page-return';
 import { XtreamStreamFailoverService } from './xtream-stream-failover.service';
 import { LiveStartSlowNotice } from './live-start-slow-notice';
 import { injectLiveSessionFailures } from './live-session-failures';
@@ -758,6 +759,11 @@ export class LiveStreamLayoutComponent
             playArchive: (program, item, channels) => {
                 void this.playCatchup(program, item, channels);
             },
+        });
+        // Back from Films by the mini: the store's selection is Direct's again.
+        keepSelectionThroughAside({
+            host: this.hostElement.nativeElement,
+            playing: this.guideChannel,
         });
         effect(() =>
             this.guideSource.setPlayback(

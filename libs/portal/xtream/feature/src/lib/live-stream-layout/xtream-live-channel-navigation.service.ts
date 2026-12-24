@@ -225,18 +225,20 @@ export class XtreamLiveChannelNavigationService {
     private navigationGeneration = 0;
 
     constructor() {
-        let previousOwner = this.owner();
         effect(() => {
             const owner = this.owner();
-            if (owner !== previousOwner) {
-                previousOwner = owner;
-                untracked(() => {
-                    this.queue.clear();
-                    this.playing.set(null);
-                    this.pendingReveal.set(null);
-                    this.requestSequence++;
-                });
-            }
+            // No owner: Films or Series is open, and the page waits aside with
+            // its player. It finds its queue again; meanwhile nobody reads it
+            // (`items` asks for its owner). Judged on the account the queue
+            // was captured for: one captured just before this runs is kept.
+            untracked(() => {
+                const queued = this.playing()?.owner;
+                if (!owner || !queued || queued === owner) return;
+                this.queue.clear();
+                this.playing.set(null);
+                this.pendingReveal.set(null);
+                this.requestSequence++;
+            });
         });
         this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
             if (event instanceof NavigationStart) {

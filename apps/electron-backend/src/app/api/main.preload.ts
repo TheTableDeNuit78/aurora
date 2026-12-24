@@ -42,6 +42,7 @@ import {
     WINDOW_FOCUS_APP,
     WINDOW_MINI_FLOAT_ON_TOP,
     WINDOW_MINI_FLOAT_POINTER,
+    WINDOW_PHOTOGRAPH_PICTURE,
     WINDOW_SET_NATIVE_THEME,
     FIREBASE_BACKUP_CONNECT,
     FIREBASE_BACKUP_DISCONNECT,
@@ -80,6 +81,7 @@ import type {
     ElectronBridgeEpgProgress,
     ElectronBridgePlaybackPositionInput,
     ElectronBridgePlaylistInput,
+    ElectronBridgePicturePlace,
     ElectronBridgePlaylistOpenRequest,
     ElectronBridgePlaylistUpsertInput,
     ElectronBridgeTrustOptions,
@@ -524,6 +526,9 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.on(WINDOW_MINI_FLOAT_POINTER, handler);
         return () => ipcRenderer.off(WINDOW_MINI_FLOAT_POINTER, handler);
     },
+    // Idea 3 — the picture that shows, for the black bars of its film.
+    photographPicture: (place: ElectronBridgePicturePlace) =>
+        ipcRenderer.invoke(WINDOW_PHOTOGRAPH_PICTURE, place),
     toggleFullScreenWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_FULLSCREEN),
     databaseCheckRunning: () => ipcRenderer.invoke(DATABASE_CHECK_RUNNING),
     whenGameOver: () => ipcRenderer.invoke(GAME_WHEN_OVER),

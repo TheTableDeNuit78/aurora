@@ -351,7 +351,7 @@ describe('XtreamLiveChannelNavigationService', () => {
         expect(service.remoteChannels()).toEqual([first]);
     });
 
-    it('invalidates a queue when its source or content type changes', () => {
+    it('invalidates a queue when its source changes, and keeps it through Films, unread there', () => {
         service.capture(first);
         currentPlaylist.set({ id: 'source-2' });
         expect(service.remoteChannels()).toEqual([]);
@@ -359,9 +359,26 @@ describe('XtreamLiveChannelNavigationService', () => {
         currentPlaylist.set({ id: 'source-1' });
         expect(service.remoteChannels()).toEqual([]);
         service.capture(first);
-        selectedContentType.set('vod');
-        TestBed.flushEffects();
+        const queue = service.remoteChannels();
+        expect(queue).toContain(first);
+        const films = () => {
+            selectedContentType.set('vod');
+            TestBed.flushEffects();
+            expect(service.remoteChannels()).toEqual([]);
+            expect(service.activeItem()).toBeNull();
+        };
+        films();
         selectedContentType.set('live');
+        TestBed.flushEffects();
+        expect(service.remoteChannels()).toEqual(queue);
+        expect(service.activeItem()).toBe(first);
+
+        // Another account chosen from Films: its own channels, its own queue.
+        films();
+        currentPlaylist.set({ id: 'source-2' });
+        selectedContentType.set('live');
+        TestBed.flushEffects();
+        currentPlaylist.set({ id: 'source-1' });
         expect(service.remoteChannels()).toEqual([]);
         expect(service.activeItem()).toBeNull();
     });
