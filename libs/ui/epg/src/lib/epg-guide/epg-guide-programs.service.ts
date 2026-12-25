@@ -73,7 +73,7 @@ export class EpgGuideProgramsService {
     private visibleRows = new Set<string>();
     /** The guide is closed and kept built: nothing is asked for it. */
     private isResting = false;
-    private readonly knownReading = new EpgGuideKnownReading(
+    readonly knownReading = new EpgGuideKnownReading(
         (id) => this.visibleRows.has(id) && this.statusFor(id) === 'loading'
     );
     /** Last channel reference seen by the constructor effect (see below). */
@@ -253,7 +253,7 @@ export class EpgGuideProgramsService {
     ): void {
         const read = this.source.readKnownPrograms?.bind(this.source);
         if (!read) return;
-        void this.knownReading.ask(
+        this.knownReading.ask(
             channels,
             (rows) => read(rows, range),
             (rows) => this.showRead(rows, range)

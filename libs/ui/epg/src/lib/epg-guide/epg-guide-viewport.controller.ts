@@ -42,7 +42,11 @@ export interface EpgGuideViewportHost extends EpgGuideLaneHost {
     /** The time it opens on (now, or that programme's), on the track; null
      * when the day shown is another. */
     openingLeftPx(): number | null;
-    ensureLoaded(channels: readonly EpgGuideChannel[]): void;
+    /** Asked for the rows drawn, and told where the list scrolled. */
+    readonly programs: {
+        ensureLoaded(channels: readonly EpgGuideChannel[]): void;
+        readonly knownReading: { moved(top: number): void };
+    };
     /** Reports the visible lane right of the channel column (C65 A (1)). */
     setLaneWidth(px: number): void;
     /** Whether the rows around those on screen are drawn too. */
@@ -261,6 +265,7 @@ export class EpgGuideViewportController {
                 if (this.arriving || this.away) return;
                 this.placed = true;
                 this.slide.scrolled(element.scrollLeft);
+                this.host.programs.knownReading.moved(element.scrollTop);
             });
         this.slide.watch(element, destroyRef);
         this.reportLaneWidth(element);
@@ -348,7 +353,7 @@ export class EpgGuideViewportController {
         };
         const start = Math.max(0, range.start - EPG_GUIDE_ROW_BUFFER);
         const end = Math.min(rows.length, range.end + EPG_GUIDE_ROW_BUFFER);
-        this.host.ensureLoaded(this.onScreenFirst(rows, start, end));
+        this.host.programs.ensureLoaded(this.onScreenFirst(rows, start, end));
     }
 
     /**

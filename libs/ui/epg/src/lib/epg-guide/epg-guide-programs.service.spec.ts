@@ -723,22 +723,28 @@ describe('EpgGuideProgramsService', () => {
                 ['idle', []],
             ]);
 
-            // 5-GUIDE-DEFILE-LIGNES-DU-PC-ATTENDENT-F5: scrolled, the same.
-            // The first row in is read at once; then nothing at each step of
-            // the wheel, but once it stops, and of the rows there alone.
-            await jest.advanceTimersByTimeAsync(100);
+            // 5-GUIDE-DEFILE-LIGNES-DU-PC-ATTENDENT-F5: a jump, one step, and
+            // what the host has of its rows is read at once.
+            const { knownReading } = service;
+            knownReading.moved(50);
             service.ensureLoaded(at(0, 4));
+            // Soon after it another one, the wheel: nothing on the way, not
+            // even once that reading is over.
+            await jest.advanceTimersByTimeAsync(99);
+            knownReading.moved(100);
+            service.ensureLoaded(at(3, 5));
             await finish[1]();
             expect(shown()[3]).toEqual(['loaded', [programFor('h')]]);
-            service.ensureLoaded(at(3, 5));
             await jest.advanceTimersByTimeAsync(99);
+            knownReading.moved(150);
             service.ensureLoaded(at(5, 7));
+            // Sideways is no step. Still again: the rows there alone.
             await jest.advanceTimersByTimeAsync(99);
+            knownReading.moved(150);
             expect(readKnownPrograms).toHaveBeenCalledTimes(2);
             await jest.advanceTimersByTimeAsync(1);
             // One reading at a time: a row that comes meanwhile waits for it.
             service.ensureLoaded(at(4, 7));
-            await jest.advanceTimersByTimeAsync(100);
             expect(readKnownPrograms).toHaveBeenCalledTimes(3);
             await finish[2]();
             await finish[3]();

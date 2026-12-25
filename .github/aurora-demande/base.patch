@@ -194,7 +194,7 @@ index e4b56055b..42e6e68d1 100644
              channels: EpgGuideWindow['channels'],
              window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts
-index 12f52f088..1858cbd29 100644
+index c1158f2cd..1858cbd29 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts
 @@ -695,11 +695,11 @@ describe('EpgGuideProgramsService', () => {
@@ -212,7 +212,7 @@ index 12f52f088..1858cbd29 100644
                              resolve();
                              return flush();
                          })
-@@ -708,62 +708,37 @@ describe('EpgGuideProgramsService', () => {
+@@ -708,68 +708,37 @@ describe('EpgGuideProgramsService', () => {
              Object.assign(source, { readKnownPrograms });
              const answer = { ...programFor('f'), title: 'Answered first' };
              served.set('f', [answer]);
@@ -235,22 +235,28 @@ index 12f52f088..1858cbd29 100644
                  ['idle', []],
              ]);
 -
--            // 5-GUIDE-DEFILE-LIGNES-DU-PC-ATTENDENT-F5: scrolled, the same.
--            // The first row in is read at once; then nothing at each step of
--            // the wheel, but once it stops, and of the rows there alone.
--            await jest.advanceTimersByTimeAsync(100);
+-            // 5-GUIDE-DEFILE-LIGNES-DU-PC-ATTENDENT-F5: a jump, one step, and
+-            // what the host has of its rows is read at once.
+-            const { knownReading } = service;
+-            knownReading.moved(50);
 -            service.ensureLoaded(at(0, 4));
+-            // Soon after it another one, the wheel: nothing on the way, not
+-            // even once that reading is over.
+-            await jest.advanceTimersByTimeAsync(99);
+-            knownReading.moved(100);
+-            service.ensureLoaded(at(3, 5));
 -            await finish[1]();
 -            expect(shown()[3]).toEqual(['loaded', [programFor('h')]]);
--            service.ensureLoaded(at(3, 5));
 -            await jest.advanceTimersByTimeAsync(99);
+-            knownReading.moved(150);
 -            service.ensureLoaded(at(5, 7));
+-            // Sideways is no step. Still again: the rows there alone.
 -            await jest.advanceTimersByTimeAsync(99);
+-            knownReading.moved(150);
 -            expect(readKnownPrograms).toHaveBeenCalledTimes(2);
 -            await jest.advanceTimersByTimeAsync(1);
 -            // One reading at a time: a row that comes meanwhile waits for it.
 -            service.ensureLoaded(at(4, 7));
--            await jest.advanceTimersByTimeAsync(100);
 -            expect(readKnownPrograms).toHaveBeenCalledTimes(3);
 -            await finish[2]();
 -            await finish[3]();
@@ -288,7 +294,7 @@ index 12f52f088..1858cbd29 100644
          } finally {
              jest.useRealTimers();
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
-index 760dc4fb3..a38d2ba8b 100644
+index 82af3346f..a38d2ba8b 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
 @@ -15,7 +15,6 @@ import {
@@ -303,7 +309,7 @@ index 760dc4fb3..a38d2ba8b 100644
      private visibleRows = new Set<string>();
      /** The guide is closed and kept built: nothing is asked for it. */
      private isResting = false;
--    private readonly knownReading = new EpgGuideKnownReading(
+-    readonly knownReading = new EpgGuideKnownReading(
 -        (id) => this.visibleRows.has(id) && this.statusFor(id) === 'loading'
 -    );
 +    /** Every row was just emptied: another list, another day. */
@@ -348,7 +354,7 @@ index 760dc4fb3..a38d2ba8b 100644
 -    ): void {
 -        const read = this.source.readKnownPrograms?.bind(this.source);
 -        if (!read) return;
--        void this.knownReading.ask(
+-        this.knownReading.ask(
 -            channels,
 -            (rows) => read(rows, range),
 -            (rows) => this.showRead(rows, range)
@@ -382,3 +388,101 @@ index 760dc4fb3..a38d2ba8b 100644
          this.cancelCoverageRequest();
          this.coverageStatus.set('idle');
          this.rows.reset(this.source.channels());
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
+index a8e0afe10..3fa0b60b5 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
+@@ -61,7 +61,6 @@ interface Harness {
+     destroy: () => void;
+     destroyRef: DestroyRef;
+     ensureLoaded: jest.Mock;
+-    moved: jest.Mock;
+     setScrollLeft: jest.Mock;
+     setLaneWidth: jest.Mock;
+     drawNearRows: jest.Mock;
+@@ -111,7 +110,6 @@ function harness(rowCount = 100): Harness {
+         checkViewportSize,
+     } as unknown as CdkVirtualScrollViewport;
+     const ensureLoaded = jest.fn();
+-    const moved = jest.fn();
+     const setScrollLeft = jest.fn();
+     const setLaneWidth = jest.fn();
+     const drawNearRows = jest.fn();
+@@ -127,7 +125,7 @@ function harness(rowCount = 100): Harness {
+         activeRow: () => 40,
+         arrivalRow: () => -1,
+         openingLeftPx: () => null,
+-        programs: { ensureLoaded, knownReading: { moved } },
++        ensureLoaded,
+         setScrollLeft,
+         setLaneWidth,
+         drawNearRows,
+@@ -143,7 +141,6 @@ function harness(rowCount = 100): Harness {
+         destroy: () => destroyHandlers.forEach((handler) => handler()),
+         destroyRef,
+         ensureLoaded,
+-        moved,
+         setScrollLeft,
+         setLaneWidth,
+         drawNearRows,
+@@ -385,13 +382,9 @@ describe('EpgGuideViewportController', () => {
+         test.controller.watch(test.viewport, test.destroyRef);
+ 
+         test.element.scrollLeft = 640;
+-        test.element.scrollTop = 120;
+         test.scrolled$.next(new Event('scroll'));
+ 
+         expect(test.setScrollLeft).toHaveBeenCalledWith(640, true);
+-        // 5-GUIDE-DEFILE-LIGNES-DU-PC-ATTENDENT-F5: what this PC has of its
+-        // rows is read at once after a jump, once it is still for the wheel.
+-        expect(test.moved.mock.calls).toEqual([[120]]);
+     });
+ 
+     // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: said to slide, the lane leaves the words
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+index 04a3ecb18..d63823ee5 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+@@ -42,11 +42,7 @@ export interface EpgGuideViewportHost extends EpgGuideLaneHost {
+     /** The time it opens on (now, or that programme's), on the track; null
+      * when the day shown is another. */
+     openingLeftPx(): number | null;
+-    /** Asked for the rows drawn, and told where the list scrolled. */
+-    readonly programs: {
+-        ensureLoaded(channels: readonly EpgGuideChannel[]): void;
+-        readonly knownReading: { moved(top: number): void };
+-    };
++    ensureLoaded(channels: readonly EpgGuideChannel[]): void;
+     /** Reports the visible lane right of the channel column (C65 A (1)). */
+     setLaneWidth(px: number): void;
+     /** Whether the rows around those on screen are drawn too. */
+@@ -265,7 +261,6 @@ export class EpgGuideViewportController {
+                 if (this.arriving || this.away) return;
+                 this.placed = true;
+                 this.slide.scrolled(element.scrollLeft);
+-                this.host.programs.knownReading.moved(element.scrollTop);
+             });
+         this.slide.watch(element, destroyRef);
+         this.reportLaneWidth(element);
+@@ -353,7 +348,7 @@ export class EpgGuideViewportController {
+         };
+         const start = Math.max(0, range.start - EPG_GUIDE_ROW_BUFFER);
+         const end = Math.min(rows.length, range.end + EPG_GUIDE_ROW_BUFFER);
+-        this.host.programs.ensureLoaded(this.onScreenFirst(rows, start, end));
++        this.host.ensureLoaded(this.onScreenFirst(rows, start, end));
+     }
+ 
+     /**
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+index beccc04a1..f75cbafed 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+@@ -209,7 +209,7 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
+         activeRow: () => this.activeRowIndex(),
+         arrivalRow: () => this.dialogs.rowOf(this.arrival()),
+         openingLeftPx: () => this.openingLeftPx(),
+-        programs: this.programsService,
++        ensureLoaded: (channels) => this.programsService.ensureLoaded(channels),
+         setScrollLeft: (left, sliding) => this.view.putLane(left, sliding),
+         setLaneWidth: (px) =>
+             this.changeZoom(() => this.view.laneWidthPx.set(px)),

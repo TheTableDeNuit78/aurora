@@ -61,6 +61,7 @@ interface Harness {
     destroy: () => void;
     destroyRef: DestroyRef;
     ensureLoaded: jest.Mock;
+    moved: jest.Mock;
     setScrollLeft: jest.Mock;
     setLaneWidth: jest.Mock;
     drawNearRows: jest.Mock;
@@ -110,6 +111,7 @@ function harness(rowCount = 100): Harness {
         checkViewportSize,
     } as unknown as CdkVirtualScrollViewport;
     const ensureLoaded = jest.fn();
+    const moved = jest.fn();
     const setScrollLeft = jest.fn();
     const setLaneWidth = jest.fn();
     const drawNearRows = jest.fn();
@@ -125,7 +127,7 @@ function harness(rowCount = 100): Harness {
         activeRow: () => 40,
         arrivalRow: () => -1,
         openingLeftPx: () => null,
-        ensureLoaded,
+        programs: { ensureLoaded, knownReading: { moved } },
         setScrollLeft,
         setLaneWidth,
         drawNearRows,
@@ -141,6 +143,7 @@ function harness(rowCount = 100): Harness {
         destroy: () => destroyHandlers.forEach((handler) => handler()),
         destroyRef,
         ensureLoaded,
+        moved,
         setScrollLeft,
         setLaneWidth,
         drawNearRows,
@@ -382,9 +385,13 @@ describe('EpgGuideViewportController', () => {
         test.controller.watch(test.viewport, test.destroyRef);
 
         test.element.scrollLeft = 640;
+        test.element.scrollTop = 120;
         test.scrolled$.next(new Event('scroll'));
 
         expect(test.setScrollLeft).toHaveBeenCalledWith(640, true);
+        // 5-GUIDE-DEFILE-LIGNES-DU-PC-ATTENDENT-F5: what this PC has of its
+        // rows is read at once after a jump, once it is still for the wheel.
+        expect(test.moved.mock.calls).toEqual([[120]]);
     });
 
     // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: said to slide, the lane leaves the words

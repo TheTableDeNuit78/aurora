@@ -1,55 +1,71 @@
 {
- "source": "7dd818551bb489eea524bb7f3233cb48d87567ad",
+ "source": "5855c24d4a2dd257553949843dd4236b09f25f6d",
  "lots": [
   "commit",
   "epg-guide-programs.service.spec.ts",
-  "xtream-guide-schedule-cache.spec.ts",
-  "guide-lent-mesure.json"
+  "guide-v3-mesure.json"
  ],
- "base": "9f52c6a129c37fc3b910d8871369f42cd94f7bf0",
+ "base": "0fc06917e36f5dff4e5c8901b930e80b858071b1",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f5-guide-lent-a.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f5-guide-saut-a.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "guide.png"
+    "saut.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f5-guide-saut-b.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "saut.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f5-guide-saut-c.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "saut.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f5-guide-lent-a.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "lent.png"
    ]
   },
   {
    "e2e": "apps/electron-backend-e2e/src/f5-guide-lent-b.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 2,
+   "machine": 5,
    "images": [
-    "guide.png"
+    "lent.png"
    ]
   },
   {
    "e2e": "apps/electron-backend-e2e/src/f5-guide-lent-c.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 3,
+   "machine": 6,
    "images": [
-    "guide.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-guide-lent-d.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "guide.png"
+    "lent.png"
    ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
    "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts"
   ],
   "fausses": [],
@@ -57,8 +73,10 @@
    "apps/electron-backend-e2e/src/f5-guide-lent-a.e2e.ts",
    "apps/electron-backend-e2e/src/f5-guide-lent-b.e2e.ts",
    "apps/electron-backend-e2e/src/f5-guide-lent-c.e2e.ts",
-   "apps/electron-backend-e2e/src/f5-guide-lent-d.e2e.ts",
-   "apps/electron-backend-e2e/src/f5-guide-lent.support.ts",
+   "apps/electron-backend-e2e/src/f5-guide-saut-a.e2e.ts",
+   "apps/electron-backend-e2e/src/f5-guide-saut-b.e2e.ts",
+   "apps/electron-backend-e2e/src/f5-guide-saut-c.e2e.ts",
+   "apps/electron-backend-e2e/src/f5-guide-saut.support.ts",
    "apps/electron-backend-e2e/src/f8-mesures.support.ts",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts",
@@ -66,7 +84,10 @@
    "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts",
    "libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts",
    "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts"
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts"
   ]
  }
 }

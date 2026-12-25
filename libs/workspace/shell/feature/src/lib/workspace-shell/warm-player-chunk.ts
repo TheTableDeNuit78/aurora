@@ -1,6 +1,7 @@
 import type { Injector } from '@angular/core';
 import { NavigationEnd, type Router } from '@angular/router';
 import { filter, take } from 'rxjs';
+import { BLACK_PICTURE } from './black-picture';
 
 type IdleScheduler = (run: () => void, options: { timeout: number }) => number;
 
@@ -45,24 +46,59 @@ const SILENCE = `data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfA
  * (`audio_service.cc`), and gets a film's picture ready only after its sound
  * (`renderer_impl.cc`): that first film waited for the process. So a silence
  * is loaded at rest and never played: nothing is heard, no device is opened.
- * The PC only: on a phone, the browser plays sound by itself.
  */
 export function warmPlayerSound(
     router: Pick<Router, 'events' | 'navigated'>,
     doc: Document,
     schedule?: (run: () => void) => void
 ): void {
+    const silence = () => doc.createElement('audio');
+    warmMedia(silence, SILENCE, 'canplaythrough', router, schedule);
+}
+
+/**
+ * Its picture the same way: the graphics card's decoder took 27 to 30 ms to
+ * get the first film of a session ready, 9 to 11 for the next one. A black
+ * picture, loaded at rest and never shown, starts it. The card gets it ready
+ * on the thread that draws the startup intro: it waits for `intro`, its end
+ * (`STARTUP_INTRO_FINISHED`, null when none plays), before that rest.
+ */
+export function warmPlayerPicture(
+    router: Pick<Router, 'events' | 'navigated'>,
+    doc: Document,
+    intro: Promise<unknown> | null,
+    schedule: (run: () => void) => void = afterSettling
+): void {
+    const black = () =>
+        Object.assign(doc.createElement('video'), { muted: true });
+    const afterIntro = (run: () => void) => {
+        const rest = () => schedule(run);
+        // An intro that failed never holds it.
+        if (intro) void intro.then(rest, rest);
+        else rest();
+    };
+    warmMedia(black, BLACK_PICTURE, 'loadeddata', router, afterIntro);
+}
+
+/** The PC only: on a phone, the browser plays by itself. */
+function warmMedia(
+    create: () => HTMLMediaElement,
+    src: string,
+    ready: 'canplaythrough' | 'loadeddata',
+    router: Pick<Router, 'events' | 'navigated'>,
+    schedule?: (run: () => void) => void
+): void {
     if (!window.electron) return;
     const load = async () => {
-        const sound = doc.createElement('audio');
-        sound.preload = 'auto';
-        // Ready: the process is there, and stays without this sound.
+        const media = create();
+        media.preload = 'auto';
+        // Ready: what it started is there, and stays without it.
         const drop = () => {
-            sound.removeAttribute('src');
-            sound.load();
+            media.removeAttribute('src');
+            media.load();
         };
-        sound.addEventListener('canplaythrough', drop, { once: true });
-        sound.src = SILENCE;
+        media.addEventListener(ready, drop, { once: true });
+        media.src = src;
     };
     // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).
     warmPlayerChunk(router, load, schedule);

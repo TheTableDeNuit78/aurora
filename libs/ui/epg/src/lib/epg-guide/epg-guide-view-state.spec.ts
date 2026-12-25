@@ -315,14 +315,18 @@ describe('EpgGuideViewState', () => {
         const lane = () => [
             state.scrollLeft(),
             state.restLeft(),
+            state.restEndPx(),
             state.sliding(),
         ];
+        // Its end too, once the lane is measured.
         state.putLane(500);
-        expect(lane()).toEqual([500, 500, false]);
+        expect(lane()).toEqual([500, 500, 0, false]);
+        state.laneWidthPx.set(1000);
+        expect(lane()).toEqual([500, 500, 1500, false]);
         state.putLane(540, true);
-        expect(lane()).toEqual([540, 500, true]);
+        expect(lane()).toEqual([540, 500, 1500, true]);
         state.putLane(620);
-        expect(lane()).toEqual([620, 620, false]);
+        expect(lane()).toEqual([620, 620, 1620, false]);
     });
 
     it('stops its clock when destroyed', () => {

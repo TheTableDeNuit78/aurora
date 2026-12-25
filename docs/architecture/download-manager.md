@@ -194,9 +194,33 @@ available after restart and after the source archive expires.
   retain it (the row keeps `filePath` so a later retry can finish without
   re-downloading); pause and restart recovery keep partials. A retry resumes
   through If-Range when a validator was stored and through overlap
-  verification otherwise.
+  verification otherwise. An answer that does not confirm the validator (the
+  file from its beginning under another one, or a rest of another size) decides
+  nothing: it is closed, and the film is asked again without the validator, so
+  that the overlap is compared (`doubtsResumeValidator`). Two servers of one
+  provider may date the same film differently: it goes on. The film's known size
+  holds until the overlap matched, whatever the answer says of its own. Then a
+  file of another size, or that says none, whose bytes do not match or cannot
+  be compared, never rewrites the `.part` (`refuseAnotherFile`): the row fails
+  with `DOWNLOAD_ANOTHER_FILE` and keeps its bytes, until the right file comes
+  back or the row is removed. Only a bigger file of which the `.part` would hold
+  less than a tenth starts over. A `206` that starts elsewhere than asked, and
+  not at zero, fails the row with its `.part` kept.
   Re-downloading such a failed row from a detail page
-  (`DOWNLOADS_START`) deletes the retained `.part` before the row is reset.
+  (`DOWNLOADS_START`) goes on with its `.part` like Retry, in the folder that
+  holds it (`findBegunFile`). It starts over, the `.part` deleted before the
+  row is reset, only for another file (the end of the address: another version),
+  a canceled row, or a `.part` missing from a folder that is no longer the
+  selected one. When only the account in the address changed, the stored
+  validator is dropped, so the overlap verification judges the file.
+  The button of the film, or of the episode, says « Retry » there, as on the
+  phone, without the size of the whole file.
+- **The address follows the account**
+  The stored address of a film or an episode holds the server, the user name and
+  the password. Saving another one for the account (`DB_UPDATE_PLAYLIST`) moves
+  the addresses that begin with the former account (`moveDownloadAddresses`), so
+  that Retry, Resume and missing-file recovery ask the new one. A file served
+  from elsewhere, by a direct source or a backup server, keeps its address.
 - **Derived file readiness and recovery**
   `DOWNLOADS_GET_LIST` and `DOWNLOADS_GET` inspect completed destinations on
   every read. Only regular, non-symbolic-link files are reported as available;
