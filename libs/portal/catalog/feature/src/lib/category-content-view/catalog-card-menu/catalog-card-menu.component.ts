@@ -14,22 +14,17 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenu, MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import type { GridCardMenuRequest } from '@iptvnator/portal/shared/ui';
+import { TranslatePipe } from '@ngx-translate/core';
+import {
+    type GridCardMenuRequest,
+    injectHiddenTitleToast,
+} from '@iptvnator/portal/shared/ui';
 import type {
     PortalCatalogCardActions,
     PortalCatalogGridFavorites,
     PortalCatalogHiddenTitles,
     PortalCatalogTitleLists,
 } from '@iptvnator/portal/shared/util';
-import {
-    CatalogHiddenToastComponent,
-    type CatalogHiddenToastData,
-} from './catalog-hidden-toast.component';
-
-/** How long « Annuler » stays: the old toast's 6 000 ms. */
-export const HIDDEN_TITLE_UNDO_MS = 6000;
 
 /**
  * C86 A (Hugo, 19 Nov 2026 at 17:50): the old menu's margins, kept on this
@@ -200,8 +195,7 @@ export class CatalogCardMenuComponent {
     protected readonly item = signal<Record<string, unknown> | null>(null);
     private readonly trigger = viewChild.required(MatMenuTrigger);
     private readonly menu = viewChild.required(MatMenu);
-    private readonly snackBar = inject(MatSnackBar);
-    private readonly translate = inject(TranslateService);
+    private readonly toast = injectHiddenTitleToast();
     private readonly changeDetector = inject(ChangeDetectorRef);
     private readonly injector = inject(Injector);
     private readonly document = inject(DOCUMENT);
@@ -312,23 +306,6 @@ export class CatalogCardMenuComponent {
         const card = this.item();
         const title = hidden && card ? hidden.hide(card) : null;
         if (!hidden || !title) return;
-        // « Masqué », the name, then where the list is: « Réglages ▸ Général… »
-        // (the old toast said « Réseau », stale there: its list was in
-        // Catalogue).
-        const data: CatalogHiddenToastData = {
-            message: this.translate.instant('WORKSPACE.CARD_MENU.HIDDEN'),
-            name: title.name,
-            hint: this.translate.instant('WORKSPACE.CARD_MENU.HIDDEN_HINT'),
-            undoLabel: this.translate.instant('PORTALS.MULTI_SOURCE.UNDO'),
-            closeLabel: this.translate.instant('CLOSE'),
-        };
-        this.snackBar
-            .openFromComponent(CatalogHiddenToastComponent, {
-                data,
-                duration: HIDDEN_TITLE_UNDO_MS,
-                panelClass: ['app-toast', 'app-toast--success'],
-            })
-            .onAction()
-            .subscribe(() => hidden.unhide(title));
+        this.toast(title.name, () => hidden.unhide(title));
     }
 }
