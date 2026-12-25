@@ -13,6 +13,7 @@ import {
     computed,
     effect,
     inject,
+    Injector,
     input,
     OnDestroy,
     output,
@@ -56,6 +57,7 @@ import {
 import { EpgQueueService } from '@iptvnator/portal/xtream/data-access';
 import {
     FavoritesService,
+    XtreamFullEpgService,
     XtreamSeenFavorites,
 } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -88,6 +90,7 @@ import {
     injectListedChannels,
     placeListByChannel,
 } from './portal-channels-list-place';
+import { onRowAboutToOpen } from './row-about-to-open';
 import { ThisPcGuide } from './this-pc-guide';
 import { XtreamFavoriteMarksService } from './xtream-favorite-marks.service';
 import {
@@ -170,6 +173,7 @@ export class PortalChannelsListComponent implements OnDestroy {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly dialog = inject(MatDialog);
+    private readonly injector = inject(Injector);
 
     readonly channelContextMenu = viewChild.required(
         ChannelContextMenuComponent
@@ -344,9 +348,13 @@ export class PortalChannelsListComponent implements OnDestroy {
             viewport: this.viewport,
             pane: this.pane,
             channels: this.filteredChannels,
+            category: computed(() => this.listed().category),
             revealRequest: this.revealRequest,
             rowHeight: () => this.channelItemSize,
         });
+        onRowAboutToOpen(this.viewport, this.filteredChannels, (channel) =>
+            this.readGuideAhead(channel)
+        );
 
         effect(() => {
             if (!this.supportsProviderEpg) {
@@ -748,6 +756,16 @@ export class PortalChannelsListComponent implements OnDestroy {
                 // of the username and password.
                 this.logger.warn('EPG enqueue failed', error);
             });
+    }
+
+    /** What this PC has of its programmes, for the click that opens it. */
+    private readGuideAhead(channel: XtreamChannelListItem): void {
+        const { id } = this.xtreamStore.currentPlaylist() ?? {};
+        if (!id || !this.supportsProviderEpg) return;
+        const { streamId, epgChannelId } = this.epgEntryFor(channel, id);
+        void this.injector
+            .get(XtreamFullEpgService)
+            .readAhead(id, streamId, epgChannelId);
     }
 
     /** Idea 44: a version without a guide asks for its sister's. */

@@ -15,8 +15,3 @@ export const isDashStreamUrl = (url: string | undefined): boolean =>
 export const isDashChannel = (
     channel: Pick<Channel, 'url'> | null | undefined
 ): boolean => isDashStreamUrl(channel?.url);
-
-export function fausseDeLaHuit(): number {
-    var un = 1;
-    return un;
-}

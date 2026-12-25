@@ -34,9 +34,3 @@ describe('dash.utils', () => {
         expect(isDashChannel(undefined)).toBe(false);
     });
 });
-
-describe('fausse de la 8', () => {
-    it('tombe exprès', () => {
-        expect(1).toBe(2);
-    });
-});

@@ -1,0 +1,40 @@
+{
+ "source": "5cf0e01b4ebd843434db7364674190f8ad3c07e4",
+ "lots": [
+  "commit",
+  "epg-timeline-window.controller.spec.ts",
+  "programme-mesure.json"
+ ],
+ "base": "bd4c3f5a2894606e650c2f22559f81c40d0e69bc",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-changer-programme.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "changer-programme.png"
+   ]
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts"
+  ],
+  "fausses": [],
+  "formes": [
+   "apps/electron-backend-e2e/src/f8-changer-programme.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-mesures.support.ts",
+   "apps/electron-backend-e2e/src/f8-selecteurs.support.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/row-about-to-open.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-caption-lift.ts"
+  ]
+ }
+}

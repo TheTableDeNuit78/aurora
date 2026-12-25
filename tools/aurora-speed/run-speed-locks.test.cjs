@@ -9,6 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
+const vm = require('node:vm');
 
 // RUN_SPEED_LOCKS_SOURCE: another run-speed-locks.sh to test in its place (its mutants).
 const SOURCE =
@@ -22,6 +23,7 @@ const BENCHES = {
     'fiches-rouvertes-passages.sh': 'passages-rouvertes',
     'chaine-passages.sh': 'passages-chaine',
     'defile-passages.sh': 'passages-defile',
+    'f4-passages.sh': 'passages-f4',
     'programmes-passages.sh': 'passages-programmes',
     'chargement-passages.sh': 'passages-chargement',
     'live-list-speed.sh': 'liste',
@@ -45,6 +47,13 @@ const REOPENED = ['passages-rouvertes', 'juge-rouvertes'];
 const DIRECT = [...Array(6).fill('passage-direct'), 'juge-direct'];
 const CHANNEL = ['passages-chaine', 'juge-chaine'];
 const SCROLLED = ['passages-defile', 'juge-defile'];
+const CLICKED = [
+    ...Array(3)
+        .fill(['normal', 'reduit'])
+        .flat()
+        .map((how, n) => `passage-premier-clic-${n % 2}-premier-clic-${how}`),
+    'juge-premier-clic',
+];
 const PROGRAMMES = ['passages-programmes', 'juge-programmes'];
 const LOADED = ['passages-chargement', 'juge-chargement'];
 const EVERYTHING = [
@@ -66,6 +75,7 @@ const EVERYTHING = [
     ...DIRECT,
     ...CHANNEL,
     ...SCROLLED,
+    ...CLICKED,
     ...PROGRAMMES,
     ...LOADED,
     'noms',
@@ -85,6 +95,7 @@ const CEILINGS = [
     'engine-ceilings-f5.json',
     'base-ceilings-f6.json',
     'defile-ceilings-f3.json',
+    'premier-clic-ceilings-f3.json',
     'programmes-ceilings-f2.json',
     'chargement-ceilings-f1.json',
     'refresh-click-ceilings-f3.json',
@@ -120,8 +131,12 @@ function run(args, codes = {}, ceilings = CEILINGS) {
                     `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = gestures-f6/measure-suite-5.cjs ] && nom=$nom-colonne-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}" = measure-gestes.cjs ] && nom=$nom-gestes\n` +
                     `[ -n "\${GESTES_SUITE:-}" ] && nom=$nom-suite-$GESTES_SUITE\${SPEED_BEFORE_EXE:+-seme}-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                    `[ "\${SPEED_PROBE:-}" = measure-listes.cjs ] && nom=$nom-listes\${GESTES:+-choisis}-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                    `[ "\${SPEED_PROBE:-}" = measure-premier-clic.cjs ] && nom=$nom-premier-clic-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}" = measure-pages.cjs ] && nom=$nom-pages-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                    `[ "\${SPEED_PROBE:-}" = measure-vitrine.cjs ] && nom=$nom-vitrine-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}" = gestures-f4/gestes-fiche/measure-fiches.cjs ] && nom=$nom-fiche-$FICHES_SUITE-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                    `[ ${name} = passages-f4 ] && nom=$nom-$1\n` +
                     `[ "\${SPEED_PROBE:-}\${GUIDE_IMPORTE:-}\${SPEED_BEFORE_EXE:-}" = measure-direct-guide.cjs1guide-importe.cjs ] && nom=$nom-direct\n` +
                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
             );
@@ -129,7 +144,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
         fs.writeFileSync(
             path.join(speed, 'check-speed-locks.mjs'),
             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
+                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('premier-clic-ceilings-f3.json') ? 'juge-premier-clic' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|pages|vitrine|fiches|vu|lecture|telechargement|places|listes|molette)-ceilings/.test(p) ? 'juge-' + /(listes|molette|gestes-[^-]+|direct-abord|hors-accueil|pages|vitrine|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
         );
@@ -182,6 +197,8 @@ test('with --parties, only the parts asked for run', () => {
     assert.deepEqual(chaine.ran, CHANNEL, chaine.out);
     const defile = run(['--parties=defile']);
     assert.deepEqual(defile.ran, SCROLLED, defile.out);
+    const clic = run(['--parties=premier-clic']);
+    assert.deepEqual(clic.ran, CLICKED, clic.out);
     const programmes = run(['--parties=programmes']);
     assert.deepEqual(programmes.ran, PROGRAMMES, programmes.out);
     const chargement = run(['--parties=chargement']);
@@ -204,6 +221,8 @@ test('the code of a part that fell comes out, alone or among all', () => {
     assert.equal(run(['--parties=chaine'], { 'passages-chaine': 1 }).code, 4);
     assert.equal(run([], { 'juge-defile': 1 }).code, 1);
     assert.equal(run(['--parties=defile'], { 'passages-defile': 1 }).code, 4);
+    assert.equal(run([], { 'juge-premier-clic': 1 }).code, 1);
+    assert.equal(run(['--parties=premier-clic'], { passage: 1 }).code, 4);
     assert.equal(run([], { 'juge-programmes': 1 }).code, 1);
     assert.equal(
         run(['--parties=programmes'], { 'passages-programmes': 1 }).code,
@@ -236,6 +255,7 @@ test('a part without its ceilings says so, measures nothing and holds no other p
         'moteur',
         'base',
         'defile',
+        'premier-clic',
         'programmes',
         'chargement',
         'ouverture',
@@ -352,7 +372,7 @@ test('« fond » : the click made during the background work is judged once the 
     );
 });
 
-test("the other suites of window 1's gestures, the pages, window 4's sheets, Live first and Series after a change: each its own suite and ceilings; without them, nothing measured", () => {
+test("the other suites of window 1's gestures, the pages, Movies' big picture, window 4's sheets, Live first and Series after a change: each its own suite and ceilings; without them, nothing measured", () => {
     const parts = {
         'gestes-2': ['gestes-2-ceilings-f1.json', 'gestes-suite-2'],
         'gestes-3': ['gestes-3-ceilings-f1.json', 'gestes-suite-3-seme'],
@@ -363,9 +383,12 @@ test("the other suites of window 1's gestures, the pages, window 4's sheets, Liv
             'gestes-suite-rouvrir-seme',
         ],
         pages: ['pages-ceilings-f2.json', 'pages'],
+        vitrine: ['vitrine-ceilings-f6.json', 'vitrine'],
         fiches: ['fiches-ceilings-f4.json', 'fiche-cases'],
         'direct-abord': ['direct-abord-ceilings-f4.json', 'abord'],
         'hors-accueil': ['hors-accueil-ceilings-f4.json', 'hors'],
+        listes: ['listes-ceilings-f3.json', 'listes'],
+        molette: ['molette-ceilings-f8.json', 'listes-choisis'],
     };
     for (const [part, [file, probe]] of Object.entries(parts)) {
         const r = run([`--parties=${part}`], {}, [file]);
@@ -393,6 +416,142 @@ test("the other suites of window 1's gestures, the pages, window 4's sheets, Liv
             all.out
         );
         assert.equal(all.code, 1);
+        const mute = run([`--parties=import,${part}`], { import: 5 }, []);
+        assert.deepEqual(mute.ran, ['import'], mute.out);
+        assert.equal(mute.code, 5);
+        assert.match(
+            mute.out,
+            new RegExp(`partie ${part} : pas encore de plafonds`)
+        );
+    }
+});
+
+/** A page of 50 cards, five to a row of 300 px, in a box 1 000 px high: what the wheel's probe reads, frame by frame, without a browser. */
+function pageOfCards() {
+    let now = 0;
+    const waiting = [];
+    const nothing = () => undefined;
+    const box = {
+        scrollTop: 0,
+        scrollHeight: 3000,
+        clientHeight: 1000,
+        clientWidth: 1500,
+        clientLeft: 0,
+        offsetWidth: 1510,
+        parentElement: null,
+        getBoundingClientRect: () => ({
+            top: 0,
+            bottom: 1000,
+            left: 0,
+            right: 1510,
+            height: 1000,
+        }),
+        querySelectorAll: () => [],
+    };
+    const cards = Array.from({ length: 50 }, (_, i) => ({
+        getBoundingClientRect: () => ({ top: Math.floor(i / 5) * 300 }),
+    }));
+    const page = vm.createContext({
+        document: {
+            querySelectorAll: (s) =>
+                s === 'grid' ? [box] : s === 'card' ? cards : [],
+            querySelector: () => null,
+        },
+        getComputedStyle: () => ({ overflowY: 'auto' }),
+        MutationObserver: class {
+            observe = nothing;
+            disconnect = nothing;
+        },
+        MessageChannel: class {
+            port1 = { close: nothing };
+            port2 = { postMessage: nothing };
+        },
+        performance: { now: () => now },
+        requestAnimationFrame: (f) => waiting.push(f),
+    });
+    page.window = page;
+    return {
+        box,
+        play: (f, step) => vm.runInContext(`(${f})`, page)(step),
+        frames: (n, ms) => {
+            for (let i = 0; i < n; i++) {
+                now += ms;
+                for (const f of waiting.splice(0)) f(now);
+            }
+        },
+    };
+}
+
+test("the wheel's part: Movies then Series, down a list that grows then back up, and what its frames lose for 1 000 px", async () => {
+    const {
+        TOUT,
+        garder,
+        suivreImages,
+        direImages,
+    } = require('./measure-listes.cjs');
+    const [, asked] = /^ +GESTES='([^']+)' probe_part molette /m.exec(
+        fs.readFileSync(SOURCE, 'utf8')
+    );
+    assert.deepEqual(
+        garder(TOUT, asked).map((e) => e.geste ?? 'aller'),
+        [
+            'aller',
+            'films-categories-tri-ouvrir',
+            'films-categories-tri-choisir',
+            'films-molette-descente',
+            'films-molette-remontee',
+            'aller',
+            'series-molette-descente',
+            'series-molette-remontee',
+        ]
+    );
+    assert.ok(
+        !garder(TOUT).some((e) => e.glisse),
+        'the wheel only when it is asked for'
+    );
+    const wheel = (name) => ({
+        ...TOUT.find((e) => e.geste === name),
+        sur: 'grid',
+        glisse: 'card',
+    });
+    const down = wheel('films-molette-descente');
+    // 200 cards, five to a row of 300 px: 12 000 px, past the end the list has now
+    const page = pageOfCards();
+    const ready = page.play(suivreImages, down);
+    page.frames(31, 10);
+    assert.equal((await ready).crans, 120);
+    // 12 000 px in ten frames, two of them 70 ms long instead of 10: 120 ms lost, 10 for 1 000 px
+    page.box.scrollTop = 12000;
+    page.frames(8, 10);
+    page.frames(2, 70);
+    const said = page.play(direImages, down);
+    page.frames(50, 10);
+    const { parcouru, perdu, perdu1000, erreur } = await said;
+    assert.deepEqual(
+        { parcouru, perdu, perdu1000, erreur },
+        { parcouru: 12000, perdu: 120, perdu1000: 10, erreur: undefined }
+    );
+    // Back up: never further than the top
+    const above = pageOfCards();
+    above.box.scrollTop = 900;
+    const up = above.play(suivreImages, wheel('films-molette-remontee'));
+    above.frames(31, 10);
+    assert.equal((await up).crans, 9);
+});
+
+test("window 4's gestures on a provider of this PC: measured by f4-passages.sh, then judged; without their ceilings, nothing measured", () => {
+    const onThisPc = { lecture: 'gestes-lecture', places: 'gestes-place' };
+    for (const [part, probe] of Object.entries(onThisPc)) {
+        assert.ok(
+            Object.keys(require(`./gestures-f4/${probe}/sonde.cjs`)).length
+        );
+        const file = [`${part}-ceilings-f4.json`];
+        const only = [`--parties=${part}`];
+        const r = run(only, {}, file);
+        assert.deepEqual(r.ran, [`passages-f4-${part}`, `juge-${part}`], r.out);
+        assert.equal(r.code, 0);
+        assert.equal(run(only, { [`juge-${part}`]: 1 }, file).code, 1);
+        assert.equal(run(only, { 'passages-f4': 1 }, file).code, 4);
         const mute = run([`--parties=import,${part}`], { import: 5 }, []);
         assert.deepEqual(mute.ran, ['import'], mute.out);
         assert.equal(mute.code, 5);
@@ -554,6 +713,71 @@ test("the pages' probe refuses a content already there before the click: it woul
     });
     assert.match(r.erreur, /déjà là avant le clic/);
     assert.equal(clicks, 0);
+});
+
+test("Movies' big picture: a thumbnail that moves, a picture built again and the time without it are counted; nothing seen is an error, never a zero", () => {
+    const { jugerDepart, jugerCategorie } = require('./measure-vitrine.cjs');
+    const seen = (ms, hero, image, rangee, cartes) => ({
+        ms,
+        hero,
+        image,
+        rangee,
+        cartes,
+    });
+    const start = (...l) => jugerDepart({ l, fin: 7000 });
+    const moved = start(
+        seen(0, null, false, null, null),
+        seen(1085, 1, false, null, 'a'),
+        seen(1546, 1, true, '900+100', 'a'),
+        seen(1623, 1, true, '800+200', 'a'),
+        // The same place seen again is no jump
+        seen(1700, 1, true, '800+200', 'b'),
+        seen(2042, 1, true, '600+400', 'b')
+    );
+    assert.deepEqual(
+        [moved.sauts, moved.montree, moved.posee, moved.contenu],
+        [2, 1546, 2042, 1085]
+    );
+    const still = start(
+        seen(0, null, false, null, null),
+        seen(900, 1, false, '500+500', 'a'),
+        seen(1400, 1, true, '500+500', 'a')
+    );
+    assert.deepEqual([still.sauts, still.posee], [0, 900]);
+    assert.match(start(seen(0, 1, true, null, 'a')).erreur, /vignette/);
+    assert.match(start(seen(0, 1, true, '500+500', null)).erreur, /affiche/);
+
+    const opened = (...l) =>
+        jugerCategorie('vitrine-categorie', { l, fin: 2500 });
+    const rebuilt = opened(
+        seen(0, 1, true, 'p', 'a'),
+        seen(293, null, false, null, null),
+        seen(348, 2, false, 'p', 'b'),
+        seen(372, 2, true, 'p', 'b')
+    );
+    assert.deepEqual(
+        [rebuilt.refaites, rebuilt.sansImage, rebuilt.contenu],
+        [1, 79, 348]
+    );
+    const kept = opened(
+        seen(0, 1, true, 'p', 'a'),
+        seen(180, 1, true, 'p', 'b')
+    );
+    assert.deepEqual(
+        [kept.refaites, kept.sansImage, kept.contenu],
+        [0, 0, 180]
+    );
+    // Gone for good: counted to the end
+    const gone = opened(
+        seen(0, 1, true, 'p', 'a'),
+        seen(500, 1, false, 'p', 'b')
+    );
+    assert.equal(gone.sansImage, 2000);
+    assert.match(opened(seen(0, 1, true, 'p', 'a')).erreur, /cartes/);
+    assert.match(
+        opened(seen(0, 1, false, 'p', 'a'), seen(9, 1, false, 'p', 'b')).erreur,
+        /avant le clic/
+    );
 });
 
 test("a sheet's gestures (window 4): every one has its ceiling or the reason it has none, and no profile but the bench's own is opened", (t) => {
