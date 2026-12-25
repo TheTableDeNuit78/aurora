@@ -1,6 +1,7 @@
 import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
 import { HlsFatalRecovery } from '../web-video-support/hls-fatal-recovery';
 import {
+    FIRST_PIECE_LOADER,
     HLS_LIVE_FIRST_PIECE,
     showFirstPieceAsItComes,
 } from '../web-video-support/hls-live-first-piece';
@@ -39,8 +40,16 @@ export class HtmlVideoHls {
      */
     start(url: string, beforeLoad: (hls: Hls) => void): void {
         const isLive = this.config.isLive();
+        const essai = (globalThis as { __f5c?: number }).__f5c ?? 0;
         const hls = this.handover.start(
-            isLive ? { ...HLS_LIVE_HELD, ...HLS_LIVE_FIRST_PIECE } : {}
+            isLive
+                ? {
+                      ...HLS_LIVE_HELD,
+                      ...HLS_LIVE_FIRST_PIECE,
+                      startFragPrefetch: essai > 1,
+                      fLoader: essai > 2 ? FIRST_PIECE_LOADER : undefined,
+                  }
+                : {}
         );
         this.player = hls;
         this.recovery = new HlsFatalRecovery(hls, {

@@ -1,34 +1,28 @@
 {
- "source": "1f49147bc092c88c4f5295ab8d6f208a138fedd6",
+ "source": "21648241fd2e413aa03cf6f720d401b3e8876296",
  "lots": [
   "commit",
-  "epg-timeline-window.controller.spec.ts",
-  "styles-e2e.json"
+  "electron-stream-headers.service.spec.ts",
+  "mesure-e2e.json"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f5-selecteurs.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f5-mesure-chaine.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "selecteurs-chaine.png",
-    "raisons-chaine.png",
-    "places-chaine.png",
-    "selecteurs-guide.png",
-    "raisons-guide.png",
-    "places-guide.png",
-    "prix.png",
-    "prix-guide.png"
+    "mesures.png",
+    "details.png"
    ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts"
+   "libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts"
   ],
   "fausses": [],
   "formes": []

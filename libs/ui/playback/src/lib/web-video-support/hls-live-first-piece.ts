@@ -1,8 +1,14 @@
 import Hls, {
+    FetchLoader,
     type FragLoadedData,
+    type FragmentLoaderConstructor,
     type HlsConfig,
     type LevelDetails,
     type LevelUpdatedData,
+    type LoaderCallbacks,
+    type LoaderConfiguration,
+    type LoaderContext,
+    type LoaderStats,
 } from 'hls.js';
 
 /**
@@ -22,6 +28,71 @@ export const HLS_LIVE_FIRST_PIECE: Partial<HlsConfig> = {
     // would have, not at the place set below.
     enableInterstitialPlayback: false,
 };
+
+/** What the first picture is in, and the packets it comes by. */
+const FIRST_BYTES = 256 * 1024;
+const SMALL_PACKET = 32 * 1024;
+const USUAL_PACKET = 128 * 1024;
+
+/**
+ * 5-DIRECT-F5: hls.js cuts a piece up 128 KB at a time, so that a first
+ * picture of 140 KB waited for the 256th. Its first bytes come by small
+ * packets, the others as usual.
+ */
+class FirstPieceLoader extends FetchLoader {
+    override load(
+        context: LoaderContext,
+        config: LoaderConfiguration,
+        callbacks: LoaderCallbacks<LoaderContext>
+    ): void {
+        const { onProgress, onSuccess } = callbacks;
+        if (!onProgress) return super.load(context, config, callbacks);
+        let held: Uint8Array[] = [];
+        let size = 0;
+        let given = 0;
+        const give = (
+            stats: LoaderStats,
+            of: LoaderContext,
+            details: Response | XMLHttpRequest | null
+        ): void => {
+            const packet = new Uint8Array(size);
+            let place = 0;
+            for (const bytes of held) {
+                packet.set(bytes, place);
+                place += bytes.byteLength;
+            }
+            given += size;
+            held = [];
+            size = 0;
+            onProgress(stats, of, packet.buffer, details);
+        };
+        super.load(
+            context,
+            { ...config, highWaterMark: 1 },
+            {
+                ...callbacks,
+                onProgress: (stats, of, data, details) => {
+                    const bytes = new Uint8Array(data as ArrayBuffer);
+                    held.push(bytes);
+                    size += bytes.byteLength;
+                    if (
+                        size >=
+                        (given < FIRST_BYTES ? SMALL_PACKET : USUAL_PACKET)
+                    )
+                        give(stats, of, details);
+                },
+                onSuccess: (response, stats, of, details) => {
+                    if (size) give(stats, of, details);
+                    onSuccess(response, stats, of, details);
+                },
+            }
+        );
+    }
+}
+
+/** Its types say any request; hls.js wants a piece only. */
+export const FIRST_PIECE_LOADER =
+    FirstPieceLoader as unknown as FragmentLoaderConstructor;
 
 /**
  * Where the channel starts: the start of the piece nearest to `place`, where
@@ -86,6 +157,7 @@ export function showFirstPieceAsItComes(
         hls.off(Hls.Events.FRAG_LOADED, usualDownloadAgain);
         hls.config.progressive = false;
         hls.config.loader = Hls.DefaultConfig.loader;
+        hls.config.fLoader = undefined;
     };
     // The channel started: after a cut, it comes back where it always did.
     const usualPlaceAgain = (): void => {

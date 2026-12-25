@@ -194,18 +194,6 @@ export class EpgGuideViewState {
             : visible;
     }
 
-    /** C65 A (2): whether that row is there without the field's words. */
-    showsWithoutWords(
-        channels: readonly EpgGuideChannel[],
-        isCovered: (channelId: string) => boolean,
-        isIt: (channel: EpgGuideChannel) => boolean
-    ): boolean {
-        return (
-            this.filter().trim() !== '' &&
-            this.filterRows(channels, isCovered, false, '').some(isIt)
-        );
-    }
-
     stepDay(direction: EpgDateNavigationDirection): void {
         this.dayKey.set(shiftEpgDateKey(this.dayKey(), direction));
     }
